@@ -323,6 +323,10 @@ class LAr extends L {
       'تعذّر إعداد تحويل الأرباح. تحقّق من البيانات وأعد المحاولة.';
 
   @override
+  String get stalePayoutSetupInProgress =>
+      'جارٍ إنشاء حسابك لتحويل الأرباح باليورو لدى Stripe. أكمل الإعداد أولًا، ويمكنك بعد انتهائه تغيير البلد أو إيقاف تحويل الأرباح باليورو.';
+
+  @override
   String get stalePayoutEvidenceUnavailable =>
       'المستند المُرسل لم يعد متاحًا. يرجى رفع الشيك المسطّر من جديد.';
 
@@ -3453,14 +3457,26 @@ class LAr extends L {
 
   @override
   String get pushPermissionBody =>
-      'احصل على تحديثات في وقتها حول العروض والمدفوعات والتسليم والرسائل والتحقق. لا يطلب Wassla الإذن إلا عندما تختار التفعيل.';
+      'احصل على تحديثات في وقتها حول العروض والمدفوعات والتسليم والرسائل والتحقق. يطلب Wassla الإذن مرة واحدة عند فتح التطبيق للمرة الأولى، ويمكنك تفعيل الإشعارات من هنا في أي وقت.';
 
   @override
   String get pushPermissionEnabled => 'الإشعارات مفعّلة.';
 
   @override
+  String get pushPermissionEnabledGuest =>
+      'الإشعارات مسموحة على هذا الهاتف. سجّل الدخول وسيبدأ Wassla بإرسالها إليك هنا.';
+
+  @override
+  String get pushGuestSignInNote =>
+      'سجّل الدخول لتستلم إشعارات حسابك وتختار أنواعها.';
+
+  @override
   String get pushPermissionDeniedRequestable =>
       'لا تزال الإشعارات متوقفة. اختر تفعيل الإشعارات ليطلبها Android مرة أخرى. يبقى صندوق الإشعارات داخل التطبيق متاحًا في كل الأحوال.';
+
+  @override
+  String get pushPermissionDeniedRequestableGuest =>
+      'لا تزال الإشعارات متوقفة. اختر تفعيل الإشعارات ليطلبها Android مرة أخرى.';
 
   @override
   String get pushPermissionDenied =>
@@ -3473,6 +3489,14 @@ class LAr extends L {
   @override
   String get pushPermissionInitializationFailed =>
       'تعذّر تشغيل الإشعارات الفورية على هذا الهاتف. تبقى إشعارات التطبيق متاحة؛ أعد فتح Wassla للمحاولة مرة أخرى.';
+
+  @override
+  String get pushPermissionUnavailableGuest =>
+      'الإشعارات الفورية غير مضبوطة في هذا الإصدار.';
+
+  @override
+  String get pushPermissionInitializationFailedGuest =>
+      'تعذّر تشغيل الإشعارات الفورية على هذا الهاتف. أعد فتح Wassla للمحاولة مرة أخرى.';
 
   @override
   String get pushEnableAction => 'تفعيل الإشعارات';
@@ -4120,6 +4144,20 @@ class LAr extends L {
   @override
   String get guestPayingNowBody =>
       'فتح هذا الشخص رابط الدفع الخاص بك. ستتحدّث الصفحة فور إتمام الدفع.';
+
+  @override
+  String get paymentInProgressTitle => 'هناك دفعة جارية بالفعل';
+
+  @override
+  String get paymentInProgressBody =>
+      'يقوم أحدهم بالدفع الآن، وربما كنت أنت. أعد المحاولة بعد بضع دقائق.';
+
+  @override
+  String get paymentUnderReviewTitle => 'يجري التحقق من دفعة';
+
+  @override
+  String get paymentUnderReviewBody =>
+      'يجري التحقق من دفعة لهذا الطلب، فلا تدفع مرة أخرى. ستُحدَّث هذه الصفحة عند انتهاء التحقق.';
 
   @override
   String get guestPayPurposeDeposit => 'عربون لطلب توصيل';

@@ -328,6 +328,10 @@ class LEn extends L {
       'That payout setup could not be completed. Check the details and try again.';
 
   @override
+  String get stalePayoutSetupInProgress =>
+      'Your Stripe payout account is being created. Continue the setup first; you can change the country or turn off EUR payouts once it is done.';
+
+  @override
   String get stalePayoutEvidenceUnavailable =>
       'The uploaded document is no longer available. Please upload the crossed cheque again.';
 
@@ -3447,14 +3451,26 @@ class LEn extends L {
 
   @override
   String get pushPermissionBody =>
-      'Get timely updates about offers, payments, delivery, messages and verification. Wassla asks only when you choose Enable.';
+      'Get timely updates about offers, payments, delivery, messages and verification. Wassla asks once, when you first open the app, and you can enable notifications here at any time.';
 
   @override
   String get pushPermissionEnabled => 'Notifications are enabled.';
 
   @override
+  String get pushPermissionEnabledGuest =>
+      'Notifications are allowed on this phone. Sign in and Wassla will start sending them here.';
+
+  @override
+  String get pushGuestSignInNote =>
+      'Sign in to receive notifications for your account and to choose which kinds you get.';
+
+  @override
   String get pushPermissionDeniedRequestable =>
       'Notifications are still off. Choose Enable notifications to ask Android again. Your in-app inbox keeps working either way.';
+
+  @override
+  String get pushPermissionDeniedRequestableGuest =>
+      'Notifications are still off. Choose Enable notifications to ask Android again.';
 
   @override
   String get pushPermissionDenied =>
@@ -3467,6 +3483,14 @@ class LEn extends L {
   @override
   String get pushPermissionInitializationFailed =>
       'Push could not start on this phone. Your in-app notifications still work; reopen Wassla to try again.';
+
+  @override
+  String get pushPermissionUnavailableGuest =>
+      'Push is not configured in this build.';
+
+  @override
+  String get pushPermissionInitializationFailedGuest =>
+      'Push could not start on this phone. Reopen Wassla to try again.';
 
   @override
   String get pushEnableAction => 'Enable notifications';
@@ -4119,6 +4143,20 @@ class LEn extends L {
   @override
   String get guestPayingNowBody =>
       'They opened your payment link. This updates as soon as their payment goes through.';
+
+  @override
+  String get paymentInProgressTitle => 'A payment is already under way';
+
+  @override
+  String get paymentInProgressBody =>
+      'Someone, perhaps you, is already paying this. Try again in a few minutes.';
+
+  @override
+  String get paymentUnderReviewTitle => 'A payment is being checked';
+
+  @override
+  String get paymentUnderReviewBody =>
+      'A payment for this order is being checked, so don’t pay again. This updates once the check is done.';
 
   @override
   String get guestPayPurposeDeposit => 'Deposit for a delivery request';

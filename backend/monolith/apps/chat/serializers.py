@@ -123,4 +123,3 @@ class ChatThreadSerializer(serializers.Serializer):
 
     def get_last_message_removed(self, obj) -> bool:
         return bool(obj.last_removed)
-

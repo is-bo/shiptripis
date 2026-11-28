@@ -138,6 +138,30 @@ an amount or a destination. When the page says an operation's outcome is
 unknown, the money may already have moved: nothing new will be sent for that
 payout, and no button on the page can resolve it — only a provider read can.
 
+### Retiring a Stripe payout account (F1b)
+
+Stripe never changes the country of a connected account, and a Traveler has one
+active account per platform and mode. A Traveler whose account was opened for
+the wrong country (for example FR, while they now declare DE) is therefore
+stuck: their payout setup says `stripe_account_country_mismatch` and offers no
+way on. **When:** only then, once you have confirmed with the Traveler which
+country their bank account and identity are in.
+
+**How:** open the Traveler's page, tab **Payouts**, and choose **Retire Stripe
+account** under Payout methods. Give a reason; it is recorded in the audit log
+(`payout_account.retired`, with the account's state before and after) and is
+not shown to the Traveler. You need the `retry_payouts` capability (Finance and
+Super Admin). Afterwards the account no longer serves this Traveler, their
+payout setup offers EUR setup again, and their next onboarding opens a new
+account for the country they now declare. Nothing changes at Stripe.
+
+It is refused while a payout to that account is in progress (processing, sent,
+or failed and waiting for Finance): resolve that payout first. Payouts already
+funded keep their instructions; execution refuses to send one to the retired
+account (`account_missing`), and Finance settles it like any other blocked payout. A
+second retirement of the same account reports that it is already retired and
+records nothing.
+
 ## Staff and settings
 
 On **Staff**, enter a work email, choose one fixed role and an expiry. The
@@ -508,6 +532,35 @@ limited to 100 unchanged terminal rows and requires confirmation plus one
 reason applied to every individually audited row. Finance can manage financial
 jobs, Ops can manage lifecycle/email jobs, Super Admin can manage both, and
 Support cannot perform recovery actions.
+
+### Held payments: "no money was taken" and "money returned"
+
+A provider sometimes reports a payment Wassla cannot verify: no amount, a
+fractional amount, a different amount, or a missing or different currency. That payment
+is **held**. It shows in **Payments needing attention** as "Needs finance
+review", the order takes no new payment (the payer is told a payment is being
+checked and must not pay again), and no "payment failed" email is sent. The
+settle job keeps reading the provider. A hold ends by itself when the provider
+confirms the payment (it is credited once, or refunded if the order no longer
+needs it) or confirms the checkout ended with no payment (it becomes an ordinary
+failed attempt). Otherwise Finance ends it from the payment page with **Close
+held payment**:
+
+- **No money was taken**: you checked at the provider (Stripe dashboard or
+  Chargily) that this checkout took no money. Write what you saw as the reason.
+- **Money returned**: the money was taken and has gone back to the payer, for
+  example a refund you made at the provider. Give the reason and the provider's
+  payment reference (Stripe: the PaymentIntent id `pi_…`; Chargily: the
+  checkout id). When the provider already reported one, the page refuses any
+  other.
+
+Both are audited with your name and reason, call no provider, and let the order
+take a payment again. The page refuses to act if the payment changed since you
+opened it; open it again. If the provider later reports a payment after you
+closed the item, it is held again as `paid_after_disposition`, never credited
+by itself: check the provider, return the money, and close it as **Money
+returned**, the only way such a hold ends. A report of the very payment you
+marked returned changes nothing.
 
 For a payment attention item, **Queue reconciliation** schedules the existing
 provider/refund reconciliation path. Chargily attempts without a provider

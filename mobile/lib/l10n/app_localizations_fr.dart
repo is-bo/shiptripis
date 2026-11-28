@@ -331,6 +331,10 @@ class LFr extends L {
       'Cette configuration de paiement n’a pas pu être finalisée. Vérifiez les informations et réessayez.';
 
   @override
+  String get stalePayoutSetupInProgress =>
+      'Votre compte Stripe pour les paiements en EUR est en cours de création. Poursuivez d’abord la configuration ; vous pourrez changer de pays ou désactiver les paiements en EUR une fois celle-ci terminée.';
+
+  @override
   String get stalePayoutEvidenceUnavailable =>
       'Le document envoyé n’est plus disponible. Veuillez téléverser de nouveau le chèque barré.';
 
@@ -3478,14 +3482,26 @@ class LFr extends L {
 
   @override
   String get pushPermissionBody =>
-      'Recevez à temps les nouvelles concernant les offres, paiements, livraisons, messages et vérifications. Wassla ne demande l’autorisation que lorsque vous choisissez Activer.';
+      'Recevez à temps les nouvelles concernant les offres, paiements, livraisons, messages et vérifications. Wassla demande l’autorisation une seule fois, à la première ouverture de l’application, et vous pouvez activer les notifications ici à tout moment.';
 
   @override
   String get pushPermissionEnabled => 'Les notifications sont activées.';
 
   @override
+  String get pushPermissionEnabledGuest =>
+      'Les notifications sont autorisées sur ce téléphone. Connectez-vous et Wassla commencera à vous en envoyer ici.';
+
+  @override
+  String get pushGuestSignInNote =>
+      'Connectez-vous pour recevoir les notifications de votre compte et choisir lesquelles vous recevez.';
+
+  @override
   String get pushPermissionDeniedRequestable =>
       'Les notifications sont toujours désactivées. Choisissez Activer les notifications pour les redemander à Android. La boîte de réception de l’application reste disponible dans tous les cas.';
+
+  @override
+  String get pushPermissionDeniedRequestableGuest =>
+      'Les notifications sont toujours désactivées. Choisissez Activer les notifications pour les redemander à Android.';
 
   @override
   String get pushPermissionDenied =>
@@ -3498,6 +3514,14 @@ class LFr extends L {
   @override
   String get pushPermissionInitializationFailed =>
       'Les notifications push n’ont pas pu démarrer sur ce téléphone. Les notifications dans l’application restent disponibles ; rouvrez Wassla pour réessayer.';
+
+  @override
+  String get pushPermissionUnavailableGuest =>
+      'Les notifications push ne sont pas configurées dans cette version.';
+
+  @override
+  String get pushPermissionInitializationFailedGuest =>
+      'Les notifications push n’ont pas pu démarrer sur ce téléphone. Rouvrez Wassla pour réessayer.';
 
   @override
   String get pushEnableAction => 'Activer les notifications';
@@ -4154,6 +4178,21 @@ class LFr extends L {
   @override
   String get guestPayingNowBody =>
       'Cette personne a ouvert votre lien de paiement. Cet écran se met à jour dès que le paiement aboutit.';
+
+  @override
+  String get paymentInProgressTitle => 'Un paiement est déjà en cours';
+
+  @override
+  String get paymentInProgressBody =>
+      'Quelqu’un, peut-être vous, est déjà en train de payer. Réessayez dans quelques minutes.';
+
+  @override
+  String get paymentUnderReviewTitle =>
+      'Un paiement est en cours de vérification';
+
+  @override
+  String get paymentUnderReviewBody =>
+      'Un paiement pour cette commande est en cours de vérification : ne payez pas une seconde fois. Cet écran se met à jour une fois la vérification terminée.';
 
   @override
   String get guestPayPurposeDeposit => 'Acompte pour une demande de livraison';
