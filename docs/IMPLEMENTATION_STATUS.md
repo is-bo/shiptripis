@@ -31,6 +31,17 @@
   predicates live once in `finance/models.py`. Detail and evidence:
   `docs/PHASE_G1A_HELD_PAYMENTS.md`.
 
+## Wassla: the other compatibility code removed (L4, 2026-11-28)
+
+- Brief L4, decision D4. No migration, no switch, no app change. Nothing deployed. Detail:
+  `docs/PHASE_L4_COMPATIBILITY_CLEANUP.md`.
+- Removed: the Phase 4 staff group names, the disputes app's shadowed `GET /api/admin/disputes`
+  view and its permission class, the chat history page-number form (a read without a cursor answers
+  the latest window), and the bare `delivered:<event_id>` receipt read in the outbox sweep.
+- Kept with corrected comments: the bare-array paging the app reads, the Go dispatcher's
+  untargeted-publish branch and the email worker's missing-obligation guard. The KYC mTLS comments
+  no longer call Django's side a TODO.
+
 ## Wassla: Finance can retire a Stripe payout account, and the readiness job checks its environment (F1b, 2026-11-28)
 
 - Brief F1b. Server and console only, no migration, no switch. Nothing deployed. Design:
