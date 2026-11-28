@@ -228,11 +228,6 @@ def _assert_editable(request, *, actor_id: int) -> None:
 
     if request.sender_id != actor_id:
         raise NotAuthorized("Only the sender may change their own request's boost.")
-    if request.schema_version not in (2, 3):
-        raise BoostError(
-            "Only V1 delivery requests carry a boost.",
-            code="boost_request_not_eligible",
-        )
     if request.status not in EDITABLE_STATUSES:
         # Includes every committed state. Once an offer is accepted the amount
         # the Traveler was shown is the amount that binds, so no path here can

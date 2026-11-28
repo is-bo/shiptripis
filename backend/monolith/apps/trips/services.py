@@ -114,8 +114,6 @@ def _validate_leg_sequence(
             DEPARTURE_NOT_FUTURE_MESSAGE,
         )
 
-    canonical = journey.schema_version >= 2
-
     def matching_place_id(place: Place | None) -> int | None:
         if place is None:
             return None
@@ -129,19 +127,10 @@ def _validate_leg_sequence(
         ).first()
         return mapping.locality_id if mapping else None
 
-    if canonical:
-        if matching_place_id(legs[0].origin_place) != matching_place_id(
-            journey.start_place
-        ) or matching_place_id(legs[-1].destination_place) != matching_place_id(
-            journey.destination_place
-        ):
-            raise JourneyDomainError(
-                "journey_endpoints_mismatch",
-                "Journey endpoints must match the first and last leg.",
-            )
-    elif (
-        legs[0].origin_id != journey.start_location_id
-        or legs[-1].destination_id != journey.destination_location_id
+    if matching_place_id(legs[0].origin_place) != matching_place_id(
+        journey.start_place
+    ) or matching_place_id(legs[-1].destination_place) != matching_place_id(
+        journey.destination_place
     ):
         raise JourneyDomainError(
             "journey_endpoints_mismatch",
@@ -149,12 +138,8 @@ def _validate_leg_sequence(
         )
 
     for index, leg in enumerate(legs):
-        if canonical:
-            origin_node = matching_place_id(leg.origin_place)
-            destination_node = matching_place_id(leg.destination_place)
-        else:
-            origin_node = leg.origin_id
-            destination_node = leg.destination_id
+        origin_node = matching_place_id(leg.origin_place)
+        destination_node = matching_place_id(leg.destination_place)
         if (
             origin_node is None
             or destination_node is None
@@ -165,9 +150,9 @@ def _validate_leg_sequence(
                 f"Leg {leg.position} origin and destination must differ.",
             )
         # A leg can become impossible after it was written: the catalogue can
-        # move a place between countries, and a legacy row predates the rule
-        # entirely.  Publication is the last gate before senders see it, so
-        # the check runs again here rather than being trusted from write time.
+        # move a place between countries. Publication is the last gate before
+        # senders see it, so the check runs again here rather than being
+        # trusted from write time.
         violation = check_leg_mode(
             position=leg.position,
             mode=leg.mode,
@@ -183,12 +168,8 @@ def _validate_leg_sequence(
             continue
 
         previous = legs[index - 1]
-        if canonical:
-            previous_node = matching_place_id(previous.destination_place)
-            current_node = matching_place_id(leg.origin_place)
-        else:
-            previous_node = previous.destination_id
-            current_node = leg.origin_id
+        previous_node = matching_place_id(previous.destination_place)
+        current_node = matching_place_id(leg.origin_place)
         if (
             previous_node is None
             or current_node is None

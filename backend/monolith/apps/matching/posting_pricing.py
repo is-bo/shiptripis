@@ -55,25 +55,18 @@ class RouteEstimate:
 
 
 def estimate_request_route(delivery_request) -> RouteEstimate:
-    """Great-circle distance between the request's own endpoints.
+    """Great-circle distance between the request's catalogue places.
 
-    Schema version 3 requests carry canonical places; version 2 carries
-    `Location` rows. Every launch-country catalogue city carries coordinates
-    (the release-data test enforces it); a preferred pin is optional
-    operational data, never a pricing identity. An endpoint without
-    coordinates is a crash guard only: the distance is zero, which lands the
-    estimate on the global pricing floor rather than leaving a sender unable
-    to post at all.
+    Every launch-country catalogue city carries coordinates (the release-data
+    test enforces it); a preferred pin is optional operational data, never a
+    pricing identity. An endpoint without coordinates is a crash guard only:
+    the distance is zero, which lands the estimate on the global pricing floor
+    rather than leaving a sender unable to post at all.
     """
 
-    if getattr(delivery_request, "schema_version", 2) >= 3:
-        pickup = delivery_request.pickup_place
-        dropoff = delivery_request.delivery_place
-        method = "posting_estimate:canonical_place_great_circle"
-    else:
-        pickup = delivery_request.pickup_location
-        dropoff = delivery_request.delivery_location
-        method = "posting_estimate:great_circle"
+    pickup = delivery_request.pickup_place
+    dropoff = delivery_request.delivery_place
+    method = "posting_estimate:canonical_place_great_circle"
     if pickup is None or dropoff is None:
         raise PricingError("A V1 delivery request needs both route endpoints.")
 
@@ -152,11 +145,8 @@ class _DraftRequest:
     """
 
     __slots__ = (
-        "schema_version",
         "pickup_place",
         "delivery_place",
-        "pickup_location",
-        "delivery_location",
         "actual_weight_kg",
         "length_cm",
         "width_cm",

@@ -17,12 +17,8 @@ def with_lifecycle(queryset, *, at=None):
     legs = JourneyLeg.objects.filter(journey_id=OuterRef("pk"))
     deals = Deal.objects.filter(journey_id=OuterRef("pk"), funded_at__isnull=False)
     return queryset.alias(
-        remaining_inventory=Exists(legs.filter(
-            Q(depart_at__gt=at)
-            # Legacy DRIVE matching permits pickup along a leg. Canonical V2
-            # matching uses departure nodes; do not reinterpret either model.
-            | Q(journey__schema_version=1, mode="DRIVE", arrive_at__gt=at)
-        )),
+        # A parcel boards at a stop, so a later departure is remaining inventory.
+        remaining_inventory=Exists(legs.filter(depart_at__gt=at)),
         travel_begun=Exists(deals.filter(pickup_confirmed_at__isnull=False)),
         funded_dependency=Exists(deals.filter(activity_q("active"))),
         unfinished_leg=Exists(legs.filter(Q(arrive_at__isnull=True) | Q(arrive_at__gt=at))),

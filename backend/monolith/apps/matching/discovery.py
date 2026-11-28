@@ -540,75 +540,44 @@ def compatible_journeys_for_request(
         Q(arrive_at__isnull=True)
         | Q(arrive_at__gte=delivery_request.ready_window_start)
     )
-    canonical = delivery_request.schema_version >= 3
-    if canonical:
-        pickup_locality = delivery_request.pickup_place
-        delivery_locality = delivery_request.delivery_place
-        if pickup_locality.place_type == Place.PlaceType.AIRPORT:
-            mapping = pickup_locality.airport_mappings.filter(
-                active=True,
-                is_primary=True,
-                relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-                locality__active=True,
-            ).first()
-            pickup_locality = mapping.locality if mapping else None
-        if delivery_locality.place_type == Place.PlaceType.AIRPORT:
-            mapping = delivery_locality.airport_mappings.filter(
-                active=True,
-                is_primary=True,
-                relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-                locality__active=True,
-            ).first()
-            delivery_locality = mapping.locality if mapping else None
-        if pickup_locality is None or delivery_locality is None:
-            return []
-        pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            _canonical_node_mapping_q(
-                relation="origin_place", locality_id=pickup_locality.pk
-            )
-            | _canonical_node_mapping_q(
-                relation="destination_place", locality_id=pickup_locality.pk
-            )
-            | Q(origin_place_id=pickup_locality.pk)
-            | Q(destination_place_id=pickup_locality.pk)
+    pickup_locality = delivery_request.pickup_place
+    delivery_locality = delivery_request.delivery_place
+    if pickup_locality.place_type == Place.PlaceType.AIRPORT:
+        mapping = pickup_locality.airport_mappings.filter(
+            active=True,
+            is_primary=True,
+            relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+            locality__active=True,
+        ).first()
+        pickup_locality = mapping.locality if mapping else None
+    if delivery_locality.place_type == Place.PlaceType.AIRPORT:
+        mapping = delivery_locality.airport_mappings.filter(
+            active=True,
+            is_primary=True,
+            relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+            locality__active=True,
+        ).first()
+        delivery_locality = mapping.locality if mapping else None
+    if pickup_locality is None or delivery_locality is None:
+        return []
+    pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
+        _canonical_node_mapping_q(relation="origin_place", locality_id=pickup_locality.pk)
+        | _canonical_node_mapping_q(
+            relation="destination_place", locality_id=pickup_locality.pk
         )
-        delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            _canonical_node_mapping_q(
-                relation="origin_place", locality_id=delivery_locality.pk
-            )
-            | _canonical_node_mapping_q(
-                relation="destination_place", locality_id=delivery_locality.pk
-            )
-            | Q(origin_place_id=delivery_locality.pk)
-            | Q(destination_place_id=delivery_locality.pk)
+        | Q(origin_place_id=pickup_locality.pk)
+        | Q(destination_place_id=pickup_locality.pk)
+    )
+    delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
+        _canonical_node_mapping_q(
+            relation="origin_place", locality_id=delivery_locality.pk
         )
-    else:
-        pickup_location = delivery_request.pickup_location
-        delivery_location = delivery_request.delivery_location
-        pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            Q(origin_id=pickup_location.pk)
-            | Q(destination_id=pickup_location.pk)
-            | Q(
-                origin__airport_id=pickup_location.airport_id,
-                origin__airport_id__isnull=False,
-            )
-            | Q(
-                destination__airport_id=pickup_location.airport_id,
-                destination__airport_id__isnull=False,
-            )
+        | _canonical_node_mapping_q(
+            relation="destination_place", locality_id=delivery_locality.pk
         )
-        delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            Q(origin_id=delivery_location.pk)
-            | Q(destination_id=delivery_location.pk)
-            | Q(
-                origin__airport_id=delivery_location.airport_id,
-                origin__airport_id__isnull=False,
-            )
-            | Q(
-                destination__airport_id=delivery_location.airport_id,
-                destination__airport_id__isnull=False,
-            )
-        )
+        | Q(origin_place_id=delivery_locality.pk)
+        | Q(destination_place_id=delivery_locality.pk)
+    )
     from apps.trips.lifecycle import discoverable
     queryset = (
         discoverable(_matching_journey_queryset(at=at), at=at)
@@ -681,24 +650,12 @@ def compatible_requests_for_journey(
     # Use its arrival as the route coverage end; an open-ended leg conservatively
     # falls back to departure and is then decided by hard compatibility.
     coverage_end = legs[-1].arrive_at or legs[-1].depart_at
-    canonical_journey = journey.schema_version >= 2
-    if canonical_journey:
-        route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
-        route_localities = {
-            locality_id
-            for locality_id in (_matching_locality_id(place) for place in route_nodes)
-            if locality_id is not None
-        }
-        node_ids = set()
-        airport_ids = set()
-    else:
-        route_nodes = [legs[0].origin, *[leg.destination for leg in legs]]
-        node_ids = {location.pk for location in route_nodes}
-        airport_ids = {
-            location.airport_id
-            for location in route_nodes
-            if location.airport_id is not None
-        }
+    route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
+    route_localities = {
+        locality_id
+        for locality_id in (_matching_locality_id(place) for place in route_nodes)
+        if locality_id is not None
+    }
     active_deal = Deal.objects.filter(
         delivery_request_id=OuterRef("pk"),
         status__in=ACTIVE_DEAL_STATUSES,
@@ -715,7 +672,6 @@ def compatible_requests_for_journey(
         )
         .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
-            schema_version=3 if canonical_journey else 2,
             status=ParcelRequest.Status.OPEN,
             sender__is_active=True,
             sender__is_banned=False,
@@ -740,11 +696,6 @@ def compatible_requests_for_journey(
                 When(
                     _canonical_place_in_localities_q(
                         field="pickup_place", locality_ids=route_localities
-                    )
-                    if canonical_journey
-                    else (
-                        Q(pickup_location_id__in=node_ids)
-                        | Q(pickup_location__airport_id__in=airport_ids)
                     ),
                     then=Value(1),
                 ),
@@ -755,11 +706,6 @@ def compatible_requests_for_journey(
                 When(
                     _canonical_place_in_localities_q(
                         field="delivery_place", locality_ids=route_localities
-                    )
-                    if canonical_journey
-                    else (
-                        Q(delivery_location_id__in=node_ids)
-                        | Q(delivery_location__airport_id__in=airport_ids)
                     ),
                     then=Value(1),
                 ),

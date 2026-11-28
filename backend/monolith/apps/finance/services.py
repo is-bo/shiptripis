@@ -557,10 +557,6 @@ def quote_posting_deposit(
 
     policy = policy or phase3_policy()
 
-    if delivery_request.schema_version not in (2, 3):
-        raise RequestNotDepositable(
-            "Only V1 delivery requests carry a posting deposit."
-        )
     try:
         price = quote_posting_price(
             delivery_request=delivery_request,
@@ -781,10 +777,6 @@ def ensure_posting_deposit_order(
     if not policy.deposit_required:
         raise DepositNotRequired(
             "The platform is in after-acceptance payment timing mode."
-        )
-    if delivery_request.schema_version not in (2, 3):
-        raise RequestNotDepositable(
-            "Only V1 delivery requests carry a posting deposit."
         )
 
     quote = quote_posting_deposit(delivery_request=delivery_request, policy=policy)

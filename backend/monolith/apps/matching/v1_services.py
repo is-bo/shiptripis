@@ -741,10 +741,6 @@ def _create_sender_offer_locked(
         raise OfferAuthorizationError("Only the request sender may propose first.")
     if request_row.status != ParcelRequest.Status.OPEN:
         raise RequestNotOpen("The delivery request is not open.")
-    if getattr(request_row, "schema_version", 1) < 2:
-        raise LegacyContractNotSupported(
-            "Legacy delivery requests cannot enter the V1 flow."
-        )
     if journey_row.status not in (Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS):
         raise JourneyNotActive("The journey is not active.")
     if journey_row.traveler_id == sender.id:

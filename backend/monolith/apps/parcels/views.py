@@ -314,11 +314,8 @@ class DeliveryV1CreateView(APIView):
         try:
             price_quote = quote_posting_price(
                 delivery_request=posting_draft_request(
-                    schema_version=3,
                     pickup_place=pickup_place,
                     delivery_place=delivery_place,
-                    pickup_location=pickup_location,
-                    delivery_location=delivery_location,
                     actual_weight_kg=data["actual_weight_kg"],
                     length_cm=data.get("length_cm"),
                     width_cm=data.get("width_cm"),
