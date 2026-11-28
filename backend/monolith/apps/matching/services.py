@@ -11,7 +11,6 @@ The Deal is the authority: chat opens once it is funded, per SHIPTRIP_V1_SPEC
 
 from __future__ import annotations
 
-from apps.parcels.models import ParcelRequest
 
 from .models import Match
 
@@ -22,7 +21,6 @@ REASON_NO_ACCEPTED_OFFER = "no_accepted_offer"
 REASON_PAYMENT_PENDING = "payment_pending"
 REASON_MATCH_CLOSED = "match_closed"
 REASON_V1_PAYMENT_UNAVAILABLE = "v1_payment_unavailable"
-REASON_PRODUCT_RETIRED = "product_request_retired"
 #: One of the two members blocks the other (`apps.accounts.blocks`).
 REASON_BLOCKED = "blocked"
 
@@ -57,9 +55,6 @@ def chat_eligibility(match: Match, user_id: int) -> tuple[bool, str]:
     """
     if not is_party(match, user_id):
         return False, REASON_NOT_A_PARTY
-
-    if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-        return False, REASON_PRODUCT_RETIRED
 
     eligible, reason = _v1_chat_eligibility(match)
     if eligible and _parties_blocked(match):
@@ -120,9 +115,6 @@ def chat_history_visible(match: Match, user_id: int) -> tuple[bool, str]:
     """
     if not is_party(match, user_id):
         return False, REASON_NOT_A_PARTY
-
-    if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-        return False, REASON_PRODUCT_RETIRED
 
     from apps.deals.models import Deal
 

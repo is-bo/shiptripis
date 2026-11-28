@@ -1,10 +1,9 @@
 """Frozen copies of the other functions L2 changes, at main `8205544`.
 
 From `apps/matching/discovery.py` (`evaluate_candidate` wired to the frozen
-compatibility, and the two scans), `apps/matching/posting_pricing.py`
+compatibility, and the request's scan), `apps/matching/posting_pricing.py`
 (`estimate_request_route`), `apps/trips/services.py` (`_validate_leg_sequence`)
-and `apps/trips/lifecycle.py` (`with_lifecycle`, `discoverable`). Compared with
-the live code by `test_l2_matching_unchanged.py`; L2 deletes both in its last
+Compared with the live code by `test_l2_matching_unchanged.py`; L2 deletes both in its last
 commit.
 """
 
@@ -12,36 +11,28 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.db.models import (
-    Case,
-    CharField,
     Exists,
-    IntegerField,
     OuterRef,
     Q,
-    Value,
-    When,
 )
 from django.utils import timezone
 
 from apps.accounts.blocks import not_blocked_with
-from apps.deals.models import Deal
 from apps.locations.models import AirportLocalityMapping, Place
 from apps.matching.discovery import (
     CandidateEvaluation,
     _adopt_leg_place_mappings,
     _attach_sea_switch,
     _canonical_node_mapping_q,
-    _canonical_place_in_localities_q,
     _load_endpoint_mappings,
     _matching_journey_queryset,
-    _place_matching_prefetches,
 )
 from apps.matching.listed_price import listed_reward
 from apps.matching.policy import Phase2Policy
 from apps.matching.pricing import PricingError, calculate_pricing_quote
 from apps.matching.posting_pricing import RouteEstimate
 from apps.matching.ranking import rank_compatible_candidate
-from apps.parcels.models import DeliveryRequest, ParcelRequest
+from apps.parcels.models import DeliveryRequest
 from apps.routing.providers import RouteProvider, get_route_provider
 from apps.trips.constraints import (
     DEPARTURE_NOT_FUTURE_CODE,
@@ -59,7 +50,6 @@ from apps.trips.transport_rules import (
 
 from .l2_frozen_compatibility import (
     ACTIVE_DEAL_STATUSES,
-    _matching_locality_id,
     evaluate_compatibility,
 )
 
@@ -262,144 +252,6 @@ def compatible_journeys_for_request(
     return compatible[: policy.result_limit]
 
 
-def compatible_requests_for_journey(
-    *,
-    journey: Journey,
-    policy: Phase2Policy,
-    at=None,
-) -> list[CandidateEvaluation]:
-    at = at or timezone.now()
-    journey = _matching_journey_queryset(at=at).get(pk=journey.pk)
-    route_provider = get_route_provider(
-        external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
-    )
-    legs = list(journey._matching_legs)
-    if not legs:
-        return []
-    _attach_sea_switch([journey])
-    first_departure = legs[0].depart_at
-    # A pickup can occur inside the final DRIVE leg after that leg departs.
-    # Use its arrival as the route coverage end; an open-ended leg conservatively
-    # falls back to departure and is then decided by hard compatibility.
-    coverage_end = legs[-1].arrive_at or legs[-1].depart_at
-    canonical_journey = journey.schema_version >= 2
-    if canonical_journey:
-        route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
-        route_localities = {
-            locality_id
-            for locality_id in (_matching_locality_id(place) for place in route_nodes)
-            if locality_id is not None
-        }
-        node_ids = set()
-        airport_ids = set()
-    else:
-        route_nodes = [legs[0].origin, *[leg.destination for leg in legs]]
-        node_ids = {location.pk for location in route_nodes}
-        airport_ids = {
-            location.airport_id
-            for location in route_nodes
-            if location.airport_id is not None
-        }
-    active_deal = Deal.objects.filter(
-        delivery_request_id=OuterRef("pk"),
-        status__in=ACTIVE_DEAL_STATUSES,
-    )
-    queryset = (
-        # K7-E: the places (with parents and served mappings) are read for
-        # every candidate by compatibility and by the request block.
-        DeliveryRequest.objects.select_related(
-            "sender",
-            "pickup_location",
-            "delivery_location",
-            "pickup_place__parent",
-            "delivery_place__parent",
-        )
-        .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
-        .filter(
-            schema_version=3 if canonical_journey else 2,
-            status=ParcelRequest.Status.OPEN,
-            sender__is_active=True,
-            sender__is_banned=False,
-            ready_window_start__lte=coverage_end,
-            ready_window_end__gte=first_departure,
-            deadline_at__gte=first_departure,
-            # Dimensions are optional (Phase 8F-B). Filtering on them here
-            # would have made every unmeasured request invisible to every
-            # traveller — a posted request nobody can find is worse than the
-            # bounce the rule was meant to prevent.
-            actual_weight_kg__isnull=False,
-        )
-        .filter(
-            Q(target_traveler__isnull=True) | Q(target_traveler_id=journey.traveler_id)
-        )
-        .exclude(sender_id=journey.traveler_id)
-        .filter(not_blocked_with(journey.traveler_id, "sender_id"))
-        .annotate(has_active_deal_value=Exists(active_deal))
-        .filter(has_active_deal_value=False)
-        .annotate(
-            has_exact_pickup_node=Case(
-                When(
-                    _canonical_place_in_localities_q(
-                        field="pickup_place", locality_ids=route_localities
-                    )
-                    if canonical_journey
-                    else (
-                        Q(pickup_location_id__in=node_ids)
-                        | Q(pickup_location__airport_id__in=airport_ids)
-                    ),
-                    then=Value(1),
-                ),
-                default=Value(0),
-                output_field=IntegerField(),
-            ),
-            has_exact_delivery_node=Case(
-                When(
-                    _canonical_place_in_localities_q(
-                        field="delivery_place", locality_ids=route_localities
-                    )
-                    if canonical_journey
-                    else (
-                        Q(delivery_location_id__in=node_ids)
-                        | Q(delivery_location__airport_id__in=airport_ids)
-                    ),
-                    then=Value(1),
-                ),
-                default=Value(0),
-                output_field=IntegerField(),
-            ),
-        )
-        .order_by(
-            "-has_exact_pickup_node",
-            "-has_exact_delivery_node",
-            "-created_at",
-            "pk",
-        )[: policy.candidate_scan_limit]
-    )
-    evaluations = [
-        evaluate_candidate(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=policy,
-            at=at,
-            route_provider=route_provider,
-        )
-        for delivery_request in queryset
-    ]
-    compatible = [row for row in evaluations if row.compatibility.compatible]
-    compatible.sort(
-        key=lambda row: (
-            -(row.ranking or {}).get("score", 0),
-            row.compatibility.added_distance_meters,
-            row.delivery_request.created_at,
-            row.delivery_request.pk,
-        )
-    )
-    return compatible[: policy.result_limit]
-
-
-# -- apps/matching/posting_pricing.py ----------------------------------------
-
-
 def estimate_request_route(delivery_request) -> RouteEstimate:
     """Great-circle distance between the request's own endpoints.
 
@@ -553,49 +405,3 @@ def _validate_leg_sequence(
                 "Each leg must begin where the previous leg ends.",
             )
     validate_leg_times(legs)
-
-
-# -- apps/trips/lifecycle.py -------------------------------------------------
-
-
-def with_lifecycle(queryset, *, at=None):
-    from apps.deals.activity import activity_q
-    from apps.deals.models import Deal
-
-    at = at or timezone.now()
-    legs = JourneyLeg.objects.filter(journey_id=OuterRef("pk"))
-    deals = Deal.objects.filter(journey_id=OuterRef("pk"), funded_at__isnull=False)
-    return queryset.alias(
-        remaining_inventory=Exists(legs.filter(
-            Q(depart_at__gt=at)
-            # Legacy DRIVE matching permits pickup along a leg. Canonical V2
-            # matching uses departure nodes; do not reinterpret either model.
-            | Q(journey__schema_version=1, mode="DRIVE", arrive_at__gt=at)
-        )),
-        travel_begun=Exists(deals.filter(pickup_confirmed_at__isnull=False)),
-        funded_dependency=Exists(deals.filter(activity_q("active"))),
-        unfinished_leg=Exists(legs.filter(Q(arrive_at__isnull=True) | Q(arrive_at__gt=at))),
-        any_leg=Exists(legs),
-    ).annotate(lifecycle_status=Case(
-        When(~Q(status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS]), then="status"),
-        When(Q(status=Journey.Status.IN_PROGRESS) | Q(travel_begun=True), then=Case(
-            When(any_leg=True, unfinished_leg=False, then=Value(Journey.Status.COMPLETED)),
-            default=Value(Journey.Status.IN_PROGRESS),
-        )),
-        When(remaining_inventory=False, funded_dependency=False, then=Value(Journey.Status.EXPIRED)),
-        default="status", output_field=CharField(),
-    ))
-
-
-def discoverable(queryset, *, at=None):
-    """Journeys a member may find and offer on right now.
-
-    A paused journey is not discoverable (spec 5.7), whoever paused it; this
-    is the one filter every scan, listing and the Matches tier shares.
-    """
-
-    return with_lifecycle(queryset, at=at).filter(
-        lifecycle_status__in=[Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS],
-        remaining_inventory=True,
-        paused_at__isnull=True,
-    )

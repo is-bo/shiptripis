@@ -28,6 +28,7 @@ from apps.accounts.models import User
 from apps.chat.models import ChatMessage
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal, DealLegAllocation, DealTermsSnapshot
+from apps.finance.tests.factories import place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
 from apps.matching.models import Match, Offer
@@ -94,7 +95,7 @@ def _ensure_business_settings() -> BusinessSettingsVersion:
 
 
 def _location(label: str, owner: User | None = None) -> Location:
-    return Location.objects.create(
+    return place_for(Location.objects.create(
         kind=Location.Kind.MAP_POINT,
         normalized_label=f"exact {label}",
         public_label=label,
@@ -107,7 +108,7 @@ def _location(label: str, owner: User | None = None) -> Location:
         coarse_longitude=Decimal("3.040000"),
         owner=owner,
         created_by=owner,
-    )
+    ))
 
 
 class V1OfferDealTests(APITestCase):
@@ -124,7 +125,9 @@ class V1OfferDealTests(APITestCase):
         self.journey = Journey.objects.create(
             traveler=self.traveler,
             start_location=self.pickup,
+            start_place=self.pickup.canonical_place,
             destination_location=self.delivery,
+            destination_place=self.delivery.canonical_place,
             status=Journey.Status.ACTIVE,
             published_at=timezone.now(),
         )
@@ -133,7 +136,9 @@ class V1OfferDealTests(APITestCase):
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
             origin=self.pickup,
+            origin_place=self.pickup.canonical_place,
             destination=self.midpoint,
+            destination_place=self.midpoint.canonical_place,
             depart_at=depart,
             arrive_at=depart + timedelta(hours=3),
             capacity_kg=Decimal("4.00"),
@@ -143,7 +148,9 @@ class V1OfferDealTests(APITestCase):
             position=1,
             mode=JourneyLeg.Mode.DRIVE,
             origin=self.midpoint,
+            origin_place=self.midpoint.canonical_place,
             destination=self.delivery,
+            destination_place=self.delivery.canonical_place,
             depart_at=depart + timedelta(hours=4),
             arrive_at=depart + timedelta(hours=7),
             capacity_kg=Decimal("4.00"),
@@ -155,9 +162,10 @@ class V1OfferDealTests(APITestCase):
         return DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=2,
             pickup_location=self.pickup,
+            pickup_place=self.pickup.canonical_place,
             delivery_location=self.delivery,
+            delivery_place=self.delivery.canonical_place,
             ready_window_start=depart - timedelta(hours=1),
             ready_window_end=depart + timedelta(hours=1),
             deadline_at=depart + timedelta(hours=8),
@@ -176,7 +184,6 @@ class V1OfferDealTests(APITestCase):
             no_prohibited_goods=True,
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
-            base_amount_dzd=None,
         )
 
     def _propose(self, delivery_request: DeliveryRequest | None = None):
@@ -211,7 +218,6 @@ class V1OfferDealTests(APITestCase):
             offer.business_settings_version
             == BusinessSettingsVersion.objects.get(status="active")
         )
-        assert offer.match.trip_id is None
         assert offer.match.start_leg_id == self.first_leg.pk
         assert offer.match.end_leg_id == self.second_leg.pk
 
@@ -525,7 +531,9 @@ class V1CapacityConcurrencyTests(TransactionTestCase):
         journey = self.journey = Journey.objects.create(
             traveler=self.traveler,
             start_location=origin,
+            start_place=origin.canonical_place,
             destination_location=destination,
+            destination_place=destination.canonical_place,
             status=Journey.Status.ACTIVE,
             published_at=now,
         )
@@ -534,7 +542,9 @@ class V1CapacityConcurrencyTests(TransactionTestCase):
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
             origin=origin,
+            origin_place=origin.canonical_place,
             destination=destination,
+            destination_place=destination.canonical_place,
             depart_at=now + timedelta(days=2),
             arrive_at=now + timedelta(days=2, hours=3),
             capacity_kg=Decimal("4.00"),
@@ -544,9 +554,10 @@ class V1CapacityConcurrencyTests(TransactionTestCase):
             delivery_request = DeliveryRequest.objects.create(
                 sender=self.sender,
                 kind=ParcelRequest.Kind.DELIVERY,
-                schema_version=2,
-                pickup_location=origin,
+                    pickup_location=origin,
+                    pickup_place=origin.canonical_place,
                 delivery_location=destination,
+                delivery_place=destination.canonical_place,
                 ready_window_start=now + timedelta(days=2, hours=-1),
                 ready_window_end=now + timedelta(days=2, hours=1),
                 deadline_at=now + timedelta(days=2, hours=4),
@@ -726,9 +737,10 @@ class V1NegotiationConcurrencyTests(TransactionTestCase):
         self.request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=2,
             pickup_location=self.origin,
+            pickup_place=self.origin.canonical_place,
             delivery_location=self.destination,
+            delivery_place=self.destination.canonical_place,
             ready_window_start=now + timedelta(hours=23),
             ready_window_end=now + timedelta(days=1, hours=2),
             deadline_at=now + timedelta(days=2),
@@ -753,7 +765,9 @@ class V1NegotiationConcurrencyTests(TransactionTestCase):
             journey = Journey.objects.create(
                 traveler=traveler,
                 start_location=self.origin,
+                start_place=self.origin.canonical_place,
                 destination_location=self.destination,
+                destination_place=self.destination.canonical_place,
                 status=Journey.Status.ACTIVE,
                 published_at=now,
             )
@@ -762,7 +776,9 @@ class V1NegotiationConcurrencyTests(TransactionTestCase):
                 position=0,
                 mode=JourneyLeg.Mode.DRIVE,
                 origin=self.origin,
+                origin_place=self.origin.canonical_place,
                 destination=self.destination,
+                destination_place=self.destination.canonical_place,
                 depart_at=now + timedelta(days=1, hours=index),
                 arrive_at=now + timedelta(days=1, hours=index + 2),
                 capacity_kg=Decimal("5.00"),

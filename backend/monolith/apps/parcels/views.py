@@ -3,9 +3,7 @@
 Endpoints:
   GET  /api/parcels                         — list (mine, ?status=, ?kind=)
   POST /api/parcels/media                   — stage the required item photo
-  POST /api/parcels/delivery                — legacy airport/DZD compat write
   POST /api/parcels/delivery/v1             — create a canonical-place request
-  POST /api/parcels/product                 — retired (410 Gone)
   GET  /api/parcels/<id>                    — retrieve
   POST /api/parcels/<id>/cancel             — cancel (owner only, while open)
   POST /api/parcels/<id>/media              — attach a further photo
@@ -185,15 +183,12 @@ def _read_queryset():
         locality__active=True,
     ).select_related("locality", "locality__parent")
     return with_lifecycle(ParcelRequest.objects.all()).select_related(
-        "origin",
-        "destination",
         "sender",
         "deliveryrequest",
         "deliveryrequest__pickup_location",
         "deliveryrequest__delivery_location",
         "deliveryrequest__pickup_place",
         "deliveryrequest__delivery_place",
-        "productrequest",
     ).prefetch_related(
         "media",
         "deliveryrequest__deals",
@@ -455,15 +450,11 @@ class DeliveryV1CreateView(APIView):
                 # the same 0 -> chosen row a Boost set a minute later writes.
                 boost_eur_cents=0,
                 kind=ParcelRequest.Kind.DELIVERY,
-                schema_version=3,
                 status=initial_status,
-                origin=None,
-                destination=None,
                 pickup_place=pickup_place,
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
                 delivery_location=delivery_location,
-                weight_kg=None,
                 item_type=data["category"],
                 description=data["description"],
                 deadline_at=data["deadline_at"],
@@ -487,7 +478,6 @@ class DeliveryV1CreateView(APIView):
                 customs_responsibilities_understood=data[
                     "customs_responsibilities_understood"
                 ],
-                base_amount_dzd=None,
             )
             # The photo is attached in the same commit as the request it
             # belongs to. There is therefore no window in which a request
@@ -542,7 +532,6 @@ class DeliveryV1CreateView(APIView):
                     "parcel_id": parcel.id,
                     "kind": parcel.kind,
                     "sender_id": request.user.id,
-                    "schema_version": parcel.schema_version,
                     "currency": "EUR",
                     "status": parcel.status,
                 },
@@ -567,11 +556,6 @@ class ParcelDetailView(APIView):
             _read_queryset(),
             pk=pk,
         )
-        if parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return Response(
-                {"detail": "ProductRequest history is admin-only in Wassla V1."},
-                status=status.HTTP_410_GONE,
-            )
         if parcel.target_traveler_id is not None and request.user.id not in {
             parcel.sender_id,
             parcel.target_traveler_id,
@@ -587,14 +571,7 @@ class ParcelCancelView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def post(self, request: Request, pk: int) -> Response:
-        base = get_object_or_404(ParcelRequest.objects.only("kind"), pk=pk)
-        if base.kind == ParcelRequest.Kind.PRODUCT:
-            return Response(
-                {
-                    "detail": "ProductRequest is retired and preserved as read-only history."
-                },
-                status=status.HTTP_410_GONE,
-            )
+        get_object_or_404(ParcelRequest.objects.only("pk"), pk=pk)
         try:
             result = cancel_delivery_request(request_id=pk, actor_id=request.user.id)
         except ParcelCancellationForbidden as exc:
@@ -703,12 +680,6 @@ class ParcelMediaUploadView(APIView):
 
     def post(self, request: Request, pk: int) -> Response:
         parcel = get_object_or_404(ParcelRequest, pk=pk)
-        if parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return _error(
-                "product_request_retired",
-                "ProductRequest is retired and preserved as read-only history.",
-                status.HTTP_410_GONE,
-            )
         if parcel.sender_id != request.user.id:
             return _error(
                 "not_authorized",

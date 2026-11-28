@@ -8,7 +8,6 @@ Related files: deliveries.md (deal states, delivery code buffer, protection wind
 - A chat thread is simply the match. There is no group chat, no chat before payment.
 - Chat opens only once the deal is funded (money paid). Before that the app says "Chat isn't available yet. Chat opens for this delivery once payment is confirmed." and offers a "Go to payment" action to the sender.
 - The inbox ("Chat" tab) only lists threads whose deal was funded at some point. Empty inbox text: "No conversations. Chat opens once a delivery is paid for."
-- Matches on the old product-request type are refused with reason `product_request_retired` (not in the app).
 <!-- src: backend/monolith/apps/matching/services.py, backend/monolith/apps/chat/views.py, mobile/lib/l10n/app_en.arb -->
 
 ## When can a user send a message, and when is the thread read-only?
@@ -25,7 +24,6 @@ Sending needs all of: the user is a party, the deal exists, the deal is funded, 
 | `no_accepted_offer` | 402 | no deal yet (offer not accepted) |
 | `payment_pending` | 402 | deal exists but is not funded |
 | `match_closed` | 402 | deal is closed (see list above) |
-| `product_request_retired` | 402 | retired request type |
 
 Staff cannot unlock chat for an unfunded deal from the chat itself; the rule follows the deal's funded state.
 <!-- src: backend/monolith/apps/matching/services.py (chat_eligibility, chat_history_visible), backend/monolith/apps/chat/views.py -->

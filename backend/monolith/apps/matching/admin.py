@@ -36,9 +36,9 @@ class MatchEventInline(admin.TabularInline):
 
 @admin.register(Match)
 class MatchAdmin(admin.ModelAdmin):
-    list_display = ("id", "parcel", "trip", "sender", "traveler", "status", "created_at")
+    list_display = ("id", "parcel", "journey", "sender", "traveler", "status", "created_at")
     list_filter = ("status",)
-    search_fields = ("parcel__id", "trip__id", "sender__email", "traveler__email")
+    search_fields = ("parcel__id", "journey__id", "sender__email", "traveler__email")
     readonly_fields = (
         "matching_version",
         "matched_distance_meters",

@@ -23,7 +23,7 @@ from rest_framework.views import APIView
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.marketplace_policy import InvalidMarketplacePolicy
 from apps.deals.serializers import DealSerializer
-from apps.parcels.models import DeliveryRequest, ParcelRequest
+from apps.parcels.models import DeliveryRequest
 from apps.trips.models import Journey
 
 from .discovery import (
@@ -60,16 +60,6 @@ from .v1_services import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-def _product_retired_response() -> Response:
-    return Response(
-        {
-            "code": "product_request_retired",
-            "detail": "ProductRequest/Kaba offer mutations are retired in Wassla V1.",
-        },
-        status=status.HTTP_410_GONE,
-    )
 
 
 def _domain_error_response(exc: Exception) -> Response:
@@ -178,11 +168,7 @@ class CounterOfferV1View(APIView):
     def post(self, request: Request, pk: int) -> Response:
         serializer = CounterOfferV1Serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        pending_offer = get_object_or_404(
-            Offer.objects.select_related("match__parcel"), pk=pk
-        )
-        if pending_offer.match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return _product_retired_response()
+        pending_offer = get_object_or_404(Offer, pk=pk)
         try:
             offer = counter_offer(
                 pending_offer=pending_offer,
@@ -219,11 +205,7 @@ class OfferAcceptV1View(APIView):
     def post(self, request: Request, pk: int) -> Response:
         serializer = OfferAcceptV1Serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        pending_offer = get_object_or_404(
-            Offer.objects.select_related("match__parcel"), pk=pk
-        )
-        if pending_offer.match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return _product_retired_response()
+        pending_offer = get_object_or_404(Offer, pk=pk)
         try:
             accepted = accept_offer(
                 pending_offer=pending_offer,

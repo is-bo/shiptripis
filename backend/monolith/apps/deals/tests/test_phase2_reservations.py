@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.finance.tests.factories import place_for
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal, DealEvent, DealLegAllocation, DealTermsSnapshot
@@ -35,7 +36,7 @@ def _client(user: User) -> APIClient:
 
 
 def _location(label: str, latitude: str, longitude: str) -> Location:
-    return Location.objects.create(
+    return place_for(Location.objects.create(
         kind=Location.Kind.MAP_POINT,
         normalized_label=f"Exact {label}",
         public_label=label,
@@ -46,7 +47,7 @@ def _location(label: str, latitude: str, longitude: str) -> Location:
         longitude=Decimal(longitude),
         coarse_latitude=Decimal(latitude).quantize(Decimal("0.1")),
         coarse_longitude=Decimal(longitude).quantize(Decimal("0.1")),
-    )
+    ))
 
 
 class Phase2ReservationLifecycleTests(TestCase):
@@ -65,7 +66,9 @@ class Phase2ReservationLifecycleTests(TestCase):
         self.journey = Journey.objects.create(
             traveler=self.traveler,
             start_location=self.origin,
+            start_place=self.origin.canonical_place,
             destination_location=self.destination,
+            destination_place=self.destination.canonical_place,
             status=Journey.Status.ACTIVE,
             published_at=self.now,
         )
@@ -74,7 +77,9 @@ class Phase2ReservationLifecycleTests(TestCase):
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
             origin=self.origin,
+            origin_place=self.origin.canonical_place,
             destination=self.midpoint,
+            destination_place=self.midpoint.canonical_place,
             depart_at=self.now + timedelta(days=1),
             arrive_at=self.now + timedelta(days=1, hours=2),
             capacity_kg=Decimal("10.00"),
@@ -85,7 +90,9 @@ class Phase2ReservationLifecycleTests(TestCase):
             position=1,
             mode=JourneyLeg.Mode.DRIVE,
             origin=self.midpoint,
+            origin_place=self.midpoint.canonical_place,
             destination=self.destination,
+            destination_place=self.destination.canonical_place,
             depart_at=self.now + timedelta(days=1, hours=3),
             arrive_at=self.now + timedelta(days=1, hours=5),
             capacity_kg=Decimal("10.00"),
@@ -99,9 +106,10 @@ class Phase2ReservationLifecycleTests(TestCase):
         return DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=2,
             pickup_location=self.origin,
+            pickup_place=self.origin.canonical_place,
             delivery_location=self.destination,
+            delivery_place=self.destination.canonical_place,
             ready_window_start=self.now + timedelta(hours=1),
             ready_window_end=self.now + timedelta(hours=2),
             deadline_at=self.now + timedelta(days=2),

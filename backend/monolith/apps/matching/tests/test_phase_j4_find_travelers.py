@@ -105,7 +105,6 @@ class FindTravelersFixture(CanonicalOfferFixture):
         lyon = self._locality("FR", "Lyon", "45.7640", "4.8357")
         journey = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=self.jijel,
             destination_place=lyon,
             status=Journey.Status.ACTIVE,
@@ -174,7 +173,6 @@ class CompatibilityAuthorityTests(FindTravelersFixture, TestCase):
         oran = self._locality("DZ", "Oran", "35.6976", "-0.6337")
         elsewhere = Journey.objects.create(
             traveler=self.other,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=oran,
             status=Journey.Status.ACTIVE,
@@ -315,7 +313,6 @@ class RouteProjectionTests(FindTravelersFixture, TestCase):
         traveler = self._direct_traveler()
         direct = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=self.jijel,
             status=Journey.Status.ACTIVE,
@@ -943,7 +940,6 @@ class MatchExplanationTests(FindTravelersFixture, TestCase):
         _approve_kyc(traveler, "j4road")
         direct = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=self.jijel,
             status=Journey.Status.ACTIVE,

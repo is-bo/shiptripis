@@ -79,7 +79,6 @@ class ChatThreadSerializer(serializers.Serializer):
     counterparty_id = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     counterparty_photo = serializers.SerializerMethodField()
-    route = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
     can_send = serializers.SerializerMethodField()
     last_message = serializers.SerializerMethodField()
@@ -125,17 +124,3 @@ class ChatThreadSerializer(serializers.Serializer):
     def get_last_message_removed(self, obj) -> bool:
         return bool(obj.last_removed)
 
-    def get_route(self, obj) -> str:
-        """Coarse route label.
-
-        V1 requests carry city labels and may have no airport at all, so the
-        airport codes are a fallback for legacy rows rather than the primary
-        source. Deliberately coarse in both cases: the inbox is a list, and a
-        street address has no business appearing in one.
-        """
-        parcel = obj.parcel
-        start = parcel.pickup_city or parcel.origin_id or ""
-        end = parcel.delivery_city or parcel.destination_id or ""
-        if not start and not end:
-            return ""
-        return f"{start} → {end}"

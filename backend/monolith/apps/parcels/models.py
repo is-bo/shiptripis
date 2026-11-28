@@ -3,7 +3,6 @@
 Per ARCHITECTURE.md §11:
 - `ParcelRequest` — base row via Django multi-table inheritance.
 - `DeliveryRequest(ParcelRequest)` — sender ships an item they already own.
-- `ProductRequest(ParcelRequest)` — sender asks the traveler to BUY then carry.
 - `ParcelMedia` — photos referencing object storage (bucket + object_key).
 
 Status machine:
@@ -11,9 +10,8 @@ Status machine:
                   ↘ cancelled
                   ↘ expired
 
-Pricing intent (from sender) is captured here as `base_amount_dzd` (delivery)
-or `product_price_dzd` (product). The authoritative *frozen* amounts live on
-the Offer row when a traveler accepts/counters (CLAUDE.md §6).
+The sender's posted reward is an intent only; the authoritative *frozen*
+amounts live on the Offer row when a traveler accepts/counters (CLAUDE.md §6).
 """
 
 from __future__ import annotations
@@ -26,22 +24,14 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
-from apps.trips.models import Airport
-
 from . import tracking
 
 
 class ParcelRequest(models.Model):
-    """Base row for a sender's request.
-
-    Two concrete subclasses use multi-table inheritance:
-    - DeliveryRequest (kind=delivery)
-    - ProductRequest  (kind=product)
-    """
+    """Base row for a sender's request; `DeliveryRequest` extends it."""
 
     class Kind(models.TextChoices):
         DELIVERY = "delivery", "Delivery"
-        PRODUCT = "product", "Product"
 
     class Status(models.TextChoices):
         #: V1 posting-deposit mode only. The sender has created the request but
@@ -71,29 +61,6 @@ class ParcelRequest(models.Model):
     )
     kind = models.CharField(max_length=12, choices=Kind.choices, db_index=True)
 
-    origin = models.ForeignKey(
-        Airport,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="parcels_from",
-    )
-    destination = models.ForeignKey(
-        Airport,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="parcels_to",
-    )
-    pickup_city = models.CharField(max_length=80, blank=True, default="")
-    delivery_city = models.CharField(max_length=80, blank=True, default="")
-
-    weight_kg = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1)],
-        help_text="Legacy integer weight. V1 uses DeliveryRequest.actual_weight_kg.",
-    )
     item_type = models.CharField(
         max_length=16, choices=ItemType.choices, default=ItemType.OTHER
     )
@@ -137,22 +104,12 @@ class ParcelRequest(models.Model):
         db_table = "parcels_request"
         ordering = ["-created_at"]
         indexes = [
-            models.Index(
-                fields=["origin", "destination", "status"],
-                name="parcels_corridor_idx",
-            ),
             models.Index(fields=["sender", "-created_at"], name="parcels_sender_idx"),
             models.Index(fields=["kind", "status"], name="parcels_kind_status_idx"),
         ]
-        constraints = [
-            models.CheckConstraint(
-                condition=~models.Q(origin=models.F("destination")),
-                name="parcels_origin_neq_destination",
-            ),
-        ]
 
     def __str__(self) -> str:
-        return f"#{self.id} {self.kind} {self.origin_id or '?'}→{self.destination_id or '?'}"
+        return f"#{self.id} {self.kind}"
 
     @classmethod
     def from_db(cls, db, field_names, values):
@@ -199,16 +156,11 @@ class ParcelRequest(models.Model):
 class DeliveryRequest(ParcelRequest):
     """Sender already owns the item; offers a base amount, traveler keeps 75%.
 
-    New V1 rows use canonical catalogue places (schema_version=3).  The
-    optional Location rows are operational preferred pickup/dropoff details;
-    they are scoped to the selected Place and never participate in matching.
+    The route is two catalogue places. The optional Location rows are
+    operational preferred pickup/dropoff details; they are scoped to the
+    selected Place and never participate in matching.
     """
 
-    schema_version = models.PositiveSmallIntegerField(
-        default=1,
-        validators=[MinValueValidator(1), MaxValueValidator(3)],
-        help_text="1 is legacy airport/DZD, 2 is legacy V1 pins, 3 is canonical geography V1.",
-    )
     pickup_place = models.ForeignKey(
         "locations.Place",
         null=True,
@@ -324,26 +276,15 @@ class DeliveryRequest(ParcelRequest):
     declared_value_is_accurate = models.BooleanField(default=False)
     customs_responsibilities_understood = models.BooleanField(default=False)
 
-    base_amount_dzd = models.PositiveIntegerField(
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(100)],
-        help_text="Legacy proposed payout in DZD. Null for V1 EUR requests.",
-    )
-
     class Meta:
         db_table = "parcels_delivery"
         indexes = [
             models.Index(
-                fields=["schema_version", "pickup_location", "delivery_location"],
-                name="parcels_v1_route_idx",
-            ),
-            models.Index(
-                fields=["schema_version", "pickup_place", "delivery_place"],
+                fields=["pickup_place", "delivery_place"],
                 name="parcels_v1_place_route_idx",
             ),
             models.Index(
-                fields=["schema_version", "ready_window_start", "ready_window_end"],
+                fields=["ready_window_start", "ready_window_end"],
                 name="parcels_v1_ready_window_idx",
             ),
             models.Index(
@@ -353,22 +294,14 @@ class DeliveryRequest(ParcelRequest):
         ]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(schema_version__in=(1, 2, 3)),
-                name="parcels_delivery_schema_ver",
-            ),
-            models.CheckConstraint(
                 condition=(
-                    models.Q(schema_version__in=(1, 2))
-                    | (
-                        models.Q(schema_version=3)
-                        & models.Q(pickup_place__isnull=False)
-                        & models.Q(delivery_place__isnull=False)
-                        & models.Q(ready_window_start__isnull=False)
-                        & models.Q(ready_window_end__isnull=False)
-                        & models.Q(actual_weight_kg__isnull=False)
-                        & models.Q(declared_value_eur_cents__isnull=False)
-                        & models.Q(traveler_reward_eur_cents__isnull=False)
-                    )
+                    models.Q(pickup_place__isnull=False)
+                    & models.Q(delivery_place__isnull=False)
+                    & models.Q(ready_window_start__isnull=False)
+                    & models.Q(ready_window_end__isnull=False)
+                    & models.Q(actual_weight_kg__isnull=False)
+                    & models.Q(declared_value_eur_cents__isnull=False)
+                    & models.Q(traveler_reward_eur_cents__isnull=False)
                 ),
                 name="parcels_delivery_v1_required",
             ),
@@ -417,23 +350,13 @@ class DeliveryRequest(ParcelRequest):
             ),
             models.CheckConstraint(
                 condition=(
-                    models.Q(schema_version__in=(1, 2))
-                    | (
-                        models.Q(schema_version=3)
-                        & models.Q(description_is_accurate=True)
-                        & models.Q(item_is_legal=True)
-                        & models.Q(no_prohibited_goods=True)
-                        & models.Q(declared_value_is_accurate=True)
-                        & models.Q(customs_responsibilities_understood=True)
-                    )
+                    models.Q(description_is_accurate=True)
+                    & models.Q(item_is_legal=True)
+                    & models.Q(no_prohibited_goods=True)
+                    & models.Q(declared_value_is_accurate=True)
+                    & models.Q(customs_responsibilities_understood=True)
                 ),
                 name="parcels_delivery_v1_safety",
-            ),
-            models.CheckConstraint(
-                condition=(
-                    models.Q(schema_version=1) | models.Q(base_amount_dzd__isnull=True)
-                ),
-                name="parcels_delivery_v1_no_dzd",
             ),
             models.CheckConstraint(
                 condition=(
@@ -452,48 +375,30 @@ class DeliveryRequest(ParcelRequest):
 
     def clean(self):
         super().clean()
-        if self.schema_version not in (2, 3):
-            return
         errors = {}
-        if self.schema_version == 3:
-            for field in ("pickup_place", "delivery_place"):
-                place = getattr(self, field, None)
-                if place is None:
-                    errors[field] = "A canonical locality or airport is required."
-                elif not place.active or place.place_type not in {
-                    "locality",
-                    "airport",
-                }:
-                    errors[field] = (
-                        "Place must be an active selectable locality or airport."
-                    )
-            if self.pickup_place_id == self.delivery_place_id and self.pickup_place_id:
-                errors["delivery_place"] = "Pickup and delivery places must differ."
-            for field, place_field in (
-                ("pickup_location", "pickup_place"),
-                ("delivery_location", "delivery_place"),
+        for field in ("pickup_place", "delivery_place"):
+            place = getattr(self, field, None)
+            if place is None:
+                errors[field] = "A canonical locality or airport is required."
+            elif not place.active or place.place_type not in {
+                "locality",
+                "airport",
+            }:
+                errors[field] = "Place must be an active selectable locality or airport."
+        if self.pickup_place_id == self.delivery_place_id and self.pickup_place_id:
+            errors["delivery_place"] = "Pickup and delivery places must differ."
+        for field, place_field in (
+            ("pickup_location", "pickup_place"),
+            ("delivery_location", "delivery_place"),
+        ):
+            location = getattr(self, field, None)
+            place = getattr(self, place_field, None)
+            if location is not None and location.canonical_place_id != getattr(
+                place, "pk", None
             ):
-                location = getattr(self, field, None)
-                place = getattr(self, place_field, None)
-                if location is not None and location.canonical_place_id != getattr(
-                    place, "pk", None
-                ):
-                    errors[field] = (
-                        "Preferred point must belong to its selected canonical place."
-                    )
-        if self.schema_version == 2:
-            # Schema 2 is retained for private pre-Phase-8C fixtures only.
-            # New marketplace writes use schema 3 below.
-            pass
-        for field in ("origin", "destination", "weight_kg"):
-            if (
-                getattr(self, f"{field}_id" if field != "weight_kg" else field)
-                is not None
-            ):
-                errors[field] = "Legacy route/weight fields must be empty for V1."
-        for field in ("pickup_city", "delivery_city"):
-            if getattr(self, field):
-                errors[field] = "Legacy city fields must be empty for V1."
+                errors[field] = (
+                    "Preferred point must belong to its selected canonical place."
+                )
         for field in ("deadline_at", "title", "description", "category"):
             if not getattr(self, field):
                 errors[field] = "This field is required for V1 delivery requests."
@@ -533,24 +438,6 @@ class DeliveryRequest(ParcelRequest):
             and self.ranking_boost_expires_at is not None
             and self.ranking_boost_expires_at > at
         )
-
-
-class ProductRequest(ParcelRequest):
-    """Sender asks the traveler to BUY a product, then carry it.
-
-    `product_price_dzd` is what the traveler will pay at the store. Sender
-    pays price + base_fee + tiered commission (frozen on Offer).
-    """
-
-    product_url = models.URLField(blank=True, default="", max_length=500)
-    store_name = models.CharField(max_length=120, blank=True, default="")
-    product_price_dzd = models.PositiveIntegerField(
-        validators=[MinValueValidator(100)],
-        help_text="Item price in DZD; pricing engine derives commission.",
-    )
-
-    class Meta:
-        db_table = "parcels_product"
 
 
 class ParcelMedia(models.Model):

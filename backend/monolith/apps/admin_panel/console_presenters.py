@@ -34,8 +34,7 @@ def request_route(delivery_request) -> str:
                     getattr(delivery_request, "pickup_location", None),
                     "public_label",
                     "",
-                )
-                or getattr(delivery_request, "pickup_city", ""),
+                ),
             ),
             place_label(
                 getattr(delivery_request, "delivery_place", None),
@@ -43,8 +42,7 @@ def request_route(delivery_request) -> str:
                     getattr(delivery_request, "delivery_location", None),
                     "public_label",
                     "",
-                )
-                or getattr(delivery_request, "delivery_city", ""),
+                ),
             ),
         )
     )
@@ -122,15 +120,13 @@ def request_route_nodes(delivery_request) -> list[dict]:
             getattr(delivery_request, "pickup_place", None),
             getattr(
                 getattr(delivery_request, "pickup_location", None), "public_label", ""
-            )
-            or getattr(delivery_request, "pickup_city", ""),
+            ),
         ),
         place_node(
             getattr(delivery_request, "delivery_place", None),
             getattr(
                 getattr(delivery_request, "delivery_location", None), "public_label", ""
-            )
-            or getattr(delivery_request, "delivery_city", ""),
+            ),
         ),
     ]
 
@@ -183,7 +179,7 @@ def route_cell(nodes: list[dict]) -> dict:
 
 def parcel_summary(delivery_request) -> str:
     title = delivery_request.title or delivery_request.get_category_display()
-    weight = delivery_request.actual_weight_kg or delivery_request.weight_kg
+    weight = delivery_request.actual_weight_kg
     return f"{title} · {weight} kg" if weight is not None else title
 
 

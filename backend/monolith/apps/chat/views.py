@@ -75,13 +75,12 @@ class ChatMessagesView(ListAPIView, APIView):
 
     def get_queryset(self):
         match = get_object_or_404(
-            Match.objects.select_related("parcel").only(
+            Match.objects.only(
                 "id",
                 "sender_id",
                 "traveler_id",
                 "status",
                 "journey_id",
-                "parcel__kind",
             ),
             pk=self.kwargs["pk"],
         )
@@ -242,14 +241,12 @@ class ChatMessagesView(ListAPIView, APIView):
         # permanently miss N. The same lock serializes eligibility against
         # closing the Match; no financial or lifecycle rule is duplicated here.
         match = get_object_or_404(
-            Match.objects.select_for_update(no_key=True, of=("self",))
-            .select_related("parcel").only(
+            Match.objects.select_for_update(no_key=True, of=("self",)).only(
                 "id",
                 "sender_id",
                 "traveler_id",
                 "status",
                 "journey_id",
-                "parcel__kind",
             ),
             pk=pk,
         )
@@ -341,7 +338,6 @@ class ChatThreadsView(APIView):
                 "traveler",
                 "sender__profile_photo",
                 "traveler__profile_photo",
-                "parcel",
                 "deal",
             )
             .annotate(

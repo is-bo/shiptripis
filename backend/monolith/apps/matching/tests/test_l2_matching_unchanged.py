@@ -33,7 +33,6 @@ from apps.matching.policy import Phase2Policy
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.routing.geometry import haversine_meters
 from apps.routing.providers import RouteProviderError, RouteResult, UnavailableRouteProvider
-from apps.trips import lifecycle as live_lifecycle
 from apps.trips import services as live_trips
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.trips.services import JourneyDomainError
@@ -75,10 +74,6 @@ class _BrokenRoads(_FakeRoads):
         raise RouteProviderError("down")
 
 
-def _has_column(model, name: str) -> bool:
-    return any(field.name == name for field in model._meta.concrete_fields)
-
-
 @contextmanager
 def _as_stored():
     """The version each write path stored, for the frozen code's reads."""
@@ -87,10 +82,6 @@ def _as_stored():
         Journey, "schema_version", 2, create=True
     ):
         yield
-
-
-def _versioned(model, value: int) -> dict:
-    return {"schema_version": value} if _has_column(model, "schema_version") else {}
 
 
 class MatchingUnchangedByL2Tests(SeaWorld, TestCase):
@@ -392,7 +383,7 @@ class MatchingUnchangedByL2Tests(SeaWorld, TestCase):
         self.assertGreater(compatible, 40)
         self.assertGreater(compared - compatible, 400)
 
-    def test_both_scans_return_the_same_candidates(self):
+    def test_the_request_scan_returns_the_same_candidates(self):
         policy = self._policies()[0]
 
         def rows(evaluations):
@@ -426,20 +417,6 @@ class MatchingUnchangedByL2Tests(SeaWorld, TestCase):
                 )
                 self.assertEqual(old, new)
                 found += len(new)
-        for name, journey in self.journeys.items():
-            with self.subTest(journey=name):
-                old = rows(
-                    frozen.compatible_requests_for_journey(
-                        journey=journey, policy=policy, at=self.at
-                    )
-                )
-                new = rows(
-                    live_discovery.compatible_requests_for_journey(
-                        journey=journey, policy=policy, at=self.at
-                    )
-                )
-                self.assertEqual(old, new)
-                found += len(new)
         self.assertGreater(found, 10)
 
     def test_the_posting_estimate_is_the_same(self):
@@ -460,7 +437,7 @@ class MatchingUnchangedByL2Tests(SeaWorld, TestCase):
         self.assertEqual(
             frozen.estimate_request_route(SimpleNamespace(schema_version=3, **draft)),
             live_posting.estimate_request_route(
-                live_posting.draft_request(**_versioned(DeliveryRequest, 3), **draft)
+                live_posting.draft_request(**draft)
             ),
         )
 
@@ -486,27 +463,3 @@ class MatchingUnchangedByL2Tests(SeaWorld, TestCase):
                 self.assertEqual(old, new)
                 refused += old is not None
         self.assertGreaterEqual(refused, 4)
-
-    def test_the_lifecycle_and_discoverable_journeys_are_the_same(self):
-        for at in (
-            self.now,
-            self.now + timedelta(days=3, hours=1),
-            self.now + timedelta(days=4),
-            self.now + timedelta(days=10),
-        ):
-            with self.subTest(at=at):
-                for old_fn, new_fn in (
-                    (frozen.with_lifecycle, live_lifecycle.with_lifecycle),
-                    (frozen.discoverable, live_lifecycle.discoverable),
-                ):
-                    old = list(
-                        old_fn(Journey.objects.order_by("pk"), at=at).values_list(
-                            "pk", "lifecycle_status"
-                        )
-                    )
-                    new = list(
-                        new_fn(Journey.objects.order_by("pk"), at=at).values_list(
-                            "pk", "lifecycle_status"
-                        )
-                    )
-                    self.assertEqual(old, new)

@@ -104,7 +104,6 @@ class RouteMatchingFixture(FindTravelersFixture):
         return DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=3,
             status=status,
             pickup_place=origin,
             delivery_place=destination,
@@ -123,7 +122,6 @@ class RouteMatchingFixture(FindTravelersFixture):
             no_prohibited_goods=True,
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
-            base_amount_dzd=None,
         )
 
     def journey_over(self, traveler, stops, *, status=Journey.Status.ACTIVE):
@@ -136,7 +134,6 @@ class RouteMatchingFixture(FindTravelersFixture):
 
         journey = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=stops[0][0],
             destination_place=stops[-1]
             if not isinstance(stops[-1], tuple)
@@ -380,7 +377,6 @@ class OwnerScenarioTests(RouteMatchingFixture, TestCase):
     def test_a_draft_written_before_the_rule_cannot_be_published(self, _publish):
         journey = Journey.objects.create(
             traveler=self.other,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=self.paris,
             status=Journey.Status.DRAFT,

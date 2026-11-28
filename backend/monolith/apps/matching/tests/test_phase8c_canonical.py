@@ -192,7 +192,6 @@ class CanonicalLocalityMatchingTests(TestCase):
         return DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=3,
             pickup_place=origin,
             delivery_place=destination,
             pickup_location=pickup_point,
@@ -215,14 +214,12 @@ class CanonicalLocalityMatchingTests(TestCase):
             no_prohibited_goods=True,
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
-            base_amount_dzd=None,
         )
 
     def _drive_journey(self, origin: Place, destination: Place) -> Journey:
         depart = self.now + timedelta(days=2)
         journey = Journey.objects.create(
             traveler=self.traveler,
-            schema_version=2,
             start_place=origin,
             destination_place=destination,
             status=Journey.Status.ACTIVE,
@@ -323,7 +320,6 @@ class CanonicalLocalityMatchingTests(TestCase):
         depart = self.now + timedelta(days=2)
         journey = Journey.objects.create(
             traveler=self.traveler,
-            schema_version=2,
             start_place=self.cdg,
             destination_place=self.jijel,
             status=Journey.Status.ACTIVE,
@@ -426,7 +422,6 @@ class CanonicalLocalityMatchingTests(TestCase):
 
         journey = Journey.objects.create(
             traveler=self.traveler,
-            schema_version=2,
             start_place=legs[0][1],
             destination_place=legs[-1][2],
             status=Journey.Status.ACTIVE,

@@ -235,10 +235,11 @@ def _grow_same_person_activity(scenario, count):
         DeliveryRequest.objects.create(
             sender=scenario.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=2,
             status=ParcelRequest.Status.OPEN,
             pickup_location=request.pickup_location,
+            pickup_place=request.pickup_location.canonical_place,
             delivery_location=request.delivery_location,
+            delivery_place=request.delivery_location.canonical_place,
             ready_window_start=request.ready_window_start,
             ready_window_end=request.ready_window_end,
             deadline_at=request.deadline_at,
@@ -258,7 +259,9 @@ def _grow_same_person_activity(scenario, count):
         journey = Journey.objects.create(
             traveler=scenario.sender,
             start_location=scenario.journey.start_location,
+            start_place=scenario.journey.start_location.canonical_place,
             destination_location=scenario.journey.destination_location,
+            destination_place=scenario.journey.destination_location.canonical_place,
             status=Journey.Status.ACTIVE,
             published_at=timezone.now(),
         )
@@ -267,7 +270,9 @@ def _grow_same_person_activity(scenario, count):
             position=0,
             mode=leg.mode,
             origin=leg.origin,
+            origin_place=leg.origin.canonical_place,
             destination=leg.destination,
+            destination_place=leg.destination.canonical_place,
             depart_at=leg.depart_at + timedelta(days=index + 1),
             arrive_at=leg.arrive_at + timedelta(days=index + 1),
             capacity_kg=leg.capacity_kg,

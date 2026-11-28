@@ -2,7 +2,7 @@
 
 Per ARCHITECTURE.md §11 + CLAUDE.md §6:
 
-- A Match links one ParcelRequest to one Trip. Multiple Matches per parcel
+- A Match links one ParcelRequest to one Journey's leg range. Multiple Matches per parcel
   are fine (the sender shops around) until one Match's Offer is accepted.
 - An Offer is a price proposal on a Match. Offers form a counter chain via
   `parent_offer` (each side counters the previous one). In V1 the first Offer
@@ -37,11 +37,11 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 from apps.parcels.models import ParcelRequest
-from apps.trips.models import Journey, JourneyLeg, Trip
+from apps.trips.models import Journey, JourneyLeg
 
 
 class Match(models.Model):
-    """Sender's parcel paired with a traveler's trip."""
+    """Sender's parcel paired with the legs of a traveler's journey."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -55,34 +55,14 @@ class Match(models.Model):
     parcel = models.ForeignKey(
         ParcelRequest, on_delete=models.PROTECT, related_name="matches"
     )
-    trip = models.ForeignKey(
-        Trip,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="matches",
-        help_text="Legacy Trip relation. New V1 matches use journey/leg fields.",
-    )
     journey = models.ForeignKey(
-        Journey,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="matches",
+        Journey, on_delete=models.PROTECT, related_name="matches"
     )
     start_leg = models.ForeignKey(
-        JourneyLeg,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="matches_starting_here",
+        JourneyLeg, on_delete=models.PROTECT, related_name="matches_starting_here"
     )
     end_leg = models.ForeignKey(
-        JourneyLeg,
-        null=True,
-        blank=True,
-        on_delete=models.PROTECT,
-        related_name="matches_ending_here",
+        JourneyLeg, on_delete=models.PROTECT, related_name="matches_ending_here"
     )
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -111,7 +91,6 @@ class Match(models.Model):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["parcel", "status"], name="match_parcel_status_idx"),
-            models.Index(fields=["trip", "status"], name="match_trip_status_idx"),
             models.Index(
                 fields=["journey", "status"], name="match_journey_status_idx"
             ),
@@ -124,36 +103,14 @@ class Match(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["parcel", "trip"],
-                condition=models.Q(status="pending", trip__isnull=False),
-                name="match_unique_pending_pair",
-            ),
-            models.UniqueConstraint(
                 fields=["parcel", "journey"],
-                condition=models.Q(status="pending", journey__isnull=False),
+                condition=models.Q(status="pending"),
                 name="match_unique_pending_journey",
-            ),
-            models.CheckConstraint(
-                condition=(
-                    models.Q(
-                        trip__isnull=False,
-                        journey__isnull=True,
-                        start_leg__isnull=True,
-                        end_leg__isnull=True,
-                    )
-                    | models.Q(
-                        trip__isnull=True,
-                        journey__isnull=False,
-                        start_leg__isnull=False,
-                        end_leg__isnull=False,
-                    )
-                ),
-                name="match_legacy_or_v1_route",
             ),
         ]
 
     def __str__(self) -> str:
-        return f"Match#{self.id} parcel={self.parcel_id} trip={self.trip_id} ({self.status})"
+        return f"Match#{self.id} parcel={self.parcel_id} journey={self.journey_id} ({self.status})"
 
     def save(self, *args, **kwargs):
         if self.pk:

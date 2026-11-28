@@ -47,7 +47,6 @@ _SAFE_DATA_FIELDS = frozenset(
         "schedule_change_id",
         "submission_id",
         "thread_id",
-        "trip_id",
     }
 )
 

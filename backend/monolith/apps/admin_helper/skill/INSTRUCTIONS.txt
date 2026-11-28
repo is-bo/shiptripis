@@ -861,7 +861,7 @@ One line per folder in `backend/monolith/apps`. A member never sees these names;
 | `accounts` | People: sign-up, sign-in, tokens, email codes, ban state, Google and Apple links |
 | `core` | Shared plumbing: business settings, policy defaults, scheduling of events, health, languages, locks that keep money steps in order |
 | `kyc` | ID verification records (Go `kyc` takes uploads; Django stores and reviews) |
-| `trips` | Journeys and legs, ticket proofs, leg progress, schedule changes (the old single `Trip` is history) |
+| `trips` | Journeys and legs, ticket proofs, leg progress, schedule changes |
 | `locations`, `routing` | Canonical places, countries, sea crossings; route and distance lookups |
 | `parcels` | Delivery requests, parcel details, tracking numbers |
 | `matching` | Matches, offers, counters, compatibility, listed price and recommended reward |
@@ -1432,7 +1432,6 @@ Related files: deliveries.md (deal states, delivery code buffer, protection wind
 - A chat thread is simply the match. There is no group chat, no chat before payment.
 - Chat opens only once the deal is funded (money paid). Before that the app says "Chat isn't available yet. Chat opens for this delivery once payment is confirmed." and offers a "Go to payment" action to the sender.
 - The inbox ("Chat" tab) only lists threads whose deal was funded at some point. Empty inbox text: "No conversations. Chat opens once a delivery is paid for."
-- Matches on the old product-request type are refused with reason `product_request_retired` (not in the app).
 
 ## When can a user send a message, and when is the thread read-only?
 Sending needs all of: the user is a party, the deal exists, the deal is funded, and the deal is not in a closed state.
@@ -1448,7 +1447,6 @@ Sending needs all of: the user is a party, the deal exists, the deal is funded, 
 | `no_accepted_offer` | 402 | no deal yet (offer not accepted) |
 | `payment_pending` | 402 | deal exists but is not funded |
 | `match_closed` | 402 | deal is closed (see list above) |
-| `product_request_retired` | 402 | retired request type |
 
 Staff cannot unlock chat for an unfunded deal from the chat itself; the rule follows the deal's funded state.
 
@@ -1950,7 +1948,6 @@ Other statuses:
 - Leg progress report: `at_port`, `departed`, `arrived`, given by the traveler or staff. It moves no money and no deal status; it is copied to the deal timeline.
 - Proof (flight proof): evidence a leg is real. Status `pending`, `approved`, `rejected`; resubmitting keeps history. Reviewed in the console at Verification > flight proofs.
 - Schedule change: the traveler changes times. Statuses `pending_senders`, `applied`, `withdrawn`. Each sender answers `pending`, `accepted`, `declined`. Needed when the new arrival misses the deadline (`deadline`), moves the arrival by more than 360 minutes (`shift`), or moves the pickup (`pickup`). 360 min is a Settings value (marketplace > route change).
-- Legacy trip (`Trip`): older single-trip model with `draft`, `active`, `in_transit`, `delivered`, `completed`, `cancelled`. Journeys replace it.
 - Leg reminders: traveler nudged 30 min after planned departure, 60 min after planned arrival, repeat every 180 min, max 2 repeats (Settings: marketplace > reminders). Only for legs carrying a funded parcel.
 
 ## Glossary: money terms
@@ -2010,7 +2007,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 ## What is NOT in the app?
 
 - Professional transporters and courier handoff: not in the app.
-- Kaba / ProductRequest (traveler buys a product): retired in V1. The old model still sits in code but is not an active feature.
+- Kaba / ProductRequest (traveler buys a product): not in the app.
 - Sea legs: coded but off by default.
 - Dynamic surge pricing: none. The suggested price has only a fixed urgency add-on for tight deadlines (see the pricing file).
 - Vehicle or transport proof for drive legs: none. Only flight and ferry legs need a ticket proof.

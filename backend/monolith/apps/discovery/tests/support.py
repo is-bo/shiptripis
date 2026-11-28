@@ -139,7 +139,6 @@ class DiscoveryWorld(CanonicalOfferFixture):
         depart = self.now + timedelta(days=days)
         journey = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=origin,
             destination_place=destination,
             status=Journey.Status.ACTIVE,

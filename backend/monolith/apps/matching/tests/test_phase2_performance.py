@@ -10,6 +10,7 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.finance.tests.factories import place_for
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
 from apps.kyc.models import KycSubmission
@@ -39,7 +40,7 @@ def _user(sequence: int, role: str) -> User:
 
 
 def _location(label: str, latitude: str, longitude: str) -> Location:
-    return Location.objects.create(
+    return place_for(Location.objects.create(
         kind=Location.Kind.MAP_POINT,
         normalized_label=f"Exact {label}",
         public_label=label,
@@ -50,7 +51,7 @@ def _location(label: str, latitude: str, longitude: str) -> Location:
         longitude=Decimal(longitude),
         coarse_latitude=Decimal(latitude).quantize(Decimal("0.1")),
         coarse_longitude=Decimal(longitude).quantize(Decimal("0.1")),
-    )
+    ))
 
 
 def _approve_kyc(user: User, sequence: int) -> None:
@@ -75,9 +76,10 @@ def _delivery_request(
     return DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
-        schema_version=2,
         pickup_location=pickup,
+        pickup_place=pickup.canonical_place,
         delivery_location=delivery,
+        delivery_place=delivery.canonical_place,
         ready_window_start=depart_at - timedelta(hours=1),
         ready_window_end=depart_at + timedelta(hours=2),
         deadline_at=depart_at + timedelta(hours=6),
@@ -111,7 +113,9 @@ def _journey(
     journey = Journey.objects.create(
         traveler=traveler,
         start_location=origin,
+        start_place=origin.canonical_place,
         destination_location=destination,
+        destination_place=destination.canonical_place,
         status=Journey.Status.ACTIVE,
         published_at=depart_at - timedelta(days=1, seconds=sequence),
     )
@@ -120,7 +124,9 @@ def _journey(
         position=0,
         mode=JourneyLeg.Mode.DRIVE,
         origin=origin,
+        origin_place=origin.canonical_place,
         destination=destination,
+        destination_place=destination.canonical_place,
         depart_at=depart_at,
         arrive_at=depart_at + timedelta(hours=3),
         capacity_kg=Decimal("10.00"),
