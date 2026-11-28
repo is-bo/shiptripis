@@ -372,6 +372,9 @@ class ApiClient {
       } on ApiException {
         rethrow;
       } catch (error, stack) {
+        // Closed with its container, or failed after the end: either way it
+        // belongs to a sign-in that has ended.
+        if (_sid != null && !_current) throw SessionEnded();
         final failure = ApiException.from(error, stack);
         final canRetry =
             attempt < retries &&

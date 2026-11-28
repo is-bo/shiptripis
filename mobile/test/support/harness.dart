@@ -175,6 +175,8 @@ Future<void> pumpApp(
 
   await tester.pumpWidget(
     MemberBoundary(
+      // A second pump in the same test brings its own container.
+      key: ObjectKey(scope),
       session: session,
       container: build,
       child: routed

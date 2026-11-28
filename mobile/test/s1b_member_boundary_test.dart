@@ -11,6 +11,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -736,5 +737,30 @@ void main() {
         expect(ApiClient(session: backend.session, sid: null).bearer, isNull);
       },
     );
+  });
+
+  group('S-4: a request cut off at the end', () {
+    test('a write cut off after the end, as its container closes, fails with '
+        '"session ended"', () async {
+      final backend = FakeBackend()
+        ..on('POST', '/api/auth/sign-out', const FakeResponse(205));
+      final cut = Completer<void>();
+      backend.handle('POST', '/api/one', (r) async {
+        await cut.future;
+        throw DioException(
+          requestOptions: RequestOptions(path: r.path),
+          type: DioExceptionType.connectionError,
+        );
+      });
+      await backend.session.load();
+      final write = apiClientFor(backend).postVoid('/api/one');
+      while (backend.requests.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await backend.session.end('sid-a', EndReason.signedOut);
+      cut.complete();
+      await expectLater(write, throwsA(isA<SessionEnded>()));
+    });
   });
 }

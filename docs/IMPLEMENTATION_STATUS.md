@@ -1,5 +1,20 @@
 # Waçla V1 Implementation Status
 
+## Wassla: the member boundary (S1-B, 2026-11-28)
+
+- Loop-end plan 5.4, rule S-4, and R7. Phone only, nothing deployed. Same branch and pull request
+  as S1-A.
+- `MemberBoundary` above the app owns the provider container. When the sign-in it saw ends, it
+  builds a new container and a new app subtree under a new key, and disposes the old container
+  after that frame without telling it of the end: no route, dialog, sheet, draft, gesture, timer,
+  socket or client of the old member survives. A guest who signs in keeps the tree. The core,
+  push messaging and language and theme live outside it.
+- The API client is one sign-in's: it gets a token only for its own `sid`, sends nothing and drops
+  answers after that sign-in ended (`SessionEnded`), and closes with its container. Sockets take
+  their token through it. The sign-in controls show the core's one busy state and the translated
+  "could not be saved" error. After any end the app opens on Home. Detail and evidence:
+  `docs/PHASE_S1B_MEMBER_BOUNDARY.md`.
+
 ## Wassla: the phone's session record and core (S1-A, 2026-11-27)
 
 - Loop-end plan 5.4, rules S-1, S-2, S-3, S-5 and S-6. Phone only, nothing deployed. S1-B continues
