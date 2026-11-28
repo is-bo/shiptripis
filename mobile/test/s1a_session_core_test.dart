@@ -851,9 +851,9 @@ void main() {
 
       await session.signOut();
       expect(
-        await afterEnd(
-          container,
-        ).read(sessionProvider.notifier).signIn(email: 'b@x.com', password: 's'),
+        await afterEnd(container)
+            .read(sessionProvider.notifier)
+            .signIn(email: 'b@x.com', password: 's'),
         isTrue,
       );
       firstSend.complete(const FakeResponse(205));

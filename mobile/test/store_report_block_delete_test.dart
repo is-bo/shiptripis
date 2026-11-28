@@ -23,7 +23,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/app/app.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
@@ -283,8 +282,10 @@ void main() {
       expect(find.text(_en.deleteAccountPasswordLabel), findsNothing);
     });
 
+    // S-4: the member's screens end with the account; the next tree opens on
+    // Home, which says so.
     testWidgets('the password is checked, then the phone is signed out and '
-        'Profile says the account is deleted', (tester) async {
+        'Home says the account is deleted', (tester) async {
       final server = _DeletionServer();
       final container = await _openDeletion(tester, server);
 
@@ -310,10 +311,12 @@ void main() {
 
       final sent = server.backend.to('POST', _DeletionServer.path);
       expect(sent.last.body, {'password': server.password});
-      final session = container.read(sessionProvider);
+      final next = shownContainer(tester);
+      final session = next.read(sessionProvider);
       expect(session, isA<SessionSignedOut>());
       expect((session as SessionSignedOut).becauseDeleted, isTrue);
-      expect(container.read(routerProvider).state.uri.path, '/profile');
+      expect(next.read(routerProvider).state.uri.path, '/home');
+      expect(find.byType(DeleteAccountScreen), findsNothing);
       expect(find.text(_en.deleteAccountDone), findsOneWidget);
       // The server already ended every session; the phone still reports
       // its own (rule S-5), with that sign-in's refresh token and nothing
@@ -352,7 +355,10 @@ void main() {
       expect(server.backend.lastTo('POST', _DeletionServer.path)!.body, {
         'apple_authorization_code': 'fresh-apple-code',
       });
-      expect(container.read(sessionProvider), isA<SessionSignedOut>());
+      expect(
+        shownContainer(tester).read(sessionProvider),
+        isA<SessionSignedOut>(),
+      );
     });
 
     testWidgets('where Apple is not offered, an Apple account is pointed to '
@@ -592,8 +598,11 @@ Future<ProviderContainer> _openDeletion(
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final tokens = _Store(locale: locale);
-  await tester.pumpWidget(
-    ProviderScope(
+  final signIn = social ?? FakeSocialSignIn();
+  final container = await pumpMemberApp(
+    tester,
+    server.backend.session,
+    () => ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
         sessionCoreProvider.overrideWithValue(server.backend.session),
@@ -601,15 +610,11 @@ Future<ProviderContainer> _openDeletion(
         notificationSocketProvider.overrideWithValue(
           NotificationSocket(connector: (_, _) async => _IdleConnection()),
         ),
-        socialSignInProvider.overrideWithValue(social ?? FakeSocialSignIn()),
+        socialSignInProvider.overrideWithValue(signIn),
       ],
-      child: const ShipTripApp(),
     ),
   );
   await _settle(tester);
-  final container = ProviderScope.containerOf(
-    tester.element(find.byType(ShipTripApp)),
-  );
   container.read(routerProvider).goNamed(Routes.profileDeleteAccount);
   await _settle(tester);
   expect(find.byType(DeleteAccountScreen), findsOneWidget);

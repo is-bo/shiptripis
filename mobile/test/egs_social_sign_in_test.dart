@@ -27,7 +27,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shiptrip/app/app.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
@@ -1076,7 +1075,10 @@ void main() {
 
       // Signed out of Google when the member's container goes (S-4).
       expect(social.signOuts, 1);
-      expect(shownContainer(tester).read(sessionProvider), isA<SessionSignedOut>());
+      expect(
+        shownContainer(tester).read(sessionProvider),
+        isA<SessionSignedOut>(),
+      );
 
       await _shutdown(tester);
     });

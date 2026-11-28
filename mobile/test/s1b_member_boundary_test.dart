@@ -20,6 +20,7 @@ import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/api/api_client.dart';
 import 'package:shiptrip/core/api/api_exception.dart';
+import 'package:shiptrip/core/auth/social_sign_in.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
@@ -33,6 +34,8 @@ import 'package:shiptrip/features/profile/dzd_setup_screen.dart';
 import 'package:shiptrip/l10n/app_localizations_en.dart';
 
 import 'support/fake_api.dart';
+import 'support/fake_social_sign_in.dart';
+import 'support/harness.dart';
 
 final _en = LEn();
 
@@ -72,14 +75,12 @@ class _IdleConnection implements NotificationSocketConnection {
 /// One phone: its storage, its core, the server, and how each member's
 /// container is built, as `main()` builds it.
 class _Phone {
-  _Phone({bool member = true, Map<String, dynamic>? accountA}) {
+  _Phone({bool member = true, Map<String, dynamic>? accountA, this.social}) {
     final a = accountA ?? _accountA();
-    backend.session = coreFor(
-      backend,
-      storage: MemoryStorage({
-        if (member) SessionCore.recordKey: signedInRecord(account: a),
-      }),
-    );
+    storage = MemoryStorage({
+      if (member) SessionCore.recordKey: signedInRecord(account: a),
+    });
+    backend.session = coreFor(backend, storage: storage);
     backend
       ..emptyDiscovery()
       ..handle(
@@ -93,6 +94,8 @@ class _Phone {
   }
 
   final backend = FakeBackend();
+  late final MemoryStorage storage;
+  final SocialSignIn? social;
   final tokens = FakeTokenStore();
   final settings = DeviceSettings();
   final connections = <_IdleConnection>[];
@@ -105,6 +108,8 @@ class _Phone {
       sessionCoreProvider.overrideWithValue(core),
       deviceSettingsProvider.overrideWithValue(settings),
       fakeApiClient(backend),
+      if (social case final social?)
+        socialSignInProvider.overrideWithValue(social),
       notificationSocketProvider.overrideWith(
         (ref) => NotificationSocket(
           connector: (_, _) async {
@@ -143,7 +148,10 @@ class _Phone {
   Future<void> signInB() async {
     final attempt = core.reserve();
     expect(attempt, isNotNull, reason: 'B starts from signed out');
-    await core.signedIn(attempt!, signInFor(sid: 'sid-b', account: _accountB()));
+    await core.signedIn(
+      attempt!,
+      signInFor(sid: 'sid-b', account: _accountB()),
+    );
   }
 
   /// Every request sent as [sid] since the test started.
@@ -185,12 +193,8 @@ Finder _field(String label) => find.descendant(
   matching: find.byType(TextFormField),
 );
 
-/// The container of the tree on screen now.
-ProviderContainer _current(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(ShipTripApp)));
-
 Future<void> _open(WidgetTester tester, String location) async {
-  unawaited(_current(tester).read(routerProvider).push<void>(location));
+  unawaited(shownContainer(tester).read(routerProvider).push<void>(location));
   await _settle(tester);
 }
 
@@ -426,14 +430,17 @@ void main() {
 
       expect(phone.core.current?.sid, 'sid-b');
       expect(phone.core.notice, isNull);
-      expect(_current(tester).read(sessionProvider), isA<SessionSignedIn>());
+      expect(
+        shownContainer(tester).read(sessionProvider),
+        isA<SessionSignedIn>(),
+      );
     });
 
     testWidgets('A\'s controller, signing out or deleting after B signed '
         'in, ends nothing', (tester) async {
       final phone = _Phone();
       await phone.boot(tester);
-      final session = _current(tester).read(sessionProvider.notifier);
+      final session = shownContainer(tester).read(sessionProvider.notifier);
 
       await phone.endA();
       await phone.signInB();
@@ -448,20 +455,26 @@ void main() {
         'ended", and nothing is sent', (tester) async {
       final phone = _Phone();
       await phone.boot(tester);
-      final old = _current(tester);
+      final old = shownContainer(tester);
       final client = old.read(apiClientProvider);
       final sent = phone.backend.requests.length;
 
       await phone.endA();
       await phone.signInB();
       // Before the frame that removes A's tree, and after it.
-      await expectLater(client.getObject('/api/one'), throwsA(isA<SessionEnded>()));
+      await expectLater(
+        client.getObject('/api/one'),
+        throwsA(isA<SessionEnded>()),
+      );
       await expectLater(
         old.read(apiClientProvider).postVoid('/api/one'),
         throwsA(isA<SessionEnded>()),
       );
       await _settle(tester);
-      await expectLater(client.getObject('/api/one'), throwsA(isA<SessionEnded>()));
+      await expectLater(
+        client.getObject('/api/one'),
+        throwsA(isA<SessionEnded>()),
+      );
       expect(() => old.read(apiClientProvider), throwsStateError);
 
       expect(
@@ -477,7 +490,7 @@ void main() {
       phone.backend.handle('GET', '/api/one', (_) => answer.future);
       await phone.boot(tester);
       Object? outcome;
-      _current(tester)
+      shownContainer(tester)
           .read(apiClientProvider)
           .getObject('/api/one')
           .then<void>(
@@ -509,7 +522,10 @@ void main() {
 
       expect(phone.connections.take(opened).every((c) => c.closed), isTrue);
       expect(phone.connections, hasLength(opened), reason: 'no reconnect');
-      expect(_current(tester).read(sessionProvider), isA<SessionSignedOut>());
+      expect(
+        shownContainer(tester).read(sessionProvider),
+        isA<SessionSignedOut>(),
+      );
     });
   });
 
@@ -519,7 +535,7 @@ void main() {
         'being published into it', (tester) async {
       final phone = _Phone();
       await phone.boot(tester);
-      final old = _current(tester);
+      final old = shownContainer(tester);
       final shown = <SessionState>[];
       old.listen(sessionProvider, (_, next) => shown.add(next));
 
@@ -528,8 +544,11 @@ void main() {
 
       expect(shown, isEmpty);
       expect(() => old.read(sessionProvider), throwsStateError);
-      expect(identical(_current(tester), old), isFalse);
-      expect(_current(tester).read(sessionProvider), isA<SessionSignedOut>());
+      expect(identical(shownContainer(tester), old), isFalse);
+      expect(
+        shownContainer(tester).read(sessionProvider),
+        isA<SessionSignedOut>(),
+      );
       expect(find.byType(HomeScreen), findsOneWidget);
     });
 
@@ -537,8 +556,12 @@ void main() {
         'after the reset', (tester) async {
       final phone = _Phone();
       await phone.boot(tester);
-      _current(tester).read(localeProvider.notifier).set(const Locale('ar'));
-      _current(tester).read(themeModeProvider.notifier).set(ThemeMode.dark);
+      shownContainer(
+        tester,
+      ).read(localeProvider.notifier).set(const Locale('ar'));
+      shownContainer(
+        tester,
+      ).read(themeModeProvider.notifier).set(ThemeMode.dark);
       await _settle(tester, 5);
       BuildContext screen() => tester.element(find.byType(HomeScreen));
       expect(Localizations.localeOf(screen()), const Locale('ar'));
@@ -558,7 +581,7 @@ void main() {
     ) async {
       final phone = _Phone(member: false);
       await phone.boot(tester);
-      final guest = _current(tester);
+      final guest = shownContainer(tester);
       final guestClient = guest.read(apiClientProvider);
 
       final answer = ensureAccount(
@@ -566,7 +589,9 @@ void main() {
         AccountReason.postRequest,
       );
       await _settle(tester);
-      await tester.tap(find.widgetWithText(AppButton, _en.accountGateHaveAccount));
+      await tester.tap(
+        find.widgetWithText(AppButton, _en.accountGateHaveAccount),
+      );
       await _settle(tester);
       await tester.enterText(_field(_en.authEmail), 'bilal@example.com');
       await tester.enterText(_field(_en.authPassword), 'correct horse battery');
@@ -574,7 +599,11 @@ void main() {
       await _settle(tester);
 
       expect(await answer, isTrue);
-      expect(identical(_current(tester), guest), isTrue, reason: 'same tree');
+      expect(
+        identical(shownContainer(tester), guest),
+        isTrue,
+        reason: 'same tree',
+      );
       expect(phone.core.current?.sid, 'sid-b');
       await expectLater(
         guestClient.getObject('/api/one'),
@@ -586,25 +615,87 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  group('the sign-in controls read the core', () {
+    Future<void> fillSignIn(WidgetTester tester) async {
+      await tester.enterText(_field(_en.authEmail), 'bilal@example.com');
+      await tester.enterText(_field(_en.authPassword), 'correct horse battery');
+    }
+
+    testWidgets('tokens issued and not saved: the password screen says so, '
+        'translated', (tester) async {
+      final phone = _Phone(member: false);
+      await phone.boot(tester);
+      await _open(tester, '/auth/sign-in');
+      await fillSignIn(tester);
+      phone.storage.writeError = Exception('keystore');
+
+      await tester.tap(find.widgetWithText(AppButton, _en.authSignIn));
+      await _settle(tester);
+
+      expect(find.text(_en.stateSessionNotSavedBody), findsOneWidget);
+      expect(phone.core.current, isNull);
+      expect(phone.core.busy, isFalse);
+    });
+
+    testWidgets('one busy state: while the password sign-in waits, Google and '
+        'Apple show it and start nothing', (tester) async {
+      final social = FakeSocialSignIn();
+      final phone = _Phone(member: false, social: social);
+      final answer = Completer<FakeResponse>();
+      phone.backend.handle('POST', '/api/auth/sign-in', (_) => answer.future);
+      await phone.boot(tester);
+      await _open(tester, '/auth/sign-in');
+      await fillSignIn(tester);
+
+      await tester.tap(find.widgetWithText(AppButton, _en.authSignIn));
+      await tester.pump();
+      expect(phone.core.busy, isTrue);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is AppButton && w.label == _en.authSignIn && w.isLoading,
+        ),
+        findsOneWidget,
+      );
+      final spinners = find.byType(CircularProgressIndicator);
+      expect(spinners, findsNWidgets(3), reason: 'password, Apple, Google');
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(spinners.at(i), warnIfMissed: false);
+      }
+      await tester.pump();
+      expect(social.googleCalls + social.appleCalls, 0);
+
+      answer.complete(signInAnswer(user: _accountB()));
+      await _settle(tester);
+      expect(phone.core.current?.sid, 'sid-b');
+      expect(phone.core.busy, isFalse);
+    });
+  });
+
+  // -------------------------------------------------------------------------
   group('mechanical checks', () {
     Iterable<File> libFiles() => Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'));
 
-    test('no top-level GlobalKey in lib: a key lives in its member\'s tree', () {
-      final global = RegExp(
-        r'^(?:final|var|const|late)\b.*GlobalKey|\bstatic\b.*GlobalKey',
-        multiLine: true,
-      );
-      expect([
-        for (final file in libFiles())
-          if (global.hasMatch(file.readAsStringSync())) file.path,
-      ], isEmpty);
-    });
+    test(
+      'no top-level GlobalKey in lib: a key lives in its member\'s tree',
+      () {
+        final global = RegExp(
+          r'^(?:final|var|const|late)\b.*GlobalKey|\bstatic\b.*GlobalKey',
+          multiLine: true,
+        );
+        expect([
+          for (final file in libFiles())
+            if (global.hasMatch(file.readAsStringSync())) file.path,
+        ], isEmpty);
+      },
+    );
 
     test('no mutating call into the core without a sid', () {
-      final core = File('lib/core/session/session_core.dart').readAsStringSync();
+      final core = File(
+        'lib/core/session/session_core.dart',
+      ).readAsStringSync();
       // A sign-in is changed only by naming it; a new one only by its attempt.
       for (final signature in [
         'Future<bool> replaceTokens(\n    String sid,',
@@ -615,7 +706,9 @@ void main() {
         expect(core, contains(signature));
       }
       // And the sid a caller names is its own, never "whoever is current".
-      final call = RegExp(r'\.(?:end|updateAccount|replaceTokens)\(\s*([^,]+),');
+      final call = RegExp(
+        r'\.(?:end|updateAccount|replaceTokens)\(\s*([^,]+),',
+      );
       for (final file in libFiles()) {
         if (file.path.endsWith('session_core.dart')) continue;
         for (final match in call.allMatches(file.readAsStringSync())) {
@@ -631,14 +724,17 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('S-4: a socket takes its token through the client of its sign-in', () {
-    test('the bearer of a client is its own sign-in\'s, and none after it', () async {
-      final backend = FakeBackend();
-      await backend.session.load();
-      final client = apiClientFor(backend);
-      expect(client.bearer, fakeToken('sid-a', 'access'));
-      await backend.session.end('sid-a', EndReason.signedOut);
-      expect(client.bearer, isNull);
-      expect(ApiClient(session: backend.session, sid: null).bearer, isNull);
-    });
+    test(
+      'the bearer of a client is its own sign-in\'s, and none after it',
+      () async {
+        final backend = FakeBackend();
+        await backend.session.load();
+        final client = apiClientFor(backend);
+        expect(client.bearer, fakeToken('sid-a', 'access'));
+        await backend.session.end('sid-a', EndReason.signedOut);
+        expect(client.bearer, isNull);
+        expect(ApiClient(session: backend.session, sid: null).bearer, isNull);
+      },
+    );
   });
 }

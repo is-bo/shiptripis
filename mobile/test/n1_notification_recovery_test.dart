@@ -787,7 +787,10 @@ void main() {
       unawaited(container.read(sessionProvider.notifier).signOut());
       await _settle(tester);
 
-      expect(afterEnd(container).read(sessionProvider), isA<SessionSignedOut>());
+      expect(
+        afterEnd(container).read(sessionProvider),
+        isA<SessionSignedOut>(),
+      );
       expect(backend.to('POST', '/api/auth/sign-out').single.body, {
         'refresh': fakeToken('sid-a'),
       });

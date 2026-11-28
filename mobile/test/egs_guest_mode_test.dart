@@ -1178,7 +1178,10 @@ void main() {
         hasLength(1),
         reason: 'no screen of the member under Home',
       );
-      expect(find.byType(NotificationsScreen, skipOffstage: false), findsNothing);
+      expect(
+        find.byType(NotificationsScreen, skipOffstage: false),
+        findsNothing,
+      );
       expect(find.byType(SignInScreen, skipOffstage: false), findsNothing);
       expect(find.text(_en.guestSignedOutNotice), findsOneWidget);
 
@@ -1256,7 +1259,10 @@ void main() {
       await out;
       await _settle(tester, 60);
 
-      expect(shownContainer(tester).read(sessionProvider), isA<SessionSignedOut>());
+      expect(
+        shownContainer(tester).read(sessionProvider),
+        isA<SessionSignedOut>(),
+      );
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text('Samira', skipOffstage: false), findsWidgets);
       expect(find.text('Nadia', skipOffstage: false), findsWidgets);
