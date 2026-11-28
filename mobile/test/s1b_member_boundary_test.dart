@@ -9,6 +9,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,8 @@ import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
+import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/auth/account_gate.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/kyc/kyc_screen.dart';
@@ -177,6 +180,11 @@ Future<void> _settle(WidgetTester tester, [int frames = 30]) async {
   }
 }
 
+Finder _field(String label) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(AppTextField)),
+  matching: find.byType(TextFormField),
+);
+
 /// The container of the tree on screen now.
 ProviderContainer _current(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(ShipTripApp)));
@@ -328,8 +336,9 @@ void main() {
       final picker = _Picker();
       final phone = _Phone();
       await phone.boot(tester);
-      await _open(tester, '/profile/payouts/dzd');
+      await _open(tester, '/profile/payout-methods/dzd');
       expect(find.byType(DzdSetupScreen), findsOneWidget);
+      await tester.ensureVisible(find.text(_en.dzdChequeAddPhoto).first);
       await tester.tap(find.text(_en.dzdChequeAddPhoto).first);
       await _settle(tester, 5);
       await tester.tap(find.text(_en.dzdChequeAddPhoto).last);
@@ -357,11 +366,18 @@ void main() {
       tester,
     ) async {
       final picker = _Picker();
-      final phone = _Phone();
+      final phone = _Phone(
+        accountA: {
+          ..._accountA(),
+          'is_kyc_verified': false,
+          'kyc_status': 'unverified',
+        },
+      );
       await phone.boot(tester);
       await _open(tester, '/kyc');
       expect(find.byType(KycScreen), findsOneWidget);
-      await tester.tap(find.text(_en.kycFrontImage));
+      await tester.ensureVisible(find.text(_en.kycAddPhoto).first);
+      await tester.tap(find.text(_en.kycAddPhoto).first);
       await _settle(tester, 5);
       expect(picker.pending, hasLength(1));
 
@@ -460,13 +476,21 @@ void main() {
       final answer = Completer<FakeResponse>();
       phone.backend.handle('GET', '/api/one', (_) => answer.future);
       await phone.boot(tester);
-      final request = _current(tester)
+      Object? outcome;
+      _current(tester)
           .read(apiClientProvider)
-          .getObject('/api/one');
+          .getObject('/api/one')
+          .then<void>(
+            (_) => outcome = 'the answer',
+            onError: (Object error) => outcome = error,
+          );
+      await _settle(tester);
+      expect(phone.backend.to('GET', '/api/one'), hasLength(1));
 
       await phone.endA();
       answer.complete(const FakeResponse(200, {'of': 'A'}));
-      await expectLater(request, throwsA(isA<SessionEnded>()));
+      await _settle(tester);
+      expect(outcome, isA<SessionEnded>());
     });
 
     testWidgets('an open socket at A\'s end closes and does not reconnect', (
@@ -525,6 +549,7 @@ void main() {
 
       expect(Localizations.localeOf(screen()), const Locale('ar'));
       expect(Theme.of(screen()).brightness, Brightness.dark);
+      await _settle(tester);
     });
 
     testWidgets('"sign in to continue" resumes only the flow that asked; a '
@@ -541,11 +566,11 @@ void main() {
         AccountReason.postRequest,
       );
       await _settle(tester);
-      await tester.tap(find.text(_en.authSignIn).first);
+      await tester.tap(find.widgetWithText(AppButton, _en.accountGateHaveAccount));
       await _settle(tester);
-      await tester.enterText(find.byType(TextField).at(0), 'bilal@example.com');
-      await tester.enterText(find.byType(TextField).at(1), 'secret');
-      await tester.tap(find.text(_en.authSignIn).last);
+      await tester.enterText(_field(_en.authEmail), 'bilal@example.com');
+      await tester.enterText(_field(_en.authPassword), 'correct horse battery');
+      await tester.tap(find.widgetWithText(AppButton, _en.authSignIn));
       await _settle(tester);
 
       expect(await answer, isTrue);
@@ -557,6 +582,50 @@ void main() {
       );
       expect(phone.backend.to('GET', '/api/one'), isEmpty);
       expect(guest.read(apiClientProvider), isNot(same(guestClient)));
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group('mechanical checks', () {
+    Iterable<File> libFiles() => Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'));
+
+    test('no top-level GlobalKey in lib: a key lives in its member\'s tree', () {
+      final global = RegExp(
+        r'^(?:final|var|const|late)\b.*GlobalKey|\bstatic\b.*GlobalKey',
+        multiLine: true,
+      );
+      expect([
+        for (final file in libFiles())
+          if (global.hasMatch(file.readAsStringSync())) file.path,
+      ], isEmpty);
+    });
+
+    test('no mutating call into the core without a sid', () {
+      final core = File('lib/core/session/session_core.dart').readAsStringSync();
+      // A sign-in is changed only by naming it; a new one only by its attempt.
+      for (final signature in [
+        'Future<bool> replaceTokens(\n    String sid,',
+        'Future<void> updateAccount(String sid,',
+        'Future<void> end(String sid,',
+        'Future<void> signedIn(SignInAttempt attempt,',
+      ]) {
+        expect(core, contains(signature));
+      }
+      // And the sid a caller names is its own, never "whoever is current".
+      final call = RegExp(r'\.(?:end|updateAccount|replaceTokens)\(\s*([^,]+),');
+      for (final file in libFiles()) {
+        if (file.path.endsWith('session_core.dart')) continue;
+        for (final match in call.allMatches(file.readAsStringSync())) {
+          expect(
+            match[1],
+            isNot(contains('current')),
+            reason: '${file.path} ends or changes whoever is signed in now',
+          );
+        }
+      }
     });
   });
 

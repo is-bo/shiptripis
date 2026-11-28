@@ -48,6 +48,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'support/fake_api.dart';
 import 'support/fake_social_sign_in.dart';
+import 'support/harness.dart';
 
 final L _en = lookupL(const Locale('en'));
 final L _ar = lookupL(const Locale('ar'));
@@ -176,8 +177,10 @@ Future<ProviderContainer> _boot(
       if (member) SessionCore.recordKey: signedInRecord(account: server._me()),
     }),
   );
-  await tester.pumpWidget(
-    ProviderScope(
+  final container = await pumpMemberApp(
+    tester,
+    server.backend.session,
+    () => ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
         sessionCoreProvider.overrideWithValue(server.backend.session),
@@ -187,11 +190,10 @@ Future<ProviderContainer> _boot(
         ),
         if (social != null) socialSignInProvider.overrideWithValue(social),
       ],
-      child: const ShipTripApp(),
     ),
   );
   await _settle(tester);
-  return ProviderScope.containerOf(tester.element(find.byType(ShipTripApp)));
+  return container;
 }
 
 Future<void> _shutdown(WidgetTester tester) async {
@@ -1072,8 +1074,9 @@ void main() {
       await container.read(sessionProvider.notifier).signOut();
       await _settle(tester, 5);
 
+      // Signed out of Google when the member's container goes (S-4).
       expect(social.signOuts, 1);
-      expect(container.read(sessionProvider), isA<SessionSignedOut>());
+      expect(shownContainer(tester).read(sessionProvider), isA<SessionSignedOut>());
 
       await _shutdown(tester);
     });
@@ -1098,7 +1101,7 @@ void main() {
       await container.read(sessionProvider.notifier).signOut();
       await _settle(tester);
 
-      _router(container).go('/auth/sign-in');
+      _router(shownContainer(tester)).go('/auth/sign-in');
       await _settle(tester);
       await _tap(tester, _apple());
 
@@ -1147,11 +1150,12 @@ void main() {
       await container.read(sessionProvider.notifier).signOut();
       await _settle(tester);
       server.id = 43;
-      _router(container).go('/auth/sign-in');
+      final next = shownContainer(tester);
+      _router(next).go('/auth/sign-in');
       await _settle(tester);
       await _tap(tester, _google());
 
-      expect(container.read(accountProvider)?.id, 43);
+      expect(next.read(accountProvider)?.id, 43);
       expect(find.byType(AccountNameScreen), findsOneWidget);
 
       await _shutdown(tester);

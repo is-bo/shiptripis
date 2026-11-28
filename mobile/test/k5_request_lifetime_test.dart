@@ -274,10 +274,11 @@ void main() {
 
       final before = api.getObject('/api/me', share: true);
       await _waitFor(() => replies.length == 1);
-      // Sign-out and sign-in happened meanwhile.
+      // Sign-out and sign-in happened meanwhile; B reads through the client
+      // of B's sign-in (S-4).
       await core.end('sid-a', EndReason.signedOut);
       await core.signedIn(core.reserve()!, signInFor(sid: 'sid-b'));
-      final after = api.getObject('/api/me', share: true);
+      final after = apiClientFor(backend).getObject('/api/me', share: true);
       await _waitFor(() => replies.length == 2);
       for (final reply in replies) {
         reply.complete(FakeResponse(200, meFixture()));
@@ -587,23 +588,25 @@ void main() {
             }),
           );
         final container = await _signedIn(backend, tokens: tokens);
-        final role = container.listen(roleContextProvider, (_, _) {});
-        addTearDown(role.close);
+        container.listen(roleContextProvider, (_, _) {});
 
         // Account A, able to do both, switches to carrying.
         container.read(roleContextProvider.notifier).set(RoleContext.traveler);
         expect(container.read(roleContextProvider), RoleContext.traveler);
 
         await container.read(sessionProvider.notifier).signOut();
-        await container
+        // B signs in in the next member's container (S-4).
+        final next = afterEnd(container);
+        next.listen(roleContextProvider, (_, _) {});
+        await next
             .read(sessionProvider.notifier)
             .signIn(email: 'b@example.com', password: 'secret');
         await pumpEventQueue();
 
-        expect(container.read(accountProvider)?.id, 77);
+        expect(next.read(accountProvider)?.id, 77);
         expect(await tokens.readRoleContext(), RoleContext.sender.wire);
         expect(
-          container.read(roleContextProvider),
+          next.read(roleContextProvider),
           RoleContext.sender,
           reason: 'account B must not inherit account A\'s traveller choice',
         );
@@ -612,14 +615,13 @@ void main() {
 
     test('a refused session tears down without an error', () async {
       final container = await _signedIn(_backend(), tokens: _TokenStore());
-      final role = container.listen(roleContextProvider, (_, _) {});
-      addTearDown(role.close);
+      container.listen(roleContextProvider, (_, _) {});
 
       final core = container.read(sessionCoreProvider);
       await core.end(core.current!.sid, EndReason.refused);
 
       expect(
-        container.read(sessionProvider),
+        afterEnd(container).read(sessionProvider),
         isA<SessionSignedOut>().having(
           (state) => state.becauseExpired,
           'becauseExpired',

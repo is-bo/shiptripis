@@ -46,6 +46,7 @@ import 'package:shiptrip/features/auth/sign_up_screen.dart';
 import 'package:shiptrip/features/auth/verify_email_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/journeys/journey_create_screen.dart';
+import 'package:shiptrip/features/notifications/notifications_screen.dart';
 import 'package:shiptrip/features/onboarding/benefits_screen.dart';
 import 'package:shiptrip/features/profile/profile_screen.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
@@ -53,6 +54,7 @@ import 'package:shiptrip/features/shell/app_shell.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
+import 'support/harness.dart';
 
 final L _en = lookupL(const Locale('en'));
 final L _ar = lookupL(const Locale('ar'));
@@ -257,8 +259,10 @@ Future<ProviderContainer> _boot(
     signedIn: member,
     storage: storage,
   );
-  await tester.pumpWidget(
-    ProviderScope(
+  final container = await pumpMemberApp(
+    tester,
+    server.backend.session,
+    () => ProviderContainer(
       retry: appRetry,
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
@@ -268,11 +272,10 @@ Future<ProviderContainer> _boot(
           NotificationSocket(connector: (_, _) async => _IdleConnection()),
         ),
       ],
-      child: const ShipTripApp(),
     ),
   );
   await _settle(tester);
-  return ProviderScope.containerOf(tester.element(find.byType(ShipTripApp)));
+  return container;
 }
 
 /// Unmounts the app so the push coordinator and sockets stop before the
@@ -1092,8 +1095,10 @@ void main() {
   });
 
   group('session expiry', () {
-    testWidgets('on a public screen the person stays, as a guest, and is '
-        'told', (tester) async {
+    // S-4: the member's screens end with the sign-in, public ones too; the
+    // guest's tree starts on Home.
+    testWidgets('on a public screen the member\'s screens end: the guest is '
+        'on Home, and is told', (tester) async {
       final container = await _boot(tester, _Server(), member: true);
       expect(container.read(sessionProvider), isA<SessionSignedIn>());
       _router(container).push('/discover/trips');
@@ -1102,10 +1107,10 @@ void main() {
       _expire(container);
       await _settle(tester);
 
-      expect(_at(container).path, '/discover/trips');
+      final guest = shownContainer(tester);
+      expect(guest, isNot(same(container)));
+      expect(_at(guest).path, '/home');
       expect(find.byType(SignInScreen, skipOffstage: false), findsNothing);
-      await _systemBack(tester);
-      expect(_at(container).path, '/home');
       expect(find.text(_en.guestSignedOutNotice), findsOneWidget);
       expect(find.byType(NotificationBell), findsNothing);
 
@@ -1120,7 +1125,7 @@ void main() {
       await _settle(tester);
 
       expect(find.text(_en.guestSignedOutNotice), findsNothing);
-      final session = container.read(sessionProvider);
+      final session = guest.read(sessionProvider);
       expect(session, isA<SessionSignedOut>());
       expect((session as SessionSignedOut).becauseExpired, isFalse);
       await _openTab(tester, _en.navHome);
@@ -1145,16 +1150,19 @@ void main() {
       expect(find.text(_en.stateSessionExpiredTitle), findsOneWidget);
       await _signIn(tester);
 
-      expect(container.read(sessionProvider), isA<SessionSignedIn>());
-      expect(_at(container).path, '/home');
+      final next = shownContainer(tester);
+      expect(next.read(sessionProvider), isA<SessionSignedIn>());
+      expect(_at(next).path, '/home');
       expect(find.text(_en.guestSignedOutNotice), findsNothing);
       _expectFlowClosed();
 
       await _shutdown(tester);
     });
 
-    testWidgets('on a private screen: Home, with sign-in on top, which goes '
-        'back there', (tester) async {
+    // S-4: a private screen ends with its member; nothing of it is left to
+    // return to. The notice on Home offers the sign-in.
+    testWidgets('on a private screen: the screen ends with the member, the '
+        'guest is on Home and is told', (tester) async {
       final container = await _boot(tester, _Server(), member: true);
       _router(container).push('/notifications');
       await _settle(tester);
@@ -1163,43 +1171,23 @@ void main() {
       _expire(container);
       await _settle(tester);
 
-      final at = _at(container);
-      expect(at.path, '/auth/sign-in');
-      expect(at.queryParameters['next'], '/notifications');
+      final guest = shownContainer(tester);
+      expect(_at(guest).path, '/home');
       expect(
-        _router(container).routerDelegate.currentConfiguration.uri.path,
-        '/home',
+        _router(guest).routerDelegate.currentConfiguration.matches,
+        hasLength(1),
+        reason: 'no screen of the member under Home',
       );
-      expect(find.text(_en.stateSessionExpiredTitle), findsOneWidget);
-
-      await _signIn(tester);
-      expect(_at(container).path, '/notifications');
-      _expectFlowClosed();
-      await _systemBack(tester);
-      expect(_at(container).path, '/home');
-
-      await _shutdown(tester);
-    });
-
-    testWidgets('closing sign-in after an expiry leaves a guest on Home', (
-      tester,
-    ) async {
-      final container = await _boot(tester, _Server(), member: true);
-      _router(container).push('/notifications');
-      await _settle(tester);
-      _expire(container);
-      await _settle(tester);
-
-      await _systemBack(tester);
-
-      expect(_at(container).path, '/home');
+      expect(find.byType(NotificationsScreen, skipOffstage: false), findsNothing);
       expect(find.byType(SignInScreen, skipOffstage: false), findsNothing);
       expect(find.text(_en.guestSignedOutNotice), findsOneWidget);
 
       await _shutdown(tester);
     });
 
-    testWidgets('signing out on Profile stays on guest Profile, untold', (
+    // S-4: the member's Profile ends with the sign-in; the guest's tree
+    // starts on Home.
+    testWidgets('signing out on Profile: the guest is on Home, untold', (
       tester,
     ) async {
       final container = await _boot(tester, _Server(), member: true);
@@ -1211,8 +1199,8 @@ void main() {
       await _settle(tester);
       await out;
 
-      expect(_at(container).path, '/profile');
-      expect(find.text(_en.guestProfileTitle), findsOneWidget);
+      expect(_at(shownContainer(tester)).path, '/home');
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text(_en.guestSignedOutNotice), findsNothing);
 
       await _shutdown(tester);
@@ -1268,7 +1256,7 @@ void main() {
       await out;
       await _settle(tester, 60);
 
-      expect(container.read(sessionProvider), isA<SessionSignedOut>());
+      expect(shownContainer(tester).read(sessionProvider), isA<SessionSignedOut>());
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text('Samira', skipOffstage: false), findsWidgets);
       expect(find.text('Nadia', skipOffstage: false), findsWidgets);

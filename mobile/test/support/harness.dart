@@ -253,3 +253,26 @@ class _HostRouterState extends State<_HostRouter> {
   @override
   Widget build(BuildContext context) => widget.builder(_router);
 }
+
+/// Pumps the whole app as `main()` runs it: inside the member boundary over
+/// [session], each member's tree in a container [container] builds (rule
+/// S-4). Returns the first member's container; [shownContainer] is the one
+/// on screen after an end.
+Future<ProviderContainer> pumpMemberApp(
+  WidgetTester tester,
+  SessionCore session,
+  ProviderContainer Function() container,
+) async {
+  await tester.pumpWidget(
+    MemberBoundary(
+      session: session,
+      container: container,
+      child: const ShipTripApp(),
+    ),
+  );
+  return shownContainer(tester);
+}
+
+/// The container of the member tree on screen now.
+ProviderContainer shownContainer(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(ShipTripApp)));

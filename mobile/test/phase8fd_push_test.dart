@@ -285,7 +285,7 @@ void main() {
       noNetwork.read(sessionProvider.notifier).signOut(),
       completes,
     );
-    expect(noNetwork.read(sessionProvider), isA<SessionSignedOut>());
+    expect(afterEnd(noNetwork).read(sessionProvider), isA<SessionSignedOut>());
   });
 
   testWidgets('the Profile screen asks only when its button is pressed', (

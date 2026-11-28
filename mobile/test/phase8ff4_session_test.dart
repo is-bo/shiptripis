@@ -53,13 +53,15 @@ void main() {
       final refresh = container.read(sessionProvider.notifier).refreshAccount();
       await _waitFor(() => meReads == 2);
       await container.read(sessionProvider.notifier).signOut();
-      await container
+      // The next account signs in in the next member's container (S-4).
+      final next = afterEnd(container);
+      await next
           .read(sessionProvider.notifier)
           .signIn(email: 'n@x.com', password: 'correct horse');
       delayedProfile.complete(FakeResponse(200, meFixture()));
       await refresh;
 
-      final session = container.read(sessionProvider);
+      final session = next.read(sessionProvider);
       expect(session, isA<SessionSignedIn>());
       expect((session as SessionSignedIn).account.id, 99);
     },

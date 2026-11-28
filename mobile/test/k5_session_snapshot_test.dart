@@ -166,7 +166,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await _flush(tester);
 
-    final state = container.read(sessionProvider);
+    // The end is shown in the next member's container (S-4).
+    final state = afterEnd(container).read(sessionProvider);
     expect(state, isA<SessionSignedOut>());
     expect((state as SessionSignedOut).becauseExpired, isTrue);
     expect(backend.to('POST', '/api/auth/refresh'), hasLength(1));
@@ -226,7 +227,7 @@ void main() {
     );
     await _drive(tester, Future.wait([before, leaving, after]));
 
-    expect(container.read(sessionProvider), isA<SessionSignedOut>());
+    expect(afterEnd(container).read(sessionProvider), isA<SessionSignedOut>());
     expect(_stored(storage), isNull);
     expect(
       storage.writes,
@@ -265,7 +266,7 @@ void main() {
       container.read(sessionProvider);
       await _flush(tester);
 
-      final state = container.read(sessionProvider);
+      final state = afterEnd(container).read(sessionProvider);
       expect(state, isA<SessionSignedOut>());
       expect((state as SessionSignedOut).becauseExpired, isTrue);
       expect(storage.record!.current, isNull);
@@ -291,7 +292,7 @@ void main() {
     me.complete(FakeResponse(200, meFixture()));
     await _flush(tester);
 
-    expect(container.read(sessionProvider), isA<SessionSignedOut>());
+    expect(afterEnd(container).read(sessionProvider), isA<SessionSignedOut>());
     expect(_stored(storage), isNull);
     expect(storage.writes, writes);
 
@@ -323,8 +324,10 @@ void main() {
     expect(_stored(storage)?['id'], 42);
 
     await _drive(tester, session.signOut());
+    // The next account signs in from the next member's container (S-4).
+    final next = afterEnd(container).read(sessionProvider.notifier);
     expect(
-      await _drive(tester, session.signIn(email: 'b@x.com', password: 's')),
+      await _drive(tester, next.signIn(email: 'b@x.com', password: 's')),
       isTrue,
     );
     expect(_stored(storage)?['id'], 99);
@@ -338,21 +341,21 @@ void main() {
       ..handle('GET', '/api/me', _offline)
       ..on('POST', '/api/auth/sign-out', const FakeResponse(205));
     final container = _container(backend, _device());
-    final states = <SessionState>[];
-    container.listen(sessionProvider, (_, next) => states.add(next));
 
     container.read(sessionProvider);
     await tester.pump(const Duration(seconds: 2));
     expect(container.read(sessionProvider), isA<SessionSignedIn>());
 
     await _drive(tester, container.read(sessionProvider.notifier).signOut());
+    final next = afterEnd(container);
+    final states = <SessionState>[];
+    next.listen(sessionProvider, (_, state) => states.add(state));
     final calls = backend.to('GET', '/api/me').length;
-    final settled = states.length;
     await tester.pump(const Duration(seconds: 200));
 
     expect(backend.to('GET', '/api/me'), hasLength(calls));
-    expect(states, hasLength(settled), reason: 'no late state change');
-    expect(container.read(sessionProvider), isA<SessionSignedOut>());
+    expect(states, isEmpty, reason: 'no late state change');
+    expect(next.read(sessionProvider), isA<SessionSignedOut>());
 
     container.dispose();
   });

@@ -23,9 +23,11 @@ import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/features/common/delivery_card.dart';
+import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/shell/app_shell.dart';
 
 import 'support/fake_api.dart';
+import 'support/harness.dart';
 
 /// Cold start to a settled Home. Measured at 6 after K5; the headroom is for
 /// one legitimate new Home read, not for a per-row fan-out.
@@ -217,19 +219,20 @@ Future<ProviderContainer> _boot(WidgetTester tester, _Server server) async {
   final socket = NotificationSocket(
     connector: (_, _) async => _IdleConnection(),
   );
-  await tester.pumpWidget(
-    ProviderScope(
+  final container = await pumpMemberApp(
+    tester,
+    server.backend.session,
+    () => ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(store),
         sessionCoreProvider.overrideWithValue(server.backend.session),
         fakeApiClient(server.backend),
         notificationSocketProvider.overrideWithValue(socket),
       ],
-      child: const ShipTripApp(),
     ),
   );
   await _settle(tester);
-  return ProviderScope.containerOf(tester.element(find.byType(ShipTripApp)));
+  return container;
 }
 
 /// Awaits [work] while fake time runs; awaiting it bare would wait on timers
@@ -483,31 +486,33 @@ void main() {
     expect(_ids(container.read(currentDealsProvider)), isNotEmpty);
     expect(_ids(container.read(historyDealsProvider)), hasLength(20));
 
-    final session = container.read(sessionProvider.notifier);
-    await _drive(tester, session.signOut());
+    await _drive(tester, container.read(sessionProvider.notifier).signOut());
+    // B signs in in the next member's container (S-4).
+    final next = shownContainer(tester);
     await _drive(
       tester,
-      session.signIn(email: 'b@example.com', password: 'secret'),
+      next
+          .read(sessionProvider.notifier)
+          .signIn(email: 'b@example.com', password: 'secret'),
     );
-    expect(container.read(accountProvider)?.id, 77);
+    expect(next.read(accountProvider)?.id, 77);
     // Not even in a tab that is not showing.
     expect(_renderedDealIds(tester).intersection(_idsOfA), isEmpty);
 
-    // Signing out leaves the tabs (a guest uses them), so the app is still
-    // on Deliveries: Home, then Deliveries on both of its Deal sources.
-    await _openTab(tester, Icons.home_outlined);
+    // B's tree starts on Home; then Deliveries on both of its Deal sources.
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(_renderedDealIds(tester).intersection(_idsOfA), isEmpty);
     expect(
-      container.read(attentionProvider).map((item) => item.dealId),
+      next.read(attentionProvider).map((item) => item.dealId),
       everyElement(isNot(isIn(_idsOfA))),
     );
     await _openTab(tester, Icons.inventory_2_outlined);
-    expect(_ids(container.read(currentDealsProvider)), {502});
+    expect(_ids(next.read(currentDealsProvider)), {502});
     expect(_renderedDealIds(tester), contains(502));
     expect(_renderedDealIds(tester).intersection(_idsOfA), isEmpty);
 
     await _openHistoryFilter(tester);
-    expect(_ids(container.read(historyDealsProvider)), {500, 501});
+    expect(_ids(next.read(historyDealsProvider)), {500, 501});
     expect(_renderedDealIds(tester), containsAll(<int>[500, 501]));
     expect(_renderedDealIds(tester).intersection(_idsOfA), isEmpty);
     expect(_idsOfB.intersection(_idsOfA), isEmpty);

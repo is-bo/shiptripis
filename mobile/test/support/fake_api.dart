@@ -387,12 +387,14 @@ final _next = Expando<ProviderContainer Function()>('next container');
 ProviderContainer Function()? nextContainerOf(ProviderContainer container) =>
     _next[container];
 
-/// The container the member boundary builds once [container]'s sign-in has
-/// ended (rule S-4): the end is shown there, never in [container].
+/// What the member boundary does once [container]'s sign-in has ended (rule
+/// S-4): builds the next container, where the end is shown, and disposes
+/// [container], which is never told of it.
 ProviderContainer afterEnd(ProviderContainer container) {
   final next = _next[container]!();
   addTearDown(next.dispose);
   next.read(sessionProvider);
+  container.dispose();
   return next;
 }
 

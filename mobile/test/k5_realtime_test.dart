@@ -351,11 +351,12 @@ void main() {
       expect(dialer.all, hasLength(settled), reason: 'no stray retry timers');
     });
 
-    testWidgets('an account switch closes the previous account\'s sockets', (
-      tester,
-    ) async {
+    // S-4: the next account's sockets open in its own container, which the
+    // member boundary builds; the previous account's container never dials.
+    testWidgets('an account switch closes the previous account\'s sockets, '
+        'and its container never dials for the next', (tester) async {
       final dialer = _Dialer();
-      final (_, session, _) = await _mount(tester, dialer);
+      final (container, session, _) = await _mount(tester, dialer);
       final first = List.of(dialer.all);
 
       unawaited(
@@ -368,10 +369,15 @@ void main() {
         ),
       );
       await _flush(tester);
+      expect(dialer.all, hasLength(2), reason: 'no token for the next');
+      // The member boundary disposes the previous account's container.
+      container.dispose();
+      await _flush(tester);
 
       expect(first.every((c) => c.closed), isTrue);
-      expect(_openPerPath(dialer), {'/ws/notifications': 1, '/ws/chat': 1});
-      expect(dialer.all, hasLength(4));
+      await tester.pump(const Duration(minutes: 5));
+      expect(dialer.open, isEmpty);
+      expect(dialer.all, hasLength(2));
     });
 
     testWidgets('sign-out closes everything and never redials', (tester) async {
