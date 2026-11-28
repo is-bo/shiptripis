@@ -24,6 +24,7 @@ import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/push/push_messaging.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/domain/account.dart';
 
 import 'support/fake_api.dart';
@@ -73,20 +74,41 @@ class _Dialer {
   }
 }
 
+/// The session shown, moved by the test; the core beside it holds the same
+/// sign-in, so the sockets find its token.
 class _Session extends SessionController {
   _Session(this.account);
 
   Account account;
+  String sid = 'sid-a';
+
+  SessionCore get _core => ref.read(sessionCoreProvider);
 
   @override
-  SessionState build() => SessionSignedIn(account);
+  SessionState build() => SessionSignedIn(account, sid: sid);
 
-  void switchTo(Account next) {
+  /// Another account takes the phone: this sign-in ends, then the next one
+  /// starts from signed out.
+  Future<void> switchTo(Account next) async {
+    await signOutLocally();
     account = next;
-    state = SessionSignedIn(next);
+    sid = 'sid-${next.id}';
+    await _core.signedIn(
+      _core.reserve()!,
+      SignIn(
+        sid: sid,
+        account: next,
+        access: fakeToken(sid, 'access'),
+        refresh: fakeToken(sid),
+      ),
+    );
+    state = SessionSignedIn(next, sid: sid);
   }
 
-  void signOutLocally() => state = const SessionSignedOut();
+  Future<void> signOutLocally() async {
+    await _core.end(sid, EndReason.signedOut);
+    state = const SessionSignedOut();
+  }
 }
 
 /// Records profile refreshes, with a chosen age for the last account read.
@@ -97,13 +119,17 @@ class _ResumeSession extends SessionController {
   int refreshes = 0;
 
   @override
-  SessionState build() => SessionSignedIn(Account.fromJson(meFixture()));
+  SessionState build() =>
+      SessionSignedIn(Account.fromJson(meFixture()), sid: 'sid-a');
 
   @override
   bool accountReadWithin(Duration window) => readRecently;
 
   @override
-  Future<void> refreshAccount() async => refreshes++;
+  Future<bool> refreshAccount() async {
+    refreshes++;
+    return true;
+  }
 }
 
 void _leave(WidgetTester tester) {
@@ -161,16 +187,16 @@ Future<(ProviderContainer, _Session, int Function())> _mount(
   );
   final session = _Session(Account.fromJson(meFixture()));
   final tokens = FakeTokenStore();
+  // A refused handshake re-reads `/api/me` to refresh the token.
+  final backend = FakeBackend()
+    ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+    ..on('POST', '/api/auth/sign-out', const FakeResponse(205));
+  await backend.session.load();
   final container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
-      // A refused handshake re-reads `/api/me` to refresh the token.
-      apiClientProvider.overrideWithValue(
-        apiClientFor(
-          FakeBackend()..on('GET', '/api/me', FakeResponse(200, meFixture())),
-          tokens,
-        ),
-      ),
+      sessionCoreProvider.overrideWithValue(backend.session),
+      fakeApiClient(backend),
       sessionProvider.overrideWith(() => session),
       routerProvider.overrideWithValue(router),
       notificationSocketProvider.overrideWithValue(
@@ -325,28 +351,40 @@ void main() {
       expect(dialer.all, hasLength(settled), reason: 'no stray retry timers');
     });
 
-    testWidgets('an account switch closes the previous account\'s sockets', (
-      tester,
-    ) async {
+    // S-4: the next account's sockets open in its own container, which the
+    // member boundary builds; the previous account's container never dials.
+    testWidgets('an account switch closes the previous account\'s sockets, '
+        'and its container never dials for the next', (tester) async {
       final dialer = _Dialer();
-      final (_, session, _) = await _mount(tester, dialer);
+      final (container, session, _) = await _mount(tester, dialer);
       final first = List.of(dialer.all);
 
-      session.switchTo(
-        Account.fromJson({...meFixture(), 'id': 99, 'email': 'b@example.com'}),
+      unawaited(
+        session.switchTo(
+          Account.fromJson({
+            ...meFixture(),
+            'id': 99,
+            'email': 'b@example.com',
+          }),
+        ),
       );
+      await _flush(tester);
+      expect(dialer.all, hasLength(2), reason: 'no token for the next');
+      // The member boundary disposes the previous account's container.
+      container.dispose();
       await _flush(tester);
 
       expect(first.every((c) => c.closed), isTrue);
-      expect(_openPerPath(dialer), {'/ws/notifications': 1, '/ws/chat': 1});
-      expect(dialer.all, hasLength(4));
+      await tester.pump(const Duration(minutes: 5));
+      expect(dialer.open, isEmpty);
+      expect(dialer.all, hasLength(2));
     });
 
     testWidgets('sign-out closes everything and never redials', (tester) async {
       final dialer = _Dialer();
       final (_, session, _) = await _mount(tester, dialer);
 
-      session.signOutLocally();
+      unawaited(session.signOutLocally());
       await _flush(tester);
       expect(dialer.open, isEmpty);
 

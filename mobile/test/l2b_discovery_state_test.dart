@@ -42,8 +42,17 @@ Future<AsyncValue<T>> _settled<T>(AsyncValue<T> Function() read) async {
 Future<ProviderContainer> _signedIn(FakeBackend backend) async {
   final container = discoveryContainer(backend);
   addTearDown(container.dispose);
-  await container.read(sessionProvider.notifier).restore();
+  await launch(container);
   return container;
+}
+
+/// What the member boundary does at the end of [container]'s sign-in (S-4):
+/// the next viewer's container, and [container] disposed.
+ProviderContainer _afterEnd(ProviderContainer container, FakeBackend backend) {
+  container.dispose();
+  final next = discoveryContainer(backend);
+  addTearDown(next.dispose);
+  return next;
 }
 
 Map<String, dynamic> _row(int id) => tripCardFixture(id, name: 'Traveler $id');
@@ -220,25 +229,29 @@ void main() {
           '/api/discovery/trips',
           (_) => discoveryPage([tripCardFixture(1, name: '$viewer-card')]),
         )
-        ..on('POST', '/api/auth/sign-out', const FakeResponse(200, {}));
+        ..on('POST', '/api/auth/sign-out', const FakeResponse(205))
+        ..handle(
+          'POST',
+          '/api/auth/sign-in',
+          (_) => signInAnswer(user: {...meFixture(), 'id': account}),
+        );
       final container = await _signedIn(backend);
-      final sub = container.listen(previewTripsProvider(null), (_, _) {});
-      addTearDown(sub.close);
+      container.listen(previewTripsProvider(null), (_, _) {});
       final a = await _ready(() => container.read(previewTripsProvider(null)));
       expect(a.results.single.traveler.displayName, 'A-card');
 
       viewer = 'guest';
       await container.read(sessionProvider.notifier).signOut();
+      final next = _afterEnd(container, backend);
+      next.listen(previewTripsProvider(null), (_, _) {});
 
-      final whileSignedOut = container.read(previewTripsProvider(null));
+      final whileSignedOut = next.read(previewTripsProvider(null));
       expect(
         whileSignedOut.ofCurrentAccount.hasValue,
         isFalse,
         reason: 'the previous account\'s card must not be readable',
       );
-      final guest = await _ready(
-        () => container.read(previewTripsProvider(null)),
-      );
+      final guest = await _ready(() => next.read(previewTripsProvider(null)));
       expect(guest.results.single.traveler.displayName, 'guest-card');
 
       // The guest signs in. Their public cards may stay on screen while the
@@ -246,15 +259,15 @@ void main() {
       // stays as it was; the previous member's never come back.
       account = 99;
       viewer = 'B';
-      await container.read(sessionProvider.notifier).restore();
-      final inFlight = container
-          .read(previewTripsProvider(null))
-          .ofCurrentAccount;
+      await next
+          .read(sessionProvider.notifier)
+          .signIn(email: 'b@example.com', password: 'secret');
+      final inFlight = next.read(previewTripsProvider(null)).ofCurrentAccount;
       expect(
         inFlight.value?.results.single.traveler.displayName,
         anyOf(isNull, 'guest-card'),
       );
-      final b = await _ready(() => container.read(previewTripsProvider(null)));
+      final b = await _ready(() => next.read(previewTripsProvider(null)));
       expect(b.results.single.traveler.displayName, 'B-card');
       expect(backend.to('GET', '/api/discovery/trips'), hasLength(3));
     });
@@ -271,18 +284,12 @@ void main() {
               ? const FakeResponse(500, {'detail': 'boom'})
               : discoveryPage([tripCardFixture(1, name: 'member-card')]),
         )
-        ..on('POST', '/api/auth/sign-out', const FakeResponse(200, {}));
+        ..on('POST', '/api/auth/sign-out', const FakeResponse(205));
       final container = await _signedIn(backend);
       const filter = BrowseFilter();
-      final subs = [
-        container.listen(previewTripsProvider(null), (_, _) {}),
-        container.listen(tripFeedProvider(filter), (_, _) {}),
-      ];
-      addTearDown(() {
-        for (final s in subs) {
-          s.close();
-        }
-      });
+      container
+        ..listen(previewTripsProvider(null), (_, _) {})
+        ..listen(tripFeedProvider(filter), (_, _) {});
       await _ready(() => container.read(previewTripsProvider(null)));
       await _ready(() => container.read(tripFeedProvider(filter)));
 
@@ -303,13 +310,17 @@ void main() {
         expect(value.hasValue, isTrue, reason: 'showing what we loaded');
       }
 
-      // The guest's first read fails: the member's cards are not shown.
+      // The guest's first read fails: the member's cards are not shown,
+      // and are not even held: they went with the member's container (S-4).
       await container.read(sessionProvider.notifier).signOut();
+      final next = _afterEnd(container, backend)
+        ..listen(previewTripsProvider(null), (_, _) {})
+        ..listen(tripFeedProvider(filter), (_, _) {});
       for (final value in [
-        await _settled(() => container.read(previewTripsProvider(null))),
-        await _settled(() => container.read(tripFeedProvider(filter))),
+        await _settled(() => next.read(previewTripsProvider(null))),
+        await _settled(() => next.read(tripFeedProvider(filter))),
       ]) {
-        expect(value.hasValue, isTrue, reason: 'Riverpod keeps it');
+        expect(value.hasValue, isFalse);
         expect(value.ofCurrentAccount.hasError, isTrue);
         expect(value.ofCurrentAccount.hasValue, isFalse);
       }
@@ -318,16 +329,17 @@ void main() {
     test('signed out, only the public listings are read', () async {
       // Nothing stored: the app opens as a guest.
       final backend = discoveryBackend();
-      final store = FakeTokenStore(refresh: null);
+      backend.session = coreFor(backend, signedIn: false);
       final container = ProviderContainer(
         retry: (_, _) => null,
         overrides: [
-          tokenStoreProvider.overrideWithValue(store),
-          apiClientProvider.overrideWithValue(apiClientFor(backend, store)),
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(backend.session),
+          fakeApiClient(backend),
         ],
       );
       addTearDown(container.dispose);
-      await container.read(sessionProvider.notifier).restore();
+      await launch(container);
       expect(container.read(sessionProvider), isA<SessionSignedOut>());
 
       final subs = [

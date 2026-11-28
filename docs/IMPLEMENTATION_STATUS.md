@@ -10,6 +10,21 @@
   The tracking, language and payout migration regressions passed on the same tree.
   See [the phase record](PHASE_L2_CATALOGUE_PLACES.md).
 
+## Wassla: the member boundary (S1-B, 2026-11-28)
+
+- Loop-end plan 5.4, rule S-4, and R7. Phone only, nothing deployed. Same branch and pull request
+  as S1-A.
+- `MemberBoundary` above the app owns the provider container. When the sign-in it saw ends, it
+  builds a new container and a new app subtree under a new key, and disposes the old container
+  after that frame without telling it of the end: no route, dialog, sheet, draft, gesture, timer,
+  socket or client of the old member survives. A guest who signs in keeps the tree. The core,
+  push messaging and language and theme live outside it.
+- The API client is one sign-in's: it gets a token only for its own `sid`, sends nothing and drops
+  answers after that sign-in ended (`SessionEnded`), and closes with its container. Sockets take
+  their token through it. The sign-in controls show the core's one busy state and the translated
+  "could not be saved" error. After any end the app opens on Home. Detail and evidence:
+  `docs/PHASE_S1B_MEMBER_BOUNDARY.md`.
+
 ## Wassla: the jobs that follow a checkout (G1-B, 2026-11-28)
 
 - Rule G-E of the loop-end plan: the obligation to follow a checkout cannot be lost. Server only,
@@ -61,6 +76,22 @@
   when already retired. The traveler's next onboarding opens a new account for the declared country.
 - The payout-account refresh job makes no provider call for an account of another platform or mode
   (`account_other_environment`). Execution re-reads the destination after its Payout lock.
+
+## Wassla: the phone's session record and core (S1-A, 2026-11-27)
+
+- Loop-end plan 5.4, rules S-1, S-2, S-3, S-5 and S-6. Phone only, nothing deployed. S1-B continues
+  on the same branch and pull request.
+- One record in secure storage (`session.record`): the current sign-in (`sid`, account snapshot,
+  tokens) or none, and the ended sign-ins the server has not confirmed. `SessionCore`, created in
+  `main()`, is its one writer: one queue, one write per transition, storage before memory. The
+  Android activity is `singleTask`.
+- One sign-in attempt at a time, reserved before any await; no step from one member to another.
+  One exit, `end(sid, reason)`, for a sign-out, a refused refresh token or a deleted account; a
+  429, 403, 404, 5xx, timeout or no network ends nothing. A record unreadable in the background
+  waits; unreadable in the foreground or unparseable, it is lost and the push token is deleted.
+- Every ended sign-in is posted to `POST /api/auth/sign-out` with its own refresh token until the
+  server answers 205 or 400 `sign_out_proof_invalid`. The account has one owner that reads
+  `/api/me`; the newest read wins. Detail and evidence: `docs/PHASE_S1A_SESSION_CORE.md`.
 
 ## Wassla: notifications on first open, sign-in sessions and who a push belongs to (N1, 2026-11-27)
 
