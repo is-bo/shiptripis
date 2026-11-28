@@ -9,6 +9,13 @@ needs is in this repository. Nothing here depends on an earlier conversation.
 
 ## 0. Current status (2026-11-27, about 11:20 UTC) — read this before section 1
 
+**Since 2026-11-28 coordination runs in Codex on Ismail's computer. A new coordinator reads
+`docs/handoff/CODEX_COORDINATOR.md` first**: the role, the model mapping, Ismail's standing rules,
+running locally, the state as of 2026-11-28 21:35 Lagos (merged: H1, L1, PV, F1, N1, F1b, L4,
+G1-A+G1-B; S1 #76 and S2 #79 finishing; L2 paused on `claude/project-thread-bacwel`; P3B #66 open on
+purpose), what is deferred and the next step. Where that file and this section differ, that file is
+newer. The rest of this section is the earlier record.
+
 **A coordinator on a new account reads `docs/handoff/COORDINATOR.md` first**: the workflow (the
 coordinator only coordinates, one builder per package at the plan's model and effort, Astra reviews
 every package, Ismail runs Astra), the escalation and anti-loop triage rules, the merge rule and
