@@ -256,6 +256,14 @@ class LFr extends L {
       'Nous n’avons pas pu terminer cette action. Réessayez, et signalez-le si cela persiste.';
 
   @override
+  String get stateSessionNotSavedTitle =>
+      'Ce téléphone n’a pas pu l’enregistrer';
+
+  @override
+  String get stateSessionNotSavedBody =>
+      'Rien n’a changé. Réessayez, et redémarrez votre téléphone si cela persiste.';
+
+  @override
   String get stateAppOutdatedTitle => 'Cette version n’est plus à jour';
 
   @override
@@ -4178,6 +4186,21 @@ class LFr extends L {
   @override
   String get guestPayingNowBody =>
       'Cette personne a ouvert votre lien de paiement. Cet écran se met à jour dès que le paiement aboutit.';
+
+  @override
+  String get paymentInProgressTitle => 'Un paiement est déjà en cours';
+
+  @override
+  String get paymentInProgressBody =>
+      'Quelqu’un, peut-être vous, est déjà en train de payer. Réessayez dans quelques minutes.';
+
+  @override
+  String get paymentUnderReviewTitle =>
+      'Un paiement est en cours de vérification';
+
+  @override
+  String get paymentUnderReviewBody =>
+      'Un paiement pour cette commande est en cours de vérification : ne payez pas une seconde fois. Cet écran se met à jour une fois la vérification terminée.';
 
   @override
   String get guestPayPurposeDeposit => 'Acompte pour une demande de livraison';
