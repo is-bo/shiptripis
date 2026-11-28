@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Wassla — Catalogue places and the removal of old listing shapes (L2, 2026-11-28)
+
+- Requests, journeys and legs require both catalogue places. Matches require a journey and both
+  carrying legs. Parcels board and leave at matching catalogue stops.
+- Four migrations remove the old trip and product-request tables, legacy links, request columns and
+  schema versions. The PostgreSQL contract and staff helper instructions reflect the current model.
+- All four differential tests passed on `dc682a5` before the temporary comparison was removed.
+  The tracking, language and payout migration regressions passed on the same tree.
+  See [the phase record](PHASE_L2_CATALOGUE_PLACES.md).
+
 ## Wassla: the jobs that follow a checkout (G1-B, 2026-11-28)
 
 - Rule G-E of the loop-end plan: the obligation to follow a checkout cannot be lost. Server only,
