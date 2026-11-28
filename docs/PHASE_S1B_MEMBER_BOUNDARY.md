@@ -111,11 +111,12 @@ P3B's photo section is not on `main`; P3B runs these cases again with it on scre
 section 4), so the red tests use the same mechanism on controls that exist here. They ran in a
 local worktree of `8a58d5f` only; their text is in the pull request.
 
-Tests rewritten to the new rule (the pull request lists each): 32 tests in 13 files read the
-signed-out state, or signed the next account in, in the container of the sign-in that ended. They
-now read it in the container the boundary builds next, and the screen-position tests expect Home.
+Tests rewritten to the new rule (the pull request lists each): 32 tests in 12 files, and five of
+S1-A's, read the signed-out state, or signed the next account in, in the container of the sign-in
+that ended. They now do it in the container the boundary builds next, and the tests of where the
+person lands expect Home.
 
-Whole mobile suite: 1,780 tests pass locally, `flutter analyze --fatal-infos` and `dart format`
+Whole mobile suite: 1,779 tests pass locally, `flutter analyze --fatal-infos` and `dart format`
 are clean. Screenshots, 360 px at 2x, English and Arabic: `docs/screenshots/s1b/` (sign-in with
 tokens not saved, sign-in with every control busy, sign-up with tokens not saved).
 
