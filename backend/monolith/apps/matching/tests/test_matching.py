@@ -105,6 +105,7 @@ class MatchListAndDetailTests(APITestCase):
         r = c.get(reverse("matches-detail", args=[self.match.id]))
         assert r.status_code == 200
         assert r.data["latest_offer"]["id"] == self.offer.id
+        assert r.data["latest_offer"]["sender_total_minor"] == self.offer.sender_total_minor
         assert r.data["accepted_offer"] is None
 
     def test_match_detail_names_the_viewer_whole_and_the_other_party_by_first_name(self):

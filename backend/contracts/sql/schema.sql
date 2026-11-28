@@ -3896,7 +3896,7 @@ CREATE TABLE public.trips_journey_leg (
     capacity_parcels smallint,
     capacity_volume_l integer,
     CONSTRAINT journey_leg_arrival_after_departure CHECK (((arrive_at IS NULL) OR (arrive_at > depart_at))),
-    CONSTRAINT journey_leg_canonical_endpoints CHECK ((((destination_place_id IS NULL) AND (origin_place_id IS NULL)) OR ((destination_place_id IS NOT NULL) AND (origin_place_id IS NOT NULL)))),
+    CONSTRAINT journey_leg_canonical_endpoints CHECK (((destination_place_id IS NOT NULL) AND (origin_place_id IS NOT NULL))),
     CONSTRAINT journey_leg_distinct_endpoints CHECK ((((origin_id IS NULL) OR (destination_id IS NULL) OR (NOT ((origin_id = destination_id) AND (origin_id IS NOT NULL) AND (destination_id IS NOT NULL)))) AND ((origin_place_id IS NULL) OR (destination_place_id IS NULL) OR (NOT ((origin_place_id = destination_place_id) AND (origin_place_id IS NOT NULL) AND (destination_place_id IS NOT NULL)))))),
     CONSTRAINT journey_leg_positive_capacity CHECK ((capacity_kg > (0)::numeric)),
     CONSTRAINT journey_leg_positive_optional_capacity CHECK ((((capacity_volume_l IS NULL) OR (capacity_volume_l > 0)) AND ((capacity_parcels IS NULL) OR (capacity_parcels > 0)))),

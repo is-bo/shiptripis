@@ -107,7 +107,10 @@ class LivePublicationTests(TestCase):
 
     def test_losing_negotiation_gets_its_own_ids_only(self):
         winner = build_scenario(prefix="f4-winner")
-        loser = build_scenario(prefix="f4-loser")
+        loser = build_scenario(
+            prefix="f4-loser",
+            places=(winner.journey.start_place, winner.journey.destination_place),
+        )
         winner.propose()
         losing_offer = create_sender_offer(
             sender=winner.sender, delivery_request=winner.delivery_request,

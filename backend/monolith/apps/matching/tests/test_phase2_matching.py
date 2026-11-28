@@ -87,14 +87,21 @@ def _location(
 
 
 def _airport_place(
-    airport: Airport, latitude: str, longitude: str, country_code: str
+    airport: Airport,
+    latitude: str,
+    longitude: str,
+    country_code: str,
+    *,
+    served: Place | None = None,
 ) -> Place:
-    """The catalogue airport for a seeded IATA code, serving a city of its own."""
+    """The catalogue airport for a seeded IATA code and its served locality."""
 
     existing = Place.objects.filter(iata_code=airport.pk).first()
     if existing is not None:
         return existing
-    city = make_locality(f"{airport.pk} city", latitude, longitude, country_code=country_code)
+    city = served or make_locality(
+        f"{airport.pk} city", latitude, longitude, country_code=country_code
+    )
     place = Place.objects.create(
         country=city.country,
         place_type=Place.PlaceType.AIRPORT,

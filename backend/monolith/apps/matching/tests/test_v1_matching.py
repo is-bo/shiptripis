@@ -32,6 +32,7 @@ from apps.finance.tests.factories import place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
 from apps.matching.models import Match, Offer
+from apps.matching.tests.test_phase2_matching import _airport_place, _location as _flight_location
 from apps.matching.v1_services import (
     CapacityExceeded,
     OfferStateError,
@@ -657,19 +658,35 @@ class V1CapacityConcurrencyTests(TransactionTestCase):
             name="Race Destination",
             country="DZ",
         )
-        for location, airport in (
-            (self.origin, origin_airport),
-            (self.destination, destination_airport),
-        ):
-            Location.objects.filter(pk=location.pk).update(
-                kind=Location.Kind.AIRPORT,
-                airport=airport,
-                coordinates_trusted=True,
-                coordinate_dataset_version="phase2-concurrency-fixture-v1",
-            )
+        origin = _flight_location(
+            "Race Origin Airport", "36.691000", "3.215400",
+            airport=True, airport_record=origin_airport,
+            place=_airport_place(
+                origin_airport, "36.691000", "3.215400", "DZ",
+                served=self.origin.canonical_place,
+            ),
+        )
+        destination = _flight_location(
+            "Race Destination Airport", "35.623900", "-0.621200",
+            airport=True, airport_record=destination_airport,
+            place=_airport_place(
+                destination_airport, "35.623900", "-0.621200", "DZ",
+                served=self.destination.canonical_place,
+            ),
+        )
+        Journey.objects.filter(pk=self.journey.pk).update(
+            start_location=origin,
+            start_place=origin.canonical_place,
+            destination_location=destination,
+            destination_place=destination.canonical_place,
+        )
         JourneyLeg.objects.filter(pk=self.leg.pk).update(
             mode=JourneyLeg.Mode.FLIGHT,
             flight_number="ST100",
+            origin=origin,
+            origin_place=origin.canonical_place,
+            destination=destination,
+            destination_place=destination.canonical_place,
         )
         proof = JourneyLegProof.objects.create(
             leg=self.leg,

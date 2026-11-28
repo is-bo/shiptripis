@@ -11,9 +11,9 @@ from django.db import connection
 from django.test import TransactionTestCase
 from django.utils import timezone
 
-from apps.finance.tests.factories import place_for
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
+from apps.finance.tests.factories import make_location, place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
 from apps.matching.v1_services import accept_offer, counter_offer, create_sender_offer
@@ -76,8 +76,14 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
         )
         origin = self._location("Origin", "36.700000", "3.000000")
         destination = self._location("Destination", "36.800000", "3.000000")
-        pickup = self._location("Pickup", "36.720000", "3.001000")
-        delivery = self._location("Delivery", "36.780000", "3.001000")
+        pickup = make_location(
+            "Pickup", "36.720000", "3.001000",
+            owner=self.sender, canonical_place=origin.canonical_place,
+        )
+        delivery = make_location(
+            "Delivery", "36.780000", "3.001000",
+            owner=self.sender, canonical_place=destination.canonical_place,
+        )
         depart_at = timezone.now() + timedelta(days=2)
         self.journey = Journey.objects.create(
             traveler=self.traveler,

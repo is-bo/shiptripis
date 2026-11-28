@@ -189,7 +189,12 @@ class Scenario:
         return self.deal
 
 
-def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenario:
+def build_scenario(
+    *,
+    prefix: str = "fin",
+    open_request: bool = True,
+    places: tuple[Place, Place] | None = None,
+) -> Scenario:
     """One sender, one traveler, one corridor, one matchable request.
 
     `open_request=True` creates the request already published, which is what a
@@ -205,8 +210,10 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
     admin = make_user(f"{prefix}-admin@example.com", is_staff=True)
     approve_kyc(traveler, f"{prefix}-traveler")
 
-    start_place = make_locality(f"{prefix} start", "36.700000", "4.000000")
-    end_place = make_locality(f"{prefix} end", "36.800000", "4.200000")
+    start_place, end_place = places or (
+        make_locality(f"{prefix} start", "36.700000", "4.000000"),
+        make_locality(f"{prefix} end", "36.800000", "4.200000"),
+    )
     origin = make_location(
         f"{prefix} origin", "36.700000", "4.000000", canonical_place=start_place
     )

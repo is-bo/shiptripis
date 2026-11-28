@@ -169,7 +169,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 ## What is NOT in the app?
 
 - Professional transporters and courier handoff: not in the app.
-- Kaba / ProductRequest (traveler buys a product): not in the app.
+- Buying goods on behalf of a sender is outside the app's scope.
 - Sea legs: coded but off by default.
 - Dynamic surge pricing: none. The suggested price has only a fixed urgency add-on for tight deadlines (see the pricing file).
 - Vehicle or transport proof for drive legs: none. Only flight and ferry legs need a ticket proof.

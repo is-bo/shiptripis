@@ -646,9 +646,8 @@ def compatible_requests_for_journey(
         return []
     _attach_sea_switch([journey])
     first_departure = legs[0].depart_at
-    # A pickup can occur inside the final DRIVE leg after that leg departs.
-    # Use its arrival as the route coverage end; an open-ended leg conservatively
-    # falls back to departure and is then decided by hard compatibility.
+    # Keep the broad overlap window for candidate ranking. Compatibility
+    # checks whether the request's pickup window includes a stop's departure.
     coverage_end = legs[-1].arrive_at or legs[-1].depart_at
     route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
     route_localities = {

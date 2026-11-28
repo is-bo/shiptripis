@@ -182,7 +182,7 @@ stateDiagram-v2
     disputed --> refunded: full_sender_refund
     disputed --> partially_refunded: partial_split
 ```
-- Not in the app: professional transporters, courier handoff, Kaba/ProductRequest; sea legs are off by default.
+- Professional transporters, courier handoff and buying goods on behalf of a sender are outside the app's scope. Sea legs are off by default.
 - Cancelling after funding ends in `refunded` (full refund) or `partially_refunded` (late sender cancellation: the traveler keeps compensation). It ends in `cancelled` only when nothing had been collected.
 - A failed payment does not move the deal. The payment attempt is marked failed, the sender is emailed, and the deal stays `payment_required` so the sender can retry until the grace ends.
 - `payment_failed` and `offer_accepted` are in the status list, but no code moves a deal into them today.

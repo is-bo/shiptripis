@@ -10,9 +10,9 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from apps.finance.tests.factories import place_for
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
+from apps.finance.tests.factories import place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
 from apps.matching.discovery import (
@@ -108,7 +108,7 @@ def _journey(
     destination: Location,
     depart_at,
     sequence: int,
-    route_metadata: dict | None = None,
+    distance_meters: int | None = 20_000,
 ) -> Journey:
     journey = Journey.objects.create(
         traveler=traveler,
@@ -130,11 +130,10 @@ def _journey(
         depart_at=depart_at,
         arrive_at=depart_at + timedelta(hours=3),
         capacity_kg=Decimal("10.00"),
-        distance_meters=20_000,
+        distance_meters=distance_meters,
         route_duration_seconds=10_800,
         route_provider="performance_fixture",
         route_profile="drive",
-        route_metadata=route_metadata or {},
     )
     return journey
 
@@ -163,22 +162,13 @@ class Phase2DiscoveryQueryCountTests(TestCase):
                 sequence=sequence,
             )
 
-    def _create_request_candidates(
-        self,
-        start: int,
-        stop: int,
-        *,
-        pickup: Location | None = None,
-        delivery: Location | None = None,
-    ) -> None:
-        pickup = pickup or self.origin
-        delivery = delivery or self.destination
+    def _create_request_candidates(self, start: int, stop: int) -> None:
         for sequence in range(start, stop):
             sender = _user(sequence, "sender")
             _delivery_request(
                 sender=sender,
-                pickup=pickup,
-                delivery=delivery,
+                pickup=self.origin,
+                delivery=self.destination,
                 depart_at=self.depart_at,
                 sequence=sequence,
             )
@@ -224,7 +214,8 @@ class Phase2DiscoveryQueryCountTests(TestCase):
         assert len(small_results) == SMALL_CANDIDATE_COUNT
         assert len(large_results) == LARGE_CANDIDATE_COUNT
         assert small_queries == large_queries
-        assert large_queries <= 3
+        # The canonical scan loads two served-airport mapping prefetches.
+        assert large_queries <= 5
         assert provider.call_counts["directions"] == 0
 
     def test_journey_to_requests_query_count_is_constant_across_candidate_volume(self):
@@ -263,7 +254,8 @@ class Phase2DiscoveryQueryCountTests(TestCase):
         assert len(small_results) == SMALL_CANDIDATE_COUNT
         assert len(large_results) == LARGE_CANDIDATE_COUNT
         assert small_queries == large_queries
-        assert large_queries <= 3
+        # Both the journey legs and the requests prefetch served-airport mappings.
+        assert large_queries <= 7
         assert provider.call_counts["directions"] == 0
 
     def test_public_serialization_adds_no_query_per_candidate(self):
@@ -318,33 +310,20 @@ class Phase2DiscoveryQueryCountTests(TestCase):
         assert large_payload[0]["journey"]["start_leg_id"]
 
     @override_settings(ROUTE_PROVIDER_CACHE_NAMESPACE="phase2-performance-tests")
-    def test_identical_off_route_candidates_share_cache_misses_within_call_budget(self):
+    def test_candidates_on_the_same_leg_share_one_directions_call(self):
         traveler = _user(30_000, "cached-journey-owner")
         _approve_kyc(traveler, 30_000)
-        route_metadata = {
-            "corridor_points": [
-                [float(self.origin.latitude), float(self.origin.longitude)],
-                [float(self.destination.latitude), float(self.destination.longitude)],
-            ]
-        }
         journey = _journey(
             traveler=traveler,
             origin=self.origin,
             destination=self.destination,
             depart_at=self.depart_at,
             sequence=30_000,
-            route_metadata=route_metadata,
+            distance_meters=None,
         )
-        pickup = _location("Cached pickup", "36.002000", "3.050000")
-        delivery = _location("Cached delivery", "35.998000", "3.150000")
-        self._create_request_candidates(
-            0,
-            LARGE_CANDIDATE_COUNT,
-            pickup=pickup,
-            delivery=delivery,
-        )
+        self._create_request_candidates(0, LARGE_CANDIDATE_COUNT)
         raw_provider = DeterministicFixtureRouteProvider()
-        budgeted_provider = BudgetedRouteProvider(raw_provider, max_calls=9)
+        budgeted_provider = BudgetedRouteProvider(raw_provider, max_calls=1)
         cached_provider = CachedRouteProvider(budgeted_provider)
         caches["routing"].clear()
 
@@ -359,5 +338,5 @@ class Phase2DiscoveryQueryCountTests(TestCase):
             )
 
         assert len(results) == LARGE_CANDIDATE_COUNT
-        assert raw_provider.call_counts["directions"] == 9
-        assert budgeted_provider.calls == 9
+        assert raw_provider.call_counts["directions"] == 1
+        assert budgeted_provider.calls == 1

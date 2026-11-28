@@ -14,6 +14,7 @@ from apps.deals.activity import activity_q
 from apps.deals.models import Deal
 from apps.disputes.services import can_open_dispute
 from apps.finance.models import ScheduledJob
+from apps.finance.tests.factories import make_location, place_for
 from apps.notifications.models import Notification
 from apps.notifications.resolution import resolved_notifications
 from apps.trips.lifecycle import discoverable, with_lifecycle
@@ -88,9 +89,10 @@ class J1Contracts(TestCase):
         leg = journey.legs.first()
         leg.pk = None
         leg.position += 1
-        leg.origin_id = leg.destination_id
-        leg.destination_id = self.scenario.delivery_request.pickup_location_id
-        leg.origin_place_id, leg.destination_place_id = leg.destination_place_id, leg.origin_place_id
+        leg.origin = leg.destination
+        leg.origin_place = leg.destination_place
+        leg.destination = place_for(make_location("J1 third stop", "36.191100", "5.413700"))
+        leg.destination_place = leg.destination.canonical_place
         leg.depart_at = now + timedelta(hours=1)
         leg.arrive_at = now + timedelta(hours=2)
         leg.save()
