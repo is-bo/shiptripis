@@ -12,6 +12,7 @@ from rest_framework.test import APIClient, APITestCase
 
 from apps.locations.geography import normalize_search_name
 from apps.locations.models import AirportLocalityMapping, Place
+from apps.trips.models import Airport
 
 
 def _manifest(*, rename: str = "Jijel", inactive: bool = False) -> dict:
@@ -135,7 +136,10 @@ class GeographyImportTests(TestCase):
         self.assertEqual(locality.name, "Jijel Centre")
         self.assertEqual(locality.parent.name, "Jijel")
         self.assertEqual(AirportLocalityMapping.objects.count(), 1)
-        self.assertEqual(Place.objects.get(iata_code="GJL").legacy_airport.iata, "GJL")
+        # The importer keeps the IATA airport row the city names read.
+        self.assertEqual(
+            Airport.objects.get(iata="GJL").name, Place.objects.get(iata_code="GJL").name
+        )
 
     def test_deactivate_missing_is_source_scoped(self):
         _run_manifest(_manifest())

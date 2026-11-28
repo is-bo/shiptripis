@@ -61,8 +61,9 @@ def _staff(user):
 _REQUEST_FIELDS = (
     "sender",
     "kind",
-    "schema_version",
     "status",
+    "pickup_place",
+    "delivery_place",
     "pickup_location",
     "delivery_location",
     "ready_window_start",

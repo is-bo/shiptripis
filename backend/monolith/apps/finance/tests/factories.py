@@ -105,6 +105,15 @@ def make_locality(
     )
 
 
+def two_cities() -> tuple[Place, Place]:
+    """Two catalogue cities, for a journey whose route the test never reads."""
+
+    return (
+        make_locality("Algiers", "36.753800", "3.058800"),
+        make_locality("Oran", "35.697100", "-0.630800"),
+    )
+
+
 def place_for(location: Location) -> Location:
     """Give a fixture pin the catalogue locality every route endpoint now needs."""
 

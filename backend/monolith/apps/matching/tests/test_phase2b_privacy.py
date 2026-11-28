@@ -30,7 +30,7 @@ from apps.matching.models import Match, Offer
 from apps.routing.geometry import GeoPoint, haversine_meters, project_to_corridor
 from apps.trips.models import Journey, JourneyLeg
 
-from .test_phase2_matching import _approve_kyc, _location, _request, _user
+from .test_phase2_matching import _approve_kyc, _journey, _leg, _location, _request, _user
 
 
 #: The Location coarse quantum is 0.1 degrees, i.e. ~11.1 km of latitude and
@@ -121,12 +121,6 @@ def _spread_meters(points: list[GeoPoint]) -> int:
     )
 
 
-def _closest_meters(points: list[GeoPoint]) -> int:
-    if not points:
-        return 10**9
-    return min(haversine_meters(point, SECRET_PICKUP) for point in points)
-
-
 def _furthest_meters(points: list[GeoPoint]) -> int:
     if not points:
         return 0
@@ -145,7 +139,7 @@ def _walk(payload, callback) -> None:
 
 @override_settings(ROUTE_PROVIDER_CLASS="")
 class Phase2BDerivedGeometryPrivacyTests(TestCase):
-    """Off-corridor pickup, known exact coordinates, every public surface."""
+    """A sender's exact points inside the route's cities, every public surface."""
 
     def setUp(self):
         self.at = timezone.now()
@@ -170,30 +164,31 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
             "4.200000",
             owner=self.traveler,
         )
-        # Deliberately OFF the corridor: the Phase 2 fixture pinned pickup to a
-        # route node, where position is an integer 0 and detour is 0, so the
-        # leaking branch was never exercised.
+        # The sender's exact points sit inside the route's end cities but away
+        # from the cities' own coordinates, so a leak of either is visible.
         self.pickup = _location(
             "Secret home",
             "36.755000",
             "4.085000",
             owner=self.sender,
+            place=self.corridor_origin.canonical_place,
         )
         self.dropoff = _location(
             "Secret office",
             "36.795000",
             "4.190000",
             owner=self.sender,
+            place=self.corridor_destination.canonical_place,
         )
 
-        self.journey = Journey.objects.create(
+        self.journey = _journey(
             traveler=self.traveler,
             start_location=self.corridor_origin,
             destination_location=self.corridor_destination,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        self.leg = JourneyLeg.objects.create(
+        self.leg = _leg(
             journey=self.journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
@@ -269,13 +264,11 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
         assert _spread_meters(survivors) >= 8_000, _spread_meters(survivors)
         assert _furthest_meters(survivors) >= 4_000, _furthest_meters(survivors)
 
-    def test_the_same_solver_still_pinpoints_the_internal_admin_payload(self):
-        """Control: the harness detects a leak when one is present.
+    def test_the_internal_admin_payload_keeps_its_diagnostics(self):
+        """`GET /matches/explain` is IsAdminUser and deliberately keeps them.
 
-        `GET /matches/explain` is IsAdminUser and deliberately keeps the
-        diagnostics. Feeding its route position and exact detour to the same
-        solver collapses the candidate set to a few hundred metres, which is
-        exactly what a counterparty must never be able to do.
+        A parcel joins and leaves the route at stops, so the diagnostics carry
+        a stop position and no detour: nothing a solver could narrow.
         """
 
         response = self._client(self.admin).get(
@@ -287,23 +280,12 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
         )
         assert response.status_code == 200, response.data
         compatibility = response.data["compatibility"]
-        assert compatibility["pickup_route_position"] is not None
-        assert compatibility["pickup_detour_meters"] > 0
+        assert compatibility["pickup_route_position"] == 0.0
+        assert compatibility["pickup_detour_meters"] == 0
         assert compatibility["checks"]
         assert compatibility["distance_components"]
         assert compatibility["capacity_remaining_by_leg"]
         assert response.data["ranking"]["factors"]
-
-        position = compatibility["pickup_route_position"]
-        detour = compatibility["pickup_detour_meters"]
-        survivors = _solve(
-            lambda projection: abs(projection.distance_meters * 2 - detour) <= 400
-            and abs(projection.progress - position) <= 0.01
-        )
-
-        assert survivors, "the control attack must reproduce the original leak"
-        assert _closest_meters(survivors) <= 400, _closest_meters(survivors)
-        assert _spread_meters(survivors) <= 2_000, _spread_meters(survivors)
 
     # -- surface sweep -------------------------------------------------------
 
@@ -415,8 +397,8 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
         stored_compatibility = match.compatibility_snapshot
         stored_terms = offer.terms_snapshot
 
-        assert stored_compatibility["pickup_route_position"] is not None
-        assert stored_compatibility["pickup_detour_meters"] > 0
+        assert stored_compatibility["pickup_route_position"] == 0.0
+        assert stored_compatibility["pickup_detour_meters"] == 0
         assert stored_compatibility["checks"]
         assert stored_compatibility["capacity_remaining_by_leg"]
         assert match.ranking_snapshot["factors"]
@@ -435,12 +417,14 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
                 f"36.75{index}000",
                 f"4.08{index}000",
                 owner=other_sender,
+                place=self.corridor_origin.canonical_place,
             )
             dropoff = _location(
                 f"Victim office {index}",
                 "36.795000",
                 "4.190000",
                 owner=other_sender,
+                place=self.corridor_destination.canonical_place,
             )
             _request(
                 sender=other_sender,

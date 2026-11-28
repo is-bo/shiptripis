@@ -25,7 +25,7 @@ from apps.finance.payout_profiles import (
 )
 from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.payout_snapshots import create_snapshot
-from .factories import build_scenario
+from .factories import build_scenario, request_like
 from .payout_execution_harness import H3_SETTINGS, build_stripe_payout
 from .test_phase8fh4_manual import build_manual, configured_h4, image_upload  # noqa: F401
 from .test_phase8fh5_control_plane import no_provider_network  # noqa: F401
@@ -191,6 +191,9 @@ def test_future_snapshot_cannot_reuse_superseded_identity(configured_h4):
         future.journey = s.journey
         future.leg = s.leg
         future.traveler = s.traveler
+        # A second parcel on the old journey's own route, from the same sender.
+        future.sender = s.sender
+        future.delivery_request = request_like(s.delivery_request)
         future.accept(reward_eur_cents=6000)
     # Isolate the routing contract; no provider capture or financial-row rewrite.
     new = create_snapshot(deal_id=future.deal.pk, traveler_id=s.traveler.pk, amount_eur_cents=6000)

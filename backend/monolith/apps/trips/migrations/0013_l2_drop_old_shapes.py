@@ -44,4 +44,17 @@ class Migration(migrations.Migration):
                 name="journey_canonical_endpoints",
             ),
         ),
+        migrations.RemoveConstraint(
+            model_name="journeyleg",
+            name="journey_leg_canonical_endpoints",
+        ),
+        migrations.AddConstraint(
+            model_name="journeyleg",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    ("destination_place__isnull", False), ("origin_place__isnull", False)
+                ),
+                name="journey_leg_canonical_endpoints",
+            ),
+        ),
     ]

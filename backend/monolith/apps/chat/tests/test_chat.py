@@ -169,7 +169,7 @@ class ChatListTests(APITestCase):
 
 class ChatThreadsTests(APITestCase):
     """GET /api/chat/threads — the Mailroom inbox: only paid matches, with
-    counterparty name, route, last-message snippet, and viewer unread count."""
+    counterparty name, last-message snippet, and viewer unread count."""
 
     def setUp(self):
         self.scenario = build_scenario(prefix="chat-threads")
@@ -205,8 +205,7 @@ class ChatThreadsTests(APITestCase):
         assert row["match_id"] == match.id
         assert row["counterparty_id"] == self.traveler.id
         assert row["counterparty_name"] == "Yacine"
-        # V1 requests carry no city fields, so the label is empty (reported as a follow-up).
-        assert row["route"] == ""
+        assert "route" not in row
         assert row["last_message"] == "on my way"
         assert row["unread_count"] == 1  # the traveler's message, unread
 

@@ -555,11 +555,8 @@ class JourneyLeg(models.Model):
                 name="journey_leg_distinct_endpoints",
             ),
             models.CheckConstraint(
-                condition=(
-                    models.Q(origin_place__isnull=True, destination_place__isnull=True)
-                    | models.Q(
-                        origin_place__isnull=False, destination_place__isnull=False
-                    )
+                condition=models.Q(
+                    origin_place__isnull=False, destination_place__isnull=False
                 ),
                 name="journey_leg_canonical_endpoints",
             ),

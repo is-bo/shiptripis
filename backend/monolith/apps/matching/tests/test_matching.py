@@ -11,6 +11,8 @@ V1 negotiation (propose, counter, accept, decline, withdraw) is covered in
 
 from __future__ import annotations
 
+from django.db import IntegrityError, transaction
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
@@ -19,6 +21,7 @@ from apps.chat.tests.test_chat import _fund
 from apps.deals.models import Deal
 from apps.finance.tests.factories import build_scenario
 from apps.matching.models import Match
+from apps.trips.models import Journey, JourneyLeg
 
 
 def _user(email: str, suffix: str = "1") -> User:
@@ -206,3 +209,27 @@ class ChatEligibilityTests(APITestCase):
         c = _client(self.sender)
         r = c.get(reverse("matches-chat-eligibility", args=[999999]))
         assert r.status_code == 404
+
+
+class RemovedShapeRefusalTests(TestCase):
+    """L2: the database refuses a route without its places and a trip-only match."""
+
+    def setUp(self):
+        self.scenario = build_scenario(prefix="removed-shapes")
+        self.match = self.scenario.propose().match
+
+    def test_a_journey_and_each_leg_need_both_places(self):
+        for model, pk, fields in (
+            (Journey, self.scenario.journey.pk, ("start_place", "destination_place")),
+            (JourneyLeg, self.scenario.leg.pk, ("origin_place", "destination_place")),
+        ):
+            for field in fields:
+                with self.subTest(model=model.__name__, field=field):
+                    with self.assertRaises(IntegrityError), transaction.atomic():
+                        model.objects.filter(pk=pk).update(**{field: None})
+
+    def test_a_match_needs_its_journey_and_both_legs(self):
+        for field in ("journey", "start_leg", "end_leg"):
+            with self.subTest(field=field):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    Match.objects.filter(pk=self.match.pk).update(**{field: None})

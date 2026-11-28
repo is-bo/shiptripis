@@ -31,6 +31,7 @@ from django.utils import timezone
 from apps.admin_panel.console_views import _table
 from apps.admin_panel.permissions import AdminRole, assign_admin_roles
 from apps.finance.models import ScheduledJob
+from apps.finance.tests.factories import two_cities
 from apps.kyc.models import KycSubmission
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.admin_panel.tests.two_step_helpers import staff_login
@@ -472,10 +473,15 @@ class RowScopeTests(ConsoleRowsMixin, TestCase):
             email="g2-traveler@example.com",
             full_name="Tarek Traveler",
         )
-        journey = Journey.objects.create(traveler=traveler)
+        start, end = two_cities()
+        journey = Journey.objects.create(
+            traveler=traveler, start_place=start, destination_place=end
+        )
         leg = JourneyLeg.objects.create(
             journey=journey,
             position=1,
+            origin_place=start,
+            destination_place=end,
             mode="FLIGHT",
             depart_at=timezone.now() + timedelta(days=3),
             capacity_kg="10.00",
