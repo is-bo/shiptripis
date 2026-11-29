@@ -4,8 +4,8 @@ A preference change from DZD only to EUR only disables the DZD row and inserts
 the EUR one in one transaction. Row locks alone do not make that atomic for a
 reader: funding's method query waits for the DZD row, then sees it disabled,
 and never sees the EUR row the change inserted after the query began. It would
-fund the payout with no rail (`payout_preference_required`), a state that
-neither committed preference had. Both sides now take the traveler's method-set
+refuse with `payout_preference_required`, a state that neither committed
+preference had. Both sides now take the traveler's method-set
 lock (`apps.core.financial_locks.lock_payout_method_set`) first.
 
 Real threads, real connections, real locks, on PostgreSQL only. Each test pauses
@@ -91,12 +91,7 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         return reconcile_test_capture(self.capture)
 
     def wait_until_blocked(self, pids, *, on_method_set):
-        """Prove the trailing backend waits for this traveler's set, held by the leader.
-
-        Its own ungranted advisory lock on this traveler's key, and the leading
-        backend among the ones blocking it: no other waiter in the database can
-        satisfy this, and neither can a trailing side that already finished.
-        """
+        """Prove the leading backend blocks the specific trailing transaction."""
 
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
@@ -185,6 +180,26 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.assertEqual(self.fund(), "already_succeeded")
         self.assertEqual(Payout.objects.filter(deal_id=self.deal.pk).count(), 1)
 
+    def first_dzd_choice(self):
+        client = APIClient()
+        client.force_authenticate(self.traveler)
+        return client.patch("/api/payouts/methods", {
+            "preference": "dzd_only", "eur_revision": 0, "dzd_revision": 0,
+            "consent_policy": "payout_profile_v1",
+        }, format="json")
+
+    def test_capture_waits_for_the_first_preference_insert(self):
+        world = build_scenario(prefix="c1-first-capture")
+        world.accept(reward_eur_cents=6000)
+        self.traveler = world.traveler
+        self.capture = pending_test_capture(world.balance_order(), provider="chargily")
+        response, outcome = self.race(
+            self.first_dzd_choice, self.fund, pause=(PayoutMethodsView, "get"),
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(outcome, "applied")
+        self.assertEqual(Payout.objects.get(deal=world.deal).funding_attempt_id, self.capture.pk)
+
     @override_settings(
         CHARGILY_SECRET_KEY="test_sk_c1_race", CHARGILY_API_BASE=TEST_API_BASE,
     )
@@ -198,14 +213,6 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.traveler = world.traveler
         order = world.balance_order()
 
-        def choose_dzd():
-            client = APIClient()
-            client.force_authenticate(self.traveler)
-            return client.patch("/api/payouts/methods", {
-                "preference": "dzd_only", "eur_revision": 0, "dzd_revision": 0,
-                "consent_policy": "payout_profile_v1",
-            }, format="json")
-
         def checkout():
             return start_checkout(order_id=order.pk, provider="chargily", actor_id=order.owner_id)
 
@@ -213,11 +220,34 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
             provider_session_id="chk_c1_first_choice",
             checkout_url="https://pay.chargily.invalid/c1-first-choice",
         )) as create:
-            response, session = self.race(choose_dzd, checkout, pause=(PayoutMethodsView, "get"))
+            response, session = self.race(self.first_dzd_choice, checkout, pause=(PayoutMethodsView, "get"))
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["preference"], "dzd_only")
         self.assertEqual(session.attempt.payment_currency, "DZD")
         create.assert_called_once()
+        self.assertEqual(order.attempts.count(), 1)
+
+    @override_settings(CHARGILY_SECRET_KEY="test_sk_c1_race", CHARGILY_API_BASE=TEST_API_BASE)
+    def test_checkout_waits_for_the_switch_and_refuses_the_old_rail(self):
+        from apps.finance.providers.chargily import ChargilyGateway
+        from apps.finance.services import FundingRefused, start_checkout
+
+        order = self.capture.order
+
+        def checkout():
+            try:
+                start_checkout(order_id=order.pk, provider="chargily", actor_id=order.owner_id)
+            except FundingRefused as exc:
+                return exc.code
+            return "opened"
+
+        with patch.object(ChargilyGateway, "create_checkout") as create:
+            response, outcome = self.race(
+                self.change_to_eur_only, checkout, pause=(PayoutMethodsView, "get"),
+            )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(outcome, "payment_currency_not_accepted")
+        create.assert_not_called()
         self.assertEqual(order.attempts.count(), 1)
 
     def _full_deposit(self, prefix):

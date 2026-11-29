@@ -38,7 +38,7 @@ from apps.admin_panel.services import review_flight_proof
 from apps.deals.models import Deal, DealLegAllocation
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.discovery.listings import listable_journeys
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.matching.compatibility import evaluate_compatibility
 from apps.matching.discovery import compatible_journeys_for_request, phase2_policy
 from apps.matching.models import Offer
@@ -624,6 +624,9 @@ class HandoverNotePrivacyTests(MatchingWorld, APITestCase):
     def setUp(self):
         enable_mock_rail()
         self.build_matching_world()
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.journey = self.make_journey(
             self.traveler,
             [(DRIVE, self.algiers, self.setif), (DRIVE, self.setif, self.constantine)],

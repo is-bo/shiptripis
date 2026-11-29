@@ -44,6 +44,7 @@ from apps.finance.providers.base import (
 )
 from apps.finance.providers.chargily import (
     CHECKOUT_LIFETIME,
+    TEST_API_BASE,
     ChargilyGateway,
     verify_chargily_signature,
 )
@@ -641,7 +642,7 @@ class ChargilyFxSnapshotTests(TestCase):
         gateway = ChargilyGateway(
             secret_key=SECRET,
             webhook_secret=SECRET,
-            api_base="https://pay.chargily.test/test/api/v2",
+            api_base=TEST_API_BASE,
             session=_FakeSession(responses),
         )
         with patch(

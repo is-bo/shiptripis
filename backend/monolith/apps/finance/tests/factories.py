@@ -455,7 +455,9 @@ def settle_test_eur(payout):
     StripePayoutAccount.objects.filter(pk=payout.stripe_account_id).update(
         readiness_checked_at=timezone.now(),
     )
-    gateway = FakeConnect(balance_available=payout.amount_eur_cents)
+    gateway = FakeConnect(
+        balance_available=payout.amount_eur_cents, reference_prefix=f"qa_{payout.pk}_",
+    )
     with override_settings(**H3_SETTINGS):
         execute_payout(payout.pk, gateway=gateway)
         execute_payout(payout.pk, gateway=gateway)

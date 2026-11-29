@@ -36,7 +36,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentOrder, Payout
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.notifications.tests.factories import signed_in
 from apps.finance.tests.test_phase8fh4_manual import (  # noqa: F401
     build_manual,
@@ -71,6 +71,9 @@ class _Marketplace(CanonicalOfferFixture):
     def build(self) -> None:
         enable_mock_rail()
         self.build_world()
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.deal = accept_offer(pending_offer=self.propose(), actor=self.traveler).deal
         self.balance_order = PaymentOrder.objects.get(
             deal=self.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
@@ -349,9 +352,7 @@ QUERY_CEILINGS = {
 
 def test_k7_representative_flows_stay_within_budgets(configured_h4):  # noqa: F811
     world = _Marketplace()
-    # As in K4's world: funding here predates the traveler's payout setup.
-    with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        world.build()
+    world.build()
     finance = build_manual(prefix="k7")
 
     profile = _profile(world, finance)

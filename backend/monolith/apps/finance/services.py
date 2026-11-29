@@ -3014,11 +3014,14 @@ def reconcile_attempt(
     now = timezone.now()
     # Money that the obligation cannot absorb is recorded honestly and refunded,
     # never quietly dropped and never allowed to fund anything twice.
-    absorbable = order.cancelled_at is None and order.outstanding_eur_cents >= int(
-        attempt.amount_eur_cents
+    deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
+    absorbable = (
+        order.cancelled_at is None
+        and order.outstanding_eur_cents >= attempt.amount_eur_cents
+        and (not deal_balance or order.is_collectable)
     )
     route = None
-    if absorbable and order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
+    if absorbable and deal_balance:
         sources = applied_sources(order)
         try:
             route = preflight(

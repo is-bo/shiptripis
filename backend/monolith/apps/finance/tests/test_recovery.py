@@ -234,17 +234,11 @@ class ProviderEventRecoveryTests(RecoveryTestCase):
             completed_at=timezone.now(),
         )
 
-        redelivery = ProviderEvent(
-            provider="stripe",
-            event_id="evt_recovery",
-            event_type="checkout.paid",
-            outcome="succeeded",
-            provider_session_id=self.attempt.provider_session_id,
-            provider_payment_id=f"{self.attempt.provider_session_id}_pi",
-            reference=str(self.order.public_reference),
-            amount_minor=int(self.attempt.provider_amount_minor),
-            currency=self.attempt.payment_currency,
-            payload={"id": "evt_recovery", "type": "checkout.paid"},
+        from apps.finance.providers import get_gateway
+        from .factories import mock_signature
+
+        redelivery = get_gateway("stripe").parse_webhook(
+            raw_body=self.body, headers={"x-mock-signature": mock_signature(self.body)},
         )
         with patch(
             "apps.finance.services.process_provider_event",

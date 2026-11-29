@@ -2997,6 +2997,8 @@ def bank_retry_offered(payout: Payout, panel: dict | None) -> bool:
         and payout.status == Payout.Status.FAILED
         and not panel["unresolved"]
         and not panel["holds"]
+        and not any(row["active"] for row in panel["disbursements"])
+        and payout.attempts.filter(status="accepted").exists()
     )
 
 

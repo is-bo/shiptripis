@@ -285,6 +285,7 @@ def evaluate_payout_release(
             ):
                 _close_out(aggregate, reason=reason, at=at)
                 return f"payout_{payout.status}"
+            _close_out(aggregate, reason=reason, at=at)
             target = "blocked" if payout.block_reason else "eligible"
             if payout.status != target or not payout.eligible_at:
                 previous = payout.status
@@ -320,7 +321,6 @@ def evaluate_payout_release(
                 # rail. The durable job is the promise; the worker decides
                 # nothing this gate has not already decided.
                 _arm_execution(payout)
-            _close_out(aggregate, reason=reason, at=at)
             return f"payout_{target}"
         if payout.status in (
             Payout.Status.PAID,
@@ -360,8 +360,8 @@ def evaluate_payout_release(
                 "updated_at",
             ]
         )
-        _record_eligibility(deal, payout, previous)
         _close_out(aggregate, reason=reason, at=at)
+        _record_eligibility(deal, payout, previous)
         _notify_payout_status(aggregate, payout)
         return "released"
 

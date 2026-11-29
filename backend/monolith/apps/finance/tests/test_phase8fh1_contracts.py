@@ -13,15 +13,14 @@ from django.utils import timezone
 
 from apps.admin_panel.permissions import assign_admin_roles, has_all_admin_permissions
 from apps.finance.models import (
-    PaymentAttempt,
+    Payout,
     PayoutMethodVersion,
     StripePayoutAccount,
 )
 from apps.finance.payout_domain import revise_amount_locked
 from apps.finance.payout_operations import prepare_attempt, prepare_provider_operation
 from apps.finance.payout_profiles import set_preference
-from apps.finance.payout_snapshots import create_snapshot
-from .factories import build_scenario
+from .factories import build_scenario, pending_test_capture, reconcile_test_capture
 from .test_phase8fh1_foundations import KEYS
 
 
@@ -70,25 +69,11 @@ def eur_snapshot(configured, db, request):
     )
     method.current_version, method.status = version, "ready"
     method.save(update_fields=["current_version", "status"])
-    order = scenario.balance_order()
-    PaymentAttempt.objects.create(
-        order=order,
-        provider="stripe",
-        provider_mode="test",
-        amount_eur_cents=7500,
-        payment_currency="EUR",
-        provider_amount_minor=7500,
-        idempotency_key="eur-source",
-        provider_charge_id="ch_fixture",
-        status="succeeded",
-        succeeded_at=timezone.now(),
-    )
-    payout = create_snapshot(
-        deal_id=scenario.deal.pk,
-        traveler_id=scenario.traveler.pk,
-        amount_eur_cents=6000,
-        order=order,
-    )
+    capture = pending_test_capture(scenario.balance_order(), provider="stripe")
+    capture.provider_charge_id = "ch_fixture"
+    capture.save(update_fields=["provider_charge_id"])
+    assert reconcile_test_capture(capture) == "applied"
+    payout = Payout.objects.get(deal=scenario.deal)
     payout.status, payout.eligible_at = "eligible", timezone.now()
     payout.eligibility_basis = "delivery_protection"
     payout.save(update_fields=["status", "eligible_at", "eligibility_basis"])

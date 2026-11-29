@@ -27,7 +27,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.discovery.tests.support import activate_marketplace
 from apps.finance.models import LedgerEntry, PaymentAttempt, PaymentOrder
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.matching.discovery import compatible_journeys_for_request, phase2_policy
 from apps.matching.find_travelers import SORT_LISTED_PRICE
 from apps.matching.listed_price import (
@@ -446,6 +446,10 @@ class ListedPriceDealEquivalenceTests(PricedWorld, TestCase):
         assert self.row_for(self.find(by_hand_parcel), by_hand_journey)["economics"]["listed"] is None
         reward = listed["reward_eur_cents"]
 
+        for member in (self.journey.traveler, by_hand_journey.traveler):
+            member.is_email_verified = True
+            member.save(update_fields=["is_email_verified"])
+            ready_for_test_eur(member)
         at_listed = self.funded_deal(self.journey, self.parcel, reward)
         typed = self.funded_deal(by_hand_journey, by_hand_parcel, reward)
 
@@ -471,6 +475,9 @@ class InProgressPriceChangeTests(PricedWorld, TestCase):
     def setUp(self):
         enable_mock_rail()
         self.build_priced_world()
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.journey = self.make_journey(
             self.traveler,
             [(DRIVE, self.algiers, self.setif), (DRIVE, self.setif, self.constantine)],

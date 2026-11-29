@@ -58,6 +58,7 @@ class UnfundedPayoutTests(TestCase):
         assert not Payout.objects.filter(deal=scenario.deal).exists()
 
 
+@pytest.mark.usefixtures("simulated_stripe")
 @override_settings(STORAGES=STATIC_STORES)
 class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
     """A transaction test: the dashboard reads its own standalone snapshot."""

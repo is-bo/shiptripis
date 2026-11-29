@@ -37,7 +37,10 @@ Staff settlement needs the frozen instruction and receipt workflow.
 
 Switching off Chargily intake hides new DZD and Both preferences. Previously accepted
 payments still reconcile, and frozen instructions can continue through their own gates.
-Delivery protection, disputes, holds and the funded arrival floor still apply.
+Delivery protection, disputes, holds and the funded arrival floor still apply. Protection
+closeout records the Deal timeline event and notifies both parties once. A separate
+eligibility entry requires an eligible payout. Repeating a zero award leaves a cancelled
+payout and its ledger entries as recorded.
 
 ## Evidence
 
@@ -45,9 +48,19 @@ Delivery protection, disputes, holds and the funded arrival floor still apply.
 | --- | --- |
 | Owner and guest options, stale resume and authorized checkout | `test_phase8fc_provider_currency.py`, `test_checkout_gate.py`, `test_guest_payment.py`, `test_j7c_guest_link_ux.py` |
 | Profiles off, wrong currency, late capture and payout replay | `TravelerCurrencyTests` and `test_phase8fh1_foundations.py` |
+| Deposit rail mismatch, profiles off and frozen DZD balance | `test_posting_deposit.py` and `test_j2_pricing_deposit_guest.py` |
 | Locking and serial preference changes | `test_f1_payout_method_set_race.py`, `test_concurrency.py` |
 | DZD reservation, receipt, review and replay | `test_phase8fh4_manual.py` and `test_payout_initial_setup_reconciliation.py` |
-| EUR dispatch source and protection | `test_phase8fh3_execution.py` |
+| EUR dispatch source and protection | `test_phase8fh3_execution.py`, `test_phase4_protection.py`, and `test_phase4_settlement_bounds.py` |
+| Exposure after payout confirmation | The forced-second-dispute case proves refusal before every write. The ordinary second-dispute and excess-refund cases still pass. The H3 execution test preserves staff refunds within the unreserved amount after committing a transfer. |
 | First red run | Against `24a2964`, the new direct Stripe case reached the provider, profiles-off orders advertised rails, and the incompatible capture funded the deal. The DZD option remained present before the switch gate. |
 
 No database schema change.
+
+## 360 px guest page
+
+The existing unavailable state is rendered with the packaged fonts and mark. The two
+representations contain neither a payment form nor a currency preference or guest identity.
+
+- [English](screenshots/c1/guest-unavailable-en.png)
+- [Arabic](screenshots/c1/guest-unavailable-ar.png)

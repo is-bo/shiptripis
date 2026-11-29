@@ -548,7 +548,7 @@ class PublicPageTests(_BalanceCase):
                 self.page, {"provider": "stripe", "lang": "en"}, **SHELL_SUBMIT
             )
         assert res.status_code == 503
-        assert "Payments are paused for a moment" in res.content.decode()
+        assert "Payment is unavailable for this link" in res.content.decode()
         assert "no longer active" not in res.content.decode()
 
     def test_the_page_hands_off_to_the_provider_without_touching_the_amount(self):
@@ -902,7 +902,7 @@ class BrowserCheckoutTests(_BalanceCase):
         ):
             failed = self.tap()
         assert failed.status_code == 503
-        assert "Payments are paused for a moment" in failed.content.decode()
+        assert "Payment is unavailable for this link" in failed.content.decode()
         assert_private(failed)
         attempt = self.attempts().get()
         assert attempt.status == PaymentAttempt.Status.FAILED

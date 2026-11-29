@@ -53,12 +53,12 @@ from apps.finance.settlement import assert_deal_reconciles
 from .factories import build_scenario
 from .payout_execution_harness import BANK, CONNECTED, CONTROLLER_SUMMARY, H3_SETTINGS
 
-pytestmark = [*[
+pytestmark = [
     pytest.mark.django_db(transaction=True),
     pytest.mark.skipif(
         connection.vendor != "postgresql", reason="H5 requires PostgreSQL snapshots"
     ),
-], pytest.mark.usefixtures("simulated_stripe")]
+]
 
 #: Reward 2000 + commission 500 + boost 800 + boost commission 200.
 EXPECTED_BALANCE = 3_500
@@ -196,7 +196,7 @@ def _build_world():
     return scenario, deal, balance, deposit
 
 
-@override_settings(**H3_SETTINGS)
+@override_settings(**H3_SETTINGS, STRIPE_WEBHOOK_SECRET="whsec_j2_h5_fixture")
 def test_j2_economics_reconcile_in_the_finance_control_plane():
     scenario, deal, balance, deposit = _build_world()
 

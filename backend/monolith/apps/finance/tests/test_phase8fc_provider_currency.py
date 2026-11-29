@@ -838,10 +838,17 @@ class TravelerCurrencyTests(PolicyTestCase):
             "amount_eur_cents", "currency", "purpose", "description", "expires_at",
             "receipt_email_required", "providers", "checkout_state", "payment_options_reason",
         }
-        unavailable = browser.get(page, HTTP_ACCEPT_LANGUAGE="ar")
-        assert unavailable.status_code == 503
-        assert 'name="provider"' not in unavailable.content.decode()
-        assert unavailable["Referrer-Policy"] == "no-referrer"
+        for lang, title, action in (
+            ("en", "Payment is unavailable for this link", "Check again"),
+            ("fr", "Le paiement n’est pas disponible via ce lien", "Vérifier à nouveau"),
+            ("ar", "الدفع غير متاح عبر هذا الرابط", "تحقّق مرة أخرى"),
+        ):
+            unavailable = browser.get(page, {"lang": lang})
+            assert unavailable.status_code == 503
+            html = unavailable.content.decode()
+            assert title in html and action in html
+            assert 'name="provider"' not in html
+            assert unavailable["Referrer-Policy"] == "no-referrer"
         with mock.patch.object(StripeGateway, "create_checkout") as create:
             denied = browser.post(
                 reverse("finance-guest-checkout", args=[token]), {"provider": "stripe"},
@@ -926,3 +933,29 @@ class TravelerCurrencyTests(PolicyTestCase):
         assert payout.payout_currency == "DZD"
         assert payout.fx_rate_micros == 260123456
         assert payout.payout_amount_minor == 15608
+
+
+    def test_verified_capture_during_refund_is_returned_without_funding(self):
+        from apps.finance.models import PaymentRefund, Payout
+        from apps.finance.services import request_refund
+        from .factories import pending_test_capture, reconcile_test_capture
+
+        first = pending_test_capture(self.order, provider="chargily")
+        first.amount_eur_cents = 500
+        first.provider_amount_minor = 1300
+        first.save(update_fields=["amount_eur_cents", "provider_amount_minor"])
+        assert reconcile_test_capture(first) == "applied"
+        self.order.refresh_from_db()
+        later = pending_test_capture(self.order, provider="chargily")
+        request_refund(
+            order_id=self.order.pk, attempt_id=first.pk, amount_eur_cents=500,
+            reason=PaymentRefund.Reason.ADMIN, requested_by_id=self.world.admin.pk,
+        )
+
+        assert reconcile_test_capture(later) == "unapplied_payment_refunded"
+        later.refresh_from_db()
+        assert later.is_unapplied
+        refund = later.refunds.get()
+        assert refund.provider == "chargily"
+        assert refund.amount_eur_cents == later.amount_eur_cents
+        assert not Payout.objects.filter(deal=self.world.deal).exists()
