@@ -15,6 +15,8 @@ import os
 from statistics import median
 from time import perf_counter
 
+import pytest
+
 from django.db import connection
 from django.test import Client, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -30,6 +32,9 @@ from apps.finance.tests.factories import pay_order_with_mock
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.v1_services import accept_offer
 from apps.notifications.models import Notification
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _client(user) -> APIClient:

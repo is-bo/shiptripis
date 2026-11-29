@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.test import TestCase
 from django.utils import timezone
 
@@ -32,6 +34,9 @@ from apps.finance.jobs import run_due_jobs
 from apps.finance.models import PaymentRefund, Payout, ScheduledJob
 from apps.finance.payout_release import evaluate_payout_release
 from apps.notifications.models import OutboundMessage
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class ProtectionWindowTests(TestCase):

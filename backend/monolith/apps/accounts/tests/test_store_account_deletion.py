@@ -13,6 +13,8 @@ from unittest.mock import MagicMock, patch
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+import pytest
+
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -32,6 +34,9 @@ from apps.discovery.models import PublicProfile
 from apps.discovery.tests.support import STATIC_STORES
 from apps.notifications.models import Notification, OutboundMessage, PushDevice
 from apps.notifications.tests.factories import push_device, signed_in
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 DELETION = reverse("me-deletion")
 PASSWORD = "Correct-horse-42"

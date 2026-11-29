@@ -11,6 +11,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import Mock, patch
 
+import pytest
+
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -36,6 +38,9 @@ from apps.locations.models import Country, GeographyCatalogueImport, Place
 from apps.notifications.models import OutboundMessage
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _reachable_store(*, readable: bool = True) -> Mock:

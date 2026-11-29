@@ -26,7 +26,7 @@ from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_manual import prepare, begin, confirm, release
 from apps.finance.payout_domain import open_hold
 from apps.finance.services import reconcile_attempt
-from .factories import build_scenario, ccp_rip
+from .factories import build_scenario, ccp_rip, enable_test_chargily
 from .test_phase8fh1_foundations import KEYS
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
@@ -48,7 +48,8 @@ def image_upload():
 
 
 @pytest.fixture
-def configured_h4():
+def configured_h4(db):
+    enable_test_chargily()
     import base64
     import json
 
@@ -116,7 +117,8 @@ def build_manual(prefix="h4", *, delivered=True, provider_mode="test"):
         provider_mode=provider_mode,
         amount_eur_cents=amount,
         payment_currency="DZD",
-        provider_amount_minor=amount * 260 // 100,
+        provider_amount_exponent=0,
+        provider_amount_minor=(amount * 260 + 99) // 100,
         fx_rate_micros=260000000,
         fx_settings_version=s.policy.settings_version,
         fx_source="business_settings",
@@ -128,7 +130,7 @@ def build_manual(prefix="h4", *, delivered=True, provider_mode="test"):
         attempt_id=capture.pk,
         outcome="succeeded",
         provider_payment_id=f"qa-{prefix}",
-        provider_amount_minor=amount * 260 // 100,
+        provider_amount_minor=capture.provider_amount_minor,
         provider_currency="DZD",
     )
     payout = Payout.objects.get(deal=s.deal)

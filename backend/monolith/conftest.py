@@ -97,6 +97,17 @@ def _a_loaded_user_is_saved_by_name():
         pytest.fail(f"an existing user was saved without update_fields at {found}")
 
 
+@pytest.fixture
+def simulated_stripe(monkeypatch, settings):
+    """Keep the payment workflow real and substitute only Stripe's network adapter."""
+    from apps.finance import providers
+    from apps.finance.tests.factories import SimulatedStripe
+
+    settings.PAYOUT_PROFILES_ENABLED = True
+    settings.STRIPE_CONNECT_ALLOWED_COUNTRIES = ["FR"]
+    monkeypatch.setattr(providers, "StripeGateway", SimulatedStripe)
+
+
 # -- CI shards ------------------------------------------------------------------
 
 

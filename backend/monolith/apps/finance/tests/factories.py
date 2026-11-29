@@ -39,7 +39,7 @@ from apps.trips.models import Journey, JourneyLeg
 
 from apps.finance.models import PaymentAttempt, PaymentOrder, ScheduledJob
 from apps.finance.policy import Phase3Policy, phase3_policy
-from apps.finance.providers.mock import MOCK_WEBHOOK_SECRET
+from apps.finance.providers.mock import MOCK_WEBHOOK_SECRET, MockGateway
 from apps.finance.sensitive_data import CCP_NUMBER_DIGITS, CCP_RIP_PREFIX
 
 
@@ -295,6 +295,10 @@ def build_scenario(
         declared_value_is_accurate=True,
         customs_responsibilities_understood=True,
     )
+    from apps.finance import providers
+
+    if providers.StripeGateway is SimulatedStripe:
+        ready_for_test_eur(traveler)
     return Scenario(
         sender=sender,
         traveler=traveler,
@@ -343,7 +347,105 @@ def active_settings() -> BusinessSettingsVersion:
     return BusinessSettingsVersion.objects.get(status="active")
 
 
+def enable_test_chargily():
+    """Activate DZD consent without importing provider credentials."""
+    from copy import deepcopy
+    from apps.core.tests.business_settings_seed import seed_business_settings
+
+    version = seed_business_settings()
+    policy = deepcopy(version.policy)
+    policy["payments"]["providers"]["chargily_enabled"] = True
+    policy["payments"]["chargily"]["new_checkouts_enabled"] = True
+    BusinessSettingsVersion.objects.filter(pk=version.pk).update(policy=policy)
+    return version
+
+
+def pending_test_capture(order, *, provider, provider_mode="test", rate=260000000):
+    from apps.finance.money import convert_eur_cents
+
+    is_dzd = provider == "chargily"
+    currency = "DZD" if is_dzd else "EUR"
+    amount = order.outstanding_eur_cents
+    return PaymentAttempt.objects.create(
+        order=order, provider=provider, provider_mode=provider_mode,
+        amount_eur_cents=amount, payment_currency=currency,
+        provider_amount_minor=convert_eur_cents(amount, to_currency="DZD", rate_micros=rate) if is_dzd else amount,
+        provider_amount_exponent=0 if is_dzd else 2,
+        fx_rate_micros=rate if is_dzd else None,
+        fx_settings_version=active_settings() if is_dzd else None,
+        fx_source="test_business_settings" if is_dzd else "",
+        fx_snapshot_at=timezone.now() if is_dzd else None,
+        idempotency_key=f"capture-{order.pk}-{provider}-{PaymentAttempt.objects.count()}",
+        status=PaymentAttempt.Status.CHECKOUT_PENDING,
+    )
+
+
+def reconcile_test_capture(attempt):
+    from apps.finance.services import reconcile_attempt
+
+    return reconcile_attempt(
+        attempt_id=attempt.pk, outcome="succeeded", provider_payment_id=f"qa-{attempt.pk}",
+        provider_amount_minor=attempt.provider_amount_minor,
+        provider_currency=attempt.payment_currency,
+    )
+
+
 # --- mock provider webhook helpers -------------------------------------------
+
+
+class SimulatedStripe(MockGateway):
+    """The stateful test gateway answers on the Stripe/EUR adapter boundary."""
+
+    name = "stripe"
+
+
+def ready_for_test_eur(traveler):
+    from apps.finance.models import PayoutMethodVersion, StripePayoutAccount
+    from apps.finance.payout_profiles import set_preference
+    from .payout_execution_harness import CONTROLLER_SUMMARY, PLATFORM
+
+    method = set_preference(
+        actor=traveler, currency="EUR", enabled=True, country="FR", expected_revision=0,
+    )
+    account = StripePayoutAccount.objects.create(
+        traveler=traveler, platform_id=PLATFORM, provider_account_id=f"acct_test_{traveler.pk}",
+        provider_mode="test", declared_country="FR", verified_country="FR",
+        creation_operation_key=f"eur-test-{traveler.pk}", status="ready",
+        transfers_status="active", payouts_enabled=True, details_submitted=True,
+        eur_bank_present=True, default_currency="eur", external_account_id=f"ba_test_{traveler.pk}",
+        payout_schedule_interval="manual", controller_summary=CONTROLLER_SUMMARY,
+        readiness_checked_at=timezone.now(),
+    )
+    version = PayoutMethodVersion.objects.create(
+        method=method, sequence=2, rail="stripe_transfer", currency="EUR",
+        country="FR", stripe_account=account, policy_version="payout_profile_v1",
+        consent_at=timezone.now(), created_by=traveler,
+    )
+    method.current_version = version
+    method.status = "ready"
+    method.save(update_fields=["current_version", "status"])
+    return method
+
+
+def settle_test_eur(payout):
+    """Run the two Stripe stages against the synthetic Connect adapter."""
+    from django.test import override_settings
+    from apps.finance.models import StripePayoutAccount
+    from apps.finance.payout_execution import execute_payout
+    from apps.finance.payout_reconciliation import reconcile_payout
+    from .payout_execution_harness import FakeConnect, H3_SETTINGS, authorise_auto_stripe
+
+    authorise_auto_stripe()
+    StripePayoutAccount.objects.filter(pk=payout.stripe_account_id).update(
+        readiness_checked_at=timezone.now(),
+    )
+    gateway = FakeConnect(balance_available=payout.amount_eur_cents)
+    with override_settings(**H3_SETTINGS):
+        execute_payout(payout.pk, gateway=gateway)
+        gateway.payout_status = "paid"
+        reconcile_payout(payout.pk, gateway=gateway)
+    payout.refresh_from_db()
+    return payout
 
 
 def claim(job: ScheduledJob) -> ScheduledJob:
@@ -413,7 +515,10 @@ def succeed_attempt(
         event_id=event_id or f"evt_{attempt.pk}_paid",
         outcome="succeeded",
         session_id=attempt.provider_session_id,
-        payment_id=f"{attempt.provider_session_id}_pi",
+        payment_id=(
+            f"pi_{attempt.provider_session_id}" if attempt.provider == "stripe"
+            else f"{attempt.provider_session_id}_pi"
+        ),
         reference=str(attempt.order.public_reference),
         amount=(
             amount_minor
@@ -428,11 +533,12 @@ def succeed_attempt(
 def open_mock_checkout(order: PaymentOrder, **kwargs) -> PaymentAttempt:
     """Start a real checkout on the test rail and return the attempt."""
 
+    from apps.finance import providers
     from apps.finance.services import start_checkout
 
     session = start_checkout(
         order_id=order.pk,
-        provider="mock",
+        provider="stripe" if providers.StripeGateway is SimulatedStripe else "mock",
         actor_id=kwargs.pop("actor_id", order.owner_id),
         **kwargs,
     )
@@ -449,8 +555,10 @@ def deliver_mock_webhook(client, raw_body: bytes, *, signature: str | None = Non
 
     from django.urls import reverse
 
+    from apps.finance import providers
+
     return client.post(
-        reverse("finance-webhook-mock"),
+        reverse("finance-webhook-stripe" if providers.StripeGateway is SimulatedStripe else "finance-webhook-mock"),
         data=raw_body,
         content_type="application/json",
         HTTP_X_MOCK_SIGNATURE=(

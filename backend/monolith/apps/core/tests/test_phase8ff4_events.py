@@ -3,6 +3,8 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
+
 from django.db import transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -37,6 +39,9 @@ from apps.finance.tests.factories import (
 from apps.matching.v1_services import accept_offer, counter_offer, create_sender_offer
 from apps.notifications.models import Notification
 from apps.parcels.services import cancel_delivery_request
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class LivePublicationTests(TestCase):

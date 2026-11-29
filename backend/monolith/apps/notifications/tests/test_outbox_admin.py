@@ -14,6 +14,8 @@ one, and the reference itself is not displayed.
 
 from __future__ import annotations
 
+import pytest
+
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -26,6 +28,9 @@ from apps.deals.tests.phase4_factories import (
 )
 from apps.notifications.models import OutboundMessage
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 User = get_user_model()
 

@@ -3,6 +3,8 @@ from datetime import timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
+import pytest
+
 from django.db import transaction
 from django.test import TestCase
 from django.utils import timezone
@@ -20,6 +22,9 @@ from apps.notifications.resolution import resolved_notifications
 from apps.trips.lifecycle import discoverable, with_lifecycle
 from apps.trips.models import Journey, JourneyLeg
 from .phase4_factories import fund_scenario
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class J1Contracts(TestCase):

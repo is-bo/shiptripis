@@ -16,6 +16,8 @@ wall-clock assertion would measure the machine.
 
 from __future__ import annotations
 
+import pytest
+
 from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
@@ -29,6 +31,9 @@ from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 
 from apps.finance.tests.factories import pay_order_with_mock
 from apps.deals.tests.phase4_factories import enable_mock_rail
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def client_for(user) -> APIClient:

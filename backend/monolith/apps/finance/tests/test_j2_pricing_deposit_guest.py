@@ -23,6 +23,8 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import timedelta
 
+import pytest
+
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -67,6 +69,9 @@ from apps.matching.posting_pricing import (
     quote_posting_price,
 )
 from apps.parcels.models import DeliveryRequest
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def client_for(user) -> APIClient:
@@ -615,7 +620,7 @@ class GuestPayerTests(TestCase):
         browser = Client(enforce_csrf_checks=True)
         posted = browser.post(
             f"/pay/guest/{issued.token}",
-            {"provider": "mock", "email": "neighbour@example.com"},
+            {"provider": "stripe", "email": "neighbour@example.com"},
             secure=True,
             HTTP_ORIGIN="null",
         )

@@ -77,8 +77,7 @@ from .services import (
     guest_link_status,
     checkout_attempt_facts,
     guest_payment_view,
-    next_checkout,
-    order_payment_options,
+    checkout_projection,
     provider_options,
     request_refund,
     resolve_guest_link,
@@ -156,18 +155,11 @@ def _with_payment_options(
     a rail with a currency of its own choosing.
     """
 
-    providers, reason = order_payment_options(order)
+    options, upcoming = checkout_projection(order, attempts=attempts)
+    providers = options.providers
     payload["providers"] = providers
-    if reason is not None:
-        payload["payment_options_reason"] = reason
-    # What the owner's next tap meets, so the section never offers a rail or
-    # a "continue" the server would refuse, and the rail a "continue" opens
-    # again, which a summary without attempt history could not tell (G1).
-    upcoming = next_checkout(
-        order,
-        available={row["provider"] for row in providers},
-        attempts=attempts,
-    )
+    if options.refusal is not None:
+        payload["payment_options_reason"] = options.refusal
     payload["checkout_state"] = upcoming.state
     payload["resume_provider"] = upcoming.resume_provider
     for row in providers:

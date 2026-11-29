@@ -29,8 +29,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail, freeze_at
 from apps.finance.jobs import run_due_jobs
 from apps.finance.models import LedgerAccount, LedgerEntry, PaymentOrder, Payout
-from apps.finance.services import complete_manual_payout
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur, settle_test_eur
 from apps.handover.models import DealHandoverCode
 from apps.notifications.models import OutboundMessage
 from apps.parcels.models import DeliveryRequest, ParcelMedia
@@ -59,7 +58,9 @@ class AcceptanceWorld(SeaWorld):
         enable_mock_rail()
         self.traveler = self.person("l10-traveler@example.com")
         self.traveler.full_name = "Yacine Bensalah"
-        self.traveler.save(update_fields=["full_name"])
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["full_name", "is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.sender = self.person("l10-sender@example.com")
         self.sender.full_name = "Samira Haddadine"
         self.sender.is_email_verified = True
@@ -421,15 +422,9 @@ class AcceptanceWorld(SeaWorld):
         assert payout.status == Payout.Status.ELIGIBLE, payout.status
         assert payout.amount_eur_cents == listed["reward_eur_cents"]
 
-        # Finance settles once the payout is due, never during protection.
+        # The EUR transfer and bank confirmation both follow protection.
         with freeze_at(deal.protection_ends_at + timedelta(seconds=2)):
-            paid = complete_manual_payout(
-                payout_id=payout.pk,
-                admin_actor_id=self.finance.pk,
-                payout_currency="EUR",
-                payout_amount_minor=payout.amount_eur_cents,
-                reference=f"L10-{deal.pk}",
-            )
+            paid = settle_test_eur(payout)
         assert paid.status == Payout.Status.PAID
         assert paid.paid_at > deal.protection_ends_at, (
             paid.paid_at,

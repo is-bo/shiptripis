@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -34,6 +36,9 @@ from apps.finance.models import PaymentOrder, PaymentRefund, Payout
 from apps.finance.settlement import assert_deal_reconciles, read_deal_money
 from apps.handover.models import DealHandoverCode
 from apps.handover.services import HandoverError, submit_code
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def client_for(user) -> APIClient:

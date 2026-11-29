@@ -28,14 +28,12 @@ from django.test import TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.core.financial_locks import PAYOUT_METHOD_SET_LOCK
-from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance import payout_snapshots
-from apps.finance.models import Payout
+from apps.finance.models import PaymentRefund, Payout
 from apps.finance.payout_profile_api import PayoutMethodsView
 from apps.finance.payout_profiles import set_preference
-from apps.finance.payout_snapshots import create_snapshot
 
-from .factories import build_scenario
+from .factories import build_scenario, enable_test_chargily, pending_test_capture, reconcile_test_capture
 from .test_phase8fh2_accounts import H2
 
 POSTGRES_ONLY = unittest.skipUnless(
@@ -63,10 +61,11 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         publisher = patch("apps.core.redis_bus.publish_after_commit")
         publisher.start()
         self.addCleanup(publisher.stop)
-        seed_business_settings()
+        enable_test_chargily()
         scenario = build_scenario(prefix="f1race")
         self.deal = scenario.accept(reward_eur_cents=6_000)
         self.traveler = scenario.traveler
+        self.capture = pending_test_capture(scenario.balance_order(), provider="chargily")
         # Only an enabled DZD row exists, as the single-currency POST leaves it.
         self.dzd = set_preference(
             actor=self.traveler, currency="DZD", enabled=True, expected_revision=0
@@ -88,9 +87,7 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         )
 
     def fund(self):
-        return create_snapshot(
-            deal_id=self.deal.pk, traveler_id=self.traveler.pk, amount_eur_cents=6_000
-        )
+        return reconcile_test_capture(self.capture)
 
     def wait_until_blocked_on_the_set(self, pids):
         """Prove the trailing backend waits for this traveler's set, held by the leader.
@@ -156,24 +153,27 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
                 release.set()
             return leading.result(timeout=60), trailing.result(timeout=60)
 
-    def test_funding_waits_for_a_whole_preference_change_and_funds_the_new_rail(self):
-        # The change has disabled DZD and inserted EUR, and has not committed.
-        response, payout = self.race(
+    def test_capture_waits_for_the_whole_switch_and_refunds_the_old_rail(self):
+        response, outcome = self.race(
             self.change_to_eur_only, self.fund, pause=(PayoutMethodsView, "get")
         )
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["preference"], "eur_only")
-        self.assertEqual((payout.method, payout.payout_currency), ("stripe_transfer", "EUR"))
-        self.assertNotEqual(payout.block_reason, "payout_preference_required")
-        self.assertEqual(Payout.objects.filter(deal_id=self.deal.pk).count(), 1)
+        self.assertEqual(outcome, "unapplied_payment_refunded")
+        self.capture.refresh_from_db()
+        self.assertTrue(self.capture.is_unapplied)
+        self.assertFalse(Payout.objects.filter(deal_id=self.deal.pk).exists())
+        self.assertEqual(PaymentRefund.objects.filter(attempt=self.capture, provider="chargily").count(), 1)
 
-    def test_a_preference_change_waits_for_funding_and_funding_keeps_the_old_rail(self):
-        # Funding holds the set and has not chosen yet; the change must wait
-        # for it rather than deadlock on the Deal or the User row.
-        payout, response = self.race(
+    def test_preference_change_waits_for_capture_and_keeps_the_funded_rail(self):
+        outcome, response = self.race(
             self.fund, self.change_to_eur_only, pause=(payout_snapshots, "choose_method")
         )
+        self.assertEqual(outcome, "applied")
+        payout = Payout.objects.get(deal_id=self.deal.pk)
         self.assertEqual((payout.method, payout.payout_currency), ("manual", "DZD"))
-        self.assertNotEqual(payout.block_reason, "payout_preference_required")
+        self.assertEqual(payout.fx_source_attempt_id, self.capture.pk)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["preference"], "eur_only")
+        self.assertEqual(self.fund(), "already_succeeded")
+        self.assertEqual(Payout.objects.filter(deal_id=self.deal.pk).count(), 1)

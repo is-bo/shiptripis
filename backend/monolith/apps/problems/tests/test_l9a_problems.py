@@ -12,6 +12,8 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
+
 from django.forms.models import model_to_dict
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -34,6 +36,9 @@ from apps.problems.services import (
 )
 from apps.trips.tests.test_l5a_progress import ProgressWorld, client_for
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 Kind = ShipmentProblem.Kind
 Status = ShipmentProblem.Status

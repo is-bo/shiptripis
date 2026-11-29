@@ -23,6 +23,8 @@ import json
 import unittest
 from datetime import timedelta
 
+import pytest
+
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.client import Client
@@ -58,6 +60,9 @@ from .phase4_factories import (
     release_delivery_code,
     rewind_deal,
 )
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 POSTGRES_ONLY = unittest.skipUnless(
     connection.vendor == "postgresql",

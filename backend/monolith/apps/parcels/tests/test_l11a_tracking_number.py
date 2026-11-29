@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from unittest import mock
 
+import pytest
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -42,6 +44,9 @@ from apps.notifications.models import OutboundMessage
 from apps.parcels import tracking
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 NUMBER = re.compile(r"^WSL-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$")
 

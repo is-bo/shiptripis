@@ -39,6 +39,14 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
+def dzd_intake_for_setup_contract():
+    from .factories import enable_test_chargily
+
+    enable_test_chargily()
+
+
+
+@pytest.fixture(autouse=True)
 def setup(settings):
     with override_settings(**{**H2, **H3_SETTINGS}):
         from django.core.cache import cache

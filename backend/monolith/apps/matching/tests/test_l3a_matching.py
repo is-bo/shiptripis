@@ -22,6 +22,8 @@ from datetime import timedelta
 from decimal import Decimal
 from threading import Barrier
 
+import pytest
+
 from django.core.cache import cache
 from django.db import close_old_connections, connection, connections
 from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
@@ -51,6 +53,9 @@ from apps.parcels.models import ParcelRequest
 from apps.trips.models import Journey, JourneyLegProof
 from apps.trips.services import pause_own_journey, resume_own_journey
 from apps.trips.tests.sea_world import DRIVE, MARSEILLE_ALGIERS_METERS, SEA, SeaWorld
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 REWARD = 3_000
 

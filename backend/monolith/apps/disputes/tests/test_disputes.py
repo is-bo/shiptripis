@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.contrib.auth.models import Group
 from django.db.models import Sum
 from django.test import TestCase
@@ -45,6 +47,9 @@ from apps.disputes.services import (
 from apps.finance.models import PaymentRefund, Payout
 from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.settlement import assert_deal_reconciles, read_deal_money
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def client_for(user) -> APIClient:

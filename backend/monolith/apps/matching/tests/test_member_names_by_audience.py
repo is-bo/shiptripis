@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -18,6 +20,9 @@ from rest_framework.test import APIClient
 from apps.core.tests.l10_world import DRIVE, AcceptanceWorld, api
 from apps.discovery.tests.support import STATIC_STORES
 from apps.notifications.models import OutboundMessage
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 TRAVELER = "Yacine Bensalah"
 SENDER = "Samira Haddadine"

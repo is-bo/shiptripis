@@ -182,6 +182,9 @@ def build_world(prefix: str = "l15") -> World:
     from django.test import override_settings
 
     from apps.finance.payout_profiles import set_preference, submit_dzd_profile
+    from apps.finance.tests.factories import enable_test_chargily
+
+    enable_test_chargily()
 
     with override_settings(**PAYOUT_KEYS):
         set_preference(actor=traveler, currency="DZD", enabled=True, expected_revision=0)

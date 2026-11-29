@@ -54,6 +54,7 @@ from apps.notifications.models import Notification
 from apps.kyc.models import KycSubmission
 
 pytestmark = [
+    pytest.mark.usefixtures("simulated_stripe"),
     pytest.mark.django_db(transaction=True),
     pytest.mark.skipif(
         connection.vendor != "postgresql",

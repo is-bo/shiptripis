@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -49,6 +51,9 @@ from apps.ratings.services import (
     reveal_ratings_for_deal,
     submit_rating,
 )
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def client_for(user) -> APIClient:

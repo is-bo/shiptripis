@@ -17,6 +17,8 @@ from copy import deepcopy
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
+
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -47,10 +49,13 @@ from apps.finance.services import (
 from .factories import build_scenario, open_mock_checkout, pay_order_with_mock
 
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+
 def _enable_mock():
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
 
 

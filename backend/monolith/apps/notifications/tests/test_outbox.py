@@ -19,6 +19,8 @@ from datetime import timedelta
 from unittest import mock
 
 import redis
+import pytest
+
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -34,6 +36,9 @@ from apps.finance.models import ScheduledJob
 from apps.handover.models import DealHandoverCode, HandoverCodeAccess
 from apps.notifications import outbox
 from apps.notifications.models import OutboundMessage
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class _FakeRedis:

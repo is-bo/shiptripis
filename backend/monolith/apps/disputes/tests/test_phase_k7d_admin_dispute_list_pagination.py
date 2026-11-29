@@ -8,12 +8,17 @@ it now breaks ties on id.
 
 from __future__ import annotations
 
+import pytest
+
 from django.test import TestCase
 from django.urls import reverse
 
 from apps.deals.tests.phase4_factories import fund_scenario
 from apps.disputes.models import Dispute
 from apps.disputes.tests.test_disputes import grant, staff_client_for
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 CLOSED = 104
 

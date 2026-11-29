@@ -22,6 +22,8 @@ import re
 from copy import deepcopy
 from html import unescape
 
+import pytest
+
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -49,6 +51,9 @@ from .factories import (
 )
 
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+
 def _visible(html: str) -> str:
     """Visible text with entities decoded: Django escapes every apostrophe."""
 
@@ -58,7 +63,7 @@ def _visible(html: str) -> str:
 def _enable_mock() -> None:
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
         policy=policy
     )

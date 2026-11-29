@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
+
 from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
@@ -24,6 +26,9 @@ from apps.finance.models import PaymentOrder
 from apps.finance.tests.factories import build_scenario, pay_order_with_mock
 from apps.matching.models import Match
 from apps.parcels.tests.test_l11a_tracking_number import _second_deal
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _user(email: str, suffix: str = "1") -> User:

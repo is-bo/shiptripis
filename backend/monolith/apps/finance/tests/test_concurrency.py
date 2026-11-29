@@ -20,8 +20,9 @@ from datetime import timedelta
 from threading import Barrier, Event
 from unittest.mock import patch
 
+import pytest
+
 from django.db import IntegrityError, connection, connections, transaction
-from django.db.utils import OperationalError
 from django.test import TransactionTestCase
 from django.test.client import Client
 from django.utils import timezone
@@ -62,6 +63,8 @@ from .assertions import (
     assert_provider_funds_are_locally_accounted,
 )
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 POSTGRES_ONLY = unittest.skipUnless(
     connection.vendor == "postgresql",
     "Financial concurrency guarantees are PostgreSQL row-lock behaviour.",
@@ -77,7 +80,7 @@ def _seed_settings() -> BusinessSettingsVersion:
 def _enable_mock_rail() -> None:
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
         policy=policy
     )
@@ -323,7 +326,7 @@ class GuestPageRaceTests(FinanceConcurrencyTestCase):
         try:
             return Client(enforce_csrf_checks=True).post(
                 self.page,
-                {"provider": "mock", "lang": "en"},
+                {"provider": "stripe", "lang": "en"},
                 secure=True,
                 HTTP_ORIGIN="null",
             )
@@ -1113,8 +1116,8 @@ class ManualPayoutRaceTests(FinanceConcurrencyTestCase):
             status=Payout.Status.ELIGIBLE, eligible_at=timezone.now()
         )
 
-    def test_a_double_submitted_settlement_pays_once(self):
-        from apps.finance.services import complete_manual_payout
+    def test_concurrent_free_form_settlement_cannot_discharge_a_frozen_payout(self):
+        from apps.finance.services import PayoutNotReleasable, complete_manual_payout
 
         barrier = Barrier(2)
 
@@ -1125,28 +1128,25 @@ class ManualPayoutRaceTests(FinanceConcurrencyTestCase):
                 complete_manual_payout(
                     payout_id=self.payout.pk,
                     admin_actor_id=self.scenario.admin.pk,
-                    payout_currency="EUR",
+                    payout_currency="DZD",
                     payout_amount_minor=3_200,
                     reference="RACE-REF",
+                    fx_rate_micros=260000000,
                 )
                 return "settled"
-            except OperationalError:
+            except PayoutNotReleasable:
                 return "blocked"
             finally:
                 connections.close_all()
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-            list(executor.map(settle, range(2)))
+            assert list(executor.map(settle, range(2))) == ["blocked", "blocked"]
 
         self.payout.refresh_from_db()
-        assert self.payout.status == Payout.Status.PAID
-        assert LedgerTransaction.objects.filter(kind="payout").count() == 1
-        assert (
-            ledger.account_balance(
-                "traveler_payable", user_id=self.scenario.traveler.pk
-            )
-            == 0
-        )
+        assert self.payout.status == Payout.Status.ELIGIBLE
+        assert self.payout.payout_currency == "EUR"
+        assert LedgerTransaction.objects.filter(kind="payout").count() == 0
+        assert ledger.account_balance("traveler_payable", user_id=self.scenario.traveler.pk) == -3200
 
 
 @POSTGRES_ONLY

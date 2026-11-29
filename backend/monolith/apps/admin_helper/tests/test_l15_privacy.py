@@ -13,6 +13,8 @@ from __future__ import annotations
 import json
 import re
 
+import pytest
+
 from django.test import Client, TestCase
 
 from apps.admin_helper.keys import digest
@@ -21,6 +23,9 @@ from apps.admin_panel import worklist
 from apps.admin_panel.permissions import AdminRole
 
 from .world import bearer, build_world, make_staff, new_key
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 API = "/api/admin/helper/v1/"
 

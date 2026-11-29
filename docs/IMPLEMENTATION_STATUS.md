@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Wassla traveler payment currency (C1, 2026-11-29)
+
+- Order checkout, posting deposit application and capture honor the traveler's current settlement
+  preference. The payout keeps its funded currency and, for Chargily, the original DZD rate.
+- Owner and guest checkout receive the available rails and server quotes for their order. Existing
+  guest links retain their privacy, status and revocation.
+- [The phase record](PHASE_C1_TRAVELER_CURRENCY.md) gives the F2 contract and verification evidence.
+
+
 ## Wassla checkout gate and payment screens (G1-C, 2026-11-29)
 
 - One checkout gate decides the next tap and the state offered by the owner and guest screens.

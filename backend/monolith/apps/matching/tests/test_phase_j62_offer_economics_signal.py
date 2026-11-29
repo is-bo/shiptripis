@@ -29,6 +29,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
+
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -48,6 +50,9 @@ from apps.matching.tests.test_phase_j61_offer_boost_projection import (
 )
 from apps.notifications.models import Notification
 from apps.notifications.push import _PUSH_SPECS
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 CHANNEL = "offer.economics_changed"
 

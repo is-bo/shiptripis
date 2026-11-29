@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
@@ -20,6 +22,9 @@ from apps.deals.models import Deal
 from apps.parcels.models import ParcelRequest
 
 from .l10_world import DRIVE, FLIGHT, SEA, AcceptanceWorld, api, refusal_code
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class SameDayDeliveryTests(AcceptanceWorld, TestCase):

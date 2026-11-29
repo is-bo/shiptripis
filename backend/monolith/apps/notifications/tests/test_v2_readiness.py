@@ -24,6 +24,9 @@ from apps.notifications.backlog import classify, fingerprint, review
 from apps.notifications.models import OutboundMessage, OutboundSecret
 
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+
 @pytest.mark.parametrize("kind", OutboundMessage.Kind.values)
 @pytest.mark.parametrize("locale", ["en", "fr", "ar", "invalid"])
 @pytest.mark.django_db

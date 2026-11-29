@@ -18,6 +18,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.test import TestCase
 
 from apps.deals.models import Deal
@@ -34,6 +36,9 @@ from apps.finance.settlement import (
     read_deal_money,
 )
 from apps.finance import ledger
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class SettlementBoundsTests(TestCase):

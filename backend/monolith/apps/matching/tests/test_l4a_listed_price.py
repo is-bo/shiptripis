@@ -13,6 +13,8 @@ from __future__ import annotations
 from decimal import Decimal
 from types import SimpleNamespace
 
+import pytest
+
 from django.core.cache import cache
 from django.db import connection
 from django.test import Client, SimpleTestCase, TestCase
@@ -43,6 +45,9 @@ from apps.matching.v1_services import (
 )
 from apps.trips.models import Journey
 from apps.trips.tests.sea_world import DRIVE, SeaWorld
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 FIND = "matches-find-travelers-v1"
 

@@ -24,7 +24,7 @@ from django.utils import timezone
 from apps.core.business_settings import get_active_business_settings
 from apps.core.models import BusinessSettingsVersion
 from apps.finance.mode_safety import event_mode_allowed
-from apps.finance.models import PaymentAttempt, PaymentOrder
+from apps.finance.models import PaymentOrder
 from apps.finance.money import convert_eur_cents, format_rate
 from apps.finance.policy import Phase3Policy
 from apps.finance.providers import (
@@ -49,7 +49,7 @@ from apps.finance.providers.chargily import (
 )
 from apps.finance.services import chargily_display, start_checkout
 
-from .factories import build_scenario, pay_order_with_mock
+from .factories import build_scenario, enable_test_chargily, pending_test_capture, reconcile_test_capture
 from .test_stripe import _FakeResponse, _FakeSession
 
 SECRET = "test_sk_chargily_secret"
@@ -477,6 +477,7 @@ class ChargilyCloseCheckoutTests(TestCase):
         assert len(gateway._session.calls) == 1
 
 
+@override_settings(PAYOUT_PROFILES_ENABLED=True)
 class ChargilyFxSnapshotTests(TestCase):
     """The rate an attempt used is frozen on that attempt, forever."""
 
@@ -487,9 +488,16 @@ class ChargilyFxSnapshotTests(TestCase):
         BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
             policy=policy
         )
+        enable_test_chargily()
         self.scenario = build_scenario(prefix="fx")
         self.scenario.accept(reward_eur_cents=3_200)
+        self.select_dzd(self.scenario)
         self.order = self.scenario.balance_order()
+
+    def select_dzd(self, scenario):
+        from apps.finance.payout_profiles import set_preference
+
+        set_preference(actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
 
     def _policy_at_rate(self, rate_micros: int) -> Phase3Policy:
         settings_version = get_active_business_settings()
@@ -570,6 +578,7 @@ class ChargilyFxSnapshotTests(TestCase):
         # A new attempt on a fresh order picks up the new rate.
         other = build_scenario(prefix="fx-second")
         other.accept(reward_eur_cents=3_200)
+        self.select_dzd(other)
         second = self._checkout(
             200_000_000,
             [
@@ -720,25 +729,18 @@ class ChargilyAvailabilityTests(TestCase):
         assert row.unavailable_reason == "provider_not_configured"
 
 
+@override_settings(PAYOUT_PROFILES_ENABLED=True)
 class ChargilyFundingPayoutTests(TestCase):
-    """A Chargily customer payment does not imply a Chargily traveler payout."""
-
-    def setUp(self):
-        settings_version = get_active_business_settings()
-        policy = deepcopy(settings_version.policy)
-        policy["payments"]["providers"]["mock_enabled"] = True
-        BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
-            policy=policy
-        )
-        self.scenario = build_scenario(prefix="chg-payout")
-
     def test_a_chargily_funded_deal_enters_the_manual_payout_queue(self):
         from apps.finance.models import Payout
+        from apps.finance.payout_profiles import set_preference
 
+        enable_test_chargily()
+        self.scenario = build_scenario(prefix="chg-payout")
         self.scenario.accept(reward_eur_cents=3_200)
-        order = self.scenario.balance_order()
-        attempt = pay_order_with_mock(self.client, order)
-        PaymentAttempt.objects.filter(pk=attempt.pk).update(provider="chargily")
+        set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+        attempt = pending_test_capture(self.scenario.balance_order(), provider="chargily")
+        assert reconcile_test_capture(attempt) == "applied"
 
         payout = Payout.objects.get(deal=self.scenario.deal)
 

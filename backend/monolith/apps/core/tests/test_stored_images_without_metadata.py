@@ -13,6 +13,8 @@ from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 
+import pytest
+
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -26,6 +28,9 @@ from apps.disputes.models import Dispute, DisputeEvidence
 from apps.disputes.services import open_dispute
 from apps.parcels.models import ParcelMedia
 from apps.trips.models import Journey, JourneyLegProof
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 RED = (220, 20, 20)
 BLUE = (20, 20, 220)

@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta, timezone as datetime_timezone
 from uuid import uuid4
 
+import pytest
+
 from django.db.models import F
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -12,6 +14,9 @@ from apps.deals.tests.phase4_factories import delivered_scenario, freeze_at
 from apps.notifications.models import Notification
 from apps.notifications.resolution import resolved_notifications
 from apps.ratings.services import rating_state, submit_rating, with_review_deadline
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class LegacyReviewDeadlineTests(TestCase):

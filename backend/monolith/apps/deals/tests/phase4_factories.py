@@ -146,6 +146,11 @@ def enable_mock_rail() -> None:
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
     policy["payments"]["providers"]["mock_enabled"] = True
+    from apps.finance import providers
+    from apps.finance.tests.factories import SimulatedStripe
+
+    if providers.StripeGateway is SimulatedStripe:
+        policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
 
 

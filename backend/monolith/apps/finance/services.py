@@ -79,7 +79,14 @@ from .models import (
     TravelerPayoutMethod,
 )
 from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
-from .payout_snapshots import FundingRoute, applied_sources, create_snapshot, order_methods, preflight
+from .payout_snapshots import (
+    FundingRoute,
+    applied_sources,
+    create_snapshot,
+    order_methods,
+    preflight,
+    source_matches,
+)
 from .providers import (
     CHECKOUT_CLOSED,
     CHECKOUT_COLLECTED,
@@ -1289,37 +1296,53 @@ def provider_options(
     return rows
 
 
-def order_payment_options(order, *, guest_only=False, policy=None, lock=False):
+@dataclass(frozen=True, slots=True)
+class PaymentOptions:
+    providers: list[dict]
+    refusal: str | None = None
+    can_resume: bool = False
+
+
+def _matches_resume(attempt, *, mode, route):
+    return source_matches(
+        attempt, currency=route.method.currency, mode=mode,
+        rate=route.fx_source.fx_rate_micros if route.fx_source else None,
+    )
+
+
+def order_payment_options(order, *, guest_only=False, policy=None, lock=False, resume=None):
     """Selectable rails for this order and a safe reason when none qualify."""
     from .mode_safety import require_order_mode
 
     if not order.is_collectable:
-        return [], "order_not_collectable"
+        return PaymentOptions([], "order_not_collectable")
     amount = order.outstanding_eur_cents
     if amount <= 0:
-        return [], "nothing_outstanding"
+        return PaymentOptions([], "nothing_outstanding")
     try:
         policy = policy or phase3_policy()
         require_order_mode(order)
     except (NoActiveBusinessSettings, InvalidPaymentPolicy):
-        return [], "payment_unavailable"
+        return PaymentOptions([], "payment_unavailable")
     except ProviderConfigurationInvalid as exc:
-        return [], exc.code
+        return PaymentOptions([], exc.code)
 
     deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
     if deal_balance:
         if not settings.PAYOUT_PROFILES_ENABLED:
-            return [], "payout_profiles_disabled"
+            return PaymentOptions([], "payout_profiles_disabled")
         sources = applied_sources(order)
         methods = order_methods(order, lock=lock)
         if not any(method.enabled for method in methods):
-            return [], "payout_preference_required"
+            return PaymentOptions([], "payout_preference_required")
     rows = []
+    can_resume = False
     refusals = set()
     for item in available_providers(policy, guest_only=guest_only):
         if not item.available:
             continue
         fx_source = None
+        resumable = resume is not None and item.provider == resume.provider and item.credential_mode == resume.provider_mode
         if deal_balance:
             try:
                 route = preflight(
@@ -1330,21 +1353,28 @@ def order_payment_options(order, *, guest_only=False, policy=None, lock=False):
                 refusals.add(exc.code)
                 continue
             fx_source = route.fx_source
-        preview = _settlement_preview(item=item, amount_eur_cents=amount, policy=policy, fx_source=fx_source)
+            resumable = resumable and _matches_resume(resume, mode=item.credential_mode, route=route)
+        preview = _settlement_preview(
+            item=item, amount_eur_cents=amount, policy=policy, fx_source=fx_source,
+            resume=resume if resumable else None,
+        )
         if preview.get("available") is False:
             refusals.add(preview["unavailable_reason"])
             continue
         rows.append({**item.as_dict(), **preview})
+        if resumable:
+            can_resume = True
     reason = next(
         (code for code in ("funding_route_unavailable", "amount_below_provider_minimum",
                            "provider_configuration_invalid", "payment_currency_not_accepted") if code in refusals),
         "payment_unavailable",
     )
-    return rows, None if rows else reason
+    return PaymentOptions(rows, None if rows else reason, can_resume)
 
 
 def _settlement_preview(
-    *, item, amount_eur_cents: int, policy: Phase3Policy, fx_source: PaymentAttempt | None = None,
+    *, item, amount_eur_cents: int, policy: Phase3Policy,
+    fx_source: PaymentAttempt | None = None, resume: PaymentAttempt | None = None,
 ) -> dict:
     """One rail's charge for one obligation, or why it cannot take it."""
 
@@ -1356,11 +1386,19 @@ def _settlement_preview(
     if not item.payment_currency:
         return preview
     try:
-        amounts = settlement_amounts(
-            payment_currency=item.payment_currency,
-            amount_eur_cents=amount_eur_cents,
-            policy=policy,
-            fx_source=fx_source,
+        amounts = (
+            {
+                "provider_amount_minor": resume.provider_amount_minor,
+                "provider_amount_exponent": resume.provider_amount_exponent,
+                "fx_rate_micros": resume.fx_rate_micros,
+                "fx_settings_version": resume.fx_settings_version,
+            }
+            if resume else settlement_amounts(
+                payment_currency=item.payment_currency,
+                amount_eur_cents=amount_eur_cents,
+                policy=policy,
+                fx_source=fx_source,
+            )
         )
     except ProviderError as exc:
         # A rail that cannot take *this* amount — a dinar total under
@@ -1390,7 +1428,7 @@ def _settlement_preview(
                 "fx_rate_micros": amounts["fx_rate_micros"],
                 "eur_dzd_rate": format_rate(amounts["fx_rate_micros"]),
                 "rate_settings_version": amounts["fx_settings_version"].version,
-                "rate_is_indicative": fx_source is None,
+                "rate_is_indicative": fx_source is None and resume is None,
             }
         )
     return preview
@@ -1704,24 +1742,23 @@ def _checkout_step(
             raise decision.refusal
 
         fx_source = None
+        mode = gateway.credential_mode()
+        resume_allowed = decision.action != "reuse" or decision.attempt.provider_mode == mode
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
             sources = applied_sources(order)
             methods = order_methods(order, lock=True)
-            mode = gateway.credential_mode()
             route = preflight(order=order, provider=provider, mode=mode, methods=methods, sources=sources)
             fx_source = route.fx_source
             if decision.action == "reuse":
-                preflight(
-                    order=order, provider=provider, mode=mode, methods=methods,
-                    sources=sources, incoming=decision.attempt,
-                )
-        amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy, fx_source=fx_source)
+                resume_allowed = _matches_resume(decision.attempt, mode=mode, route=route)
 
         # The preflight can take time. Check expiry at handoff and date any new claim here.
         now = timezone.now()
-        decision = checkout_gate(replace(facts, at=now))
+        decision = checkout_gate(replace(facts, at=now, resume_allowed=resume_allowed))
         if decision.refusal is not None:
             raise decision.refusal
+        if decision.action != "reuse":
+            amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy, fx_source=fx_source)
         attempt = decision.attempt
         if attempt is not None:
             if decision.action == "settle":
@@ -1738,8 +1775,7 @@ def _checkout_step(
         attempt = PaymentAttempt.objects.create(
             order=order,
             provider=provider,
-            provider_mode=gateway.credential_mode()
-            if gateway.credential_mode() in ("test", "live")
+            provider_mode=mode if mode in ("test", "live")
             else "legacy_unknown",
             mode_evidence="checkout_credential_mode",
             payer_id=actor_id,
@@ -1774,6 +1810,7 @@ class CheckoutFacts:
     at: datetime
     provider: str | None = None
     refused: tuple[int, datetime | None] | None = None
+    resume_allowed: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -1864,6 +1901,7 @@ def checkout_gate(facts: CheckoutFacts) -> CheckoutDecision:
         unexpired = open_attempt.expires_at is None or open_attempt.expires_at > facts.at
         if (
             not guest
+            and facts.resume_allowed
             and facts.actor_id is not None
             and open_attempt.payer_id == facts.actor_id
             and open_attempt.guest_link_id is None
@@ -1907,6 +1945,23 @@ def next_checkout(
     return checkout_gate(CheckoutFacts(
         order, attempts, order.owner_id, guest_link, available, timezone.now(),
     ))
+
+
+def checkout_projection(order, *, attempts=None):
+    if attempts is None:
+        attempts = list(_checkout_candidates(order))
+    # First find a possible same-payer resume. Its original terms only appear
+    # if the same funding check used by the tap still accepts that attempt.
+    facts = CheckoutFacts(order, attempts, order.owner_id, None,
+                          {attempt.provider for attempt in attempts}, timezone.now())
+    first = checkout_gate(facts)
+    resume = first.attempt if first.action == "reuse" else None
+    options = order_payment_options(order, resume=resume)
+    decision = checkout_gate(replace(
+        facts, available={row["provider"] for row in options.providers},
+        resume_allowed=options.can_resume,
+    ))
+    return options, decision
 
 
 def _record_close_intent(attempt: PaymentAttempt, *, at: datetime) -> None:
@@ -3917,7 +3972,7 @@ def guest_link_status(*, order_id: int, actor_id: int) -> GuestLinkStatus:
         link=newest,
         token=recover_guest_token(newest) if active else None,
         checkout_in_progress=in_progress,
-        can_create=payable and not in_progress and bool(order_payment_options(order, guest_only=True)[0]),
+        can_create=payable and not in_progress and bool(order_payment_options(order, guest_only=True).providers),
         can_revoke=active and not in_progress,
     )
 
@@ -3993,7 +4048,7 @@ def create_guest_link(
             )
             .first()
         )
-        if not order_payment_options(order, policy=policy, guest_only=True, lock=True)[0]:
+        if not order_payment_options(order, policy=policy, guest_only=True, lock=True).providers:
             raise FundingRefused("payment_unavailable", "Third-party payment is not available for this order.")
         if reuse_live and live is not None:
             shown = recover_guest_token(live)
@@ -4139,7 +4194,7 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy | None = 
     upcoming = next_checkout(order, available=set(), guest_link=link)
     if upcoming.state in ("paid", "inactive"):
         return {"checkout_state": upcoming.state}
-    providers, _ = order_payment_options(order, guest_only=True, policy=policy)
+    providers = order_payment_options(order, guest_only=True, policy=policy).providers
     return {
         **({"payment_options_reason": "payment_unavailable"} if not providers else {}),
         "amount_eur_cents": order.outstanding_eur_cents,

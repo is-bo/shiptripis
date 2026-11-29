@@ -23,6 +23,9 @@ from apps.finance.tests.factories import two_cities
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 User = get_user_model()
 
 

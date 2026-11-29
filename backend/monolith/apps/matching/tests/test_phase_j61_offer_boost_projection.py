@@ -26,6 +26,8 @@ and the H5 regression are the gate for that.
 
 from __future__ import annotations
 
+import pytest
+
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -40,6 +42,9 @@ from apps.finance.tests.factories import build_scenario, pay_order_with_mock
 from apps.matching.models import Match, Offer
 from apps.matching.offer_economics import OfferEconomicsReader, PROJECTION_FIELDS
 from apps.parcels.models import DeliveryRequest, ParcelRequest
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 TERMS_FIELDS = (
     "boost_amount_minor",

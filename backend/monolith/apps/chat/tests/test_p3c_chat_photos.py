@@ -11,6 +11,8 @@ from __future__ import annotations
 from unittest.mock import patch
 from urllib.parse import urlparse
 
+import pytest
+
 from django.db import connection, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -30,6 +32,9 @@ from apps.matching.tests.test_v1_matching import _user as _v1_user
 from apps.matching.v1_services import accept_offer
 
 from .test_chat import _client, _funded_thread, _user
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 #: The keys of a thread row before P3C.
 ROW_KEYS = {

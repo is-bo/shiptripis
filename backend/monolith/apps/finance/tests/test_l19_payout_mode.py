@@ -17,6 +17,8 @@ import json
 from datetime import timedelta
 from decimal import Decimal
 
+import pytest
+
 from django.core.cache import cache
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
@@ -40,6 +42,9 @@ from apps.finance.payout_snapshots import deal_funding_order, funding_attempt
 from apps.finance.services import ensure_payout_for_deal
 
 from .factories import build_scenario
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 KEYRING = {
     "PAYOUT_DATA_KEYRING": json.dumps({"l19": base64.b64encode(b"n" * 32).decode()}),
