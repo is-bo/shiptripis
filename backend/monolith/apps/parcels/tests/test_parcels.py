@@ -12,13 +12,9 @@ from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
 from apps.locations.models import Country, Location, Place
-from apps.parcels.models import (
-    DeliveryRequest,
-    ParcelMedia,
-    ParcelRequest,
-    ProductRequest,
-)
-from apps.parcels.admin import ParcelMediaInline, ParcelRequestAdmin
+from apps.finance.tests.factories import place_for
+from apps.parcels.models import DeliveryRequest, ParcelMedia, ParcelRequest
+from apps.parcels.admin import ParcelRequestAdmin
 
 
 def _make_user(email: str = "sender@example.com") -> User:
@@ -40,28 +36,10 @@ def _auth_client(user: User) -> APIClient:
     return c
 
 
-class ProductAdminRetirementTests(SimpleTestCase):
-    def setUp(self):
-        self.request = RequestFactory().get("/admin/parcels/")
-        self.product = ParcelRequest(kind=ParcelRequest.Kind.PRODUCT)
-        site = AdminSite()
-        self.parent_admin = ParcelRequestAdmin(ParcelRequest, site)
-        self.media_inline = ParcelMediaInline(ParcelRequest, site)
-
-    def test_parent_admin_cannot_create_bare_product_rows(self):
-        assert self.parent_admin.has_add_permission(self.request) is False
-
-    def test_historical_product_media_is_read_only(self):
-        assert self.media_inline.has_add_permission(self.request, self.product) is False
-        assert (
-            self.media_inline.has_change_permission(self.request, self.product) is False
-        )
-        assert (
-            self.media_inline.has_delete_permission(self.request, self.product) is False
-        )
-        assert set(
-            self.media_inline.get_readonly_fields(self.request, self.product)
-        ) == {field.name for field in ParcelMedia._meta.fields}
+class ParcelRequestAdminTests(SimpleTestCase):
+    def test_parent_admin_cannot_create_bare_parent_rows(self):
+        admin = ParcelRequestAdmin(ParcelRequest, AdminSite())
+        assert admin.has_add_permission(RequestFactory().get("/admin/parcels/")) is False
 
 
 def _make_location(
@@ -147,7 +125,8 @@ def _create_v1_delivery(
     values = {
         "sender": sender,
         "kind": ParcelRequest.Kind.DELIVERY,
-        "schema_version": 2,
+        "pickup_place": pickup.canonical_place,
+        "delivery_place": delivery.canonical_place,
         "pickup_location": pickup,
         "delivery_location": delivery,
         "item_type": ParcelRequest.ItemType.DOCUMENTS,
@@ -171,6 +150,16 @@ def _create_v1_delivery(
     }
     values.update(overrides)
     return DeliveryRequest.objects.create(**values)
+
+
+def _current_delivery(sender: User, **overrides) -> DeliveryRequest:
+    """A request in the one shape the server stores, with its own two places."""
+
+    pickup = place_for(_make_location(sender, city="Paris", suffix=f"P{uuid4().hex[:6]}"))
+    delivery = place_for(
+        _make_location(sender, city="Algiers", suffix=f"D{uuid4().hex[:6]}", country_code="DZ")
+    )
+    return _create_v1_delivery(sender, pickup, delivery, **overrides)
 
 
 class DeliveryV1CreateTests(APITestCase):
@@ -264,7 +253,6 @@ class DeliveryV1CreateTests(APITestCase):
 
         assert response.status_code == 201, response.data
         parcel = DeliveryRequest.objects.get()
-        assert parcel.schema_version == 3
         assert parcel.pickup_place == self.pickup_place
         assert parcel.delivery_place == self.delivery_place
         assert parcel.pickup_location is None
@@ -330,7 +318,6 @@ class DeliveryV1CreateTests(APITestCase):
 
         assert response.status_code == 201, response.data
         parcel = DeliveryRequest.objects.get()
-        assert parcel.schema_version == 3
         assert parcel.pickup_location == self.pickup
         assert parcel.delivery_location == self.delivery
         assert response.data["pickup_location"]["private_label"].startswith(
@@ -416,18 +403,17 @@ class DeliveryV1CreateTests(APITestCase):
         assert response.status_code == 400
         assert "ready_window_end" in response.data
 
-    def test_model_and_database_reject_mixed_v1_legacy_fields(self):
+    def test_model_and_database_refuse_a_request_without_its_places(self):
         with self.assertRaises(ValidationError):
             _create_v1_delivery(
-                self.sender,
-                self.pickup,
-                self.delivery,
-                pickup_city="Exact legacy city leak",
+                self.sender, self.pickup, self.delivery, pickup_place=None
             )
 
         valid = _create_v1_delivery(self.sender, self.pickup, self.delivery)
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            DeliveryRequest.objects.filter(pk=valid.pk).update(base_amount_dzd=1)
+        for field in ("pickup_place", "delivery_place"):
+            with self.subTest(field=field):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    DeliveryRequest.objects.filter(pk=valid.pk).update(**{field: None})
 
 
 class DeliveryV1PrivacyAndAuthorizationTests(APITestCase):
@@ -435,12 +421,16 @@ class DeliveryV1PrivacyAndAuthorizationTests(APITestCase):
         self.sender = _make_user("privacy-sender@example.com")
         self.traveler = _make_user("privacy-traveler@example.com")
         self.outsider = _make_user("privacy-outsider@example.com")
-        self.pickup = _make_location(self.sender, city="Paris", suffix="Private")
-        self.delivery = _make_location(
-            self.sender,
-            city="Algiers",
-            suffix="Recipient",
-            country_code="DZ",
+        self.pickup = place_for(
+            _make_location(self.sender, city="Paris", suffix="Private")
+        )
+        self.delivery = place_for(
+            _make_location(
+                self.sender,
+                city="Algiers",
+                suffix="Recipient",
+                country_code="DZ",
+            )
         )
         self.open_request = _create_v1_delivery(
             self.sender,
@@ -503,47 +493,12 @@ class ParcelListTests(APITestCase):
         self.client = _auth_client(self.user)
 
     def test_lists_only_mine(self):
-        DeliveryRequest.objects.create(
-            sender=self.user,
-            kind=ParcelRequest.Kind.DELIVERY,
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=2,
-            base_amount_dzd=2000,
-        )
-        DeliveryRequest.objects.create(
-            sender=self.other,
-            kind=ParcelRequest.Kind.DELIVERY,
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=2,
-            base_amount_dzd=2000,
-        )
+        _current_delivery(self.user)
+        _current_delivery(self.other)
         r = self.client.get(reverse("parcels-list"))
         assert r.status_code == 200
         assert len(r.data) == 1
         assert r.data[0]["sender_id"] == self.user.id
-
-    def test_product_kind_is_excluded_from_live_list(self):
-        DeliveryRequest.objects.create(
-            sender=self.user,
-            kind="delivery",
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=2,
-            base_amount_dzd=2000,
-        )
-        ProductRequest.objects.create(
-            sender=self.user,
-            kind="product",
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=2,
-            product_price_dzd=10000,
-        )
-        r = self.client.get(reverse("parcels-list"), {"kind": "product"})
-        assert r.status_code == 200
-        assert r.data == []
 
 
 class ParcelCancelTests(APITestCase):
@@ -551,14 +506,7 @@ class ParcelCancelTests(APITestCase):
         self.user = _make_user()
         self.other = _make_user(email="other@example.com")
         self.client = _auth_client(self.user)
-        self.parcel = DeliveryRequest.objects.create(
-            sender=self.user,
-            kind="delivery",
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=2,
-            base_amount_dzd=2000,
-        )
+        self.parcel = _current_delivery(self.user)
 
     @patch("apps.parcels.views.redis_bus.publish_after_commit")
     def test_owner_can_cancel_open(self, pub):
@@ -579,46 +527,34 @@ class ParcelCancelTests(APITestCase):
         r = self.client.post(reverse("parcels-cancel", args=[self.parcel.pk]))
         assert r.status_code == 409
 
+    def test_404_for_unknown(self):
+        r = self.client.post(reverse("parcels-cancel", args=[9999]))
+        assert r.status_code == 404
+
 
 class ParcelDetailTests(APITestCase):
     def setUp(self):
         self.user = _make_user()
-        self.other = _make_user("history-outsider@example.com")
         self.client = _auth_client(self.user)
-        self.delivery = DeliveryRequest.objects.create(
-            sender=self.user,
-            kind="delivery",
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=2,
-            base_amount_dzd=2000,
-        )
-        self.product = ProductRequest.objects.create(
-            sender=self.user,
-            kind="product",
-            origin_id="CDG",
-            destination_id="ALG",
-            weight_kg=1,
-            product_price_dzd=20000,
-            store_name="Apple",
-            product_url="https://apple.com/x",
-        )
+        self.delivery = _current_delivery(self.user)
 
-    def test_delivery_detail_includes_base_amount(self):
+    def test_delivery_detail_carries_none_of_the_removed_fields(self):
         r = self.client.get(reverse("parcels-detail", args=[self.delivery.pk]))
         assert r.status_code == 200
-        assert r.data["base_amount_dzd"] == 2000
-        assert r.data["product_price_dzd"] is None
-
-    def test_product_detail_is_retired_even_for_owner(self):
-        r = self.client.get(reverse("parcels-detail", args=[self.product.pk]))
-        assert r.status_code == 410
-
-    def test_product_history_is_not_visible_to_other_users(self):
-        r = _auth_client(self.other).get(
-            reverse("parcels-detail", args=[self.product.pk])
-        )
-        assert r.status_code == 410
+        removed = {
+            "origin",
+            "destination",
+            "pickup_city",
+            "delivery_city",
+            "weight_kg",
+            "base_amount_dzd",
+            "schema_version",
+            "product_url",
+            "store_name",
+            "product_price_dzd",
+        }
+        assert removed.isdisjoint(r.data)
+        assert r.data["pickup_place"]["id"] == self.delivery.pickup_place_id
 
     def test_404_for_unknown(self):
         r = self.client.get(reverse("parcels-detail", args=[9999]))
@@ -631,16 +567,7 @@ class ParcelMediaPrivacyTests(APITestCase):
     def setUp(self):
         self.user = _make_user("media-priv@example.com")
         self.client = _auth_client(self.user)
-        self.delivery = DeliveryRequest.objects.create(
-            sender=self.user,
-            kind=ParcelRequest.Kind.DELIVERY,
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=1,
-            item_type=ParcelRequest.ItemType.DOCUMENTS,
-            description="x",
-            base_amount_dzd=2000,
-        )
+        self.delivery = _current_delivery(self.user)
         ParcelMedia.objects.create(
             parcel=self.delivery,
             bucket="parcels-private",

@@ -825,7 +825,6 @@ def _delivery_request_block(request_row) -> dict:
     return {
         "id": request_row.pk,
         "status": parcel.status,
-        "schema_version": request_row.schema_version,
         "sender_id": parcel.sender_id,
         "title": request_row.title,
         "category": request_row.category or parcel.item_type,

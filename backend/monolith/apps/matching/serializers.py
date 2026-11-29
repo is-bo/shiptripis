@@ -49,8 +49,6 @@ def allowed_offer_actions(offer: Offer, match: Match, *, user_id: int | None) ->
 
     if user_id is None:
         return []
-    if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-        return []
     if user_id not in (match.sender_id, match.traveler_id):
         return []
     if offer.status != Offer.Status.PENDING or match.status != Match.Status.PENDING:
@@ -203,7 +201,6 @@ class _MatchParcelMini(serializers.Serializer):
 
     id = serializers.IntegerField()
     kind = serializers.CharField()
-    weight_kg = serializers.IntegerField(allow_null=True)
     actual_weight_kg = serializers.SerializerMethodField()
     target_traveler_id = serializers.IntegerField(allow_null=True)
     origin = serializers.SerializerMethodField()
@@ -211,7 +208,6 @@ class _MatchParcelMini(serializers.Serializer):
 
     def get_origin(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer
-        from apps.trips.serializers import AirportSerializer
 
         delivery = getattr(obj, "deliveryrequest", None)
         if delivery is not None and delivery.pickup_location_id:
@@ -226,11 +222,10 @@ class _MatchParcelMini(serializers.Serializer):
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
             }
-        return AirportSerializer(obj.origin).data if obj.origin_id else {}
+        return {}
 
     def get_destination(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer
-        from apps.trips.serializers import AirportSerializer
 
         delivery = getattr(obj, "deliveryrequest", None)
         if delivery is not None and delivery.delivery_location_id:
@@ -245,7 +240,7 @@ class _MatchParcelMini(serializers.Serializer):
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
             }
-        return AirportSerializer(obj.destination).data if obj.destination_id else {}
+        return {}
 
     def get_actual_weight_kg(self, obj) -> str | None:
         delivery = getattr(obj, "deliveryrequest", None)
@@ -269,7 +264,6 @@ class MatchSerializer(serializers.ModelSerializer):
     sender_photo = serializers.SerializerMethodField()
     traveler_photo = serializers.SerializerMethodField()
     parcel_id = serializers.IntegerField(read_only=True)
-    trip_id = serializers.IntegerField(read_only=True)
     journey_id = serializers.IntegerField(read_only=True)
     start_leg_id = serializers.IntegerField(read_only=True)
     end_leg_id = serializers.IntegerField(read_only=True)
@@ -291,7 +285,6 @@ class MatchSerializer(serializers.ModelSerializer):
             "id",
             "tracking_number",
             "parcel_id",
-            "trip_id",
             "journey_id",
             "start_leg_id",
             "end_leg_id",

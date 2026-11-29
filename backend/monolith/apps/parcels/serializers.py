@@ -12,10 +12,9 @@ from apps.locations.serializers import (
     PrivateLocationSerializer,
     PublicLocationSerializer,
 )
-from apps.trips.serializers import AirportSerializer
 
 from . import tracking
-from .models import DeliveryRequest, ParcelMedia, ParcelRequest, ProductRequest
+from .models import DeliveryRequest, ParcelMedia, ParcelRequest
 
 
 class ParcelMediaSerializer(serializers.ModelSerializer):
@@ -324,16 +323,9 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
     tracking_number = serializers.SerializerMethodField()
     sender_id = serializers.IntegerField(source="sender.id", read_only=True)
     target_traveler_id = serializers.IntegerField(read_only=True, allow_null=True)
-    origin = AirportSerializer(read_only=True)
-    destination = AirportSerializer(read_only=True)
     media = ParcelMediaSerializer(many=True, read_only=True)
     item_photo_media_id = serializers.SerializerMethodField()
 
-    base_amount_dzd = serializers.SerializerMethodField()
-    product_url = serializers.SerializerMethodField()
-    store_name = serializers.SerializerMethodField()
-    product_price_dzd = serializers.SerializerMethodField()
-    schema_version = serializers.SerializerMethodField()
     pickup_location = serializers.SerializerMethodField()
     delivery_location = serializers.SerializerMethodField()
     pickup_place = serializers.SerializerMethodField()
@@ -366,19 +358,12 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "sender_id",
             "target_traveler_id",
             "kind",
-            "origin",
-            "destination",
-            "pickup_city",
-            "delivery_city",
-            "weight_kg",
             "item_type",
             "description",
             "deadline_at",
             "status",
             "media",
             "item_photo_media_id",
-            "base_amount_dzd",
-            "schema_version",
             "pickup_location",
             "delivery_location",
             "pickup_place",
@@ -402,9 +387,6 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "no_prohibited_goods",
             "declared_value_is_accurate",
             "customs_responsibilities_understood",
-            "product_url",
-            "store_name",
-            "product_price_dzd",
             "created_at",
             "updated_at",
         )
@@ -456,23 +438,6 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
         except DeliveryRequest.DoesNotExist:
             return None
 
-    def _product(self, obj: ParcelRequest) -> ProductRequest | None:
-        if obj.kind != ParcelRequest.Kind.PRODUCT:
-            return None
-        if isinstance(obj, ProductRequest):
-            return obj
-        try:
-            return obj.productrequest
-        except ProductRequest.DoesNotExist:
-            return None
-
-    def get_base_amount_dzd(self, obj: ParcelRequest) -> int | None:
-        d = self._delivery(obj)
-        return d.base_amount_dzd if d else None
-
-    def get_schema_version(self, obj: ParcelRequest) -> int | None:
-        d = self._delivery(obj)
-        return d.schema_version if d else None
 
     def _location(self, obj: ParcelRequest, field: str) -> dict | None:
         d = self._delivery(obj)
@@ -608,15 +573,3 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
         self, obj: ParcelRequest
     ) -> bool | None:
         return self._delivery_value(obj, "customs_responsibilities_understood")
-
-    def get_product_url(self, obj: ParcelRequest) -> str | None:
-        p = self._product(obj)
-        return p.product_url if p else None
-
-    def get_store_name(self, obj: ParcelRequest) -> str | None:
-        p = self._product(obj)
-        return p.store_name if p else None
-
-    def get_product_price_dzd(self, obj: ParcelRequest) -> int | None:
-        p = self._product(obj)
-        return p.product_price_dzd if p else None

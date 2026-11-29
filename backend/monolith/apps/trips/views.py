@@ -13,10 +13,7 @@ Endpoints:
   GET   /api/journeys/pricing-policy                    — is pricing on, and its bounds
   POST  /api/journeys/<journey_id>/legs/<leg_id>/proof  — upload a ticket proof
 
-Browsing other members' trips is `GET /api/discovery/trips` (L2A). The
-pre-V1 `/api/trips*` and `/api/airports` endpoints were removed in L1A;
-the `Trip` model stays because `Journey.legacy_trip` and historical matches
-reference it.
+Browsing other members' trips is `GET /api/discovery/trips` (L2A).
 """
 
 from __future__ import annotations
@@ -151,7 +148,6 @@ def _journey_queryset(*, include_proofs: bool = True):
         "destination_location",
         "start_place",
         "destination_place",
-        "legacy_trip",
     ).prefetch_related(
         Prefetch("legs", queryset=leg_queryset),
         "stop_details",

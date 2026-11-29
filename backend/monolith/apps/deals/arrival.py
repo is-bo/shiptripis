@@ -210,7 +210,6 @@ def build_funding_snapshot(
         "stored_timezone": "UTC",
         "material_early_threshold_seconds": MATERIAL_EARLY_ARRIVAL_THRESHOLD_SECONDS,
         "journey_id": getattr(journey, "pk", None),
-        "journey_schema_version": getattr(journey, "schema_version", None),
         "match_id": getattr(match, "pk", None),
         "matching_version": str(getattr(match, "matching_version", "") or ""),
         "route": [_leg_snapshot(leg) for leg in carrying],

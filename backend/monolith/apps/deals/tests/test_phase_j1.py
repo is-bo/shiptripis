@@ -14,6 +14,7 @@ from apps.deals.activity import activity_q
 from apps.deals.models import Deal
 from apps.disputes.services import can_open_dispute
 from apps.finance.models import ScheduledJob
+from apps.finance.tests.factories import make_location, place_for
 from apps.notifications.models import Notification
 from apps.notifications.resolution import resolved_notifications
 from apps.trips.lifecycle import discoverable, with_lifecycle
@@ -88,19 +89,26 @@ class J1Contracts(TestCase):
         leg = journey.legs.first()
         leg.pk = None
         leg.position += 1
-        leg.origin_id = leg.destination_id
-        leg.destination_id = self.scenario.delivery_request.pickup_location_id
+        leg.origin = leg.destination
+        leg.origin_place = leg.destination_place
+        leg.destination = place_for(make_location("J1 third stop", "36.191100", "5.413700"))
+        leg.destination_place = leg.destination.canonical_place
         leg.depart_at = now + timedelta(hours=1)
         leg.arrive_at = now + timedelta(hours=2)
         leg.save()
         journey.destination_location_id = leg.destination_id
-        journey.save(update_fields=["destination_location"])
+        journey.destination_place_id = leg.destination_place_id
+        journey.save(update_fields=["destination_location", "destination_place"])
         self.assertTrue(discoverable(rows).exists())
         request = self.scenario.delivery_request
         request.pickup_location_id = leg.origin_id
         request.delivery_location_id = leg.destination_id
+        request.pickup_place_id = leg.origin_place_id
+        request.delivery_place_id = leg.destination_place_id
         request.status = "open"
-        request.save(update_fields=["pickup_location", "delivery_location", "status"])
+        request.save(update_fields=[
+            "pickup_location", "delivery_location", "pickup_place", "delivery_place", "status"
+        ])
         candidates = compatible_journeys_for_request(delivery_request=request, policy=phase2_policy(), at=now)
         self.assertIn(journey.pk, [candidate.journey.pk for candidate in candidates])
         Deal.objects.filter(pk=self.deal.pk).update(status="picked_up", pickup_confirmed_at=now)

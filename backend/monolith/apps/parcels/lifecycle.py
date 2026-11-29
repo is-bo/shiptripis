@@ -60,7 +60,6 @@ def with_lifecycle(queryset):
     queryset = queryset.alias(_deal_request_status=Subquery(latest))
     return queryset.annotate(
         lifecycle_status=Case(
-            When(~Q(kind=ParcelRequest.Kind.DELIVERY), then=F("status")),
             When(status__in=(status.CANCELLED, status.EXPIRED), then=F("status")),
             When(_deal_request_status=status.CANCELLED, then=Value(status.CANCELLED)),
             # Preserve already recorded progress on incomplete historical data.

@@ -10,16 +10,9 @@ Literal paths, never ``reverse()``: the names of removed routes no longer exist.
 
 from __future__ import annotations
 
-from datetime import timedelta
-
-from django.urls import reverse
-from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
-from apps.matching.models import Match, Offer
-from apps.parcels.models import ParcelRequest, ProductRequest
-from apps.trips.models import Trip
 
 
 def _user(email: str, suffix: str) -> User:
@@ -96,83 +89,3 @@ class RemovedRouteTests(APITestCase):
             with self.subTest(method=method, path=path):
                 response = getattr(client, method)(path, {}, format="json")
                 assert response.status_code == 404, (path, response.status_code)
-
-
-class RetiredProductBoundaryTests(APITestCase):
-    """A historical ProductRequest match cannot re-enter any live flow.
-
-    Ported from the deleted ``apps/payments/tests/test_payments.py``: the
-    legacy payment and handover routes it called are gone (404 now, asserted
-    above), and the live chat, counter and accept surfaces must still refuse.
-    """
-
-    def setUp(self):
-        self.sender = _user("product_sender@example.com", "110")
-        self.traveler = _user("product_traveler@example.com", "111")
-        product = ProductRequest.objects.create(
-            sender=self.sender,
-            kind=ParcelRequest.Kind.PRODUCT,
-            origin_id="ALG",
-            destination_id="CDG",
-            weight_kg=1,
-            product_price_dzd=20_000,
-        )
-        trip = Trip.objects.create(
-            traveler=self.traveler,
-            origin_id="ALG",
-            destination_id="CDG",
-            departure_at=timezone.now() + timedelta(days=2),
-            capacity_kg=10,
-        )
-        self.match = Match.objects.create(
-            parcel=product,
-            trip=trip,
-            sender=self.sender,
-            traveler=self.traveler,
-            status=Match.Status.ACCEPTED,
-        )
-        self.offer = Offer.objects.create(
-            match=self.match,
-            proposed_by=Offer.ProposedBy.TRAVELER,
-            proposer=self.traveler,
-            base_amount_dzd=20_000,
-            base_fee_dzd=2_500,
-            commission_dzd=5_000,
-            total_dzd=27_500,
-            economics_version=Offer.EconomicsVersion.LEGACY_DZD,
-            currency=Offer.Currency.DZD,
-            status=Offer.Status.ACCEPTED,
-        )
-
-    def test_product_cannot_reenter_payment_handover_chat_counter_or_accept(self):
-        client = _client(self.sender)
-
-        payment = client.post(
-            "/api/payments/intents/create",
-            {"offer_id": self.offer.pk, "currency": "DZD"},
-            format="json",
-        )
-        handover = client.post(
-            f"/api/matches/{self.match.pk}/handover/issue",
-            {"kind": "pickup"},
-            format="json",
-        )
-        chat = client.get(reverse("matches-chat-eligibility", args=[self.match.pk]))
-        counter = client.post(
-            reverse("offers-counter-v1", args=[self.offer.pk]),
-            {"traveler_reward_eur_cents": 500},
-            format="json",
-        )
-        accept = client.post(reverse("offers-accept", args=[self.offer.pk]), format="json")
-
-        assert payment.status_code == 404
-        assert handover.status_code == 404
-        assert chat.status_code == 200
-        assert chat.data == {
-            "eligible": False,
-            "reason": "product_request_retired",
-            "match_id": self.match.pk,
-            "blocked_by_me": False,
-        }
-        assert counter.status_code == 410
-        assert accept.status_code == 410

@@ -1116,7 +1116,6 @@ class JourneyEditDependentStateTests(APITestCase, GeographyFixture):
         parcel = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=DeliveryRequest.Kind.DELIVERY,
-            schema_version=3,
             pickup_place=self.jijel,
             delivery_place=self.algiers,
             ready_window_start=self.depart - timedelta(hours=1),
@@ -1379,7 +1378,6 @@ class FlightProofConcurrencyTests(APITransactionTestCase, GeographyFixture):
         self.depart = timezone.now() + timedelta(days=6)
         self.journey = Journey.objects.create(
             traveler=self.owner,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=self.paris,
             status=Journey.Status.DRAFT,
@@ -1433,7 +1431,6 @@ class ReplaceJourneyRouteServiceTests(APITestCase, GeographyFixture):
         self.depart = timezone.now() + timedelta(days=8)
         self.journey = Journey.objects.create(
             traveler=self.owner,
-            schema_version=2,
             start_place=self.jijel,
             destination_place=self.algiers,
             status=Journey.Status.ACTIVE,

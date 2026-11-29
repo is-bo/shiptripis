@@ -196,7 +196,6 @@ class PricingQuoteDraftView(APIView):
         data = serializer.validated_data
         chosen = data.get("chosen_reward_eur_cents")
         draft = draft_request(
-            schema_version=3,
             pickup_place=data["pickup_place_id"],
             delivery_place=data["delivery_place_id"],
             actual_weight_kg=data["actual_weight_kg"],

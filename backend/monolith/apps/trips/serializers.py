@@ -16,7 +16,6 @@ from apps.routing.geometry import GeoPoint
 from apps.routing.providers import RouteProviderError, get_route_provider
 
 from .models import (
-    Airport,
     Journey,
     JourneyLeg,
     JourneyLegProof,
@@ -47,13 +46,6 @@ from .transport_rules import (
     check_leg_mode,
     mode_violation_message,
 )
-
-
-class AirportSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Airport
-        fields = ("iata", "city", "name", "country")
-        read_only_fields = fields
 
 
 class JourneyLegInputSerializer(serializers.Serializer):
@@ -631,7 +623,6 @@ class JourneyCreateSerializer(JourneyRouteWriteSerializer):
         with transaction.atomic():
             journey = Journey.objects.create(
                 traveler=traveler,
-                schema_version=2,
                 status=Journey.Status.DRAFT,
                 **validated_data,
             )
@@ -885,7 +876,6 @@ class JourneySerializer(serializers.ModelSerializer):
     start_place = serializers.SerializerMethodField()
     destination_place = serializers.SerializerMethodField()
     legs = JourneyLegSerializer(many=True, read_only=True)
-    legacy_trip_id = serializers.IntegerField(read_only=True)
     editable = serializers.SerializerMethodField()
     edit_blocked_code = serializers.SerializerMethodField()
     stops = serializers.SerializerMethodField()
@@ -903,7 +893,6 @@ class JourneySerializer(serializers.ModelSerializer):
             "destination_location",
             "start_place",
             "destination_place",
-            "legacy_trip_id",
             "status",
             "published_at",
             "notes",

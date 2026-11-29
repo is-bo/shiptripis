@@ -80,7 +80,6 @@ class PublicCityNameTests(DiscoveryWorld, TestCase):
         depart = self.now + timedelta(days=3)
         journey = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=self.alg,
             destination_place=self.cdg,
             status=Journey.Status.ACTIVE,

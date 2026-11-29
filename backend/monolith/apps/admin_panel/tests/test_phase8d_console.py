@@ -30,6 +30,7 @@ from apps.deals.tests.phase4_factories import delivered_scenario
 from apps.disputes.models import Dispute
 from apps.disputes.services import open_dispute
 from apps.finance.models import LedgerTransaction, PaymentRefund, ScheduledJob
+from apps.finance.tests.factories import two_cities
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Country, GeographyCatalogueImport, Place
 from apps.notifications.models import OutboundMessage
@@ -363,10 +364,16 @@ class ConsoleVerificationTests(ConsoleHttpMixin, TestCase):
         )
 
     def proof(self, *, journey=None, position=0):
-        journey = journey or Journey.objects.create(traveler=self.applicant)
+        if journey is None:
+            start, end = two_cities()
+            journey = Journey.objects.create(
+                traveler=self.applicant, start_place=start, destination_place=end
+            )
         leg = JourneyLeg.objects.create(
             journey=journey,
             position=position,
+            origin_place=journey.start_place,
+            destination_place=journey.destination_place,
             mode="FLIGHT",
             depart_at=timezone.now() + timedelta(days=2),
             capacity_kg="5.00",
@@ -427,6 +434,8 @@ class ConsoleVerificationTests(ConsoleHttpMixin, TestCase):
         JourneyLeg.objects.create(
             journey=journey,
             position=1,
+            origin_place=journey.start_place,
+            destination_place=journey.destination_place,
             mode="FLIGHT",
             depart_at=timezone.now(),
             capacity_kg="5.00",

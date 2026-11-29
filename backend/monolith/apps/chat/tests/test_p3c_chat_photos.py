@@ -37,7 +37,6 @@ ROW_KEYS = {
     "deal_id",
     "counterparty_id",
     "counterparty_name",
-    "route",
     "status",
     "can_send",
     "last_message",

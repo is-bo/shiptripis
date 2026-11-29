@@ -160,7 +160,6 @@ class SeaWorld:
         start = start or self.now + timedelta(days=3)
         journey = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=legs[0][1],
             destination_place=legs[-1][2],
             status=status,
@@ -225,7 +224,6 @@ class SeaWorld:
         return DeliveryRequest.objects.create(
             sender=sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=3,
             pickup_place=origin,
             delivery_place=destination,
             ready_window_start=pickup_at - timedelta(hours=2),
@@ -247,7 +245,6 @@ class SeaWorld:
             no_prohibited_goods=True,
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
-            base_amount_dzd=None,
         )
 
     def request_over(self, sender, journey: Journey, first: int, last: int, **fields) -> DeliveryRequest:

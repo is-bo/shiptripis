@@ -106,7 +106,6 @@ Other statuses:
 - Leg progress report: `at_port`, `departed`, `arrived`, given by the traveler or staff. It moves no money and no deal status; it is copied to the deal timeline.
 - Proof (flight proof): evidence a leg is real. Status `pending`, `approved`, `rejected`; resubmitting keeps history. Reviewed in the console at Verification > flight proofs.
 - Schedule change: the traveler changes times. Statuses `pending_senders`, `applied`, `withdrawn`. Each sender answers `pending`, `accepted`, `declined`. Needed when the new arrival misses the deadline (`deadline`), moves the arrival by more than 360 minutes (`shift`), or moves the pickup (`pickup`). 360 min is a Settings value (marketplace > route change).
-- Legacy trip (`Trip`): older single-trip model with `draft`, `active`, `in_transit`, `delivered`, `completed`, `cancelled`. Journeys replace it.
 - Leg reminders: traveler nudged 30 min after planned departure, 60 min after planned arrival, repeat every 180 min, max 2 repeats (Settings: marketplace > reminders). Only for legs carrying a funded parcel.
 <!-- src: apps/trips/models.py, apps/trips/services.py, apps/trips/progress.py, apps/core/marketplace_policy.py -->
 
@@ -170,7 +169,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 ## What is NOT in the app?
 
 - Professional transporters and courier handoff: not in the app.
-- Kaba / ProductRequest (traveler buys a product): retired in V1. The old model still sits in code but is not an active feature.
+- Buying goods on behalf of a sender is outside the app's scope.
 - Sea legs: coded but off by default.
 - Dynamic surge pricing: none. The suggested price has only a fixed urgency add-on for tight deadlines (see the pricing file).
 - Vehicle or transport proof for drive legs: none. Only flight and ferry legs need a ticket proof.

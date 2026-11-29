@@ -334,32 +334,10 @@ def _locality_of(place: Place | None) -> Place | None:
     return mapping.locality if mapping else None
 
 
-def _legacy_label(*locations) -> tuple[str, str | None]:
-    """Coarse label and country from a pre-8C `Location`, or an empty answer.
-
-    Every V1 journey is canonical, but a pre-8C journey that is still active
-    carries `origin`/`destination` `Location` rows and no `Place` at all — and a
-    route of unlabelled stops is the exact defect J1.2 spent a phase fixing. The
-    fields used here are `public_label` and `city`, both already in
-    `PUBLIC_LOCATION_SUMMARY_FIELDS`, so this is the same coarse disclosure the
-    public serializer has always made and never the private label.
-    """
-
-    for location in locations:
-        if location is None:
-            continue
-        label = (location.public_label or location.city or "").strip()
-        if label:
-            return label, location.country_code or None
-    return "", None
-
-
 def _stop(
     *,
     arriving_place: Place | None,
     departing_place: Place | None,
-    arriving_location=None,
-    departing_location=None,
     arrive_at,
     depart_at,
 ) -> dict:
@@ -391,12 +369,9 @@ def _stop(
         None,
     )
     label = city_name(locality) if locality else ""
+    # A stop that names no city (an airport that lost its served mapping) stays
+    # unnamed rather than borrowing a preferred point's label.
     country_code = locality.country_id if locality else None
-    if arriving_place is None and departing_place is None:
-        # Only a stop with no catalogue place at all is a legacy stop. A
-        # catalogue stop that names no city (an airport that lost its served
-        # mapping) stays unnamed rather than borrowing a preferred point's label.
-        label, country_code = _legacy_label(arriving_location, departing_location)
     return {
         "place_id": locality.pk if locality else None,
         "label": label,
@@ -433,8 +408,6 @@ def project_route(
             _stop(
                 arriving_place=previous.destination_place if previous else None,
                 departing_place=leg.origin_place,
-                arriving_location=previous.destination if previous else None,
-                departing_location=leg.origin,
                 arrive_at=previous.arrive_at if previous else None,
                 depart_at=leg.depart_at,
             )
@@ -453,8 +426,6 @@ def project_route(
             _stop(
                 arriving_place=last.destination_place,
                 departing_place=None,
-                arriving_location=last.destination,
-                departing_location=None,
                 arrive_at=last.arrive_at,
                 depart_at=None,
             )

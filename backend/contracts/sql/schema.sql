@@ -3158,7 +3158,6 @@ CREATE TABLE public.locations_place (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     country_id character varying(2) NOT NULL,
-    legacy_airport_id character varying(3),
     parent_id bigint,
     CONSTRAINT geo_place_airport_coords_required CHECK (((NOT ((place_type)::text = 'airport'::text)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL)))),
     CONSTRAINT geo_place_coords_pair CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL)))),
@@ -3289,15 +3288,13 @@ CREATE TABLE public.matching_match (
     parcel_id bigint NOT NULL,
     sender_id bigint NOT NULL,
     traveler_id bigint NOT NULL,
-    trip_id bigint,
-    end_leg_id bigint,
-    journey_id bigint,
-    start_leg_id bigint,
+    end_leg_id bigint NOT NULL,
+    journey_id bigint NOT NULL,
+    start_leg_id bigint NOT NULL,
     compatibility_snapshot jsonb NOT NULL,
     matched_distance_meters bigint,
     matching_version character varying(32) NOT NULL,
     ranking_snapshot jsonb NOT NULL,
-    CONSTRAINT match_legacy_or_v1_route CHECK ((((end_leg_id IS NULL) AND (journey_id IS NULL) AND (start_leg_id IS NULL) AND (trip_id IS NOT NULL)) OR ((end_leg_id IS NOT NULL) AND (journey_id IS NOT NULL) AND (start_leg_id IS NOT NULL) AND (trip_id IS NULL)))),
     CONSTRAINT matching_match_matched_distance_meters_check CHECK ((matched_distance_meters >= 0))
 );
 
@@ -3547,8 +3544,6 @@ CREATE TABLE public.notification_push_installation_binding (
 
 CREATE TABLE public.parcels_delivery (
     parcelrequest_ptr_id bigint NOT NULL,
-    base_amount_dzd integer,
-    schema_version smallint NOT NULL,
     pickup_location_id bigint,
     delivery_location_id bigint,
     ready_window_start timestamp with time zone,
@@ -3573,19 +3568,15 @@ CREATE TABLE public.parcels_delivery (
     delivery_place_id bigint,
     pickup_place_id bigint,
     boost_eur_cents bigint NOT NULL,
-    CONSTRAINT parcels_delivery_base_amount_dzd_check CHECK ((base_amount_dzd >= 0)),
     CONSTRAINT parcels_delivery_boost_eur_cents_check CHECK ((boost_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_declared_value_eur_cents_check CHECK ((declared_value_eur_cents >= 0)),
     CONSTRAINT parcels_delivery_dimensions CHECK ((((length_cm IS NULL) AND (width_cm IS NULL) AND (height_cm IS NULL)) OR ((length_cm > (0)::numeric) AND (length_cm <= (500)::numeric) AND (width_cm > (0)::numeric) AND (width_cm <= (500)::numeric) AND (height_cm > (0)::numeric) AND (height_cm <= (500)::numeric)))),
     CONSTRAINT parcels_delivery_locations_differ CHECK (((pickup_location_id IS NULL) OR (delivery_location_id IS NULL) OR (NOT ((pickup_location_id = delivery_location_id) AND (pickup_location_id IS NOT NULL) AND (delivery_location_id IS NOT NULL))))),
     CONSTRAINT parcels_delivery_ranking_boost_weight_check CHECK ((ranking_boost_weight >= 0)),
     CONSTRAINT parcels_delivery_ready_window CHECK ((((ready_window_start IS NULL) AND (ready_window_end IS NULL)) OR ((ready_window_start IS NOT NULL) AND (ready_window_end IS NOT NULL) AND (ready_window_start < ready_window_end)))),
-    CONSTRAINT parcels_delivery_schema_ver CHECK ((schema_version = ANY (ARRAY[1, 2, 3]))),
-    CONSTRAINT parcels_delivery_schema_version_check CHECK ((schema_version >= 0)),
     CONSTRAINT parcels_delivery_traveler_reward_eur_cents_check CHECK ((traveler_reward_eur_cents >= 0)),
-    CONSTRAINT parcels_delivery_v1_no_dzd CHECK (((schema_version = 1) OR (base_amount_dzd IS NULL))),
-    CONSTRAINT parcels_delivery_v1_required CHECK (((schema_version = ANY (ARRAY[1, 2])) OR ((schema_version = 3) AND (pickup_place_id IS NOT NULL) AND (delivery_place_id IS NOT NULL) AND (ready_window_start IS NOT NULL) AND (ready_window_end IS NOT NULL) AND (actual_weight_kg IS NOT NULL) AND (declared_value_eur_cents IS NOT NULL) AND (traveler_reward_eur_cents IS NOT NULL)))),
-    CONSTRAINT parcels_delivery_v1_safety CHECK (((schema_version = ANY (ARRAY[1, 2])) OR ((schema_version = 3) AND description_is_accurate AND item_is_legal AND no_prohibited_goods AND declared_value_is_accurate AND customs_responsibilities_understood))),
+    CONSTRAINT parcels_delivery_v1_required CHECK (((pickup_place_id IS NOT NULL) AND (delivery_place_id IS NOT NULL) AND (ready_window_start IS NOT NULL) AND (ready_window_end IS NOT NULL) AND (actual_weight_kg IS NOT NULL) AND (declared_value_eur_cents IS NOT NULL) AND (traveler_reward_eur_cents IS NOT NULL))),
+    CONSTRAINT parcels_delivery_v1_safety CHECK ((description_is_accurate AND item_is_legal AND no_prohibited_goods AND declared_value_is_accurate AND customs_responsibilities_understood)),
     CONSTRAINT parcels_delivery_weight_range CHECK (((actual_weight_kg IS NULL) OR ((actual_weight_kg > (0)::numeric) AND (actual_weight_kg <= (100)::numeric)))),
     CONSTRAINT parcels_ranking_boost_pair CHECK ((((ranking_boost_expires_at IS NULL) AND (ranking_boost_weight = 0)) OR ((ranking_boost_expires_at IS NOT NULL) AND (ranking_boost_weight > 0))))
 );
@@ -3626,41 +3617,21 @@ ALTER TABLE public.parcels_media ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDE
 
 
 --
--- Name: parcels_product; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.parcels_product (
-    parcelrequest_ptr_id bigint NOT NULL,
-    product_url character varying(500) NOT NULL,
-    store_name character varying(120) NOT NULL,
-    product_price_dzd integer NOT NULL,
-    CONSTRAINT parcels_product_product_price_dzd_check CHECK ((product_price_dzd >= 0))
-);
-
-
---
 -- Name: parcels_request; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.parcels_request (
     id bigint NOT NULL,
     kind character varying(12) NOT NULL,
-    pickup_city character varying(80) NOT NULL,
-    delivery_city character varying(80) NOT NULL,
-    weight_kg smallint,
     item_type character varying(16) NOT NULL,
     description text NOT NULL,
     deadline_at timestamp with time zone,
     status character varying(16) NOT NULL,
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
-    destination_id character varying(3),
-    origin_id character varying(3),
     sender_id bigint NOT NULL,
     target_traveler_id bigint,
-    tracking_number character varying(12) NOT NULL,
-    CONSTRAINT parcels_origin_neq_destination CHECK ((NOT ((origin_id)::text = (destination_id)::text))),
-    CONSTRAINT parcels_request_weight_kg_check CHECK ((weight_kg >= 0))
+    tracking_number character varying(12) NOT NULL
 );
 
 
@@ -3896,11 +3867,9 @@ CREATE TABLE public.trips_journey (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     destination_location_id bigint,
-    legacy_trip_id bigint,
     start_location_id bigint,
     traveler_id bigint NOT NULL,
     destination_place_id bigint,
-    schema_version smallint NOT NULL,
     start_place_id bigint,
     accepts_fragile boolean NOT NULL,
     pause_reason character varying(500) NOT NULL,
@@ -3909,13 +3878,12 @@ CREATE TABLE public.trips_journey (
     refused_categories jsonb NOT NULL,
     min_price_eur_cents integer,
     price_per_kg_eur_cents integer,
-    CONSTRAINT journey_canonical_endpoints CHECK ((((destination_place_id IS NULL) AND (schema_version = 1) AND (start_place_id IS NULL)) OR ((destination_place_id IS NOT NULL) AND (schema_version = 2) AND (start_place_id IS NOT NULL)))),
+    CONSTRAINT journey_canonical_endpoints CHECK (((destination_place_id IS NOT NULL) AND (start_place_id IS NOT NULL))),
     CONSTRAINT journey_distinct_endpoints CHECK ((((start_location_id IS NULL) OR (destination_location_id IS NULL) OR (NOT ((start_location_id = destination_location_id) AND (start_location_id IS NOT NULL) AND (destination_location_id IS NOT NULL)))) AND ((start_place_id IS NULL) OR (destination_place_id IS NULL) OR (NOT ((start_place_id = destination_place_id) AND (start_place_id IS NOT NULL) AND (destination_place_id IS NOT NULL)))))),
     CONSTRAINT journey_pause_consistent CHECK (((((pause_reason)::text = ''::text) AND (paused_at IS NULL) AND (NOT paused_by_staff)) OR (((pause_reason)::text = ''::text) AND (paused_at IS NOT NULL) AND (NOT paused_by_staff)) OR ((paused_at IS NOT NULL) AND paused_by_staff AND (NOT ((pause_reason)::text = ''::text))))),
     CONSTRAINT journey_price_complete CHECK ((((min_price_eur_cents IS NULL) AND (price_per_kg_eur_cents IS NULL)) OR ((min_price_eur_cents >= 1) AND (min_price_eur_cents IS NOT NULL) AND (price_per_kg_eur_cents >= 1) AND (price_per_kg_eur_cents IS NOT NULL)))),
     CONSTRAINT trips_journey_min_price_eur_cents_check CHECK ((min_price_eur_cents >= 0)),
-    CONSTRAINT trips_journey_price_per_kg_eur_cents_check CHECK ((price_per_kg_eur_cents >= 0)),
-    CONSTRAINT trips_journey_schema_version_check CHECK ((schema_version >= 0))
+    CONSTRAINT trips_journey_price_per_kg_eur_cents_check CHECK ((price_per_kg_eur_cents >= 0))
 );
 
 
@@ -3965,7 +3933,7 @@ CREATE TABLE public.trips_journey_leg (
     capacity_parcels smallint,
     capacity_volume_l integer,
     CONSTRAINT journey_leg_arrival_after_departure CHECK (((arrive_at IS NULL) OR (arrive_at > depart_at))),
-    CONSTRAINT journey_leg_canonical_endpoints CHECK ((((destination_place_id IS NULL) AND (origin_place_id IS NULL)) OR ((destination_place_id IS NOT NULL) AND (origin_place_id IS NOT NULL)))),
+    CONSTRAINT journey_leg_canonical_endpoints CHECK (((destination_place_id IS NOT NULL) AND (origin_place_id IS NOT NULL))),
     CONSTRAINT journey_leg_distinct_endpoints CHECK ((((origin_id IS NULL) OR (destination_id IS NULL) OR (NOT ((origin_id = destination_id) AND (origin_id IS NOT NULL) AND (destination_id IS NOT NULL)))) AND ((origin_place_id IS NULL) OR (destination_place_id IS NULL) OR (NOT ((origin_place_id = destination_place_id) AND (origin_place_id IS NOT NULL) AND (destination_place_id IS NOT NULL)))))),
     CONSTRAINT journey_leg_positive_capacity CHECK ((capacity_kg > (0)::numeric)),
     CONSTRAINT journey_leg_positive_optional_capacity CHECK ((((capacity_volume_l IS NULL) OR (capacity_volume_l > 0)) AND ((capacity_parcels IS NULL) OR (capacity_parcels > 0)))),
@@ -4192,132 +4160,6 @@ CREATE TABLE public.trips_journey_stop_detail (
 
 ALTER TABLE public.trips_journey_stop_detail ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
     SEQUENCE NAME public.trips_journey_stop_detail_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: trips_media; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.trips_media (
-    id bigint NOT NULL,
-    bucket character varying(64) NOT NULL,
-    object_key character varying(255) NOT NULL,
-    content_type character varying(64) NOT NULL,
-    bytes integer NOT NULL,
-    kind character varying(24) NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    trip_id bigint NOT NULL,
-    CONSTRAINT trips_media_bytes_check CHECK ((bytes >= 0))
-);
-
-
---
--- Name: trips_media_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.trips_media ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.trips_media_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: trips_stopover; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.trips_stopover (
-    id bigint NOT NULL,
-    "position" smallint NOT NULL,
-    arrives_at timestamp with time zone,
-    departs_at timestamp with time zone,
-    airport_id character varying(3) NOT NULL,
-    trip_id bigint NOT NULL,
-    CONSTRAINT trips_stopover_position_check CHECK (("position" >= 0))
-);
-
-
---
--- Name: trips_stopover_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.trips_stopover ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.trips_stopover_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: trips_tracking_snapshot; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.trips_tracking_snapshot (
-    id bigint NOT NULL,
-    captured_at timestamp with time zone NOT NULL,
-    status character varying(24) NOT NULL,
-    latitude double precision,
-    longitude double precision,
-    altitude_m integer,
-    speed_kph integer,
-    raw jsonb NOT NULL,
-    trip_id bigint NOT NULL
-);
-
-
---
--- Name: trips_tracking_snapshot_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.trips_tracking_snapshot ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.trips_tracking_snapshot_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
-
---
--- Name: trips_trip; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.trips_trip (
-    id bigint NOT NULL,
-    departure_at timestamp with time zone NOT NULL,
-    capacity_kg smallint NOT NULL,
-    notes text NOT NULL,
-    status character varying(16) NOT NULL,
-    flight_number character varying(12) NOT NULL,
-    created_at timestamp with time zone NOT NULL,
-    updated_at timestamp with time zone NOT NULL,
-    destination_id character varying(3) NOT NULL,
-    origin_id character varying(3) NOT NULL,
-    traveler_id bigint NOT NULL,
-    CONSTRAINT trips_origin_neq_destination CHECK ((NOT ((origin_id)::text = (destination_id)::text))),
-    CONSTRAINT trips_trip_capacity_kg_check CHECK ((capacity_kg >= 0))
-);
-
-
---
--- Name: trips_trip_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-ALTER TABLE public.trips_trip ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY (
-    SEQUENCE NAME public.trips_trip_id_seq
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -5687,14 +5529,6 @@ ALTER TABLE ONLY public.locations_place_alternate_name
 
 
 --
--- Name: locations_place locations_place_legacy_airport_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.locations_place
-    ADD CONSTRAINT locations_place_legacy_airport_id_key UNIQUE (legacy_airport_id);
-
-
---
 -- Name: locations_place locations_place_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5871,14 +5705,6 @@ ALTER TABLE ONLY public.parcels_media
 
 
 --
--- Name: parcels_product parcels_product_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.parcels_product
-    ADD CONSTRAINT parcels_product_pkey PRIMARY KEY (parcelrequest_ptr_id);
-
-
---
 -- Name: parcels_request parcels_request_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6015,14 +5841,6 @@ ALTER TABLE ONLY public.trips_journey_leg_proof
 
 
 --
--- Name: trips_journey trips_journey_legacy_trip_id_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_journey
-    ADD CONSTRAINT trips_journey_legacy_trip_id_key UNIQUE (legacy_trip_id);
-
-
---
 -- Name: trips_journey trips_journey_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6060,54 +5878,6 @@ ALTER TABLE ONLY public.trips_journey_schedule_change
 
 ALTER TABLE ONLY public.trips_journey_stop_detail
     ADD CONSTRAINT trips_journey_stop_detail_pkey PRIMARY KEY (id);
-
-
---
--- Name: trips_media trips_media_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_media
-    ADD CONSTRAINT trips_media_pkey PRIMARY KEY (id);
-
-
---
--- Name: trips_media trips_media_unique_object; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_media
-    ADD CONSTRAINT trips_media_unique_object UNIQUE (bucket, object_key);
-
-
---
--- Name: trips_stopover trips_stopover_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_stopover
-    ADD CONSTRAINT trips_stopover_pkey PRIMARY KEY (id);
-
-
---
--- Name: trips_stopover trips_stopover_unique_position; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_stopover
-    ADD CONSTRAINT trips_stopover_unique_position UNIQUE (trip_id, "position");
-
-
---
--- Name: trips_tracking_snapshot trips_tracking_snapshot_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_tracking_snapshot
-    ADD CONSTRAINT trips_tracking_snapshot_pkey PRIMARY KEY (id);
-
-
---
--- Name: trips_trip trips_trip_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_trip
-    ADD CONSTRAINT trips_trip_pkey PRIMARY KEY (id);
 
 
 --
@@ -9184,13 +8954,6 @@ CREATE INDEX locations_place_country_id_1740f5cc_like ON public.locations_place 
 
 
 --
--- Name: locations_place_legacy_airport_id_d24c896a_like; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX locations_place_legacy_airport_id_d24c896a_like ON public.locations_place USING btree (legacy_airport_id varchar_pattern_ops);
-
-
---
 -- Name: locations_place_parent_id_13a98485; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9268,24 +9031,10 @@ CREATE INDEX match_traveler_idx ON public.matching_match USING btree (traveler_i
 
 
 --
--- Name: match_trip_status_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX match_trip_status_idx ON public.matching_match USING btree (trip_id, status);
-
-
---
 -- Name: match_unique_pending_journey; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX match_unique_pending_journey ON public.matching_match USING btree (parcel_id, journey_id) WHERE ((journey_id IS NOT NULL) AND ((status)::text = 'pending'::text));
-
-
---
--- Name: match_unique_pending_pair; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX match_unique_pending_pair ON public.matching_match USING btree (parcel_id, trip_id) WHERE (((status)::text = 'pending'::text) AND (trip_id IS NOT NULL));
+CREATE UNIQUE INDEX match_unique_pending_journey ON public.matching_match USING btree (parcel_id, journey_id) WHERE ((status)::text = 'pending'::text);
 
 
 --
@@ -9363,13 +9112,6 @@ CREATE INDEX matching_match_status_ce0f5571_like ON public.matching_match USING 
 --
 
 CREATE INDEX matching_match_traveler_id_efec247a ON public.matching_match USING btree (traveler_id);
-
-
---
--- Name: matching_match_trip_id_c9757271; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX matching_match_trip_id_c9757271 ON public.matching_match USING btree (trip_id);
 
 
 --
@@ -9688,13 +9430,6 @@ CREATE INDEX parcels_boost_expiry_idx ON public.parcels_delivery USING btree (ra
 
 
 --
--- Name: parcels_corridor_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX parcels_corridor_idx ON public.parcels_request USING btree (origin_id, destination_id, status);
-
-
---
 -- Name: parcels_delivery_delivery_location_id_b57c763f; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9779,20 +9514,6 @@ CREATE INDEX parcels_media_uploaded_by_id_213d0269 ON public.parcels_media USING
 
 
 --
--- Name: parcels_request_destination_id_3759c9ba; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX parcels_request_destination_id_3759c9ba ON public.parcels_request USING btree (destination_id);
-
-
---
--- Name: parcels_request_destination_id_3759c9ba_like; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX parcels_request_destination_id_3759c9ba_like ON public.parcels_request USING btree (destination_id varchar_pattern_ops);
-
-
---
 -- Name: parcels_request_kind_d2680e98; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -9804,20 +9525,6 @@ CREATE INDEX parcels_request_kind_d2680e98 ON public.parcels_request USING btree
 --
 
 CREATE INDEX parcels_request_kind_d2680e98_like ON public.parcels_request USING btree (kind varchar_pattern_ops);
-
-
---
--- Name: parcels_request_origin_id_ea79a227; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX parcels_request_origin_id_ea79a227 ON public.parcels_request USING btree (origin_id);
-
-
---
--- Name: parcels_request_origin_id_ea79a227_like; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX parcels_request_origin_id_ea79a227_like ON public.parcels_request USING btree (origin_id varchar_pattern_ops);
 
 
 --
@@ -9866,21 +9573,14 @@ CREATE INDEX parcels_sender_idx ON public.parcels_request USING btree (sender_id
 -- Name: parcels_v1_place_route_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX parcels_v1_place_route_idx ON public.parcels_delivery USING btree (schema_version, pickup_place_id, delivery_place_id);
+CREATE INDEX parcels_v1_place_route_idx ON public.parcels_delivery USING btree (pickup_place_id, delivery_place_id);
 
 
 --
 -- Name: parcels_v1_ready_window_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX parcels_v1_ready_window_idx ON public.parcels_delivery USING btree (schema_version, ready_window_start, ready_window_end);
-
-
---
--- Name: parcels_v1_route_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX parcels_v1_route_idx ON public.parcels_delivery USING btree (schema_version, pickup_location_id, delivery_location_id);
+CREATE INDEX parcels_v1_ready_window_idx ON public.parcels_delivery USING btree (ready_window_start, ready_window_end);
 
 
 --
@@ -10070,13 +9770,6 @@ CREATE INDEX trips_airport_country_idx ON public.trips_airport USING btree (coun
 --
 
 CREATE INDEX trips_airport_iata_e9932bf0_like ON public.trips_airport USING btree (iata varchar_pattern_ops);
-
-
---
--- Name: trips_corridor_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_corridor_idx ON public.trips_trip USING btree (origin_id, destination_id, departure_at);
 
 
 --
@@ -10280,111 +9973,6 @@ CREATE INDEX trips_journey_stop_detail_journey_id_94451eaf ON public.trips_journ
 --
 
 CREATE INDEX trips_journey_traveler_id_2f192771 ON public.trips_journey USING btree (traveler_id);
-
-
---
--- Name: trips_media_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_media_idx ON public.trips_media USING btree (trip_id, created_at);
-
-
---
--- Name: trips_media_trip_id_564fe19f; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_media_trip_id_564fe19f ON public.trips_media USING btree (trip_id);
-
-
---
--- Name: trips_stopover_airport_id_0767c665; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_stopover_airport_id_0767c665 ON public.trips_stopover USING btree (airport_id);
-
-
---
--- Name: trips_stopover_airport_id_0767c665_like; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_stopover_airport_id_0767c665_like ON public.trips_stopover USING btree (airport_id varchar_pattern_ops);
-
-
---
--- Name: trips_stopover_trip_id_ff310d00; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_stopover_trip_id_ff310d00 ON public.trips_stopover USING btree (trip_id);
-
-
---
--- Name: trips_track_trip_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_track_trip_idx ON public.trips_tracking_snapshot USING btree (trip_id, captured_at DESC);
-
-
---
--- Name: trips_tracking_snapshot_trip_id_605cb5d5; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_tracking_snapshot_trip_id_605cb5d5 ON public.trips_tracking_snapshot USING btree (trip_id);
-
-
---
--- Name: trips_trip_destination_id_a03da6f8; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_trip_destination_id_a03da6f8 ON public.trips_trip USING btree (destination_id);
-
-
---
--- Name: trips_trip_destination_id_a03da6f8_like; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_trip_destination_id_a03da6f8_like ON public.trips_trip USING btree (destination_id varchar_pattern_ops);
-
-
---
--- Name: trips_trip_origin_id_043ab555; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_trip_origin_id_043ab555 ON public.trips_trip USING btree (origin_id);
-
-
---
--- Name: trips_trip_origin_id_043ab555_like; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_trip_origin_id_043ab555_like ON public.trips_trip USING btree (origin_id varchar_pattern_ops);
-
-
---
--- Name: trips_trip_status_b4892f21; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_trip_status_b4892f21 ON public.trips_trip USING btree (status);
-
-
---
--- Name: trips_trip_status_b4892f21_like; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_trip_status_b4892f21_like ON public.trips_trip USING btree (status varchar_pattern_ops);
-
-
---
--- Name: trips_trip_traveler_id_78282829; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_trip_traveler_id_78282829 ON public.trips_trip USING btree (traveler_id);
-
-
---
--- Name: trips_user_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX trips_user_idx ON public.trips_trip USING btree (traveler_id, departure_at DESC);
 
 
 --
@@ -12234,14 +11822,6 @@ ALTER TABLE ONLY public.locations_place
 
 
 --
--- Name: locations_place locations_place_legacy_airport_id_d24c896a_fk_trips_air; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.locations_place
-    ADD CONSTRAINT locations_place_legacy_airport_id_d24c896a_fk_trips_air FOREIGN KEY (legacy_airport_id) REFERENCES public.trips_airport(iata) DEFERRABLE INITIALLY DEFERRED;
-
-
---
 -- Name: locations_place locations_place_parent_id_13a98485_fk_locations_place_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12335,14 +11915,6 @@ ALTER TABLE ONLY public.matching_match
 
 ALTER TABLE ONLY public.matching_match
     ADD CONSTRAINT matching_match_traveler_id_efec247a_fk_accounts_user_id FOREIGN KEY (traveler_id) REFERENCES public.accounts_user(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: matching_match matching_match_trip_id_c9757271_fk_trips_trip_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.matching_match
-    ADD CONSTRAINT matching_match_trip_id_c9757271_fk_trips_trip_id FOREIGN KEY (trip_id) REFERENCES public.trips_trip(id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -12479,30 +12051,6 @@ ALTER TABLE ONLY public.parcels_media
 
 ALTER TABLE ONLY public.parcels_media
     ADD CONSTRAINT parcels_media_uploaded_by_id_213d0269_fk_accounts_user_id FOREIGN KEY (uploaded_by_id) REFERENCES public.accounts_user(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: parcels_product parcels_product_parcelrequest_ptr_id_cd16db97_fk_parcels_r; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.parcels_product
-    ADD CONSTRAINT parcels_product_parcelrequest_ptr_id_cd16db97_fk_parcels_r FOREIGN KEY (parcelrequest_ptr_id) REFERENCES public.parcels_request(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: parcels_request parcels_request_destination_id_3759c9ba_fk_trips_airport_iata; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.parcels_request
-    ADD CONSTRAINT parcels_request_destination_id_3759c9ba_fk_trips_airport_iata FOREIGN KEY (destination_id) REFERENCES public.trips_airport(iata) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: parcels_request parcels_request_origin_id_ea79a227_fk_trips_airport_iata; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.parcels_request
-    ADD CONSTRAINT parcels_request_origin_id_ea79a227_fk_trips_airport_iata FOREIGN KEY (origin_id) REFERENCES public.trips_airport(iata) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -12730,14 +12278,6 @@ ALTER TABLE ONLY public.trips_journey_leg_proof
 
 
 --
--- Name: trips_journey trips_journey_legacy_trip_id_3baf7d80_fk_trips_trip_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_journey
-    ADD CONSTRAINT trips_journey_legacy_trip_id_3baf7d80_fk_trips_trip_id FOREIGN KEY (legacy_trip_id) REFERENCES public.trips_trip(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
 -- Name: trips_journey_price_change trips_journey_price__actor_id_94a384d0_fk_accounts_; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -12815,62 +12355,6 @@ ALTER TABLE ONLY public.trips_journey_stop_detail
 
 ALTER TABLE ONLY public.trips_journey
     ADD CONSTRAINT trips_journey_traveler_id_2f192771_fk_accounts_user_id FOREIGN KEY (traveler_id) REFERENCES public.accounts_user(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: trips_media trips_media_trip_id_564fe19f_fk_trips_trip_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_media
-    ADD CONSTRAINT trips_media_trip_id_564fe19f_fk_trips_trip_id FOREIGN KEY (trip_id) REFERENCES public.trips_trip(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: trips_stopover trips_stopover_airport_id_0767c665_fk_trips_airport_iata; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_stopover
-    ADD CONSTRAINT trips_stopover_airport_id_0767c665_fk_trips_airport_iata FOREIGN KEY (airport_id) REFERENCES public.trips_airport(iata) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: trips_stopover trips_stopover_trip_id_ff310d00_fk_trips_trip_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_stopover
-    ADD CONSTRAINT trips_stopover_trip_id_ff310d00_fk_trips_trip_id FOREIGN KEY (trip_id) REFERENCES public.trips_trip(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: trips_tracking_snapshot trips_tracking_snapshot_trip_id_605cb5d5_fk_trips_trip_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_tracking_snapshot
-    ADD CONSTRAINT trips_tracking_snapshot_trip_id_605cb5d5_fk_trips_trip_id FOREIGN KEY (trip_id) REFERENCES public.trips_trip(id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: trips_trip trips_trip_destination_id_a03da6f8_fk_trips_airport_iata; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_trip
-    ADD CONSTRAINT trips_trip_destination_id_a03da6f8_fk_trips_airport_iata FOREIGN KEY (destination_id) REFERENCES public.trips_airport(iata) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: trips_trip trips_trip_origin_id_043ab555_fk_trips_airport_iata; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_trip
-    ADD CONSTRAINT trips_trip_origin_id_043ab555_fk_trips_airport_iata FOREIGN KEY (origin_id) REFERENCES public.trips_airport(iata) DEFERRABLE INITIALLY DEFERRED;
-
-
---
--- Name: trips_trip trips_trip_traveler_id_78282829_fk_accounts_user_id; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.trips_trip
-    ADD CONSTRAINT trips_trip_traveler_id_78282829_fk_accounts_user_id FOREIGN KEY (traveler_id) REFERENCES public.accounts_user(id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --

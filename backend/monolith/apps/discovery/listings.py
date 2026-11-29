@@ -204,7 +204,6 @@ def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
     return (
         discoverable(_matching_journey_queryset(at=at), at=at)
         .filter(
-            schema_version__gte=2,
             traveler__is_active=True,
             traveler__is_banned=False,
             has_current_kyc_value=True,
@@ -314,7 +313,6 @@ def listable_requests(*, at: datetime) -> QuerySet:
         .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=3,
             status=ParcelRequest.Status.OPEN,
             target_traveler__isnull=True,
             sender__is_active=True,

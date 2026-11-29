@@ -122,7 +122,6 @@ class IncidentInterestTests(DiscoveryWorld, TestCase):
         self.build_discovery_world()
         self.journey_11 = Journey.objects.create(
             traveler=self.traveler,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=self.paris,
             status=Journey.Status.ACTIVE,

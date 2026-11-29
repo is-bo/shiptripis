@@ -1,8 +1,9 @@
 """Shared fixtures for the Phase 3 financial tests.
 
 `build_scenario` produces the smallest world in which real money can move: one
-sender, one KYC-approved traveler, one active single-leg DRIVE journey and one
-V1 delivery request whose pickup and dropoff sit on that corridor. From there a
+sender, one KYC-approved traveler, one active single-leg DRIVE journey between two
+catalogue localities and one V1 delivery request between the same two places, with
+its exact pickup and dropoff pins. From there a
 test can run the genuine negotiation path — sender proposes, traveler accepts —
 and get a real Deal with real terms, rather than a hand-assembled row that no
 service would ever produce.
@@ -30,7 +31,7 @@ from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal
 from apps.kyc.models import KycSubmission
-from apps.locations.models import Location
+from apps.locations.models import Country, Location, Place
 from apps.matching.models import Offer
 from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -72,6 +73,7 @@ def make_location(
     *,
     owner: User | None = None,
     country_code: str = "DZ",
+    canonical_place: Place | None = None,
 ) -> Location:
     return Location.objects.create(
         kind=Location.Kind.MAP_POINT,
@@ -88,7 +90,54 @@ def make_location(
         provider_place_id=f"place-{label}",
         owner=owner,
         created_by=owner,
+        canonical_place=canonical_place,
     )
+
+
+def make_locality(
+    label: str, latitude: str, longitude: str, *, country_code: str = "DZ"
+) -> Place:
+    country, _ = Country.objects.get_or_create(
+        code=country_code,
+        defaults={
+            "name": country_code,
+            "source": "test-fixture",
+            "source_id": f"country-{country_code}",
+            "source_version": "fixture",
+        },
+    )
+    return Place.objects.create(
+        country=country,
+        place_type=Place.PlaceType.LOCALITY,
+        source="test-fixture",
+        source_id=f"locality-{country_code}-{label}-{Place.objects.count()}",
+        source_version="fixture",
+        name=label,
+        latitude=Decimal(latitude),
+        longitude=Decimal(longitude),
+    )
+
+
+def two_cities() -> tuple[Place, Place]:
+    """Two catalogue cities, for a journey whose route the test never reads."""
+
+    return (
+        make_locality("Algiers", "36.753800", "3.058800"),
+        make_locality("Oran", "35.697100", "-0.630800"),
+    )
+
+
+def place_for(location: Location) -> Location:
+    """Give a fixture pin the catalogue locality every route endpoint now needs."""
+
+    location.canonical_place = make_locality(
+        location.city or location.public_label,
+        str(location.latitude),
+        str(location.longitude),
+        country_code=location.country_code.upper(),
+    )
+    location.save(update_fields=["canonical_place"])
+    return location
 
 
 def approve_kyc(user: User, suffix: str) -> None:
@@ -153,7 +202,12 @@ class Scenario:
         return self.deal
 
 
-def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenario:
+def build_scenario(
+    *,
+    prefix: str = "fin",
+    open_request: bool = True,
+    places: tuple[Place, Place] | None = None,
+) -> Scenario:
     """One sender, one traveler, one corridor, one matchable request.
 
     `open_request=True` creates the request already published, which is what a
@@ -169,17 +223,29 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
     admin = make_user(f"{prefix}-admin@example.com", is_staff=True)
     approve_kyc(traveler, f"{prefix}-traveler")
 
-    origin = make_location(f"{prefix} origin", "36.700000", "4.000000")
-    destination = make_location(f"{prefix} destination", "36.800000", "4.200000")
+    start_place, end_place = places or (
+        make_locality(f"{prefix} start", "36.700000", "4.000000"),
+        make_locality(f"{prefix} end", "36.800000", "4.200000"),
+    )
+    origin = make_location(
+        f"{prefix} origin", "36.700000", "4.000000", canonical_place=start_place
+    )
+    destination = make_location(
+        f"{prefix} destination", "36.800000", "4.200000", canonical_place=end_place
+    )
     pickup = make_location(
-        f"{prefix} pickup", "36.705000", "4.010000", owner=sender
+        f"{prefix} pickup", "36.705000", "4.010000", owner=sender,
+        canonical_place=start_place,
     )
     dropoff = make_location(
-        f"{prefix} dropoff", "36.795000", "4.190000", owner=sender
+        f"{prefix} dropoff", "36.795000", "4.190000", owner=sender,
+        canonical_place=end_place,
     )
 
     journey = Journey.objects.create(
         traveler=traveler,
+        start_place=start_place,
+        destination_place=end_place,
         start_location=origin,
         destination_location=destination,
         status=Journey.Status.ACTIVE,
@@ -189,6 +255,8 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
         journey=journey,
         position=0,
         mode=JourneyLeg.Mode.DRIVE,
+        origin_place=start_place,
+        destination_place=end_place,
         origin=origin,
         destination=destination,
         depart_at=at + timedelta(hours=2),
@@ -199,12 +267,13 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
     delivery_request = DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
-        schema_version=2,
         status=(
             ParcelRequest.Status.OPEN
             if open_request
             else ParcelRequest.Status.AWAITING_DEPOSIT
         ),
+        pickup_place=start_place,
+        delivery_place=end_place,
         pickup_location=pickup,
         delivery_location=dropoff,
         ready_window_start=at,
@@ -235,6 +304,38 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
         leg=leg,
         delivery_request=delivery_request,
         policy=phase3_policy(),
+    )
+
+
+REQUEST_COPIED_FIELDS = (
+    "pickup_place",
+    "delivery_place",
+    "pickup_location",
+    "delivery_location",
+    "ready_window_start",
+    "ready_window_end",
+    "deadline_at",
+    "actual_weight_kg",
+    "declared_value_eur_cents",
+    "traveler_reward_eur_cents",
+    "title",
+    "description",
+    "category",
+    "item_type",
+    "description_is_accurate",
+    "item_is_legal",
+    "no_prohibited_goods",
+    "declared_value_is_accurate",
+    "customs_responsibilities_understood",
+)
+
+
+def request_like(base: DeliveryRequest, **fields) -> DeliveryRequest:
+    """Another current-shape request on `base`'s route, for tests that need many."""
+
+    copied = {name: getattr(base, name) for name in REQUEST_COPIED_FIELDS}
+    return DeliveryRequest.objects.create(
+        sender=base.sender, kind=ParcelRequest.Kind.DELIVERY, **{**copied, **fields}
     )
 
 

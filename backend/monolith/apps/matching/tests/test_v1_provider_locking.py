@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
+from apps.finance.tests.factories import make_location, place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
 from apps.matching.v1_services import accept_offer, counter_offer, create_sender_offer
@@ -75,13 +76,21 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
         )
         origin = self._location("Origin", "36.700000", "3.000000")
         destination = self._location("Destination", "36.800000", "3.000000")
-        pickup = self._location("Pickup", "36.720000", "3.001000")
-        delivery = self._location("Delivery", "36.780000", "3.001000")
+        pickup = make_location(
+            "Pickup", "36.720000", "3.001000",
+            owner=self.sender, canonical_place=origin.canonical_place,
+        )
+        delivery = make_location(
+            "Delivery", "36.780000", "3.001000",
+            owner=self.sender, canonical_place=destination.canonical_place,
+        )
         depart_at = timezone.now() + timedelta(days=2)
         self.journey = Journey.objects.create(
             traveler=self.traveler,
             start_location=origin,
+            start_place=origin.canonical_place,
             destination_location=destination,
+            destination_place=destination.canonical_place,
             status=Journey.Status.ACTIVE,
             published_at=timezone.now(),
         )
@@ -90,7 +99,9 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
             origin=origin,
+            origin_place=origin.canonical_place,
             destination=destination,
+            destination_place=destination.canonical_place,
             depart_at=depart_at,
             arrive_at=depart_at + timedelta(hours=6),
             capacity_kg=Decimal("5.00"),
@@ -98,9 +109,10 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
         self.delivery_request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=2,
             pickup_location=pickup,
+            pickup_place=pickup.canonical_place,
             delivery_location=delivery,
+            delivery_place=delivery.canonical_place,
             ready_window_start=depart_at,
             ready_window_end=depart_at + timedelta(hours=2),
             deadline_at=depart_at + timedelta(hours=7),
@@ -119,11 +131,10 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
             no_prohibited_goods=True,
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
-            base_amount_dzd=None,
         )
 
     def _location(self, label: str, latitude: str, longitude: str) -> Location:
-        return Location.objects.create(
+        return place_for(Location.objects.create(
             kind=Location.Kind.MAP_POINT,
             normalized_label=label,
             public_label=label,
@@ -136,7 +147,7 @@ class V1ProviderLockBoundaryTests(TransactionTestCase):
             coarse_longitude=Decimal(longitude),
             owner=self.sender if hasattr(self, "sender") else None,
             created_by=self.sender if hasattr(self, "sender") else None,
-        )
+        ))
 
     def test_route_provider_io_precedes_create_counter_and_accept_locks(self):
         provider = AtomicGuardRouteProvider()

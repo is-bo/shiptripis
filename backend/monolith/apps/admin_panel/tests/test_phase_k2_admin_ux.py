@@ -19,6 +19,7 @@ from apps.deals.tests.phase4_factories import delivered_scenario
 from apps.disputes.models import Dispute
 from apps.disputes.services import open_dispute
 from apps.kyc.models import KycSubmission
+from apps.finance.tests.factories import two_cities
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
@@ -175,10 +176,15 @@ def test_flight_proof_decision_preserves_valid_queue_context(decision):
         username=f"k2-traveler-{decision}@example.test",
         email=f"k2-traveler-{decision}@example.test",
     )
-    journey = Journey.objects.create(traveler=traveler)
+    start, end = two_cities()
+    journey = Journey.objects.create(
+        traveler=traveler, start_place=start, destination_place=end
+    )
     leg = JourneyLeg.objects.create(
         journey=journey,
         position=0,
+        origin_place=start,
+        destination_place=end,
         mode="FLIGHT",
         depart_at=timezone.now() + timedelta(days=2),
         capacity_kg="5.00",
