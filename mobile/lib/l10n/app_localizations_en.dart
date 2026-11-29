@@ -16,7 +16,7 @@ class LEn extends L {
 
   @override
   String get payoutLegalCountryBody =>
-      'Select your legal Stripe account country to consent to payout setup. If your country is not listed, use DZD payouts.';
+      'Select the country where your Stripe account is legally based.';
 
   @override
   String get appName => 'Wassla';
@@ -160,7 +160,7 @@ class LEn extends L {
 
   @override
   String get validationCcpNumberDigits =>
-      'CCP account number must contain 1 to 20 digits';
+      'CCP account number must contain 1 to 10 digits';
 
   @override
   String get validationCcpKeyDigits => 'CCP key must be exactly 2 digits';
@@ -3575,7 +3575,7 @@ class LEn extends L {
 
   @override
   String get payoutPreferenceScopeNote =>
-      'Preferences apply to future payouts only.';
+      'Choose the currencies senders can use to pay you on future deliveries.';
 
   @override
   String get payoutEurTitle => 'EUR payouts (Stripe)';
@@ -3664,7 +3664,7 @@ class LEn extends L {
 
   @override
   String get dzdFormScopeExplainer =>
-      'This information applies to future eligible payouts. Already-funded payouts keep their historical payout destination.';
+      'Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.';
 
   @override
   String get dzdFirstNameLabel => 'First name';
@@ -3676,7 +3676,7 @@ class LEn extends L {
   String get dzdCcpNumberLabel => 'CCP account number';
 
   @override
-  String get dzdCcpNumberHint => '1 to 20 digits';
+  String get dzdCcpNumberHint => '1 to 10 digits';
 
   @override
   String get dzdCcpKeyLabel => 'CCP key';
@@ -3707,7 +3707,7 @@ class LEn extends L {
   String get dzdSubmitAction => 'Submit payout information';
 
   @override
-  String get dzdSubmitSuccess => 'Payout information submitted successfully.';
+  String get dzdSubmitSuccess => 'Cheque submitted for review.';
 
   @override
   String get payoutReasonSetupRequired => 'Payout setup required';
@@ -6563,4 +6563,105 @@ class LEn extends L {
 
   @override
   String get notificationFerryTicketResubmit => 'We need a new ferry ticket';
+
+  @override
+  String get payoutHistoryLoadMore => 'Load more payouts';
+
+  @override
+  String get payoutSetupUnavailable => 'Payout setup is currently unavailable.';
+
+  @override
+  String get payoutSetupTravelerRequired =>
+      'Payout setup is available to travelers. Enable the traveler role in your profile to continue.';
+
+  @override
+  String get payoutSetupEmailRequired =>
+      'Confirm your email address to set up payouts.';
+
+  @override
+  String get payoutSetupVerifyEmail => 'Confirm email';
+
+  @override
+  String get payoutEurConnectOff => 'Stripe setup is currently unavailable.';
+
+  @override
+  String get payoutEurNoCountries =>
+      'Stripe setup is unavailable because no account country is open.';
+
+  @override
+  String get payoutEurCountryMismatch =>
+      'Your Stripe account is registered in a different country.';
+
+  @override
+  String get payoutEurSetupInProgress =>
+      'Your Stripe account setup has started. Continue with Stripe to finish it.';
+
+  @override
+  String get payoutDzdChoiceOff =>
+      'DZD is currently unavailable as a new payment choice.';
+
+  @override
+  String get payoutDzdEvidenceUnavailable =>
+      'Cheque upload is currently unavailable. Currency preferences are managed separately.';
+
+  @override
+  String get payoutPreferenceUnavailable =>
+      'This choice is currently unavailable.';
+
+  @override
+  String get payoutEurChooseBeforeSetup =>
+      'To start Stripe setup, first choose a payout preference that includes EUR.';
+
+  @override
+  String get payoutDzdConsentAction => 'Accept DZD for future payments';
+
+  @override
+  String get payoutDzdConsentBody =>
+      'You can accept DZD for future payments separately from your cheque review.';
+
+  @override
+  String get payoutDzdConsentKeepEur =>
+      'Your EUR choice will also apply to future payments.';
+
+  @override
+  String get payoutRevisionChanged =>
+      'Your payout settings changed. Review them before trying again.';
+
+  @override
+  String get payoutDzdRevisionChanged =>
+      'Your saved DZD information changed. Review this form before submitting it again.';
+
+  @override
+  String get payoutDzdReviewApproved => 'Cheque approved';
+
+  @override
+  String get payoutDetailSetupScope =>
+      'Changes here apply to future payouts. This payout keeps its saved destination.';
+
+  @override
+  String get paymentPayoutPreferenceRequired =>
+      'Payment can begin once the traveler chooses a payout currency.';
+
+  @override
+  String get paymentPayoutProfilesDisabled =>
+      'Payments for this delivery are paused while payout setup is unavailable.';
+
+  @override
+  String get paymentCurrencyNotAccepted =>
+      'The traveler’s payout choice has changed. Check the available payment methods.';
+
+  @override
+  String get paymentFundingRouteUnavailable =>
+      'No payment method can be used for this delivery right now.';
+
+  @override
+  String get guestShareUnavailable =>
+      'This payment link cannot be shared right now.';
+
+  @override
+  String get guestManagePaymentLink => 'Manage payment link';
+
+  @override
+  String get guestPaymentUnavailable =>
+      'No payment methods are available for this link right now.';
 }

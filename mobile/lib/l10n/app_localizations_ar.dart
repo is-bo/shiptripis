@@ -16,7 +16,7 @@ class LAr extends L {
 
   @override
   String get payoutLegalCountryBody =>
-      'اختر البلد المسجّل لحسابك لدى Stripe للموافقة على إعداد تحويل الأرباح. إذا لم تجد بلدك، استخدم تحويل الأرباح بالدينار الجزائري.';
+      'اختر البلد المسجّل فيه حسابك لدى Stripe قانونيًا.';
 
   @override
   String get appName => 'Wassla';
@@ -160,7 +160,7 @@ class LAr extends L {
 
   @override
   String get validationCcpNumberDigits =>
-      'يجب أن يحتوي رقم حساب CCP على رقم واحد إلى 20 رقمًا';
+      'يجب أن يحتوي رقم حساب CCP على رقم واحد إلى 10 رقمًا';
 
   @override
   String get validationCcpKeyDigits => 'يجب أن يتكون مفتاح CCP من رقمين بالضبط';
@@ -392,7 +392,7 @@ class LAr extends L {
 
   @override
   String moneyExchangeRate(String rate) {
-    return 'سعر الصرف: 1€ = $rate دج';
+    return 'سعر الصرف: ⁦1 EUR = $rate DZD⁩';
   }
 
   @override
@@ -3581,7 +3581,7 @@ class LAr extends L {
 
   @override
   String get payoutPreferenceScopeNote =>
-      'يسري هذا التفضيل على تحويلات الأرباح المستقبلية فقط.';
+      'اختر العملات التي يمكن للمرسلين استخدامها للدفع لك في التوصيلات القادمة.';
 
   @override
   String get payoutEurTitle => 'تحويل الأرباح باليورو (Stripe)';
@@ -3665,11 +3665,11 @@ class LAr extends L {
   String get payoutDzdRipLabel => 'RIP';
 
   @override
-  String get dzdFormTitle => 'إعداد تحويل الأرباح بالدينار الجزائري';
+  String get dzdFormTitle => 'حساب التحويل بالدينار';
 
   @override
   String get dzdFormScopeExplainer =>
-      'تُستخدم هذه البيانات في تحويلات الأرباح المستقبلية المؤهلة. تبقى وجهة التحويلات المموّلة مسبقًا كما هي.';
+      'حمّل الشيك المُسطَّر الكامل لمراجعته. يمكنك اختيار قبول الدينار للدفعات القادمة بشكل مستقل.';
 
   @override
   String get dzdFirstNameLabel => 'الاسم';
@@ -3681,7 +3681,7 @@ class LAr extends L {
   String get dzdCcpNumberLabel => 'رقم حساب CCP';
 
   @override
-  String get dzdCcpNumberHint => 'من 1 إلى 20 رقماً';
+  String get dzdCcpNumberHint => 'من 1 إلى 10 رقماً';
 
   @override
   String get dzdCcpKeyLabel => 'مفتاح CCP';
@@ -3711,7 +3711,7 @@ class LAr extends L {
   String get dzdSubmitAction => 'حفظ بيانات تحويل الأرباح';
 
   @override
-  String get dzdSubmitSuccess => 'تم حفظ بيانات تحويل الأرباح.';
+  String get dzdSubmitSuccess => 'أُرسل الشيك للمراجعة.';
 
   @override
   String get payoutReasonSetupRequired => 'يلزم إعداد وسيلة تحويل الأرباح';
@@ -3740,7 +3740,7 @@ class LAr extends L {
 
   @override
   String payoutRateLabel(String rate) {
-    return 'سعر الصرف المعتمد: 1 EUR = $rate DZD';
+    return 'سعر الصرف المعتمد: ⁦1 EUR = $rate DZD⁩';
   }
 
   @override
@@ -6538,4 +6538,101 @@ class LAr extends L {
 
   @override
   String get notificationFerryTicketResubmit => 'نحتاج إلى تذكرة عبّارة جديدة';
+
+  @override
+  String get payoutHistoryLoadMore => 'عرض المزيد من التحويلات';
+
+  @override
+  String get payoutSetupUnavailable => 'إعداد التحويلات غير متاح حاليًا.';
+
+  @override
+  String get payoutSetupTravelerRequired =>
+      'فعّل دور المسافر في ملفك الشخصي لإعداد التحويلات.';
+
+  @override
+  String get payoutSetupEmailRequired =>
+      'أكّد عنوان بريدك الإلكتروني لإعداد التحويلات.';
+
+  @override
+  String get payoutSetupVerifyEmail => 'تأكيد البريد الإلكتروني';
+
+  @override
+  String get payoutEurConnectOff => 'إعداد Stripe غير متاح حاليًا.';
+
+  @override
+  String get payoutEurNoCountries => 'إعداد Stripe غير متاح حاليًا في أي بلد.';
+
+  @override
+  String get payoutEurCountryMismatch => 'حسابك على Stripe مسجّل في بلد آخر.';
+
+  @override
+  String get payoutEurSetupInProgress =>
+      'بدأ إعداد حسابك على Stripe. تابع على Stripe لإكماله.';
+
+  @override
+  String get payoutDzdChoiceOff =>
+      'لا يمكن حاليًا اختيار الدينار الجزائري عملةً جديدة للدفع.';
+
+  @override
+  String get payoutDzdEvidenceUnavailable =>
+      'رفع الشيك غير متاح حاليًا. يمكنك إدارة تفضيل العملات بشكل مستقل.';
+
+  @override
+  String get payoutPreferenceUnavailable => 'هذا الخيار غير متاح حاليًا.';
+
+  @override
+  String get payoutEurChooseBeforeSetup =>
+      'لبدء إعداد Stripe، اختر أولًا تفضيلًا للتحويل يتضمن اليورو.';
+
+  @override
+  String get payoutDzdConsentAction => 'قبول الدينار للدفعات القادمة';
+
+  @override
+  String get payoutDzdConsentBody =>
+      'يمكنك قبول الدينار للدفعات القادمة بشكل مستقل عن مراجعة الشيك.';
+
+  @override
+  String get payoutDzdConsentKeepEur =>
+      'سيظل اختيارك لليورو ساريًا للدفعات القادمة.';
+
+  @override
+  String get payoutRevisionChanged =>
+      'تغيّرت إعدادات التحويل. راجعها قبل إعادة المحاولة.';
+
+  @override
+  String get payoutDzdRevisionChanged =>
+      'تغيّرت معلومات التحويل بالدينار المحفوظة. راجع هذا النموذج قبل إرساله مجددًا.';
+
+  @override
+  String get payoutDzdReviewApproved => 'تم اعتماد الشيك';
+
+  @override
+  String get payoutDetailSetupScope =>
+      'تسري التغييرات على التحويلات القادمة. يحتفظ هذا التحويل بوجهته المسجّلة.';
+
+  @override
+  String get paymentPayoutPreferenceRequired =>
+      'يمكن بدء الدفع بعد أن يختار المسافر عملة التحويل.';
+
+  @override
+  String get paymentPayoutProfilesDisabled =>
+      'توقّف الدفع لهذه التوصيلة مؤقتًا إلى أن يتاح إعداد التحويلات.';
+
+  @override
+  String get paymentCurrencyNotAccepted =>
+      'تغيّر تفضيل المسافر لعملة التحويل. تحقّق من طرق الدفع المتاحة.';
+
+  @override
+  String get paymentFundingRouteUnavailable =>
+      'لا توجد حاليًا طريقة دفع متاحة لهذه التوصيلة.';
+
+  @override
+  String get guestShareUnavailable => 'مشاركة رابط الدفع غير متاحة حاليًا.';
+
+  @override
+  String get guestManagePaymentLink => 'إدارة رابط الدفع';
+
+  @override
+  String get guestPaymentUnavailable =>
+      'لا تتوفر حاليًا طريقة دفع لهذا الرابط.';
 }

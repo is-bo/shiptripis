@@ -1452,6 +1452,7 @@ class PaymentRepository {
       '/api/payments/orders/$reference/checkout',
       body: {'provider': provider.wire},
     ),
+    includeCheckoutUrl: true,
   );
 
   /// The sender's current "someone else can pay" link for this obligation.
@@ -1459,10 +1460,15 @@ class PaymentRepository {
   /// A read: it issues nothing and changes nothing. This is what the sheet
   /// opens on, so looking at the link again can never break the one a relative
   /// is already holding.
-  Future<GuestPaymentLink> guestLink(String reference) async =>
-      GuestPaymentLink.fromJson(
-        await _api.getObject('/api/payments/orders/$reference/guest-link'),
-      );
+  Future<GuestPaymentLink> guestLink(
+    String reference, {
+    CancelToken? cancelToken,
+  }) async => GuestPaymentLink.fromJson(
+    await _api.getObject(
+      '/api/payments/orders/$reference/guest-link',
+      cancelToken: cancelToken,
+    ),
+  );
 
   /// Shares a link so somebody else can pay this obligation.
   ///

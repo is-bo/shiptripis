@@ -16,7 +16,7 @@ class LFr extends L {
 
   @override
   String get payoutLegalCountryBody =>
-      'Sélectionnez le pays légal de votre compte Stripe pour consentir à la configuration. Si votre pays ne figure pas dans la liste, utilisez les versements DZD.';
+      'Sélectionnez le pays dans lequel votre compte Stripe est légalement établi.';
 
   @override
   String get appName => 'Wassla';
@@ -160,7 +160,7 @@ class LFr extends L {
 
   @override
   String get validationCcpNumberDigits =>
-      'Le numéro de compte CCP doit contenir de 1 à 20 chiffres';
+      'Le numéro de compte CCP doit contenir de 1 à 10 chiffres';
 
   @override
   String get validationCcpKeyDigits =>
@@ -3608,7 +3608,7 @@ class LFr extends L {
 
   @override
   String get payoutPreferenceScopeNote =>
-      'Cette préférence s\'applique uniquement aux prochains versements.';
+      'Choisissez les devises que les expéditeurs pourront utiliser pour vos prochaines livraisons.';
 
   @override
   String get payoutEurTitle => 'Versements en EUR (Stripe)';
@@ -3693,11 +3693,11 @@ class LFr extends L {
   String get payoutDzdRipLabel => 'RIP';
 
   @override
-  String get dzdFormTitle => 'Configurer les versements en DZD';
+  String get dzdFormTitle => 'Compte de versement DZD';
 
   @override
   String get dzdFormScopeExplainer =>
-      'Ces informations s\'appliquent aux prochains versements éligibles. Les versements déjà financés conservent leur destination d\'origine.';
+      'Téléversez votre chèque barré complet pour examen. Vous choisissez séparément d’accepter le dinar pour les futurs paiements.';
 
   @override
   String get dzdFirstNameLabel => 'Prénom';
@@ -3709,7 +3709,7 @@ class LFr extends L {
   String get dzdCcpNumberLabel => 'Numéro de compte CCP';
 
   @override
-  String get dzdCcpNumberHint => '1 à 20 chiffres';
+  String get dzdCcpNumberHint => '1 à 10 chiffres';
 
   @override
   String get dzdCcpKeyLabel => 'Clé CCP';
@@ -3740,8 +3740,7 @@ class LFr extends L {
   String get dzdSubmitAction => 'Enregistrer les coordonnées';
 
   @override
-  String get dzdSubmitSuccess =>
-      'Coordonnées de versement enregistrées avec succès.';
+  String get dzdSubmitSuccess => 'Chèque envoyé pour examen.';
 
   @override
   String get payoutReasonSetupRequired => 'Configuration du versement requise';
@@ -6643,4 +6642,108 @@ class LFr extends L {
   @override
   String get notificationFerryTicketResubmit =>
       'Nous avons besoin d’un nouveau billet de ferry';
+
+  @override
+  String get payoutHistoryLoadMore => 'Afficher plus de versements';
+
+  @override
+  String get payoutSetupUnavailable =>
+      'La configuration des versements est actuellement indisponible.';
+
+  @override
+  String get payoutSetupTravelerRequired =>
+      'Pour configurer vos versements, activez le rôle de voyageur dans votre profil.';
+
+  @override
+  String get payoutSetupEmailRequired =>
+      'Confirmez votre adresse e-mail pour configurer vos versements.';
+
+  @override
+  String get payoutSetupVerifyEmail => 'Confirmer mon adresse e-mail';
+
+  @override
+  String get payoutEurConnectOff =>
+      'La configuration Stripe est actuellement indisponible.';
+
+  @override
+  String get payoutEurNoCountries =>
+      'La configuration Stripe est indisponible, car aucun pays de compte n’est ouvert.';
+
+  @override
+  String get payoutEurCountryMismatch =>
+      'Votre compte Stripe est enregistré dans un autre pays.';
+
+  @override
+  String get payoutEurSetupInProgress =>
+      'La configuration de votre compte Stripe a commencé. Poursuivez sur Stripe pour la terminer.';
+
+  @override
+  String get payoutDzdChoiceOff =>
+      'Le dinar algérien est actuellement indisponible comme nouveau choix de paiement.';
+
+  @override
+  String get payoutDzdEvidenceUnavailable =>
+      'Le téléversement du chèque est actuellement indisponible. Le choix des devises se fait séparément.';
+
+  @override
+  String get payoutPreferenceUnavailable =>
+      'Ce choix est actuellement indisponible.';
+
+  @override
+  String get payoutEurChooseBeforeSetup =>
+      'Pour configurer Stripe, choisissez d’abord une préférence de versement qui inclut l’euro.';
+
+  @override
+  String get payoutDzdConsentAction =>
+      'Accepter le dinar pour les futurs paiements';
+
+  @override
+  String get payoutDzdConsentBody =>
+      'Vous pouvez accepter le dinar pour les futurs paiements indépendamment de l’examen de votre chèque.';
+
+  @override
+  String get payoutDzdConsentKeepEur =>
+      'Votre choix de recevoir des paiements en euros reste valable.';
+
+  @override
+  String get payoutRevisionChanged =>
+      'Vos paramètres de versement ont changé. Vérifiez-les avant de réessayer.';
+
+  @override
+  String get payoutDzdRevisionChanged =>
+      'Vos informations de versement en dinars ont changé. Vérifiez ce formulaire avant de le renvoyer.';
+
+  @override
+  String get payoutDzdReviewApproved => 'Chèque approuvé';
+
+  @override
+  String get payoutDetailSetupScope =>
+      'Les modifications s’appliquent aux prochains versements. La destination enregistrée de ce versement est conservée.';
+
+  @override
+  String get paymentPayoutPreferenceRequired =>
+      'Le paiement pourra commencer dès que le voyageur aura choisi une devise de versement.';
+
+  @override
+  String get paymentPayoutProfilesDisabled =>
+      'Les paiements pour cette livraison sont suspendus tant que la configuration des versements est indisponible.';
+
+  @override
+  String get paymentCurrencyNotAccepted =>
+      'La préférence de versement du voyageur a changé. Vérifiez les moyens de paiement disponibles.';
+
+  @override
+  String get paymentFundingRouteUnavailable =>
+      'Aucun moyen de paiement ne peut être utilisé pour cette livraison actuellement.';
+
+  @override
+  String get guestShareUnavailable =>
+      'Ce lien de paiement ne peut pas être partagé actuellement.';
+
+  @override
+  String get guestManagePaymentLink => 'Gérer le lien de paiement';
+
+  @override
+  String get guestPaymentUnavailable =>
+      'Aucun moyen de paiement n’est actuellement disponible pour ce lien.';
 }

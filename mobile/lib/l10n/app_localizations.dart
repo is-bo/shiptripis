@@ -114,7 +114,7 @@ abstract class L {
   /// No description provided for @payoutLegalCountryBody.
   ///
   /// In en, this message translates to:
-  /// **'Select your legal Stripe account country to consent to payout setup. If your country is not listed, use DZD payouts.'**
+  /// **'Select the country where your Stripe account is legally based.'**
   String get payoutLegalCountryBody;
 
   /// No description provided for @appName.
@@ -390,7 +390,7 @@ abstract class L {
   /// No description provided for @validationCcpNumberDigits.
   ///
   /// In en, this message translates to:
-  /// **'CCP account number must contain 1 to 20 digits'**
+  /// **'CCP account number must contain 1 to 10 digits'**
   String get validationCcpNumberDigits;
 
   /// No description provided for @validationCcpKeyDigits.
@@ -6240,7 +6240,7 @@ abstract class L {
   /// No description provided for @payoutPreferenceScopeNote.
   ///
   /// In en, this message translates to:
-  /// **'Preferences apply to future payouts only.'**
+  /// **'Choose the currencies senders can use to pay you on future deliveries.'**
   String get payoutPreferenceScopeNote;
 
   /// No description provided for @payoutEurTitle.
@@ -6390,7 +6390,7 @@ abstract class L {
   /// No description provided for @dzdFormScopeExplainer.
   ///
   /// In en, this message translates to:
-  /// **'This information applies to future eligible payouts. Already-funded payouts keep their historical payout destination.'**
+  /// **'Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.'**
   String get dzdFormScopeExplainer;
 
   /// No description provided for @dzdFirstNameLabel.
@@ -6414,7 +6414,7 @@ abstract class L {
   /// No description provided for @dzdCcpNumberHint.
   ///
   /// In en, this message translates to:
-  /// **'1 to 20 digits'**
+  /// **'1 to 10 digits'**
   String get dzdCcpNumberHint;
 
   /// No description provided for @dzdCcpKeyLabel.
@@ -6474,7 +6474,7 @@ abstract class L {
   /// No description provided for @dzdSubmitSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Payout information submitted successfully.'**
+  /// **'Cheque submitted for review.'**
   String get dzdSubmitSuccess;
 
   /// No description provided for @payoutReasonSetupRequired.
@@ -11318,6 +11318,168 @@ abstract class L {
   /// In en, this message translates to:
   /// **'We need a new ferry ticket'**
   String get notificationFerryTicketResubmit;
+
+  /// No description provided for @payoutHistoryLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more payouts'**
+  String get payoutHistoryLoadMore;
+
+  /// No description provided for @payoutSetupUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout setup is currently unavailable.'**
+  String get payoutSetupUnavailable;
+
+  /// No description provided for @payoutSetupTravelerRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout setup is available to travelers. Enable the traveler role in your profile to continue.'**
+  String get payoutSetupTravelerRequired;
+
+  /// No description provided for @payoutSetupEmailRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your email address to set up payouts.'**
+  String get payoutSetupEmailRequired;
+
+  /// No description provided for @payoutSetupVerifyEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm email'**
+  String get payoutSetupVerifyEmail;
+
+  /// No description provided for @payoutEurConnectOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe setup is currently unavailable.'**
+  String get payoutEurConnectOff;
+
+  /// No description provided for @payoutEurNoCountries.
+  ///
+  /// In en, this message translates to:
+  /// **'Stripe setup is unavailable because no account country is open.'**
+  String get payoutEurNoCountries;
+
+  /// No description provided for @payoutEurCountryMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Stripe account is registered in a different country.'**
+  String get payoutEurCountryMismatch;
+
+  /// No description provided for @payoutEurSetupInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Stripe account setup has started. Continue with Stripe to finish it.'**
+  String get payoutEurSetupInProgress;
+
+  /// No description provided for @payoutDzdChoiceOff.
+  ///
+  /// In en, this message translates to:
+  /// **'DZD is currently unavailable as a new payment choice.'**
+  String get payoutDzdChoiceOff;
+
+  /// No description provided for @payoutDzdEvidenceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheque upload is currently unavailable. Currency preferences are managed separately.'**
+  String get payoutDzdEvidenceUnavailable;
+
+  /// No description provided for @payoutPreferenceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This choice is currently unavailable.'**
+  String get payoutPreferenceUnavailable;
+
+  /// No description provided for @payoutEurChooseBeforeSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'To start Stripe setup, first choose a payout preference that includes EUR.'**
+  String get payoutEurChooseBeforeSetup;
+
+  /// No description provided for @payoutDzdConsentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept DZD for future payments'**
+  String get payoutDzdConsentAction;
+
+  /// No description provided for @payoutDzdConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can accept DZD for future payments separately from your cheque review.'**
+  String get payoutDzdConsentBody;
+
+  /// No description provided for @payoutDzdConsentKeepEur.
+  ///
+  /// In en, this message translates to:
+  /// **'Your EUR choice will also apply to future payments.'**
+  String get payoutDzdConsentKeepEur;
+
+  /// No description provided for @payoutRevisionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout settings changed. Review them before trying again.'**
+  String get payoutRevisionChanged;
+
+  /// No description provided for @payoutDzdRevisionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved DZD information changed. Review this form before submitting it again.'**
+  String get payoutDzdRevisionChanged;
+
+  /// No description provided for @payoutDzdReviewApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheque approved'**
+  String get payoutDzdReviewApproved;
+
+  /// No description provided for @payoutDetailSetupScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes here apply to future payouts. This payout keeps its saved destination.'**
+  String get payoutDetailSetupScope;
+
+  /// No description provided for @paymentPayoutPreferenceRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment can begin once the traveler chooses a payout currency.'**
+  String get paymentPayoutPreferenceRequired;
+
+  /// No description provided for @paymentPayoutProfilesDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments for this delivery are paused while payout setup is unavailable.'**
+  String get paymentPayoutProfilesDisabled;
+
+  /// No description provided for @paymentCurrencyNotAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler’s payout choice has changed. Check the available payment methods.'**
+  String get paymentCurrencyNotAccepted;
+
+  /// No description provided for @paymentFundingRouteUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No payment method can be used for this delivery right now.'**
+  String get paymentFundingRouteUnavailable;
+
+  /// No description provided for @guestShareUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment link cannot be shared right now.'**
+  String get guestShareUnavailable;
+
+  /// No description provided for @guestManagePaymentLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage payment link'**
+  String get guestManagePaymentLink;
+
+  /// No description provided for @guestPaymentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No payment methods are available for this link right now.'**
+  String get guestPaymentUnavailable;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

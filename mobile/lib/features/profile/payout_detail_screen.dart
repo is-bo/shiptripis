@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
@@ -65,6 +66,11 @@ class PayoutDetailScreen extends ConsumerWidget {
             final dzdAmount = payout.dzdAmount;
             final isDzd = dzdAmount != null && dzdAmount > 0;
             final fxRate = payout.formattedFxRate;
+            final actions = payout.availableActions;
+            final configureEur = actions.contains('configure_eur');
+            final resumeEur = actions.contains('resume_eur_setup');
+            final setupDzd = actions.contains('configure_dzd');
+            final replaceDzd = actions.contains('replace_dzd_profile');
 
             return ListView(
               padding: AppScrollPadding.page(context),
@@ -123,25 +129,23 @@ class PayoutDetailScreen extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(height: AppSpace.xs),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
+                            Wrap(
+                              spacing: AppSpace.md,
+                              runSpacing: AppSpace.xs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 MoneyText(
                                   Money.minor(dzdAmount, 'DZD', 0),
                                   size: 22,
                                 ),
                                 if (fxRate != null)
-                                  Flexible(
-                                    child: Text(
-                                      l.payoutRateLabel(fxRate),
-                                      style: text.bodySmall?.copyWith(
-                                        color: c.textTertiary,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
+                                  Text(
+                                    l.payoutRateLabel(fxRate),
+                                    style: text.bodySmall?.copyWith(
+                                      color: c.textSecondary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                               ],
@@ -157,7 +161,6 @@ class PayoutDetailScreen extends ConsumerWidget {
                 // Blocking Reason Notice (if present)
                 if (blockingText != null) ...[
                   InfoNotice(
-                    title: l.payoutStatusNeedsAttention,
                     message: blockingText,
                     tone:
                         payout.displayState == PayoutDisplayState.needsAttention
@@ -171,22 +174,50 @@ class PayoutDetailScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpace.xl),
                 ],
 
+                if (configureEur || resumeEur || setupDzd || replaceDzd) ...[
+                  Text(l.payoutDetailSetupScope, style: text.bodySmall),
+                  const SizedBox(height: AppSpace.sm),
+                  if (configureEur || resumeEur) ...[
+                    AppButton(
+                      label: resumeEur
+                          ? l.payoutActionResumeEur
+                          : l.payoutActionSetupEur,
+                      icon: Icons.euro_rounded,
+                      onPressed: () => context.openPayoutMethods(
+                        focus: PayoutRail.stripeEur,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                  ],
+                  if (setupDzd || replaceDzd)
+                    AppButton(
+                      label: setupDzd
+                          ? l.payoutActionSetupDzd
+                          : l.payoutActionReplaceDzd,
+                      icon: Icons.account_balance_outlined,
+                      onPressed: () async {
+                        final saved = await context.pushNamed<bool>(
+                          Routes.dzdProfileSetup,
+                        );
+                        if (saved == true && context.mounted) {
+                          context.openPayoutMethods(
+                            focus: PayoutRail.manualDzd,
+                          );
+                        }
+                      },
+                    ),
+                  const SizedBox(height: AppSpace.xl),
+                ],
+
                 // Method / Rail Info
                 AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        l.payoutRailLabel,
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.md),
                       DetailRow(
                         label: l.payoutRailLabel,
                         value: Text(
-                          _railName(context, payout.rail),
+                          payoutRailLabel(context, payout.rail),
                           style: text.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w500,
                           ),
@@ -207,77 +238,72 @@ class PayoutDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpace.xl),
 
-                // Timestamps Card
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l.deliveriesFilterHistory,
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (payout.eligibleAt != null) ...[
-                        const SizedBox(height: AppSpace.md),
-                        DetailRow(
-                          label: l.payoutEligibleAtLabel,
-                          value: Text(
-                            LocaleFormats.dateTime(locale, payout.eligibleAt!),
-                            style: text.bodyMedium,
+                if (payout.eligibleAt != null ||
+                    payout.sentAt != null ||
+                    payout.paidAt != null ||
+                    (payout.protectionEndsAt != null &&
+                        payout.protectionActive))
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l.deliveriesFilterHistory,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                      if (payout.sentAt != null) ...[
-                        const SizedBox(height: AppSpace.sm),
-                        DetailRow(
-                          label: l.payoutSentAtLabel,
-                          value: Text(
-                            LocaleFormats.dateTime(locale, payout.sentAt!),
-                            style: text.bodyMedium,
-                          ),
-                        ),
-                      ],
-                      if (payout.paidAt != null) ...[
-                        const SizedBox(height: AppSpace.sm),
-                        DetailRow(
-                          label: l.payoutPaidAtLabel,
-                          value: Text(
-                            LocaleFormats.dateTime(locale, payout.paidAt!),
-                            style: text.bodyMedium,
-                          ),
-                        ),
-                      ],
-                      if (payout.protectionEndsAt != null &&
-                          payout.protectionActive) ...[
-                        const SizedBox(height: AppSpace.sm),
-                        DetailRow(
-                          label: l.payoutProtectionEndsAtLabel,
-                          value: Text(
-                            LocaleFormats.dateTime(
-                              locale,
-                              payout.protectionEndsAt!,
+                        if (payout.eligibleAt != null) ...[
+                          const SizedBox(height: AppSpace.md),
+                          DetailRow(
+                            label: l.payoutEligibleAtLabel,
+                            value: Text(
+                              LocaleFormats.dateTime(
+                                locale,
+                                payout.eligibleAt!,
+                              ),
+                              style: text.bodyMedium,
                             ),
-                            style: text.bodyMedium,
                           ),
-                        ),
+                        ],
+                        if (payout.sentAt != null) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          DetailRow(
+                            label: l.payoutSentAtLabel,
+                            value: Text(
+                              LocaleFormats.dateTime(locale, payout.sentAt!),
+                              style: text.bodyMedium,
+                            ),
+                          ),
+                        ],
+                        if (payout.paidAt != null) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          DetailRow(
+                            label: l.payoutPaidAtLabel,
+                            value: Text(
+                              LocaleFormats.dateTime(locale, payout.paidAt!),
+                              style: text.bodyMedium,
+                            ),
+                          ),
+                        ],
+                        if (payout.protectionEndsAt != null &&
+                            payout.protectionActive) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          DetailRow(
+                            label: l.payoutProtectionEndsAtLabel,
+                            value: Text(
+                              LocaleFormats.dateTime(
+                                locale,
+                                payout.protectionEndsAt!,
+                              ),
+                              style: text.bodyMedium,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
                 const SizedBox(height: AppSpace.xxl),
-
-                // Contextual Actions
-                if (payout.availableActions.contains(
-                  'configure_payout_method',
-                )) ...[
-                  AppButton(
-                    label: l.payoutMethodsTitle,
-                    icon: Icons.account_balance_rounded,
-                    onPressed: () => context.openPayoutMethods(),
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                ],
 
                 if (payout.dealId > 0) ...[
                   AppButton(
@@ -294,14 +320,5 @@ class PayoutDetailScreen extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  String _railName(BuildContext context, PayoutRail rail) {
-    final l = L.of(context);
-    return switch (rail) {
-      PayoutRail.stripeEur => l.payoutRailStripeEur,
-      PayoutRail.manualDzd => l.payoutRailManualDzd,
-      PayoutRail.unavailable || PayoutRail.unknown => l.payoutRailUnavailable,
-    };
   }
 }

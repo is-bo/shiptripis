@@ -9,18 +9,25 @@
 /// - RTL / Localization verification.
 library;
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/notification.dart';
+import 'package:shiptrip/domain/payout.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
 import 'package:shiptrip/features/profile/dzd_setup_screen.dart';
 import 'package:shiptrip/features/profile/payout_detail_screen.dart';
 import 'package:shiptrip/features/profile/payout_methods_screen.dart';
 import 'package:shiptrip/features/profile/payouts_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -48,41 +55,121 @@ ProviderContainer _payoutDetailContainer(FakeBackend backend) {
 }
 
 Map<String, dynamic> payoutMethodsFixture({
-  String preference = 'both',
+  String? preference = 'both',
   String eurState = 'ready',
   String dzdState = 'ready',
   List<String> eurActions = const ['manage_eur', 'refresh'],
   List<String> dzdActions = const ['replace_dzd_profile'],
+  String? setupReason,
+  String? eurReason,
+  String? dzdReason,
+  List<String> countries = const ['FR', 'DE', 'ES'],
+  String? country = 'FR',
+  List<String> options = const ['eur_only', 'dzd_only', 'both'],
+  bool hasProfile = true,
+  String reviewState = 'approved',
+  int dzdRevision = 1,
 }) => {
-  'contract_version': 'h6a_v1',
+  'contract_version': 'f1.v1',
   'preference': preference,
-  'preference_required': false,
-  'revisions': {'EUR': 2, 'DZD': 1},
-  'available_actions': ['update_preference'],
+  'preference_required':
+      preference == null && setupReason != 'payout_profiles_disabled',
+  'revisions': {'EUR': 2, 'DZD': dzdRevision},
+  'setup': {
+    'available': setupReason == null,
+    'unavailable_reason': setupReason,
+    'preference_options': options,
+  },
+  'available_actions': [...eurActions, ...dzdActions],
   'eur': {
     'state': eurState,
     'ready': eurState == 'ready',
     'supported': true,
-    'country': 'FR',
+    'country': country,
+    'country_supported': country == null ? null : countries.contains(country),
+    'selectable': options.contains('eur_only'),
+    'unavailable_reason': eurReason,
     'available_actions': eurActions,
-    'supported_countries': ['FR', 'DE', 'ES', 'IT'],
+    'supported_countries': countries,
   },
   'dzd': {
     'state': dzdState,
     'ready': dzdState == 'ready',
     'supported': true,
+    'selectable': options.contains('dzd_only') || options.contains('both'),
     'country': 'DZ',
-    'profile': {
-      'revision': 1,
-      'account_holder_name': 'Amine Benali',
-      'ccp_last_four': '1234',
-      'rip_last_four': '5678',
-      'is_verified': true,
-      'submitted_at': '2026-09-01T12:00:00Z',
-    },
+    'unavailable_reason': dzdReason,
+    'profile': !hasProfile
+        ? null
+        : {
+            'reference': 'profile-fixture',
+            'review_state': reviewState,
+            'ccp_last_four': '1234',
+            'rip_last_four': '5678',
+            'submitted_at': '2026-09-01T12:00:00Z',
+          },
     'available_actions': dzdActions,
   },
 };
+
+const _methodsPath = '/api/payouts/methods';
+const _proofPath = '/api/payouts/proofs';
+const _profilePath = '/api/payouts/profiles/dzd';
+
+Future<void> _tapAndWaitForFile(
+  WidgetTester tester,
+  Finder target,
+  bool Function() complete,
+) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  for (var frame = 0; frame < 100; frame++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    if (complete()) {
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+  fail('The payout upload did not reach the expected state.');
+}
+
+void _mockChannel(
+  WidgetTester tester,
+  String name,
+  Future<Object?> Function(MethodCall) handle,
+) {
+  final channel = MethodChannel(name);
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, handle);
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+}
+
+Future<void> _fillDzdCheque(WidgetTester tester) async {
+  final path = File('assets/branding/wassla-symbol-navy.png').absolute.path;
+  _mockChannel(tester, 'plugins.flutter.io/image_picker', (_) async => path);
+  final fields = find.byType(TextFormField);
+  for (final (index, value) in [
+    (0, 'Fixture'),
+    (1, 'Traveler'),
+    (2, '١٢٣٤٥٦٧٨'),
+    (3, '90'),
+    (4, '00799999001234567890'),
+  ]) {
+    await tester.ensureVisible(fields.at(index));
+    await tester.enterText(fields.at(index), value);
+  }
+  final picker = find.text('Upload photo');
+  await tester.ensureVisible(picker);
+  await tester.pumpAndSettle();
+  await tester.tap(picker);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('From gallery'));
+  await tester.pumpAndSettle();
+}
 
 Map<String, dynamic> payoutMobileFixture({
   String reference = 'po-ref-123',
@@ -102,14 +189,18 @@ Map<String, dynamic> payoutMobileFixture({
   'settlement_currency': dzdAmount != null ? 'DZD' : 'EUR',
   'dzd_amount': dzdAmount,
   'fx_rate_micros': fxRateMicros,
-  'state': 'paid',
+  'state': switch (displayState) {
+    'needs_attention' => 'blocked',
+    'protection_active' => 'scheduled',
+    _ => displayState,
+  },
   'display_state': displayState,
-  'message_key': 'payout.paid',
+  'message_key': 'payout.$displayState',
   'protection_active': false,
   'blocking_reason': blockingReason,
   'available_actions': availableActions,
   'created_at': '2026-09-01T10:00:00Z',
-  'paid_at': '2026-09-03T10:00:00Z',
+  'paid_at': displayState == 'paid' ? '2026-09-03T10:00:00Z' : null,
 };
 
 Map<String, dynamic> payoutHistoryFixture() => {
@@ -161,6 +252,244 @@ Map<String, dynamic> payoutHistoryFixture() => {
 
 void main() {
   group('PayoutMethodsScreen', () {
+    for (final (reason, text) in [
+      ('payout_traveler_required', 'Enable the traveler role'),
+      ('email_verification_required', 'Confirm your email address'),
+    ]) {
+      testWidgets('renders the server gate $reason with no setup writes', (
+        tester,
+      ) async {
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: null,
+                setupReason: reason,
+                eurActions: [],
+                dzdActions: [],
+                options: [],
+                hasProfile: false,
+              ),
+            ),
+          );
+        var openedEmail = false;
+        await pumpApp(
+          tester,
+          const PayoutMethodsScreen(),
+          routed: true,
+          container: containerFor(backend),
+          extraRoutes: [
+            GoRoute(
+              name: Routes.verifyEmail,
+              path: '/verify-fixture',
+              builder: (context, state) {
+                openedEmail = true;
+                return const Scaffold();
+              },
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining(text), findsOneWidget);
+        expect(find.text('EUR only'), findsNothing);
+        expect(
+          backend.requests.where((request) => request.method != 'GET'),
+          isEmpty,
+        );
+        if (reason == 'email_verification_required') {
+          await tester.tap(find.text('Confirm email'));
+          await tester.pumpAndSettle();
+          expect(openedEmail, true);
+        }
+      });
+    }
+
+    testWidgets(
+      'Connect off shows its reason and DZD policy off hides new DZD choices',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'eur_only',
+                eurReason: 'stripe_connect_unavailable',
+                eurActions: [],
+                dzdState: 'not_configured',
+                dzdReason: 'payout_dzd_unavailable',
+                dzdActions: [],
+                options: ['eur_only'],
+                hasProfile: false,
+              ),
+            ),
+          );
+        await pumpRouted(
+          tester,
+          const PayoutMethodsScreen(),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Stripe setup is currently unavailable.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('DZD is currently unavailable as a new payment choice.'),
+          findsOneWidget,
+        );
+        expect(find.text('EUR only'), findsOneWidget);
+        expect(find.text('DZD only'), findsNothing);
+        expect(find.text('Both'), findsNothing);
+        expect(find.text('Set up EUR payouts'), findsNothing);
+        expect(find.text('Accept DZD for future payments'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'declares an open EUR country, opens Stripe, and reads readiness on return',
+      (tester) async {
+        final opened = <String>[];
+        _mockChannel(tester, 'plugins.flutter.io/url_launcher', (call) async {
+          opened.add((call.arguments as Map)['url'] as String);
+          return true;
+        });
+        var returned = false;
+        var saved = false;
+        Map<String, dynamic> methods() => payoutMethodsFixture(
+          preference: saved ? 'eur_only' : null,
+          eurState: returned ? 'pending_verification' : 'not_configured',
+          eurActions: returned ? ['refresh'] : ['configure_eur'],
+          country: saved ? 'FR' : null,
+          countries: ['FR'],
+          hasProfile: false,
+        );
+        final backend = FakeBackend()
+          ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
+          ..handle('PATCH', _methodsPath, (request) {
+            expect(request.body, {
+              'preference': 'eur_only',
+              'eur_revision': 2,
+              'dzd_revision': 1,
+              'country': 'FR',
+              'consent_policy': 'payout_profile_v1',
+            });
+            saved = true;
+            return FakeResponse(200, methods());
+          })
+          ..handle('POST', '$_methodsPath/stripe/onboarding', (request) {
+            expect(saved, true);
+            expect(request.body, {'country': 'FR'});
+            return const FakeResponse(201, {
+              'onboarding_url': 'https://connect.stripe.com/fixture',
+            });
+          })
+          ..handle('POST', '$_methodsPath/stripe/refresh', (_) {
+            returned = true;
+            return const FakeResponse(200, {
+              'method': {
+                'mobile': {'state': 'pending_verification', 'ready': false},
+              },
+            });
+          });
+        await pumpRouted(
+          tester,
+          const PayoutMethodsScreen(focus: PayoutRail.stripeEur),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Set up EUR payouts'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Payout account country'), findsOneWidget);
+        expect(find.text('France'), findsOneWidget);
+        expect(find.text('Germany'), findsNothing);
+        await tester.tap(find.text('France'));
+        await tester.pumpAndSettle();
+        expect(opened, ['https://connect.stripe.com/fixture']);
+        expect(backend.to('POST', '$_methodsPath/stripe/refresh'), isEmpty);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(PayoutMethodsScreen)));
+        expect(find.text(l.payoutEurPendingVerificationBody), findsOneWidget);
+        expect(find.text(l.payoutEurReadyBody), findsNothing);
+        expect(
+          backend.to('POST', '$_methodsPath/stripe/refresh'),
+          hasLength(1),
+        );
+      },
+    );
+
+    testWidgets('profiles off keeps the saved choice and disallows writes', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          '/api/payouts/methods',
+          FakeResponse(
+            200,
+            payoutMethodsFixture(
+              setupReason: 'payout_profiles_disabled',
+              eurActions: [],
+              dzdActions: [],
+              options: [],
+            ),
+          ),
+        );
+      await pumpRouted(
+        tester,
+        const PayoutMethodsScreen(),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Payout setup is currently unavailable.'),
+        findsOneWidget,
+      );
+      expect(find.text('Both'), findsOneWidget);
+      expect(find.text('EUR only'), findsNothing);
+      expect(backend.to('PATCH', '/api/payouts/methods'), isEmpty);
+    });
+
+    testWidgets('no legal countries leaves DZD as the only new choice', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          '/api/payouts/methods',
+          FakeResponse(
+            200,
+            payoutMethodsFixture(
+              preference: null,
+              country: null,
+              countries: [],
+              eurReason: 'stripe_connect_no_countries',
+              eurActions: [],
+              options: ['dzd_only'],
+            ),
+          ),
+        );
+      await pumpRouted(
+        tester,
+        const PayoutMethodsScreen(),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('EUR only'), findsNothing);
+      expect(find.text('Both'), findsNothing);
+      expect(find.text('DZD only'), findsOneWidget);
+      expect(find.byType(SimpleDialog), findsNothing);
+    });
+
     testWidgets('renders preferences, EUR card, and DZD card', (tester) async {
       final backend = FakeBackend();
       backend.on(
@@ -231,6 +560,173 @@ void main() {
   });
 
   group('DzdSetupScreen', () {
+    for (final existing in [null, 'eur_only']) {
+      testWidgets(
+        'submits the DZD profile with $existing and accepts DZD separately',
+        (tester) async {
+          var profile = false;
+          var accepted = false;
+          final initialRevision = existing == null ? 0 : 1;
+          final chosen = existing == null ? 'dzd_only' : 'both';
+          Map<String, dynamic> methods() => payoutMethodsFixture(
+            preference: accepted ? chosen : existing,
+            dzdState: accepted
+                ? 'pending_review'
+                : profile
+                ? 'inactive'
+                : 'not_configured',
+            dzdActions: [profile ? 'replace_dzd_profile' : 'configure_dzd'],
+            dzdRevision: initialRevision + (profile ? 1 : 0),
+            hasProfile: profile,
+            reviewState: 'pending_review',
+          );
+          final backend = FakeBackend()
+            ..handle('GET', _methodsPath, (_) => FakeResponse(200, methods()))
+            ..handle('POST', _proofPath, (request) {
+              expect(request.body.keys, contains('image__filename'));
+              return const FakeResponse(201, {'reference': 'proof-fixture'});
+            })
+            ..handle('POST', _profilePath, (request) {
+              expect(request.body, {
+                'expected_revision': initialRevision,
+                'first_name': 'Fixture',
+                'last_name': 'Traveler',
+                'ccp_number': '12345678',
+                'ccp_key': '90',
+                'rip': '00799999001234567890',
+                'proof_reference': 'proof-fixture',
+                'consent_policy': 'payout_profile_v1',
+              });
+              profile = true;
+              return FakeResponse(201, {'mobile': methods()['dzd']});
+            })
+            ..handle('PATCH', _methodsPath, (request) {
+              expect(profile, true);
+              expect(request.body['preference'], chosen);
+              expect(request.body['eur_revision'], 2);
+              expect(request.body['dzd_revision'], initialRevision + 1);
+              if (existing != null) expect(request.body['country'], 'FR');
+              accepted = true;
+              return FakeResponse(200, methods());
+            });
+          await pumpApp(
+            tester,
+            const PayoutMethodsScreen(focus: PayoutRail.manualDzd),
+            routed: true,
+            container: containerFor(backend),
+            extraRoutes: [
+              GoRoute(
+                name: Routes.dzdProfileSetup,
+                path: '/dzd-fixture',
+                builder: (_, _) => const DzdSetupScreen(),
+              ),
+            ],
+          );
+          await tester.pumpAndSettle();
+          final setup = find.text('Set up DZD payouts');
+          await tester.ensureVisible(setup);
+          await tester.tap(setup);
+          await tester.pumpAndSettle();
+          await _fillDzdCheque(tester);
+          await _tapAndWaitForFile(
+            tester,
+            find.text('Submit payout information'),
+            () => profile,
+          );
+          expect(find.byType(DzdSetupScreen), findsNothing);
+          expect(backend.to('PATCH', _methodsPath), isEmpty);
+          expect(find.text('Cheque submitted for review.'), findsWidgets);
+          expect(find.text('•••• 1234'), findsOneWidget);
+          expect(find.text('•••• 5678'), findsOneWidget);
+          expect(find.text('Paid'), findsNothing);
+          if (existing != null) {
+            expect(
+              find.text('Your EUR choice will also apply to future payments.'),
+              findsOneWidget,
+            );
+          }
+          final consent = find.text('Accept DZD for future payments');
+          await tester.ensureVisible(consent);
+          await tester.tap(consent);
+          await tester.pumpAndSettle();
+          expect(backend.to('PATCH', _methodsPath), hasLength(1));
+          await tester.drag(find.byType(ListView), const Offset(0, 400));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('being reviewed'), findsOneWidget);
+          expect(find.text('Paid'), findsNothing);
+        },
+      );
+    }
+
+    testWidgets(
+      'a failed upload keeps the form and a revision conflict requires a fresh read',
+      (tester) async {
+        var uploads = 0;
+        var revision = 1;
+        var refreshed = false;
+        var saved = false;
+        final backend = FakeBackend()
+          ..handle('GET', _methodsPath, (_) {
+            refreshed = revision == 7;
+            return FakeResponse(
+              200,
+              payoutMethodsFixture(dzdRevision: revision),
+            );
+          })
+          ..handle('POST', _proofPath, (_) {
+            uploads++;
+            if (uploads == 1) {
+              return const FakeResponse(503, {
+                'code': 'payout_evidence_unavailable',
+              });
+            }
+            revision = 7;
+            return FakeResponse(201, {'reference': 'proof-$uploads'});
+          })
+          ..handle('POST', _profilePath, (request) {
+            if (uploads == 2) {
+              expect(request.body['expected_revision'], 1);
+              expect(refreshed, false);
+              return const FakeResponse(400, {
+                'code': 'payout_profile_invalid',
+                'detail': 'Profile validation or revision check failed.',
+              });
+            }
+            expect(refreshed, true);
+            expect(request.body['expected_revision'], 7);
+            expect(request.body['proof_reference'], 'proof-3');
+            saved = true;
+            return const FakeResponse(201, {});
+          });
+        await pumpRouted(
+          tester,
+          const DzdSetupScreen(),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        await _fillDzdCheque(tester);
+        final submit = find.text('Submit payout information');
+        await _tapAndWaitForFile(tester, submit, () => uploads == 1);
+        expect(backend.to('POST', _profilePath), isEmpty);
+        expect(find.byType(DzdSetupScreen), findsOneWidget);
+        expect(find.text('Fixture'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+
+        await _tapAndWaitForFile(tester, submit, () => refreshed);
+        expect(backend.to('POST', _profilePath), hasLength(1));
+        expect(
+          find.textContaining('Your saved DZD information changed.'),
+          findsOneWidget,
+        );
+        expect(find.text('Fixture'), findsOneWidget);
+
+        await _tapAndWaitForFile(tester, submit, () => saved);
+        expect(backend.to('POST', _profilePath), hasLength(2));
+        expect(backend.to('PATCH', _methodsPath), isEmpty);
+      },
+    );
+
     testWidgets('has strictly six inputs and NO NIP field', (tester) async {
       final backend = FakeBackend();
       backend.on(
@@ -345,7 +841,12 @@ void main() {
     );
 
     testWidgets('validates required fields before submission', (tester) async {
-      final backend = FakeBackend();
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          '/api/payouts/methods',
+          FakeResponse(200, payoutMethodsFixture()),
+        );
       final container = containerFor(backend);
       await pumpRouted(
         tester,
@@ -369,6 +870,84 @@ void main() {
   });
 
   group('PayoutDetailScreen', () {
+    for (final (rail, actions, label) in [
+      (PayoutRail.manualDzd, ['configure_dzd'], 'Set up DZD payouts'),
+      (PayoutRail.stripeEur, ['resume_eur_setup'], 'Resume setup'),
+      (
+        PayoutRail.manualDzd,
+        ['replace_dzd_profile'],
+        'Update payout information',
+      ),
+    ]) {
+      testWidgets('opens the funded rail setup for ${actions.single}', (
+        tester,
+      ) async {
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            '/api/payouts/actionable',
+            FakeResponse(
+              200,
+              payoutMobileFixture(
+                reference: 'actionable',
+                rail: rail.wire,
+                displayState: 'needs_attention',
+                blockingReason: 'payout_setup_required',
+                availableActions: actions,
+              ),
+            ),
+          )
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(eurActions: const ['resume_eur_setup']),
+            ),
+          );
+        await pumpApp(
+          tester,
+          const PayoutDetailScreen(reference: 'actionable'),
+          routed: true,
+          container: _payoutDetailContainer(backend),
+          extraRoutes: [
+            GoRoute(
+              name: Routes.dzdProfileSetup,
+              path: '/dzd-fixture',
+              builder: (_, _) => const DzdSetupScreen(),
+            ),
+            GoRoute(
+              name: Routes.profilePayoutMethods,
+              path: '/methods-fixture',
+              builder: (_, state) => PayoutMethodsScreen(
+                focus: PayoutRail.parse(state.uri.queryParameters['rail']),
+              ),
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('saved destination'), findsOneWidget);
+        expect(find.textContaining('••••'), findsNothing);
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        if (rail == PayoutRail.manualDzd) {
+          expect(find.byType(DzdSetupScreen), findsOneWidget);
+        } else {
+          expect(
+            tester
+                .widget<PayoutMethodsScreen>(find.byType(PayoutMethodsScreen))
+                .focus,
+            rail,
+          );
+        }
+        expect(
+          backend.requests.where((request) => request.method == 'POST'),
+          isEmpty,
+        );
+      });
+    }
+
     testWidgets('renders canonical EUR, snapshotted DZD, and rate formula', (
       tester,
     ) async {
@@ -431,6 +1010,72 @@ void main() {
   });
 
   group('PayoutsScreen (History)', () {
+    testWidgets('empty history stays available after a failed read and retry', (
+      tester,
+    ) async {
+      var reads = 0;
+      final backend = FakeBackend()
+        ..handle(
+          'GET',
+          '/api/payouts',
+          (_) => ++reads == 1
+              ? const FakeResponse(503)
+              : const FakeResponse(200, {
+                  'count': 0,
+                  'next': null,
+                  'previous': null,
+                  'results': [],
+                }),
+        );
+      await pumpRouted(
+        tester,
+        const PayoutsScreen(),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('No payouts yet'), findsOneWidget);
+      expect(find.text('Load more payouts'), findsNothing);
+      expect(backend.to('GET', _methodsPath), isEmpty);
+    });
+
+    testWidgets('loads page two, retries it, and removes repeated rows', (
+      tester,
+    ) async {
+      final backend = FakeBackend();
+      final rows = payoutHistoryFixture()['results'] as List;
+      int pageTwoCalls = 0;
+      backend.handle('GET', '/api/payouts', (request) {
+        if (request.query['page'] == 1) {
+          return FakeResponse(200, {
+            'next': 'https://example.test/api/payouts?page=2',
+            'results': [rows.first],
+          });
+        }
+        expect(request.query['page'], 2);
+        pageTwoCalls++;
+        return pageTwoCalls == 1
+            ? const FakeResponse(503)
+            : FakeResponse(200, {'results': rows});
+      });
+      await pumpRouted(
+        tester,
+        const PayoutsScreen(),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Load more payouts'));
+      await tester.pumpAndSettle();
+      expect(find.text('€45.00'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('€45.00'), findsOneWidget);
+      expect(find.text('€30.00'), findsOneWidget);
+      expect(find.text('Load more payouts'), findsNothing);
+      expect(pageTwoCalls, 2);
+    });
+
     testWidgets('renders paginated payout history items', (tester) async {
       final backend = FakeBackend();
       backend.on(

@@ -41,6 +41,7 @@ import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/money/money.dart';
+import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
@@ -324,7 +325,16 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     // two taps must never open two checkouts (J7D).
     final reference = widget.orderReference;
     final current = ref.read(paymentOrderProvider(reference));
-    if (_busyProvider != null || current.isLoading || current.hasError) return;
+    final order = current.value;
+    if (_busyProvider != null ||
+        current.isLoading ||
+        current.hasError ||
+        order == null ||
+        !order.providers.any(
+          (option) => option.provider == provider && option.available,
+        )) {
+      return;
+    }
     setState(() {
       _busyProvider = provider;
       _notice = null;
@@ -352,7 +362,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
 
   Future<void> _open(String? checkoutUrl, String reference) async {
     final uri = checkoutUrl == null ? null : Uri.tryParse(checkoutUrl);
-    if (uri == null) {
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
       setState(
         () => _notice = _CheckoutNotice(
           body: L.of(context).paymentCouldNotOpen,
@@ -440,7 +450,13 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         body: l.paymentUnderReviewBody,
         tone: StatusTone.waiting,
       ),
-      _ => null,
+      _ => switch (_paymentOptionsReason(l, error.code.raw)) {
+        final String reason => _CheckoutNotice(
+          body: reason,
+          tone: StatusTone.waiting,
+        ),
+        null => null,
+      },
     };
 
     if (notice == null) {
@@ -594,10 +610,13 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         primary: retry,
         secondary: widget.exitAction,
       ),
-      CheckoutPhase.choosing => _buildChooser(
-        context,
-        order,
-        refreshing: refreshing,
+      CheckoutPhase.choosing => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildChooser(context, order, refreshing: refreshing),
+          if (canPayAgain)
+            _GuestLinkAction(order: order, refreshing: refreshing),
+        ],
       ),
     };
   }
@@ -642,16 +661,6 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             isLoading: _checkingManually,
             onPressed: _checkNow,
           ),
-          const SizedBox(height: AppSpace.sm),
-          Center(
-            child: AppButton(
-              label: l.guestPaymentTitle,
-              icon: Icons.people_outline_rounded,
-              variant: AppButtonVariant.tertiary,
-              expand: false,
-              onPressed: () => GuestPaymentSheet.show(context, order: order),
-            ),
-          ),
         ],
       );
     }
@@ -693,7 +702,11 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         ],
       );
     }
-    if (resumable != null && state == CheckoutState.resumable) {
+    if (state == CheckoutState.resumable &&
+        resumable != null &&
+        order.providers.any(
+          (option) => option.provider == resumable && option.available,
+        )) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -743,16 +756,19 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         .toList(growable: false);
 
     if (options.where((p) => p.available).isEmpty) {
+      final reason =
+          _paymentOptionsReason(l, order.paymentOptionsReason) ??
+          l.paymentNoProvidersBody;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_notice != null) ...[
+          if (_notice != null && _notice!.body != reason) ...[
             _notice!.build(context),
             const SizedBox(height: AppSpace.lg),
           ],
           AppEmptyState(
             title: l.paymentNoProvidersTitle,
-            body: l.paymentNoProvidersBody,
+            body: reason,
             icon: Icons.credit_card_off_rounded,
             compact: true,
             actionLabel: l.actionRefresh,
@@ -782,13 +798,8 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     // this screen is being repaired for.
     final railCharge = chosen.settlementAmount;
 
-    // The euro obligation next to a dinar charge, from the server's frozen
-    // quote. Absent on a euro rail, where the two numbers are the same one.
-    final quote = order.chargilyQuote;
-    final showsConversion =
-        chosen.chargesForeignCurrency &&
-        quote?.canonicalAmount != null &&
-        quote?.paymentAmount != null;
+    final canonical = chosen.canonicalAmount;
+    final rate = chosen.eurDzdRate;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -809,16 +820,19 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           const SizedBox(height: AppSpace.md),
         ],
 
-        if (showsConversion) ...[
+        if (chosen.chargesForeignCurrency &&
+            canonical != null &&
+            railCharge != null &&
+            rate != null) ...[
           const SizedBox(height: AppSpace.sm),
           ProviderConversion(
-            canonical: quote!.canonicalAmount!,
-            charged: quote.paymentAmount!,
+            canonical: canonical,
+            charged: railCharge,
             canonicalLabel: l.moneyYouPay,
             chargedLabel: l.moneyAmountCharged,
             // The rate is the server's own six-decimal string. Reformatting it
             // here would be inventing a number the server did not publish.
-            rateLabel: l.moneyExchangeRate(quote.eurDzdRate),
+            rateLabel: l.moneyExchangeRate(rate),
             footnote: l.moneyChargedInDinars,
           ),
           const SizedBox(height: AppSpace.lg),
@@ -841,22 +855,6 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           semanticHint: l.paymentOpeningProvider,
           onPressed: refreshing ? null : () => _checkout(selected),
         ),
-        // A quiet alternative under the primary Pay button, never beside it.
-        // It depends on whether *any* usable rail takes a guest payment, not
-        // on the rail the Sender happens to have selected for themselves: the
-        // payer chooses their own rail on the payment page.
-        if (usable.any((p) => p.supportsGuestPayment)) ...[
-          const SizedBox(height: AppSpace.sm),
-          Center(
-            child: AppButton(
-              label: l.guestPaymentTitle,
-              icon: Icons.people_outline_rounded,
-              variant: AppButtonVariant.tertiary,
-              expand: false,
-              onPressed: () => GuestPaymentSheet.show(context, order: order),
-            ),
-          ),
-        ],
         const SizedBox(height: AppSpace.md),
         Text(
           l.paymentRedirectNotProof,
@@ -868,6 +866,71 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     );
   }
 }
+
+class _GuestLinkAction extends ConsumerWidget {
+  const _GuestLinkAction({required this.order, required this.refreshing});
+
+  final PaymentOrder order;
+  final bool refreshing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(accountSessionProvider);
+    if (session == null) return const SizedBox.shrink();
+    final availability = guestLinkAvailabilityProvider((
+      order: order,
+      session: session,
+    ));
+    final current = ref.watch(availability);
+    final link = current.asData?.value;
+    if (link == null) return const SizedBox.shrink();
+    final canShare =
+        link.canCreate &&
+        order.providers.any(
+          (option) => option.available && option.supportsGuestPayment,
+        );
+    final hasLink = switch (link.state) {
+      GuestLinkState.active ||
+      GuestLinkState.expired ||
+      GuestLinkState.revoked => true,
+      _ => false,
+    };
+    if (!canShare && !hasLink) return const SizedBox.shrink();
+    final l = L.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Center(
+        child: AppButton(
+          label: canShare ? l.guestPaymentTitle : l.guestManagePaymentLink,
+          icon: Icons.people_outline_rounded,
+          variant: AppButtonVariant.tertiary,
+          expand: false,
+          onPressed: refreshing
+              ? null
+              : () async {
+                  await GuestPaymentSheet.show(
+                    context,
+                    order: order,
+                    allowSharing: canShare,
+                  );
+                  if (context.mounted) ref.invalidate(availability);
+                },
+        ),
+      ),
+    );
+  }
+}
+
+String? _paymentOptionsReason(L l, String? code) => switch (code) {
+  'payout_preference_required' => l.paymentPayoutPreferenceRequired,
+  'payout_profiles_disabled' => l.paymentPayoutProfilesDisabled,
+  'payment_currency_not_accepted' => l.paymentCurrencyNotAccepted,
+  'funding_route_unavailable' => l.paymentFundingRouteUnavailable,
+  'amount_below_provider_minimum' => l.paymentProviderAmountTooSmall,
+  'provider_configuration_invalid' => l.paymentProviderConfigurationInvalid,
+  'payment_unavailable' => l.paymentNoProvidersBody,
+  _ => null,
+};
 
 // ---------------------------------------------------------------------------
 // Pieces
