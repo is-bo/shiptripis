@@ -7,14 +7,12 @@ needs is in this repository. Nothing here depends on an earlier conversation.
 **Read `CLAUDE.md` first** (the rules), then this file, then the board
 (`docs/WASSLA_L_SERIES_PROGRESS.md`).
 
-## 0. Current status (2026-11-27, about 11:20 UTC) — read this before section 1
+## 0. Current status (2026-11-29, Lagos time) — read this before section 1
 
 **Since 2026-11-28 coordination runs in Codex on Ismail's computer. A new coordinator reads
 `docs/handoff/CODEX_COORDINATOR.md` first**: the role, the model mapping, Ismail's standing rules,
-running locally, the state as of 2026-11-28 21:35 Lagos (merged: H1, L1, PV, F1, N1, F1b, L4,
-G1-A+G1-B; S1 #76 and S2 #79 finishing; L2 paused on `claude/project-thread-bacwel`; P3B #66 open on
-purpose), what is deferred and the next step. Where that file and this section differ, that file is
-newer. The rest of this section is the earlier record.
+running locally, what is deferred and the proposed next step. The latest package state is below.
+P3B #66 stays open on purpose. No new package starts without Ismail's approval.
 
 **A coordinator on a new account reads `docs/handoff/COORDINATOR.md` first**: the workflow (the
 coordinator only coordinates, one builder per package at the plan's model and effort, Astra reviews
@@ -33,7 +31,8 @@ public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC
 - **Ismail's standing rule, 2026-11-28 (overrides the Astra pass above):** no more Astra reviews.
   Merge each package when every CI check is green, take the recommended option without asking, and
   do not wait for his input until the VPS step (deploy, restart and server changes still need his OK).
-- **In progress:** L2 (old trips, product requests, schema versions) has started.
+- **In progress:** L2 (old trips, product requests, schema versions) is open in #80 and needs
+  the latest `main` and fresh green checks before merge.
 
 ### 0.1 Where everything stopped (2026-11-27)
 Ismail ran out of usage on his account and **stopped all four builders at about 11:20 UTC**. Each
@@ -81,6 +80,11 @@ Ponytail working rules #72 (`d44345a`, 2026-11-27): documents and skill files on
 H1 #73 (`37eedf1`, 2026-11-27): stale root files and tool folders removed, root docs corrected, 0 broken doc links. Seven old branches await Ismail's manual deletion.
 L1 #74 (`1e8c41c`, 2026-11-27): the old payments, wallet and handover-code tables are dropped (one migration per app; the three apps stay as empty shells so the drop runs on existing databases), their admin pages and `core/historical_admin.py` removed, chat gated on the Deal only. L4's `historical_admin.py` item is done. Follow-ups: the chat inbox `route` is always empty for V1 requests; `REASON_V1_PAYMENT_UNAVAILABLE` has no reader (DC).
 PV #75 (`f1d973c`, 2026-11-28): photos stored without metadata, first names for other members. Follow-ups: dispute videos are stored as sent and keep their metadata; payout evidence could be re-encoded later.
+
+S1-A and S1-B [#76](https://github.com/is-bo/shiptripis/pull/76)
+(`1869e927cdd646b0dc1d1896899c01f7f3711329`, 2026-11-28 Lagos): phone session record, member boundary and screens.
+S2 [#79](https://github.com/is-bo/shiptripis/pull/79)
+(`59c3f55e7105722ec9b989e9f9fbbc026a68a937`, 2026-11-29 Lagos): token refresh survives a lost answer.
 
 ### 0.4 Next packages, in order (each planned in `docs/WASSLA_PHONE_TEST_2_PLAN.md`, each reviewed by Astra)
 Replaced by plan section 9 (see 0.0); kept for the package descriptions.
