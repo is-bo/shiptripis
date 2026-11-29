@@ -11436,7 +11436,7 @@ abstract class L {
   /// No description provided for @payoutDetailSetupScope.
   ///
   /// In en, this message translates to:
-  /// **'Changes here apply to future payouts. This payout keeps its saved destination.'**
+  /// **'Any saved destination for this payout stays in place. Check its status here after setup.'**
   String get payoutDetailSetupScope;
 
   /// No description provided for @paymentPayoutPreferenceRequired.
@@ -11454,7 +11454,7 @@ abstract class L {
   /// No description provided for @paymentCurrencyNotAccepted.
   ///
   /// In en, this message translates to:
-  /// **'The traveler’s payout choice has changed. Check the available payment methods.'**
+  /// **'The available payment currencies don’t match the traveler’s payout choice.'**
   String get paymentCurrencyNotAccepted;
 
   /// No description provided for @paymentFundingRouteUnavailable.

@@ -6636,7 +6636,7 @@ class LEn extends L {
 
   @override
   String get payoutDetailSetupScope =>
-      'Changes here apply to future payouts. This payout keeps its saved destination.';
+      'Any saved destination for this payout stays in place. Check its status here after setup.';
 
   @override
   String get paymentPayoutPreferenceRequired =>
@@ -6648,7 +6648,7 @@ class LEn extends L {
 
   @override
   String get paymentCurrencyNotAccepted =>
-      'The traveler’s payout choice has changed. Check the available payment methods.';
+      'The available payment currencies don’t match the traveler’s payout choice.';
 
   @override
   String get paymentFundingRouteUnavailable =>

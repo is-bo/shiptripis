@@ -6718,7 +6718,7 @@ class LFr extends L {
 
   @override
   String get payoutDetailSetupScope =>
-      'Les modifications s’appliquent aux prochains versements. La destination enregistrée de ce versement est conservée.';
+      'La destination déjà enregistrée pour ce versement est conservée. Après la configuration, vérifiez son statut ici.';
 
   @override
   String get paymentPayoutPreferenceRequired =>
@@ -6730,7 +6730,7 @@ class LFr extends L {
 
   @override
   String get paymentCurrencyNotAccepted =>
-      'La préférence de versement du voyageur a changé. Vérifiez les moyens de paiement disponibles.';
+      'Les devises disponibles ne correspondent pas au choix de versement du voyageur.';
 
   @override
   String get paymentFundingRouteUnavailable =>

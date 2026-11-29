@@ -6608,7 +6608,7 @@ class LAr extends L {
 
   @override
   String get payoutDetailSetupScope =>
-      'تسري التغييرات على التحويلات القادمة. يحتفظ هذا التحويل بوجهته المسجّلة.';
+      'تبقى أي وجهة محفوظة لهذا التحويل كما هي. تحقّق من حالته هنا بعد الإعداد.';
 
   @override
   String get paymentPayoutPreferenceRequired =>
@@ -6620,7 +6620,7 @@ class LAr extends L {
 
   @override
   String get paymentCurrencyNotAccepted =>
-      'تغيّر تفضيل المسافر لعملة التحويل. تحقّق من طرق الدفع المتاحة.';
+      'عملات الدفع المتاحة لا تتوافق مع عملة التحويل التي اختارها المسافر.';
 
   @override
   String get paymentFundingRouteUnavailable =>
