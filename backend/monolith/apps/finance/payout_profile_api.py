@@ -31,6 +31,7 @@ from .payout_accounts import (
 from .payout_profiles import (
     EmailVerificationRequired,
     PayoutProfilesDisabled,
+    DzdPreferenceUnavailable,
     TravelerRequired,
     _traveler,
     set_preference,
@@ -174,6 +175,11 @@ def setup_refusal(exc, user):
             {"code": PayoutProfilesDisabled.code, "detail": "Payout setup is not open yet."},
             status=409,
         )
+    if isinstance(exc, DzdPreferenceUnavailable):
+        return Response(
+            {"code": exc.code, "detail": "DZD payment is currently unavailable."},
+            status=409,
+        )
     if isinstance(exc, TravelerRequired):
         return Response(
             {"code": TravelerRequired.code, "detail": "Payout setup needs a traveler account."},
@@ -214,7 +220,7 @@ def setup_refusal(exc, user):
                 else "Stripe EUR payouts are not available yet.",
                 "supported_countries": list(gate.countries),
                 "account_country": exc.country if exc.of_account else None,
-                "alternative": {"currency": "DZD", "rail": "manual"},
+                **({"alternative": {"currency": "DZD", "rail": "manual"}} if gate.dzd_payments else {}),
             },
             status=400 if country_refused else 409,
         )

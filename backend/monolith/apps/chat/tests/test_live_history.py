@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from unittest.mock import patch
 
+import pytest
+
 from django.db import close_old_connections
 from django.test import TransactionTestCase, skipUnlessDBFeature
 from django.utils import timezone
@@ -16,6 +18,9 @@ from apps.chat.models import ChatMessage
 from apps.chat.tests.test_chat import _client, _funded_thread, _user
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.deals.models import Deal
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class ChatLiveHistoryTests(APITestCase):

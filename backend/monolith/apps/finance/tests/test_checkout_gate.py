@@ -3,6 +3,8 @@
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -15,6 +17,8 @@ from apps.finance.models import GuestPaymentLink
 from .factories import pay_order_with_mock
 from .test_held_payments import STATES, TABLE, StatesAndEvents
 from .test_posting_deposit import DepositTestCase
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 # Expected projections from every row of the G1-A attempt table.
@@ -49,7 +53,7 @@ class CheckoutGateTableTests(StatesAndEvents):
             assert detail.status_code == 200
             assert detail.data["checkout_state"] == owner_state
             assert detail.data["resume_provider"] == (
-                "mock" if owner_state == "resumable" else None
+                "stripe" if owner_state == "resumable" else None
             )
 
             quote = self.client.get(guest_page, {"format": "json"})
@@ -81,7 +85,7 @@ class CheckoutGateTableTests(StatesAndEvents):
         self.state_held()
         page = self.client.post(
             reverse("payment-guest-page", args=[self.token]),
-            {"provider": "mock", "email": "invalid"},
+            {"provider": "stripe", "email": "invalid"},
         )
         assert page.status_code == 409
         html = page.content.decode()
@@ -123,7 +127,7 @@ class CheckoutGateTableTests(StatesAndEvents):
                     APIClient()
                     .post(
                         reverse("finance-guest-checkout", args=[token]),
-                        {"provider": "mock"},
+                        {"provider": "stripe"},
                         format="json",
                     )
                     .status_code
@@ -164,7 +168,7 @@ class DepositCheckoutSummaryTests(DepositTestCase):
             policy=self.scenario.policy,
         )
         session = services.start_checkout(
-            order_id=order.pk, provider="mock", actor_id=self.scenario.sender.pk
+            order_id=order.pk, provider="stripe", actor_id=self.scenario.sender.pk
         )
         services.reconcile_attempt(
             attempt_id=session.attempt.pk,

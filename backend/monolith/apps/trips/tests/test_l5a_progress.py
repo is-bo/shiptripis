@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.core.cache import cache
 from django.forms.models import model_to_dict
 from django.test import Client, TestCase
@@ -23,7 +25,7 @@ from apps.deals.timeline import deal_timeline
 from apps.discovery.tests.support import activate_marketplace
 from apps.finance.jobs import PermanentJobError, run_job
 from apps.finance.models import PaymentOrder, ScheduledJob
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.notifications.models import Notification
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProgress
@@ -36,6 +38,9 @@ from apps.trips.progress import (
 from apps.trips.services import publish_journey
 
 from .sea_world import DRIVE, SeaWorld
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 ARRIVED = JourneyLegProgress.Kind.ARRIVED
 DEPARTED = JourneyLegProgress.Kind.DEPARTED
@@ -56,6 +61,9 @@ class ProgressWorld(SeaWorld):
         enable_mock_rail()
         self.build_sea_world()
         self.traveler = self.person("l5a-traveler@example.com")
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.sender = self.person("l5a-sender@example.com")
         self.other_sender = self.person("l5a-other@example.com")
         self.journey = self.make_journey(

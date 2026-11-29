@@ -21,6 +21,8 @@ from __future__ import annotations
 import re
 from unittest import mock
 
+import pytest
+
 from django.test import TestCase, override_settings
 
 from apps.deals.tests.phase4_factories import (
@@ -32,6 +34,9 @@ from apps.deals.tests.phase4_factories import (
 from apps.notifications import outbox
 from apps.notifications.email_layout import EmailDocument, to_html, to_text
 from apps.notifications.models import OutboundMessage
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 # Every kind the outbox knows how to build without opening a seal.
 NON_SECRET_KINDS = (

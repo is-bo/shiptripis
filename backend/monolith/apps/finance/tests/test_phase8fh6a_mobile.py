@@ -39,6 +39,14 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
+def dzd_intake_for_setup_contract():
+    from .factories import enable_test_chargily
+
+    enable_test_chargily()
+
+
+
+@pytest.fixture(autouse=True)
 def setup(settings):
     with override_settings(**{**H2, **H3_SETTINGS}):
         from django.core.cache import cache
@@ -81,8 +89,9 @@ def test_preference_contract_and_future_route(value):
     methods = list(TravelerPayoutMethod.objects.filter(traveler=user))
     for provider in ("stripe", "chargily"):
         chosen = choose_method(methods, provider)
-        expected = "EUR" if value == "eur_only" or (value == "both" and provider == "stripe") else "DZD"
-        assert chosen.currency == expected
+        currency = "EUR" if provider == "stripe" else "DZD"
+        accepted = value in ("both", "eur_only" if currency == "EUR" else "dzd_only")
+        assert (chosen.currency if chosen else None) == (currency if accepted else None)
     assert response.data["preference_scope"] == "future_payouts_only"
     # Country is the Stripe EUR legal account country; a DZD manual instruction
     # is Algeria-side and must never carry it.

@@ -16,6 +16,8 @@ from dataclasses import replace
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.db.models import F
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -80,11 +82,13 @@ from .factories import (
     succeed_attempt,
 )
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 
 def _enable_mock():
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
         policy=policy
     )
@@ -263,7 +267,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_can_open_a_checkout_and_see_only_the_amount(self):
         response = self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
 
@@ -282,7 +286,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_payment_funds_the_senders_deal(self):
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
         attempt = PaymentAttempt.objects.get(order=self.order)
@@ -300,7 +304,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_link_is_single_use(self):
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
         attempt = PaymentAttempt.objects.get(order=self.order)
@@ -315,7 +319,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_cannot_choose_the_amount(self):
         response = self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "mock", "amount_eur_cents": 1},
+            {"provider": "stripe", "amount_eur_cents": 1},
             format="json",
         )
 
@@ -329,7 +333,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
 
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
 
@@ -398,7 +402,7 @@ class GuestAuthorityDenialTests(GuestPaymentTestCase):
     def test_paying_does_not_add_the_guest_to_the_deal(self):
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
         attempt = PaymentAttempt.objects.get(order=self.order)
@@ -423,7 +427,7 @@ class CheckoutRecheckTests(GuestPaymentTestCase):
     def start(self, link, order=None):
         return start_checkout(
             order_id=(order or self.order).pk,
-            provider="mock",
+            provider="stripe",
             actor_id=None,
             guest_link=link,
             guest_email="",
@@ -497,7 +501,7 @@ class CheckoutRecheckTests(GuestPaymentTestCase):
         ):
             response = self.guest.post(
                 reverse("finance-guest-checkout", args=[self.token]),
-                {"provider": "mock"},
+                {"provider": "stripe"},
                 format="json",
             )
 
@@ -530,7 +534,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
     def start(self, email=""):
         return start_checkout(
             order_id=self.order.pk,
-            provider="mock",
+            provider="stripe",
             actor_id=None,
             guest_link=resolve_guest_link(self.token),
             guest_email=email,
@@ -538,7 +542,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
 
     def owner_starts(self):
         return start_checkout(
-            order_id=self.order.pk, provider="mock", actor_id=self.scenario.sender.pk
+            order_id=self.order.pk, provider="stripe", actor_id=self.scenario.sender.pk
         )
 
     def attempts(self):
@@ -604,7 +608,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
 
         first = self.guest.post(
             self.endpoint,
-            {"provider": "mock", "email": "aunt@example.com"},
+            {"provider": "stripe", "email": "aunt@example.com"},
             format="json",
         )
         assert first.status_code == 201
@@ -613,7 +617,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         for email in ("aunt@example.com", "Aunt@Example.com", "stranger@example.com"):
             with self.subTest(email):
                 again = APIClient().post(
-                    self.endpoint, {"provider": "mock", "email": email}, format="json"
+                    self.endpoint, {"provider": "stripe", "email": email}, format="json"
                 )
                 assert again.status_code == 201
                 assert set(again.data) == set(first.data)
@@ -633,7 +637,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
                 with self.subTest(error=type(error).__name__, who=who.__name__):
                     with self.assertRaises(CheckoutInProgress):
                         who()
-        response = APIClient().post(self.endpoint, {"provider": "mock"}, format="json")
+        response = APIClient().post(self.endpoint, {"provider": "stripe"}, format="json")
 
         assert response.status_code == 409
         assert response.data["code"] == "checkout_in_progress"
@@ -973,7 +977,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
             MockGateway, "create_checkout", new=owner_pays_meanwhile
         ):
             response = self.guest.post(
-                self.endpoint, {"provider": "mock"}, format="json"
+                self.endpoint, {"provider": "stripe"}, format="json"
             )
 
         assert response.status_code == 409
@@ -986,7 +990,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         assert owner_attempt.payer_id == self.scenario.sender.pk
         self.assert_only_payable(owner_attempt)
 
-        retry = self.guest.post(self.endpoint, {"provider": "mock"}, format="json")
+        retry = self.guest.post(self.endpoint, {"provider": "stripe"}, format="json")
 
         assert retry.status_code == 201
         assert not MockGateway.is_payable(owner_attempt.provider_session_id)
@@ -1116,11 +1120,11 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         reference = str(self.order.public_reference)
         own = owner.post(
             reverse("finance-order-checkout", args=[reference]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
         assert own.status_code == 201 and own.data["checkout_url"]
-        theirs = self.guest.post(self.endpoint, {"provider": "mock"}, format="json")
+        theirs = self.guest.post(self.endpoint, {"provider": "stripe"}, format="json")
         assert theirs.status_code == 201
 
         detail = owner.get(reverse("finance-order-detail", args=[reference]))
@@ -1317,7 +1321,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         with mock.patch.object(MockGateway, "create_checkout", new=recording):
             api = self.guest.post(
                 self.endpoint,
-                {"provider": "mock", "email": "someone@example.com"},
+                {"provider": "stripe", "email": "someone@example.com"},
                 format="json",
             )
             self.start("someone@example.com")
@@ -1778,7 +1782,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         self.age_past_the_opening_window(lost)
         PaymentAttempt.objects.filter(pk=lost.pk).update(checkout_request={})
 
-        response = owner.post(endpoint, {"provider": "mock"}, format="json")
+        response = owner.post(endpoint, {"provider": "stripe"}, format="json")
 
         assert response.status_code == 201, response.data
         lost.refresh_from_db()
@@ -1820,7 +1824,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
     def set_mock_rail(self, enabled: bool):
         settings_version = get_active_business_settings()
         policy = deepcopy(settings_version.policy)
-        policy["payments"]["providers"]["mock_enabled"] = enabled
+        policy["payments"]["providers"]["stripe_enabled"] = enabled
         BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
             policy=policy
         )
@@ -2114,7 +2118,8 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         def asked_with_an_earlier_date(*, attempt_id):
             note = real_settle(attempt_id=attempt_id)
             assert note == "checkout_open"
-            services._arm_checkout_settle(attempt_id, run_at=started)
+            with mock.patch.object(timezone, "now", return_value=claimed.locked_at + timedelta(microseconds=1)):
+                services._arm_checkout_settle(attempt_id, run_at=started)
             return note
 
         with mock.patch.object(
@@ -2169,7 +2174,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
 
         page = Client().post(
             f"/pay/guest/{self.token}?lang=en",
-            {"provider": "mock", "lang": "en"},
+            {"provider": "stripe", "lang": "en"},
             secure=True,
         )
 
@@ -2214,7 +2219,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         self.owner_starts()
         response = owner.get(detail)
         assert response.data["checkout_state"] == "resumable"
-        assert response.data["resume_provider"] == "mock"
+        assert response.data["resume_provider"] == "stripe"
 
 
 @override_settings(
@@ -2239,7 +2244,7 @@ class TechnicalRecordsTests(GuestPaymentTestCase):
 
         MockGateway.reset()
         attempt = start_checkout(
-            order_id=self.order.pk, provider="mock", actor_id=self.scenario.sender.pk
+            order_id=self.order.pk, provider="stripe", actor_id=self.scenario.sender.pk
         ).attempt
         assert attempt.checkout_url and attempt.checkout_request
         owner = User.objects.create_user(

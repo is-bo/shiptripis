@@ -13,6 +13,7 @@ from apps.accounts.models import User
 from apps.accounts.permissions import EMAIL_VERIFICATION_REQUIRED
 from apps.admin_panel.permissions import has_all_admin_permissions
 from apps.admin_panel.services import record_admin_action
+from apps.core.business_settings import NoActiveBusinessSettings
 from apps.kyc.models import KycSubmission
 from .models import (
     TravelerPayoutMethod,
@@ -23,6 +24,7 @@ from .models import (
     PayoutIdentityRevocation,
     PayoutEvidence,
 )
+from .policy import InvalidPaymentPolicy, phase3_policy
 from .sensitive_data import (
     account_fingerprint,
     decrypt,
@@ -38,6 +40,17 @@ class PayoutProfilesDisabled(PermissionDenied):
     """This deployment has payout profiles switched off."""
 
     code = "payout_profiles_disabled"
+
+
+class DzdPreferenceUnavailable(PermissionDenied):
+    code = "payout_dzd_unavailable"
+
+
+def dzd_preference_available():
+    try:
+        return phase3_policy().providers.chargily_enabled
+    except (NoActiveBusinessSettings, InvalidPaymentPolicy):
+        return False
 
 
 class TravelerRequired(PermissionDenied):
@@ -170,6 +183,8 @@ def set_preference(
             "Explicit current policy consent and boolean preference required."
         )
     method = _method(actor, currency, expected_revision)
+    if currency == "DZD" and enabled and not dzd_preference_available():
+        raise DzdPreferenceUnavailable("DZD is unavailable for future payout preferences.")
     if currency == "EUR":
         _refuse_during_creation(method, enabled, country)
     method.currency = currency

@@ -6,6 +6,8 @@ import uuid
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.core.cache import cache
 from django.db import connection
 from django.test import Client, TestCase, override_settings
@@ -27,6 +29,9 @@ from apps.finance.models import PaymentRefund, ScheduledJob
 
 from .test_l15_keys import PAGES, set_helper_policy
 from .world import bearer, build_world, make_staff, new_key
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 API = "/api/admin/helper/v1/"
 

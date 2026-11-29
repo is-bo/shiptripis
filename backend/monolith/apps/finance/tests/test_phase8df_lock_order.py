@@ -25,6 +25,8 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
 
+import pytest
+
 from django.db import connection, connections, transaction
 from django.db.models import Sum
 from django.test import SimpleTestCase
@@ -53,6 +55,9 @@ from .factories import (
     succeed_attempt,
 )
 from .test_concurrency import FinanceConcurrencyTestCase
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 POSTGRES_ONLY = unittest.skipUnless(
     connection.vendor == "postgresql",

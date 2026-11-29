@@ -300,4 +300,4 @@ def test_final_execution_rechecks_arrival_floor_on_both_rails():
                 _assert_dispatchable(payout)
             payout.method, payout.payout_currency = "manual", "DZD"
             with pytest.raises(ValidationError, match="arrival floor"):
-                _gate(payout, None)
+                _gate(payout, None, [])

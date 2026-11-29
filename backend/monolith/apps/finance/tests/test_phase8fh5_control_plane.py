@@ -680,8 +680,11 @@ def test_f1_boost_is_funded_once_and_recognised_only_at_close():
     from apps.boosts.services import set_boost_intent
     from apps.finance.models import LedgerTransaction
 
+    from .factories import ready_for_test_eur
+
     with override_settings(**H3_SETTINGS):
         s = build_scenario(prefix="h5boost")
+        ready_for_test_eur(s.traveler)
         set_boost_intent(
             delivery_request_id=s.delivery_request.pk,
             actor_id=s.sender.pk,

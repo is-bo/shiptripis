@@ -97,6 +97,15 @@ def _a_loaded_user_is_saved_by_name():
         pytest.fail(f"an existing user was saved without update_fields at {found}")
 
 
+@pytest.fixture
+def simulated_stripe():
+    """Keep the payment workflow real and substitute only Stripe's network adapter."""
+    from apps.finance.tests.factories import simulated_stripe_rail
+
+    with simulated_stripe_rail():
+        yield
+
+
 # -- CI shards ------------------------------------------------------------------
 
 

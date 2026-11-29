@@ -700,6 +700,13 @@ def _apply_payout_share(
         )
         return Payout.Status.PAID
 
+    if (
+        payout.snapshot_version
+        and payout.status == Payout.Status.CANCELLED
+        and payout.amount_eur_cents == plan.traveler_payout_eur_cents == 0
+    ):
+        return Payout.Status.CANCELLED
+
     now = timezone.now()
     if payout.snapshot_version:
         from .payout_domain import revise_amount_locked, append_event_locked

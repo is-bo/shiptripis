@@ -37,7 +37,6 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.admin_panel.models import AdminAuditLog
-from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance import payout_accounts, payout_profiles
 from apps.finance.models import (
     PayoutMethodVersion,
@@ -47,7 +46,7 @@ from apps.finance.models import (
 )
 from apps.finance.payout_accounts import ensure_account
 
-from .factories import make_user
+from .factories import make_user, enable_test_chargily
 from .test_f1_setup_eligibility import staff_change
 from .test_phase8fh2_accounts import H2, FakeGateway, snapshot
 
@@ -151,7 +150,7 @@ class SetupFreezeThreadsTest(TransactionTestCase):
         publisher = patch("apps.core.redis_bus.publish_after_commit")
         publisher.start()
         self.addCleanup(publisher.stop)
-        seed_business_settings()
+        enable_test_chargily()
         self.traveler = make_user("f1freeze-threads@f1.test", is_email_verified=True)
         self.gateway = Answering()
         for module in ("payout_accounts", "payout_account_api"):

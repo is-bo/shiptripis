@@ -27,6 +27,9 @@ from .l16_support import API, REASON, confirm, effect, post_action, sea_crossing
 from .test_l15_keys import PAGES
 from .world import build_world, change_key, make_staff
 
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 NOTE = "Called the traveler: the flight moved to 18:40, pickup unchanged."
 
 

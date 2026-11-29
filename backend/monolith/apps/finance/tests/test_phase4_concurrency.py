@@ -28,6 +28,8 @@ from datetime import timedelta
 from threading import Barrier
 from unittest.mock import patch
 
+import pytest
+
 from django.db import connection, connections
 from django.db.models import Sum
 from django.utils import timezone
@@ -51,6 +53,9 @@ from apps.handover.services import HandoverError, reveal_code, submit_code
 from apps.notifications.models import OutboundMessage
 
 from .factories import build_scenario, pay_order_with_mock
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 POSTGRES_ONLY = unittest.skipUnless(
     connection.vendor == "postgresql",
@@ -81,7 +86,7 @@ def _seed_phase4_settings() -> BusinessSettingsVersion:
 def _enable_mock_rail() -> None:
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
 
 
@@ -279,7 +284,7 @@ class DisputeVersusProtectionExpiryRaceTests(Phase4ConcurrencyTestCase):
         deal = scenario.deal
         deadline = timezone.now() - timedelta(seconds=1)
         Deal.objects.filter(pk=deal.pk).update(protection_ends_at=deadline)
-        assert evaluate_payout_release(deal_id=deal.pk) == "released"
+        assert evaluate_payout_release(deal_id=deal.pk) == "payout_eligible"
 
         with patch(
             "django.utils.timezone.now", return_value=deadline - timedelta(seconds=1)

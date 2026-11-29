@@ -161,6 +161,9 @@ def _give_traveler_a_eur_payout_route(traveler):
 def _build_world():
     """One J2 delivery, paid the J2 way, through production services only."""
 
+    from .test_phase8fc_provider_currency import enable_in_active_settings
+
+    enable_in_active_settings(stripe_enabled=True)
     scenario = build_scenario(prefix="j2h5", open_request=False)
     request = scenario.delivery_request
 
@@ -186,14 +189,14 @@ def _build_world():
     )
     request.refresh_from_db()
 
-    deal = scenario.accept(reward_eur_cents=2_000)
     _give_traveler_a_eur_payout_route(scenario.traveler)
+    deal = scenario.accept(reward_eur_cents=2_000)
     balance = scenario.balance_order()
     _capture(balance, tag="balance")
     return scenario, deal, balance, deposit
 
 
-@override_settings(**H3_SETTINGS)
+@override_settings(**H3_SETTINGS, STRIPE_WEBHOOK_SECRET="whsec_j2_h5_fixture")
 def test_j2_economics_reconcile_in_the_finance_control_plane():
     scenario, deal, balance, deposit = _build_world()
 

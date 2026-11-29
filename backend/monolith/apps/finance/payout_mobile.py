@@ -26,7 +26,12 @@ from .payout_accounts import (
 )
 from .payout_evidence import evidence_store_configured
 from .payout_manual_profiles import approved_profile
-from .payout_profiles import PayoutProfilesDisabled, member_refusal
+from .payout_profiles import (
+    DzdPreferenceUnavailable,
+    PayoutProfilesDisabled,
+    dzd_preference_available,
+    member_refusal,
+)
 
 #: Stripe Connect is switched on and configured, but no account country is open.
 NO_COUNTRIES = "stripe_connect_no_countries"
@@ -47,6 +52,7 @@ class SetupGate:
     connect: bool
     countries: tuple
     evidence_store: bool
+    dzd_payments: bool
 
 
 def setup_gate(user):
@@ -62,7 +68,8 @@ def setup_gate(user):
         connect = False
     return SetupGate(profiles=settings.PAYOUT_PROFILES_ENABLED, refusal=refusal,
                      connect=connect, countries=allowed_countries(),
-                     evidence_store=evidence_store_configured())
+                     evidence_store=evidence_store_configured(),
+                     dzd_payments=settings.PAYOUT_PROFILES_ENABLED and dzd_preference_available())
 
 
 def eur_refusal(gate):
@@ -202,12 +209,16 @@ def dzd_method(method, gate):
               "needs_attention": "payout_profile_needs_attention"}.get(state)
     # Submitting or replacing a profile starts with the cheque upload, so it
     # needs the private evidence store as well as the member gate.
-    unavailable = gate.refusal or (None if gate.evidence_store else EVIDENCE_UNAVAILABLE)
+    unavailable = gate.refusal
+    if not gate.dzd_payments and not (method and method.enabled):
+        unavailable = unavailable or DzdPreferenceUnavailable.code
+    if not gate.evidence_store:
+        unavailable = unavailable or EVIDENCE_UNAVAILABLE
     return {"state": state, "ready": state == "ready", "blocking_reason": reason,
             "available_actions": [] if unavailable else [
                 "replace_dzd_profile" if profile else "configure_dzd"],
-            "country": "DZ", "supported": gate.profiles,
-            "selectable": gate.refusal is None, "unavailable_reason": unavailable,
+            "country": "DZ", "supported": gate.dzd_payments,
+            "selectable": gate.refusal is None and gate.dzd_payments, "unavailable_reason": unavailable,
             "profile": {"reference": str(profile.public_reference),
                         "review_state": review.status if review else "pending_review",
                         "ccp_last_four": profile.ccp_last_four, "rip_last_four": profile.rip_last_four,
@@ -228,7 +239,7 @@ def payout_summary(user, methods=None, gate=None):
     options = (("eur_only", eur["selectable"]), ("dzd_only", dzd["selectable"] and not frozen),
                ("both", eur["selectable"] and dzd["selectable"]))
     return {"contract_version": "f1.v1", "preference": preference,
-            # Funding asks for a preference only while payout profiles are on.
+            # This flag drives setup. Order payment separately requires an enabled preference.
             "preference_required": preference is None and gate.profiles,
             "revisions": {c: by_currency[c].revision if c in by_currency else 0 for c in ("EUR", "DZD")},
             # The stored preference above stays readable whatever this says;

@@ -395,7 +395,7 @@ def allocate_source(*, payout_id, source_attempt_id, amount_eur_cents, allocatio
         .exclude(status="cancelled")
         .get()
     )
-    from .payout_snapshots import source_order_ids
+    from .payout_snapshots import payout_source_matches, source_order_ids
 
     ids = source_order_ids(balance)
     list(
@@ -423,11 +423,7 @@ def allocate_source(*, payout_id, source_attempt_id, amount_eur_cents, allocatio
         return existing
     if (
         not source
-        or source.status != "succeeded"
-        or source.succeeded_at is None
-        or source.is_unapplied
-        or source.provider_mode != payout.provider_mode
-        or payout.provider_mode not in ("test", "live")
+        or not payout_source_matches(payout, source)
         or payout.status in ("paid", "cancelled")
     ):
         raise ValidationError("Applied same-mode funding source required.")

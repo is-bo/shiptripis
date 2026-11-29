@@ -23,6 +23,8 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -44,6 +46,9 @@ from apps.parcels.models import DeliveryRequest
 
 # Imported as a module so pytest does not collect J2PostingTests a second time.
 from apps.parcels.tests import test_j2_posting as j2
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 MONEY = (
     "traveler_reward_minor",

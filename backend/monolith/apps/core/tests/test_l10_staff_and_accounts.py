@@ -23,6 +23,8 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
+import pytest
+
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
@@ -53,6 +55,9 @@ from apps.notifications.models import PushDevice
 from apps.notifications.push import enqueue_fcm_for_event
 
 from .l10_world import DRIVE, AcceptanceWorld
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 KEYRING = {
     "PAYOUT_DATA_KEYRING": json.dumps({"l10": base64.b64encode(b"l" * 32).decode()}),

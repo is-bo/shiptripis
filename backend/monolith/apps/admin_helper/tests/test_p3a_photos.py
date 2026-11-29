@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
@@ -17,6 +19,9 @@ from apps.admin_helper import actions, tasks
 from apps.core.storage import make_key, storage_for
 
 from .test_l15_privacy import PayloadsMixin, keys_of
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class NeverListTests(SimpleTestCase):

@@ -38,6 +38,9 @@ from apps.ratings.services import submit_rating
 from apps.trips.models import Journey, JourneyLeg
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 TABS = (
     "overview", "identity", "activity", "deliveries", "payments", "payouts", "trust", "discovery", "audit"
 )

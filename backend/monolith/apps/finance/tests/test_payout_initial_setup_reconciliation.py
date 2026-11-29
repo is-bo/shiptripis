@@ -58,7 +58,8 @@ def funded_placeholder(prefix):
         provider_mode="test",
         amount_eur_cents=amount,
         payment_currency="DZD",
-        provider_amount_minor=amount * 260 // 100,
+        provider_amount_exponent=0,
+        provider_amount_minor=(amount * 260 + 99) // 100,
         fx_rate_micros=260000000,
         fx_settings_version=scenario.policy.settings_version,
         fx_source="business_settings",
@@ -70,7 +71,7 @@ def funded_placeholder(prefix):
         attempt_id=capture.pk,
         outcome="succeeded",
         provider_payment_id=f"qa-{prefix}",
-        provider_amount_minor=amount * 260 // 100,
+        provider_amount_minor=capture.provider_amount_minor,
         provider_currency="DZD",
     )
     payout = Payout.objects.get(deal=scenario.deal)

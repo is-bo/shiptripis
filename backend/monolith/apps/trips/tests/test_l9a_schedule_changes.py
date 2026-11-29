@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.db import transaction
 from django.forms.models import model_to_dict
 from django.test import TestCase
@@ -43,6 +45,9 @@ from apps.trips.schedule_changes import handle_settle_job, settle
 
 from .sea_world import DRIVE, FLIGHT
 from .test_l5a_progress import ProgressWorld, client_for
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 Change = JourneyScheduleChange
 Consent = JourneyScheduleChangeConsent

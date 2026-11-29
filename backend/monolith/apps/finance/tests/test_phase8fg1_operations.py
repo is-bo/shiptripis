@@ -8,6 +8,8 @@ from importlib import import_module
 from io import StringIO
 from unittest.mock import patch
 
+import pytest
+
 from django.apps import apps as django_apps
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -30,6 +32,9 @@ from apps.notifications.models import OutboundMessage
 
 from .factories import build_scenario, open_mock_checkout
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 LOCAL_STATIC = override_settings(
@@ -186,7 +191,7 @@ class FinanceOperationsTests(TestCase):
     def setUp(self):
         active = get_active_business_settings()
         policy = deepcopy(active.policy)
-        policy["payments"]["providers"]["mock_enabled"] = True
+        policy["payments"]["providers"]["stripe_enabled"] = True
         BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=policy)
         self.scenario = build_scenario(prefix="g1-ops")
         self.scenario.accept(reward_eur_cents=3_200)

@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import pytest
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
@@ -56,10 +58,13 @@ from .factories import (
 )
 
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+
 def _enable_mock():
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
         policy=policy
     )
@@ -129,7 +134,7 @@ class FinanceStateAttackTests(TestCase):
         # Simulate a checkout the customer completed after we moved on.
         second = PaymentAttempt.objects.create(
             order=self.order,
-            provider="mock",
+            provider="stripe",
             payer_id=self.scenario.sender.pk,
             amount_eur_cents=first.amount_eur_cents,
             payment_currency="EUR",

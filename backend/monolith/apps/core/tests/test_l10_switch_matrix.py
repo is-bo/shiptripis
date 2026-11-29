@@ -13,6 +13,8 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import timedelta
 
+import pytest
+
 from django.core.cache import cache
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -31,6 +33,9 @@ from apps.finance.jobs import run_due_jobs
 from apps.notifications.models import Notification
 
 from .l10_world import FLIGHT, SEA, AcceptanceWorld, api
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 GUIDE = "/api/admin/helper/v1/guide"
 

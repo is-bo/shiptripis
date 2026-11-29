@@ -146,16 +146,23 @@ def enable_mock_rail() -> None:
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
     policy["payments"]["providers"]["mock_enabled"] = True
+    from apps.finance import providers
+    from apps.finance.tests.factories import SimulatedStripe
+
+    if providers.StripeGateway is SimulatedStripe:
+        policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
 
 
 def fund_scenario(client, *, prefix: str = "p4", reward_eur_cents: int = 2_000):
-    """Accept an offer and pay its balance through the real mock rail."""
+    """Accept and fund the deal with the simulated Stripe adapter."""
+    from apps.finance.tests.factories import simulated_stripe_rail
 
-    enable_mock_rail()
-    scenario = build_scenario(prefix=prefix)
-    scenario.accept(reward_eur_cents=reward_eur_cents)
-    pay_order_with_mock(client, scenario.balance_order())
+    with simulated_stripe_rail():
+        enable_mock_rail()
+        scenario = build_scenario(prefix=prefix)
+        scenario.accept(reward_eur_cents=reward_eur_cents)
+        pay_order_with_mock(client, scenario.balance_order())
     scenario.deal.refresh_from_db()
     assert scenario.deal.status == Deal.Status.FUNDED, scenario.deal.status
     return Phase4Scenario(base=scenario)

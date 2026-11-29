@@ -186,7 +186,10 @@ class FakeGateway:
 
 
 @pytest.fixture
-def h2():
+def h2(db):
+    from .factories import enable_test_chargily
+
+    enable_test_chargily()
     with override_settings(**H2):
         yield
 

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -36,6 +38,9 @@ from .phase4_factories import (
     record_recipient,
     release_delivery_code,
 )
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 HANDOVER_KEYS = (
     "can_reveal_pickup_code",

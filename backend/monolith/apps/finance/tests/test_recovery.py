@@ -7,6 +7,8 @@ from datetime import timedelta
 from importlib import import_module
 from unittest.mock import patch
 
+import pytest
+
 from django.db import connection
 from django.test import TransactionTestCase
 from django.test.client import Client
@@ -52,6 +54,9 @@ from .factories import (
 )
 
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+
 def _seed_and_enable_mock() -> None:
     active = BusinessSettingsVersion.objects.filter(status="active").first()
     if active is None:
@@ -69,7 +74,7 @@ def _seed_and_enable_mock() -> None:
         )
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
         policy=policy
     )
@@ -229,17 +234,11 @@ class ProviderEventRecoveryTests(RecoveryTestCase):
             completed_at=timezone.now(),
         )
 
-        redelivery = ProviderEvent(
-            provider="mock",
-            event_id="evt_recovery",
-            event_type="checkout.paid",
-            outcome="succeeded",
-            provider_session_id=self.attempt.provider_session_id,
-            provider_payment_id=f"{self.attempt.provider_session_id}_pi",
-            reference=str(self.order.public_reference),
-            amount_minor=int(self.attempt.provider_amount_minor),
-            currency=self.attempt.payment_currency,
-            payload={"id": "evt_recovery", "type": "checkout.paid"},
+        from apps.finance.providers import get_gateway
+        from .factories import mock_signature
+
+        redelivery = get_gateway("stripe").parse_webhook(
+            raw_body=self.body, headers={"x-mock-signature": mock_signature(self.body)},
         )
         with patch(
             "apps.finance.services.process_provider_event",

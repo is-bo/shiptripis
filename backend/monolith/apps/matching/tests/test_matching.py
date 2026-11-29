@@ -11,6 +11,8 @@ V1 negotiation (propose, counter, accept, decline, withdraw) is covered in
 
 from __future__ import annotations
 
+import pytest
+
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -22,6 +24,9 @@ from apps.deals.models import Deal
 from apps.finance.tests.factories import build_scenario
 from apps.matching.models import Match
 from apps.trips.models import Journey, JourneyLeg
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _user(email: str, suffix: str = "1") -> User:

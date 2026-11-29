@@ -147,18 +147,16 @@ Stripe customer payments remain EUR-native whenever possible.
 
 ### Traveler payouts
 
-Traveler liability/earnings remain recorded in EUR.
+Traveler liability and earnings remain recorded in EUR cents. The traveler selects EUR, DZD, or
+both for future deals. The sender pays the reward, fee and any Boost on one accepted rail.
+Stripe funds EUR payouts through Stripe Connect. Chargily funds manual DZD payouts at the same
+frozen rate used for collection. An unavailable payout destination leaves the same-currency amount
+owed. With payout profiles off or no enabled preference, new deal funding is paused.
 
-If an admin manually pays a traveler in DZD or another currency, record:
-
-- EUR obligation
-- actual payout currency
-- actual amount
-- FX rate used if applicable
-- method/provider
-- reference/receipt
-- admin actor
-- timestamp
+Apply the traveler's current choice when opening or resuming checkout and when applying confirmed
+money. Record a genuine incompatible capture once and refund it on its original rail. A funded
+payout keeps its currency, rate and source through preference edits and retries. Manual DZD
+settlement requires the frozen instruction, reviewed destination and operator receipt evidence.
 
 ---
 
@@ -729,7 +727,10 @@ Admin-configurable.
 Deposit:
 
 - required before publication in deposit mode
-- credited to final Deal payment
+- credited to the final deal only when the traveler accepts its rail
+- an incompatible deposit leaves the offer unaccepted and the deposit available for a compatible
+  traveler or cancellation and refund
+- a credited DZD deposit fixes the rate for the DZD balance and award
 - not an extra hidden fee
 - auto-refunded if request expires unmatched
 - fully refunded if sender cancels before accepted offer
@@ -828,7 +829,8 @@ Do not hard-code “all Algerian travelers are payable by Stripe.”
 
 Use payout capability abstraction and verify actual Waçla account/country capability.
 
-If unavailable, use manual payout fallback.
+An unavailable Stripe Connect destination leaves the EUR obligation pending setup. The same
+currency applies throughout collection and payout.
 
 ---
 
@@ -851,7 +853,9 @@ Admin can disable **new** Chargily checkouts without breaking:
 - reconciliation
 - refunds
 
-Chargily-funded traveler payouts enter manual payout flow unless another eligible payout method exists.
+Chargily-funded traveler payouts use manual DZD settlement with the original funding rate and
+reviewed destination. Disabling Chargily collection hides DZD as a new traveler choice. It leaves
+previously accepted captures, refunds and frozen payout instructions available for reconciliation.
 
 ---
 

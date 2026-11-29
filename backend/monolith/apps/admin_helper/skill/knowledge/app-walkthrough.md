@@ -194,7 +194,7 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 <!-- src: mobile/lib/features/profile/*.dart -->
 
 ## How does a traveler set up a payout method and get paid?
-- Profile > "Payout methods". Preference: **EUR only**, **DZD only**, **Both** (Both: "Stripe-funded deliveries are paid in EUR; Chargily-funded deliveries are paid in DZD."). "Preferences apply to future payouts only."
+- Profile > "Payout methods". Preference choices are **EUR only**, **DZD only**, and **Both** when available. New DZD choices are hidden when Chargily intake is switched off. Each new deal is paid only on an accepted rail. The preference applies to future funding and a funded payout keeps its original currency.
 - **EUR (Stripe)**: "Set up EUR payouts" > pick the legal country (supported list from server; France shown by name; "If your country is not listed, use DZD payouts.") > Stripe onboarding in the browser. States: not set up, setup required ("Resume setup"), "Stripe is verifying your account details", ready ("Manage with Stripe"), needs attention. "Refresh status" rechecks.
 - **DZD (CCP / BaridiMob)**: "Set up DZD payouts": First name, Last name, CCP account number (1 to 20 digits), CCP key (2 digits), RIP (20 digits), photo of the full crossed cheque. "Submit payout information". Staff review it: "being reviewed by our team"; ready; "not accepted ... submit a different account in your own name"; correction needed.
 - Payout screens: "Payout" with history, detail ("Payout reference", "Associated delivery", "Eligible at", "Sent at", "Paid at", "Protection ends at", "Payout rail": Stripe EUR or CCP Transfer (DZD), and for DZD "Frozen rate: 1 EUR = {rate} DZD").

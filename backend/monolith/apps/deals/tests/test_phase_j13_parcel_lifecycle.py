@@ -1,6 +1,8 @@
 """J1.3: real acceptance/handover plus historical and replay boundaries."""
 
 
+import pytest
+
 from django.contrib.admin import AdminSite
 from django.db import transaction
 from django.test import RequestFactory, TestCase
@@ -30,6 +32,9 @@ from .phase4_factories import (
     record_recipient,
     release_delivery_code,
 )
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class ParcelLifecycleTests(TestCase):

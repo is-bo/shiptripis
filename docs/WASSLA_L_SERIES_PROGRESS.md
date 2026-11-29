@@ -1094,6 +1094,13 @@ Phase doc: `docs/PHASE_L19_ACCEPTANCE_FINDINGS.md`.
   formatting and left-to-right isolation of codes and tracking numbers still apply.
 - Updated Arabic test expectations for payout labels, verification notices and the email footer.
 
+### C1. Pay in the traveler's currency
+
+Server work for [PR 82](https://github.com/is-bo/shiptripis/pull/82). Checkout, deposit credit
+and verified capture share the currency rule. The payout freezes its eligible rail and source.
+F2 reads the order-scoped choices, quotes and resume state. See
+[the C1 phase record](PHASE_C1_TRAVELER_CURRENCY.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

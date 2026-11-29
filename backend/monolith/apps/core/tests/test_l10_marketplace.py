@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+import pytest
+
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.db.models import Sum
@@ -30,6 +32,9 @@ from apps.notifications.models import Notification
 from apps.problems.models import ShipmentProblem
 
 from .l10_world import DRIVE, FLIGHT, AcceptanceWorld, api, refusal_code
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 @override_settings(STORAGES=STATIC_STORES)

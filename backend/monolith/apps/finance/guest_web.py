@@ -50,6 +50,7 @@ from .providers import ProviderError
 from .services import (
     CheckoutInProgress,
     FinanceError,
+    FundingRefused,
     PaymentUnderReview,
     find_guest_link,
     guest_payment_view,
@@ -99,17 +100,13 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "paid_title": "This payment has already been completed",
         "paid_body": "Nothing more is needed. You can close this page.",
-        "unavailable_title": "Payments are paused for a moment",
-        "unavailable_body": (
-            "Your link is fine — we just can't take a payment right now. Please "
-            "try again shortly; there's no need to ask for a new link."
-        ),
+        "unavailable_title": "Payment is unavailable for this link",
+        "unavailable_body": "Your link is still valid.",
         "in_progress_title": "A payment is already under way",
         "in_progress_body": (
             "A payment for this order is being checked. Please don’t pay again."
         ),
         "check_again": "Check again",
-        "try_again": "Try again",
         "purpose_posting_deposit": "Deposit for a delivery request",
         "purpose_deal_balance": "Payment for a delivery",
         "purpose_boost": "Extra reward for a delivery",
@@ -155,19 +152,14 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "paid_title": "Ce paiement a déjà été effectué",
         "paid_body": "Vous n’avez plus rien à faire. Vous pouvez fermer cette page.",
-        "unavailable_title": "Les paiements sont momentanément indisponibles",
-        "unavailable_body": (
-            "Votre lien est valable : nous ne pouvons simplement pas encaisser "
-            "pour l’instant. Réessayez dans un moment ; inutile de demander un "
-            "nouveau lien."
-        ),
+        "unavailable_title": "Le paiement n’est pas disponible via ce lien",
+        "unavailable_body": "Votre lien est toujours valide.",
         "in_progress_title": "Un paiement est déjà en cours",
         "in_progress_body": (
             "Un paiement pour cette commande est en cours de vérification. "
             "Ne payez pas une seconde fois."
         ),
         "check_again": "Vérifier à nouveau",
-        "try_again": "Réessayer",
         "purpose_posting_deposit": "Acompte pour une demande de livraison",
         "purpose_deal_balance": "Paiement d’une livraison",
         "purpose_boost": "Bonus pour une livraison",
@@ -212,17 +204,13 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "paid_title": "تم الدفع بالفعل",
         "paid_body": "لا حاجة إلى أي إجراء آخر. يمكنك إغلاق هذه الصفحة.",
-        "unavailable_title": "الدفع غير متاح مؤقتًا",
-        "unavailable_body": (
-            "رابطك صالح، لكن لا يمكننا استلام الدفع حاليًا. أعد المحاولة بعد "
-            "قليل، ولا حاجة لطلب رابط جديد."
-        ),
+        "unavailable_title": "الدفع غير متاح عبر هذا الرابط",
+        "unavailable_body": "رابطك ما زال صالحًا.",
         "in_progress_title": "هناك دفعة جارية بالفعل",
         "in_progress_body": (
             "يجري التحقق من دفعة لهذا الطلب. يُرجى عدم الدفع مرة أخرى."
         ),
         "check_again": "تحقّق مرة أخرى",
-        "try_again": "أعد المحاولة",
         "purpose_posting_deposit": "عربون لطلب توصيل",
         "purpose_deal_balance": "دفع مقابل توصيل",
         "purpose_boost": "مكافأة إضافية لتوصيل",
@@ -355,18 +343,11 @@ def _unavailable(request: HttpRequest, lang: str, status: int = 404) -> HttpResp
 
 
 def _no_rail(request: HttpRequest, lang: str) -> HttpResponse:
-    """The link is fine; the platform cannot take a payment right now.
-
-    Told apart from an invalid link on purpose. "Try again shortly" and "ask
-    for a new link" are different instructions, and giving a guest the wrong one
-    sends them back to the sender for a link that was never the problem. It
-    discloses nothing: a holder of a valid token already knows it is valid.
-    """
-
+    """A valid payment link may have no usable rail."""
     return _page(
         request,
         lang,
-        {"payable": False, "temporarily_unavailable": True},
+        {"payable": False, "payment_unavailable": True},
         status=503,
     )
 
@@ -532,9 +513,8 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                     guest_link=link,
                     guest_email=email,
                 )
-            except (ProviderError, NoActiveBusinessSettings, InvalidPaymentPolicy):
-                # The link is fine; the rail is not. Same instruction as a rail
-                # that is switched off: try again, not "ask for a new link".
+            except (FundingRefused, ProviderError, NoActiveBusinessSettings, InvalidPaymentPolicy):
+                # A valid link can still have no usable rail.
                 logger.warning(
                     "finance.guest_page_checkout_unavailable order=%s", link.order_id
                 )

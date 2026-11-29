@@ -17,6 +17,8 @@ from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -66,11 +68,13 @@ from apps.notifications.models import OutboundMessage
 
 from .factories import build_scenario, deliver_mock_webhook, mock_event_body
 
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 
 def _enable_mock():
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
-    policy["payments"]["providers"]["mock_enabled"] = True
+    policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(
         policy=policy
     )
@@ -90,13 +94,13 @@ class HeldPaymentTestCase(TestCase):
 
     def owner_taps(self):
         return start_checkout(
-            order_id=self.order.pk, provider="mock", actor_id=self.owner.pk
+            order_id=self.order.pk, provider="stripe", actor_id=self.owner.pk
         )
 
     def guest_taps(self):
         return start_checkout(
             order_id=self.order.pk,
-            provider="mock",
+            provider="stripe",
             actor_id=None,
             guest_link=resolve_guest_link(self.token),
         )
@@ -560,7 +564,7 @@ class StatesAndEvents(HeldPaymentTestCase):
         event_id = f"evt_table_{attempt.pk}"
         self.report(attempt, event_id=event_id, **data)
         return PaymentProviderEvent.objects.get(
-            provider="mock", provider_event_id=event_id
+            provider="stripe", provider_event_id=event_id
         ).processing_note
 
     def read(self, attempt, outcome, *, amount_delta=0, error=None, closed=None):
