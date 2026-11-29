@@ -36,7 +36,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentOrder, Payout
-from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
+from apps.finance.tests.factories import make_user, pay_order_with_mock, ready_for_test_eur
 from apps.notifications.tests.factories import signed_in
 from apps.finance.tests.test_phase8fh4_manual import (  # noqa: F401
     build_manual,
@@ -259,7 +259,9 @@ def _profile(world: _Marketplace, finance) -> dict[str, dict]:
         "shared.deal_disputes": _measure(sender, f"/api/deals/{deal.pk}/disputes"),
         "shared.dispute_detail": _measure(sender, f"/api/disputes/{world.dispute.pk}"),
     }
+    empty_traveler = _api(make_user("k7-payout-empty@example.com", is_email_verified=True))
     with override_settings(PAYOUT_PROFILES_ENABLED=True):
+        rows["traveler.payout_methods_empty"] = _measure(empty_traveler, "/api/payouts/methods")
         rows["traveler.payout_methods"] = _measure(traveler, "/api/payouts/methods")
     # KYC evidence is HEAD-probed on the request path. There is no object
     # store here, so an unstubbed probe measures its own timeout (4 s x 2
@@ -326,9 +328,11 @@ QUERY_CEILINGS = {
     "traveler.deal_detail": 20,
     "traveler.earnings_history": 12,
     "traveler.payout_detail": 10,
-    # F1 (rule F-G): one data query inside one snapshot, whose BEGIN, two SETs
-    # and COMMIT are the other four statements.
-    "traveler.payout_methods": 5,
+    # F1's empty profile uses one method query in a four-statement snapshot.
+    # C1 adds the active business policy read. A saved EUR declaration also
+    # reads F1's creation and standing-account state.
+    "traveler.payout_methods_empty": 6,
+    "traveler.payout_methods": 9,
     "shared.chat_inbox": 8,  # K4
     "shared.chat_messages": 6,  # K4
     "shared.notifications": 12,  # K4

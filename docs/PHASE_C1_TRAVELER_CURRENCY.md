@@ -55,6 +55,11 @@ payout and its ledger entries as recorded.
 | Exposure after payout confirmation | The forced-second-dispute case proves refusal before every write. The ordinary second-dispute and excess-refund cases still pass. The H3 execution test preserves staff refunds within the unreserved amount after committing a transfer. |
 | First red run | Against `24a2964`, the new direct Stripe case reached the provider, profiles-off orders advertised rails, and the incompatible capture funded the deal. The DZD option remained present before the switch gate. |
 
+K7 measures payout-method setup for an empty profile and for a saved EUR declaration.
+The active business settings lookup is the one C1 query for the Chargily switch. PostgreSQL
+measured six statements for the empty profile and nine for the EUR declaration, including
+F1's existing account and creation reads.
+
 No database schema change.
 
 ## 360 px guest page
