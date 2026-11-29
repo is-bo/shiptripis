@@ -223,7 +223,7 @@ class PolicyReadingTests(TestCase):
 
     def test_the_test_rail_is_called_out_when_a_revision_carries_it(self):
         rows = policy_rows(
-            {"payments": {"providers": {"stripe_enabled": True}}},
+            {"payments": {"providers": {"mock_enabled": True}}},
             commission_rate_bps=None,
         )
         mock_row = next(row for row in rows if row.label.startswith("Mock rail"))
@@ -231,7 +231,7 @@ class PolicyReadingTests(TestCase):
         assert mock_row.tone == "bad"
 
         off = policy_rows(
-            {"payments": {"providers": {"stripe_enabled": False}}},
+            {"payments": {"providers": {"mock_enabled": False}}},
             commission_rate_bps=None,
         )
         mock_off = next(row for row in off if row.label.startswith("Mock rail"))

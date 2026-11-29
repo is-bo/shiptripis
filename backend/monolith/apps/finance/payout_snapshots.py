@@ -200,6 +200,8 @@ def create_snapshot(*, deal_id, traveler_id, amount_eur_cents, order=None, route
     order = order or deal_funding_order(deal_id)
     if not order or order.deal_id != deal_id or order.purpose != "deal_balance":
         raise ValidationError("Payout funding order does not belong to this Deal.")
+    if order.status != PaymentOrder.Status.PAID or order.outstanding_eur_cents:
+        raise FundingRefused("funding_route_unavailable", "A fully covered balance is required for a payout.")
     if route is None:
         sources = applied_sources(order)
         source = funding_attempt(order)

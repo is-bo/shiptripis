@@ -76,7 +76,6 @@ from .models import (
     PaymentRefund,
     Payout,
     ScheduledJob,
-    TravelerPayoutMethod,
 )
 from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
 from .payout_snapshots import (
@@ -4222,115 +4221,6 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy | None = 
 # --- payouts -----------------------------------------------------------------
 
 
-def resolve_payout_method(
-    *,
-    traveler_id: int,
-    funding_provider: str,
-    policy: Phase3Policy,
-    query_provider_capability: bool = True,
-) -> tuple[str, str]:
-    """Decide how a traveler will be paid. Returns (method, reason).
-
-    No country heuristic exists here. An automatic Stripe transfer requires all
-    of: the policy allowing it, a Stripe-connected payout method on file, and
-    Stripe itself reporting that the account's payouts and transfers are live.
-    Anything else — including a Chargily-funded Deal, which does not imply a
-    Chargily payout rail — falls back to the manual queue.
-    """
-
-    if not policy.payout.auto_stripe_enabled:
-        return Payout.Method.MANUAL, "auto_payout_disabled"
-
-    method = (
-        TravelerPayoutMethod.objects.filter(
-            traveler_id=traveler_id,
-            method=TravelerPayoutMethod.Method.STRIPE_CONNECT,
-        )
-        .order_by("-is_default", "-updated_at")
-        .first()
-    )
-    if method is None or not method.provider_account_id:
-        return Payout.Method.MANUAL, "no_connected_account"
-    if not method.payouts_enabled:
-        return Payout.Method.MANUAL, "capability_not_reported"
-    if not query_provider_capability:
-        # Deal funding runs while the complete financial/domain aggregate is
-        # locked. A provider capability HTTP request does not belong there;
-        # keep the payout conservatively manual/not-eligible until a later
-        # out-of-transaction capability refresh or Phase 4 release check.
-        return Payout.Method.MANUAL, "capability_refresh_deferred"
-
-    from .providers import StripeGateway
-
-    gateway = StripeGateway()
-    if not gateway.is_configured():
-        return Payout.Method.MANUAL, "stripe_not_configured"
-    capability = gateway.payout_capability(account_id=method.provider_account_id)
-    if not capability.available:
-        return Payout.Method.MANUAL, capability.reason or "capability_unavailable"
-    return Payout.Method.STRIPE_TRANSFER, ""
-
-
-def ensure_payout_for_deal(
-    *,
-    deal_id: int,
-    traveler_id: int,
-    amount_eur_cents: int,
-    funding_provider: str = "",
-    policy: Phase3Policy | None = None,
-    query_provider_capability: bool = True,
-) -> Payout:
-    """Create the traveler's payout record for a funded Deal.
-
-    It is created `not_eligible` and Phase 3 contains no code path that
-    advances it. Release depends on delivery confirmation, the 48-hour
-    protection window and dispute state, all of which are Phase 4; the
-    `fin_payout_release_requires_eligibility` check constraint makes that
-    boundary structural rather than a convention.
-    """
-
-    if settings.PAYOUT_PROFILES_ENABLED:
-        from .payout_snapshots import create_snapshot
-
-        return create_snapshot(
-            deal_id=deal_id, traveler_id=traveler_id, amount_eur_cents=amount_eur_cents
-        )
-    from .payout_snapshots import deal_funding_order, funding_attempt
-
-    policy = policy or phase3_policy()
-    method, reason = resolve_payout_method(
-        traveler_id=traveler_id,
-        funding_provider=funding_provider,
-        policy=policy,
-        query_provider_capability=query_provider_capability,
-    )
-    # The payout is money of the environment that funded it, as on the
-    # profile path (`create_snapshot`); `legacy_unknown` only when no
-    # capture funded the Deal.
-    order = deal_funding_order(deal_id)
-    source = funding_attempt(order) if order else None
-    payout, created = Payout.objects.get_or_create(
-        deal_id=deal_id,
-        defaults={
-            "traveler_id": traveler_id,
-            "amount_eur_cents": amount_eur_cents,
-            "provider_mode": source.provider_mode if source else "legacy_unknown",
-            "method": method,
-            "status": Payout.Status.NOT_ELIGIBLE,
-            "notes": f"Payout method resolved as {method}: {reason or 'capability_available'}",
-        },
-    )
-    if created:
-        schedule_job(
-            kind=ScheduledJob.Kind.PAYOUT_RELEASE_CHECK,
-            key=f"payout_release_check:{payout.pk}",
-            run_at=timezone.now()
-            + timedelta(seconds=max(policy.payout.protection_window_seconds, 3_600)),
-            payload={"payout_id": payout.pk},
-        )
-    return payout
-
-
 @transaction.atomic
 def complete_manual_payout(
     *,
@@ -4351,7 +4241,8 @@ def complete_manual_payout(
     if payout.status == Payout.Status.PAID and not payout.snapshot_version:
         return payout
     raise PayoutNotReleasable(
-        "Settlement requires a frozen payout instruction and reviewed receipt."
+        "Settlement requires a frozen payout instruction and reviewed receipt.",
+        payout_status=payout.status,
     )
 
 

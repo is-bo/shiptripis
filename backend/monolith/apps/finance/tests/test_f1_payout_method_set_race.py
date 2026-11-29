@@ -30,6 +30,7 @@ from rest_framework.test import APIClient
 from apps.core.financial_locks import PAYOUT_METHOD_SET_LOCK
 from apps.finance import payout_snapshots
 from apps.finance.models import PaymentRefund, Payout
+from apps.finance.providers.chargily import TEST_API_BASE
 from apps.finance.payout_profile_api import PayoutMethodsView
 from apps.finance.payout_profiles import set_preference
 
@@ -89,7 +90,7 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
     def fund(self):
         return reconcile_test_capture(self.capture)
 
-    def wait_until_blocked_on_the_set(self, pids):
+    def wait_until_blocked(self, pids, *, on_method_set):
         """Prove the trailing backend waits for this traveler's set, held by the leader.
 
         Its own ungranted advisory lock on this traveler's key, and the leading
@@ -101,22 +102,28 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         while time.monotonic() < deadline:
             if "trailing" in pids:
                 with connection.cursor() as cursor:
-                    cursor.execute(
-                        "SELECT %s = ANY(pg_blocking_pids(l.pid)) FROM pg_locks l "
-                        "WHERE l.pid = %s AND l.locktype = 'advisory' AND NOT l.granted "
-                        "AND l.classid::bigint = %s AND l.objid::bigint = %s "
-                        "AND l.objsubid = 2",
-                        [pids["leading"], pids["trailing"], PAYOUT_METHOD_SET_LOCK,
-                         self.traveler.pk & 0x7FFFFFFF],
-                    )
+                    if on_method_set:
+                        cursor.execute(
+                            "SELECT %s = ANY(pg_blocking_pids(l.pid)) FROM pg_locks l "
+                            "WHERE l.pid = %s AND l.locktype = 'advisory' AND NOT l.granted "
+                            "AND l.classid::bigint = %s AND l.objid::bigint = %s "
+                            "AND l.objsubid = 2",
+                            [pids["leading"], pids["trailing"], PAYOUT_METHOD_SET_LOCK,
+                             self.traveler.pk & 0x7FFFFFFF],
+                        )
+                    else:
+                        # Acceptance already locks both User eligibility rows.
+                        cursor.execute(
+                            "SELECT %s = ANY(pg_blocking_pids(%s))",
+                            [pids["leading"], pids["trailing"]],
+                        )
                     row = cursor.fetchone()
-                if row is not None:
-                    self.assertTrue(row[0], "The set was held by another backend.")
+                if row and row[0]:
                     return
             time.sleep(0.05)
-        self.fail("The second transaction never waited on the traveler's method set.")
+        self.fail("The second transaction never waited for the leading transaction.")
 
-    def race(self, first, second, *, pause):
+    def race(self, first, second, *, pause, on_method_set=True):
         """Start `first`, hold it inside its transaction, then start `second`.
 
         `pause` is patched to block `first` while it holds the method set. Both
@@ -148,7 +155,7 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
             try:
                 self.assertTrue(holding.wait(30), "The first side never held the set.")
                 trailing = pool.submit(in_own_connection(tracked("trailing", second)))
-                self.wait_until_blocked_on_the_set(pids)
+                self.wait_until_blocked(pids, on_method_set=on_method_set)
             finally:
                 release.set()
             return leading.result(timeout=60), trailing.result(timeout=60)
@@ -177,3 +184,97 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.assertEqual(response.data["preference"], "eur_only")
         self.assertEqual(self.fund(), "already_succeeded")
         self.assertEqual(Payout.objects.filter(deal_id=self.deal.pk).count(), 1)
+
+    @override_settings(
+        CHARGILY_SECRET_KEY="test_sk_c1_race", CHARGILY_API_BASE=TEST_API_BASE,
+    )
+    def test_checkout_waits_for_the_first_preference_insert(self):
+        from apps.finance.providers import CheckoutResult
+        from apps.finance.providers.chargily import ChargilyGateway
+        from apps.finance.services import start_checkout
+
+        world = build_scenario(prefix="c1-first-choice")
+        world.accept(reward_eur_cents=6000)
+        self.traveler = world.traveler
+        order = world.balance_order()
+
+        def choose_dzd():
+            client = APIClient()
+            client.force_authenticate(self.traveler)
+            return client.patch("/api/payouts/methods", {
+                "preference": "dzd_only", "eur_revision": 0, "dzd_revision": 0,
+                "consent_policy": "payout_profile_v1",
+            }, format="json")
+
+        def checkout():
+            return start_checkout(order_id=order.pk, provider="chargily", actor_id=order.owner_id)
+
+        with patch.object(ChargilyGateway, "create_checkout", return_value=CheckoutResult(
+            provider_session_id="chk_c1_first_choice",
+            checkout_url="https://pay.chargily.invalid/c1-first-choice",
+        )) as create:
+            response, session = self.race(choose_dzd, checkout, pause=(PayoutMethodsView, "get"))
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["preference"], "dzd_only")
+        self.assertEqual(session.attempt.payment_currency, "DZD")
+        create.assert_called_once()
+        self.assertEqual(order.attempts.count(), 1)
+
+    def _full_deposit(self, prefix):
+        from apps.finance.models import PaymentOrder
+
+        world = build_scenario(prefix=prefix, open_request=False)
+        deposit = PaymentOrder.objects.create(
+            owner=world.sender, delivery_request=world.delivery_request,
+            purpose="posting_deposit", amount_eur_cents=7500,
+            business_settings_version=world.policy.settings_version,
+            terms_snapshot=world.policy.snapshot(),
+        )
+        deposit_capture = pending_test_capture(deposit, provider="chargily")
+        self.assertEqual(reconcile_test_capture(deposit_capture), "applied")
+        world.delivery_request.refresh_from_db()
+        world.propose(reward_eur_cents=6000)
+        self.traveler = world.traveler
+        self.dzd = set_preference(actor=self.traveler, currency="DZD", enabled=True, expected_revision=0)
+        return world, deposit_capture
+
+    def test_full_deposit_waits_for_preference_switch_and_does_not_credit(self):
+        from apps.deals.models import Deal
+        from apps.finance.services import FundingRefused
+
+        world, capture = self._full_deposit("c1-deposit-after")
+
+        def accept():
+            try:
+                world.accept()
+            except FundingRefused as exc:
+                return exc.code
+            return "accepted"
+
+        response, outcome = self.race(
+            self.change_to_eur_only, accept, pause=(PayoutMethodsView, "get"), on_method_set=False,
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(outcome, "funding_route_unavailable")
+        self.assertFalse(Deal.objects.filter(delivery_request=world.delivery_request).exists())
+        self.assertFalse(capture.refunds.exists())
+
+    def test_full_deposit_funds_once_before_the_waiting_preference_switch(self):
+        from apps.deals.models import Deal
+        from apps.finance.models import LedgerTransaction
+
+        world, capture = self._full_deposit("c1-deposit-before")
+        deal, response = self.race(
+            world.accept, self.change_to_eur_only,
+            pause=(payout_snapshots, "choose_method"), on_method_set=False,
+        )
+        deal.refresh_from_db()
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(deal.status, Deal.Status.FUNDED)
+        order = world.balance_order()
+        self.assertEqual(order.credited_eur_cents, 7500)
+        self.assertEqual(order.attempts.count(), 0)
+        payout = Payout.objects.get(deal=deal)
+        self.assertEqual(payout.payout_currency, "DZD")
+        self.assertEqual(payout.funding_attempt_id, capture.pk)
+        self.assertEqual(LedgerTransaction.objects.filter(kind="deal_funding", entries__deal_id=deal.pk).distinct().count(), 1)

@@ -308,6 +308,8 @@ def evaluate_payout_release(
                 append_event_locked(
                     payout, previous=previous, reason="protection_release"
                 )
+                if target == Payout.Status.ELIGIBLE:
+                    _record_eligibility(deal, payout, previous)
                 from .payout_reconciliation import notify_payout_state
 
                 notify_payout_state(
@@ -358,22 +360,8 @@ def evaluate_payout_release(
                 "updated_at",
             ]
         )
-        lifecycle.record_event(
-            deal,
-            DealEvent.Kind.PROTECTION_EXPIRED,
-            {"protection_ends_at": deal.protection_ends_at.isoformat()},
-        )
-        lifecycle.record_event(
-            deal,
-            DealEvent.Kind.PAYOUT_ELIGIBLE,
-            {
-                "payout_id": payout.pk,
-                "previous_status": previous,
-                "amount_eur_cents": int(payout.amount_eur_cents),
-            },
-        )
+        _record_eligibility(deal, payout, previous)
         _close_out(aggregate, reason=reason, at=at)
-        _notify_protection_ended(aggregate)
         _notify_payout_status(aggregate, payout)
         return "released"
 
@@ -409,7 +397,27 @@ def _close_out(
         Deal.Status.PROTECTION_WINDOW,
         Deal.Status.DELIVERY_CONFIRMED,
     ):
+        deal = aggregate.deal
+        lifecycle.record_event(
+            deal,
+            DealEvent.Kind.PROTECTION_EXPIRED,
+            {"protection_ends_at": deal.protection_ends_at.isoformat()},
+        )
         lifecycle.apply_completed(aggregate, reason=reason, at=at)
+        _notify_protection_ended(aggregate)
+
+
+def _record_eligibility(deal, payout, previous):
+    lifecycle.record_event(
+        deal,
+        DealEvent.Kind.PAYOUT_ELIGIBLE,
+        {
+            "payout_id": payout.pk,
+            "previous_status": previous,
+            "amount_eur_cents": int(payout.amount_eur_cents),
+        },
+    )
+
 
 
 def _notify_protection_ended(aggregate: LockedLifecycleAggregate) -> None:

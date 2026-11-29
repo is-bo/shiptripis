@@ -36,13 +36,10 @@ from apps.finance.models import (
     ScheduledJob,
     TravelerPayoutMethod,
 )
-from apps.finance.policy import Phase3Policy, phase3_policy
-from apps.finance.providers.base import PayoutCapability
+from apps.finance.policy import phase3_policy
 from apps.finance.services import (
     PayoutNotReleasable,
     complete_manual_payout,
-    ensure_payout_for_deal,
-    resolve_payout_method,
     schedule_job,
 )
 
@@ -324,141 +321,69 @@ class PayoutCapabilityTests(TestCase):
         self.scenario = build_scenario(prefix="payout-cap")
         self.scenario.accept(reward_eur_cents=3_200)
 
-    def _policy_with_auto_payout(self) -> Phase3Policy:
-        settings_version = get_active_business_settings()
-        policy = deepcopy(settings_version.policy)
-        policy["payments"]["payout"]["auto_stripe_enabled"] = True
-        settings_version.policy = policy
-        return Phase3Policy.from_settings(settings_version)
-
     def test_no_country_implies_a_payout_capability(self):
-        """An Algerian traveler is not automatically Stripe-payable."""
+        from apps.finance.payout_accounts import CountryUnsupported
+        from apps.finance.payout_profiles import set_preference
 
-        TravelerPayoutMethod.objects.create(
-            traveler=self.scenario.traveler,
-            method=TravelerPayoutMethod.Method.STRIPE_CONNECT,
-            provider_account_id="acct_dz_1",
-            country_code="DZ",
-            payouts_enabled=False,
-            is_default=True,
-        )
-
-        method, reason = resolve_payout_method(
-            traveler_id=self.scenario.traveler.pk,
-            funding_provider="stripe",
-            policy=self._policy_with_auto_payout(),
-        )
-
-        assert method == Payout.Method.MANUAL
-        assert reason == "capability_not_reported"
-
-    def test_without_a_connected_account_the_fallback_is_manual(self):
-        method, reason = resolve_payout_method(
-            traveler_id=self.scenario.traveler.pk,
-            funding_provider="stripe",
-            policy=self._policy_with_auto_payout(),
-        )
-
-        assert method == Payout.Method.MANUAL
-        assert reason == "no_connected_account"
-
-    def test_automatic_payout_needs_the_provider_to_confirm_the_capability(self):
-        TravelerPayoutMethod.objects.create(
-            traveler=self.scenario.traveler,
-            method=TravelerPayoutMethod.Method.STRIPE_CONNECT,
-            provider_account_id="acct_live_1",
-            country_code="FR",
-            payouts_enabled=True,
-            is_default=True,
-        )
-
-        with (
-            patch(
-                "apps.finance.providers.StripeGateway.is_configured", return_value=True
-            ),
-            patch(
-                "apps.finance.providers.StripeGateway.payout_capability",
-                return_value=PayoutCapability(available=True, account_id="acct_live_1"),
-            ),
-        ):
-            method, reason = resolve_payout_method(
-                traveler_id=self.scenario.traveler.pk,
-                funding_provider="stripe",
-                policy=self._policy_with_auto_payout(),
+        method = TravelerPayoutMethod.objects.get(traveler=self.scenario.traveler, currency="EUR")
+        with self.assertRaises(CountryUnsupported):
+            set_preference(
+                actor=self.scenario.traveler, currency="EUR", enabled=True,
+                expected_revision=method.revision, country="DZ",
             )
+        self.assertIsNone(Payout.objects.filter(deal=self.scenario.deal).first())
 
-        assert method == Payout.Method.STRIPE_TRANSFER
-        assert reason == ""
+    def _pay_and_get_payout(self):
+        pay_order_with_mock(self.client, self.scenario.balance_order())
+        return Payout.objects.get(deal=self.scenario.deal)
 
-    def test_a_provider_that_reports_no_capability_falls_back_to_manual(self):
-        TravelerPayoutMethod.objects.create(
-            traveler=self.scenario.traveler,
-            method=TravelerPayoutMethod.Method.STRIPE_CONNECT,
-            provider_account_id="acct_live_2",
-            country_code="FR",
-            payouts_enabled=True,
-            is_default=True,
-        )
+    def test_without_a_connected_account_the_same_currency_stays_owed(self):
+        method = TravelerPayoutMethod.objects.get(traveler=self.scenario.traveler, currency="EUR")
+        method.current_version = method.versions.get(sequence=1)
+        method.save(update_fields=["current_version"])
+        payout = self._pay_and_get_payout()
+        assert payout.method == Payout.Method.STRIPE_TRANSFER
+        assert payout.block_reason == "payout_setup_required"
+        assert payout.stripe_account_id is None
 
-        with (
-            patch(
-                "apps.finance.providers.StripeGateway.is_configured", return_value=True
-            ),
-            patch(
-                "apps.finance.providers.StripeGateway.payout_capability",
-                return_value=PayoutCapability(
-                    available=False, reason="capability_inactive"
-                ),
-            ),
-        ):
-            method, reason = resolve_payout_method(
-                traveler_id=self.scenario.traveler.pk,
-                funding_provider="stripe",
-                policy=self._policy_with_auto_payout(),
-            )
+    def test_a_ready_stripe_account_is_frozen_with_the_payout(self):
+        method = TravelerPayoutMethod.objects.get(traveler=self.scenario.traveler, currency="EUR")
+        payout = self._pay_and_get_payout()
+        assert payout.method == Payout.Method.STRIPE_TRANSFER
+        assert payout.stripe_account_id == method.current_version.stripe_account_id
+        assert payout.block_reason == ""
 
-        assert method == Payout.Method.MANUAL
-        assert reason == "capability_inactive"
+    def test_a_provider_that_reports_no_capability_holds_the_rail(self):
+        method = TravelerPayoutMethod.objects.get(traveler=self.scenario.traveler, currency="EUR")
+        account = method.current_version.stripe_account
+        account.payouts_enabled = False
+        account.save(update_fields=["payouts_enabled"])
+        payout = self._pay_and_get_payout()
+        assert payout.method == Payout.Method.STRIPE_TRANSFER
+        assert payout.block_reason == "payout_setup_required"
+        assert payout.payout_currency == "EUR"
 
-    def test_the_policy_switch_alone_can_force_the_manual_queue(self):
-        method, reason = resolve_payout_method(
-            traveler_id=self.scenario.traveler.pk,
-            funding_provider="stripe",
-            policy=phase3_policy(),
-        )
-
-        assert method == Payout.Method.MANUAL
-        assert reason == "auto_payout_disabled"
+    def test_the_auto_payout_switch_does_not_change_the_funded_rail(self):
+        assert phase3_policy().payout.auto_stripe_enabled is False
+        payout = self._pay_and_get_payout()
+        assert payout.method == Payout.Method.STRIPE_TRANSFER
+        assert payout.payout_currency == "EUR"
+        assert payout.status == Payout.Status.NOT_ELIGIBLE
 
     def test_creating_the_payout_twice_creates_one_record(self):
-        first = ensure_payout_for_deal(
-            deal_id=self.scenario.deal.pk,
-            traveler_id=self.scenario.traveler.pk,
-            amount_eur_cents=3_200,
-        )
-        second = ensure_payout_for_deal(
-            deal_id=self.scenario.deal.pk,
-            traveler_id=self.scenario.traveler.pk,
-            amount_eur_cents=3_200,
-        )
+        from apps.finance.payout_snapshots import create_snapshot
 
+        first = self._pay_and_get_payout()
+        second = create_snapshot(
+            deal_id=self.scenario.deal.pk,
+            traveler_id=self.scenario.traveler.pk,
+            amount_eur_cents=3_200,
+        )
         assert first.pk == second.pk
         assert Payout.objects.filter(deal=self.scenario.deal).count() == 1
 
     def test_creating_the_payout_arms_a_release_check_that_holds_it_shut(self):
-        """Phase 4 turned this job into a real gate, and it still refuses.
-
-        The payout is armed at funding, long before anyone knows when delivery
-        will be confirmed, so this job is the safety net rather than the
-        trigger. Running it on a Deal that has not been delivered must leave
-        the payout exactly where it was.
-        """
-
-        payout = ensure_payout_for_deal(
-            deal_id=self.scenario.deal.pk,
-            traveler_id=self.scenario.traveler.pk,
-            amount_eur_cents=3_200,
-        )
+        payout = self._pay_and_get_payout()
         job = ScheduledJob.objects.get(
             kind=ScheduledJob.Kind.PAYOUT_RELEASE_CHECK,
             payload__payout_id=payout.pk,
@@ -514,62 +439,44 @@ class ManualPayoutTests(TestCase):
         assert caught.exception.code == "payout_not_releasable"
         assert caught.exception.details()["payout_status"] == "not_eligible"
 
-    def test_a_released_payout_settles_with_a_full_audit_record(self):
+    def test_a_released_payout_cannot_be_converted_at_the_old_staff_boundary(self):
         self._release_for_phase_four()
-
-        settled = complete_manual_payout(
-            payout_id=self.payout.pk,
-            admin_actor_id=self.scenario.admin.pk,
-            payout_currency="DZD",
-            payout_amount_minor=48_000,
-            fx_rate_micros=150_000_000,
-            reference="BANK-REF-77",
-            receipt_url="https://receipts.test/77",
-            notes="Settled by wire",
-        )
-
-        assert settled.status == Payout.Status.PAID
-        assert settled.method == Payout.Method.MANUAL
-        assert settled.payout_currency == "DZD"
-        assert settled.payout_amount_minor == 48_000
-        assert settled.payout_amount_exponent == 0
-        assert settled.fx_rate_micros == 150_000_000
-        assert settled.admin_actor_id == self.scenario.admin.pk
-        assert settled.reference == "BANK-REF-77"
-        assert settled.paid_at is not None
-        # The EUR obligation is what the ledger discharges.
+        with self.assertRaises(PayoutNotReleasable):
+            complete_manual_payout(
+                payout_id=self.payout.pk, admin_actor_id=self.scenario.admin.pk,
+                payout_currency="DZD", payout_amount_minor=48_000,
+                fx_rate_micros=150_000_000, reference="BANK-REF-77",
+                receipt_url="https://receipts.test/77", notes="Settled by wire",
+            )
+        self.payout.refresh_from_db()
+        assert self.payout.status == Payout.Status.ELIGIBLE
+        assert self.payout.method == Payout.Method.STRIPE_TRANSFER
+        assert self.payout.payout_currency == "EUR"
+        assert self.payout.payout_amount_minor == 3_200
+        assert self.payout.fx_rate_micros is None
+        assert self.payout.admin_actor_id is None
+        assert not self.payout.reference
+        assert self.payout.paid_at is None
         from apps.finance import ledger
         from apps.finance.models import LedgerAccount
 
-        assert (
-            ledger.account_balance(
-                LedgerAccount.TRAVELER_PAYABLE, user_id=self.scenario.traveler.pk
-            )
-            == 0
-        )
+        assert ledger.account_balance(
+            LedgerAccount.TRAVELER_PAYABLE, user_id=self.scenario.traveler.pk,
+        ) == -3200
 
-    def test_settling_twice_pays_once(self):
+    def test_repeated_free_form_settlement_creates_no_ledger_posting(self):
         self._release_for_phase_four()
-        first = complete_manual_payout(
-            payout_id=self.payout.pk,
-            admin_actor_id=self.scenario.admin.pk,
-            payout_currency="EUR",
-            payout_amount_minor=3_200,
-            reference="TRF-2",
-        )
-        second = complete_manual_payout(
-            payout_id=self.payout.pk,
-            admin_actor_id=self.scenario.admin.pk,
-            payout_currency="EUR",
-            payout_amount_minor=3_200,
-            reference="TRF-2",
-        )
-
+        for _ in range(2):
+            with self.assertRaises(PayoutNotReleasable):
+                complete_manual_payout(
+                    payout_id=self.payout.pk, admin_actor_id=self.scenario.admin.pk,
+                    payout_currency="EUR", payout_amount_minor=3_200, reference="TRF-2",
+                )
+        self.payout.refresh_from_db()
+        assert self.payout.paid_at is None
         from apps.finance.models import LedgerTransaction
 
-        assert first.pk == second.pk
-        assert first.paid_at == second.paid_at
-        assert LedgerTransaction.objects.filter(kind="payout").count() == 1
+        assert LedgerTransaction.objects.filter(kind="payout").count() == 0
 
     def test_settlement_without_a_reference_is_refused(self):
         self._release_for_phase_four()
@@ -659,9 +566,13 @@ class ManualRefundSettlementTests(TestCase):
         assign_admin_roles(self.scenario.admin, (AdminRole.FINANCE,))
         self.scenario.accept(reward_eur_cents=3_200)
         self.order = self.scenario.balance_order()
-        self.attempt = pay_order_with_mock(self.client, self.order)
-        # Re-badge the capture as Chargily: that rail has no refund endpoint.
-        PaymentAttempt.objects.filter(pk=self.attempt.pk).update(provider="chargily")
+        from apps.finance.payout_profiles import set_preference
+        from .factories import enable_test_chargily, pending_test_capture, reconcile_test_capture
+
+        enable_test_chargily()
+        set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+        self.attempt = pending_test_capture(self.order, provider="chargily")
+        assert reconcile_test_capture(self.attempt) == "applied"
         self.attempt.refresh_from_db()
 
     def _client(self, user):

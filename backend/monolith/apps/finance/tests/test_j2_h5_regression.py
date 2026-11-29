@@ -53,12 +53,12 @@ from apps.finance.settlement import assert_deal_reconciles
 from .factories import build_scenario
 from .payout_execution_harness import BANK, CONNECTED, CONTROLLER_SUMMARY, H3_SETTINGS
 
-pytestmark = [
+pytestmark = [*[
     pytest.mark.django_db(transaction=True),
     pytest.mark.skipif(
         connection.vendor != "postgresql", reason="H5 requires PostgreSQL snapshots"
     ),
-]
+], pytest.mark.usefixtures("simulated_stripe")]
 
 #: Reward 2000 + commission 500 + boost 800 + boost commission 200.
 EXPECTED_BALANCE = 3_500
@@ -161,6 +161,9 @@ def _give_traveler_a_eur_payout_route(traveler):
 def _build_world():
     """One J2 delivery, paid the J2 way, through production services only."""
 
+    from .test_phase8fc_provider_currency import enable_in_active_settings
+
+    enable_in_active_settings(stripe_enabled=True)
     scenario = build_scenario(prefix="j2h5", open_request=False)
     request = scenario.delivery_request
 
@@ -186,8 +189,8 @@ def _build_world():
     )
     request.refresh_from_db()
 
-    deal = scenario.accept(reward_eur_cents=2_000)
     _give_traveler_a_eur_payout_route(scenario.traveler)
+    deal = scenario.accept(reward_eur_cents=2_000)
     balance = scenario.balance_order()
     _capture(balance, tag="balance")
     return scenario, deal, balance, deposit

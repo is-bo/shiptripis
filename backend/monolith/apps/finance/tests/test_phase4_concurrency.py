@@ -284,7 +284,7 @@ class DisputeVersusProtectionExpiryRaceTests(Phase4ConcurrencyTestCase):
         deal = scenario.deal
         deadline = timezone.now() - timedelta(seconds=1)
         Deal.objects.filter(pk=deal.pk).update(protection_ends_at=deadline)
-        assert evaluate_payout_release(deal_id=deal.pk) == "released"
+        assert evaluate_payout_release(deal_id=deal.pk) == "payout_eligible"
 
         with patch(
             "django.utils.timezone.now", return_value=deadline - timedelta(seconds=1)

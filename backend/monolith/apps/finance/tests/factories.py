@@ -19,10 +19,12 @@ import hashlib
 import hmac
 import json
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db.models import F, Value
 from django.db.models.functions import Least
 from django.utils import timezone
@@ -297,7 +299,7 @@ def build_scenario(
     )
     from apps.finance import providers
 
-    if providers.StripeGateway is SimulatedStripe:
+    if providers.StripeGateway is SimulatedStripe and settings.PAYOUT_PROFILES_ENABLED:
         ready_for_test_eur(traveler)
     return Scenario(
         sender=sender,
@@ -399,6 +401,20 @@ class SimulatedStripe(MockGateway):
     name = "stripe"
 
 
+@contextmanager
+def simulated_stripe_rail():
+    from unittest.mock import patch
+
+    from django.test import override_settings
+    from apps.finance import providers
+
+    with (
+        override_settings(PAYOUT_PROFILES_ENABLED=True, STRIPE_CONNECT_ALLOWED_COUNTRIES=["FR"]),
+        patch.object(providers, "StripeGateway", SimulatedStripe),
+    ):
+        yield
+
+
 def ready_for_test_eur(traveler):
     from apps.finance.models import PayoutMethodVersion, StripePayoutAccount
     from apps.finance.payout_profiles import set_preference
@@ -442,8 +458,9 @@ def settle_test_eur(payout):
     gateway = FakeConnect(balance_available=payout.amount_eur_cents)
     with override_settings(**H3_SETTINGS):
         execute_payout(payout.pk, gateway=gateway)
+        execute_payout(payout.pk, gateway=gateway)
         gateway.payout_status = "paid"
-        reconcile_payout(payout.pk, gateway=gateway)
+        reconcile_payout(payout_id=payout.pk, gateway=gateway)
     payout.refresh_from_db()
     return payout
 

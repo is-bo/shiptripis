@@ -604,3 +604,15 @@ def test_postgres_manual_races(configured_h4, race):
                 if hold.amount_exposure_eur_cents == 0
                 else "dispatch_committed"
             )
+
+@pytest.mark.django_db
+def test_manual_commit_refuses_a_prepared_source_that_no_longer_matches(configured_h4):
+    s, payout, _ = build_manual(prefix="c1-wrong-source")
+    prepare(actor=s.admin, payout_id=payout.pk, expected_state_version=payout.state_version)
+    PaymentAttempt.objects.filter(pk=payout.funding_attempt_id).update(fx_rate_micros=280000000)
+    with pytest.raises(ValidationError, match="funding provenance"):
+        begin(actor=s.admin, payout_id=payout.pk, sequence=1)
+    payout.refresh_from_db()
+    assert payout.status == "scheduled"
+    assert payout.attempts.get().status == "prepared"
+    assert not LedgerEntry.objects.filter(payout=payout).exists()

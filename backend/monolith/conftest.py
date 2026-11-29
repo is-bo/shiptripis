@@ -98,14 +98,12 @@ def _a_loaded_user_is_saved_by_name():
 
 
 @pytest.fixture
-def simulated_stripe(monkeypatch, settings):
+def simulated_stripe():
     """Keep the payment workflow real and substitute only Stripe's network adapter."""
-    from apps.finance import providers
-    from apps.finance.tests.factories import SimulatedStripe
+    from apps.finance.tests.factories import simulated_stripe_rail
 
-    settings.PAYOUT_PROFILES_ENABLED = True
-    settings.STRIPE_CONNECT_ALLOWED_COUNTRIES = ["FR"]
-    monkeypatch.setattr(providers, "StripeGateway", SimulatedStripe)
+    with simulated_stripe_rail():
+        yield
 
 
 # -- CI shards ------------------------------------------------------------------

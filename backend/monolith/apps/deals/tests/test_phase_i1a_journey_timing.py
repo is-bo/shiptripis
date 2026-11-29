@@ -436,17 +436,18 @@ class SnapshotPayoutFloorTests(TestCase):
         """
 
         from apps.finance.payout_profiles import set_preference
-        from apps.finance.tests.factories import build_scenario, pay_order_with_mock
+        from apps.finance.tests.factories import (
+            build_scenario, enable_test_chargily, pending_test_capture, reconcile_test_capture,
+        )
 
         from .phase4_factories import (
             confirm_delivery as _confirm,
             confirm_pickup as _pickup,
-            enable_mock_rail,
             record_recipient as _recipient,
             release_delivery_code as _release,
         )
 
-        enable_mock_rail()
+        enable_test_chargily()
         base = build_scenario(prefix=prefix)
         base.accept(reward_eur_cents=2_000)
         set_preference(
@@ -455,7 +456,8 @@ class SnapshotPayoutFloorTests(TestCase):
             enabled=True,
             expected_revision=0,
         )
-        pay_order_with_mock(self.client, base.balance_order())
+        capture = pending_test_capture(base.balance_order(), provider="chargily")
+        assert reconcile_test_capture(capture) == "applied"
         base.deal.refresh_from_db()
         assert base.deal.status == Deal.Status.FUNDED, base.deal.status
         scenario = Phase4Scenario(base=base)
@@ -1118,7 +1120,7 @@ class ActiveSendingTests(TestCase):
         from apps.finance.payout_mobile import payout_attention, payouts_for
 
         payout = payouts_for(scenario.traveler).get(deal=deal)
-        assert not payout.snapshot_version
+        assert payout.snapshot_version
         assert payout_attention(payout) == {
             "block_reason": None, "needs_attention": False, "attention_owner": None,
         }

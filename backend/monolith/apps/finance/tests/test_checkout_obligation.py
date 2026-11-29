@@ -12,6 +12,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.utils import timezone
 
 from apps.finance import jobs, services
@@ -26,6 +28,9 @@ from apps.finance.services import (
 
 from .factories import claim
 from .test_held_payments import HeldPaymentTestCase
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 #: The retry delay's cap: how long a settle job whose tries ran out waits
 #: before the sweep's next read.

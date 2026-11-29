@@ -46,8 +46,6 @@ from .test_phase8fh4_manual import configured_h4, image_upload  # noqa: F401
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
 
-pytestmark = pytest.mark.usefixtures("simulated_stripe")
-
 SECRET_CCP = "6283749105"
 SECRET_RIP = ccp_rip(SECRET_CCP)
 

@@ -511,7 +511,7 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     if request.method == "POST":
         chosen = request.POST.get("provider", "")
         if chosen not in {row["provider"] for row in providers}:
-            return _no_rail(request, lang)
+            return _unavailable(request, lang)
         email = (request.POST.get("email") or "").strip()[:254]
         if email_required:
             try:

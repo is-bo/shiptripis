@@ -27,7 +27,6 @@ from apps.deals.tests.phase4_factories import delivered_scenario, rewind_deal
 from apps.disputes.models import Dispute
 from apps.disputes.services import DisputeError, open_dispute, resolve_dispute
 from apps.finance.models import Payout
-from apps.finance.services import complete_manual_payout
 from apps.finance.settlement import (
     LedgerAccount,
     SettlementError,
@@ -143,15 +142,13 @@ class DoublePayRegressionTests(TestCase):
             admin_actor_id=self.scenario.admin.pk,
             resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
         )
-        # 4. The operator actually sends the money.
+        # 4. The frozen EUR instruction reaches its bank payout.
+        from apps.finance.tests.factories import settle_test_eur
+        from apps.deals.tests.phase4_factories import freeze_at
+
         payout = Payout.objects.get(deal_id=self.deal.pk)
-        complete_manual_payout(
-            payout_id=payout.pk,
-            admin_actor_id=self.scenario.admin.pk,
-            payout_currency="EUR",
-            payout_amount_minor=int(payout.amount_eur_cents),
-            reference="BANK-REF-1",
-        )
+        with freeze_at(self.deal.protection_ends_at + timedelta(seconds=2)):
+            settle_test_eur(payout)
         self.payout = Payout.objects.get(pk=payout.pk)
         assert self.payout.status == Payout.Status.PAID
 

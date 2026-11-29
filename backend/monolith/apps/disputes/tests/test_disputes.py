@@ -284,7 +284,7 @@ class DisputeVersusProtectionExpiryTests(TestCase):
         scenario = delivered_scenario(self.client, prefix="race-b")
         deadline = scenario.deal.protection_ends_at
         with freeze_at(deadline):
-            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "released"
+            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "payout_eligible"
         assert Payout.objects.get(deal_id=scenario.deal.pk).status == (
             Payout.Status.ELIGIBLE
         )
@@ -304,7 +304,7 @@ class DisputeVersusProtectionExpiryTests(TestCase):
         scenario = delivered_scenario(self.client, prefix="race-c")
         deadline = scenario.deal.protection_ends_at
         with freeze_at(deadline):
-            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "released"
+            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "payout_eligible"
         with freeze_at(deadline + timedelta(minutes=5)):
             with self.assertRaises(DisputeError) as caught:
                 open_dispute(

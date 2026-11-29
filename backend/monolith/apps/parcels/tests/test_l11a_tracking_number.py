@@ -549,6 +549,9 @@ class EmailContextTests(TestCase):
             assert message.context["tracking_number"] == tracking.for_deal(deal)
 
     def test_the_owner_hears_the_number_and_the_guest_never_does(self):
+        from apps.deals.tests.phase4_factories import enable_mock_rail
+
+        enable_mock_rail()
         scenario = build_scenario(prefix="l11a-mail-guest")
         scenario.accept()
         order = scenario.balance_order()
@@ -578,6 +581,9 @@ class EmailContextTests(TestCase):
         assert "WSL-" not in text + html
 
     def test_a_deposit_refund_names_the_request_to_its_owner_only(self):
+        from apps.deals.tests.phase4_factories import enable_mock_rail
+
+        enable_mock_rail()
         scenario = build_scenario(prefix="l11a-mail-deposit", open_request=False)
         order = ensure_posting_deposit_order(delivery_request=scenario.delivery_request)
         issued = create_guest_link(order_id=order.pk, actor_id=scenario.sender.pk)

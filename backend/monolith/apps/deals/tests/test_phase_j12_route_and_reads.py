@@ -29,7 +29,7 @@ from apps.deals.route import funded_route
 from apps.matching.v1_services import accept_offer
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.deals.tests.phase4_factories import enable_mock_rail
 
 
@@ -48,6 +48,9 @@ class CanonicalFundedRouteTests(CanonicalOfferFixture, TestCase):
     def setUp(self):
         enable_mock_rail()
         self.build_world()
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         offer = self.propose()
         self.deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
         from apps.finance.models import PaymentOrder
@@ -168,6 +171,9 @@ class ReadCostTests(CanonicalOfferFixture, TestCase):
     def setUp(self):
         enable_mock_rail()
         self.build_world()
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         offer = self.propose()
         self.deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
         from apps.finance.models import PaymentOrder

@@ -490,6 +490,7 @@ class GuestPayerTests(TestCase):
                 revoke_guest_link(order_id=balance.pk, actor_id=stranger.pk)
 
     def test_reissuing_retires_the_previous_link_and_says_so(self):
+        enable_mock_rail()
         scenario = build_scenario(prefix="j2g5")
         scenario.accept(reward_eur_cents=2_000)
         balance = scenario.balance_order()
@@ -637,7 +638,7 @@ class GuestPayerTests(TestCase):
         # A rail the page did not offer is refused rather than passed through.
         refused = browser.post(
             f"/pay/guest/{issued.token}",
-            {"provider": "stripe", "email": "neighbour@example.com"},
+            {"provider": "chargily", "email": "neighbour@example.com"},
             secure=True,
             HTTP_ORIGIN="null",
         )

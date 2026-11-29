@@ -81,7 +81,7 @@ class ProtectionWindowTests(TestCase):
     def test_exactly_at_the_deadline_the_payout_becomes_eligible(self):
         boundary = self.deal.protection_ends_at
         with freeze_at(boundary):
-            assert evaluate_payout_release(deal_id=self.deal.pk) == "released"
+            assert evaluate_payout_release(deal_id=self.deal.pk) == "payout_eligible"
         payout = self.payout()
         assert payout.status == Payout.Status.ELIGIBLE
         assert payout.eligible_at == boundary
@@ -131,6 +131,24 @@ class ProtectionWindowTests(TestCase):
         assert recipients == {self.deal.sender_id, self.deal.traveler_id}
 
 
+    def test_blocked_payout_closes_protection_and_never_says_eligible(self):
+        payout = self.payout()
+        payout.block_reason = "payout_setup_required"
+        payout.save(update_fields=["block_reason"])
+        with freeze_at(self.deal.protection_ends_at):
+            for _ in range(2):
+                assert evaluate_payout_release(deal_id=self.deal.pk) == "payout_blocked"
+        self.deal.refresh_from_db()
+        payout.refresh_from_db()
+        assert self.deal.status == Deal.Status.COMPLETED
+        assert payout.status == Payout.Status.BLOCKED
+        assert DealEvent.objects.filter(deal_id=self.deal.pk, kind=DealEvent.Kind.PROTECTION_EXPIRED).count() == 1
+        assert not DealEvent.objects.filter(deal_id=self.deal.pk, kind=DealEvent.Kind.PAYOUT_ELIGIBLE).exists()
+        assert OutboundMessage.objects.filter(
+            deal_id=self.deal.pk, kind=OutboundMessage.Kind.PROTECTION_ENDED,
+        ).count() == 2
+
+
 class ProtectionJobDurabilityTests(TestCase):
     """The obligation is the row, not the timer that happened to be running."""
 
@@ -161,7 +179,7 @@ class ProtectionJobDurabilityTests(TestCase):
         # email obligations, and this host has no Redis for them to reach.
         job = ScheduledJob.objects.get(key=job_key)
         assert job.status == ScheduledJob.Status.SUCCEEDED, job.last_error
-        assert job.last_result == "released"
+        assert job.last_result == "payout_eligible"
 
         payout = Payout.objects.get(deal_id=self.deal.pk)
         assert payout.status == Payout.Status.ELIGIBLE
@@ -268,7 +286,7 @@ class PayoutGatePreconditionTests(TestCase):
                     status=Payout.Status.ELIGIBLE, eligible_at=None
                 )
 
-    def test_a_manual_settlement_is_refused_until_the_gate_opens(self):
+    def test_free_form_manual_settlement_is_refused_before_and_after_release(self):
         from apps.finance.services import PayoutNotReleasable, complete_manual_payout
 
         scenario = delivered_scenario(self.client, prefix="gate5")
@@ -284,14 +302,17 @@ class PayoutGatePreconditionTests(TestCase):
 
         rewind_deal(scenario.deal, timedelta(hours=49))
         evaluate_payout_release(deal_id=scenario.deal.pk)
-        settled = complete_manual_payout(
-            payout_id=payout.pk,
-            admin_actor_id=scenario.admin.pk,
-            payout_currency="EUR",
-            payout_amount_minor=int(payout.amount_eur_cents),
-            reference="TESTREF-1",
-        )
-        assert settled.status == Payout.Status.PAID
+        with self.assertRaises(PayoutNotReleasable):
+            complete_manual_payout(
+                payout_id=payout.pk,
+                admin_actor_id=scenario.admin.pk,
+                payout_currency="EUR",
+                payout_amount_minor=int(payout.amount_eur_cents),
+                reference="TESTREF-1",
+            )
+        payout.refresh_from_db()
+        assert payout.status == Payout.Status.ELIGIBLE
+        assert payout.paid_at is None
 
 
 class ProtectionSnapshotTests(TestCase):

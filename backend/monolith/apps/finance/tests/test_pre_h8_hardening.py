@@ -24,7 +24,6 @@ from apps.finance.payout_profiles import (
     assign_identity_review, attest_identity, revoke_identity, submit_dzd_profile,
 )
 from apps.finance.payout_release import evaluate_payout_release
-from apps.finance.payout_snapshots import create_snapshot
 from .factories import build_scenario, ccp_rip, request_like
 from .payout_execution_harness import H3_SETTINGS, build_stripe_payout
 from .test_phase8fh4_manual import build_manual, configured_h4, image_upload  # noqa: F401
@@ -195,8 +194,11 @@ def test_future_snapshot_cannot_reuse_superseded_identity(configured_h4):
         future.sender = s.sender
         future.delivery_request = request_like(s.delivery_request)
         future.accept(reward_eur_cents=6000)
-    # Isolate the routing contract; no provider capture or financial-row rewrite.
-    new = create_snapshot(deal_id=future.deal.pk, traveler_id=s.traveler.pk, amount_eur_cents=6000)
+    from .factories import pending_test_capture, reconcile_test_capture
+
+    capture = pending_test_capture(future.balance_order(), provider="chargily")
+    assert reconcile_test_capture(capture) == "applied"
+    new = Payout.objects.get(deal=future.deal)
     assert new.method_version_id == payout.method_version_id
     assert not approved_profile(profile, funded_payout=new)
     assert not approved_profile(profile)
