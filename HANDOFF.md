@@ -35,8 +35,8 @@ public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC
   (payment currencies), then F2 (payout screens), followed by end-to-end payment and payout testing.
   Submit the tested release to Google and Apple. Profile photos, route improvements and cleanup can
   proceed separately while the stores review it. Each server or app step still needs its own OK.
-- **G1-C in progress** on `codex/g1-c-checkout-gate`. New frontend work follows the existing Wassla
-  design language and tokens in `DESIGN.md` and `mobile/lib/design/`.
+- **Next code package: C1.** New frontend work follows the existing Wassla design language and
+  tokens in `DESIGN.md` and `mobile/lib/design/`.
 - **Reasoning support:** Ismail authorized an Astra subagent for difficult design or diagnosis
   questions. The assigned builder still writes the code and the coordinator reviews the pull request.
 
@@ -96,6 +96,12 @@ L2 [#80](https://github.com/is-bo/shiptripis/pull/80)
 (`42b53262cb54fb46a42a170b4b87147e5caa9fdf`, 2026-11-29 Lagos): removed old trips, product requests
 and schema versions. All 11 checks passed on the updated branch, including Schema drift.
 The [L2 phase record](docs/PHASE_L2_CATALOGUE_PLACES.md#remaining-cleanup) lists the follow-ups.
+
+G1-C [#81](https://github.com/is-bo/shiptripis/pull/81)
+(`e6403ff5936eec2b7059d77fd3737bc998e184a4`, 2026-11-29 Lagos): checkout taps and payment screens
+share one server decision, and older phone reads cannot restore a refused payment action.
+All 11 checks passed, including Schema drift. See the
+[phase record and 360 px screenshots](docs/PHASE_G1C_CHECKOUT_GATE.md).
 
 ### 0.4 Next packages, in order (each planned in `docs/WASSLA_PHONE_TEST_2_PLAN.md`, each reviewed by Astra)
 Replaced by plan section 9 (see 0.0); kept for the package descriptions.
