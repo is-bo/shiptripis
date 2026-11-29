@@ -22,6 +22,7 @@ import 'package:shiptrip/features/profile/dzd_setup_screen.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
+import 'phase8fh6b_payout_screens_test.dart' show payoutMethodsFixture;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
@@ -246,7 +247,18 @@ void main() {
     testWidgets('MOB-11 DZD empty, malformed and valid in $locale', (
       tester,
     ) async {
-      await pumpApp(tester, const DzdSetupScreen(), locale: Locale(locale));
+      final backend = FakeBackend()
+        ..on(
+          'GET',
+          '/api/payouts/methods',
+          FakeResponse(200, payoutMethodsFixture()),
+        );
+      await pumpApp(
+        tester,
+        const DzdSetupScreen(),
+        container: containerFor(backend),
+        locale: Locale(locale),
+      );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DzdSetupScreen)));
       final inputs = find.byType(TextFormField);
@@ -267,7 +279,7 @@ void main() {
       expect(find.text(l.validationRipDigits), findsOneWidget);
 
       await tester.enterText(inputs.at(3), '12');
-      await tester.enterText(inputs.at(4), '12345678901234567890');
+      await tester.enterText(inputs.at(4), '00799999000012345612');
       expect(form.validate(), isTrue);
     });
 

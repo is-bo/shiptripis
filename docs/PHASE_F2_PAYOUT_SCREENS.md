@@ -59,7 +59,9 @@ The guest surface continues to omit the member bearer and private order data.
 | Local UI matrix | `f2_payout_evidence_test.dart` renders the real widgets at 360 logical pixels with bundled fonts. English, French and Arabic passed in both brightness modes. |
 
 The S1 cheque test now supplies the F1 methods response and opens the labeled gallery action.
-Its member-switch and network assertions are preserved.
+Its member-switch and network assertions are preserved. The J93 validation tests now mount
+with an eligible F1 response and keep all five field checks in each language. The J3 sheet test
+now supplies C1's link state and `can_create`, keeps its sharing assertions, and checks link creation.
 
 ## 360 px screenshots
 
