@@ -130,8 +130,10 @@ Replaced by plan section 9 (see 0.0); kept for the package descriptions.
 
 **O4 payout setup:** Ismail created the dedicated Backblaze B2 bucket
 `wassla-payout-evidence-e8880c` for crossed-cheque evidence. The VPS has payout encryption keys.
-Payout profiles stay off until the private bucket is configured with credentials restricted to
-object access in that bucket and a synthetic upload and read pass. Stripe Connect and payout
+On 2026-11-29 the VPS verified the bucket was private and a synthetic S3 upload, read and cleanup
+worked. Backblaze closed the connection on the app's conditional upload (`If-None-Match: *`), and
+the tested key also carried bucket settings permissions. No key was installed. Payout profiles stay
+off until the app's upload works and the bucket has an object-scoped key. Stripe Connect and payout
 execution require separate approval.
 
 ### 0.5 Live server
