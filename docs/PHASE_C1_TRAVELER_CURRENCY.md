@@ -48,7 +48,7 @@ payout and its ledger entries as recorded.
 | --- | --- |
 | Owner and guest options, stale resume and authorized checkout | `test_phase8fc_provider_currency.py`, `test_checkout_gate.py`, `test_guest_payment.py`, `test_j7c_guest_link_ux.py` |
 | Profiles off, wrong currency, late capture and payout replay | `TravelerCurrencyTests` and `test_phase8fh1_foundations.py` |
-| Deposit rail mismatch, profiles off and frozen DZD balance | `test_posting_deposit.py` and `test_j2_pricing_deposit_guest.py` |
+| Deposit rail mismatch, profiles off and frozen DZD balance | `test_posting_deposit.py` covers counter acceptance after the traveler restores consent, and unapplied captures with a different rate or mode. `test_j2_pricing_deposit_guest.py` covers the posting and guest entry points. |
 | Locking and serial preference changes | `test_f1_payout_method_set_race.py`, `test_concurrency.py` |
 | DZD reservation, receipt, review and replay | `test_phase8fh4_manual.py` and `test_payout_initial_setup_reconciliation.py` |
 | EUR dispatch source and protection | `test_phase8fh3_execution.py`, `test_phase4_protection.py`, and `test_phase4_settlement_bounds.py` |

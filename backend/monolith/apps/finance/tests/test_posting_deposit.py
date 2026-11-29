@@ -541,6 +541,58 @@ class DepositCreditTests(DepositTestCase):
         assert incompatible.refunds.get().provider == "chargily"
         assert not Payout.objects.filter(deal=deal).exists()
 
+    def test_counter_acceptance_uses_the_travelers_choice_and_current_deposit(self):
+        from apps.finance.models import TravelerPayoutMethod
+        from apps.finance.payout_profiles import set_preference
+        from apps.matching.models import Offer
+
+        deposit = self._paid_deposit()
+        offer = self.scenario.propose(reward_eur_cents=3200)
+        traveler = self.scenario.traveler
+        counter = self.client_for(traveler).post(
+            reverse("offers-counter-v1", args=[offer.pk]),
+            {"traveler_reward_eur_cents": 3400}, format="json",
+        )
+        assert counter.status_code == 201, counter.data
+        eur = TravelerPayoutMethod.objects.get(traveler=traveler, currency="EUR")
+        eur = set_preference(actor=traveler, currency="EUR", enabled=False, expected_revision=eur.revision)
+        sender = self.client_for(self.scenario.sender)
+        accept = reverse("offers-accept", args=[counter.data["id"]])
+        denied = sender.post(accept, {}, format="json")
+        assert denied.status_code == 409 and denied.data["code"] == "payout_preference_required"
+        assert Offer.objects.get(pk=counter.data["id"]).status == Offer.Status.PENDING
+        assert not PaymentOrder.objects.filter(credit_source=deposit).exists()
+
+        set_preference(actor=traveler, currency="EUR", enabled=True, expected_revision=eur.revision, country="FR")
+        accepted = sender.post(accept, {}, format="json")
+        assert accepted.status_code == 201, accepted.data
+        balance = PaymentOrder.objects.get(deal_id=accepted.data["id"], purpose="deal_balance")
+        assert balance.credit_source_id == deposit.pk
+        assert balance.credited_eur_cents == deposit.paid_eur_cents
+        assert balance.amount_eur_cents == 4250
+
+    def test_conflicting_dzd_rate_or_mode_is_unapplied(self):
+        from apps.finance.models import Payout
+        from apps.finance.payout_profiles import set_preference
+        from .factories import enable_test_chargily, pending_test_capture, reconcile_test_capture
+
+        enable_test_chargily()
+        deposit = ensure_posting_deposit_order(delivery_request=self.scenario.delivery_request)
+        source = pending_test_capture(deposit, provider="chargily")
+        assert reconcile_test_capture(source) == "applied"
+        set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+        deal = self.scenario.accept(reward_eur_cents=3200)
+        order = self.scenario.balance_order()
+        outstanding = order.outstanding_eur_cents
+        for rate, mode in ((280000000, "test"), (source.fx_rate_micros, "live")):
+            with self.subTest(rate=rate, mode=mode):
+                attempt = pending_test_capture(order, provider="chargily", provider_mode=mode, rate=rate)
+                assert reconcile_test_capture(attempt) == "unapplied_payment_refunded"
+                assert attempt.refunds.get().provider_mode == mode
+                order.refresh_from_db()
+                assert order.outstanding_eur_cents == outstanding
+                assert not Payout.objects.filter(deal=deal).exists()
+
     def test_dzd_deposit_prices_the_remaining_checkout_and_frozen_payout(self):
         from dataclasses import replace
         from unittest.mock import patch

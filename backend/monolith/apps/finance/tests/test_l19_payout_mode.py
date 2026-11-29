@@ -31,12 +31,7 @@ from apps.finance.models import (
     Payout,
 )
 from apps.finance.payout_snapshots import deal_funding_order, funding_attempt
-from .factories import pending_test_capture, reconcile_test_capture
-
-from .factories import build_scenario
-
-
-pytestmark = pytest.mark.usefixtures("simulated_stripe")
+from .factories import build_scenario, pending_test_capture, reconcile_test_capture
 
 KEYRING = {
     "PAYOUT_DATA_KEYRING": json.dumps({"l19": base64.b64encode(b"n" * 32).decode()}),
