@@ -128,10 +128,11 @@ Replaced by plan section 9 (see 0.0); kept for the package descriptions.
 4. **A1**, route alert offer after an empty search and after posting (after P3B).
 5. **M3**, other departure cities, browse only (after A1 and M2).
 
-**O4 payout setup:** The VPS has payout encryption keys and still needs a dedicated private
-Backblaze B2 bucket for crossed-cheque evidence and credentials restricted to that bucket.
-Ismail will create the bucket. Payout profiles stay off until the private storage is configured
-and a synthetic upload and read pass. Stripe Connect and payout execution require separate approval.
+**O4 payout setup:** Ismail created the dedicated Backblaze B2 bucket
+`wassla-payout-evidence-e8880c` for crossed-cheque evidence. The VPS has payout encryption keys.
+Payout profiles stay off until the private bucket is configured with credentials restricted to
+object access in that bucket and a synthetic upload and read pass. Stripe Connect and payout
+execution require separate approval.
 
 ### 0.5 Live server
 Release `055cd9106b2c030050a91023ff186bb13b0d8581` (deployed 2026-11-29 Lagos). Public health and
