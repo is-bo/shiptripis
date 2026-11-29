@@ -933,8 +933,7 @@ class MechanicalChecks(HeldPaymentTestCase):
         assert writers == {("finance/services.py", "reconcile_attempt")}
 
     def test_the_three_predicates_are_stated_once(self):
-        # The Python restatements in `next_checkout` and `_hands_back` are
-        # G1-C's to remove (one gate function).
+        # The checkout gate receives database annotations from these predicates.
         for token in ("checkout_final_at__isnull", "HELD_PAYMENT_CODES", "UNVERIFIED_"):
             with self.subTest(token):
                 found = {

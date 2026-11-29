@@ -4164,7 +4164,11 @@ class LAr extends L {
 
   @override
   String get paymentUnderReviewBody =>
-      'يجري التحقق من دفعة لهذا الطلب، فلا تدفع مرة أخرى. ستُحدَّث هذه الصفحة عند انتهاء التحقق.';
+      'يجري التحقق من دفعة لهذا الطلب. يُرجى عدم الدفع مرة أخرى. تحقّق مجددًا لمعرفة آخر المستجدات.';
+
+  @override
+  String get paymentStatusRefreshFailed =>
+      'تعذّر تحديث حالة الدفع. تُعرض آخر حالة مؤكّدة.';
 
   @override
   String get guestPayPurposeDeposit => 'عربون لطلب توصيل';

@@ -1499,11 +1499,10 @@ class PaymentRepository {
         ),
       );
 
-  /// Anonymous. Every invalid reason collapses to one `guest_link_invalid`
-  /// response so a prober learns nothing.
+  /// The same status and checkout options as the public guest payment page.
   Future<GuestPaymentView> guestView(String token) async =>
       GuestPaymentView.fromJson(
-        await _api.getObject('/api/payments/guest/$token'),
+        await _api.getObject('/pay/guest/$token', query: {'format': 'json'}),
       );
 
   /// Starts the anonymous hosted checkout. The email is a receipt destination

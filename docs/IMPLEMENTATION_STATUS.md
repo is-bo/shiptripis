@@ -1,5 +1,16 @@
 # Waçla V1 Implementation Status
 
+## Wassla checkout gate and payment screens (G1-C, 2026-11-29)
+
+- One checkout gate decides the next tap and the state offered by the owner and guest screens.
+  A held payment blocks further checkout and gives the payer a way to check its status.
+- Each phone order or guest link has one Riverpod read. A checkout outcome refreshes that read.
+  Out-of-order replies leave the newer state in place. A failed refresh keeps the last confirmed
+  state and shows a retry message.
+- The guest app reads the existing guest page's JSON presentation. Checkout authority and the
+  earlier payment API keep their existing invalid-link behavior.
+- See [the phase record](PHASE_G1C_CHECKOUT_GATE.md) for the test evidence and 360 px screenshots.
+
 ## Wassla — Catalogue places and the removal of old listing shapes (L2, 2026-11-28)
 
 - Requests, journeys and legs require both catalogue places. Matches require a journey and both

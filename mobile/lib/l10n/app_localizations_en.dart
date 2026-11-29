@@ -4163,7 +4163,11 @@ class LEn extends L {
 
   @override
   String get paymentUnderReviewBody =>
-      'A payment for this order is being checked, so don’t pay again. This updates once the check is done.';
+      'A payment for this order is being checked. Please don’t pay again. Check again for an update.';
+
+  @override
+  String get paymentStatusRefreshFailed =>
+      'We couldn’t refresh the payment status. You’re seeing the last confirmed status.';
 
   @override
   String get guestPayPurposeDeposit => 'Deposit for a delivery request';

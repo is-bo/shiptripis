@@ -339,13 +339,17 @@ enum CheckoutState {
   inProgress,
 
   /// A payment was made and its money is settling.
-  settling;
+  settling,
+
+  /// A payment has been reported and is being checked.
+  underReview;
 
   static CheckoutState parse(Object? raw) => switch (raw) {
     'resumable' => resumable,
     'guest_paying' => guestPaying,
     'in_progress' => inProgress,
     'settling' => settling,
+    'under_review' => underReview,
     _ => ready,
   };
 }
@@ -825,6 +829,20 @@ class DealPaymentState {
 
 /// The anonymous view behind a guest payment link. Carries no counterparty
 /// information at all — by design.
+enum GuestCheckoutState {
+  ready,
+  inProgress,
+  paid,
+  inactive;
+
+  static GuestCheckoutState parse(Object? raw) => switch (raw) {
+    'in_progress' => inProgress,
+    'paid' => paid,
+    'inactive' => inactive,
+    _ => ready,
+  };
+}
+
 class GuestPaymentView {
   const GuestPaymentView({
     required this.description,
@@ -834,7 +852,7 @@ class GuestPaymentView {
     this.expiresAt,
     this.purpose = PaymentPurpose.unknown,
     this.receiptEmailRequired = true,
-    this.checkoutInProgress = false,
+    this.checkoutState = GuestCheckoutState.ready,
   });
 
   factory GuestPaymentView.fromJson(Map<String, dynamic> json) =>
@@ -859,7 +877,7 @@ class GuestPaymentView {
             .map(ProviderOption.fromJson)
             .where((p) => p.provider != PaymentProviderId.mock)
             .toList(growable: false),
-        checkoutInProgress: json['checkout_state'] == 'in_progress',
+        checkoutState: GuestCheckoutState.parse(json['checkout_state']),
       );
 
   final Money? amount;
@@ -878,9 +896,7 @@ class GuestPaymentView {
   /// Already filtered server-side to rails that are usable right now.
   final List<ProviderOption> providers;
 
-  /// A payment for this is being made or settling, so a tap now would be
-  /// told to try again: the screen offers to check again instead (G1).
-  final bool checkoutInProgress;
+  final GuestCheckoutState checkoutState;
 }
 
 /// Where the sender's "someone else can pay" link stands. Derived by the

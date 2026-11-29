@@ -409,13 +409,17 @@ class ApiClient {
     throw _malformed('an object', data, path);
   }
 
-  static ApiException _malformed(String expected, dynamic got, String path) =>
-      ApiException(
-        kind: ApiFailureKind.malformed,
-        code: ApiErrorCode.unknown,
-        serverDetail:
-            'Expected $expected from $path but received ${got.runtimeType}.',
-      );
+  static ApiException _malformed(String expected, dynamic got, String path) {
+    final route = _AuthInterceptor._isGuestEndpoint(path)
+        ? 'guest payment'
+        : path;
+    return ApiException(
+      kind: ApiFailureKind.malformed,
+      code: ApiErrorCode.unknown,
+      serverDetail:
+          'Expected $expected from $route but received ${got.runtimeType}.',
+    );
+  }
 
   /// Drops null query values so `?kg=null` never reaches the server.
   static Json? _clean(Json? query) {
@@ -521,7 +525,7 @@ class _AuthInterceptor extends Interceptor {
   /// signed-in user's bearer token to it would attach an identity the guest
   /// flow exists specifically not to have.
   static bool _isGuestEndpoint(String path) =>
-      path.contains('/api/payments/guest/');
+      path.startsWith('/pay/guest/') || path.contains('/api/payments/guest/');
 
   /// The bearer comes from the core, and only while the client's sign-in is
   /// current: a request of a sign-in that ended is refused here rather than

@@ -800,8 +800,8 @@ class BrowserCheckoutTests(_BalanceCase):
                 assert "email" not in visible_page_text(html).lower()
                 assert first["Location"] not in html and "Location" not in waiting
                 assert_private(waiting)
-                kept = f'<input type="hidden" name="email" value="{email}">'
-                bodies.add(html.replace(kept, "") if receipts else html)
+                assert 'name="email"' not in html
+                bodies.add(html)
         assert len(bodies) == 1
         assert list(self.attempts()) == [live]
         assert MockGateway.is_payable(live.provider_session_id)
@@ -837,9 +837,10 @@ class BrowserCheckoutTests(_BalanceCase):
         assert first["Location"] == attempt.checkout_url
         assert MockGateway.checkout_session_ids() == [attempt.provider_session_id]
 
-        # "Try again" resends the same choice: the first checkout is closed
-        # before the one it opens.
-        assert '<input type="hidden" name="provider" value="mock">' in html
+        # "Check again" reads the current state. The next payment closes the
+        # first checkout before it starts a new one.
+        assert 'method="get"' in html and 'method="post"' not in html
+        assert 'name="provider"' not in html
         retry = self.tap()
         assert retry.status_code == 302 and retry["Location"] != attempt.checkout_url
         assert not MockGateway.is_payable(attempt.provider_session_id)
