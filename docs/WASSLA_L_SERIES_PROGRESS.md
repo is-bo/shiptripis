@@ -1101,6 +1101,12 @@ and verified capture share the currency rule. The payout freezes its eligible ra
 F2 reads the order-scoped choices, quotes and resume state. See
 [the C1 phase record](PHASE_C1_TRAVELER_CURRENCY.md).
 
+### O4. Private payout evidence on Backblaze B2
+
+The payout writer checks the encrypted bytes against the storage key before a
+signed upload. The [phase record](PHASE_O4_B2_PAYOUT_EVIDENCE.md) covers the
+retry behavior and both evidence types. The O4 rehearsal remains pending.
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

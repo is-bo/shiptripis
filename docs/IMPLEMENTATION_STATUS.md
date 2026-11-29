@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Wassla private payout evidence on Backblaze B2 (O4, 2026-11-29)
+
+- Payout evidence uses its encrypted bytes to name the object. The storage writer
+  permits a retry with identical bytes and refuses different bytes under that name.
+- The server still authenticates the image against its evidence reference before an
+  authorized staff read. The [phase record](PHASE_O4_B2_PAYOUT_EVIDENCE.md) gives
+  the local test evidence and the remaining O4 rehearsal.
+
 ## Wassla payout screens and order payment (F2, 2026-11-29)
 
 - Payout history loads more pages and retries a failed page inside the signed-in owner's session.

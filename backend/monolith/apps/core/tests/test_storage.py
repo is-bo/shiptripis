@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import base64
+from hashlib import sha256
+from unittest.mock import Mock, call
 
+import pytest
 from django.test import override_settings
 
 from apps.core.storage import (
     image_bytes_match_extension,
     reset_storage_clients,
     s3_client,
+    storage_for,
 )
 
 
@@ -32,6 +36,47 @@ def test_s3_client_honors_virtual_hosted_style():
         assert s3_client().meta.config.s3["addressing_style"] == "virtual"
     finally:
         reset_storage_clients()
+
+
+@pytest.fixture
+def payout_client(monkeypatch):
+    client = Mock()
+    monkeypatch.setattr("apps.core.storage._client_for", lambda credential: client)
+    with override_settings(
+        S3_BUCKET_PAYOUT="private-payout",
+        PAYOUT_S3_ACCESS_KEY="test-access",
+        PAYOUT_S3_SECRET_KEY="test-secret",
+    ):
+        yield client
+
+
+def test_payout_put_can_replay_only_the_same_bytes_without_an_s3_precondition(
+    payout_client,
+):
+    body = b"encrypted evidence envelope"
+    key = f"payout/account-documents/{sha256(body).hexdigest()}"
+    store = storage_for("payout")
+    store.put(key, body, "application/octet-stream")
+    store.put(key, body, "application/octet-stream")
+
+    expected = call(
+        Bucket="private-payout",
+        Key=key,
+        Body=body,
+        ContentType="application/octet-stream",
+    )
+    assert payout_client.put_object.call_args_list == [expected, expected]
+
+
+def test_payout_put_refuses_different_bytes_at_the_same_key(payout_client):
+    first = b"encrypted evidence envelope"
+    key = f"payout/transfer-receipts/{sha256(first).hexdigest()}"
+    store = storage_for("payout")
+
+    with pytest.raises(ValueError, match="Payout object key"):
+        store.put(key, b"different envelope", "application/octet-stream")
+
+    payout_client.put_object.assert_not_called()
 
 
 #: A PNG with a valid signature and header and a corrupt IDAT chunk — the shape
