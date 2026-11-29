@@ -35,8 +35,8 @@ public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC
   (payment currencies), then F2 (payout screens), followed by end-to-end payment and payout testing.
   Submit the tested release to Google and Apple. Profile photos, route improvements and cleanup can
   proceed separately while the stores review it. Each server or app step still needs its own OK.
-- **Next release step:** Deliver the signed Android test APK and rehearse payment and payout with
-  Ismail's approval for each remaining operation. New frontend work follows the Wassla design
+- **Next release step:** Test the signed Android APK on a phone and rehearse payment and payout
+  with Ismail's approval for each remaining operation. New frontend work follows the Wassla design
   language and tokens in `DESIGN.md` and `mobile/lib/design/`.
 - **Reasoning support:** Ismail authorized an Astra subagent for difficult design or diagnosis
   questions. The assigned builder still writes the code and the coordinator reviews the pull request.
@@ -139,6 +139,10 @@ are retained. The old image requires restoration into a separate database before
 Payments remain in TEST mode (Chargily and Stripe on). Stripe Connect, payout profiles and FCM
 push remain off. Testers must sign in again. New deal funding needs the separately approved
 payout profiles activation under C1.
+
+The signed ARM64 Android APK was built in GitHub Actions from `3702109` (same app code as the
+VPS release), signature-checked in CI, and checksum-verified after download to Ismail's PC.
+The GitHub artifact and its build runs were deleted after delivery. Physical-device testing is pending.
 
 ### 0.6 After every package is merged (each step needs Ismail's OK)
 1. Deploy the reviewed `main` SHA to the VPS (`infra/vps/README.md`), then O2 (guest checkout check).
