@@ -31,8 +31,14 @@ public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC
 - **Ismail's standing rule, 2026-11-28 (overrides the Astra pass above):** no more Astra reviews.
   Merge each package when every CI check is green, take the recommended option without asking, and
   do not wait for his input until the VPS step (deploy, restart and server changes still need his OK).
-- **Proposed next:** G1-C (guest checkout gate and screens), then the server step in 0.6.
-  Starting G1-C and each server or app step require Ismail's approval.
+- **Launch order approved by Ismail on 2026-11-29:** G1-C (guest checkout gate and screens), then C1
+  (payment currencies), then F2 (payout screens), followed by end-to-end payment and payout testing.
+  Submit the tested release to Google and Apple. Profile photos, route improvements and cleanup can
+  proceed separately while the stores review it. Each server or app step still needs its own OK.
+- **G1-C in progress** on `codex/g1-c-checkout-gate`. New frontend work follows the existing Wassla
+  design language and tokens in `DESIGN.md` and `mobile/lib/design/`.
+- **Reasoning support:** Ismail authorized an Astra subagent for difficult design or diagnosis
+  questions. The assigned builder still writes the code and the coordinator reviews the pull request.
 
 ### 0.1 Where everything stopped (2026-11-27)
 Ismail ran out of usage on his account and **stopped all four builders at about 11:20 UTC**. Each
