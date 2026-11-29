@@ -49,17 +49,18 @@ class PayoutsScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(payoutHistoryProvider),
-        child: AsyncView<PayoutHistoryPage>(
+        child: AsyncView<PayoutHistory>(
           value: historyAsync,
           onRetry: () => ref.invalidate(payoutHistoryProvider),
           loading: () => ListView(
             padding: AppScrollPadding.page(context),
             children: const [SkeletonCardList()],
           ),
-          data: (page) {
-            if (page.results.isEmpty) {
+          data: (history) {
+            if (history.rows.isEmpty && !history.hasMore) {
               return ListView(
                 padding: AppScrollPadding.page(context),
+                physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   AppEmptyState(
                     title: l.payoutEmptyTitle,
@@ -79,12 +80,32 @@ class PayoutsScreen extends ConsumerWidget {
 
             return ListView.separated(
               padding: AppScrollPadding.page(context),
-              itemCount: page.results.length,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: history.rows.length + (history.hasMore ? 1 : 0),
               separatorBuilder: (context, _) =>
                   const SizedBox(height: AppSpace.md),
               itemBuilder: (context, index) {
-                final item = page.results[index];
-                return _PayoutItemCard(item: item);
+                if (index < history.rows.length) {
+                  return _PayoutItemCard(item: history.rows[index]);
+                }
+                final error = history.loadMoreError;
+                if (error != null) {
+                  final copy = describeFailure(context, error);
+                  return InfoNotice(
+                    title: copy.title,
+                    message: copy.body,
+                    tone: copy.tone,
+                    icon: copy.icon,
+                    actionLabel: l.actionRetry,
+                    onAction: () => loadMorePayoutHistory(ref),
+                  );
+                }
+                return AppButton(
+                  label: l.payoutHistoryLoadMore,
+                  variant: AppButtonVariant.secondary,
+                  isLoading: history.loadingMore,
+                  onPressed: () => loadMorePayoutHistory(ref),
+                );
               },
             );
           },
@@ -107,8 +128,8 @@ class _PayoutItemCard extends StatelessWidget {
     final locale = Localizations.localeOf(context);
 
     final mobile = item.mobile;
-    final displayState =
-        mobile?.displayState ?? PayoutDisplayState.parse(item.status);
+    final displayState = mobile?.displayState ?? PayoutDisplayState.unknown;
+    final rail = mobile?.rail ?? PayoutRail.unknown;
     final stateCopy = payoutDisplayStateCopy(context, displayState);
     final dzdAmount = mobile?.dzdAmount;
     final isDzd = dzdAmount != null && dzdAmount > 0;
@@ -119,7 +140,8 @@ class _PayoutItemCard extends StatelessWidget {
     );
 
     return AppCard(
-      onTap: () => context.openPayoutDetail(item.reference),
+      onTap: () =>
+          context.openPayoutDetail(mobile?.reference ?? item.reference),
       accent: displayState == PayoutDisplayState.needsAttention
           ? StatusTone.bad
           : (displayState == PayoutDisplayState.protectionActive
@@ -128,14 +150,15 @@ class _PayoutItemCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: AppSpace.md,
+            runSpacing: AppSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: MoneyText(
-                  item.amountEur,
-                  semanticPrefix: l.moneyYourEarnings,
-                  size: 20,
-                ),
+              MoneyText(
+                mobile?.canonicalEurAmount ?? item.amountEur,
+                semanticPrefix: l.moneyYourEarnings,
+                size: 20,
               ),
               StatusPill(
                 label: stateCopy.label,
@@ -147,28 +170,18 @@ class _PayoutItemCard extends StatelessWidget {
           ),
           if (isDzd) ...[
             const SizedBox(height: AppSpace.xs),
-            Row(
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 MoneyText(Money.minor(dzdAmount, 'DZD', 0), size: 16),
-                if (fxRate != null) ...[
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(
-                      '(${l.payoutRateLabel(fxRate)})',
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: c.textTertiary),
-                    ),
+                if (fxRate != null)
+                  Text(
+                    l.payoutRateLabel(dzdRateEquation(context, fxRate)),
+                    style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
-                ],
               ],
-            ),
-          ] else if (item.payoutAmountLabel != null &&
-              item.payoutCurrency != null &&
-              item.payoutCurrency!.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              '${item.payoutAmountLabel} ${item.payoutCurrency}',
-              style: text.bodySmall?.copyWith(color: c.textTertiary),
             ),
           ],
           if (item.trackingNumber != null) ...[
@@ -176,32 +189,26 @@ class _PayoutItemCard extends StatelessWidget {
             TrackingNumberView(number: item.trackingNumber, dense: true),
           ],
           const SizedBox(height: AppSpace.sm),
-          Row(
+          Wrap(
+            spacing: AppSpace.xs,
+            runSpacing: AppSpace.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Icon(
-                item.method == 'stripe'
+                rail == PayoutRail.stripeEur
                     ? Icons.credit_card_rounded
                     : Icons.account_balance_rounded,
                 size: 14,
                 color: c.textTertiary,
               ),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: Text(
-                  item.method == 'stripe'
-                      ? l.payoutRailStripeEur
-                      : (item.method == 'dzd_manual'
-                            ? l.payoutRailManualDzd
-                            : l.payoutRailUnavailable),
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                ),
+              Text(
+                payoutRailLabel(context, rail),
+                style: text.bodySmall?.copyWith(color: c.textSecondary),
               ),
-              const SizedBox(width: AppSpace.sm),
               if (item.createdAt != null)
                 Text(
                   LocaleFormats.fullDate(locale, item.createdAt!),
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
+                  style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
             ],
           ),

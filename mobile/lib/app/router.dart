@@ -81,6 +81,7 @@ import '../features/profile/language_screen.dart';
 import '../features/profile/notification_settings_screen.dart';
 import '../features/profile/payout_detail_screen.dart';
 import '../features/profile/payout_methods_screen.dart';
+import '../domain/payout.dart';
 import '../features/profile/payouts_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/profile/ratings_screen.dart';
@@ -774,7 +775,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/profile/payout-methods',
         name: Routes.profilePayoutMethods,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => const PayoutMethodsScreen(),
+        builder: (context, state) => PayoutMethodsScreen(
+          focus: PayoutRail.parse(state.uri.queryParameters['rail']),
+        ),
         routes: [
           GoRoute(
             path: 'dzd',
@@ -1016,7 +1019,10 @@ extension AppNavigation on BuildContext {
 
   void openKyc() => pushNamed(Routes.kyc);
 
-  void openPayoutMethods() => pushNamed(Routes.profilePayoutMethods);
+  void openPayoutMethods({PayoutRail? focus}) => pushNamed(
+    Routes.profilePayoutMethods,
+    queryParameters: {if (focus != null) 'rail': focus.wire},
+  );
   void openPayoutDetail(String reference) =>
       pushNamed(Routes.payoutDetail, pathParameters: {'reference': reference});
 

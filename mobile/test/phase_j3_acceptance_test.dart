@@ -386,6 +386,9 @@ void main() {
             'POST',
             '/api/payments/orders/order_test_123/guest-link',
             const FakeResponse(201, {
+              'state': 'active',
+              'can_create': true,
+              'can_revoke': true,
               'token': 'token_xyz_456',
               'currency': 'EUR',
               'communication_language': 'en',
@@ -399,13 +402,9 @@ void main() {
             'GET',
             '/api/payments/orders/order_test_123/guest-link',
             const FakeResponse(200, {
-              'token': 'token_xyz_456',
-              'currency': 'EUR',
-              'communication_language': 'en',
-              'payment_link':
-                  'https://test.shiptrip.app/guest-pay/token_xyz_456',
-              'expires_at': '2026-09-20T12:00:00Z',
-              'reissued': false,
+              'state': 'none',
+              'can_create': true,
+              'can_revoke': false,
             }),
           );
 
@@ -430,6 +429,10 @@ void main() {
         expect(find.text(l.guestShareLead), findsOneWidget);
         expect(find.text(l.guestCopyAction), findsOneWidget);
         expect(find.byIcon(Icons.copy_rounded), findsWidgets);
+        expect(
+          backend.to('POST', '/api/payments/orders/order_test_123/guest-link'),
+          hasLength(1),
+        );
       },
     );
   });

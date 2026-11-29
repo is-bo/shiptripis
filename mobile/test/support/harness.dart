@@ -124,6 +124,8 @@ Future<void> pumpApp(
   double? keyboardInset,
   bool routed = false,
   List<RouteBase> extraRoutes = const [],
+  Brightness brightness = Brightness.light,
+  GlobalKey? captureBoundary,
 }) async {
   // A test that needs stubbed providers builds its own container and hands
   // it over.
@@ -158,20 +160,25 @@ Future<void> pumpApp(
   tester.view.physicalSize = device.size;
   addTearDown(tester.view.reset);
 
-  Widget applyMedia(BuildContext context, Widget? inner) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(
-      size: device.size,
-      viewPadding: device.viewPadding,
-      padding: device.viewPadding,
-      viewInsets: keyboardInset == null
-          ? EdgeInsets.zero
-          : EdgeInsets.only(bottom: keyboardInset),
-      textScaler: TextScaler.linear(device.textScale),
-    ),
-    child: inner ?? const SizedBox.shrink(),
-  );
+  Widget applyMedia(BuildContext context, Widget? inner) {
+    final media = MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        size: device.size,
+        viewPadding: device.viewPadding,
+        padding: device.viewPadding,
+        viewInsets: keyboardInset == null
+            ? EdgeInsets.zero
+            : EdgeInsets.only(bottom: keyboardInset),
+        textScaler: TextScaler.linear(device.textScale),
+      ),
+      child: inner ?? const SizedBox.shrink(),
+    );
+    return captureBoundary == null
+        ? media
+        : RepaintBoundary(key: captureBoundary, child: media);
+  }
 
-  final theme = buildAppTheme(brightness: Brightness.light, locale: locale);
+  final theme = buildAppTheme(brightness: brightness, locale: locale);
 
   await tester.pumpWidget(
     MemberBoundary(

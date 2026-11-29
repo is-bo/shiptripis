@@ -473,6 +473,33 @@ StatusCopy dzdMethodStateCopy(BuildContext context, DzdPayoutState state) {
   };
 }
 
+String payoutRailLabel(BuildContext context, PayoutRail rail) {
+  final l = L.of(context);
+  return switch (rail) {
+    PayoutRail.stripeEur => l.payoutRailStripeEur,
+    PayoutRail.manualDzd => l.payoutRailManualDzd,
+    PayoutRail.unavailable || PayoutRail.unknown => l.payoutRailUnavailable,
+  };
+}
+
+String? payoutSetupReasonLabel(BuildContext context, String? reason) {
+  final l = L.of(context);
+  return switch (reason) {
+    null || '' => null,
+    'payout_profiles_disabled' => l.payoutSetupUnavailable,
+    'payout_traveler_required' => l.payoutSetupTravelerRequired,
+    'email_verification_required' => l.payoutSetupEmailRequired,
+    'stripe_connect_unavailable' => l.payoutEurConnectOff,
+    'stripe_connect_no_countries' => l.payoutEurNoCountries,
+    'payout_country_unsupported' => l.payoutReasonCountryUnsupported,
+    'stripe_account_country_mismatch' => l.payoutEurCountryMismatch,
+    'payout_setup_in_progress' => l.payoutEurSetupInProgress,
+    'payout_dzd_unavailable' => l.payoutDzdChoiceOff,
+    'payout_evidence_unavailable' => l.payoutDzdEvidenceUnavailable,
+    _ => l.payoutPreferenceUnavailable,
+  };
+}
+
 /// Safe user-facing description of H6A blocking reason codes.
 String? payoutBlockingReasonLabel(BuildContext context, String? code) {
   if (code == null || code.isEmpty) return null;

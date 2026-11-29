@@ -257,7 +257,10 @@ class PaymentAttempt {
     this.createdAt,
   });
 
-  factory PaymentAttempt.fromJson(Map<String, dynamic> json) {
+  factory PaymentAttempt.fromJson(
+    Map<String, dynamic> json, {
+    bool includeCheckoutUrl = false,
+  }) {
     final currency = readText(json['payment_currency']);
     return PaymentAttempt(
       id: readInt(json['id']) ?? 0,
@@ -280,7 +283,7 @@ class PaymentAttempt {
       ),
       paymentAmountLabel: readString(json['payment_amount']),
       eurDzdRate: readString(json['eur_dzd_rate']),
-      checkoutUrl: readString(json['checkout_url']),
+      checkoutUrl: includeCheckoutUrl ? readString(json['checkout_url']) : null,
       failureCode: readText(json['failure_code']),
       isGuestPayment: readBool(json['is_guest_payment']),
       expiresAt: readDate(json['expires_at']),
@@ -525,6 +528,7 @@ class PaymentOrder {
     this.settlement,
     this.checkoutState = CheckoutState.ready,
     this.resumeProvider,
+    this.paymentOptionsReason,
     this.isReducedProjection = false,
   });
 
@@ -567,6 +571,7 @@ class PaymentOrder {
         .where((p) => p.provider != PaymentProviderId.mock)
         .toList(growable: false),
     chargilyQuote: ChargilyQuote.maybe(json['chargily_quote']),
+    paymentOptionsReason: readString(json['payment_options_reason']),
     settlement: readObject(json['settlement']) == null
         ? null
         : PaymentSettlement.fromJson(readObject(json['settlement'])!),
@@ -614,6 +619,7 @@ class PaymentOrder {
 
   /// Only present while something is still owed.
   final List<ProviderOption> providers;
+  final String? paymentOptionsReason;
 
   final ChargilyQuote? chargilyQuote;
   final PaymentSettlement? settlement;
@@ -853,6 +859,7 @@ class GuestPaymentView {
     this.purpose = PaymentPurpose.unknown,
     this.receiptEmailRequired = true,
     this.checkoutState = GuestCheckoutState.ready,
+    this.paymentUnavailable = false,
   });
 
   factory GuestPaymentView.fromJson(Map<String, dynamic> json) =>
@@ -875,9 +882,16 @@ class GuestPaymentView {
             : true,
         providers: readObjectList(json['providers'])
             .map(ProviderOption.fromJson)
-            .where((p) => p.provider != PaymentProviderId.mock)
+            .where(
+              (p) =>
+                  p.available &&
+                  p.provider != PaymentProviderId.mock &&
+                  p.provider != PaymentProviderId.unknown,
+            )
             .toList(growable: false),
         checkoutState: GuestCheckoutState.parse(json['checkout_state']),
+        paymentUnavailable:
+            json['payment_options_reason'] == 'payment_unavailable',
       );
 
   final Money? amount;
@@ -895,6 +909,7 @@ class GuestPaymentView {
 
   /// Already filtered server-side to rails that are usable right now.
   final List<ProviderOption> providers;
+  final bool paymentUnavailable;
 
   final GuestCheckoutState checkoutState;
 }

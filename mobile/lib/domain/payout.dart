@@ -135,8 +135,8 @@ class DzdProfileSummary {
       DzdProfileSummary(
         reference: readText(json['reference']),
         reviewState: readText(json['review_state']),
-        ccpLastFour: readString(json['ccp_last_four']),
-        ripLastFour: readString(json['rip_last_four']),
+        ccpLastFour: _maskedDigits(json['ccp_last_four']),
+        ripLastFour: _maskedDigits(json['rip_last_four']),
         submittedAt: readDate(json['submitted_at']),
       );
 
@@ -144,6 +144,9 @@ class DzdProfileSummary {
     final json = readObject(raw);
     return json == null ? null : DzdProfileSummary.fromJson(json);
   }
+
+  static String? _maskedDigits(Object? raw) =>
+      raw is String && RegExp(r'^[0-9]{1,4}$').hasMatch(raw) ? raw : null;
 
   final String reference;
   final String reviewState;
@@ -162,6 +165,9 @@ class EurPayoutMethod {
     required this.supportedCountries,
     this.blockingReason,
     this.country,
+    this.countrySupported,
+    this.accountCountry,
+    this.unavailableReason,
     this.checkedAt,
   });
 
@@ -172,6 +178,9 @@ class EurPayoutMethod {
         supported: readBool(json['supported']),
         blockingReason: readString(json['blocking_reason']),
         country: readString(json['country']),
+        countrySupported: json['country_supported'] as bool?,
+        accountCountry: readString(json['account_country']),
+        unavailableReason: readString(json['unavailable_reason']),
         checkedAt: readDate(json['checked_at']),
         availableActions:
             (json['available_actions'] as List<dynamic>? ?? const [])
@@ -194,6 +203,9 @@ class EurPayoutMethod {
   final bool supported;
   final String? blockingReason;
   final String? country;
+  final bool? countrySupported;
+  final String? accountCountry;
+  final String? unavailableReason;
   final DateTime? checkedAt;
   final List<String> availableActions;
   final List<String> supportedCountries;
@@ -212,6 +224,7 @@ class DzdPayoutMethod {
     this.country,
     this.profile,
     this.replacementScope,
+    this.unavailableReason,
   });
 
   factory DzdPayoutMethod.fromJson(Map<String, dynamic> json) =>
@@ -223,6 +236,7 @@ class DzdPayoutMethod {
         country: readString(json['country']),
         profile: DzdProfileSummary.maybe(json['profile']),
         replacementScope: readString(json['replacement_scope']),
+        unavailableReason: readString(json['unavailable_reason']),
         availableActions:
             (json['available_actions'] as List<dynamic>? ?? const [])
                 .map((e) => e.toString())
@@ -242,9 +256,12 @@ class DzdPayoutMethod {
   final String? country;
   final DzdProfileSummary? profile;
   final String? replacementScope;
+  final String? unavailableReason;
   final List<String> availableActions;
 
   bool can(String action) => availableActions.contains(action);
+
+  bool get canEditProfile => can('configure_dzd') || can('replace_dzd_profile');
 }
 
 /// Root response from `GET /api/payouts/methods` and `PATCH /api/payouts/methods`.
@@ -258,6 +275,9 @@ class PayoutMethodsSummary {
     this.eur,
     this.dzd,
     this.preferenceScope,
+    this.setupAvailable = false,
+    this.setupUnavailableReason,
+    this.preferenceOptions = const {},
   });
 
   factory PayoutMethodsSummary.fromJson(Map<String, dynamic> json) {
@@ -272,6 +292,7 @@ class PayoutMethodsSummary {
 
     final rawActions = json['available_actions'] as List<dynamic>? ?? const [];
     final actions = rawActions.map((e) => e.toString()).toList(growable: false);
+    final setup = readObject(json['setup']);
 
     return PayoutMethodsSummary(
       contractVersion: readText(json['contract_version']),
@@ -282,6 +303,12 @@ class PayoutMethodsSummary {
       dzd: DzdPayoutMethod.maybe(json['dzd']),
       availableActions: actions,
       preferenceScope: readString(json['preference_scope']),
+      setupAvailable: readBool(setup?['available']),
+      setupUnavailableReason: readString(setup?['unavailable_reason']),
+      preferenceOptions: {
+        for (final raw in setup?['preference_options'] as List? ?? const [])
+          ?PayoutPreference.parse(readString(raw)),
+      },
     );
   }
 
@@ -293,9 +320,15 @@ class PayoutMethodsSummary {
   final DzdPayoutMethod? dzd;
   final List<String> availableActions;
   final String? preferenceScope;
+  final bool setupAvailable;
+  final String? setupUnavailableReason;
+  final Set<PayoutPreference> preferenceOptions;
 
   int revisionFor(String currency) => revisions[currency] ?? 0;
   bool can(String action) => availableActions.contains(action);
+
+  bool canChoose(PayoutPreference option) =>
+      setupAvailable && preferenceOptions.contains(option);
 }
 
 /// Normalized mobile payout representation from `payout_status`.

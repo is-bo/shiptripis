@@ -690,7 +690,161 @@ void main() {
             rail('chargily', guest: false),
           ],
         }),
+      )
+      ..on('GET', _linkPath, FakeResponse(200, _link('none')));
+
+    testWidgets('C1 displays the reason for an empty order rail list', (
+      tester,
+    ) async {
+      final backend = providersBackend()
+        ..on(
+          'GET',
+          _orderPath,
+          FakeResponse(200, {
+            ..._order(),
+            'payment_options_reason': 'payout_preference_required',
+          }),
+        );
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: CheckoutSection(orderReference: _ref, onSettled: () {}),
+        ),
+        container: containerFor(backend),
       );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Payment can begin once the traveler chooses a payout currency.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Stripe'), findsNothing);
+      expect(backend.to('GET', '/api/payments/providers'), isEmpty);
+    });
+
+    testWidgets(
+      'C1 requires the guest link gate even with a guest-capable rail',
+      (tester) async {
+        final backend = providersBackend()
+          ..on(
+            'GET',
+            _orderPath,
+            FakeResponse(200, _order(providers: [rail('stripe', guest: true)])),
+          )
+          ..on(
+            'GET',
+            _linkPath,
+            FakeResponse(200, _link('none', canCreate: false)),
+          );
+        await pumpApp(
+          tester,
+          Scaffold(
+            body: CheckoutSection(orderReference: _ref, onSettled: () {}),
+          ),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(CheckoutSection)));
+        expect(find.text(l.guestPaymentTitle), findsNothing);
+        expect(backend.to('GET', _linkPath), hasLength(1));
+        expect(backend.to('POST', _linkPath), isEmpty);
+      },
+    );
+
+    testWidgets('C1 keeps an existing link manageable without a guest rail', (
+      tester,
+    ) async {
+      final server = _Server(
+        order: _order(providers: [rail('chargily', guest: false)]),
+        link: _link('active', canCreate: false),
+      );
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: CheckoutSection(orderReference: _ref, onSettled: () {}),
+        ),
+        container: containerFor(server.backend),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manage payment link'));
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(GuestPaymentSheet)));
+      expect(find.text(l.guestShareAction), findsNothing);
+      expect(find.text(l.guestCopyAction), findsNothing);
+      await tester.tap(find.byTooltip(l.guestMoreActions));
+      await tester.pumpAndSettle();
+      expect(find.text(l.guestRevokeAction), findsOneWidget);
+      expect(server.creates, 0);
+    });
+
+    testWidgets(
+      'C1 resumes through checkout and a currency refusal clears stale rails',
+      (tester) async {
+        var refused = false;
+        final initial = _order(
+          checkoutState: 'resumable',
+          resumeProvider: 'stripe',
+          providers: [rail('stripe', guest: true)],
+          attempts: [
+            {
+              'provider': 'stripe',
+              'status': 'checkout_pending',
+              'checkout_url': 'https://checkout.stripe.com/stale-fixture',
+            },
+          ],
+        );
+        final backend = providersBackend()
+          ..handle(
+            'GET',
+            _orderPath,
+            (_) => FakeResponse(
+              200,
+              refused
+                  ? {
+                      ..._order(),
+                      'payment_options_reason': 'payment_currency_not_accepted',
+                    }
+                  : initial,
+            ),
+          )
+          ..handle('POST', '$_orderPath/checkout', (request) {
+            expect(request.body, {'provider': 'stripe'});
+            refused = true;
+            return const FakeResponse(409, {
+              'code': 'payment_currency_not_accepted',
+            });
+          })
+          ..handle(
+            'GET',
+            _linkPath,
+            (_) => FakeResponse(200, _link('none', canCreate: !refused)),
+          );
+        await pumpApp(
+          tester,
+          Scaffold(
+            body: SingleChildScrollView(
+              child: CheckoutSection(orderReference: _ref, onSettled: () {}),
+            ),
+          ),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        final l = lookupL(const Locale('en'));
+        expect(
+          PaymentOrder.fromJson(initial).latestAttempt?.checkoutUrl,
+          isNull,
+        );
+        await tester.tap(find.text(l.paymentContinueAction));
+        await tester.pumpAndSettle();
+        expect(backend.to('POST', '$_orderPath/checkout'), hasLength(1));
+        expect(backend.to('GET', _orderPath), hasLength(2));
+        expect(find.text(l.paymentContinueAction), findsNothing);
+        expect(find.text(l.guestPaymentTitle), findsNothing);
+        expect(find.text(l.paymentCurrencyNotAccepted), findsWidgets);
+        expect(backend.to('GET', '/api/payments/providers'), isEmpty);
+      },
+    );
 
     testWidgets('a quiet secondary action, whichever rail is selected', (
       tester,

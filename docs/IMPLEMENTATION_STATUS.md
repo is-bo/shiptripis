@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Wassla payout screens and order payment (F2, 2026-11-29)
+
+- Payout history loads more pages and retries a failed page inside the signed-in owner's session.
+- Payout detail opens the matching setup. Methods shows current availability, and DZD cheque
+  review is separate from choosing to accept future DZD payments.
+- Checkout displays the order's payable rails and guest-link availability, and refreshes after
+  a refusal. See the [phase record](PHASE_F2_PAYOUT_SCREENS.md) for the checks and screenshots.
+
 ## Wassla traveler payment currency (C1, 2026-11-29)
 
 - Order checkout, posting deposit application and capture honor the traveler's current settlement

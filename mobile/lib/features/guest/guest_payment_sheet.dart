@@ -62,22 +62,32 @@ import '../../l10n/app_localizations.dart';
 import '../common/payment_result.dart';
 
 class GuestPaymentSheet extends ConsumerStatefulWidget {
-  const GuestPaymentSheet({required this.order, this.onSettled, super.key});
+  const GuestPaymentSheet({
+    required this.order,
+    this.onSettled,
+    this.allowSharing = true,
+    super.key,
+  });
 
   final PaymentOrder order;
 
   /// Called once, when the server reports the obligation paid.
   final VoidCallback? onSettled;
+  final bool allowSharing;
 
   static Future<void> show(
     BuildContext context, {
     required PaymentOrder order,
     VoidCallback? onSettled,
+    bool allowSharing = true,
   }) {
     return showAppSheet<void>(
       context,
-      builder: (sheetContext) =>
-          GuestPaymentSheet(order: order, onSettled: onSettled),
+      builder: (sheetContext) => GuestPaymentSheet(
+        order: order,
+        onSettled: onSettled,
+        allowSharing: allowSharing,
+      ),
     );
   }
 
@@ -133,6 +143,9 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
 
   PaymentRepository get _repo => ref.read(paymentRepositoryProvider);
   String get _reference => widget.order.publicReference;
+
+  bool _canShare(GuestPaymentLink link) =>
+      widget.allowSharing && link.canCreate;
 
   @override
   void initState() {
@@ -201,7 +214,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     try {
       final link = await _repo.guestLink(_reference);
       if (!mounted) return;
-      if (link.state == GuestLinkState.none && link.canCreate) {
+      if (link.state == GuestLinkState.none && _canShare(link)) {
         // Never shared before: tapping "Someone else can pay" was the request.
         await _create();
         return;
@@ -496,9 +509,13 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     // from the order the sheet was opened on until then.
     final amount = _link?.amount ?? order?.outstanding ?? order?.amount;
     final amountText = amount?.format(locale) ?? '';
+    final link = _link;
+    final title = !widget.allowSharing || (link != null && !_canShare(link))
+        ? l.guestManagePaymentLink
+        : l.guestPaymentTitle;
 
     return AppSheet(
-      title: l.guestPaymentTitle,
+      title: title,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -562,7 +579,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       icon: Icons.add_link_rounded,
       variant: primary ? AppButtonVariant.primary : AppButtonVariant.secondary,
       isLoading: _creating,
-      onPressed: link.canCreate ? _create : null,
+      onPressed: _canShare(link) ? _create : null,
     );
 
     return switch (link.state) {
@@ -574,7 +591,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           body: l.guestStatusPayingBody,
         ),
       ],
-      GuestLinkState.active when link.isShareable => [
+      GuestLinkState.active when link.isShareable && _canShare(link) => [
         Text(
           l.guestShareLead,
           style: Theme.of(
@@ -606,6 +623,17 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           footer: _LinkPreview(url: link.paymentLink!),
         ),
       ],
+      GuestLinkState.active when !_canShare(link) => [
+        _StatusPanel(
+          icon: Icons.link_rounded,
+          tone: StatusTone.neutral,
+          title: l.guestShareUnavailable,
+          body: expires,
+          trailing: link.canRevoke
+              ? _MoreMenu(busy: _revoking, onRevoke: _revoke)
+              : null,
+        ),
+      ],
       // Live, but issued before links could be shown again: say so, and let
       // the Sender replace it deliberately rather than doing it for them.
       GuestLinkState.active => [
@@ -623,9 +651,9 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           icon: Icons.timer_off_outlined,
           tone: StatusTone.neutral,
           title: l.guestStatusExpired,
-          body: link.canCreate ? l.guestStatusNewLinkBody : null,
+          body: _canShare(link) ? l.guestStatusNewLinkBody : null,
         ),
-        if (link.canCreate) ...[
+        if (_canShare(link)) ...[
           const SizedBox(height: AppSpace.lg),
           createButton(l.guestCreateNewAction),
         ],
@@ -635,9 +663,9 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           icon: Icons.link_off_rounded,
           tone: StatusTone.neutral,
           title: l.guestStatusRevoked,
-          body: link.canCreate ? l.guestStatusNewLinkBody : null,
+          body: _canShare(link) ? l.guestStatusNewLinkBody : null,
         ),
-        if (link.canCreate) ...[
+        if (_canShare(link)) ...[
           const SizedBox(height: AppSpace.lg),
           createButton(l.guestCreateNewAction),
         ],
@@ -652,7 +680,10 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       // Never shared and the automatic first issue did not go through; the
       // notice above says why.
       GuestLinkState.none => [
-        if (link.canCreate) createButton(l.guestCreateAction),
+        if (_canShare(link))
+          createButton(l.guestCreateAction)
+        else
+          InfoNotice(message: l.guestShareUnavailable),
       ],
       GuestLinkState.paid || GuestLinkState.unknown => [
         InfoNotice(

@@ -124,7 +124,9 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
 
       if (!mounted || token != widget.token) return;
       final uri = Uri.tryParse(checkout.checkoutUrl);
-      if (uri == null) throw StateError('unusable checkout url');
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+        throw StateError('unusable checkout url');
+      }
 
       final opened = await launchUrl(
         uri,
@@ -140,7 +142,9 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
       setState(() => _handedOff = true);
     } on ApiException catch (error) {
       if (!mounted || token != widget.token) return;
-      if (error.code != ApiErrorCode.checkoutInProgress &&
+      if (error.kind != ApiFailureKind.conflict &&
+          error.code.raw != 'payment_unavailable' &&
+          error.code != ApiErrorCode.checkoutInProgress &&
           error.code != ApiErrorCode.paymentUnderReview &&
           error.code != ApiErrorCode.guestLinkInvalid) {
         AppSnack.failure(context, error);
@@ -203,6 +207,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
                       email: _email,
                       view: data,
                       selected: _selected,
+                      onRefresh: _checkAgain,
                       onSelect: (provider) =>
                           setState(() => _selected = provider),
                     ),
@@ -287,6 +292,7 @@ class _PayForm extends StatelessWidget {
     required this.view,
     required this.selected,
     required this.onSelect,
+    required this.onRefresh,
   });
 
   final GlobalKey<FormState> formKey;
@@ -294,6 +300,7 @@ class _PayForm extends StatelessWidget {
   final GuestPaymentView view;
   final PaymentProviderId? selected;
   final ValueChanged<PaymentProviderId> onSelect;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -310,8 +317,12 @@ class _PayForm extends StatelessWidget {
         children: [
           AppEmptyState(
             title: l.paymentNoProvidersTitle,
-            body: l.paymentNoProvidersBody,
+            body: view.paymentUnavailable
+                ? l.guestPaymentUnavailable
+                : l.paymentNoProvidersBody,
             icon: Icons.credit_card_off_rounded,
+            actionLabel: l.paymentCheckAgain,
+            onAction: onRefresh,
           ),
         ],
       );

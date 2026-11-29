@@ -777,40 +777,142 @@ final payoutsProvider = Provider.autoDispose<AsyncValue<List<Payout>>>(
 );
 
 final _payoutMethodsQuery = FutureProvider.autoDispose
-    .family<PayoutMethodsSummary, int?>((ref, accountId) async {
+    .family<PayoutMethodsSummary, AccountSession>((ref, session) async {
       final repo = ref.watch(paymentRepositoryProvider);
-      return _liveRead(
+      final summary = await _liveRead(
         ref,
-        accountId,
+        session.accountId,
         const LiveResource.payouts(),
         (cancel) => repo.payoutMethods(cancelToken: cancel),
       );
+      if (ref.read(accountSessionProvider) != session) {
+        throw const _StaleSessionRead();
+      }
+      return summary;
     });
 final payoutMethodsProvider =
-    Provider.autoDispose<AsyncValue<PayoutMethodsSummary>>(
-      (ref) =>
-          _projectLiveQuery(ref, _payoutMethodsQuery(_watchAccountId(ref))),
-    );
+    Provider.autoDispose<AsyncValue<PayoutMethodsSummary>>((ref) {
+      final session = ref.watch(accountSessionProvider);
+      if (session == null) return const AsyncLoading<PayoutMethodsSummary>();
+      return _projectLiveQuery(ref, _payoutMethodsQuery(session));
+    });
 
-final _payoutHistoryQuery = FutureProvider.autoDispose
-    .family<PayoutHistoryPage, int?>((ref, accountId) async {
-      final repo = ref.watch(paymentRepositoryProvider);
-      return _liveRead(
-        ref,
-        accountId,
-        const LiveResource.payouts(),
-        (cancel) => repo.payoutHistoryPaginated(
-          page: 1,
-          pageSize: 50,
-          cancelToken: cancel,
+class PayoutHistory {
+  const PayoutHistory({
+    required this.rows,
+    required this.page,
+    required this.hasMore,
+    this.loadingMore = false,
+    this.loadMoreError,
+  });
+
+  final List<PayoutListItem> rows;
+  final int page;
+  final bool hasMore;
+  final bool loadingMore;
+  final Object? loadMoreError;
+}
+
+class PayoutHistoryController extends AsyncNotifier<PayoutHistory> {
+  PayoutHistoryController(this.session);
+
+  final AccountSession session;
+  int _generation = 0;
+  CancelToken? _nextPage;
+
+  @override
+  Future<PayoutHistory> build() async {
+    final repo = ref.watch(paymentRepositoryProvider);
+    ref.onDispose(() {
+      _generation++;
+      _nextPage?.cancel();
+    });
+    final first = await _liveRead(
+      ref,
+      session.accountId,
+      const LiveResource.payouts(),
+      (cancel) => repo.payoutHistoryPaginated(cancelToken: cancel),
+    );
+    if (ref.read(accountSessionProvider) != session) {
+      throw const _StaleSessionRead();
+    }
+    return PayoutHistory(rows: first.results, page: 1, hasMore: first.hasNext);
+  }
+
+  Future<void> loadMore() async {
+    final current = state.asData?.value;
+    if (state.isLoading ||
+        state.hasError ||
+        current == null ||
+        !current.hasMore ||
+        current.loadingMore) {
+      return;
+    }
+    final generation = _generation;
+    final cancel = _nextPage = CancelToken();
+    state = AsyncData(
+      PayoutHistory(
+        rows: current.rows,
+        page: current.page,
+        hasMore: true,
+        loadingMore: true,
+      ),
+    );
+    try {
+      final next = await ref
+          .read(paymentRepositoryProvider)
+          .payoutHistoryPaginated(page: current.page + 1, cancelToken: cancel);
+      if (generation != _generation ||
+          ref.read(accountSessionProvider) != session) {
+        return;
+      }
+      final seen = {for (final row in current.rows) row.id};
+      state = AsyncData(
+        PayoutHistory(
+          rows: [
+            ...current.rows,
+            ...next.results.where((row) => seen.add(row.id)),
+          ],
+          page: current.page + 1,
+          hasMore: next.hasNext,
         ),
       );
-    });
-final payoutHistoryProvider =
-    Provider.autoDispose<AsyncValue<PayoutHistoryPage>>(
-      (ref) =>
-          _projectLiveQuery(ref, _payoutHistoryQuery(_watchAccountId(ref))),
+    } on Object catch (error) {
+      if (generation != _generation ||
+          ref.read(accountSessionProvider) != session) {
+        return;
+      }
+      state = AsyncData(
+        PayoutHistory(
+          rows: current.rows,
+          page: current.page,
+          hasMore: true,
+          loadMoreError: error,
+        ),
+      );
+    }
+  }
+}
+
+final _payoutHistoryQuery = AsyncNotifierProvider.autoDispose
+    .family<PayoutHistoryController, PayoutHistory, AccountSession>(
+      PayoutHistoryController.new,
+      retry: (_, _) => null,
     );
+final payoutHistoryProvider = Provider.autoDispose<AsyncValue<PayoutHistory>>((
+  ref,
+) {
+  final session = ref.watch(accountSessionProvider);
+  if (session == null) return const AsyncLoading<PayoutHistory>();
+  return _projectLiveQuery(ref, _payoutHistoryQuery(session));
+});
+
+void loadMorePayoutHistory(WidgetRef ref) {
+  final session = ref.read(accountSessionProvider);
+  if (session != null) {
+    unawaited(ref.read(_payoutHistoryQuery(session).notifier).loadMore());
+  }
+}
 
 final _payoutDetailQuery = FutureProvider.autoDispose
     .family<PayoutMobile, ({AccountSession session, String reference})>((
@@ -894,13 +996,37 @@ void refreshOwnRatings(WidgetRef ref) {
 }
 
 final paymentOrderProvider = FutureProvider.autoDispose
-    .family<PaymentOrder, String>((ref, reference) {
-      ref.onDispose(
-        ref
-            .read(liveUpdatesProvider)
-            .register(const LiveResource.deals(), ref.invalidateSelf),
+    .family<PaymentOrder, String>((ref, reference) async {
+      final session = ref.watch(accountSessionProvider);
+      if (session == null) return Completer<PaymentOrder>().future;
+      final repo = ref.watch(paymentRepositoryProvider);
+      final order = await _liveRead(
+        ref,
+        session.accountId,
+        const LiveResource.deals(),
+        (cancel) => repo.order(reference, cancelToken: cancel),
       );
-      return ref.watch(paymentRepositoryProvider).order(reference);
+      if (ref.read(accountSessionProvider) != session) {
+        throw const _StaleSessionRead();
+      }
+      return order;
+    }, retry: (_, _) => null);
+
+final guestLinkAvailabilityProvider = FutureProvider.autoDispose
+    .family<
+      ({GuestLinkState state, bool canCreate}),
+      ({PaymentOrder order, AccountSession session})
+    >((ref, key) async {
+      final link = await ref
+          .watch(paymentRepositoryProvider)
+          .guestLink(
+            key.order.publicReference,
+            cancelToken: cancelOnDispose(ref),
+          );
+      if (ref.read(accountSessionProvider) != key.session) {
+        throw const _StaleSessionRead();
+      }
+      return (state: link.state, canCreate: link.canCreate);
     }, retry: (_, _) => null);
 
 // ---------------------------------------------------------------------------

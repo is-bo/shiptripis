@@ -53,6 +53,53 @@ FakeBackend _guestBackend({FakeHandler? checkout, FakeHandler? quote}) =>
       );
 
 void main() {
+  testWidgets('C1 guest refusal refreshes to one generic unavailable state', (
+    tester,
+  ) async {
+    var refused = false;
+    final backend = _guestBackend(
+      checkout: (_) {
+        refused = true;
+        return const FakeResponse(409, {
+          'code': 'payment_unavailable',
+          'detail': 'private fixture refusal',
+        });
+      },
+      quote: (_) => refused
+          ? const FakeResponse(200, {
+              'providers': [],
+              'checkout_state': 'ready',
+              'payment_options_reason': 'payment_unavailable',
+            })
+          : _quote(),
+    );
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
+    await tester.tap(find.text('Stripe'));
+    await tester.pump();
+    await tester.tap(find.text('Pay €42.00'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No payment methods are available for this link right now.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('private fixture refusal'), findsNothing);
+    expect(find.text('Stripe'), findsNothing);
+    expect(find.text('Pay €42.00'), findsNothing);
+    expect(backend.to('GET', '/api/payments/providers'), isEmpty);
+    expect(
+      backend.requests.where(
+        (request) => request.headers.containsKey('Authorization'),
+      ),
+      isEmpty,
+    );
+  });
+
   testWidgets('rapid Pay taps start one checkout and failure allows retry', (
     tester,
   ) async {

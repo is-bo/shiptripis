@@ -34,6 +34,8 @@ import 'package:shiptrip/features/kyc/kyc_screen.dart';
 import 'package:shiptrip/features/profile/dzd_setup_screen.dart';
 import 'package:shiptrip/l10n/app_localizations_en.dart';
 
+import 'phase8fh6b_payout_screens_test.dart'
+    show payoutHistoryFixture, payoutMethodsFixture;
 import 'support/fake_api.dart';
 import 'support/fake_social_sign_in.dart';
 import 'support/harness.dart';
@@ -340,13 +342,18 @@ void main() {
         'screen is gone and nothing is uploaded', (tester) async {
       final picker = _Picker();
       final phone = _Phone();
+      phone.backend.on(
+        'GET',
+        '/api/payouts/methods',
+        FakeResponse(200, payoutMethodsFixture()),
+      );
       await phone.boot(tester);
       await _open(tester, '/profile/payout-methods/dzd');
       expect(find.byType(DzdSetupScreen), findsOneWidget);
       await tester.ensureVisible(find.text(_en.dzdChequeAddPhoto).first);
       await tester.tap(find.text(_en.dzdChequeAddPhoto).first);
       await _settle(tester, 5);
-      await tester.tap(find.text(_en.dzdChequeAddPhoto).last);
+      await tester.tap(find.text(_en.requestItemPhotoFromGallery));
       await _settle(tester, 5);
       picker.pending.single.complete('/tmp/cheque-of-a.jpg');
       await _settle(tester, 5);
@@ -362,6 +369,51 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    testWidgets('a late payout page of A cannot appear in B’s payout history', (
+      tester,
+    ) async {
+      final phone = _Phone();
+      final lateA = Completer<FakeResponse>();
+      final rows = payoutHistoryFixture()['results'] as List;
+      phone.backend.handle('GET', '/api/payouts', (request) {
+        if (_sentAs(request) == 'sid-b') {
+          expect(request.query['page'], 1);
+          return FakeResponse(200, {
+            'results': [rows.last],
+          });
+        }
+        expect(_sentAs(request), 'sid-a');
+        return request.query['page'] == 2
+            ? lateA.future
+            : FakeResponse(200, {
+                'next': 'https://example.test/api/payouts?page=2',
+                'results': [rows.first],
+              });
+      });
+      await phone.boot(tester);
+      await _open(tester, '/profile/payouts');
+      expect(find.text('€45.00'), findsOneWidget);
+      await tester.tap(find.text(_en.payoutHistoryLoadMore));
+      await _settle(tester, 5);
+      final aPageTwo = phone.sentAs('sid-a', 'GET', '/api/payouts').last;
+      expect(aPageTwo.query['page'], 2);
+      await phone.endA();
+      await phone.signInB();
+      await _settle(tester);
+      await _open(tester, '/profile/payouts');
+      expect(find.text('€30.00'), findsOneWidget);
+      expect(find.text('€45.00'), findsNothing);
+      lateA.complete(
+        FakeResponse(200, {
+          'results': [rows.first],
+        }),
+      );
+      await _settle(tester);
+      expect(find.text('€30.00'), findsOneWidget);
+      expect(find.text('€45.00'), findsNothing);
+      expect(aPageTwo.cancelled, true);
     });
   });
 
