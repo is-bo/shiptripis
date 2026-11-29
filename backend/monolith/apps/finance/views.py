@@ -78,6 +78,7 @@ from .services import (
     checkout_attempt_facts,
     guest_payment_view,
     next_checkout,
+    order_payment_options,
     provider_options,
     request_refund,
     resolve_guest_link,
@@ -155,32 +156,32 @@ def _with_payment_options(
     a rail with a currency of its own choosing.
     """
 
-    policy = None
-    if order.outstanding_eur_cents > 0:
-        try:
-            policy = phase3_policy()
-        except (NoActiveBusinessSettings, InvalidPaymentPolicy):
-            pass
-    if policy is not None:
-        payload["providers"] = provider_options(
-            policy, amount_eur_cents=order.outstanding_eur_cents
-        )
+    providers, reason = order_payment_options(order)
+    payload["providers"] = providers
+    if reason is not None:
+        payload["payment_options_reason"] = reason
     # What the owner's next tap meets, so the section never offers a rail or
     # a "continue" the server would refuse, and the rail a "continue" opens
     # again, which a summary without attempt history could not tell (G1).
     upcoming = next_checkout(
         order,
-        available={
-            row["provider"] for row in payload.get("providers", []) if row["available"]
-        },
+        available={row["provider"] for row in providers},
         attempts=attempts,
     )
     payload["checkout_state"] = upcoming.state
     payload["resume_provider"] = upcoming.resume_provider
-    if policy is not None and policy.providers.chargily_enabled:
-        payload["chargily_quote"] = chargily_display(
-            amount_eur_cents=order.outstanding_eur_cents, policy=policy
-        )
+    for row in providers:
+        if row["provider"] == "chargily":
+            payload["chargily_quote"] = {
+                "canonical_currency": row["canonical_currency"],
+                "canonical_amount_eur_cents": row["canonical_amount_eur_cents"],
+                "payment_currency": row["settlement_currency"],
+                "payment_amount_dzd": row["settlement_amount_minor"],
+                "eur_dzd_rate": row["eur_dzd_rate"],
+                "eur_dzd_rate_micros": row["fx_rate_micros"],
+                "rate_settings_version": row["rate_settings_version"],
+            }
+            break
     return payload
 
 

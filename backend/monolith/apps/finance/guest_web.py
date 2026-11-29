@@ -50,6 +50,7 @@ from .providers import ProviderError
 from .services import (
     CheckoutInProgress,
     FinanceError,
+    FundingRefused,
     PaymentUnderReview,
     find_guest_link,
     guest_payment_view,
@@ -510,7 +511,7 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     if request.method == "POST":
         chosen = request.POST.get("provider", "")
         if chosen not in {row["provider"] for row in providers}:
-            return _unavailable(request, lang)
+            return _no_rail(request, lang)
         email = (request.POST.get("email") or "").strip()[:254]
         if email_required:
             try:
@@ -532,7 +533,7 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                     guest_link=link,
                     guest_email=email,
                 )
-            except (ProviderError, NoActiveBusinessSettings, InvalidPaymentPolicy):
+            except (FundingRefused, ProviderError, NoActiveBusinessSettings, InvalidPaymentPolicy):
                 # The link is fine; the rail is not. Same instruction as a rail
                 # that is switched off: try again, not "ask for a new link".
                 logger.warning(

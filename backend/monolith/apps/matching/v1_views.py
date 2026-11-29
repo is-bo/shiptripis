@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.finance.services import FundingRefused
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.marketplace_policy import InvalidMarketplacePolicy
 from apps.deals.serializers import DealSerializer
@@ -213,6 +214,10 @@ class OfferAcceptV1View(APIView):
                 confirmation=OfferEconomicsConfirmation(
                     **serializer.validated_data
                 ),
+            )
+        except FundingRefused as exc:
+            return Response(
+                {"code": exc.code, "detail": str(exc)}, status=status.HTTP_409_CONFLICT,
             )
         except (
             V1OfferError,

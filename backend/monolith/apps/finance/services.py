@@ -46,8 +46,8 @@ from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 
 from apps.core import channels, redis_bus
-from apps.core.event_resources import deal_resources, payment_resources
-from apps.core.business_settings import calculate_offer_economics
+from apps.core.event_resources import payment_resources
+from apps.core.business_settings import NoActiveBusinessSettings, calculate_offer_economics
 from apps.core.financial_locks import lock_payment_order_aggregate
 from apps.deals.models import Deal
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -78,7 +78,8 @@ from .models import (
     ScheduledJob,
     TravelerPayoutMethod,
 )
-from .policy import Phase3Policy, phase3_policy
+from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
+from .payout_snapshots import FundingRoute, applied_sources, create_snapshot, order_methods, preflight
 from .providers import (
     CHECKOUT_CLOSED,
     CHECKOUT_COLLECTED,
@@ -174,6 +175,12 @@ class FinanceError(RuntimeError):
 
     def details(self) -> dict:
         return {}
+
+
+class FundingRefused(FinanceError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
 
 
 class NotAuthorized(FinanceError):
@@ -1011,6 +1018,7 @@ def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None
 # --- deal balance ------------------------------------------------------------
 
 
+@transaction.atomic
 def create_deal_balance_order(
     *,
     deal: Deal,
@@ -1089,6 +1097,25 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     if credit <= 0:
         return 0
 
+    sources = applied_sources(order, deposit=deposit)
+    source = next((attempt for attempt in sources if attempt.order_id == deposit.pk), None)
+    if source is None:
+        raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
+    try:
+        route = preflight(
+            order=order, provider=source.provider, mode=source.provider_mode,
+            methods=order_methods(order, lock=True), sources=sources, deposit=deposit,
+        )
+    except FundingRefused as exc:
+        if exc.code != "payment_currency_not_accepted":
+            raise
+        raise FundingRefused(
+            "funding_route_unavailable",
+            "This deposit cannot fund the chosen traveler. Choose a compatible traveler or cancel the request for a refund.",
+        ) from exc
+    except ProviderConfigurationInvalid as exc:
+        raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
+
     try:
         with transaction.atomic():
             order.credit_source = deposit
@@ -1111,11 +1138,11 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     )
     _recompute_order_money(order)
     if order.status == PaymentOrder.Status.PAID:
-        _fund_deal_if_covered(order)
+        _fund_deal_if_covered(order, route=route)
     return credit
 
 
-def _fund_deal_if_covered(order: PaymentOrder) -> bool:
+def _fund_deal_if_covered(order: PaymentOrder, *, route: FundingRoute | None = None) -> bool:
     """Hand a fully covered balance order to the Deal funding service."""
 
     if order.purpose != PaymentOrder.Purpose.DEAL_BALANCE or order.deal_id is None:
@@ -1150,27 +1177,14 @@ def _fund_deal_if_covered(order: PaymentOrder) -> bool:
                 traveler_boost_eur_cents=int(terms["boost_traveler_bonus_minor"]),
                 platform_boost_eur_cents=int(terms["boost_platform_fee_minor"]),
             )
-        ensure_payout_for_deal(
+        create_snapshot(
             deal_id=order.deal_id,
             traveler_id=result.traveler_id,
             amount_eur_cents=int(terms["traveler_total_minor"]),
-            funding_provider=_funding_provider(order),
-            query_provider_capability=False,
+            order=order,
+            route=route,
         )
     return result.changed
-
-
-def _funding_provider(order: PaymentOrder) -> str:
-    attempt = (
-        PaymentAttempt.objects.filter(
-            order=order,
-            status=PaymentAttempt.Status.SUCCEEDED,
-            is_unapplied=False,
-        )
-        .order_by("-succeeded_at", "-id")
-        .first()
-    )
-    return attempt.provider if attempt is not None else ""
 
 
 # --- checkout ----------------------------------------------------------------
@@ -1181,6 +1195,7 @@ def settlement_amounts(
     payment_currency: str,
     amount_eur_cents: int,
     policy: Phase3Policy,
+    fx_source: PaymentAttempt | None = None,
 ) -> dict:
     """What one rail would collect for a canonical EUR obligation.
 
@@ -1206,6 +1221,7 @@ def settlement_amounts(
             "fx_rate_micros": None,
             "fx_source": "",
             "fx_settings_version": None,
+            "fx_snapshot_at": None,
         }
 
     if payment_currency != "DZD":
@@ -1213,7 +1229,7 @@ def settlement_amounts(
             f"No configured FX policy for {payment_currency}.",
             provider_code="unsupported_currency",
         )
-    rate_micros = policy.chargily.eur_dzd_rate_micros
+    rate_micros = fx_source.fx_rate_micros if fx_source else policy.chargily.eur_dzd_rate_micros
     provider_amount = convert_eur_cents(
         amount_eur_cents, to_currency="DZD", rate_micros=rate_micros
     )
@@ -1228,11 +1244,12 @@ def settlement_amounts(
         "provider_amount_minor": provider_amount,
         "provider_amount_exponent": CURRENCY_EXPONENTS["DZD"],
         "fx_rate_micros": rate_micros,
-        "fx_source": (
+        "fx_source": fx_source.fx_source if fx_source else (
             f"business_settings_v{policy.settings_version.version}"
             ".payments.chargily.eur_dzd_rate_micros"
         ),
-        "fx_settings_version": policy.settings_version,
+        "fx_settings_version": fx_source.fx_settings_version if fx_source else policy.settings_version,
+        "fx_snapshot_at": fx_source.fx_snapshot_at if fx_source else None,
     }
 
 
@@ -1272,7 +1289,63 @@ def provider_options(
     return rows
 
 
-def _settlement_preview(*, item, amount_eur_cents: int, policy: Phase3Policy) -> dict:
+def order_payment_options(order, *, guest_only=False, policy=None, lock=False):
+    """Selectable rails for this order and a safe reason when none qualify."""
+    from .mode_safety import require_order_mode
+
+    if not order.is_collectable:
+        return [], "order_not_collectable"
+    amount = order.outstanding_eur_cents
+    if amount <= 0:
+        return [], "nothing_outstanding"
+    try:
+        policy = policy or phase3_policy()
+        require_order_mode(order)
+    except (NoActiveBusinessSettings, InvalidPaymentPolicy):
+        return [], "payment_unavailable"
+    except ProviderConfigurationInvalid as exc:
+        return [], exc.code
+
+    deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
+    if deal_balance:
+        if not settings.PAYOUT_PROFILES_ENABLED:
+            return [], "payout_profiles_disabled"
+        sources = applied_sources(order)
+        methods = order_methods(order, lock=lock)
+        if not any(method.enabled for method in methods):
+            return [], "payout_preference_required"
+    rows = []
+    refusals = set()
+    for item in available_providers(policy, guest_only=guest_only):
+        if not item.available:
+            continue
+        fx_source = None
+        if deal_balance:
+            try:
+                route = preflight(
+                    order=order, provider=item.provider, mode=item.credential_mode,
+                    methods=methods, sources=sources,
+                )
+            except (FundingRefused, ProviderConfigurationInvalid) as exc:
+                refusals.add(exc.code)
+                continue
+            fx_source = route.fx_source
+        preview = _settlement_preview(item=item, amount_eur_cents=amount, policy=policy, fx_source=fx_source)
+        if preview.get("available") is False:
+            refusals.add(preview["unavailable_reason"])
+            continue
+        rows.append({**item.as_dict(), **preview})
+    reason = next(
+        (code for code in ("funding_route_unavailable", "amount_below_provider_minimum",
+                           "provider_configuration_invalid", "payment_currency_not_accepted") if code in refusals),
+        "payment_unavailable",
+    )
+    return rows, None if rows else reason
+
+
+def _settlement_preview(
+    *, item, amount_eur_cents: int, policy: Phase3Policy, fx_source: PaymentAttempt | None = None,
+) -> dict:
     """One rail's charge for one obligation, or why it cannot take it."""
 
     preview: dict = {
@@ -1287,6 +1360,7 @@ def _settlement_preview(*, item, amount_eur_cents: int, policy: Phase3Policy) ->
             payment_currency=item.payment_currency,
             amount_eur_cents=amount_eur_cents,
             policy=policy,
+            fx_source=fx_source,
         )
     except ProviderError as exc:
         # A rail that cannot take *this* amount — a dinar total under
@@ -1315,10 +1389,8 @@ def _settlement_preview(*, item, amount_eur_cents: int, policy: Phase3Policy) ->
             {
                 "fx_rate_micros": amounts["fx_rate_micros"],
                 "eur_dzd_rate": format_rate(amounts["fx_rate_micros"]),
-                "rate_settings_version": policy.settings_version.version,
-                # The rate on this row is today's. The binding one is frozen
-                # onto the attempt at checkout creation.
-                "rate_is_indicative": True,
+                "rate_settings_version": amounts["fx_settings_version"].version,
+                "rate_is_indicative": fx_source is None,
             }
         )
     return preview
@@ -1329,6 +1401,7 @@ def _resolve_amounts(
     order: PaymentOrder,
     gateway,
     policy: Phase3Policy,
+    fx_source: PaymentAttempt | None = None,
 ) -> dict:
     """Decide what this attempt collects, in canonical and provider units.
 
@@ -1345,6 +1418,7 @@ def _resolve_amounts(
         payment_currency=gateway.payment_currency,
         amount_eur_cents=order.outstanding_eur_cents,
         policy=policy,
+        fx_source=fx_source,
     )
 
 
@@ -1475,7 +1549,9 @@ def start_checkout(
         )
         raise
 
+    route_refusal = None
     with transaction.atomic():
+        order = lock_payment_order_aggregate(order_id).order
         stored = PaymentAttempt.objects.select_for_update(no_key=True).get(
             pk=attempt.pk
         )
@@ -1499,6 +1575,18 @@ def start_checkout(
                 stored.pk,
             )
             raise CheckoutInProgress("This checkout was replaced while opening.")
+        if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
+            sources = applied_sources(order)
+            try:
+                preflight(
+                    order=order, provider=stored.provider, mode=stored.provider_mode,
+                    methods=order_methods(order, lock=True), sources=sources, incoming=stored,
+                )
+            except (FundingRefused, ProviderConfigurationInvalid) as exc:
+                _record_close_intent(stored, at=timezone.now())
+                route_refusal = exc
+    if route_refusal is not None:
+        raise route_refusal
     return CheckoutSession(attempt=stored, created=True)
 
 
@@ -1592,9 +1680,11 @@ def _checkout_step(
     """
 
     with transaction.atomic():
-        order = _order_for_update(order_id)
+        order = lock_payment_order_aggregate(order_id).order
         if guest_link is not None:
             guest_link = _recheck_guest_link(order=order, link_id=guest_link.pk)
+        elif actor_id is None or order.owner_id != actor_id:
+            raise NotAuthorized("Only the owner may pay this obligation.")
         from .mode_safety import require_order_mode
 
         attempts = list(
@@ -1613,10 +1703,19 @@ def _checkout_step(
         if decision.refusal is not None and decision.action != "wait":
             raise decision.refusal
 
-        amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy)
-        from .payout_snapshots import preflight
-
-        preflight(order=order, provider=provider, policy=policy)
+        fx_source = None
+        if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
+            sources = applied_sources(order)
+            methods = order_methods(order, lock=True)
+            mode = gateway.credential_mode()
+            route = preflight(order=order, provider=provider, mode=mode, methods=methods, sources=sources)
+            fx_source = route.fx_source
+            if decision.action == "reuse":
+                preflight(
+                    order=order, provider=provider, mode=mode, methods=methods,
+                    sources=sources, incoming=decision.attempt,
+                )
+        amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy, fx_source=fx_source)
 
         # The preflight can take time. Check expiry at handoff and date any new claim here.
         now = timezone.now()
@@ -1653,7 +1752,7 @@ def _checkout_step(
             fx_rate_micros=amounts["fx_rate_micros"],
             fx_source=amounts["fx_source"],
             fx_settings_version=amounts["fx_settings_version"],
-            fx_snapshot_at=now if amounts["fx_rate_micros"] else None,
+            fx_snapshot_at=amounts["fx_snapshot_at"] or (now if amounts["fx_rate_micros"] else None),
             idempotency_key=f"shiptrip-order-{order.pk}-{secrets.token_hex(8)}",
             status=PaymentAttempt.Status.CREATED,
             expires_at=now + timedelta(seconds=policy.attempt_ttl_seconds),
@@ -2864,6 +2963,17 @@ def reconcile_attempt(
     absorbable = order.cancelled_at is None and order.outstanding_eur_cents >= int(
         attempt.amount_eur_cents
     )
+    route = None
+    if absorbable and order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
+        sources = applied_sources(order)
+        try:
+            route = preflight(
+                order=order, provider=attempt.provider, mode=attempt.provider_mode,
+                methods=order_methods(order, lock=True), sources=sources, incoming=attempt,
+            )
+        except (FundingRefused, ProviderConfigurationInvalid):
+            absorbable = False
+
     attempt.status = PaymentAttempt.Status.SUCCEEDED
     attempt.succeeded_at = now
     attempt.is_unapplied = not absorbable
@@ -2917,7 +3027,7 @@ def reconcile_attempt(
         if order.status == PaymentOrder.Status.PAID:
             _publish_request_after_deposit(order, at=now)
     elif order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
-        _fund_deal_if_covered(order)
+        _fund_deal_if_covered(order, route=route)
 
     _publish(
         channels.PAYMENT_CAPTURED,
@@ -3807,7 +3917,7 @@ def guest_link_status(*, order_id: int, actor_id: int) -> GuestLinkStatus:
         link=newest,
         token=recover_guest_token(newest) if active else None,
         checkout_in_progress=in_progress,
-        can_create=payable and not in_progress,
+        can_create=payable and not in_progress and bool(order_payment_options(order, guest_only=True)[0]),
         can_revoke=active and not in_progress,
     )
 
@@ -3883,6 +3993,8 @@ def create_guest_link(
             )
             .first()
         )
+        if not order_payment_options(order, policy=policy, guest_only=True, lock=True)[0]:
+            raise FundingRefused("payment_unavailable", "Third-party payment is not available for this order.")
         if reuse_live and live is not None:
             shown = recover_guest_token(live)
             if shown is not None:
@@ -4027,17 +4139,9 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy | None = 
     upcoming = next_checkout(order, available=set(), guest_link=link)
     if upcoming.state in ("paid", "inactive"):
         return {"checkout_state": upcoming.state}
-    policy = policy or phase3_policy()
-    providers = [
-        row
-        for row in provider_options(
-            policy,
-            amount_eur_cents=order.outstanding_eur_cents,
-            guest_only=True,
-        )
-        if row["available"]
-    ]
+    providers, _ = order_payment_options(order, guest_only=True, policy=policy)
     return {
+        **({"payment_options_reason": "payment_unavailable"} if not providers else {}),
         "amount_eur_cents": order.outstanding_eur_cents,
         "currency": "EUR",
         "purpose": order.purpose,
@@ -4184,85 +4288,16 @@ def complete_manual_payout(
     receipt_url: str = "",
     notes: str = "",
 ) -> Payout:
-    """Record that an operator actually sent a traveler their money.
-
-    Refuses unless Phase 4 has already made the payout eligible. That is not a
-    formality: it is the reason Phase 3 cannot pay a traveler before delivery
-    confirmation and the protection window, no matter what an admin clicks.
-
-    Every completion carries evidence — actor, reference, currency, amount and
-    the rate used — and the `fin_payout_paid_requires_evidence` constraint
-    refuses a `paid` row without it. Idempotent: a double submit returns the
-    already-settled row.
-    """
-
+    """Refuse staff-supplied payout economics at the old completion entry point."""
     payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     from .mode_safety import require_object_mode
 
     require_object_mode(payout.provider_mode)
-    if payout.snapshot_version:
-        raise PayoutNotReleasable(
-            "Versioned payouts require the future receipt/provider execution service."
-        )
-    if payout.status == Payout.Status.PAID:
+    if payout.status == Payout.Status.PAID and not payout.snapshot_version:
         return payout
-    if payout.block_reason == "legacy_instruction_required":
-        raise PayoutNotReleasable(
-            "Legacy payout instructions require reviewed remediation."
-        )
-    if payout.status not in (
-        Payout.Status.ELIGIBLE,
-        Payout.Status.SCHEDULED,
-        Payout.Status.PROCESSING,
-    ):
-        raise PayoutNotReleasable(
-            "This payout has not been released for settlement.",
-            payout_status=payout.status,
-        )
-    if not reference.strip():
-        raise PayoutNotReleasable("A manual payout requires a transfer reference.")
-    if payout_amount_minor <= 0:
-        raise PayoutNotReleasable("A manual payout amount must be positive.")
-
-    currency = payout_currency.upper()
-    if currency not in CURRENCY_EXPONENTS:
-        raise PayoutNotReleasable(f"Unsupported payout currency {currency!r}.")
-    if currency != "EUR" and not fx_rate_micros:
-        raise PayoutNotReleasable(
-            "A non-EUR payout must record the exchange rate that was used."
-        )
-
-    payout.status = Payout.Status.PAID
-    payout.method = Payout.Method.MANUAL
-    payout.payout_currency = currency
-    payout.payout_amount_minor = payout_amount_minor
-    payout.payout_amount_exponent = CURRENCY_EXPONENTS[currency]
-    payout.fx_rate_micros = fx_rate_micros
-    payout.reference = reference.strip()[:128]
-    payout.receipt_url = receipt_url[:1024]
-    payout.admin_actor_id = admin_actor_id
-    payout.notes = (notes or payout.notes)[:2000]
-    payout.paid_at = timezone.now()
-    payout.save()
-
-    ledger.record_payout(
-        payout_id=payout.pk,
-        deal_id=payout.deal_id,
-        traveler_id=payout.traveler_id,
-        amount_eur_cents=int(payout.amount_eur_cents),
+    raise PayoutNotReleasable(
+        "Settlement requires a frozen payout instruction and reviewed receipt."
     )
-    _publish(
-        channels.PAYOUT_STATUS_CHANGED,
-        {**deal_resources(payout.deal), "status": payout.status},
-        targets=[payout.traveler_id],
-    )
-    logger.info(
-        "finance.manual_payout_settled payout=%s actor=%s currency=%s",
-        payout.pk,
-        admin_actor_id,
-        currency,
-    )
-    return payout
 
 
 # --- durable scheduling ------------------------------------------------------
