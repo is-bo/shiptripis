@@ -35,8 +35,9 @@ public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC
   (payment currencies), then F2 (payout screens), followed by end-to-end payment and payout testing.
   Submit the tested release to Google and Apple. Profile photos, route improvements and cleanup can
   proceed separately while the stores review it. Each server or app step still needs its own OK.
-- **Next code package: F2.** New frontend work follows the existing Wassla design language and
-  tokens in `DESIGN.md` and `mobile/lib/design/`.
+- **Next release step:** Deploy the reviewed release to the test server when Ismail approves that
+  step, then rehearse payment and payout with the release app. New frontend work follows the
+  Wassla design language and tokens in `DESIGN.md` and `mobile/lib/design/`.
 - **Reasoning support:** Ismail authorized an Astra subagent for difficult design or diagnosis
   questions. The assigned builder still writes the code and the coordinator reviews the pull request.
 
@@ -108,6 +109,11 @@ C1 [#82](https://github.com/is-bo/shiptripis/pull/82)
 governs checkout, deposit credit, capture and settlement. All 11 checks passed, including Schema
 drift. See the [C1 phase record](docs/PHASE_C1_TRAVELER_CURRENCY.md) and
 [F2 API contract](docs/PHASE8F_H6A_MOBILE_PAYOUT_CONTRACT.md#order-payment-and-c1).
+
+F2 [#83](https://github.com/is-bo/shiptripis/pull/83)
+(`055cd9106b2c030050a91023ff186bb13b0d8581`, 2026-11-29 Lagos): payout history, method setup,
+and checkout follow the server's choices and status. All 11 checks passed, including Schema drift.
+See the [phase record and 360 px screenshots](docs/PHASE_F2_PAYOUT_SCREENS.md).
 
 ### 0.4 Next packages, in order (each planned in `docs/WASSLA_PHONE_TEST_2_PLAN.md`, each reviewed by Astra)
 Replaced by plan section 9 (see 0.0); kept for the package descriptions.
