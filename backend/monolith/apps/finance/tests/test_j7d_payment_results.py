@@ -47,6 +47,7 @@ from .factories import (
     build_scenario,
     open_mock_checkout,
     pay_order_with_mock,
+    pending_test_capture,
     visible_page_text,
 )
 
@@ -307,12 +308,12 @@ class ReturnPageOutcomesTests(_BalanceCase):
 
     def test_leaving_stripe_is_a_cancellation_before_any_webhook(self):
         attempt = open_mock_checkout(self.order)
-        PaymentAttempt.objects.filter(pk=attempt.pk).update(provider="stripe")
+        assert attempt.provider == "stripe"
         _, text = self.page(result="failure")
         assert "Payment cancelled" in text
 
     def test_other_rails_failure_door_is_not_completed_not_failed(self):
-        open_mock_checkout(self.order)
+        pending_test_capture(self.order, provider="chargily")
         _, text = self.page(result="failure")
         assert "Payment wasn't completed" in text
         assert "No completed payment was recorded." in text
