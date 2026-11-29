@@ -1,6 +1,7 @@
 """Synthetic-only DZD workflow and authorization against the financial aggregate."""
 
 from datetime import timedelta
+from hashlib import sha256
 from io import BytesIO
 from unittest.mock import patch
 
@@ -264,6 +265,44 @@ def test_claim_hold_release_and_proof_authority(configured_h4):
             confirmed=True,
             settled=True,
         )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("purpose", "prefix"),
+    [
+        ("account_document", "payout/account-documents"),
+        ("transfer_receipt", "payout/transfer-receipts"),
+    ],
+)
+def test_payout_evidence_key_identifies_encrypted_bytes(configured_h4, purpose, prefix):
+    from .factories import make_user
+
+    traveler = make_user("qa-evidence@example.invalid", is_email_verified=True)
+    traveler.role = "traveler"
+    traveler.save(update_fields=["role"])
+    finance = make_user("qa-finance@example.invalid", is_staff=True)
+    assign_admin_roles(finance, ["finance"])
+    uploader = traveler if purpose == "account_document" else finance
+
+    image = image_upload().read()
+    first, second = [
+        upload_evidence(actor=uploader, upload=image_upload(), purpose=purpose)
+        for _ in range(2)
+    ]
+    assert first.digest == second.digest == sha256(image).hexdigest()
+    assert first.object_key != second.object_key
+    for evidence in (first, second):
+        encrypted = configured_h4[evidence.object_key]
+        assert evidence.object_key == f"{prefix}/{sha256(encrypted).hexdigest()}"
+        assert read_evidence(actor=finance, reference=evidence.public_reference) == (
+            image,
+            "image/png",
+        )
+
+    configured_h4[first.object_key] = configured_h4[second.object_key]
+    with pytest.raises(ValidationError, match="could not be authenticated"):
+        read_evidence(actor=finance, reference=first.public_reference)
 
 
 @pytest.mark.django_db

@@ -34,6 +34,7 @@ import secrets
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
+from hashlib import sha256
 from io import BytesIO
 
 import boto3
@@ -214,12 +215,14 @@ class ObjectStore:
         managed out-of-band because Supabase/Tigris S3 does not expose
         CreateBucket."""
 
+        # Make payout retries byte-identical on stores without conditional PUT.
+        if self.name == "payout" and not key.endswith(f"/{sha256(body).hexdigest()}"):
+            raise ValueError("Payout object key must identify the uploaded bytes.")
         self.client.put_object(
             Bucket=self.require_bucket(),
             Key=key,
             Body=body,
             ContentType=content_type,
-            **({"IfNoneMatch": "*"} if self.name == "payout" else {}),
         )
 
     def get(self, key: str) -> bytes:

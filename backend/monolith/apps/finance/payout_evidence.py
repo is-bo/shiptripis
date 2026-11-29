@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import uuid
 from io import BytesIO
 from pathlib import PurePosixPath
 
@@ -65,10 +64,12 @@ def evidence_store_configured():
 def upload_evidence(*, actor, upload, purpose="account_document"):
     if purpose == "account_document":
         _traveler(actor)
+        prefix = "payout/account-documents"
     elif purpose == "transfer_receipt":
         require_capabilities(
             actor, "view_payout_sensitive", "view_payout_evidence", "retry_payouts"
         )
+        prefix = "payout/transfer-receipts"
     else:
         raise ValidationError("Invalid evidence purpose.")
     body = upload.read(MAX_BYTES + 1)
@@ -96,7 +97,6 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
     evidence = PayoutEvidence(
         owner=actor,
         purpose=purpose,
-        object_key=f"payout/{'account-documents' if purpose == 'account_document' else 'transfer-receipts'}/{uuid.uuid4().hex}",
         digest=hashlib.sha256(body).hexdigest(),
         mime_type=expected_mime,
         size_bytes=len(body),
@@ -107,10 +107,11 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
         model="PayoutEvidence",
         record=evidence.public_reference,
         field="image",
-    )
+    ).encode()
+    evidence.object_key = f"{prefix}/{hashlib.sha256(envelope).hexdigest()}"
     evidence.encryption_key_id = json.loads(envelope)["kid"]
     storage_for("payout").put(
-        evidence.object_key, envelope.encode(), "application/octet-stream"
+        evidence.object_key, envelope, "application/octet-stream"
     )
     evidence.save()
     record_admin_action(
