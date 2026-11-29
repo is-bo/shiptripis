@@ -144,6 +144,10 @@ screen, an uptime monitor, and the older findings (parcel photo GPS metadata, fu
 detail, own-card labels).
 
 ### 0.8 Follow-up packages (out-of-scope findings, not yet planned)
+- **Stripe onboarding (Ismail, 2026-11-29):** Prefer one **Connect Stripe** action and let Stripe
+  collect the account country during hosted onboarding. Revisit after F2. Any server design should
+  check Stripe's reported country against the rollout allowlist and verify payout readiness before
+  sending funds.
 - **Wrong-account writes outside profile photos** (from P3B round 7): KYC upload, cheque, account
   deletion, sign-out, public profile and discovery can act for the previous account during an
   account switch. Plan it as one package after P3B merges, reusing P3B's `MemberScope`.
