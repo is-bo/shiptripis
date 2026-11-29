@@ -11,8 +11,8 @@ needs is in this repository. Nothing here depends on an earlier conversation.
 
 **Since 2026-11-28 coordination runs in Codex on Ismail's computer. A new coordinator reads
 `docs/handoff/CODEX_COORDINATOR.md` first**: the role, the model mapping, Ismail's standing rules,
-running locally, what is deferred and the proposed next step. The latest package state is below.
-P3B #66 stays open on purpose. No new package starts without Ismail's approval.
+running locally, the packages already merged at takeover, and what is deferred. The latest updates
+are in 0.0 and 0.3. P3B #66 stays open on purpose.
 
 **A coordinator on a new account reads `docs/handoff/COORDINATOR.md` first**: the workflow (the
 coordinator only coordinates, one builder per package at the plan's model and effort, Astra reviews
@@ -31,8 +31,8 @@ public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC
 - **Ismail's standing rule, 2026-11-28 (overrides the Astra pass above):** no more Astra reviews.
   Merge each package when every CI check is green, take the recommended option without asking, and
   do not wait for his input until the VPS step (deploy, restart and server changes still need his OK).
-- **In progress:** L2 (old trips, product requests, schema versions) is open in #80 and needs
-  the latest `main` and fresh green checks before merge.
+- **Proposed next:** G1-C (guest checkout gate and screens), then the server step in 0.6.
+  Starting G1-C and each server or app step require Ismail's approval.
 
 ### 0.1 Where everything stopped (2026-11-27)
 Ismail ran out of usage on his account and **stopped all four builders at about 11:20 UTC**. Each
@@ -85,6 +85,11 @@ S1-A and S1-B [#76](https://github.com/is-bo/shiptripis/pull/76)
 (`1869e927cdd646b0dc1d1896899c01f7f3711329`, 2026-11-28 Lagos): phone session record, member boundary and screens.
 S2 [#79](https://github.com/is-bo/shiptripis/pull/79)
 (`59c3f55e7105722ec9b989e9f9fbbc026a68a937`, 2026-11-29 Lagos): token refresh survives a lost answer.
+
+L2 [#80](https://github.com/is-bo/shiptripis/pull/80)
+(`42b53262cb54fb46a42a170b4b87147e5caa9fdf`, 2026-11-29 Lagos): removed old trips, product requests
+and schema versions. All 11 checks passed on the updated branch, including Schema drift.
+The [L2 phase record](docs/PHASE_L2_CATALOGUE_PLACES.md#remaining-cleanup) lists the follow-ups.
 
 ### 0.4 Next packages, in order (each planned in `docs/WASSLA_PHONE_TEST_2_PLAN.md`, each reviewed by Astra)
 Replaced by plan section 9 (see 0.0); kept for the package descriptions.
