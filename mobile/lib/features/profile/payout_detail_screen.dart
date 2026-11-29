@@ -140,7 +140,9 @@ class PayoutDetailScreen extends ConsumerWidget {
                                 ),
                                 if (fxRate != null)
                                   Text(
-                                    l.payoutRateLabel(fxRate),
+                                    l.payoutRateLabel(
+                                      dzdRateEquation(context, fxRate),
+                                    ),
                                     style: text.bodySmall?.copyWith(
                                       color: c.textSecondary,
                                       fontFeatures: const [

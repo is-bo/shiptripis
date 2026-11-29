@@ -63,6 +63,7 @@ Map<String, dynamic> payoutMethodsFixture({
   String? setupReason,
   String? eurReason,
   String? dzdReason,
+  bool dzdSupported = true,
   List<String> countries = const ['FR', 'DE', 'ES'],
   String? country = 'FR',
   List<String> options = const ['eur_only', 'dzd_only', 'both'],
@@ -95,7 +96,7 @@ Map<String, dynamic> payoutMethodsFixture({
   'dzd': {
     'state': dzdState,
     'ready': dzdState == 'ready',
-    'supported': true,
+    'supported': dzdSupported,
     'selectable': options.contains('dzd_only') || options.contains('both'),
     'country': 'DZ',
     'unavailable_reason': dzdReason,
@@ -308,7 +309,7 @@ void main() {
     }
 
     testWidgets(
-      'Connect off shows its reason and DZD policy off hides new DZD choices',
+      'Connect off shows its reason and DZD intake off hides fresh DZD setup',
       (tester) async {
         final backend = FakeBackend()
           ..on(
@@ -322,6 +323,7 @@ void main() {
                 eurActions: [],
                 dzdState: 'not_configured',
                 dzdReason: 'payout_dzd_unavailable',
+                dzdSupported: false,
                 dzdActions: [],
                 options: ['eur_only'],
                 hasProfile: false,
@@ -338,15 +340,48 @@ void main() {
           find.text('Stripe setup is currently unavailable.'),
           findsOneWidget,
         );
+        expect(find.text('DZD payouts (CCP / BaridiMob)'), findsNothing);
         expect(
-          find.text('DZD is currently unavailable as a new payment choice.'),
-          findsOneWidget,
+          find.text(
+            'Add your CCP account and crossed cheque to receive payouts in Algeria.',
+          ),
+          findsNothing,
         );
         expect(find.text('EUR only'), findsOneWidget);
         expect(find.text('DZD only'), findsNothing);
         expect(find.text('Both'), findsNothing);
         expect(find.text('Set up EUR payouts'), findsNothing);
         expect(find.text('Accept DZD for future payments'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'DZD intake off keeps the saved choice and profile management',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(options: ['eur_only'], dzdSupported: false),
+            ),
+          );
+        await pumpRouted(
+          tester,
+          const PayoutMethodsScreen(focus: PayoutRail.manualDzd),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('•••• 1234'), findsOneWidget);
+        expect(find.text('Update payout information'), findsOneWidget);
+        expect(find.text('DZD only'), findsNothing);
+        final saved = tester.widget<RadioListTile<PayoutPreference>>(
+          find.widgetWithText(RadioListTile<PayoutPreference>, 'Both'),
+        );
+        expect(saved.value, PayoutPreference.both);
+        expect(saved.enabled, false);
+        expect(backend.to('PATCH', _methodsPath), isEmpty);
       },
     );
 

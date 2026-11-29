@@ -392,7 +392,7 @@ class LAr extends L {
 
   @override
   String moneyExchangeRate(String rate) {
-    return 'سعر الصرف: ⁦1 EUR = $rate DZD⁩';
+    return 'سعر الصرف: $rate';
   }
 
   @override
@@ -3740,7 +3740,7 @@ class LAr extends L {
 
   @override
   String payoutRateLabel(String rate) {
-    return 'سعر الصرف المعتمد: ⁦1 EUR = $rate DZD⁩';
+    return 'سعر الصرف المعتمد: $rate';
   }
 
   @override

@@ -223,6 +223,7 @@ void main() {
               eurReason: 'stripe_connect_unavailable',
               eurActions: [],
               dzdReason: 'payout_dzd_unavailable',
+              dzdSupported: false,
               dzdActions: [],
               dzdState: 'not_configured',
               options: ['eur_only'],
@@ -230,7 +231,18 @@ void main() {
             ),
           ),
         );
+        expect(find.text(l.payoutDzdTitle), findsNothing);
         await shot('methods-rails-off');
+
+        await mount(
+          const PayoutMethodsScreen(focus: PayoutRail.manualDzd),
+          methods(
+            payoutMethodsFixture(dzdSupported: false, options: ['eur_only']),
+          ),
+        );
+        expect(find.text(l.payoutActionReplaceDzd), findsOneWidget);
+        expect(find.text(l.payoutPreferenceBoth), findsOneWidget);
+        await shot('methods-saved-dzd-off');
 
         await mount(
           const PayoutMethodsScreen(focus: PayoutRail.stripeEur),

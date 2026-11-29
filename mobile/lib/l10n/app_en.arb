@@ -140,7 +140,7 @@
   "moneyRewardNotReduced": "The traveler receives this full amount. The Wassla fee is added on top, not taken out of it.",
   "moneyDepositNotExtra": "This is credited towards your final payment. It isn't an extra fee.",
   "moneyAmountCharged": "You'll be charged",
-  "moneyExchangeRate": "Rate: €1 = {rate} DA",
+  "moneyExchangeRate": "Rate: {rate}",
   "@moneyExchangeRate": {
     "placeholders": {
       "rate": {
@@ -1938,7 +1938,7 @@
   "payoutReasonFailed": "Payout attempt failed",
   "payoutReasonReturned": "Bank payout was returned",
   "payoutReasonCountryUnsupported": "Country not supported for Stripe EUR payouts",
-  "payoutRateLabel": "Frozen rate: 1 EUR = {rate} DZD",
+  "payoutRateLabel": "Frozen rate: {rate}",
   "@payoutRateLabel": {
     "placeholders": {
       "rate": {

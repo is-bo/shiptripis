@@ -810,7 +810,7 @@ abstract class L {
   /// No description provided for @moneyExchangeRate.
   ///
   /// In en, this message translates to:
-  /// **'Rate: €1 = {rate} DA'**
+  /// **'Rate: {rate}'**
   String moneyExchangeRate(String rate);
 
   /// No description provided for @moneyChargedInDinars.
@@ -6528,7 +6528,7 @@ abstract class L {
   /// No description provided for @payoutRateLabel.
   ///
   /// In en, this message translates to:
-  /// **'Frozen rate: 1 EUR = {rate} DZD'**
+  /// **'Frozen rate: {rate}'**
   String payoutRateLabel(String rate);
 
   /// No description provided for @payoutHistoryTitle.

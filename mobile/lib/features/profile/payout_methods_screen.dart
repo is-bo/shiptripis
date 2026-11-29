@@ -292,7 +292,12 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     onAction: (action) => _handleEurAction(summary, action),
                   );
             final dzd = summary.dzd;
-            final dzdCard = dzd == null
+            final dzdCard =
+                dzd == null ||
+                    (!dzd.supported &&
+                        !wantsDzd &&
+                        dzd.profile == null &&
+                        !dzd.canEditProfile)
                 ? null
                 : _DzdCard(
                     dzd: dzd,

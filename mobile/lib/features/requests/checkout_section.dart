@@ -832,7 +832,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             chargedLabel: l.moneyAmountCharged,
             // The rate is the server's own six-decimal string. Reformatting it
             // here would be inventing a number the server did not publish.
-            rateLabel: l.moneyExchangeRate(rate),
+            rateLabel: l.moneyExchangeRate(dzdRateEquation(context, rate)),
             footnote: l.moneyChargedInDinars,
           ),
           const SizedBox(height: AppSpace.lg),

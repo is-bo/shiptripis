@@ -401,7 +401,7 @@ class LFr extends L {
 
   @override
   String moneyExchangeRate(String rate) {
-    return 'Taux : 1 € = $rate DA';
+    return 'Taux : $rate';
   }
 
   @override
@@ -3769,7 +3769,7 @@ class LFr extends L {
 
   @override
   String payoutRateLabel(String rate) {
-    return 'Taux figé : 1 EUR = $rate DZD';
+    return 'Taux figé : $rate';
   }
 
   @override

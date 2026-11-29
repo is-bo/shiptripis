@@ -23,6 +23,13 @@ import '../typography.dart';
 import 'primitives.dart';
 import 'status.dart';
 
+String dzdRateEquation(BuildContext context, String rate) {
+  final equation = '1 EUR = $rate DZD';
+  return Directionality.of(context) == TextDirection.rtl
+      ? '\u2066$equation\u2069'
+      : equation;
+}
+
 /// A single amount, locale-formatted, with tabular figures.
 class MoneyText extends StatelessWidget {
   const MoneyText(

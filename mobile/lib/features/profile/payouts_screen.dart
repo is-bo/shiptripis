@@ -178,7 +178,7 @@ class _PayoutItemCard extends StatelessWidget {
                 MoneyText(Money.minor(dzdAmount, 'DZD', 0), size: 16),
                 if (fxRate != null)
                   Text(
-                    l.payoutRateLabel(fxRate),
+                    l.payoutRateLabel(dzdRateEquation(context, fxRate)),
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
               ],

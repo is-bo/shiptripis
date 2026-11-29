@@ -19,6 +19,8 @@ stays attached to its payout. The payout detail continues to report server state
 
 Methods shows the server's role, email, setup and rail availability. The choice list uses
 `setup.preference_options` and keeps the saved choice visible when it becomes unavailable.
+When DZD intake is off, fresh DZD setup is hidden. A saved DZD choice or profile stays visible,
+including any action the server still allows for that method.
 Legal-country selection uses the open country list. Initial EUR setup saves the declaration when
 needed and then opens a fresh hosted link. Resume and account management also request fresh
 links. On return, the app requests Stripe readiness refresh and reads the method summary.
@@ -53,6 +55,7 @@ The guest surface continues to omit the member bearer and private order data.
 | Server settlement amounts, empty rail list, 409 refresh, resume and guest link gate | `phase8fc_payment_rails_test.dart`, `phase_j7c_guest_payer_test.dart`, `guest_pay_test.dart` and `checkout_screen_test.dart` |
 | Checkout results and payout tracking references | `phase_j7d_payment_result_test.dart` and `l11b_tracking_number_test.dart` |
 | Red runs | At base `7c3bb7f`, the new tests failed on missing setup-off guidance, visible EUR choices with no countries, and absent page-two controls. The C1 tests also failed on missing safe reason copy, a share entry despite `can_create: false`, and no entry to manage an existing link. |
+| DZD intake off | At `7f0d75f`, the new fresh-profile test still found the DZD setup card. The corrected screen hides it while the saved-profile test keeps the disabled saved choice, masked endings and allowed management action. |
 | Local UI matrix | `f2_payout_evidence_test.dart` renders the real widgets at 360 logical pixels with bundled fonts. English, French and Arabic passed in both brightness modes. |
 
 The S1 cheque test now supplies the F1 methods response and opens the labeled gallery action.
@@ -73,6 +76,7 @@ Its member-switch and network assertions are preserved.
 | Email confirmation required | [English](screenshots/f2/methods-email-en-light.png) | [Arabic](screenshots/f2/methods-email-ar-light.png) |
 | No open legal country | [English](screenshots/f2/methods-no-countries-en-light.png) | [Arabic](screenshots/f2/methods-no-countries-ar-light.png) |
 | Connect and DZD intake off | [English](screenshots/f2/methods-rails-off-en-light.png) | [Arabic](screenshots/f2/methods-rails-off-ar-light.png) |
+| Saved DZD profile with intake off | [English](screenshots/f2/methods-saved-dzd-off-en-light.png) | [Arabic](screenshots/f2/methods-saved-dzd-off-ar-light.png) |
 | Legal country picker | [English](screenshots/f2/legal-country-en-light.png) | [Arabic](screenshots/f2/legal-country-ar-light.png) |
 | Stripe returned, verification pending | [English](screenshots/f2/eur-pending-en-light.png) | [Arabic](screenshots/f2/eur-pending-ar-light.png) |
 | Cheque review and separate consent | [English](screenshots/f2/dzd-review-and-consent-en-light.png) | [Arabic](screenshots/f2/dzd-review-and-consent-ar-light.png) |

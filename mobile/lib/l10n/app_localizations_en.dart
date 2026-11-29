@@ -397,7 +397,7 @@ class LEn extends L {
 
   @override
   String moneyExchangeRate(String rate) {
-    return 'Rate: €1 = $rate DA';
+    return 'Rate: $rate';
   }
 
   @override
@@ -3736,7 +3736,7 @@ class LEn extends L {
 
   @override
   String payoutRateLabel(String rate) {
-    return 'Frozen rate: 1 EUR = $rate DZD';
+    return 'Frozen rate: $rate';
   }
 
   @override
