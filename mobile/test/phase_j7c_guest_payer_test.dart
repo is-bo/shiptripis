@@ -13,6 +13,8 @@
 ///   event, and the fallback poll is bounded.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1036,6 +1038,57 @@ void main() {
         expect(find.text(l.paymentChooseProvider), findsOneWidget);
       },
     );
+
+    testWidgets('an older owner read cannot re-enable a refused rail', (
+      tester,
+    ) async {
+      final ready = _order(
+        providers: [rail('chargily', guest: false)],
+        checkoutState: 'resumable',
+        resumeProvider: 'chargily',
+      );
+      final blocked = _order(checkoutState: 'in_progress');
+      final oldRead = Completer<Map<String, dynamic>>();
+      final backend = providersBackend()
+        ..on('GET', _orderPath, FakeResponse(200, ready))
+        ..handle('POST', '/api/payments/orders/$_ref/checkout', (_) {
+          return const FakeResponse(409, {'code': 'checkout_in_progress'});
+        });
+      final shownOrder = ValueNotifier(PaymentOrder.fromJson(ready));
+      addTearDown(shownOrder.dispose);
+      unawaited(
+        oldRead.future.then(
+          (json) => shownOrder.value = PaymentOrder.fromJson(json),
+        ),
+      );
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: ValueListenableBuilder(
+              valueListenable: shownOrder,
+              builder: (_, order, _) => CheckoutSection(
+                orderReference: _ref,
+                order: order,
+                onSettled: () {},
+              ),
+            ),
+          ),
+        ),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(CheckoutSection)));
+      backend.on('GET', _orderPath, FakeResponse(200, blocked));
+      await tester.tap(find.text(l.paymentContinueAction));
+      await tester.pumpAndSettle();
+      expect(find.text(l.paymentContinueAction), findsNothing);
+
+      oldRead.complete(ready);
+      await tester.pumpAndSettle();
+      expect(find.text(l.paymentContinueAction), findsNothing);
+      expect(find.text(l.paymentCheckAgain), findsOneWidget);
+    });
   });
 
   // -------------------------------------------------------------------------

@@ -172,6 +172,35 @@ void main() {
     expect(backend.to('POST', '/api/payments/guest/opaque/checkout'), isEmpty);
   });
 
+  testWidgets('a refused guest tap replaces the older ready read', (
+    tester,
+  ) async {
+    var refused = false;
+    final backend = _guestBackend(
+      quote: (_) => _quote(checkoutState: refused ? 'in_progress' : 'ready'),
+      checkout: (_) {
+        refused = true;
+        return const FakeResponse(409, {'code': 'checkout_in_progress'});
+      },
+    );
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
+    await tester.tap(find.text('Stripe'));
+    await tester.pump();
+    await tester.tap(find.text('Pay €42.00'));
+    await tester.pumpAndSettle();
+
+    final l = lookupL(const Locale('en'));
+    expect(find.text(l.paymentInProgressTitle), findsOneWidget);
+    expect(find.text('Pay €42.00'), findsNothing);
+    expect(backend.to('GET', '/api/payments/guest/opaque'), hasLength(2));
+  });
+
   group('guest checkout email contract', () {
     test('sends the trimmed payer email and provider only', () async {
       final backend = _guestBackend();
