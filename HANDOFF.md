@@ -35,9 +35,9 @@ public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC
   (payment currencies), then F2 (payout screens), followed by end-to-end payment and payout testing.
   Submit the tested release to Google and Apple. Profile photos, route improvements and cleanup can
   proceed separately while the stores review it. Each server or app step still needs its own OK.
-- **Next release step:** Deploy the reviewed release to the test server when Ismail approves that
-  step, then rehearse payment and payout with the release app. New frontend work follows the
-  Wassla design language and tokens in `DESIGN.md` and `mobile/lib/design/`.
+- **Next release step:** Deliver the signed Android test APK and rehearse payment and payout with
+  Ismail's approval for each remaining operation. New frontend work follows the Wassla design
+  language and tokens in `DESIGN.md` and `mobile/lib/design/`.
 - **Reasoning support:** Ismail authorized an Astra subagent for difficult design or diagnosis
   questions. The assigned builder still writes the code and the coordinator reviews the pull request.
 
@@ -132,8 +132,13 @@ Replaced by plan section 9 (see 0.0); kept for the package descriptions.
 never answered. Ask again when F1 merges; do nothing until he says yes.
 
 ### 0.5 Live server
-Release `5ee8cd2` (deployed 2026-11-23). Nothing above is deployed. Payments in TEST mode (Chargily
-and Stripe on), Stripe Connect off, payout profiles off, FCM push off.
+Release `055cd9106b2c030050a91023ff186bb13b0d8581` (deployed 2026-11-29 Lagos). Public health and
+readiness passed for this release. The 16 pending migrations were rehearsed on an isolated
+restore, then applied on the VPS. The encrypted pre-migration recovery snapshot and old image
+are retained. The old image requires restoration into a separate database before recovery.
+Payments remain in TEST mode (Chargily and Stripe on). Stripe Connect, payout profiles and FCM
+push remain off. Testers must sign in again. New deal funding needs the separately approved
+payout profiles activation under C1.
 
 ### 0.6 After every package is merged (each step needs Ismail's OK)
 1. Deploy the reviewed `main` SHA to the VPS (`infra/vps/README.md`), then O2 (guest checkout check).
