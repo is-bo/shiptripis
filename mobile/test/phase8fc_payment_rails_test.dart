@@ -130,15 +130,14 @@ Future<void> pumpCheckout(
   Map<String, dynamic>? order,
   Locale locale = const Locale('en'),
 }) async {
+  if (order != null) {
+    backend.on('GET', '/api/payments/orders/ref-8fc', FakeResponse(200, order));
+  }
   await pumpApp(
     tester,
     Scaffold(
       body: SingleChildScrollView(
-        child: CheckoutSection(
-          orderReference: 'ref-8fc',
-          order: order == null ? null : PaymentOrder.fromJson(order),
-          onSettled: () {},
-        ),
+        child: CheckoutSection(orderReference: 'ref-8fc', onSettled: () {}),
       ),
     ),
     container: containerFor(backend),
@@ -504,12 +503,17 @@ void main() {
             body: SingleChildScrollView(
               child: CheckoutSection(
                 orderReference: 'ref-8fc',
-                order: PaymentOrder.fromJson(orderFixture()),
                 onSettled: () {},
               ),
             ),
           ),
-          container: containerFor(backendWith([_stripeRow, _chargilyRow])),
+          container: containerFor(
+            backendWith([_stripeRow, _chargilyRow])..on(
+              'GET',
+              '/api/payments/orders/ref-8fc',
+              FakeResponse(200, orderFixture()),
+            ),
+          ),
           device: device,
         );
         await tester.pumpAndSettle();
@@ -528,7 +532,7 @@ void main() {
     FakeBackend guestBackend(List<Map<String, dynamic>> providers) =>
         FakeBackend()..on(
           'GET',
-          '/api/payments/guest/opaque',
+          '/pay/guest/opaque',
           FakeResponse(200, {
             'amount_eur_cents': 3750,
             'currency': 'EUR',

@@ -893,12 +893,15 @@ void refreshOwnRatings(WidgetRef ref) {
     ..invalidate(ownRatingSummaryProvider);
 }
 
-final paymentProvidersProvider = FutureProvider.autoDispose<ProvidersView>((
-  ref,
-) async {
-  final repo = ref.watch(paymentRepositoryProvider);
-  return repo.providers(cancelToken: cancelOnDispose(ref));
-});
+final paymentOrderProvider = FutureProvider.autoDispose
+    .family<PaymentOrder, String>((ref, reference) {
+      ref.onDispose(
+        ref
+            .read(liveUpdatesProvider)
+            .register(const LiveResource.deals(), ref.invalidateSelf),
+      );
+      return ref.watch(paymentRepositoryProvider).order(reference);
+    }, retry: (_, _) => null);
 
 // ---------------------------------------------------------------------------
 // Derived: unread badges

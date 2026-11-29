@@ -55,7 +55,7 @@ class DepositScreen extends ConsumerStatefulWidget {
 }
 
 class _DepositScreenState extends ConsumerState<DepositScreen> {
-  PaymentOrder? _created;
+  String? _createdReference;
   bool _creating = false;
   int? _chosenDepositCents;
   final _customAmountController = TextEditingController();
@@ -98,7 +98,8 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
           .read(paymentRepositoryProvider)
           .createPostingDeposit(widget.requestId, amountEurCents: amountCents);
       if (!mounted) return;
-      setState(() => _created = order);
+      setState(() => _createdReference = order.publicReference);
+      ref.invalidate(paymentOrderProvider(order.publicReference));
       ref.invalidate(postingDepositProvider(widget.requestId));
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -121,9 +122,13 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final deposit = ref.watch(postingDepositProvider(widget.requestId));
-    final order = deposit.asData?.value.order ?? _created;
-    final settled = order?.status.isSettled ?? false;
-    if (!settled && deposit.hasValue) _sawOutstanding = true;
+    final reference =
+        deposit.value?.order?.publicReference ?? _createdReference;
+    final order = reference == null
+        ? null
+        : ref.watch(paymentOrderProvider(reference));
+    final settled = order?.value?.status.isSettled ?? false;
+    if (order?.value?.status.isCollectable ?? false) _sawOutstanding = true;
     final request = settled
         ? ref.watch(requestDetailProvider(widget.requestId)).asData?.value
         : null;
@@ -137,25 +142,38 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
           padding: AppScrollPadding.page(context),
           children: const [SkeletonDetail()],
         ),
-        data: (state) => _body(context, l, state, request),
+        data: (state) {
+          if (order == null) return _body(context, l, state);
+          return AsyncView(
+            value: order,
+            onRetry: () => ref.invalidate(paymentOrderProvider(reference!)),
+            loading: () => ListView(
+              padding: AppScrollPadding.page(context),
+              children: const [SkeletonDetail()],
+            ),
+            data: (order) => order.status.isSettled
+                ? _paid(context, l, order, state.quote, request)
+                : _outstanding(context, l, order, state.quote),
+          );
+        },
       ),
     );
   }
 
-  Widget _body(
-    BuildContext context,
-    L l,
-    PostingDepositState state,
-    DeliveryRequest? request,
-  ) {
-    final order = state.order ?? _created;
-
-    if (order != null) {
-      return order.status.isSettled
-          ? _paid(context, l, order, state.quote, request)
-          : _outstanding(context, l, order, state.quote);
+  Widget _body(BuildContext context, L l, PostingDepositState state) {
+    if (state.requestStatusRaw == 'cancelled' ||
+        state.requestStatusRaw == 'expired') {
+      return ListView(
+        padding: AppScrollPadding.page(context),
+        children: [
+          AppEmptyState(
+            title: l.paymentOrderClosedTitle,
+            body: l.paymentOrderClosedBody,
+            icon: Icons.lock_outline_rounded,
+          ),
+        ],
+      );
     }
-
     if (!state.depositRequired) return _notRequired(context, l);
 
     final quote = state.quote;
@@ -424,7 +442,6 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
       CheckoutSection(
         key: ValueKey(order.publicReference),
         orderReference: order.publicReference,
-        order: order,
         onSettled: _onSettled,
         onPhaseChanged: _onCheckoutPhase,
         exitAction: PaymentResultAction(

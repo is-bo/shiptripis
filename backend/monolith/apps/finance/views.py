@@ -75,6 +75,7 @@ from .services import (
     ensure_posting_deposit_order,
     deposit_quote_payload,
     guest_link_status,
+    checkout_attempt_facts,
     guest_payment_view,
     next_checkout,
     provider_options,
@@ -143,7 +144,9 @@ def _finance_error_response(exc: Exception) -> Response:
     return Response(payload, status=status_code)
 
 
-def _with_payment_options(payload: dict, order: PaymentOrder) -> dict:
+def _with_payment_options(
+    payload: dict, order: PaymentOrder, *, attempts: list[PaymentAttempt] | None = None
+) -> dict:
     """Attach the rail list, with per-rail amounts, to a payable order.
 
     Every surface that can start a checkout serves the same shape, because the
@@ -152,26 +155,29 @@ def _with_payment_options(payload: dict, order: PaymentOrder) -> dict:
     a rail with a currency of its own choosing.
     """
 
-    if order.outstanding_eur_cents <= 0:
-        return payload
-    try:
-        policy = phase3_policy()
-    except (NoActiveBusinessSettings, InvalidPaymentPolicy):
-        return payload
-    payload["providers"] = provider_options(
-        policy, amount_eur_cents=order.outstanding_eur_cents
-    )
+    policy = None
+    if order.outstanding_eur_cents > 0:
+        try:
+            policy = phase3_policy()
+        except (NoActiveBusinessSettings, InvalidPaymentPolicy):
+            pass
+    if policy is not None:
+        payload["providers"] = provider_options(
+            policy, amount_eur_cents=order.outstanding_eur_cents
+        )
     # What the owner's next tap meets, so the section never offers a rail or
     # a "continue" the server would refuse, and the rail a "continue" opens
     # again, which a summary without attempt history could not tell (G1).
     upcoming = next_checkout(
         order,
-        available={row["provider"] for row in payload["providers"] if row["available"]},
-        guest=False,
+        available={
+            row["provider"] for row in payload.get("providers", []) if row["available"]
+        },
+        attempts=attempts,
     )
     payload["checkout_state"] = upcoming.state
-    payload["resume_provider"] = upcoming.provider or None
-    if policy.providers.chargily_enabled:
+    payload["resume_provider"] = upcoming.resume_provider
+    if policy is not None and policy.providers.chargily_enabled:
         payload["chargily_quote"] = chargily_display(
             amount_eur_cents=order.outstanding_eur_cents, policy=policy
         )
@@ -182,7 +188,10 @@ def _order_queryset():
     return PaymentOrder.objects.select_related(
         "deal__delivery_request", "delivery_request"
     ).prefetch_related(
-        Prefetch("attempts", queryset=PaymentAttempt.objects.order_by("-created_at")),
+        Prefetch(
+            "attempts",
+            queryset=checkout_attempt_facts(PaymentAttempt.objects.order_by("-created_at")),
+        ),
         Prefetch("refunds", queryset=PaymentRefund.objects.order_by("-created_at")),
     )
 
@@ -262,7 +271,9 @@ class PaymentOrderDetailView(APIView):
         except NotAuthorized as exc:
             return _finance_error_response(exc)
         return Response(
-            _with_payment_options(PaymentOrderSerializer(order).data, order)
+            _with_payment_options(
+                PaymentOrderSerializer(order).data, order, attempts=list(order.attempts.all())
+            )
         )
 
 
@@ -418,10 +429,12 @@ class GuestPaymentView(APIView):
     def get(self, request: Request, token: str) -> Response:
         try:
             link = resolve_guest_link(token)
-            policy = phase3_policy()
+            payload = guest_payment_view(link)
+            if payload["checkout_state"] in ("paid", "inactive"):
+                raise GuestLinkInvalid("This payment link is not valid.")
         except (FinanceError, NoActiveBusinessSettings, InvalidPaymentPolicy) as exc:
             return _finance_error_response(exc)
-        return Response(guest_payment_view(link, policy=policy))
+        return Response(payload)
 
 
 class GuestCheckoutView(APIView):
@@ -492,14 +505,16 @@ class PostingDepositView(APIView):
             "deposit_required": policy.deposit_required,
             "request_status": delivery_request.status,
         }
-        order = (
-            PaymentOrder.objects.filter(
-                delivery_request_id=delivery_request.pk,
-                purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            )
-            .exclude(status=PaymentOrder.Status.CANCELLED)
-            .first()
+        orders = PaymentOrder.objects.filter(
+            delivery_request_id=delivery_request.pk,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
         )
+        closed_request = delivery_request.status in (
+            DeliveryRequest.Status.CANCELLED, DeliveryRequest.Status.EXPIRED
+        )
+        if not closed_request:
+            orders = orders.exclude(status=PaymentOrder.Status.CANCELLED)
+        order = orders.first()
         if order is not None:
             payload["order"] = _with_payment_options(
                 PaymentOrderSummarySerializer(order).data, order
@@ -515,7 +530,7 @@ class PostingDepositView(APIView):
             except FinanceError as exc:
                 return _finance_error_response(exc)
             return Response(payload)
-        if not policy.deposit_required:
+        if closed_request or not policy.deposit_required:
             return Response(payload)
         try:
             payload["quote"] = deposit_quote_payload(
@@ -586,12 +601,10 @@ class DealPaymentView(APIView):
             return _finance_error_response(
                 NotAuthorized("Only a party may see this deal's payment state.")
             )
-        order = (
-            _order_queryset()
-            .filter(deal_id=deal.pk, purpose=PaymentOrder.Purpose.DEAL_BALANCE)
-            .exclude(status=PaymentOrder.Status.CANCELLED)
-            .first()
-        )
+        orders = _order_queryset().filter(deal_id=deal.pk, purpose=PaymentOrder.Purpose.DEAL_BALANCE)
+        if deal.status != Deal.Status.CANCELLED:
+            orders = orders.exclude(status=PaymentOrder.Status.CANCELLED)
+        order = orders.first()
         terms = getattr(deal, "terms", None)
         payload: dict = {
             "deal_id": deal.pk,
@@ -630,7 +643,7 @@ class DealPaymentView(APIView):
             return Response(payload)
 
         payload["order"] = _with_payment_options(
-            PaymentOrderSerializer(order).data, order
+            PaymentOrderSerializer(order).data, order, attempts=list(order.attempts.all())
         )
         return Response(payload)
 

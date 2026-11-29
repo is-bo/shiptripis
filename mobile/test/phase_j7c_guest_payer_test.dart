@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/guest/guest_pay_screen.dart';
@@ -280,7 +281,7 @@ void main() {
     FakeBackend payerBackend({required bool receipts}) => FakeBackend()
       ..on(
         'GET',
-        '/api/payments/guest/opaque',
+        '/pay/guest/opaque',
         FakeResponse(200, {
           'amount_eur_cents': 4200,
           'currency': 'EUR',
@@ -655,7 +656,7 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(seconds: 30));
       }
-      expect(server.orderReads, 0);
+      expect(server.orderReads, 1, reason: 'the initial read only');
     });
   });
 
@@ -694,26 +695,22 @@ void main() {
     testWidgets('a quiet secondary action, whichever rail is selected', (
       tester,
     ) async {
-      final order = PaymentOrder.fromJson(
-        _order(
-          providers: [
-            rail('chargily', guest: false),
-            rail('stripe', guest: true),
-          ],
-        ),
+      final order = _order(
+        providers: [
+          rail('chargily', guest: false),
+          rail('stripe', guest: true),
+        ],
       );
       await pumpApp(
         tester,
         Scaffold(
           body: SingleChildScrollView(
-            child: CheckoutSection(
-              orderReference: _ref,
-              order: order,
-              onSettled: () {},
-            ),
+            child: CheckoutSection(orderReference: _ref, onSettled: () {}),
           ),
         ),
-        container: containerFor(providersBackend()),
+        container: containerFor(
+          providersBackend()..on('GET', _orderPath, FakeResponse(200, order)),
+        ),
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(CheckoutSection)));
@@ -731,38 +728,34 @@ void main() {
     testWidgets(
       'while a guest pays, the Sender is not sent into their checkout',
       (tester) async {
-        final order = PaymentOrder.fromJson(
-          _order(
-            attempts: [
-              {
-                'id': 9,
-                'provider': 'stripe',
-                'status': 'checkout_pending',
-                'amount_eur_cents': 4250,
-                'payment_currency': 'EUR',
-                'provider_amount_minor': 4250,
-                'provider_amount_exponent': 2,
-                'checkout_url': 'https://checkout.stripe.com/guest-session',
-                'is_guest_payment': true,
-                'expires_at': '2099-01-01T00:00:00Z',
-              },
-            ],
-            providers: [rail('stripe', guest: true)],
-            checkoutState: 'guest_paying',
-          ),
+        final order = _order(
+          attempts: [
+            {
+              'id': 9,
+              'provider': 'stripe',
+              'status': 'checkout_pending',
+              'amount_eur_cents': 4250,
+              'payment_currency': 'EUR',
+              'provider_amount_minor': 4250,
+              'provider_amount_exponent': 2,
+              'checkout_url': 'https://checkout.stripe.com/guest-session',
+              'is_guest_payment': true,
+              'expires_at': '2099-01-01T00:00:00Z',
+            },
+          ],
+          providers: [rail('stripe', guest: true)],
+          checkoutState: 'guest_paying',
         );
         await pumpApp(
           tester,
           Scaffold(
             body: SingleChildScrollView(
-              child: CheckoutSection(
-                orderReference: _ref,
-                order: order,
-                onSettled: () {},
-              ),
+              child: CheckoutSection(orderReference: _ref, onSettled: () {}),
             ),
           ),
-          container: containerFor(providersBackend()),
+          container: containerFor(
+            providersBackend()..on('GET', _orderPath, FakeResponse(200, order)),
+          ),
         );
         await tester.pumpAndSettle();
         final l = L.of(tester.element(find.byType(CheckoutSection)));
@@ -782,38 +775,35 @@ void main() {
       testWidgets(
         '$who paying by a delayed method is waited for, not offered Pay',
         (tester) async {
-          final order = PaymentOrder.fromJson(
-            _order(
-              attempts: [
-                {
-                  'id': 9,
-                  'provider': 'stripe',
-                  'status': 'processing',
-                  'amount_eur_cents': 4250,
-                  'payment_currency': 'EUR',
-                  'provider_amount_minor': 4250,
-                  'provider_amount_exponent': 2,
-                  'is_guest_payment': guest,
-                  // Settling outlives the attempt's own expiry.
-                  'expires_at': expiresAt,
-                },
-              ],
-              providers: [rail('stripe', guest: true)],
-              checkoutState: guest ? 'guest_paying' : 'settling',
-            ),
+          final order = _order(
+            attempts: [
+              {
+                'id': 9,
+                'provider': 'stripe',
+                'status': 'processing',
+                'amount_eur_cents': 4250,
+                'payment_currency': 'EUR',
+                'provider_amount_minor': 4250,
+                'provider_amount_exponent': 2,
+                'is_guest_payment': guest,
+                // Settling outlives the attempt's own expiry.
+                'expires_at': expiresAt,
+              },
+            ],
+            providers: [rail('stripe', guest: true)],
+            checkoutState: guest ? 'guest_paying' : 'settling',
           );
           await pumpApp(
             tester,
             Scaffold(
               body: SingleChildScrollView(
-                child: CheckoutSection(
-                  orderReference: _ref,
-                  order: order,
-                  onSettled: () {},
-                ),
+                child: CheckoutSection(orderReference: _ref, onSettled: () {}),
               ),
             ),
-            container: containerFor(providersBackend()),
+            container: containerFor(
+              providersBackend()
+                ..on('GET', _orderPath, FakeResponse(200, order)),
+            ),
           );
           await tester.pumpAndSettle();
           final l = L.of(tester.element(find.byType(CheckoutSection)));
@@ -848,19 +838,20 @@ void main() {
       'expires_at': '2099-01-01T00:00:00Z',
     };
 
-    Future<L> pumpSection(WidgetTester tester, PaymentOrder order) async {
+    Future<L> pumpSection(
+      WidgetTester tester,
+      Map<String, dynamic> order,
+    ) async {
       await pumpApp(
         tester,
         Scaffold(
           body: SingleChildScrollView(
-            child: CheckoutSection(
-              orderReference: _ref,
-              order: order,
-              onSettled: () {},
-            ),
+            child: CheckoutSection(orderReference: _ref, onSettled: () {}),
           ),
         ),
-        container: containerFor(providersBackend()),
+        container: containerFor(
+          providersBackend()..on('GET', _orderPath, FakeResponse(200, order)),
+        ),
       );
       await tester.pumpAndSettle();
       return L.of(tester.element(find.byType(CheckoutSection)));
@@ -871,14 +862,12 @@ void main() {
     ) async {
       final l = await pumpSection(
         tester,
-        PaymentOrder.fromJson(
-          _order(
-            attempts: [ownCheckout()],
-            providers: [
-              {...rail('chargily', guest: false), 'available': false},
-              rail('stripe', guest: true),
-            ],
-          ),
+        _order(
+          attempts: [ownCheckout()],
+          providers: [
+            {...rail('chargily', guest: false), 'available': false},
+            rail('stripe', guest: true),
+          ],
         ),
       );
 
@@ -891,14 +880,12 @@ void main() {
     ) async {
       final l = await pumpSection(
         tester,
-        PaymentOrder.fromJson(
-          _order(
-            attempts: [
-              {...ownCheckout(), 'status': 'created'},
-            ],
-            providers: [rail('stripe', guest: true)],
-            checkoutState: 'in_progress',
-          ),
+        _order(
+          attempts: [
+            {...ownCheckout(), 'status': 'created'},
+          ],
+          providers: [rail('stripe', guest: true)],
+          checkoutState: 'in_progress',
         ),
       );
 
@@ -911,13 +898,11 @@ void main() {
     testWidgets('the Sender\'s own open checkout is continued', (tester) async {
       final l = await pumpSection(
         tester,
-        PaymentOrder.fromJson(
-          _order(
-            attempts: [ownCheckout()],
-            providers: [rail('chargily', guest: false)],
-            checkoutState: 'resumable',
-            resumeProvider: 'chargily',
-          ),
+        _order(
+          attempts: [ownCheckout()],
+          providers: [rail('chargily', guest: false)],
+          checkoutState: 'resumable',
+          resumeProvider: 'chargily',
         ),
       );
 
@@ -930,37 +915,34 @@ void main() {
     testWidgets('a summary with no history continues on the rail it names', (
       tester,
     ) async {
+      var tapped = false;
       final backend = providersBackend()
-        ..on(
-          'POST',
-          '/api/payments/orders/$_ref/checkout',
-          const FakeResponse(409, {
+        ..handle('POST', '/api/payments/orders/$_ref/checkout', (_) {
+          tapped = true;
+          return const FakeResponse(409, {
             'code': 'checkout_in_progress',
             'detail': 'A payment for this order is already under way.',
-          }),
-        )
-        ..on(
+          });
+        })
+        ..handle(
           'GET',
           _orderPath,
-          FakeResponse(200, _order(checkoutState: 'in_progress')),
+          (_) => FakeResponse(
+            200,
+            _order(
+              purpose: 'posting_deposit',
+              outstanding: 500,
+              providers: [rail('stripe', guest: false)],
+              checkoutState: tapped ? 'in_progress' : 'resumable',
+              resumeProvider: tapped ? null : 'stripe',
+            ),
+          ),
         );
       await pumpApp(
         tester,
         Scaffold(
           body: SingleChildScrollView(
-            child: CheckoutSection(
-              orderReference: _ref,
-              order: PaymentOrder.fromJson(
-                _order(
-                  purpose: 'posting_deposit',
-                  outstanding: 500,
-                  providers: [rail('stripe', guest: false)],
-                  checkoutState: 'resumable',
-                  resumeProvider: 'stripe',
-                ),
-              ),
-              onSettled: () {},
-            ),
+            child: CheckoutSection(orderReference: _ref, onSettled: () {}),
           ),
         ),
         container: containerFor(backend),
@@ -983,26 +965,28 @@ void main() {
     testWidgets(
       'a rail refused while the screen is open is not offered again',
       (tester) async {
+        var tapped = false;
         final backend = providersBackend()
-          ..on(
-            'POST',
-            '/api/payments/orders/$_ref/checkout',
-            const FakeResponse(503, {
+          ..handle('POST', '/api/payments/orders/$_ref/checkout', (_) {
+            tapped = true;
+            return const FakeResponse(503, {
               'code': 'provider_disabled',
               'detail': 'This payment method is not available.',
-            }),
-          )
-          ..on(
+            });
+          })
+          ..handle(
             'GET',
             _orderPath,
-            FakeResponse(
+            (_) => FakeResponse(
               200,
               _order(
                 attempts: [ownCheckout()],
                 providers: [
-                  {...rail('chargily', guest: false), 'available': false},
+                  {...rail('chargily', guest: false), 'available': !tapped},
                   rail('stripe', guest: true),
                 ],
+                checkoutState: tapped ? 'ready' : 'resumable',
+                resumeProvider: tapped ? null : 'chargily',
               ),
             ),
           );
@@ -1010,18 +994,7 @@ void main() {
           tester,
           Scaffold(
             body: SingleChildScrollView(
-              child: CheckoutSection(
-                orderReference: _ref,
-                order: PaymentOrder.fromJson(
-                  _order(
-                    attempts: [ownCheckout()],
-                    providers: [rail('chargily', guest: false)],
-                    checkoutState: 'resumable',
-                    resumeProvider: 'chargily',
-                  ),
-                ),
-                onSettled: () {},
-              ),
+              child: CheckoutSection(orderReference: _ref, onSettled: () {}),
             ),
           ),
           container: containerFor(backend),
@@ -1033,7 +1006,7 @@ void main() {
         await tester.tap(find.text(l.paymentContinueAction));
         await tester.pumpAndSettle();
 
-        expect(backend.to('GET', _orderPath), isNotEmpty);
+        expect(backend.to('GET', _orderPath), hasLength(2));
         expect(find.text(l.paymentContinueAction), findsNothing);
         expect(find.text(l.paymentChooseProvider), findsOneWidget);
       },
@@ -1068,8 +1041,7 @@ void main() {
             child: ValueListenableBuilder(
               valueListenable: shownOrder,
               builder: (_, order, _) => CheckoutSection(
-                orderReference: _ref,
-                order: order,
+                orderReference: order.publicReference,
                 onSettled: () {},
               ),
             ),
@@ -1088,6 +1060,71 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.paymentContinueAction), findsNothing);
       expect(find.text(l.paymentCheckAgain), findsOneWidget);
+    });
+
+    testWidgets('owner reads answered in reverse order keep the latest state', (
+      tester,
+    ) async {
+      final ready = _order(
+        checkoutState: 'resumable',
+        resumeProvider: 'stripe',
+        providers: [rail('stripe', guest: true)],
+      );
+      final oldRead = Completer<FakeResponse>();
+      final latestRead = Completer<FakeResponse>();
+      final tap = Completer<FakeResponse>();
+      var reads = 0;
+      final backend = providersBackend()
+        ..handle(
+          'GET',
+          _orderPath,
+          (_) => switch (++reads) {
+            1 => FakeResponse(200, ready),
+            2 => oldRead.future,
+            3 => latestRead.future,
+            _ => const FakeResponse(503, {'code': 'payment_unavailable'}),
+          },
+        )
+        ..handle('POST', '$_orderPath/checkout', (_) => tap.future);
+      final container = containerFor(backend);
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: CheckoutSection(orderReference: _ref, onSettled: () {}),
+          ),
+        ),
+        container: container,
+      );
+      await tester.pumpAndSettle();
+      final l = lookupL(const Locale('en'));
+      await tester.tap(find.text(l.paymentContinueAction));
+      await tester.pump(const Duration(milliseconds: 50));
+      container.invalidate(paymentOrderProvider(_ref));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(reads, 2);
+      tap.complete(const FakeResponse(409, {'code': 'payment_under_review'}));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(reads, 3);
+
+      latestRead.complete(
+        FakeResponse(200, _order(checkoutState: 'under_review')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l.paymentUnderReviewTitle), findsOneWidget);
+      oldRead.complete(FakeResponse(200, ready));
+      await tester.pumpAndSettle();
+      expect(find.text(l.paymentUnderReviewTitle), findsOneWidget);
+      expect(find.text(l.paymentContinueAction), findsNothing);
+      expect(find.text(l.paymentFailedBody), findsNothing);
+
+      await tester.tap(find.text(l.paymentCheckAgain));
+      await tester.pumpAndSettle();
+      expect(find.text(l.paymentUnderReviewTitle), findsOneWidget);
+      expect(find.text(l.paymentStatusRefreshFailed), findsOneWidget);
+      expect(find.text(l.paymentContinueAction), findsNothing);
     });
   });
 

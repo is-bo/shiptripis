@@ -4200,7 +4200,11 @@ class LFr extends L {
 
   @override
   String get paymentUnderReviewBody =>
-      'Un paiement pour cette commande est en cours de vérification : ne payez pas une seconde fois. Cet écran se met à jour une fois la vérification terminée.';
+      'Un paiement pour cette commande est en cours de vérification. Ne payez pas une seconde fois. Vérifiez à nouveau pour connaître son état.';
+
+  @override
+  String get paymentStatusRefreshFailed =>
+      'Le statut du paiement n’a pas pu être actualisé. Le dernier statut confirmé reste affiché.';
 
   @override
   String get guestPayPurposeDeposit => 'Acompte pour une demande de livraison';

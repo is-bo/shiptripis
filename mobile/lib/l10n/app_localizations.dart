@@ -7290,8 +7290,14 @@ abstract class L {
   /// No description provided for @paymentUnderReviewBody.
   ///
   /// In en, this message translates to:
-  /// **'A payment for this order is being checked, so don’t pay again. This updates once the check is done.'**
+  /// **'A payment for this order is being checked. Please don’t pay again. Check again for an update.'**
   String get paymentUnderReviewBody;
+
+  /// No description provided for @paymentStatusRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn’t refresh the payment status. You’re seeing the last confirmed status.'**
+  String get paymentStatusRefreshFailed;
 
   /// No description provided for @guestPayPurposeDeposit.
   ///

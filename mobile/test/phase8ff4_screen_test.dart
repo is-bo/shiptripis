@@ -396,6 +396,17 @@ void main() {
           200,
           _payment(orderStatus: paymentStatus, attemptStatus: attemptStatus),
         ),
+      )
+      ..handle(
+        'GET',
+        '/api/payments/orders/ord_7',
+        (_) => FakeResponse(
+          200,
+          _payment(
+            orderStatus: paymentStatus,
+            attemptStatus: attemptStatus,
+          )['order'],
+        ),
       );
     final container = containerFor(backend);
 
@@ -450,6 +461,17 @@ void main() {
         (_) => FakeResponse(
           200,
           _payment(orderStatus: 'pending', attemptStatus: attemptStatus),
+        ),
+      )
+      ..handle(
+        'GET',
+        '/api/payments/orders/ord_7',
+        (_) => FakeResponse(
+          200,
+          _payment(
+            orderStatus: 'pending',
+            attemptStatus: attemptStatus,
+          )['order'],
         ),
       );
     final container = containerFor(backend);

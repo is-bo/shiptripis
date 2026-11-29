@@ -36,7 +36,7 @@ from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
@@ -45,14 +45,15 @@ from django.views.decorators.http import require_http_methods
 
 from apps.core.business_settings import NoActiveBusinessSettings
 
-from .models import GuestPaymentLink, PaymentOrder
-from .policy import InvalidPaymentPolicy, phase3_policy
+from .policy import InvalidPaymentPolicy
 from .providers import ProviderError
 from .services import (
     CheckoutInProgress,
     FinanceError,
+    PaymentUnderReview,
+    find_guest_link,
     guest_payment_view,
-    hash_guest_token,
+    next_checkout,
     resolve_guest_link,
     start_checkout,
 )
@@ -105,9 +106,9 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "in_progress_title": "A payment is already under way",
         "in_progress_body": (
-            "Someone, perhaps you, is already paying this. Try again in a few "
-            "minutes."
+            "A payment for this order is being checked. Please don’t pay again."
         ),
+        "check_again": "Check again",
         "try_again": "Try again",
         "purpose_posting_deposit": "Deposit for a delivery request",
         "purpose_deal_balance": "Payment for a delivery",
@@ -162,9 +163,10 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "in_progress_title": "Un paiement est déjà en cours",
         "in_progress_body": (
-            "Quelqu’un, peut-être vous, est déjà en train de payer. Réessayez "
-            "dans quelques minutes."
+            "Un paiement pour cette commande est en cours de vérification. "
+            "Ne payez pas une seconde fois."
         ),
+        "check_again": "Vérifier à nouveau",
         "try_again": "Réessayer",
         "purpose_posting_deposit": "Acompte pour une demande de livraison",
         "purpose_deal_balance": "Paiement d’une livraison",
@@ -217,8 +219,9 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "in_progress_title": "هناك دفعة جارية بالفعل",
         "in_progress_body": (
-            "يقوم أحدهم بالدفع الآن، وربما كنت أنت. أعد المحاولة بعد بضع دقائق."
+            "يجري التحقق من دفعة لهذا الطلب. يُرجى عدم الدفع مرة أخرى."
         ),
+        "check_again": "تحقّق مرة أخرى",
         "try_again": "أعد المحاولة",
         "purpose_posting_deposit": "عربون لطلب توصيل",
         "purpose_deal_balance": "دفع مقابل توصيل",
@@ -372,31 +375,17 @@ def _in_progress(
     request: HttpRequest,
     lang: str,
     *,
-    provider: str,
-    email: str,
-    reload: bool = False,
+    status: int = 200,
 ) -> HttpResponse:
-    """A payment for this is already under way, perhaps a tap ago (G1).
-
-    Neither a dead link nor an outage, and the same for every holder of the
-    link, whatever they sent. The page offers to send the same choices again.
-    Shown on opening the page as well while the server would answer a tap so
-    (`next_checkout`), so no payer is offered a button it would refuse; that
-    page offers to look again (`reload`), as nothing was chosen yet.
-    """
-
     return _page(
         request,
         lang,
         {
             "payable": False,
             "in_progress": True,
-            "chosen": provider,
-            "email": email,
             "checkout_action": request.path,
-            "reload": reload,
         },
-        status=200 if reload else 409,
+        status=status,
     )
 
 
@@ -410,14 +399,10 @@ def _completed_link(token: str):
     link, and tokens cannot be guessed, so it teaches a prober nothing.
     """
 
-    if not token or len(token) > 512:
-        return None
-    link = (
-        GuestPaymentLink.objects.select_related("order")
-        .filter(token_hash=hash_guest_token(token))
-        .first()
-    )
-    if link is None or link.order.status != PaymentOrder.Status.PAID:
+    link = find_guest_link(token)
+    if link is None or next_checkout(
+        link.order, available=set(), guest_link=link, attempts=[]
+    ).state != "paid":
         return None
     return link
 
@@ -473,24 +458,38 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     stranger would. The exemption is this view's alone.
     """
 
+    as_json = request.method == "GET" and request.GET.get("format") == "json"
     if _throttled(request):
+        if as_json:
+            return JsonResponse({"code": "throttled"}, status=429)
         return _unavailable(request, _language(request), status=429)
     try:
-        link = resolve_guest_link(token)
-        policy = phase3_policy()
-    except (FinanceError, NoActiveBusinessSettings, InvalidPaymentPolicy):
-        completed = _completed_link(token)
-        if completed is not None:
-            return _page(
-                request,
-                _language(request, completed),
-                {"payable": False, "already_paid": True},
-            )
+        link = find_guest_link(token) if request.method == "GET" else resolve_guest_link(token)
+        payload = guest_payment_view(link) if link is not None else {"checkout_state": "inactive"}
+    except (NoActiveBusinessSettings, InvalidPaymentPolicy):
+        if as_json:
+            return JsonResponse({"code": "payment_unavailable"}, status=503)
         return _unavailable(request, _language(request))
+    except FinanceError:
+        completed = _completed_link(token)
+        link = completed
+        payload = {"checkout_state": "paid" if completed else "inactive"}
 
+    state = payload["checkout_state"]
+    if as_json:
+        if state == "inactive":
+            return JsonResponse(
+                {"code": "guest_link_invalid", "checkout_state": state}, status=404
+            )
+        return JsonResponse(payload)
+    if state == "inactive":
+        return _unavailable(request, _language(request))
     lang = _language(request, link)
+    if state == "paid":
+        return _page(request, lang, {"payable": False, "already_paid": True})
+    if state == "in_progress" and request.method == "GET":
+        return _in_progress(request, lang)
     t = COPY[lang]
-    payload = guest_payment_view(link, policy=policy)
     providers = [
         {
             "provider": row["provider"],
@@ -508,9 +507,6 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     email_error = ""
     status = 200
     chosen = providers[0]["provider"]
-    if request.method == "GET" and payload["checkout_state"] == "in_progress":
-        return _in_progress(request, lang, provider=chosen, email="", reload=True)
-
     if request.method == "POST":
         chosen = request.POST.get("provider", "")
         if chosen not in {row["provider"] for row in providers}:
@@ -525,6 +521,8 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
         else:
             # Never collected when nothing would be sent to it.
             email = ""
+        if email_error and state == "in_progress":
+            return _in_progress(request, lang, status=409)
         if not email_error:
             try:
                 session = start_checkout(
@@ -541,8 +539,8 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                     "finance.guest_page_checkout_unavailable order=%s", link.order_id
                 )
                 return _no_rail(request, lang)
-            except CheckoutInProgress:
-                return _in_progress(request, lang, provider=chosen, email=email)
+            except (CheckoutInProgress, PaymentUnderReview):
+                return _in_progress(request, lang, status=409)
             except FinanceError:
                 # Includes a link revoked, replaced or expired since it was read
                 # above: checkout reads it again under the order lock. That

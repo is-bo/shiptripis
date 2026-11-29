@@ -561,6 +561,11 @@ void main() {
             'GET',
             '/api/parcels/77/posting-deposit',
             (_) => FakeResponse(200, state()),
+          )
+          ..handle(
+            'GET',
+            '/api/payments/orders/ord_7',
+            (_) => FakeResponse(200, state()['order']),
           );
 
     testWidgets('settling while watching publishes and offers View request', (
@@ -837,7 +842,7 @@ void main() {
       }
       expect(
         backend.to('GET', '/api/payments/orders/ord_7'),
-        hasLength(_pollSchedule.length),
+        hasLength(2 + _pollSchedule.length),
       );
       expect(find.text("We're still confirming your payment"), findsOneWidget);
       expect(find.text('Check again'), findsOneWidget);
@@ -845,7 +850,7 @@ void main() {
       // Ten more minutes: not one more request on its own.
       await tester.pump(const Duration(minutes: 10));
       await _settle(tester);
-      expect(backend.to('GET', '/api/payments/orders/ord_7'), hasLength(9));
+      expect(backend.to('GET', '/api/payments/orders/ord_7'), hasLength(11));
     });
 
     testWidgets('coming back to the app asks straight away', (tester) async {
@@ -853,7 +858,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await _settle(tester);
-      expect(backend.to('GET', '/api/payments/orders/ord_7'), hasLength(1));
+      expect(backend.to('GET', '/api/payments/orders/ord_7'), hasLength(3));
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -902,6 +907,26 @@ void main() {
       expect(find.text(_en.paymentFailedBody), findsOneWidget);
       expect(find.textContaining('card_declined'), findsNothing);
       expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('a held payment after the provider return is being checked', (
+      tester,
+    ) async {
+      await start(tester);
+      order = _order(
+        status: 'pending',
+        paid: 0,
+        outstanding: 3500,
+        withProviders: true,
+        attempts: [_attempt(status: 'failed')],
+        checkoutState: 'under_review',
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await _settle(tester);
+      expect(find.text(_en.paymentUnderReviewTitle), findsOneWidget);
+      expect(find.text(_en.paymentUnderReviewBody), findsOneWidget);
+      expect(find.text(_en.paymentFailedBody), findsNothing);
+      expect(find.text(_en.paymentContinueAction), findsNothing);
     });
 
     testWidgets('going back to the payment resumes the same session', (
@@ -1004,6 +1029,11 @@ void main() {
         'GET',
         '/api/parcels/77/posting-deposit',
         FakeResponse(200, _depositState(_depositOrder())),
+      )
+      ..on(
+        'GET',
+        '/api/payments/orders/ord_7',
+        FakeResponse(200, _depositOrder()),
       );
 
     testWidgets('from the request: View request returns to it', (tester) async {

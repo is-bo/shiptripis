@@ -82,7 +82,6 @@ enum CheckoutPhase {
 class CheckoutSection extends ConsumerStatefulWidget {
   const CheckoutSection({
     required this.orderReference,
-    required this.order,
     required this.onSettled,
     this.onPhaseChanged,
     this.exitAction,
@@ -92,11 +91,6 @@ class CheckoutSection extends ConsumerStatefulWidget {
   /// The order's public reference. The only identifier the payment endpoints
   /// take.
   final String orderReference;
-
-  /// The order as the surrounding screen last read it. Null is legitimate:
-  /// a boost purchase hands over a reference before anyone has fetched the
-  /// order behind it.
-  final PaymentOrder? order;
 
   /// Called once, when the server reports the order paid. The parent decides
   /// what that means — publish the request, activate the boost, fund the deal.
@@ -151,23 +145,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   bool _away = false;
   bool _pollDeferred = false;
 
-  /// The re-read in flight. Every caller — the schedule, a return to the app,
-  /// "Check again" — shares it, so two can never race to report the same
-  /// settlement twice.
-  Future<void>? _reading;
-
-  /// The order [_reading] asks about, and [_leftApp] when it was sent. A read
-  /// for another order, or one sent before the payer last left the app — to
-  /// the bank's app for a 3-D Secure step, say — is not joined: its answer
-  /// may predate what they just did. A fresh read is queued behind it.
-  String? _readingReference;
-  int _readingSince = 0;
-
-  /// Bumped every time the app goes off screen.
-  int _leftApp = 0;
-
   CheckoutPhase _phase = CheckoutPhase.choosing;
-  PaymentOrder? _order;
   PaymentProviderId? _selected;
   PaymentProviderId? _busyProvider;
   bool _checkingManually = false;
@@ -180,39 +158,17 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _order = widget.order;
-    if (_order?.status.isSettled ?? false) _phase = CheckoutPhase.settled;
-    if (_order == null) {
-      // A surface that hands over a reference before anyone has read the
-      // order behind it — a boost purchase. Read it once, so its rails arrive
-      // with the amount each one would charge instead of falling back to the
-      // amount-less catalogue. The payer of a boost is owed the same figure as
-      // the payer of a deposit.
-      unawaited(_readOrder());
-    }
   }
 
   @override
   void didUpdateWidget(CheckoutSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The parent re-read the order. Adopt it unless we are mid-poll, where our
-    // own copy is the fresher of the two. A parent that merely rebuilt (to
-    // hide its summary, say) hands over the same object it had before — and
-    // adopting that would forget an open checkout this section has since read
-    // back, inviting a second payment (J7D).
-    if (widget.order != null &&
-        !identical(widget.order, oldWidget.order) &&
-        _phase != CheckoutPhase.confirming) {
-      _order = widget.order;
-    }
-    if (widget.orderReference != oldWidget.orderReference) {
-      _stopPolling();
-      setState(() {
-        _order = widget.order;
-        _notice = null;
-      });
-      _setPhase(CheckoutPhase.choosing);
-    }
+    if (oldWidget.orderReference == widget.orderReference) return;
+    _stopPolling();
+    _phase = CheckoutPhase.choosing;
+    _notice = null;
+    _selected = null;
+    _busyProvider = null;
   }
 
   void _setPhase(CheckoutPhase phase) {
@@ -234,12 +190,12 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
         _away = true;
-        _leftApp++;
         if (_poll != null) {
           _stopPolling();
           _pollDeferred = true;
         }
       case AppLifecycleState.resumed:
+        final wasAway = _away;
         _away = false;
         final deferred = _pollDeferred;
         _pollDeferred = false;
@@ -250,7 +206,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         if (_phase != CheckoutPhase.confirming) return;
         final generation = _pollGeneration;
         unawaited(
-          _readOrder().then((_) {
+          _readOrder(fresh: wasAway).then((_) {
             if (deferred &&
                 mounted &&
                 generation == _pollGeneration &&
@@ -307,73 +263,49 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     _poll = null;
   }
 
-  Future<void> _readOrder() {
-    final reference = widget.orderReference;
-    final inFlight = _reading;
-    if (inFlight != null &&
-        _readingReference == reference &&
-        _readingSince == _leftApp) {
-      return inFlight;
+  Future<void> _readOrder({bool fresh = false}) async {
+    try {
+      final provider = paymentOrderProvider(widget.orderReference);
+      if (fresh || !ref.read(provider).isLoading) ref.invalidate(provider);
+      await ref.read(provider.future);
+    } on Object {
+      // The provider keeps the last confirmed order and exposes the error.
     }
-    // Still one at a time: the fresh read goes out once the stale one lands,
-    // so the two can never both report a settlement.
-    late final Future<void> read;
-    read = (inFlight ?? Future<void>.value())
-        .then((_) => _readOrderOnce(reference))
-        .whenComplete(() {
-          if (identical(_reading, read)) _reading = null;
-        });
-    _reading = read;
-    _readingReference = reference;
-    _readingSince = _leftApp;
-    return read;
   }
 
-  Future<void> _readOrderOnce(String reference) async {
-    var settledNow = false;
-    try {
-      final order = await ref.read(paymentRepositoryProvider).order(reference);
-      // Another order's answer, read before the parent switched references.
-      if (!mounted || reference != widget.orderReference) return;
-
-      setState(() => _order = order);
-
-      if (order.status.isSettled) {
-        _stopPolling();
-        // Once per settlement: the parent publishes, activates or funds on it.
-        settledNow = _phase != CheckoutPhase.settled;
-        _setPhase(CheckoutPhase.settled);
-        return;
-      }
-      if (_phase != CheckoutPhase.confirming) return;
-      final latest = order.latestAttempt;
-      if (latest?.status == PaymentAttemptStatus.succeeded &&
-          order.hasOutstanding) {
-        // A payment went through and the obligation still has a balance.
-        _stopPolling();
-        _setPhase(CheckoutPhase.partial);
-        return;
-      }
-      if (order.lastAttemptFailed) {
-        _stopPolling();
-        _setPhase(
-          latest?.status == PaymentAttemptStatus.failed
-              ? CheckoutPhase.failed
-              : CheckoutPhase.cancelled,
-        );
-      }
-    } on Object {
-      // A failed poll says nothing about the payment — nor does an answer
-      // this client cannot read. Keep waiting; the budget ends this with
-      // "Check again" if it never resolves.
-    } finally {
-      if (settledNow && mounted) widget.onSettled();
+  void _onOrder(PaymentOrder order) {
+    if (order.status.isSettled) {
+      if (_phase == CheckoutPhase.settled) return;
+      _stopPolling();
+      _setPhase(CheckoutPhase.settled);
+      widget.onSettled();
+      return;
+    }
+    if (_phase != CheckoutPhase.confirming) return;
+    if (order.checkoutState == CheckoutState.underReview ||
+        !order.status.isCollectable) {
+      _stopPolling();
+      _setPhase(CheckoutPhase.choosing);
+      return;
+    }
+    final latest = order.latestAttempt;
+    if (latest?.status == PaymentAttemptStatus.succeeded &&
+        order.hasOutstanding) {
+      _stopPolling();
+      _setPhase(CheckoutPhase.partial);
+    } else if (order.lastAttemptFailed) {
+      _stopPolling();
+      _setPhase(
+        latest?.status == PaymentAttemptStatus.failed
+            ? CheckoutPhase.failed
+            : CheckoutPhase.cancelled,
+      );
     }
   }
 
   Future<void> _checkNow() async {
     setState(() => _checkingManually = true);
-    await _readOrder();
+    await _readOrder(fresh: true);
     if (!mounted) return;
     setState(() {
       _checkingManually = false;
@@ -390,7 +322,9 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   Future<void> _checkout(PaymentProviderId provider) async {
     // A second tap can land before the rebuild that disables the button, and
     // two taps must never open two checkouts (J7D).
-    if (_busyProvider != null) return;
+    final reference = widget.orderReference;
+    final current = ref.read(paymentOrderProvider(reference));
+    if (_busyProvider != null || current.isLoading || current.hasError) return;
     setState(() {
       _busyProvider = provider;
       _notice = null;
@@ -400,22 +334,23 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       // three and refuses the request outright if the client states them.
       final attempt = await ref
           .read(paymentRepositoryProvider)
-          .checkout(reference: widget.orderReference, provider: provider);
-      if (!mounted) return;
-      await _open(attempt.checkoutUrl);
+          .checkout(reference: reference, provider: provider);
+      if (!mounted || reference != widget.orderReference) return;
+      await _open(attempt.checkoutUrl, reference);
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || reference != widget.orderReference) return;
       _handleCheckoutFailure(error);
     } finally {
-      if (mounted) setState(() => _busyProvider = null);
+      if (mounted) {
+        ref.invalidate(paymentOrderProvider(reference));
+        if (reference == widget.orderReference) {
+          setState(() => _busyProvider = null);
+        }
+      }
     }
   }
 
-  /// The server, not the order's history, decides whether a checkout may be
-  /// handed out again, so continuing asks it on the rail it named (G1).
-  Future<void> _resume(PaymentProviderId provider) => _checkout(provider);
-
-  Future<void> _open(String? checkoutUrl) async {
+  Future<void> _open(String? checkoutUrl, String reference) async {
     final uri = checkoutUrl == null ? null : Uri.tryParse(checkoutUrl);
     if (uri == null) {
       setState(
@@ -430,7 +365,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     // External application only. An in-app webview around a card form is a
     // worse trust signal and drags us into PCI scope for nothing.
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!mounted) return;
+    if (!mounted || reference != widget.orderReference) return;
 
     if (!opened) {
       setState(
@@ -500,6 +435,11 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         body: l.paymentInProgressBody,
         tone: StatusTone.waiting,
       ),
+      ApiErrorCode.paymentUnderReview => _CheckoutNotice(
+        title: l.paymentUnderReviewTitle,
+        body: l.paymentUnderReviewBody,
+        tone: StatusTone.waiting,
+      ),
       _ => null,
     };
 
@@ -509,21 +449,6 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     }
 
     setState(() => _notice = notice);
-
-    // "Nothing outstanding" and "not collectable" both mean this widget is
-    // looking at an order that has moved. Re-read it so the surrounding screen
-    // stops offering a payment that cannot happen.
-    if (error.code == ApiErrorCode.nothingOutstanding ||
-        error.code == ApiErrorCode.orderNotCollectable ||
-        error.code == ApiErrorCode.checkoutInProgress) {
-      unawaited(_readOrder());
-    }
-    if (error.code.isProviderUnavailable) {
-      ref.invalidate(paymentProvidersProvider);
-      // The order's own word on what a tap meets may name that rail too
-      // ("continue"): read it again so the refused rail is not offered (G1).
-      unawaited(_readOrder());
-    }
   }
 
   // -------------------------------------------------------------------------
@@ -534,16 +459,55 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     _stopPolling();
     setState(() => _notice = null);
     _setPhase(CheckoutPhase.choosing);
+    final current = ref.read(paymentOrderProvider(widget.orderReference));
+    if (current.isLoading) unawaited(_readOrder(fresh: true));
   }
 
   @override
   Widget build(BuildContext context) {
-    final order = _order;
+    final provider = paymentOrderProvider(widget.orderReference);
+    final current = ref.watch(provider);
+    ref.listen(provider, (_, next) {
+      if (next case AsyncData(:final value) when !next.isLoading) {
+        _onOrder(value);
+      }
+    });
+    final order = current.value;
+    if (order == null) {
+      return current.hasError
+          ? InlineFailure(error: current.error!, onRetry: _checkNow)
+          : const SkeletonLines(count: 4);
+    }
+    final content = _buildPayment(
+      context,
+      order,
+      refreshing: current.isLoading || current.hasError,
+    );
+    if (!current.hasError) return content;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InfoNotice(message: L.of(context).paymentStatusRefreshFailed),
+        AppButton(
+          label: L.of(context).actionRefresh,
+          variant: AppButtonVariant.tertiary,
+          onPressed: current.isLoading ? null : _checkNow,
+        ),
+        const SizedBox(height: AppSpace.lg),
+        content,
+      ],
+    );
+  }
+
+  Widget _buildPayment(
+    BuildContext context,
+    PaymentOrder order, {
+    required bool refreshing,
+  }) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final purpose = order == null ? null : paymentResultPurposeLabel(l, order);
-    final canPayAgain =
-        order == null || (order.status.isCollectable && order.hasOutstanding);
+    final purpose = paymentResultPurposeLabel(l, order);
+    final canPayAgain = order.status.isCollectable && order.hasOutstanding;
     final retry = canPayAgain
         ? PaymentResultAction(
             label: l.actionRetry,
@@ -552,7 +516,12 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           )
         : null;
 
-    return switch (_phase) {
+    final phase = order.status.isSettled
+        ? CheckoutPhase.settled
+        : order.checkoutState == CheckoutState.underReview || !canPayAgain
+        ? CheckoutPhase.choosing
+        : _phase;
+    return switch (phase) {
       // The parent replaces this with its own full result as soon as it has
       // re-read the order; until then, the fact the server just reported.
       CheckoutPhase.settled => PaymentResultView(
@@ -566,7 +535,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         content: settledPaymentResult(
           l: l,
           locale: locale,
-          order: order!,
+          order: order,
           justPaid: true,
         ),
         primary: PaymentResultAction(
@@ -625,19 +594,33 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         primary: retry,
         secondary: widget.exitAction,
       ),
-      CheckoutPhase.choosing => _buildChooser(context, order),
+      CheckoutPhase.choosing => _buildChooser(
+        context,
+        order,
+        refreshing: refreshing,
+      ),
     };
   }
 
-  Widget _buildChooser(BuildContext context, PaymentOrder? order) {
+  Widget _buildChooser(
+    BuildContext context,
+    PaymentOrder order, {
+    required bool refreshing,
+  }) {
     final l = L.of(context);
-    final providers = ref.watch(paymentProvidersProvider);
+    if (!order.status.isCollectable || !order.hasOutstanding) {
+      return InfoNotice(
+        title: l.paymentOrderClosedTitle,
+        message: l.paymentOrderClosedBody,
+        icon: Icons.lock_outline_rounded,
+      );
+    }
 
     // What the next tap meets is the server's to say (G1): a rail or a
     // "continue" it would refuse is never offered.
-    final state = order?.checkoutState ?? CheckoutState.ready;
-    final resumable = order?.resumeProvider;
-    if (order != null && state == CheckoutState.guestPaying) {
+    final state = order.checkoutState;
+    final resumable = order.resumeProvider;
+    if (state == CheckoutState.guestPaying) {
       // Somebody the Sender sent the link to is paying: on the provider's
       // page, or settling. That session is theirs: offering "continue your
       // payment" would send the Sender into it, and starting a fresh checkout
@@ -666,32 +649,36 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
               icon: Icons.people_outline_rounded,
               variant: AppButtonVariant.tertiary,
               expand: false,
-              onPressed: () => GuestPaymentSheet.show(
-                context,
-                order: order,
-                onSettled: widget.onSettled,
-              ),
+              onPressed: () => GuestPaymentSheet.show(context, order: order),
             ),
           ),
         ],
       );
     }
-    if (state == CheckoutState.settling || state == CheckoutState.inProgress) {
+    if (state == CheckoutState.settling ||
+        state == CheckoutState.inProgress ||
+        state == CheckoutState.underReview) {
       // The Sender's own payment was made and is settling, or a checkout is
       // being opened this moment. The server answers every new checkout with
       // "a payment is under way" until then, so offering a rail would only
       // offer a refusal.
-      final settling = state == CheckoutState.settling;
+      final (title, message) = switch (state) {
+        CheckoutState.underReview => (
+          l.paymentUnderReviewTitle,
+          l.paymentUnderReviewBody,
+        ),
+        CheckoutState.settling => (
+          l.payResultStillCheckingTitle,
+          l.payResultStillCheckingBody,
+        ),
+        _ => (l.paymentInProgressTitle, l.paymentInProgressBody),
+      };
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InfoNotice(
-            title: settling
-                ? l.payResultStillCheckingTitle
-                : l.paymentInProgressTitle,
-            message: settling
-                ? l.payResultStillCheckingBody
-                : l.paymentInProgressBody,
+            title: title,
+            message: message,
             tone: StatusTone.waiting,
             icon: Icons.hourglass_top_rounded,
           ),
@@ -725,7 +712,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             label: l.paymentContinueAction,
             icon: Icons.open_in_new_rounded,
             isLoading: _busyProvider != null,
-            onPressed: () => _resume(resumable),
+            onPressed: refreshing ? null : () => _checkout(resumable),
           ),
           const SizedBox(height: AppSpace.sm),
           AppButton(
@@ -738,41 +725,20 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       );
     }
 
-    return AsyncView<ProvidersView>(
-      value: providers,
-      onRetry: () => ref.invalidate(paymentProvidersProvider),
-      loading: () => const SkeletonLines(count: 4),
-      error: (error) => InlineFailure(
-        error: error,
-        onRetry: () => ref.invalidate(paymentProvidersProvider),
-      ),
-      data: (view) => _providerList(context, view, order),
-    );
+    return _providerList(context, order, refreshing: refreshing);
   }
 
   Widget _providerList(
     BuildContext context,
-    ProvidersView view,
-    PaymentOrder? order,
-  ) {
+    PaymentOrder order, {
+    required bool refreshing,
+  }) {
     final l = L.of(context);
-
-    // **The order's own rail list wins.** `GET /api/payments/providers` has no
-    // obligation in hand, so its rows carry a settlement currency and no
-    // amount; the order's rows carry what each rail would charge for *this*
-    // obligation. Rendering the amount-less list would put the rails back to
-    // being indistinguishable except by a subtitle, which is the whole defect
-    // this screen is being repaired for. The standalone list remains the
-    // fallback for a surface that has no order yet — a boost, before its
-    // obligation has been read back.
-    final source = (order?.providers.isNotEmpty ?? false)
-        ? order!.providers
-        : view.providers;
 
     // `mock` is already stripped by the model; `unknown` is a rail this build
     // does not know how to name, and an unnamed payment button is not one we
     // are willing to show.
-    final options = source
+    final options = order.providers
         .where((p) => p.provider != PaymentProviderId.unknown)
         .toList(growable: false);
 
@@ -790,7 +756,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             icon: Icons.credit_card_off_rounded,
             compact: true,
             actionLabel: l.actionRefresh,
-            onAction: () => ref.invalidate(paymentProvidersProvider),
+            onAction: _checkNow,
           ),
         ],
       );
@@ -818,7 +784,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
 
     // The euro obligation next to a dinar charge, from the server's frozen
     // quote. Absent on a euro rail, where the two numbers are the same one.
-    final quote = order?.chargilyQuote;
+    final quote = order.chargilyQuote;
     final showsConversion =
         chosen.chargesForeignCurrency &&
         quote?.canonicalAmount != null &&
@@ -873,15 +839,13 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           icon: Icons.lock_rounded,
           isLoading: _busyProvider != null,
           semanticHint: l.paymentOpeningProvider,
-          onPressed: () => _checkout(selected),
+          onPressed: refreshing ? null : () => _checkout(selected),
         ),
         // A quiet alternative under the primary Pay button, never beside it.
         // It depends on whether *any* usable rail takes a guest payment, not
         // on the rail the Sender happens to have selected for themselves: the
         // payer chooses their own rail on the payment page.
-        if (order != null &&
-            order.status.isCollectable &&
-            usable.any((p) => p.supportsGuestPayment)) ...[
+        if (usable.any((p) => p.supportsGuestPayment)) ...[
           const SizedBox(height: AppSpace.sm),
           Center(
             child: AppButton(
@@ -889,11 +853,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
               icon: Icons.people_outline_rounded,
               variant: AppButtonVariant.tertiary,
               expand: false,
-              onPressed: () => GuestPaymentSheet.show(
-                context,
-                order: order,
-                onSettled: widget.onSettled,
-              ),
+              onPressed: () => GuestPaymentSheet.show(context, order: order),
             ),
           ),
         ],

@@ -85,6 +85,7 @@ from .providers import (
     CheckoutRequest,
     ProviderCheckoutRejected,
     ProviderConfigurationInvalid,
+    ProviderDisabled,
     ProviderError,
     ProviderEvent,
     ProviderNotConfigured,
@@ -145,11 +146,6 @@ CHECKOUT_COLLECTING_POLL = timedelta(minutes=5)
 #: checkout: it was paid, its payment failed, or it expired or was cancelled
 #: (G1).
 FINAL_CHECKOUT_OUTCOMES = frozenset({"succeeded", "failed", "expired", "cancelled"})
-
-#: What a screen may offer for an order's next checkout tap (`next_checkout`).
-CHECKOUT_STATES = frozenset(
-    {"ready", "resumable", "guest_paying", "in_progress", "settling"}
-)
 
 #: What `settle_checkout` answers while a checkout may still take a payment:
 #: open and still wanted, settling a payment, or refusing to close because one
@@ -1345,12 +1341,9 @@ def _resolve_amounts(
     it settles in. No caller passes one, and none may.
     """
 
-    outstanding = order.outstanding_eur_cents
-    if outstanding <= 0:
-        raise NothingOutstanding("This order has nothing left to collect.")
     return settlement_amounts(
         payment_currency=gateway.payment_currency,
-        amount_eur_cents=outstanding,
+        amount_eur_cents=order.outstanding_eur_cents,
         policy=policy,
     )
 
@@ -1604,84 +1597,44 @@ def _checkout_step(
             guest_link = _recheck_guest_link(order=order, link_id=guest_link.pk)
         from .mode_safety import require_order_mode
 
-        require_order_mode(order)
-        if not order.is_collectable:
-            raise OrderNotCollectable(
-                "This obligation is no longer collecting payment.",
-                order_status=order.status,
-            )
-        if order.outstanding_eur_cents <= 0:
-            raise NothingOutstanding("This order has nothing left to collect.")
-        outstanding = PaymentAttempt.objects.select_for_update(no_key=True).filter(
-            OUTSTANDING, order=order
+        attempts = list(
+            _checkout_candidates(order)
+            .select_for_update(no_key=True)
+            .order_by("pk")
         )
-        if outstanding.filter(HELD_PAYMENT).exists():
-            raise PaymentUnderReview("A payment for this order is being checked.")
+        facts = CheckoutFacts(
+            order, attempts, actor_id, guest_link, {provider}, timezone.now(),
+            provider=provider, refused=refused,
+        )
+        decision = checkout_gate(facts)
+        if isinstance(decision.refusal, GuestLinkInvalid):
+            raise decision.refusal
+        require_order_mode(order)
+        if decision.refusal is not None and decision.action != "wait":
+            raise decision.refusal
 
         amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy)
         from .payout_snapshots import preflight
 
         preflight(order=order, provider=provider, policy=policy)
 
-        open_attempt = (
-            PaymentAttempt.objects.select_for_update(no_key=True)
-            .filter(order=order, status__in=PaymentAttempt.OPEN_STATUSES)
-            .first()
-        )
-        # Read once the locks are held: a claim granted below runs its full
-        # window from the moment it is granted, however long the wait.
+        # The preflight can take time. Check expiry at handoff and date any new claim here.
         now = timezone.now()
-        if (
-            open_attempt is not None
-            and open_attempt.status == PaymentAttempt.Status.PROCESSING
-        ):
-            # The payer's money is authorised and settling: only its own
-            # outcome ends this attempt.
-            raise CheckoutInProgress("A payment for this order is settling.")
-
-        if open_attempt is not None:
-            outstanding = outstanding.exclude(pk=open_attempt.pk)
-        other = outstanding.order_by("pk").first()
-        if other is not None:
-            # Ended here, but its provider never confirmed it closed: a payer
-            # may still hold its URL.
-            _record_close_intent(other, at=now)
-            return "settle", other
-
-        if open_attempt is not None:
-            if open_attempt.provider_session_id:
-                # Open, so not final: its checkout may still collect.
-                if guest_link is None and _hands_back(
-                    open_attempt,
-                    actor_id=actor_id,
-                    provider=provider,
-                    amount_eur_cents=amounts["amount_eur_cents"],
-                    at=now,
-                ):
-                    return "reuse", open_attempt
-                _record_close_intent(open_attempt, at=now)
-                return "settle", open_attempt
-            if refused != (open_attempt.pk, open_attempt.opening_until):
-                if (
-                    open_attempt.opening_until is not None
-                    and open_attempt.opening_until > now
-                ):
-                    # The request that owns it is still at the provider.
-                    raise CheckoutInProgress("This checkout is still being opened.")
-                if (
-                    open_attempt.provider in RECOVERABLE_CHECKOUT_PROVIDERS
-                    and open_attempt.checkout_request
-                    and open_attempt.created_at > now - CHECKOUT_RECOVERY_LIMIT
-                ):
-                    # Claimed for the window, so that one request at a time
-                    # repeats its create. Only the request it froze can be
-                    # repeated: none rebuilt from today's settings.
-                    open_attempt.opening_until = now + CHECKOUT_OPENING_WINDOW
-                    open_attempt.save(update_fields=["opening_until", "updated_at"])
-                    return "recover", open_attempt
-            open_attempt.status = PaymentAttempt.Status.CANCELLED
-            open_attempt.failure_code = "superseded"
-            open_attempt.save(update_fields=["status", "failure_code", "updated_at"])
+        decision = checkout_gate(replace(facts, at=now))
+        if decision.refusal is not None:
+            raise decision.refusal
+        attempt = decision.attempt
+        if attempt is not None:
+            if decision.action == "settle":
+                _record_close_intent(attempt, at=now)
+            if decision.action == "recover":
+                attempt.opening_until = now + CHECKOUT_OPENING_WINDOW
+                attempt.save(update_fields=["opening_until", "updated_at"])
+            if decision.action != "open":
+                return decision.action, attempt
+            attempt.status = PaymentAttempt.Status.CANCELLED
+            attempt.failure_code = "superseded"
+            attempt.save(update_fields=["status", "failure_code", "updated_at"])
 
         attempt = PaymentAttempt.objects.create(
             order=order,
@@ -1712,125 +1665,149 @@ def _checkout_step(
     return "open", attempt
 
 
-def _hands_back(
-    attempt: PaymentAttempt,
-    *,
-    actor_id: int | None,
-    provider: str,
-    amount_eur_cents: int,
-    at: datetime,
-) -> bool:
-    """Whether a member's tap is handed this open attempt's checkout again (G1).
-
-    Only the member who opened it, on the same rail and amount, while it is
-    live, unexpired and not being closed. A guest never is: nothing a link
-    holder sends tells the one who opened it from another. The one rule for
-    `_checkout_step` and for what the member's screen offers
-    (`next_checkout`).
-    """
-
-    return (
-        actor_id is not None
-        and attempt.payer_id == actor_id
-        and attempt.guest_link_id is None
-        and attempt.provider == provider
-        and int(attempt.amount_eur_cents) == amount_eur_cents
-        and bool(attempt.provider_session_id)
-        and attempt.checkout_final_at is None
-        and (attempt.expires_at is None or attempt.expires_at > at)
-        and attempt.close_requested_at is None
-        and bool(attempt.checkout_url)
-    )
+@dataclass(frozen=True, slots=True)
+class CheckoutFacts:
+    order: PaymentOrder
+    attempts: list[PaymentAttempt]
+    actor_id: int | None
+    guest_link: GuestPaymentLink | None
+    available: set[str]
+    at: datetime
+    provider: str | None = None
+    refused: tuple[int, datetime | None] | None = None
 
 
 @dataclass(frozen=True, slots=True)
-class NextCheckout:
-    """What the next checkout tap on an order meets (`next_checkout`, G1)."""
-
-    #: One of `CHECKOUT_STATES`.
+class CheckoutDecision:
     state: str
-    #: The rail of the checkout handed back, when `state` is "resumable".
-    provider: str = ""
+    action: str = "open"
+    attempt: PaymentAttempt | None = None
+    refusal: FinanceError | ProviderError | None = None
+
+    @property
+    def resume_provider(self) -> str | None:
+        return self.attempt.provider if self.action == "reuse" else None
+
+
+def checkout_attempt_facts(attempts):
+    return attempts.annotate(checkout_live=LIVE_CHECKOUT, checkout_held=HELD_PAYMENT)
+
+
+def _checkout_candidates(order: PaymentOrder):
+    return checkout_attempt_facts(
+        order.attempts.filter(OUTSTANDING | Q(status__in=PaymentAttempt.OPEN_STATUSES))
+    )
+
+
+def checkout_gate(facts: CheckoutFacts) -> CheckoutDecision:
+    """Decide a tap and its screen state from the same snapshot, without I/O."""
+
+    order = facts.order
+    link = facts.guest_link
+    guest = link is not None
+    closed = "paid" if order.status == PaymentOrder.Status.PAID else "inactive"
+    amount = order.outstanding_eur_cents
+    if not order.is_collectable or amount <= 0:
+        if guest:
+            refusal = GuestLinkInvalid("This payment link is not valid.")
+        elif not order.is_collectable:
+            refusal = OrderNotCollectable(
+                "This obligation is no longer collecting payment.",
+                order_status=order.status,
+            )
+        else:
+            refusal = NothingOutstanding("This order has nothing left to collect.")
+        return CheckoutDecision(closed, refusal=refusal)
+    if link is not None and (
+        link.revoked_at is not None
+        or link.consumed_at is not None
+        or link.expires_at <= facts.at
+    ):
+        return CheckoutDecision(
+            "inactive", refusal=GuestLinkInvalid("This payment link is not valid.")
+        )
+    if facts.provider is not None and facts.provider not in facts.available:
+        return CheckoutDecision(
+            "ready", refusal=ProviderDisabled("This payment method is not available.")
+        )
+    if any(attempt.checkout_held for attempt in facts.attempts):
+        return CheckoutDecision(
+            "in_progress" if guest else "under_review",
+            refusal=PaymentUnderReview("A payment for this order is being checked."),
+        )
+
+    def waiting(attempt, *, owner_state="in_progress"):
+        if guest:
+            return "in_progress"
+        return "guest_paying" if attempt.guest_link_id else owner_state
+
+    open_attempt = next(
+        (a for a in facts.attempts if a.status in PaymentAttempt.OPEN_STATUSES), None
+    )
+    if open_attempt is not None and open_attempt.status == PaymentAttempt.Status.PROCESSING:
+        return CheckoutDecision(
+            waiting(open_attempt, owner_state="settling"),
+            "wait",
+            refusal=CheckoutInProgress("A payment for this order is settling."),
+        )
+    other_live = min(
+        (a for a in facts.attempts if a is not open_attempt and a.checkout_live),
+        key=lambda a: a.pk,
+        default=None,
+    )
+    if other_live is not None:
+        # A previous checkout may still collect. Its provider has to settle it.
+        return CheckoutDecision(waiting(other_live), "settle", other_live)
+    if open_attempt is None:
+        return CheckoutDecision("ready")
+
+    if open_attempt.checkout_live:
+        unexpired = open_attempt.expires_at is None or open_attempt.expires_at > facts.at
+        if (
+            not guest
+            and facts.actor_id is not None
+            and open_attempt.payer_id == facts.actor_id
+            and open_attempt.guest_link_id is None
+            and open_attempt.provider in facts.available
+            and facts.provider in (None, open_attempt.provider)
+            and open_attempt.amount_eur_cents == amount
+            and unexpired
+            and open_attempt.close_requested_at is None
+            and open_attempt.checkout_url
+        ):
+            return CheckoutDecision("resumable", "reuse", open_attempt)
+
+        # A guest who taps can replace a checkout once its provider closes it.
+        state = "guest_paying" if not guest and open_attempt.guest_link_id and unexpired else "ready"
+        return CheckoutDecision(state, "settle", open_attempt)
+
+    if facts.refused != (open_attempt.pk, open_attempt.opening_until):
+        if open_attempt.opening_until is not None and open_attempt.opening_until > facts.at:
+            return CheckoutDecision(
+                "in_progress", "wait",
+                refusal=CheckoutInProgress("This checkout is still being opened."),
+            )
+        if (
+            open_attempt.provider in RECOVERABLE_CHECKOUT_PROVIDERS
+            and open_attempt.checkout_request
+            and open_attempt.created_at > facts.at - CHECKOUT_RECOVERY_LIMIT
+        ):
+            return CheckoutDecision("ready", "recover", open_attempt)
+    return CheckoutDecision("ready", attempt=open_attempt)
 
 
 def next_checkout(
     order: PaymentOrder,
     *,
-    available: frozenset[str] | set[str],
-    guest: bool,
-    at: datetime | None = None,
-) -> NextCheckout:
-    """What the next checkout tap on `order` meets, for the screen offering it (G1).
-
-    "in_progress": the tap would be told a payment is under way, because a
-    payment is being made or settling through one of the order's checkouts
-    (its attempt `processing`, as recorded once its provider says so), a
-    checkout of an attempt that ended may still take a payment, or a request
-    is opening a checkout now. For the owner,
-    "settling" says their own settling payment apart, and "guest_paying" any
-    of those that is a link holder's, or a link holder's checkout that can
-    still be paid and that a new one would replace; "resumable" hands back
-    their own open checkout (`_hands_back`) on a rail still available, and
-    names that rail. Otherwise "ready". A guest is never handed an open
-    checkout, so meets only "in_progress" or "ready". Read without a lock:
-    the tap decides under the order lock, so this keeps a screen from
-    offering what the server would refuse, and never grants anything.
-    """
-
-    at = at or timezone.now()
-    attempts = list(order.attempts.all())
-
-    def live(attempt: PaymentAttempt) -> bool:
-        return (
-            bool(attempt.provider_session_id)
-            and attempt.checkout_final_at is None
-            and attempt.status != PaymentAttempt.Status.SUCCEEDED
-        )
-
-    busy = [
-        attempt
-        for attempt in attempts
-        if attempt.status == PaymentAttempt.Status.PROCESSING
-        or (live(attempt) and attempt.status not in PaymentAttempt.OPEN_STATUSES)
-    ]
-    if busy:
-        if guest:
-            return NextCheckout("in_progress")
-        if any(attempt.guest_link_id for attempt in busy):
-            return NextCheckout("guest_paying")
-        if any(attempt.status == PaymentAttempt.Status.PROCESSING for attempt in busy):
-            return NextCheckout("settling")
-        return NextCheckout("in_progress")
-    open_attempts = [
-        attempt
-        for attempt in attempts
-        if attempt.status in PaymentAttempt.OPEN_STATUSES
-    ]
-    if not open_attempts:
-        return NextCheckout("ready")
-    open_attempt = max(open_attempts, key=lambda attempt: attempt.pk)
-    if not open_attempt.provider_session_id:
-        claimed = open_attempt.opening_until is not None and (
-            open_attempt.opening_until > at
-        )
-        return NextCheckout("in_progress" if claimed else "ready")
-    if guest:
-        return NextCheckout("ready")
-    if open_attempt.provider in available and _hands_back(
-        open_attempt,
-        actor_id=order.owner_id,
-        provider=open_attempt.provider,
-        amount_eur_cents=order.outstanding_eur_cents,
-        at=at,
-    ):
-        return NextCheckout("resumable", provider=open_attempt.provider)
-    if (
-        open_attempt.guest_link_id is not None
-        and live(open_attempt)
-        and (open_attempt.expires_at is None or open_attempt.expires_at > at)
-    ):
-        return NextCheckout("guest_paying")
-    return NextCheckout("ready")
+    available: set[str],
+    guest_link: GuestPaymentLink | None = None,
+    attempts: list[PaymentAttempt] | None = None,
+) -> CheckoutDecision:
+    if attempts is None:
+        attempts = list(_checkout_candidates(order))
+    return checkout_gate(CheckoutFacts(
+        order, attempts, order.owner_id, guest_link, available, timezone.now(),
+    ))
 
 
 def _record_close_intent(attempt: PaymentAttempt, *, at: datetime) -> None:
@@ -3955,36 +3932,27 @@ def create_guest_link(
     return IssuedGuestLink(link=link, token=token, reissued=reissued)
 
 
-def resolve_guest_link(token: str) -> GuestPaymentLink:
-    """Look a guest token up by hash, or refuse with one uniform failure.
-
-    Every rejection — unknown, expired, revoked, already used, or attached to an
-    order that has closed — raises the same `guest_link_invalid`. A guest can
-    therefore learn nothing about which orders exist by probing.
-    """
-
+def find_guest_link(token: str) -> GuestPaymentLink | None:
     if not token or len(token) > 512:
-        raise GuestLinkInvalid("This payment link is not valid.")
-    link = (
+        return None
+    return (
         GuestPaymentLink.objects.select_related("order")
         .filter(token_hash=hash_guest_token(token))
         .first()
     )
-    if link is None or not _guest_link_payable(link, link.order):
+
+
+def resolve_guest_link(token: str) -> GuestPaymentLink:
+    """Find a link eligible to start checkout. The write rechecks under the lock."""
+    link = find_guest_link(token)
+    if link is None:
         raise GuestLinkInvalid("This payment link is not valid.")
-    return link
-
-
-def _guest_link_payable(link: GuestPaymentLink, order: PaymentOrder) -> bool:
-    """Whether a link can start a payment now: the one rule both reads apply."""
-
-    return (
-        link.revoked_at is None
-        and link.consumed_at is None
-        and link.expires_at > timezone.now()
-        and order.is_collectable
-        and order.outstanding_eur_cents > 0
+    eligibility = next_checkout(
+        link.order, available=set(), guest_link=link, attempts=[]
     )
+    if isinstance(eligibility.refusal, GuestLinkInvalid):
+        raise eligibility.refusal
+    return link
 
 
 def _recheck_guest_link(*, order: PaymentOrder, link_id: int) -> GuestPaymentLink:
@@ -4003,7 +3971,7 @@ def _recheck_guest_link(*, order: PaymentOrder, link_id: int) -> GuestPaymentLin
         .filter(pk=link_id, order=order)
         .first()
     )
-    if link is None or not _guest_link_payable(link, order):
+    if link is None:
         raise GuestLinkInvalid("This payment link is not valid.")
     return link
 
@@ -4047,7 +4015,7 @@ def guest_receipt_email_required() -> bool:
     return bool(getattr(settings, "TRANSACTIONAL_EMAIL_ENABLED", False))
 
 
-def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy) -> dict:
+def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy | None = None) -> dict:
     """The entire payload a guest is entitled to see.
 
     Amount, currency, a generic description and an expiry. No sender, no
@@ -4055,6 +4023,11 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy) -> dict:
     """
 
     order = link.order
+    # A guest never resumes a checkout, so the neutral state needs no rail lookup.
+    upcoming = next_checkout(order, available=set(), guest_link=link)
+    if upcoming.state in ("paid", "inactive"):
+        return {"checkout_state": upcoming.state}
+    policy = policy or phase3_policy()
     providers = [
         row
         for row in provider_options(
@@ -4083,11 +4056,7 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy) -> dict:
         # "in_progress" while a tap would be told a payment is under way, so
         # the page offers to check again rather than a button the server
         # would refuse (G1). Nothing about who is paying.
-        "checkout_state": next_checkout(
-            order,
-            available={row["provider"] for row in providers},
-            guest=True,
-        ).state,
+        "checkout_state": upcoming.state,
     }
 
 
