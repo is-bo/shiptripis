@@ -238,54 +238,28 @@ class _MatchGroup extends StatelessWidget {
 }
 
 /// A traveler's matched request with "I can carry this".
-class _CarryableRequest extends ConsumerStatefulWidget {
+class _CarryableRequest extends StatelessWidget {
   const _CarryableRequest({required this.group, required this.candidate});
 
   final TravelerMatchGroup group;
   final DiscoveryCandidate candidate;
 
   @override
-  ConsumerState<_CarryableRequest> createState() => _CarryableRequestState();
-}
-
-class _CarryableRequestState extends ConsumerState<_CarryableRequest> {
-  bool _busy = false;
-  bool _sent = false;
-
-  Future<void> _carry() async {
-    final requestId = widget.candidate.request?.id;
-    if (requestId == null) return;
-    final l = L.of(context);
-    setState(() => _busy = true);
-    final outcome = await sendCarrySignal(
-      context,
-      ref,
-      requestId: requestId,
-      journeyId: widget.group.journeyId,
+  Widget build(BuildContext context) {
+    final requestId = candidate.request?.id;
+    if (requestId == null) return const SizedBox.shrink();
+    return CompatibleRequestCard(
+      candidate: candidate,
+      action: CarryRequestButton(
+        key: ValueKey((requestId, group.journeyId)),
+        requestId: requestId,
+        journeyId: group.journeyId,
+        timingRejectionCodes:
+            candidate.compatibility?.rejectionCodes ?? const [],
+      ),
+      onTap: () => context.openJourney(group.journeyId),
     );
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _sent = outcome is CarrySent;
-    });
-    switch (outcome) {
-      case CarrySent(:final created):
-        AppSnack.success(
-          context,
-          created ? l.carrySentTitle : l.carryAlreadySentTitle,
-        );
-      case CarryRefused(:final message):
-        AppSnack.info(context, message);
-    }
   }
-
-  @override
-  Widget build(BuildContext context) => CompatibleRequestCard(
-    candidate: widget.candidate,
-    carrying: _busy,
-    onCarry: _sent ? null : _carry,
-    onTap: () => context.openJourney(widget.group.journeyId),
-  );
 }
 
 // ---------------------------------------------------------------------------

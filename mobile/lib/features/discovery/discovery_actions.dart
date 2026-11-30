@@ -37,6 +37,7 @@ import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/formatters.dart';
 import '../common/status_copy.dart';
+import '../common/timing_coordination.dart';
 import '../common/traveler_candidate_card.dart';
 import '../reviews/review_widgets.dart';
 import '../journeys/journey_labels.dart';
@@ -58,9 +59,8 @@ List<String> rejectionReasons(L l, Iterable<String> codes) {
     reasons.add(switch (code) {
       'capacity_available_on_every_leg' => l.rejectCapacity,
       'delivery_before_deadline' => l.rejectDeadline,
-      'pickup_within_ready_window' ||
-      'pickup_before_delivery' ||
-      'route_time_order_feasible' => l.rejectTiming,
+      'pickup_within_ready_window' => l.rejectPickupWindow,
+      'pickup_before_delivery' || 'route_time_order_feasible' => l.rejectTiming,
       'pickup_detour_within_limit' ||
       'delivery_detour_within_limit' ||
       'total_added_distance_within_limit' ||
@@ -126,10 +126,11 @@ sealed class CarryOutcome {
 }
 
 class CarrySent extends CarryOutcome {
-  const CarrySent({required this.created});
+  const CarrySent({required this.created, required this.timingRejectionCodes});
 
   /// False when the same signal had already been sent: nothing was sent again.
   final bool created;
+  final List<String> timingRejectionCodes;
 }
 
 class CarryRefused extends CarryOutcome {
@@ -152,7 +153,10 @@ Future<CarryOutcome> sendCarrySignal(
     final result = await ref
         .read(discoveryRepositoryProvider)
         .sendInterest(requestId: requestId, journeyId: journeyId);
-    return CarrySent(created: result.created);
+    return CarrySent(
+      created: result.created,
+      timingRejectionCodes: result.timingRejectionCodes,
+    );
   } on ApiException catch (error) {
     if (!context.mounted) return CarryRefused(l.stateUnexpectedBody);
     if (error.code == ApiErrorCode.incompatibleCandidate) {
@@ -167,6 +171,83 @@ Future<CarryOutcome> sendCarrySignal(
       );
     }
     return CarryRefused(discoveryFailureMessage(context, error));
+  }
+}
+
+class CarryRequestButton extends ConsumerStatefulWidget {
+  const CarryRequestButton({
+    required this.requestId,
+    required this.journeyId,
+    this.timingRejectionCodes = const [],
+    super.key,
+  });
+
+  final int requestId;
+  final int journeyId;
+  final List<String> timingRejectionCodes;
+
+  @override
+  ConsumerState<CarryRequestButton> createState() => _CarryRequestButtonState();
+}
+
+class _CarryRequestButtonState extends ConsumerState<CarryRequestButton> {
+  bool _busy = false;
+  CarrySent? _sent;
+
+  Future<void> _carry() async {
+    if (_busy || _sent != null) return;
+    final l = L.of(context);
+    setState(() => _busy = true);
+    final outcome = await sendCarrySignal(
+      context,
+      ref,
+      requestId: widget.requestId,
+      journeyId: widget.journeyId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (outcome case final CarrySent sent) _sent = sent;
+    });
+    switch (outcome) {
+      case CarrySent(:final created):
+        AppSnack.success(
+          context,
+          created ? l.carrySentTitle : l.carryAlreadySentTitle,
+        );
+      case CarryRefused(:final message):
+        AppSnack.info(context, message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final sent = _sent;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TimingCoordinationNotice(
+          labels: timingCoordinationLabels(
+            l,
+            sent?.timingRejectionCodes ?? widget.timingRejectionCodes,
+          ),
+        ),
+        if (sent == null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppButton(
+              label: l.requestCarryAction,
+              variant: AppButtonVariant.secondary,
+              expand: false,
+              isLoading: _busy,
+              onPressed: _carry,
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }
 
@@ -659,14 +740,20 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
               ),
             ),
           const SizedBox(height: AppSpace.md),
-          if (_outcome case CarrySent(:final created))
+          if (_outcome case CarrySent(
+            :final created,
+            :final timingRejectionCodes,
+          )) ...[
             InfoNotice(
               title: created ? l.carrySentTitle : l.carryAlreadySentTitle,
               message: l.carrySentBody,
               tone: StatusTone.good,
               icon: Icons.check_circle_outline_rounded,
-            )
-          else if (_outcome case CarryRefused(:final message))
+            ),
+            TimingCoordinationNotice(
+              labels: timingCoordinationLabels(l, timingRejectionCodes),
+            ),
+          ] else if (_outcome case CarryRefused(:final message))
             InfoNotice(
               message: message,
               tone: StatusTone.waiting,

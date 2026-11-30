@@ -775,8 +775,8 @@ class RequestRepository {
         if (lengthCm != null) 'length_cm': lengthCm.toStringAsFixed(2),
         if (widthCm != null) 'width_cm': widthCm.toStringAsFixed(2),
         if (heightCm != null) 'height_cm': heightCm.toStringAsFixed(2),
-        'ready_window_end': readyWindowEnd.toIso8601String(),
-        'deadline_at': deadlineAt.toIso8601String(),
+        'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
+        'deadline_at': deadlineAt.toUtc().toIso8601String(),
         'chosen_reward_eur_cents': ?chosenRewardEurCents,
         'boost_eur_cents': ?boostEurCents,
       },
@@ -958,6 +958,7 @@ class MatchingRepository {
     required int endLegId,
     required int travelerRewardEurCents,
     String note = '',
+    OfferTiming? timing,
   }) async => Offer.fromJson(
     await _api.postObject(
       '/api/matches/propose',
@@ -968,20 +969,26 @@ class MatchingRepository {
         'end_leg_id': endLegId,
         'traveler_reward_eur_cents': travelerRewardEurCents,
         'note': note,
+        if (timing != null) 'timing': timing.toJson(),
       },
     ),
   );
 
-  /// Counter with a different reward. Creates a **new** offer; the parent
+  /// Counter with updated terms. Creates a **new** offer; the parent
   /// becomes `countered`.
   Future<Offer> counter({
     required int offerId,
     required int travelerRewardEurCents,
     String note = '',
+    OfferTiming? timing,
   }) async => Offer.fromJson(
     await _api.postObject(
       '/api/offers/$offerId/counter',
-      body: {'traveler_reward_eur_cents': travelerRewardEurCents, 'note': note},
+      body: {
+        'traveler_reward_eur_cents': travelerRewardEurCents,
+        'note': note,
+        if (timing != null) 'timing': timing.toJson(),
+      },
     ),
   );
 

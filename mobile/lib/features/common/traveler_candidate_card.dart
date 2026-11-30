@@ -12,6 +12,7 @@ import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
 import 'status_copy.dart';
+import 'timing_coordination.dart';
 
 /// The initial shown in a traveler's avatar. A traveler with no name still gets
 /// a disc, and a name in any script is cut on a grapheme, never mid-character.
@@ -56,6 +57,11 @@ class TravelerCandidateCard extends StatelessWidget {
 
     final traveler = candidate.traveler;
     final canView = candidate.can(CandidateAction.viewJourney);
+    final timing = timingCoordinationLabels(
+      l,
+      candidate.timingRejectionCodes,
+      needsCoordination: candidate.timingFit == TimingFit.needsCoordination,
+    );
 
     // Stops for InlineRoute
     final stops = candidate.route.stops
@@ -208,9 +214,10 @@ class TravelerCandidateCard extends StatelessWidget {
                   ],
                 ),
               ),
-              _RouteFitBadge(routeFit: candidate.routeFit),
+              if (timing.isEmpty) _RouteFitBadge(routeFit: candidate.routeFit),
             ],
           ),
+          TimingCoordinationNotice(labels: timing),
 
           // Row 3b — what this traveller would charge for this parcel, from
           // the server. Absent when the journey has no price.

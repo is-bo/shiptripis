@@ -12,6 +12,7 @@ that is the shape every journey has: legs described by
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -29,12 +30,15 @@ from apps.matching.find_travelers import (
     ROUTE_FIT_COMPATIBLE,
     ROUTE_FIT_EXCELLENT,
     ROUTE_FIT_GOOD,
+    SORT_BEST_MATCH,
+    SORT_LISTED_PRICE,
     SORT_SOONEST_DEPARTURE,
     STATE_NO_CANDIDATES,
     STATE_REQUEST_INELIGIBLE,
     STATE_RESULTS,
     TIMING_FIT_COMFORTABLE,
     TIMING_FIT_FITS,
+    TIMING_FIT_NEEDS_COORDINATION,
     classify_route_fit,
     classify_timing_fit,
     find_travelers,
@@ -45,7 +49,7 @@ from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.v1_services import accept_offer
 from apps.parcels.models import ParcelRequest
 from apps.ratings.models import Rating
-from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
 
 
 FIND = "matches-find-travelers-v1"
@@ -842,6 +846,49 @@ class PageTests(FindTravelersFixture, TestCase):
             self.page(sort=SORT_SOONEST_DEPARTURE)["sort"], SORT_SOONEST_DEPARTURE
         )
 
+    def test_departure_breaks_best_match_ties_when_pickup_order_differs(self):
+        self._extra(1)
+        later = Journey.objects.exclude(pk=self.journey.pk).get()
+        later.legs.filter(position=0).update(depart_at=self.depart + timedelta(minutes=30))
+        JourneyStopDetail.objects.create(
+            journey=later,
+            position=0,
+            window_start=self.request.ready_window_start,
+            window_end=self.depart - timedelta(minutes=30),
+        )
+
+        expected = [self.journey.pk, later.pk]
+        self.assertEqual([row["journey_id"] for row in self.page()["results"]], expected)
+        self.assertEqual(
+            [row["journey_id"] for row in self.page(sort=SORT_SOONEST_DEPARTURE)["results"]],
+            expected,
+        )
+
+    def test_every_order_puts_fits_before_earlier_timing_alternatives(self):
+        self._extra(1)
+        earlier = Journey.objects.exclude(pk=self.journey.pk).get()
+        earlier.legs.filter(position=0).update(depart_at=self.depart - timedelta(hours=2))
+        for sort in (SORT_BEST_MATCH, SORT_SOONEST_DEPARTURE, SORT_LISTED_PRICE):
+            with self.subTest(sort=sort):
+                payload = self.page(sort=sort, limit=1)
+                self.assertEqual(payload["page"]["total"], 2)
+                [first] = payload["results"]
+                self.assertEqual(first["journey_id"], self.journey.pk)
+                [second] = self.page(sort=sort, limit=1, offset=1)["results"]
+                self.assertEqual(second["journey_id"], earlier.pk)
+                self.assertEqual(second["timing_fit"], TIMING_FIT_NEEDS_COORDINATION)
+                self.assertEqual(second["timing_rejection_codes"], ["pickup_within_ready_window"])
+                self.assertIsNotNone(second["proposal"])
+                self.assertNotIn(
+                    "arrives_before_deadline", {reason["code"] for reason in second["match_reasons"]}
+                )
+
+        # The newer alternative also cannot displace the fit inside a capped scan.
+        earlier.published_at = self.now + timedelta(minutes=1)
+        earlier.save(update_fields=["published_at"])
+        self.policy = replace(self.policy, candidate_scan_limit=1, result_limit=1)
+        self.assertEqual([row.journey.pk for row in self.candidates()], [self.journey.pk])
+
     def test_an_unknown_sort_is_refused_rather_than_guessed(self):
         self.assertEqual(self.get(sort="cheapest").status_code, 400)
 
@@ -1067,6 +1114,7 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "route",
                 "route_fit",
                 "timing_fit",
+                "timing_rejection_codes",
                 "departs_at",
                 "arrives_at",
                 "transfers",

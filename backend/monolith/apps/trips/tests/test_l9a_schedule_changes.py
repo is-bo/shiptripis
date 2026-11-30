@@ -26,7 +26,7 @@ from apps.deals.models import Deal, DealEvent
 from apps.discovery.tests.support import activate_marketplace
 from apps.finance.jobs import PermanentJobError
 from apps.finance.models import ScheduledJob
-from apps.matching.models import Offer
+from apps.matching.models import Match, Offer
 from apps.matching.v1_services import V1OfferError, accept_offer, create_sender_offer
 from apps.notifications.models import Notification
 from apps.notifications.resolution import resolved_notifications
@@ -208,6 +208,31 @@ class ClassificationTests(ScheduleWorld, TestCase):
         body = self.preview(legs)
         assert [row["deal_id"] for row in body["parcels"]] == [self.deal_a.pk]
         assert self.material(body) == {self.deal_a.pk: ["pickup"]}
+
+    def test_pickup_well_before_departure_does_not_make_an_arrival_change_material(self):
+        pickup_at = self.first.depart_at - THRESHOLD - timedelta(minutes=1)
+        Deal.objects.filter(pk=self.deal_a.pk).update(agreed_pickup_at=pickup_at)
+        Match.objects.filter(pk=self.deal_a.match_id).update(
+            compatibility_snapshot={
+                **self.deal_a.match.compatibility_snapshot,
+                "pickup_at": iso(pickup_at),
+            }
+        )
+        body = self.preview(self.later(5))
+        assert self.material(body) == {}
+
+    def test_a_changed_incoming_leg_needs_consent_when_it_misses_transfer_pickup(self):
+        pickup_at = self.first.arrive_at + timedelta(minutes=5)
+        Deal.objects.filter(pk=self.deal_b.pk).update(agreed_pickup_at=pickup_at)
+        legs = [
+            {
+                "id": self.first.pk,
+                "depart_at": iso(self.first.depart_at),
+                "arrive_at": iso(pickup_at + timedelta(minutes=1)),
+            }
+        ]
+        body = self.preview(legs)
+        assert self.material(body) == {self.deal_b.pk: ["pickup"]}
 
     def test_a_change_off_the_parcel_legs_does_not_touch_it(self):
         # Only the first leg's arrival moves, by a little: B is not on it, and
@@ -769,7 +794,7 @@ class PendingOfferTests(ScheduleWorld, TestCase):
         )
 
         # No deal yet, so nothing waits: the new times apply at once.
-        response = self.propose([self.times(leg, 180)], journey=journey)
+        response = self.propose([self.times(leg, -180)], journey=journey)
         assert response.json()["status"] == Change.Status.APPLIED
 
         with self.assertRaises(V1OfferError):

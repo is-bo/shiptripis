@@ -477,14 +477,14 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
         "shiptrip_activity",
         {
             "en": (
-                "A traveler can carry your parcel",
+                "A traveler is interested in carrying your parcel",
                 "Open Wassla to see their trip and send an offer.",
             ),
             "fr": (
-                "Un voyageur peut transporter votre colis",
+                "Un voyageur souhaite transporter votre colis",
                 "Ouvrez Wassla pour voir son trajet et envoyer une offre.",
             ),
-            "ar": ("مسافر يمكنه نقل طردك", "افتح Wassla لرؤية رحلته وإرسال عرض."),
+            "ar": ("مسافر مهتم بنقل طردك", "افتح Wassla لرؤية رحلته وإرسال عرض."),
         },
     ),
     # L12A trip-fit alert (spec 17.2). Ids only, so a lock screen never shows

@@ -55,6 +55,7 @@ class BrowseTripsScreen extends ConsumerWidget {
     final l = L.of(context);
     return _BrowseView<TripCard>(
       title: l.browseTripsTitle,
+      dateFilterLabel: l.browseFilterDate,
       corridor: corridor,
       alertId: alertId,
       focusId: focusJourneyId,
@@ -106,6 +107,7 @@ class BrowseRequestsScreen extends ConsumerWidget {
     final l = L.of(context);
     return _BrowseView<RequestCard>(
       title: l.browseRequestsTitle,
+      dateFilterLabel: l.browseFilterPickupDate,
       corridor: corridor,
       alertId: alertId,
       focusId: focusRequestId,
@@ -139,6 +141,7 @@ class BrowseRequestsScreen extends ConsumerWidget {
 class _BrowseView<T> extends ConsumerStatefulWidget {
   const _BrowseView({
     required this.title,
+    required this.dateFilterLabel,
     required this.corridor,
     required this.alertId,
     required this.focusId,
@@ -159,6 +162,7 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
   });
 
   final String title;
+  final String dateFilterLabel;
   final Corridor? corridor;
   final int? alertId;
   final int? focusId;
@@ -307,6 +311,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
         children: [
           _FilterBar(
             filter: _filter,
+            dateLabel: widget.dateFilterLabel,
             onFrom: () => _pickPlace(origin: true),
             onTo: () => _pickPlace(origin: false),
             onDate: _pickDate,
@@ -404,6 +409,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.filter,
+    required this.dateLabel,
     required this.onFrom,
     required this.onTo,
     required this.onDate,
@@ -413,6 +419,7 @@ class _FilterBar extends StatelessWidget {
   });
 
   final BrowseFilter filter;
+  final String dateLabel;
   final VoidCallback onFrom;
   final VoidCallback onTo;
   final VoidCallback onDate;
@@ -465,7 +472,7 @@ class _FilterBar extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           _FilterPill(
             icon: Icons.event_outlined,
-            label: l.browseFilterDate,
+            label: dateLabel,
             value: date == null ? null : LocaleFormats.dayMonth(locale, date),
             onTap: onDate,
             onClear: onClearDate,

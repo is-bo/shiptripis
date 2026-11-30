@@ -47,6 +47,34 @@ Future<void> _pullToRefresh(WidgetTester tester) async {
 
 void main() {
   group('a sender', () {
+    testWidgets('a timing alternative is labeled and can open the trip', (
+      tester,
+    ) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/matches',
+          senderMatches([
+            senderMatchGroup(5, [
+              {
+                ...travelerCandidateFixture(101, name: 'Karim'),
+                'timing_fit': 'needs_coordination',
+                'timing_rejection_codes': ['pickup_within_ready_window'],
+              },
+            ]),
+          ]),
+        );
+      await _pumpHome(tester, backend);
+
+      expect(find.text('Pickup timing needs discussion'), findsOneWidget);
+      expect(find.text('Excellent route'), findsNothing);
+      await tester.tap(find.text('Karim'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('at request-discovery {id: 5}'),
+        findsOneWidget,
+      );
+    });
     testWidgets('sees matches, trips and people, each from its own read', (
       tester,
     ) async {
@@ -300,6 +328,7 @@ void main() {
             'code': 'incompatible_candidate',
             'rejection_codes': [
               'delivery_before_deadline',
+              'pickup_within_ready_window',
               'a_code_from_the_future',
             ],
           }),
@@ -315,6 +344,12 @@ void main() {
       );
       expect(
         find.textContaining('It would arrive after the deadline.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'The traveler can’t collect the parcel during its pickup window.',
+        ),
         findsOneWidget,
       );
       expect(

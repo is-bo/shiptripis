@@ -198,7 +198,7 @@ class LFr extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'L’échéance doit être postérieure à la date de disponibilité du colis';
+      'La date limite de livraison doit coïncider avec la fin du créneau de récupération ou la suivre';
 
   @override
   String get stateOfflineTitle => 'Vous êtes hors ligne';
@@ -590,10 +590,10 @@ class LFr extends L {
   String get requestDeliveryHint => 'Où le colis est remis au destinataire';
 
   @override
-  String get requestReadyFrom => 'Disponible à partir de';
+  String get requestReadyFrom => 'Retrait possible à partir du';
 
   @override
-  String get requestDeadline => 'Doit arriver avant le';
+  String get requestDeadline => 'À livrer au plus tard le';
 
   @override
   String get requestTitle => 'Que voulez-vous envoyer ?';
@@ -1384,6 +1384,41 @@ class LFr extends L {
 
   @override
   String get offerSendCounter => 'Envoyer la contre-offre';
+
+  @override
+  String get offerTimingOptIn =>
+      'Proposer des horaires de retrait et de livraison';
+
+  @override
+  String get offerTimingOptInBody =>
+      'L’autre personne peut accepter ces horaires ou répondre par une contre-offre.';
+
+  @override
+  String get offerTimingPickup => 'Retrait du colis';
+
+  @override
+  String get offerTimingDeparture => 'Départ prévu';
+
+  @override
+  String get offerTimingArrival => 'Livraison à l’arrivée prévue';
+
+  @override
+  String get offerTimingProposedTitle => 'Horaires proposés';
+
+  @override
+  String get offerTimingTripTitle => 'Horaires du trajet publié';
+
+  @override
+  String get offerTimingInvalidPickup =>
+      'Choisissez une heure de retrait dans le futur et avant l’arrivée.';
+
+  @override
+  String get offerTimingRequired =>
+      'Pour qu’une offre puisse être acceptée, envoyez une contre-offre avec des horaires de retrait et de livraison à faire valider par l’autre personne.';
+
+  @override
+  String get offerTimingUnavailable =>
+      'Les horaires proposés ne sont plus disponibles. Consultez les horaires du trajet publié et choisissez une nouvelle heure de retrait.';
 
   @override
   String get offerCounter => 'Contre-offre';
@@ -2770,18 +2805,18 @@ class LFr extends L {
       'Ce paiement a été clôturé ou remboursé, aucun nouveau paiement ne peut donc être ouvert.';
 
   @override
-  String get requestReadyUntil => 'Disponible jusqu’au';
+  String get requestReadyUntil => 'Retrait possible jusqu’au';
 
   @override
-  String get requestReadyWindow => 'Créneau de disponibilité';
+  String get requestReadyWindow => 'Créneau de récupération';
 
   @override
   String get requestReadyWindowHelp =>
-      'La période pendant laquelle un voyageur peut le récupérer. Indiquez un créneau, pas une minute précise.';
+      'Le voyageur peut récupérer le colis pendant ce créneau et partir après, s’il peut le livrer à temps.';
 
   @override
   String get requestDeadlineHelp =>
-      'La date limite d’arrivée. Elle doit être postérieure à la fin de votre créneau de disponibilité.';
+      'Choisissez une date limite de livraison à la fin du créneau de récupération ou après.';
 
   @override
   String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
@@ -2954,7 +2989,7 @@ class LFr extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'Le créneau de disponibilité doit se terminer après son début';
+      'Le créneau de récupération doit se terminer après son début';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -4583,6 +4618,9 @@ class LFr extends L {
   String get browseFilterDate => 'À partir du';
 
   @override
+  String get browseFilterPickupDate => 'Récupération à partir du';
+
+  @override
   String get countryAlgeria => 'Algérie';
 
   @override
@@ -4671,7 +4709,30 @@ class LFr extends L {
   String get rejectDeadline => 'Il arriverait après la date limite.';
 
   @override
+  String get rejectPickupWindow =>
+      'Le colis ne peut pas être récupéré pendant le créneau prévu.';
+
+  @override
   String get rejectTiming => 'Les dates ne coïncident pas.';
+
+  @override
+  String get pickupTimingDiscuss => 'Horaire de retrait à discuter';
+
+  @override
+  String get deliveryDeadlineDiscuss => 'Date limite de livraison à discuter';
+
+  @override
+  String get scheduleTimingDiscuss => 'Horaires à discuter';
+
+  @override
+  String get findTravelersRouteDetails => 'Détails du trajet';
+
+  @override
+  String get offerTimingNote => 'Message sur les horaires (facultatif)';
+
+  @override
+  String get offerTimingNoteHelp =>
+      'Proposez un autre horaire ou demandez quelles sont ses disponibilités.';
 
   @override
   String get rejectRoute =>
@@ -4958,7 +5019,7 @@ class LFr extends L {
 
   @override
   String get notificationTravelerInterested =>
-      'Un voyageur peut transporter votre colis';
+      'Un voyageur souhaite transporter votre colis';
 
   @override
   String get journeyModeSea => 'Ferry';

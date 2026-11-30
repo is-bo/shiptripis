@@ -6,11 +6,14 @@ from datetime import datetime
 from django.db import transaction
 from django.db.models import Min
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from apps.core import channels, redis_bus
 from apps.core.event_resources import deal_resources
-from apps.core.financial_locks import lock_deal_aggregate
+from apps.core.financial_locks import LockedDealAggregate, lock_deal_aggregate
+from apps.matching.compatibility import pickup_window_at_stop
 from apps.matching.models import Match
+from apps.matching.offer_timing import OfferTiming
 from apps.parcels.models import ParcelRequest
 
 from . import lifecycle
@@ -219,6 +222,72 @@ class DealFundingError(RuntimeError):
     code = "deal_funding_error"
 
 
+def funding_timing(
+    aggregate: LockedDealAggregate, *, at: datetime
+) -> tuple[datetime, datetime | None] | None:
+    """Recheck reserved pickup and any agreed alternative delivery under lock."""
+
+    deal = aggregate.deal
+    if deal.status != Deal.Status.PAYMENT_REQUIRED or not aggregate.allocations:
+        return None
+    if any(
+        row.status != DealLegAllocation.Status.PENDING_PAYMENT
+        or (row.expires_at is not None and row.expires_at <= at)
+        for row in aggregate.allocations
+    ):
+        return None
+
+    legs = aggregate.journey_legs
+    reserved_leg_ids = {row.journey_leg_id for row in aggregate.allocations}
+    node = next(
+        (index for index, leg in enumerate(legs) if leg.pk in reserved_leg_ids), None
+    )
+    if node is None:
+        return None
+    request = aggregate.request_graph.request
+    offer = next(
+        (row for row in aggregate.request_graph.offers if row.pk == deal.accepted_offer_id),
+        None,
+    )
+    agreed_delivery_at = None
+    if offer is not None and "timing" in offer.terms_snapshot:
+        from apps.trips.schedule_changes import last_applied_consent
+
+        timing = OfferTiming.from_offer(offer)
+        if timing is None:
+            return None
+        agreed_delivery_at = timing.delivery_at
+        consent = last_applied_consent(deal)
+        if consent is not None:
+            agreed_delivery_at = max(agreed_delivery_at, consent.arrival_after)
+        dropoff_leg = next(leg for leg in reversed(legs) if leg.pk in reserved_leg_ids)
+        if dropoff_leg.arrive_at is None or dropoff_leg.arrive_at > agreed_delivery_at:
+            return None
+        request = timing.apply_to_request(request)
+    window = pickup_window_at_stop(
+        request, aggregate.journey, legs, node, at=at
+    )
+    if window is None:
+        return None
+    agreed = deal.agreed_pickup_at
+    if agreed is None:
+        match = next(
+            (row for row in aggregate.request_graph.matches if row.pk == deal.match_id),
+            None,
+        )
+        snapshot = match.compatibility_snapshot if match is not None else {}
+        raw = snapshot.get("pickup_at")
+        if isinstance(raw, str):
+            agreed = parse_datetime(raw)
+            if agreed is not None and timezone.is_naive(agreed):
+                agreed = timezone.make_aware(agreed, timezone.get_default_timezone())
+    if agreed is None:
+        return window[1], agreed_delivery_at
+    if at < agreed and window[0] <= agreed <= window[1]:
+        return agreed, agreed_delivery_at
+    return None
+
+
 def ensure_pickup_code(deal: Deal):
     """Issue the sender's pickup code. Late import keeps app deps one-way."""
 
@@ -228,7 +297,7 @@ def ensure_pickup_code(deal: Deal):
 
 
 @transaction.atomic
-def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
+def fund_deal(*, deal_id: int, order_id: int, at: datetime | None = None) -> DealFundingResult:
     """Move a Deal to FUNDED once its balance obligation is fully covered.
 
     This is the only path into `Deal.Status.FUNDED`. Provider code never
@@ -273,19 +342,13 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
             terms=terms_payload,
         )
 
-    now = timezone.now()
-    allocation_ids = [
-        row.pk
-        for row in aggregate.allocations
-        if row.status == DealLegAllocation.Status.PENDING_PAYMENT
-    ]
-    if not allocation_ids:
-        # The reservation lapsed or was released. Funding a Deal whose capacity
-        # is gone would silently oversell a leg, so refuse and let the caller
-        # treat the payment as unapplied.
-        raise DealFundingError("The deal has no pending capacity reservation.")
+    now = at or timezone.now()
+    timing = funding_timing(aggregate, at=now)
+    if timing is None:
+        raise DealFundingError("The deal has no feasible reserved pickup.")
+    pickup_at, agreed_delivery_at = timing
 
-    DealLegAllocation.objects.filter(pk__in=allocation_ids).update(
+    DealLegAllocation.objects.filter(pk__in=[row.pk for row in aggregate.allocations]).update(
         status=DealLegAllocation.Status.FUNDED,
         expires_at=None,
     )
@@ -300,9 +363,8 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
     )
     lifecycle.snapshot_on_funding(
         deal,
-        agreed_pickup_at=lifecycle.resolve_agreed_pickup_at(
-            deal=deal, match=match, journey_legs=aggregate.journey_legs
-        ),
+        agreed_pickup_at=pickup_at,
+        agreed_delivery_at=agreed_delivery_at,
         match=match,
         journey=aggregate.journey,
         journey_legs=aggregate.journey_legs,

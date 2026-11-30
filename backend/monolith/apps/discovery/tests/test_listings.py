@@ -208,7 +208,7 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
             {"status": ParcelRequest.Status.AWAITING_DEPOSIT},
             {"status": ParcelRequest.Status.MATCHED},
             {"status": ParcelRequest.Status.CANCELLED},
-            {"deadline_at": self.now - timedelta(hours=1)},
+            {"status": ParcelRequest.Status.EXPIRED},
             {"target_traveler": self.other},
         ):
             with self.subTest(change):
@@ -231,6 +231,20 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
         self.assertEqual(self.ids(origin_place_id=self.jijel.pk), [])
         self.assertEqual(self.ids(origin_country="FR"), [self.request.pk])
         self.assertEqual(self.ids(destination_country="FR"), [])
+
+    def test_the_pickup_date_filter_is_inclusive_through_the_ready_window_end(self):
+        end = self.request.ready_window_end
+        self.assertEqual(self.ids(departing_after=end.isoformat()), [self.request.pk])
+        self.assertEqual(self.ids(departing_after=(end + timedelta(minutes=1)).isoformat()), [])
+
+    def test_an_open_request_with_past_dates_can_still_be_browsed(self):
+        type(self.request).objects.filter(pk=self.request.pk).update(
+            ready_window_start=self.now - timedelta(hours=3),
+            ready_window_end=self.now - timedelta(hours=2),
+            deadline_at=self.now - timedelta(hours=1),
+        )
+        self.assertEqual(self.ids(), [self.request.pk])
+        self.assertEqual(self.ids(departing_after=self.now.isoformat()), [])
 
     def test_newest_first(self):
         newer = self._request(self.algiers, self.jijel, title="Newer")

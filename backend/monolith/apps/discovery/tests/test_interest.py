@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -60,6 +61,25 @@ class InterestTests(DiscoveryWorld, TestCase):
         self.assertEqual(Match.objects.count(), 0)
         self.assertEqual(Offer.objects.count(), 0)
         self.assertEqual(DealLegAllocation.objects.count(), 0)
+
+    def test_handover_before_departure_can_signal_if_the_trip_meets_the_deadline(self):
+        self.request.ready_window_end = self.flight_leg.depart_at - timedelta(minutes=30)
+        self.request.deadline_at = self.drive_leg.arrive_at - timedelta(minutes=1)
+        self.request.save(update_fields=["ready_window_end", "deadline_at"])
+
+        body, publish = self.signal()
+        self.assertTrue(body["created"])
+        self.assertTrue(body["timing_needs_coordination"])
+        self.assertEqual(body["timing_rejection_codes"], ["delivery_before_deadline"])
+        publish.assert_called_once()
+
+        self.request.deadline_at = self.drive_leg.arrive_at
+        self.request.save(update_fields=["deadline_at"])
+        body, publish = self.signal(status=200)
+        self.assertFalse(body["created"])
+        self.assertFalse(body["timing_needs_coordination"])
+        self.assertEqual(body["timing_rejection_codes"], [])
+        publish.assert_not_called()
 
     def test_a_repeat_tap_is_the_same_signal_and_sends_nothing(self):
         self.signal()

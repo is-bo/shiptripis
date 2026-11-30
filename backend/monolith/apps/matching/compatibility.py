@@ -15,7 +15,11 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 from apps.routing.providers import RouteProvider, RouteProviderError, get_route_provider
 from apps.trips.models import Journey, JourneyLeg, JourneyStopDetail
 from apps.trips.proofs import journey_proof_gaps, leg_requires_proof
-from apps.trips.services import has_current_kyc_approval
+from apps.trips.services import (
+    JourneyDomainError,
+    has_current_kyc_approval,
+    validate_leg_times,
+)
 from apps.trips.transport_rules import sea_legs_enabled, unavailable_sea_legs
 
 from .policy import Phase2Policy
@@ -25,7 +29,10 @@ from .public_contract import (
 )
 
 
-MATCHING_VERSION = "v1-matching-2"
+MATCHING_VERSION = "v1-matching-3"
+ADJUSTABLE_TIMING_CODES = frozenset(
+    {"pickup_within_ready_window", "delivery_before_deadline"}
+)
 ACTIVE_DEAL_STATUSES = (
     Deal.Status.OFFER_ACCEPTED,
     Deal.Status.PAYMENT_REQUIRED,
@@ -61,6 +68,15 @@ class CompatibilityResult:
     capacity_remaining_by_leg: tuple[dict, ...]
     limitations: tuple[str, ...]
     route_provider: str | None
+
+    @property
+    def discoverable(self) -> bool:
+        """A direct fit or a future route with only adjustable date conflicts."""
+
+        return self.compatible or (
+            bool(self.rejection_codes)
+            and ADJUSTABLE_TIMING_CODES.issuperset(self.rejection_codes)
+        )
 
     def as_dict(self) -> dict:
         """Internal/admin/audit representation.
@@ -166,9 +182,8 @@ def _public_place_summary(place: Place | None) -> dict | None:
 def _public_leg_summary(leg: JourneyLeg) -> dict:
     """Render one covered leg with only counterparty-visible fields.
 
-    The published leg schedule is safe because it describes the Journey, not
-    where on that Journey the parcel joins it. The interpolated pickup/delivery
-    instants are position-derived and stay internal.
+    The published leg schedule describes the Journey. A parcel's computed
+    pickup and delivery instants stay internal.
     """
 
     values = {
@@ -385,16 +400,41 @@ def _canonical_candidate_anchors(place: Place, legs: list[JourneyLeg]) -> list[f
     ]
 
 
-def _time_at_position(
-    position: float,
-    legs: list[JourneyLeg],
+def pickup_window_at_stop(
+    delivery_request: DeliveryRequest,
+    journey: Journey,
+    legs: list[JourneyLeg] | tuple[JourneyLeg, ...],
+    node: int,
     *,
-    pickup: bool,
-) -> datetime | None:
-    node = int(round(position))
-    if pickup:
-        return legs[node].depart_at if node < len(legs) else None
-    return legs[node - 1].arrive_at if node > 0 else None
+    at: datetime,
+) -> tuple[datetime, datetime] | None:
+    """Future intersection of parcel readiness and stop availability."""
+
+    leg = legs[node]
+    arrives = legs[node - 1].arrive_at if node else None
+    ready_start = delivery_request.ready_window_start
+    ready_end = delivery_request.ready_window_end
+    if (
+        ready_start is None
+        or ready_end is None
+        or leg.depart_at is None
+        or (node and arrives is None)
+    ):
+        return None
+    if hasattr(leg, "origin_window_start_value"):
+        window_start = leg.origin_window_start_value
+        window_end = leg.origin_window_end_value
+    else:
+        detail = _stop_details(journey).get(node)
+        window_start = detail.window_start if detail else None
+        window_end = detail.window_end if detail else None
+    earliest = max(
+        bound for bound in (at, ready_start, arrives, window_start) if bound is not None
+    )
+    latest = min(
+        bound for bound in (ready_end, leg.depart_at, window_end) if bound is not None
+    )
+    return (earliest, latest) if earliest <= latest and latest > at else None
 
 
 def _route_distance(
@@ -686,6 +726,7 @@ def evaluate_compatibility(
             return min(
                 rejected,
                 key=lambda result: (
+                    not result.discoverable,
                     len(result.rejection_codes),
                     result.added_distance_meters,
                     (
@@ -812,24 +853,24 @@ def evaluate_compatibility(
         trusted_flight_coordinates,
         flight_leg_ids=[leg.pk for leg in covered_flight_legs],
     )
-    pickup_at = _time_at_position(pickup_position, legs, pickup=True)
-    delivery_at = _time_at_position(delivery_position, legs, pickup=False)
+    pickup_departure = legs[pickup_node].depart_at
+    delivery_at = legs[delivery_node - 1].arrive_at
     temporal_order = (
-        pickup_at is not None
+        pickup_departure is not None
         and delivery_at is not None
-        and pickup_at < delivery_at
-        and pickup_at > at
+        and at < pickup_departure < delivery_at
     )
+    if temporal_order:
+        try:
+            validate_leg_times(legs[max(0, pickup_node - 1) : delivery_node])
+        except JourneyDomainError:
+            temporal_order = False
     check("route_time_order_feasible", temporal_order)
-    pickup_window_ok = bool(
-        pickup_at
-        and delivery_request.ready_window_start
-        and delivery_request.ready_window_end
-        and delivery_request.ready_window_start
-        <= pickup_at
-        <= delivery_request.ready_window_end
+    pickup_window = pickup_window_at_stop(
+        delivery_request, journey, legs, pickup_node, at=at
     )
-    check("pickup_within_ready_window", pickup_window_ok)
+    pickup_at = pickup_window[1] if pickup_window else None
+    check("pickup_within_ready_window", pickup_at is not None)
     deadline_ok = bool(
         delivery_at
         and delivery_request.deadline_at

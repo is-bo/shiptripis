@@ -209,9 +209,14 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
 
     def test_the_pickup_time_wins_when_it_comes_first_on_a_proposal(self):
         self.leave_in(timedelta(hours=3))
+        departure = JourneyLeg.objects.get(pk=self.flight_leg.pk).depart_at
+        pickup_at = departure - timedelta(minutes=30)
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(ready_window_end=pickup_at)
+        self.request.refresh_from_db()
 
         offer = self.propose()
 
+        self.assertEqual(self.pickup_of(offer), pickup_at)
         self.assertEqual(offer.expires_at, self.pickup_of(offer))
         self.assertLess(offer.expires_at, timezone.now() + timedelta(hours=6))
         reminder = self.jobs(offer)[ScheduledJob.Kind.OFFER_RESPONSE_REMINDER]
@@ -229,6 +234,22 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
         departure = JourneyLeg.objects.get(pk=self.flight_leg.pk).depart_at
         self.assertEqual(child.expires_at, departure)
         self.assertLess(child.expires_at, offer.expires_at)
+
+    def test_acceptance_uses_the_rechecked_pickup_without_rewriting_the_offer(self):
+        offer = self.propose()
+        original_pickup = self.pickup_of(offer)
+        self.leave_in(timedelta(hours=2))
+
+        accepted = accept_offer(pending_offer=offer, actor=self.traveler)
+
+        departure = JourneyLeg.objects.get(pk=self.flight_leg.pk).depart_at
+        self.assertEqual(accepted.deal.agreed_pickup_at, departure)
+        self.assertNotEqual(departure, original_pickup)
+        offer.refresh_from_db()
+        self.assertEqual(self.pickup_of(offer), original_pickup)
+        self.assertEqual(
+            accepted.deal.terms.traveler_reward_minor, offer.traveler_reward_minor
+        )
 
     def test_no_reminder_when_the_deadline_is_closer_than_the_reminder_delay(self):
         self.leave_in(timedelta(minutes=50))

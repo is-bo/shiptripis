@@ -88,7 +88,7 @@ def handle_route_alert_fanout(payload: dict) -> str:
         watches = RouteAlert.Watches.TRIPS
         item = {"journey_id": journey.pk}
     else:
-        delivery_request = listable_requests(at=at).filter(pk=request_id).first()
+        delivery_request = listable_requests().filter(pk=request_id).first()
         if delivery_request is None:
             return "not_listed"
         owner_id = delivery_request.sender_id

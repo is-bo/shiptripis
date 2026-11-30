@@ -11,14 +11,14 @@ served to admins, but they must never reach a counterparty before funding:
   (or routed) offset from that corridor.
 * `distance_components[].distance_meters` is measured from the exact private
   endpoint whenever `partial_start`/`partial_end` is set.
-* `pickup_at` / `delivery_at` are interpolated from the route position, so a
-  second-resolution timestamp is itself a metre-resolution position.
+* `pickup_at` / `delivery_at` can expose private handover timing or, for
+  snapshots with interpolated times, the exact pickup or delivery positions.
 * `checks[].details` repeats the positions and the raw detour metres.
 * `capacity_remaining_by_leg` discloses the traveler's other bookings.
 * `ranking.factors` are linear functions of detour, added distance and delivery
   time, so they re-encode the same geometry and expose the ranking weights.
 
-Any one of those, combined with the corridor, resolves an exact address far
+The geometry fields, combined with the corridor, resolve an exact address far
 below the 0.1-degree (~11 km) coarse-location cell. See
 `docs/PHASE2_MATCHING_PRICING.md` for the threat model and the accepted
 residual.

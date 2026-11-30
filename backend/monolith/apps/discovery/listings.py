@@ -8,10 +8,8 @@ has inventory ahead (`trips.lifecycle.discoverable`), the traveler is an
 active, unbanned member with a current ID check, every ticket the journey
 needs is approved (`trips.proofs`), every sea leg's crossing is open and the
 switch is on, and every leg still ahead has room by weight, volume and parcel
-slots. A request is listed only while it is open,
-untargeted, unexpired, inside its ready window and free of any active Deal,
-the same scope `compatible_requests_for_journey` scans. Listing a row the
-engine would refuse is the failure this module exists to prevent.
+slots. An open, untargeted request with no active Deal stays visible when
+its dates may need adjustment.
 
 **Cards are allowlists.** `trip_card` and `request_card` build their payload
 key by key from spec 4.2. A field that is not written here cannot be
@@ -297,7 +295,7 @@ def trip_card(
 # ---------------------------------------------------------------------------
 
 
-def listable_requests(*, at: datetime) -> QuerySet:
+def listable_requests() -> QuerySet:
     """Every open request a traveler may browse right now, card rows loaded."""
 
     active_deal = Deal.objects.filter(
@@ -317,8 +315,7 @@ def listable_requests(*, at: datetime) -> QuerySet:
             target_traveler__isnull=True,
             sender__is_active=True,
             sender__is_banned=False,
-            deadline_at__gt=at,
-            ready_window_end__gt=at,
+            deadline_at__isnull=False,
             actual_weight_kg__isnull=False,
         )
         .alias(has_active_deal=Exists(active_deal))

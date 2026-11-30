@@ -661,9 +661,7 @@ class CanonicalLocalityMatchingTests(TestCase):
         journey, _ = self._journey_11()
         one_minute = timedelta(minutes=1)
 
-        early = self._incident(
-            self.algiers, self.paris, journey, ready_end=INCIDENT_DEPART - one_minute
-        )
+        early = self._incident(self.algiers, self.paris, journey, ready_end=INCIDENT_AT)
         # A deadline may not precede the ready-window end, so both move.
         missed = INCIDENT_ARRIVE - one_minute
         late = self._incident(

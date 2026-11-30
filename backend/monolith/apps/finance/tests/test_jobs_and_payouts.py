@@ -38,10 +38,15 @@ from apps.finance.models import (
 )
 from apps.finance.policy import phase3_policy
 from apps.finance.services import (
+    OrderNotCollectable,
     PayoutNotReleasable,
     complete_manual_payout,
+    reconcile_attempt,
     schedule_job,
 )
+from apps.matching.offer_timing import OfferTiming
+from apps.matching.v1_services import accept_offer, counter_offer
+from apps.trips.models import JourneyLeg
 
 from .factories import build_scenario, open_mock_checkout, pay_order_with_mock
 
@@ -54,6 +59,124 @@ def _enable_mock():
     policy = deepcopy(settings_version.policy)
     policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
+
+
+def _capture_attempt(attempt):
+    return reconcile_attempt(
+        attempt_id=attempt.pk,
+        outcome="succeeded",
+        provider_amount_minor=attempt.provider_amount_minor,
+        provider_currency=attempt.payment_currency,
+        provider_payment_id=f"pi_{attempt.provider_session_id}",
+    )
+
+
+class PickupFundingTests(TestCase):
+    def setUp(self):
+        _enable_mock()
+        self.scenario = build_scenario(prefix="pickup-funding")
+        self.pickup_at = self.scenario.leg.depart_at - timedelta(minutes=90)
+        request = self.scenario.delivery_request
+        request.ready_window_end = self.pickup_at
+        request.save(update_fields=["ready_window_end"])
+        self.deal = self.scenario.accept(reward_eur_cents=3_200)
+        self.order = self.scenario.balance_order()
+
+    def test_funding_preserves_the_accepted_pickup_and_economics(self):
+        assert self.deal.agreed_pickup_at == self.pickup_at
+        assert self.scenario.offer.expires_at == self.pickup_at
+        assert DealLegAllocation.objects.get(deal=self.deal).expires_at == self.pickup_at
+        assert ScheduledJob.objects.get(
+            kind=ScheduledJob.Kind.PAYMENT_GRACE_RELEASE,
+            payload__deal_id=self.deal.pk,
+        ).run_at == self.pickup_at
+
+        attempt = open_mock_checkout(self.order)
+        assert _capture_attempt(attempt) == "applied"
+
+        self.deal.refresh_from_db()
+        assert self.deal.status == Deal.Status.FUNDED
+        assert self.deal.agreed_pickup_at == self.pickup_at
+        assert self.deal.terms.traveler_reward_minor == 3_200
+
+    def test_verified_money_at_pickup_is_refunded_before_the_release_job_runs(self):
+        attempt = open_mock_checkout(self.order)
+        with patch("django.utils.timezone.now", return_value=self.pickup_at):
+            assert _capture_attempt(attempt) == "unapplied_payment_refunded"
+
+        attempt.refresh_from_db()
+        self.deal.refresh_from_db()
+        assert attempt.is_unapplied
+        assert self.deal.status == Deal.Status.PAYMENT_REQUIRED
+        allocation = DealLegAllocation.objects.get(deal=self.deal)
+        assert allocation.status == DealLegAllocation.Status.PENDING_PAYMENT
+        assert PaymentRefund.objects.filter(
+            attempt=attempt, reason=PaymentRefund.Reason.UNAPPLIED_PAYMENT,
+            amount_eur_cents=attempt.amount_eur_cents,
+        ).exists()
+
+    def test_funding_refuses_a_schedule_that_no_longer_allows_the_agreed_pickup(self):
+        attempt = open_mock_checkout(self.order)
+        JourneyLeg.objects.filter(pk=self.scenario.leg.pk).update(
+            depart_at=self.pickup_at - timedelta(minutes=10)
+        )
+        assert _capture_attempt(attempt) == "unapplied_payment_refunded"
+        self.deal.refresh_from_db()
+        assert self.deal.status == Deal.Status.PAYMENT_REQUIRED
+        assert self.deal.agreed_pickup_at == self.pickup_at
+
+    def test_checkout_cannot_start_at_the_pickup_cutoff(self):
+        with patch("django.utils.timezone.now", return_value=self.pickup_at):
+            with pytest.raises(OrderNotCollectable):
+                open_mock_checkout(self.order)
+        assert not PaymentAttempt.objects.filter(order=self.order).exists()
+
+class NegotiatedTimingFundingTests(TestCase):
+    def setUp(self):
+        _enable_mock()
+        self.scenario = build_scenario(prefix="negotiated-pickup-funding")
+        leg = self.scenario.leg
+        request = self.scenario.delivery_request
+        self.original_ready_start = leg.depart_at + timedelta(minutes=10)
+        self.original_deadline = leg.arrive_at - timedelta(hours=1)
+        request.ready_window_start = self.original_ready_start
+        request.ready_window_end = leg.depart_at + timedelta(hours=1)
+        request.deadline_at = self.original_deadline
+        request.save(update_fields=["ready_window_start", "ready_window_end", "deadline_at"])
+        self.timing = OfferTiming(
+            pickup_at=leg.depart_at - timedelta(minutes=30), delivery_at=leg.arrive_at
+        )
+        original = self.scenario.propose(reward_eur_cents=3_200)
+        counter = counter_offer(
+            pending_offer=original,
+            actor=self.scenario.traveler,
+            traveler_reward_eur_cents=3_300,
+            timing=self.timing,
+        )
+        self.deal = accept_offer(pending_offer=counter, actor=self.scenario.sender).deal
+        self.scenario.deal = self.deal
+        self.order = self.scenario.balance_order()
+
+    def test_funding_honors_the_bilateral_timing_without_changing_the_request(self):
+        assert _capture_attempt(open_mock_checkout(self.order)) == "applied"
+
+        self.deal.refresh_from_db()
+        self.scenario.delivery_request.refresh_from_db()
+        assert self.deal.status == Deal.Status.FUNDED
+        assert self.deal.agreed_pickup_at == self.timing.pickup_at
+        assert self.deal.funded_scheduled_arrival_floor_at == self.timing.delivery_at
+        assert self.deal.terms.traveler_reward_minor == 3_300
+        assert self.scenario.delivery_request.ready_window_start == self.original_ready_start
+        assert self.scenario.delivery_request.deadline_at == self.original_deadline
+
+    def test_an_unagreed_arrival_drift_makes_a_late_receipt_unapplied(self):
+        attempt = open_mock_checkout(self.order)
+        JourneyLeg.objects.filter(pk=self.scenario.leg.pk).update(
+            arrive_at=self.timing.delivery_at + timedelta(minutes=1)
+        )
+        assert _capture_attempt(attempt) == "unapplied_payment_refunded"
+        self.deal.refresh_from_db()
+        assert self.deal.status == Deal.Status.PAYMENT_REQUIRED
 
 
 class ScheduledJobTests(TestCase):

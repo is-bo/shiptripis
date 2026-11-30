@@ -456,7 +456,7 @@ abstract class L {
   /// No description provided for @validationDeadlineBeforeReady.
   ///
   /// In en, this message translates to:
-  /// **'The deadline has to be after the parcel is ready'**
+  /// **'The delivery deadline must be at or after the end of the pickup window'**
   String get validationDeadlineBeforeReady;
 
   /// No description provided for @stateOfflineTitle.
@@ -1170,7 +1170,7 @@ abstract class L {
   /// No description provided for @requestReadyFrom.
   ///
   /// In en, this message translates to:
-  /// **'Ready from'**
+  /// **'Available for pickup from'**
   String get requestReadyFrom;
 
   /// No description provided for @requestDeadline.
@@ -2504,6 +2504,66 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Send counter-offer'**
   String get offerSendCounter;
+
+  /// No description provided for @offerTimingOptIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Propose pickup and delivery times'**
+  String get offerTimingOptIn;
+
+  /// No description provided for @offerTimingOptInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The other person can accept these times or reply with a counter-offer.'**
+  String get offerTimingOptInBody;
+
+  /// No description provided for @offerTimingPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel pickup'**
+  String get offerTimingPickup;
+
+  /// No description provided for @offerTimingDeparture.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled departure'**
+  String get offerTimingDeparture;
+
+  /// No description provided for @offerTimingArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery at scheduled arrival'**
+  String get offerTimingArrival;
+
+  /// No description provided for @offerTimingProposedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed timing'**
+  String get offerTimingProposedTitle;
+
+  /// No description provided for @offerTimingTripTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Published trip times'**
+  String get offerTimingTripTitle;
+
+  /// No description provided for @offerTimingInvalidPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a pickup time in the future and before arrival.'**
+  String get offerTimingInvalidPickup;
+
+  /// No description provided for @offerTimingRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'To accept, first send a counter-offer with pickup and delivery times for the other person to agree to.'**
+  String get offerTimingRequired;
+
+  /// No description provided for @offerTimingUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The proposed times are no longer available. Check the published trip times and choose a pickup time again.'**
+  String get offerTimingUnavailable;
 
   /// No description provided for @offerCounter.
   ///
@@ -4836,25 +4896,25 @@ abstract class L {
   /// No description provided for @requestReadyUntil.
   ///
   /// In en, this message translates to:
-  /// **'Ready until'**
+  /// **'Available for pickup until'**
   String get requestReadyUntil;
 
   /// No description provided for @requestReadyWindow.
   ///
   /// In en, this message translates to:
-  /// **'Ready window'**
+  /// **'Pickup window'**
   String get requestReadyWindow;
 
   /// No description provided for @requestReadyWindowHelp.
   ///
   /// In en, this message translates to:
-  /// **'The stretch of time a traveler could collect it. Give a window, not a minute.'**
+  /// **'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.'**
   String get requestReadyWindowHelp;
 
   /// No description provided for @requestDeadlineHelp.
   ///
   /// In en, this message translates to:
-  /// **'The latest it can arrive. This has to be after your ready window closes.'**
+  /// **'Choose the latest delivery time, at or after the end of the pickup window.'**
   String get requestDeadlineHelp;
 
   /// No description provided for @requestWeightHelp.
@@ -5130,7 +5190,7 @@ abstract class L {
   /// No description provided for @validationReadyWindowOrder.
   ///
   /// In en, this message translates to:
-  /// **'The ready window has to end after it starts'**
+  /// **'The pickup window has to end after it starts'**
   String get validationReadyWindowOrder;
 
   /// No description provided for @validationWeightRange.
@@ -7917,6 +7977,12 @@ abstract class L {
   /// **'From date'**
   String get browseFilterDate;
 
+  /// No description provided for @browseFilterPickupDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup on or after'**
+  String get browseFilterPickupDate;
+
   /// No description provided for @countryAlgeria.
   ///
   /// In en, this message translates to:
@@ -8073,11 +8139,53 @@ abstract class L {
   /// **'It would arrive after the deadline.'**
   String get rejectDeadline;
 
+  /// No description provided for @rejectPickupWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler can’t collect the parcel during its pickup window.'**
+  String get rejectPickupWindow;
+
   /// No description provided for @rejectTiming.
   ///
   /// In en, this message translates to:
   /// **'The dates don\'t line up.'**
   String get rejectTiming;
+
+  /// No description provided for @pickupTimingDiscuss.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup timing needs discussion'**
+  String get pickupTimingDiscuss;
+
+  /// No description provided for @deliveryDeadlineDiscuss.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery deadline needs discussion'**
+  String get deliveryDeadlineDiscuss;
+
+  /// No description provided for @scheduleTimingDiscuss.
+  ///
+  /// In en, this message translates to:
+  /// **'Timing needs discussion'**
+  String get scheduleTimingDiscuss;
+
+  /// No description provided for @findTravelersRouteDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Route details'**
+  String get findTravelersRouteDetails;
+
+  /// No description provided for @offerTimingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Timing note (optional)'**
+  String get offerTimingNote;
+
+  /// No description provided for @offerTimingNoteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a different time or ask when they are available.'**
+  String get offerTimingNoteHelp;
 
   /// No description provided for @rejectRoute.
   ///
@@ -8550,7 +8658,7 @@ abstract class L {
   /// No description provided for @notificationTravelerInterested.
   ///
   /// In en, this message translates to:
-  /// **'A traveler can carry your parcel'**
+  /// **'A traveler is interested in carrying your parcel'**
   String get notificationTravelerInterested;
 
   /// No description provided for @journeyModeSea.

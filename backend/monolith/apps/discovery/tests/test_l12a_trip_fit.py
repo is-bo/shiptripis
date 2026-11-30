@@ -85,6 +85,24 @@ class TripFitTests(TripFitWorld, TestCase):
         self.assertNotIn(paused.pk, journeys)
         self.assertNotIn(self.sender.pk, {traveler for traveler, _ in self.told()})
 
+    def test_a_pickup_window_ending_before_departure_still_triggers_trip_fit(self):
+        self.request.ready_window_end = self.flight_leg.depart_at - timedelta(minutes=30)
+        self.request.save(update_fields=["ready_window_end"])
+
+        self.fan_out()
+
+        self.assertEqual(self.told(), [(self.traveler.pk, self.journey.pk)])
+        self.assertEqual(self.notifications().count(), 1)
+
+    def test_a_timing_alternative_does_not_trigger_trip_fit(self):
+        self.request.deadline_at = self.drive_leg.arrive_at - timedelta(minutes=1)
+        self.request.save(update_fields=["deadline_at"])
+
+        self.fan_out()
+
+        self.assertEqual(self.told(), [])
+        self.assertEqual(self.notifications().count(), 0)
+
     def test_the_cap_per_request_keeps_the_engine_ranking_order(self):
         for index in range(3):
             self.fitting_traveler(index)

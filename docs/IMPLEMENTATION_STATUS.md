@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Wassla pickup availability matching (2026-11-30)
+
+Work in progress on the pickup availability branch. Sender and traveler discovery use the handover interval at the parcel's boarding stop. Date conflicts remain visible for discussion, with separate pickup and delivery warnings. Final integration and mobile checks are pending. See the [handoff, verification record and phone checks](PHASE_PICKUP_AVAILABILITY.md).
+
 ## Wassla private payout evidence on Backblaze B2 (O4, 2026-11-29)
 
 - Payout evidence uses its encrypted bytes to name the object. The storage writer

@@ -7,8 +7,8 @@ Words used here: the sender posts a parcel request. The traveler carries it on a
 
 ## What are the steps of a delivery, start to finish?
 1. Sender posts a parcel request (status `open`, or `awaiting_deposit` first if a posting deposit is required).
-2. Sender proposes a price to a traveler (the sender always proposes first). Traveler accepts, declines, or counters.
-3. When an offer is accepted a deal is created (`payment_required`) and the traveler's space is reserved for a payment grace period.
+2. Sender proposes a price to a traveler (the sender always proposes first), optionally with agreed pickup and arrival times. Traveler accepts, declines, or counters with their own price, note and optional times.
+3. When an offer is accepted a deal is created (`payment_required`) and the traveler's space is reserved until the earlier of the payment grace end or agreed pickup time.
 4. Sender pays. Deal becomes `funded`. Exact addresses are revealed to the traveler. Sender gets a pickup code.
 5. Sender records the recipient (name and email). Deal becomes `pickup_ready`.
 6. At pickup the traveler types the sender's pickup code. Deal becomes `in_transit`. A 30-minute safety wait starts.
@@ -87,25 +87,27 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 <!-- src: backend/monolith/apps/discovery/interest.py, core/marketplace_policy.py, discovery/alerts.py -->
 
 ## How does a proposal work? Who proposes first?
-- The sender proposes first, to a specific traveler's journey, with a reward in EUR cents. The traveler cannot start a negotiation.
-- The other side (not the proposer) can accept, decline or counter. Counter creates a new offer with a new price; the old one becomes `countered`. The proposer can withdraw while it is pending.
+- The sender proposes first, to a specific traveler's journey, with a reward in EUR cents and an optional note (up to 1,000 characters). The traveler cannot start a negotiation.
+- The sender may include explicit pickup and arrival times. These are optional offer terms, not a change to the request or journey. The server checks them against the request's ready window, the stop's handover window and the journey's current arrival. The pickup time must be before arrival.
+- The other side (not the proposer) can accept, decline or counter. A counter creates a new offer with its own price, optional note and optional times; the old one becomes `countered`. The proposer can withdraw while it is pending.
+- A Find Travelers row labelled `needs_coordination` is a timing-only alternative, not a confirmed compatible match. The sender can still send a proposal to discuss it, but it cannot be accepted until a new counter-offer supplies feasible pickup and arrival times. The server rechecks all matching and capacity rules before saving and again under lock at acceptance. If the route, capacity, proof or another non-timing rule fails, timing negotiation cannot make it valid.
 - Only one pending offer per negotiation. A negotiation ("match") is `pending` until an offer is accepted, declined, withdrawn or expires.
-- Checks at proposing: request is `open`; journey is active or in progress and not paused; the traveler is not the sender; a targeted request only accepts its target traveler; the journey must truly be compatible (route, timing, capacity). Boost cannot bypass compatibility. Price below minimum is refused (`reward_below_minimum`, with the minimum).
+- Checks at proposing: request is `open`; journey is active or in progress and not paused; the traveler is not the sender; a targeted request only accepts its target traveler; route and all non-timing compatibility rules must pass. Without explicitly selected timing, an offer can be opened for a timing-only alternative, but cannot be accepted until times are negotiated. Boost cannot bypass compatibility. Price below minimum is refused (`reward_below_minimum`, with the minimum).
 - Offer statuses: `pending`, `countered`, `accepted`, `declined`, `withdrawn`, `expired`.
 - Common refusals: "Only the request sender may propose first.", "A sender cannot propose to their own journey.", "The delivery request is not open.", "The journey is not active.", "This private delivery request targets a different traveler.", "The proposer cannot accept their own offer.", "The offer is no longer pending."
 <!-- src: backend/monolith/apps/matching/v1_services.py, matching/views.py, matching/models.py -->
 
 ## What is the proposal deadline?
-- Each proposal and counter-proposal has a response deadline: the time it was sent plus 6 hours, or the pickup time of that match if that is sooner.
+- Each proposal and counter-proposal has a response deadline: the time it was sent plus 6 hours, or the agreed pickup time if set, otherwise the journey's pickup-stop departure, if that is sooner. This prevents a timing discussion from staying open beyond the trip's departure.
 - One reminder goes to the person who must answer, 1 hour before the deadline (not sent if that moment is not after the offer was sent).
 - From the deadline on, the offer cannot be accepted, countered, declined or withdrawn: refusal `offer_expired` ("The response deadline of this offer has passed."), even before the background job runs. The job then sets it `expired` and ends the negotiation like a decline; the request stays open so the sender can propose to someone else. Expiry reserves nothing, charges nothing and creates no reliability mark.
 - Settings (console Settings, "Marketplace features"): "Give proposals a response deadline" (on by default), "Hours to answer a proposal" (default 6, 1 to 168), "Remind the person who must answer, hours before the deadline" (default 1; 0 = none; must be smaller than the hours). Applies to proposals sent from then on; an existing offer keeps its deadline. With the switch off new proposals have no deadline.
 <!-- src: backend/monolith/apps/matching/offer_deadlines.py, core/marketplace_policy.py, admin_panel/console_forms.py -->
 
 ## What happens when an offer is accepted?
-- Either party except the proposer accepts. The server rechecks compatibility, capacity (weight, volume, parcel count on every leg) and that the request is still open.
-- If a Boost is included, the acceptor must confirm the total; if it changed they get `offer_economics_changed` and must review again.
-- A deal is created with status `payment_required`. Prices, commission and Boost are frozen on the deal. Space on the traveler's legs is reserved for the payment grace period (seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form). The balance to pay is created after applying compatible posting deposit credit.
+- Either party except the proposer accepts. The server rechecks the offer's times, route and other compatibility rules, capacity (weight, volume, parcel count on every leg), and that the request is still open. If timing changed so the offer no longer fits, acceptance is refused; the parties need a new counter-offer with workable times.
+- The accepting person confirms the amount shown. The server compares any echoed totals with the current committed figures and refuses changed figures with `offer_economics_changed`. If a Boost is included, confirming the traveler total is required; omission returns `offer_economics_confirmation_required`.
+- A deal is created with status `payment_required`. The agreed pickup time is fixed on the deal. Prices, commission and Boost are frozen. Space on the traveler's legs is reserved only until the earlier of the payment grace end or pickup time (grace seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form). If payment is not completed by then, the reservation expires and capacity is released. The balance to pay is created after applying compatible posting deposit credit.
 - Offer becomes `accepted`, negotiation `accepted`, request `matched`. Competing pending offers on the same request are expired.
 - Accepting the same offer again returns the existing deal.
 - Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`.

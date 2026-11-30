@@ -1,4 +1,4 @@
-"""Phase J4 — the frozen Find Travelers contract.
+"""Find Travelers projects direct fits and routes with adjustable timing conflicts.
 
 The retired J3 `compatible-journeys` endpoint (removed in L1A) answered "which
 journeys pass hard compatibility, and what would each cost". It was a correct
@@ -12,8 +12,8 @@ their parcel.
 This module is the browse answer. It is a **projection**, not a second matching
 engine:
 
-* Compatibility is decided only by `apps.matching.compatibility`.
-* Order is decided only by `apps.matching.ranking`, through
+* Eligibility is decided by `apps.matching.compatibility`.
+* Direct fits always come first. The default order comes from
   `apps.matching.discovery.compatible_journeys_for_request`.
 * Every field here is derived from that verdict, from the published Journey
   schedule, or from the sender's own request. Nothing is recomputed, softened
@@ -71,7 +71,12 @@ ROUTE_FIT_VALUES: tuple[str, ...] = (
 #: Frozen timing-fit vocabulary. Ordered best first. See `classify_timing_fit`.
 TIMING_FIT_COMFORTABLE = "comfortable"
 TIMING_FIT_FITS = "fits"
-TIMING_FIT_VALUES: tuple[str, ...] = (TIMING_FIT_COMFORTABLE, TIMING_FIT_FITS)
+TIMING_FIT_NEEDS_COORDINATION = "needs_coordination"
+TIMING_FIT_VALUES: tuple[str, ...] = (
+    TIMING_FIT_COMFORTABLE,
+    TIMING_FIT_FITS,
+    TIMING_FIT_NEEDS_COORDINATION,
+)
 
 #: A full day of margin between the carrying route's published arrival and the
 #: sender's own deadline. Both numbers are already the sender's to see, so this
@@ -502,7 +507,11 @@ def match_reasons(
     )
     if route_fit == ROUTE_FIT_EXCELLENT:
         reasons.append({"code": "whole_trip_matches", "params": {}})
-    if timing_fit is not None and arrives_at and deadline_at:
+    if (
+        timing_fit in (TIMING_FIT_COMFORTABLE, TIMING_FIT_FITS)
+        and arrives_at
+        and deadline_at
+    ):
         reasons.append(
             {
                 "code": "arrives_before_deadline",
@@ -571,7 +580,11 @@ def candidate_payload(
         covered_leg_positions=covered_positions,
         journey_leg_count=len(legs),
     )
-    timing_fit = classify_timing_fit(arrives_at=arrival, deadline_at=deadline_at)
+    timing_fit = (
+        classify_timing_fit(arrives_at=arrival, deadline_at=deadline_at)
+        if evaluation.compatibility.compatible
+        else TIMING_FIT_NEEDS_COORDINATION
+    )
     # A reason is stated only for a ticket that was actually approved, which
     # `apps.trips.proofs` decides; the mode only names which ticket it is.
     approved_ticket_modes = frozenset(
@@ -599,6 +612,7 @@ def candidate_payload(
         "route": route,
         "route_fit": route_fit,
         "timing_fit": timing_fit,
+        "timing_rejection_codes": public_compatibility["rejection_codes"],
         "departs_at": departs_at,
         "arrives_at": arrives_at,
         "transfers": max(0, len(route["segments"]) - 1),
@@ -661,11 +675,12 @@ def candidate_payload(
 # ---------------------------------------------------------------------------
 
 
-def _listed_price_key(row: dict) -> tuple[bool, int]:
+def _listed_price_key(row: dict) -> tuple[bool, bool, int]:
+    needs_coordination = row["timing_fit"] == TIMING_FIT_NEEDS_COORDINATION
     listed = (row.get("economics") or {}).get("listed")
     if listed is None:
-        return (True, 0)
-    return (False, listed["reward_eur_cents"])
+        return (needs_coordination, True, 0)
+    return (needs_coordination, False, listed["reward_eur_cents"])
 
 
 def request_block(delivery_request: DeliveryRequest, *, pricing: dict | None) -> dict:
@@ -797,6 +812,7 @@ def find_travelers(
         # crashing the comparison.
         rows.sort(
             key=lambda row: (
+                row["timing_fit"] == TIMING_FIT_NEEDS_COORDINATION,
                 _parse(row.get("departs_at")) is None,
                 _parse(row.get("departs_at")) or at,
                 row["journey_id"],

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/data/repositories.dart';
+import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
 import 'package:shiptrip/domain/offer.dart';
@@ -30,6 +31,7 @@ class FakeMatchingRepository implements MatchingRepository {
     required int endLegId,
     required int travelerRewardEurCents,
     String note,
+    OfferTiming? timing,
   })?
   proposeHandler;
 
@@ -61,6 +63,7 @@ class FakeMatchingRepository implements MatchingRepository {
     required int endLegId,
     required int travelerRewardEurCents,
     String note = '',
+    OfferTiming? timing,
   }) async {
     if (proposeHandler != null) {
       return proposeHandler!(
@@ -70,6 +73,7 @@ class FakeMatchingRepository implements MatchingRepository {
         endLegId: endLegId,
         travelerRewardEurCents: travelerRewardEurCents,
         note: note,
+        timing: timing,
       );
     }
     throw UnimplementedError();
@@ -90,6 +94,7 @@ Map<String, dynamic> candidateFixture({
   String? avatarUrl,
   String routeFit = 'excellent',
   String? timingFit = 'comfortable',
+  List<String> timingRejectionCodes = const [],
   int transfers = 0,
   String primaryMode = 'FLIGHT',
   List<Map<String, dynamic>>? stops,
@@ -142,6 +147,7 @@ Map<String, dynamic> candidateFixture({
     },
     'route_fit': routeFit,
     'timing_fit': timingFit,
+    'timing_rejection_codes': timingRejectionCodes,
     'departs_at': '2026-09-20T10:00:00Z',
     'arrives_at': '2026-09-20T14:00:00Z',
     'transfers': transfers,
@@ -221,6 +227,73 @@ Map<String, dynamic> pageFixture({
 }
 
 void main() {
+  testWidgets('a timing alternative can send an offer with a note', (
+    tester,
+  ) async {
+    String? sentNote;
+    final repo = FakeMatchingRepository(
+      findTravelersHandler:
+          ({required parcelId, limit, offset, sort, cancelToken}) async =>
+              FindTravelersPage.fromJson(
+                pageFixture(
+                  candidates: [
+                    candidateFixture(
+                      timingFit: 'needs_coordination',
+                      timingRejectionCodes: ['pickup_within_ready_window'],
+                    ),
+                  ],
+                ),
+              ),
+      proposeHandler:
+          ({
+            required parcelId,
+            required journeyId,
+            required startLegId,
+            required endLegId,
+            required travelerRewardEurCents,
+            note = '',
+            timing,
+          }) async {
+            sentNote = note;
+            expect(timing, isNull);
+            return Offer.fromJson({'id': 51, 'match': 19});
+          },
+    );
+    await pumpApp(
+      tester,
+      const DiscoveryScreen(requestId: 5),
+      container: ProviderContainer(
+        overrides: [matchingRepositoryProvider.overrideWithValue(repo)],
+      ),
+      routed: true,
+      extraRoutes: [
+        GoRoute(
+          path: '/test-offers/:id',
+          name: Routes.negotiation,
+          builder: (_, _) => const Scaffold(body: Text('Negotiating')),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pickup timing needs discussion'), findsOneWidget);
+    await tester.tap(find.text('Karim'));
+    await tester.pumpAndSettle();
+    expect(find.text('Why this trip fits'), findsNothing);
+    await tester.tap(find.text('Make an offer'));
+    await tester.pumpAndSettle();
+
+    final field = find.descendant(
+      of: find.widgetWithText(AppTextField, 'Timing note (optional)'),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'Could we meet at noon?');
+    await tester.tap(find.text('Send offer'));
+    await tester.pumpAndSettle();
+    expect(sentNote, 'Could we meet at noon?');
+    expect(find.text('Negotiating'), findsOneWidget);
+  });
+
   group('InlineRoute component', () {
     testWidgets('renders 2 stops with airport IATA', (tester) async {
       await pumpApp(

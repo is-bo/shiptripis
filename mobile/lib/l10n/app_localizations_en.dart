@@ -196,7 +196,7 @@ class LEn extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'The deadline has to be after the parcel is ready';
+      'The delivery deadline must be at or after the end of the pickup window';
 
   @override
   String get stateOfflineTitle => 'You\'re offline';
@@ -585,7 +585,7 @@ class LEn extends L {
       'Where the parcel is handed to the recipient';
 
   @override
-  String get requestReadyFrom => 'Ready from';
+  String get requestReadyFrom => 'Available for pickup from';
 
   @override
   String get requestDeadline => 'Must arrive by';
@@ -1370,6 +1370,40 @@ class LEn extends L {
 
   @override
   String get offerSendCounter => 'Send counter-offer';
+
+  @override
+  String get offerTimingOptIn => 'Propose pickup and delivery times';
+
+  @override
+  String get offerTimingOptInBody =>
+      'The other person can accept these times or reply with a counter-offer.';
+
+  @override
+  String get offerTimingPickup => 'Parcel pickup';
+
+  @override
+  String get offerTimingDeparture => 'Scheduled departure';
+
+  @override
+  String get offerTimingArrival => 'Delivery at scheduled arrival';
+
+  @override
+  String get offerTimingProposedTitle => 'Proposed timing';
+
+  @override
+  String get offerTimingTripTitle => 'Published trip times';
+
+  @override
+  String get offerTimingInvalidPickup =>
+      'Choose a pickup time in the future and before arrival.';
+
+  @override
+  String get offerTimingRequired =>
+      'To accept, first send a counter-offer with pickup and delivery times for the other person to agree to.';
+
+  @override
+  String get offerTimingUnavailable =>
+      'The proposed times are no longer available. Check the published trip times and choose a pickup time again.';
 
   @override
   String get offerCounter => 'Counter';
@@ -2750,18 +2784,18 @@ class LEn extends L {
       'This payment was closed or refunded, so no new checkout can be opened.';
 
   @override
-  String get requestReadyUntil => 'Ready until';
+  String get requestReadyUntil => 'Available for pickup until';
 
   @override
-  String get requestReadyWindow => 'Ready window';
+  String get requestReadyWindow => 'Pickup window';
 
   @override
   String get requestReadyWindowHelp =>
-      'The stretch of time a traveler could collect it. Give a window, not a minute.';
+      'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.';
 
   @override
   String get requestDeadlineHelp =>
-      'The latest it can arrive. This has to be after your ready window closes.';
+      'Choose the latest delivery time, at or after the end of the pickup window.';
 
   @override
   String get requestWeightHelp => 'Between 0.01 and 100 kg.';
@@ -2930,7 +2964,7 @@ class LEn extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'The ready window has to end after it starts';
+      'The pickup window has to end after it starts';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -4547,6 +4581,9 @@ class LEn extends L {
   String get browseFilterDate => 'From date';
 
   @override
+  String get browseFilterPickupDate => 'Pickup on or after';
+
+  @override
   String get countryAlgeria => 'Algeria';
 
   @override
@@ -4632,7 +4669,30 @@ class LEn extends L {
   String get rejectDeadline => 'It would arrive after the deadline.';
 
   @override
+  String get rejectPickupWindow =>
+      'The traveler can’t collect the parcel during its pickup window.';
+
+  @override
   String get rejectTiming => 'The dates don\'t line up.';
+
+  @override
+  String get pickupTimingDiscuss => 'Pickup timing needs discussion';
+
+  @override
+  String get deliveryDeadlineDiscuss => 'Delivery deadline needs discussion';
+
+  @override
+  String get scheduleTimingDiscuss => 'Timing needs discussion';
+
+  @override
+  String get findTravelersRouteDetails => 'Route details';
+
+  @override
+  String get offerTimingNote => 'Timing note (optional)';
+
+  @override
+  String get offerTimingNoteHelp =>
+      'Suggest a different time or ask when they are available.';
 
   @override
   String get rejectRoute => 'The detour from the route is too large.';
@@ -4910,7 +4970,7 @@ class LEn extends L {
 
   @override
   String get notificationTravelerInterested =>
-      'A traveler can carry your parcel';
+      'A traveler is interested in carrying your parcel';
 
   @override
   String get journeyModeSea => 'Ferry';

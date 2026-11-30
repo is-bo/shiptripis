@@ -157,30 +157,31 @@ A request and a journey are compatible only if every check passes. Failed checks
 - `pickup_before_delivery`: both cities are on the route, but the journey never visits the pickup city and then a later drop-off stop. That happens when it goes the other way, and also when both request places count as the same stop (for example Orly to Charles de Gaulle on a flight that ends in Paris: both are Paris). It is about the order of stops, never about dates.
 - A request city the matching catalogue cannot place (for example an airport with no served city) fails only `canonical_geography_complete`; no stop is reported missing.
 - `stop_services_allow_handover`, `sea_legs_available`, `flight_proofs_approved`, `sea_proofs_approved`, `flight_coordinates_trusted`.
-- `route_time_order_feasible`: pickup time is in the future and before drop-off.
-- `pickup_within_ready_window`: the traveler's departure from the pickup stop is inside the sender's ready window.
-- `delivery_before_deadline`: arrival at the drop-off stop is on or before the sender's deadline.
+- `route_time_order_feasible`: the journey's pickup-stop departure is in the future and before its drop-off arrival.
+- `pickup_within_ready_window`: there is a future pickup moment in the overlap of the sender's ready window, the pickup stop's handover window (if set), the time after arrival at that stop, and the time before departure. This pickup moment is not necessarily the journey's departure time.
+- `delivery_before_deadline`: the journey's drop-off-stop arrival is on or before the sender's deadline.
 - Capacity on every covered leg: `capacity_available_on_every_leg` (parcel actual weight vs remaining kg after active reservations), `volume_available_on_every_leg` (only if the leg has a volume limit and the parcel has dimensions; volume = L x W x H cm / 1000, rounded up to litres; without dimensions the match carries a "volume_unverified" caveat), `parcel_slots_available_on_every_leg` (only if the leg has a parcel count).
 - Weight used for capacity is actual weight; chargeable (billing) weight is in the pricing file.
-- Worked example: Algiers to Paris parcel, 3 kg, ready 10-12 June, deadline 14 June. Journey: flight Algiers to Paris departs 11 June 09:00, arrives 11 June 12:00, 20 kg free, KYC and ticket approved, not paused. All checks pass, so it is shown. If the flight departed 13 June it fails `pickup_within_ready_window`; if it arrived 15 June it fails `delivery_before_deadline`.
+- Timing alternatives: a candidate that passes every non-timing gate and fails only `pickup_within_ready_window` and/or `delivery_before_deadline` is shown as `needs_coordination`. This is a browse result, not a compatible match yet. Other failed gates (route, stops, capacity, safety, verification, etc.) cannot be treated as timing alternatives.
+- Worked example: Algiers to Paris parcel, 3 kg, ready 10-12 June, deadline 14 June. Journey: flight Algiers to Paris departs 11 June 09:00, arrives 11 June 12:00, 20 kg free, KYC and ticket approved, not paused. A feasible pickup moment in the sender's ready window and stop availability can make it a direct fit; if only the pickup window or delivery deadline conflicts, it may instead appear as `needs_coordination`. The sender and traveler must agree explicit feasible times in an offer before it can be accepted.
 <!-- src: matching/compatibility.py -->
 
 ## Why is a trip not shown to a sender in Find Travelers?
 Check in order:
 1. Request not `open` (states: awaiting deposit, already matched, closed, in progress). The screen then shows state `request_ineligible` with a reason (`awaiting_deposit`, `already_matched`, `closed`, `in_progress`), not an empty list.
 2. Journey not discoverable: not active/in progress, paused (by anyone), no leg left in the future, traveler inactive/banned/KYC missing or expired, owner is the same person.
-3. Any failed check from the list above (time window, deadline, capacity, ticket not approved, sea leg closed, stop does not accept pickup/drop-off, refused category or fragile).
+3. Any failed non-timing check from the list above (capacity, ticket not approved, sea leg closed, stop does not accept pickup/drop-off, refused category or fragile). A candidate with only adjustable pickup-window or deadline conflicts is shown separately as `needs_coordination`.
 4. The journey does not stop in both cities (`pickup_stop_on_route`, `delivery_stop_on_route`), or does not visit the pickup city and then a later drop-off stop (`pickup_before_delivery`).
 5. Limits: only the first 200 candidate journeys are scanned (`candidate_scan_limit`) and at most 50 are returned (`result_limit`). Candidates with an exact pickup and drop-off node, then newest published, are scanned first. Both limits are stored matching settings with no console form.
-- An empty result is state `no_candidates` (normal, not an error).
+- An empty result is state `no_candidates` (normal, not an error). Timing alternatives remain browse-only until the offer includes workable times.
 <!-- src: matching/find_travelers.py, matching/discovery.py, trips/lifecycle.py, matching/policy.py, core/migrations/0006_seed_phase4_business_settings.py -->
 
 ## How are Find Travelers results ordered and labelled?
-- Ordering sorts by score (high first), then less added distance, earlier pickup, then id. Sort options in the app: `best_match` (default), `soonest_departure`, `listed_price` (cheapest listed reward first; unpriced journeys keep best-match order after priced ones). Pages of 10.
+- Direct, currently compatible matches are listed before timing alternatives. Sort options in the app: `best_match` (default), `soonest_departure`, `listed_price` (cheapest listed reward first; unpriced journeys keep best-match order after priced ones). Timing alternatives remain after direct matches under every sort. Pages of 10.
 - Score = weighted average of factors, each 0 to 1000: route_fit 30, detour 25, time_fit 20, verification 10, freshness 5, neutral_reputation 10 (defaults in the stored ranking settings; no console form). For current journeys route fit and detour are always full score, so in practice order is decided by time slack (deadline minus arrival; full score at 7 or more days), request age (full score fresh, zero at 30 days), the fixed verification score and fixed neutral reputation 500. Ratings do not affect ranking. Scores are never shown to users.
 - Labels the sender sees:
   - Route fit: `excellent` (parcel rides the whole trip), `good` (shares the start or end of the trip), `compatible` (traveler passes through). All three are real matches.
-  - Timing fit: `comfortable` (arrives 24 hours or more before the deadline) or `fits`.
+  - Timing fit: `comfortable` (arrives 24 hours or more before the deadline), `fits`, or `needs_coordination` (only pickup readiness/stop availability or delivery deadline needs an explicitly agreed time).
   - "Why this trip fits" reasons: picks up in, arrives in, direct leg or number of transfers, whole trip matches, arrives before deadline, has room for N kg, identity verified, flight/ferry ticket approved.
   - Traveler card: first name, rating (average to one decimal, or "new"), completed deliveries as a traveler.
 - Primary mode shown: flight beats sea beats drive.
@@ -223,8 +224,8 @@ Settings (console Business settings, "Marketplace features" card; stored under `
 <!-- src: discovery/listings.py, discovery/serializers.py, locations/city_names.py -->
 
 ## What is "I can carry this" and what limits it?
-- A traveler taps it on an open listed request with one of their own journeys. The server first checks full compatibility; if not compatible: 409 `incompatible_candidate` "This journey cannot carry this request." with the rejection codes.
-- It sends the sender one notification. It is not an offer, has no price, reserves nothing, and the sender still proposes first.
+- A traveler taps it on an open listed request with one of their own journeys. The server checks the same candidate engine as Find Travelers. A real compatible fit can send the signal; a timing-only alternative is returned as `timing_needs_coordination` and is not treated as a compatible offer. Other incompatibility returns 409 `incompatible_candidate` with rejection codes.
+- It sends the sender one notification. It is not an offer, has no price or negotiated times, reserves nothing, and the sender still proposes first.
 - One signal per request and journey (repeat returns the existing one). Daily cap: 10 per traveler in the last 24 hours (rolling, setting `interest_daily_cap`). At the cap: 429 `interest_daily_cap_reached` "You have reached today's limit. Try again tomorrow."
 - Other errors: `discovery_listings_disabled` "Browsing requests is not available right now.", `request_not_found` "This request is no longer open.", `journey_not_found` "Choose one of your own journeys."
 - Staff can read these under a person's profile, Discovery tab, "I can carry this".

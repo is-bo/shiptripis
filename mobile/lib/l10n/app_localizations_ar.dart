@@ -196,7 +196,7 @@ class LAr extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'يجب أن يكون الموعد النهائي بعد جاهزية الطرد';
+      'يجب أن يكون آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها';
 
   @override
   String get stateOfflineTitle => 'أنت غير متصل بالإنترنت';
@@ -580,10 +580,10 @@ class LAr extends L {
       'المكان الذي يُسلَّم فيه الطرد إلى المستلِم';
 
   @override
-  String get requestReadyFrom => 'جاهز ابتداءً من';
+  String get requestReadyFrom => 'متاح للاستلام من';
 
   @override
-  String get requestDeadline => 'يجب أن يصل قبل';
+  String get requestDeadline => 'آخر موعد للتسليم';
 
   @override
   String get requestTitle => 'ماذا ترسل؟';
@@ -1367,6 +1367,40 @@ class LAr extends L {
 
   @override
   String get offerSendCounter => 'إرسال العرض المقابل';
+
+  @override
+  String get offerTimingOptIn => 'اقتراح موعدَي الاستلام والتسليم';
+
+  @override
+  String get offerTimingOptInBody =>
+      'يمكن للطرف الآخر قبول الموعدين أو الرد بعرض مقابل.';
+
+  @override
+  String get offerTimingPickup => 'استلام الطرد';
+
+  @override
+  String get offerTimingDeparture => 'المغادرة المقررة';
+
+  @override
+  String get offerTimingArrival => 'التسليم عند الوصول المقرر';
+
+  @override
+  String get offerTimingProposedTitle => 'المواعيد المقترحة';
+
+  @override
+  String get offerTimingTripTitle => 'مواعيد الرحلة المنشورة';
+
+  @override
+  String get offerTimingInvalidPickup =>
+      'اختر موعدًا للاستلام في المستقبل وقبل الوصول.';
+
+  @override
+  String get offerTimingRequired =>
+      'حتى يصبح العرض قابلاً للقبول، أرسل عرضًا مقابلًا يحدد موعدَي الاستلام والتسليم ليوافق عليهما الطرف الآخر.';
+
+  @override
+  String get offerTimingUnavailable =>
+      'المواعيد المقترحة لم تعد متاحة. راجع مواعيد الرحلة المنشورة واختر موعدًا جديدًا للاستلام.';
 
   @override
   String get offerCounter => 'عرض مقابل';
@@ -2753,18 +2787,18 @@ class LAr extends L {
       'تم إغلاق هذا الدفع أو استرداده، لذا لا يمكن فتح عملية دفع جديدة.';
 
   @override
-  String get requestReadyUntil => 'جاهز حتى';
+  String get requestReadyUntil => 'متاح للاستلام حتى';
 
   @override
-  String get requestReadyWindow => 'فترة الجاهزية';
+  String get requestReadyWindow => 'فترة استلام الطرد';
 
   @override
   String get requestReadyWindowHelp =>
-      'الفترة الزمنية التي يمكن للمسافر خلالها استلامه. حدد فترة، لا لحظة واحدة.';
+      'يمكن للمسافر استلام الطرد خلال هذه الفترة والمغادرة بعد انتهائها إذا أمكنه التسليم في الموعد المحدد.';
 
   @override
   String get requestDeadlineHelp =>
-      'أقصى موعد يمكن أن يصل فيه. يجب أن يكون بعد إغلاق فترة الجاهزية.';
+      'اختر آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها.';
 
   @override
   String get requestWeightHelp => 'بين 0.01 و100 كغ.';
@@ -2938,7 +2972,7 @@ class LAr extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'يجب أن تنتهي فترة الجاهزية بعد بدايتها';
+      'يجب أن تنتهي فترة الاستلام بعد بدايتها';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -4544,6 +4578,9 @@ class LAr extends L {
   String get browseFilterDate => 'ابتداءً من';
 
   @override
+  String get browseFilterPickupDate => 'الاستلام ابتداءً من';
+
+  @override
   String get countryAlgeria => 'الجزائر';
 
   @override
@@ -4628,7 +4665,30 @@ class LAr extends L {
   String get rejectDeadline => 'سيصل بعد الموعد النهائي.';
 
   @override
+  String get rejectPickupWindow => 'يتعذّر استلام الطرد خلال الفترة المحددة.';
+
+  @override
   String get rejectTiming => 'التواريخ غير متوافقة.';
+
+  @override
+  String get pickupTimingDiscuss => 'موعد الاستلام يحتاج إلى اتفاق';
+
+  @override
+  String get deliveryDeadlineDiscuss =>
+      'الموعد النهائي للتسليم يحتاج إلى اتفاق';
+
+  @override
+  String get scheduleTimingDiscuss => 'المواعيد تحتاج إلى اتفاق';
+
+  @override
+  String get findTravelersRouteDetails => 'تفاصيل المسار';
+
+  @override
+  String get offerTimingNote => 'ملاحظة حول المواعيد (اختيارية)';
+
+  @override
+  String get offerTimingNoteHelp =>
+      'اقترح موعدًا آخر أو اسأل عن الأوقات المناسبة.';
 
   @override
   String get rejectRoute => 'الالتفاف عن المسار كبير جدًا.';
@@ -4899,7 +4959,7 @@ class LAr extends L {
   String get notificationRouteAlert => 'جديد على مسار تتابعه';
 
   @override
-  String get notificationTravelerInterested => 'مسافر يستطيع حمل طردك';
+  String get notificationTravelerInterested => 'مسافر مهتم بنقل طردك';
 
   @override
   String get journeyModeSea => 'باخرة';

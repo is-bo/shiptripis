@@ -360,6 +360,60 @@ void main() {
         );
     }
 
+    testWidgets('the date filter describes pickup availability', (
+      tester,
+    ) async {
+      final backend = await carryBackend();
+      await pumpDiscovery(
+        tester,
+        const BrowseRequestsScreen(),
+        backend,
+        role: RoleContext.traveler,
+      );
+
+      await tester.tap(find.bySemanticsLabel('Pickup on or after'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      final sent = backend.lastTo('GET', '/api/discovery/requests')!;
+      final now = DateTime.now();
+      expect(
+        DateTime.parse(sent.query['departing_after'] as String),
+        DateTime(now.year, now.month, now.day).toUtc(),
+      );
+    });
+
+    testWidgets('successful interest explains a timing conflict', (
+      tester,
+    ) async {
+      final backend = await carryBackend()
+        ..on(
+          'POST',
+          '/api/discovery/requests/31/interest',
+          const FakeResponse(201, {
+            'request_id': 31,
+            'journey_id': 3,
+            'created': true,
+            'timing_rejection_codes': ['delivery_before_deadline'],
+          }),
+        );
+      await pumpDiscovery(
+        tester,
+        const BrowseRequestsScreen(),
+        backend,
+        role: RoleContext.traveler,
+      );
+
+      await tester.tap(find.text('Passport photos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('I can carry this'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sender notified'), findsOneWidget);
+      expect(find.text('Delivery deadline needs discussion'), findsOneWidget);
+    });
+
     testWidgets('"I can carry this" on a single live trip sends it', (
       tester,
     ) async {

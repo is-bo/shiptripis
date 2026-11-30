@@ -96,6 +96,8 @@ enum TimingFit {
   /// Arrives before the deadline.
   fits,
 
+  needsCoordination,
+
   unknown;
 
   static TimingFit? maybe(Object? raw) {
@@ -475,6 +477,7 @@ class TravelerCandidate {
     required this.caveats,
     required this.actions,
     this.timingFit,
+    this.timingRejectionCodes = const [],
     this.departsAt,
     this.arrivesAt,
     this.primaryMode = TransportMode.unknown,
@@ -489,6 +492,7 @@ class TravelerCandidate {
         route: CandidateRoute.fromJson(readObject(json['route'])),
         routeFit: RouteFit.parse(json['route_fit']),
         timingFit: TimingFit.maybe(json['timing_fit']),
+        timingRejectionCodes: readStringList(json['timing_rejection_codes']),
         departsAt: readDate(json['departs_at']),
         arrivesAt: readDate(json['arrives_at']),
         transfers: readInt(json['transfers']) ?? 0,
@@ -509,6 +513,7 @@ class TravelerCandidate {
   final CandidateRoute route;
   final RouteFit routeFit;
   final TimingFit? timingFit;
+  final List<String> timingRejectionCodes;
   final DateTime? departsAt;
   final DateTime? arrivesAt;
 

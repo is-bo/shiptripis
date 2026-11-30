@@ -39,11 +39,14 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
+import '../../domain/offer.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
+import '../common/timing_coordination.dart';
 import '../common/traveler_candidate_card.dart';
 import '../reviews/review_widgets.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
+import '../offers/offer_timing_editor.dart';
 import 'checkout_section.dart';
 
 // ---------------------------------------------------------------------------
@@ -849,6 +852,11 @@ class _TripDetailSheet extends StatelessWidget {
 
     final traveler = candidate.traveler;
     final canPropose = candidate.can(CandidateAction.proposeOffer);
+    final timing = timingCoordinationLabels(
+      l,
+      candidate.timingRejectionCodes,
+      needsCoordination: candidate.timingFit == TimingFit.needsCoordination,
+    );
 
     return AppSheet(
       title: l.findTravelersViewTrip,
@@ -957,12 +965,15 @@ class _TripDetailSheet extends StatelessWidget {
           // Route Details
           _DetailedRouteStops(candidate: candidate),
           _TripSchedule(candidate: candidate),
+          TimingCoordinationNotice(labels: timing),
 
           const SizedBox(height: AppSpace.lg),
 
           // Match Quality & Timing Fit
           Text(
-            l.findTravelersWhyThisFits,
+            timing.isEmpty
+                ? l.findTravelersWhyThisFits
+                : l.findTravelersRouteDetails,
             style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpace.sm),
@@ -1099,7 +1110,9 @@ class _WhyThisTripFits extends StatelessWidget {
           reason.count != null ? l.findTravelersTransfers(reason.count!) : null,
         'whole_trip_matches' => l.findTravelersWholeTripMatches,
         'arrives_before_deadline' =>
-          reason.arrivesAt != null && reason.deadlineAt != null
+          candidate.timingFit != TimingFit.needsCoordination &&
+                  reason.arrivesAt != null &&
+                  reason.deadlineAt != null
               ? l.findTravelersArrivesBeforeDeadline(
                   LocaleFormats.dateTime(locale, reason.arrivesAt!),
                   LocaleFormats.dateTime(locale, reason.deadlineAt!),
@@ -1125,7 +1138,7 @@ class _WhyThisTripFits extends StatelessWidget {
       final timingText = switch (candidate.timingFit!) {
         TimingFit.comfortable => l.findTravelersTimingComfortable,
         TimingFit.fits => l.findTravelersTimingFits,
-        TimingFit.unknown => null,
+        TimingFit.needsCoordination || TimingFit.unknown => null,
       };
       if (timingText != null && !items.contains(timingText)) {
         items.add(timingText);
@@ -1359,6 +1372,9 @@ class _ProposeSheet extends ConsumerStatefulWidget {
 
 class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
   final _reward = TextEditingController();
+  final _timingNote = TextEditingController();
+  OfferTiming? _timing;
+  bool _showTimingErrors = false;
   bool _busy = false;
   String? _rewardError;
   String? _notice;
@@ -1389,6 +1405,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
   @override
   void dispose() {
     _reward.dispose();
+    _timingNote.dispose();
     super.dispose();
   }
 
@@ -1397,12 +1414,18 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
       _custom ? null : widget.candidate.economics?.listed;
 
   Future<void> _send() async {
+    if (_busy) return;
     final l = L.of(context);
     final target = widget.candidate.proposal;
     final cents = _offeringListed?.reward ?? AppAmountField.centsOf(_reward);
+    final timing = _timing;
 
     if (target == null) {
       setState(() => _notice = l.discoveryProposeBlocked);
+      return;
+    }
+    if (timing != null && !timing.isValid) {
+      setState(() => _showTimingErrors = true);
       return;
     }
     if (cents == null || cents <= 0) {
@@ -1431,6 +1454,8 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
             startLegId: target.startLegId,
             endLegId: target.endLegId,
             travelerRewardEurCents: cents,
+            note: _timingNote.text.trim(),
+            timing: timing,
           );
       if (!mounted) return;
       refreshVolatileState(ref);
@@ -1446,6 +1471,11 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
   void _handle(ApiException error) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
+
+    if (error.code == ApiErrorCode.proposalTimingUnavailable) {
+      setState(() => _notice = l.offerTimingUnavailable);
+      return;
+    }
 
     // Floor moved: correct the field directly
     if (error.code == ApiErrorCode.rewardBelowMinimum) {
@@ -1501,6 +1531,14 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     final economics = widget.candidate.economics;
     final request = widget.requestSummary;
     final canPropose = widget.candidate.proposal != null;
+    final timing = timingCoordinationLabels(
+      l,
+      widget.candidate.timingRejectionCodes,
+      needsCoordination:
+          widget.candidate.timingFit == TimingFit.needsCoordination,
+    );
+    final pickupAt = widget.candidate.departsAt;
+    final deliveryAt = widget.candidate.arrivesAt;
 
     final hasBoost = request != null && request.boostEurCents > 0;
     // The Boost box states the server's own total for the request's chosen
@@ -1571,6 +1609,33 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                 )
                 .toList(),
           ),
+          if (timing.isNotEmpty) ...[
+            TimingCoordinationNotice(labels: timing),
+            const SizedBox(height: AppSpace.md),
+            AppTextField(
+              label: l.offerTimingNote,
+              helper: l.offerTimingNoteHelp,
+              controller: _timingNote,
+              enabled: !_busy,
+              minLines: 2,
+              maxLines: 4,
+              maxLength: 1000,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (pickupAt != null && deliveryAt != null) ...[
+              const SizedBox(height: AppSpace.md),
+              OfferTimingEditor(
+                defaults: OfferTiming(
+                  pickupAt: pickupAt,
+                  deliveryAt: deliveryAt,
+                ),
+                value: _timing,
+                onChanged: (value) => setState(() => _timing = value),
+                showErrors: _showTimingErrors,
+                enabled: !_busy,
+              ),
+            ],
+          ],
 
           const SizedBox(height: AppSpace.lg),
 

@@ -13,7 +13,8 @@ How a change runs:
   sender last agreed to (the arrival of the last change they accepted, else the
   one frozen at funding). A parcel not collected yet is also material when the
   departure from its pickup stop moves more than the same threshold from the
-  agreed pickup, or earlier to before the deal's agreed pickup time.
+  agreed departure, or a changed arrival or departure misses the agreed
+  pickup time.
 * A **collected** parcel is informed, never asked: its sender can no longer
   cancel, so it never holds a change back (advisor, 2026-11-13).
 * With no material parcel the change applies at once and the affected senders
@@ -47,6 +48,7 @@ from django.utils.dateparse import parse_datetime
 from apps.core import channels, redis_bus
 from apps.core.event_resources import deal_resources
 from apps.core.marketplace_policy import marketplace_policy
+from apps.matching.offer_timing import OfferTiming
 from apps.parcels import tracking
 
 from .models import (
@@ -317,7 +319,7 @@ class ParcelImpact:
         }
 
 
-def _last_accepted(deal) -> Consent | None:
+def last_applied_consent(deal) -> Consent | None:
     """The answer of the latest change this deal's sender accepted that applied."""
 
     return (
@@ -331,7 +333,9 @@ def _last_accepted(deal) -> Consent | None:
     )
 
 
-def _agreed_arrival(deal, accepted: Consent | None, *, current: datetime) -> datetime:
+def _agreed_arrival(
+    deal, accepted: Consent | None, timing: OfferTiming | None, *, current: datetime
+) -> datetime:
     """The drop-off arrival this deal's sender last agreed to.
 
     The arrival of the latest change they accepted that applied; otherwise the
@@ -349,21 +353,27 @@ def _agreed_arrival(deal, accepted: Consent | None, *, current: datetime) -> dat
         frozen = _parse(route[-1].get("arrive_at"))
         if frozen is not None:
             return frozen
+    if timing is not None:
+        return timing.delivery_at
     return current
 
 
-def _agreed_pickup(deal, accepted: Consent | None, *, current: datetime) -> datetime:
-    """The pickup time this deal's sender last agreed to.
-
-    The pickup of the latest change they accepted that applied; otherwise the
-    pickup the match computed when the two agreed; otherwise the one in force.
-    """
+def _agreed_pickup_departure(
+    deal, accepted: Consent | None, *, current: datetime
+) -> datetime:
+    """The scheduled departure from this deal's pickup stop, as agreed."""
 
     if accepted is not None:
         return accepted.pickup_after
-    snapshot = getattr(deal.match, "compatibility_snapshot", None) or {}
-    agreed = _parse(snapshot.get("pickup_at"))
-    return agreed if agreed is not None else current
+    route = (deal.arrival_snapshot or {}).get("route") or []
+    if not route:
+        snapshot = (
+            deal.accepted_offer.terms_snapshot.get("compatibility")
+            or deal.match.compatibility_snapshot
+            or {}
+        )
+        route = snapshot.get("covered_legs") or []
+    return (_parse(route[0].get("depart_at")) if route else None) or current
 
 
 def classify(
@@ -375,8 +385,8 @@ def classify(
     later than agreed), or moved more than the threshold either way from the
     agreed arrival. For a parcel not collected yet, also: the departure from
     its pickup stop moved more than the threshold either way from the agreed
-    pickup, or moved earlier to before the deal's agreed pickup time. A
-    collected parcel is informed, never material.
+    departure, or a changed arrival or departure misses the deal's agreed
+    pickup. A collected parcel is informed, never material.
     """
 
     from apps.deals.models import Deal, DealLegAllocation
@@ -405,22 +415,38 @@ def classify(
     deals = {
         deal.pk: deal
         for deal in Deal.objects.filter(pk__in=carrying).select_related(
-            "delivery_request", "match"
+            "delivery_request", "match", "accepted_offer"
         )
     }
     impacts = []
     for deal_id in sorted(carrying):
         legs = carrying[deal_id]
-        if not changed.intersection(legs):
-            continue
         deal = deals[deal_id]
         pickup, dropoff = legs[0], legs[-1]
+        pickup_position = old[pickup].position
+        agreed_pickup = deal.agreed_pickup_at
+        arrives_after_pickup = False
+        if (
+            pickup_position
+            and agreed_pickup is not None
+            and deal.pickup_confirmed_at is None
+        ):
+            previous = before[pickup_position - 1]
+            previous_after = new[previous.leg_id].arrive_at
+            arrives_after_pickup = (
+                previous.arrive_at is not None
+                and previous_after is not None
+                and previous.arrive_at <= agreed_pickup < previous_after
+            )
+        if not changed.intersection(legs) and not arrives_after_pickup:
+            continue
         arrival_before = old[dropoff].arrive_at or old[dropoff].depart_at
         arrival_after = new[dropoff].arrive_at or new[dropoff].depart_at
         pickup_before, pickup_after = old[pickup].depart_at, new[pickup].depart_at
-        accepted = _last_accepted(deal)
-        agreed = _agreed_arrival(deal, accepted, current=arrival_before)
-        deadline = deal.delivery_request.deadline_at
+        accepted = last_applied_consent(deal)
+        timing = OfferTiming.from_offer(deal.accepted_offer)
+        agreed = _agreed_arrival(deal, accepted, timing, current=arrival_before)
+        deadline = agreed if timing is not None else deal.delivery_request.deadline_at
         impact = ParcelImpact(
             deal,
             arrival_before,
@@ -438,13 +464,17 @@ def classify(
             impact.reasons.append(Reason.DEADLINE)
         if abs(arrival_after - agreed) > shift:
             impact.reasons.append(Reason.SHIFT)
-        agreed_pickup = _agreed_pickup(deal, accepted, current=pickup_before)
+        agreed_departure = _agreed_pickup_departure(deal, accepted, current=pickup_before)
         leaves_before_agreed = (
-            deal.agreed_pickup_at is not None
+            agreed_pickup is not None
             and pickup_after < pickup_before
-            and pickup_after < deal.agreed_pickup_at
+            and pickup_after < agreed_pickup
         )
-        if abs(pickup_after - agreed_pickup) > shift or leaves_before_agreed:
+        if (
+            abs(pickup_after - agreed_departure) > shift
+            or leaves_before_agreed
+            or arrives_after_pickup
+        ):
             impact.reasons.append(Reason.PICKUP)
     return impacts
 

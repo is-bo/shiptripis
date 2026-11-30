@@ -1,4 +1,4 @@
-"""The Matches tier: real compatible matches for the caller's own items.
+"""The Matches tier: direct fits and timing alternatives for the caller's items.
 
 It is a fan-in over the two existing engines and nothing else (spec 4.1: "No
 second matching implementation may exist"). A sender's group is the first page
@@ -59,7 +59,7 @@ def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
             sender=user,
             kind=ParcelRequest.Kind.DELIVERY,
             status=ParcelRequest.Status.OPEN,
-            deadline_at__gt=at,
+            deadline_at__isnull=False,
         )
         .order_by("-created_at", "-pk")[:MAX_ITEMS]
     )

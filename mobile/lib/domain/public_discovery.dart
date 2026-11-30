@@ -633,15 +633,21 @@ class RouteAlert {
 /// The answer to "I can carry this". The signal creates no match, no offer and
 /// no reservation; [created] is false when the same signal already existed.
 class InterestResult {
-  const InterestResult({required this.created, this.sentAt});
+  const InterestResult({
+    required this.created,
+    this.sentAt,
+    this.timingRejectionCodes = const [],
+  });
 
   factory InterestResult.fromJson(Map<String, dynamic> json) => InterestResult(
     created: readBool(json['created']),
     sentAt: readDate(json['sent_at']),
+    timingRejectionCodes: readStringList(json['timing_rejection_codes']),
   );
 
   final bool created;
   final DateTime? sentAt;
+  final List<String> timingRejectionCodes;
 }
 
 // ---------------------------------------------------------------------------

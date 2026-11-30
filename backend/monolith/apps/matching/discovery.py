@@ -249,22 +249,20 @@ def _place_matching_prefetches(*relations: str) -> list[Prefetch]:
     ]
 
 
-def _stop_flag(field: str, *, offset: int):
-    """The stop option at this leg's origin (offset 0) or destination (offset 1).
-
-    A stop with no detail row accepts both pickup and drop-off (spec 5.1).
-    """
-
+def _stop_value(field: str, *, offset: int):
     position = OuterRef("position") + offset if offset else OuterRef("position")
+    return Subquery(
+        JourneyStopDetail.objects.filter(
+            journey_id=OuterRef("journey_id"), position=position
+        ).values(field)[:1]
+    )
+
+
+def _stop_flag(field: str, *, offset: int):
+    """A stop with no detail row accepts both pickup and drop-off."""
+
     return Coalesce(
-        Subquery(
-            JourneyStopDetail.objects.filter(
-                journey_id=OuterRef("journey_id"), position=position
-            ).values(field)[:1],
-            output_field=BooleanField(),
-        ),
-        Value(True),
-        output_field=BooleanField(),
+        _stop_value(field, offset=offset), Value(True), output_field=BooleanField()
     )
 
 
@@ -324,6 +322,8 @@ def _matching_leg_queryset(*, at):
             sea_crossing_active_value=sea_crossing_active_exists(),
             origin_accepts_pickup_value=_stop_flag("accepts_pickup", offset=0),
             destination_accepts_dropoff_value=_stop_flag("accepts_dropoff", offset=1),
+            origin_window_start_value=_stop_value("window_start", offset=0),
+            origin_window_end_value=_stop_value("window_end", offset=0),
         )
         .order_by("position", "pk")
     )
@@ -485,7 +485,7 @@ def evaluate_candidate(
     pricing = None
     ranking = None
     listed = None
-    if compatibility.compatible:
+    if compatibility.discoverable:
         assert compatibility.matched_distance_meters is not None
         assert compatibility.delivery_at is not None
         pricing = calculate_pricing_quote(
@@ -496,12 +496,13 @@ def evaluate_candidate(
             estimated_arrival_at=compatibility.delivery_at,
             policy=policy,
         )
-        ranking = rank_compatible_candidate(
-            compatibility=compatibility,
-            delivery_request=delivery_request,
-            policy=policy,
-            at=at,
-        )
+        if compatibility.compatible:
+            ranking = rank_compatible_candidate(
+                compatibility=compatibility,
+                delivery_request=delivery_request,
+                policy=policy,
+                at=at,
+            )
         if journey.has_price:
             # The switch comes from the revision that priced this match, so a
             # listed price never mixes two revisions. Parsed, not queried.
@@ -527,18 +528,30 @@ def compatible_journeys_for_request(
     at=None,
 ) -> list[CandidateEvaluation]:
     at = at or timezone.now()
+    if (
+        delivery_request.ready_window_start is None
+        or delivery_request.ready_window_end is None
+        or delivery_request.deadline_at is None
+    ):
+        return []
     delivery_request.has_active_deal_value = delivery_request.deals.filter(
         status__in=ACTIVE_DEAL_STATUSES
     ).exists()
     route_provider = get_route_provider(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
     )
-    overlapping_leg = JourneyLeg.objects.filter(
-        journey_id=OuterRef("pk"),
-        depart_at__lte=delivery_request.ready_window_end,
-    ).filter(
-        Q(arrive_at__isnull=True)
-        | Q(arrive_at__gte=delivery_request.ready_window_start)
+    # Preserve room for potential direct fits inside the capped scan.
+    possible_timing_fit = (
+        Exists(
+            JourneyLeg.objects.filter(
+                journey_id=OuterRef("pk"),
+                depart_at__gt=at,
+                depart_at__gte=delivery_request.ready_window_start,
+                depart_at__lt=delivery_request.deadline_at,
+            )
+        )
+        if delivery_request.ready_window_end > at
+        else Value(False)
     )
     pickup_locality = delivery_request.pickup_place
     delivery_locality = delivery_request.delivery_place
@@ -588,11 +601,10 @@ def compatible_journeys_for_request(
         )
         .exclude(traveler_id=delivery_request.sender_id)
         .filter(not_blocked_with(delivery_request.sender_id, "traveler_id"))
-        .alias(has_overlapping_leg=Exists(overlapping_leg))
-        .filter(has_overlapping_leg=True)
         .annotate(
             has_exact_pickup_node=Exists(pickup_node),
             has_exact_delivery_node=Exists(delivery_node),
+            has_possible_timing_fit=possible_timing_fit,
         )
     )
     if delivery_request.target_traveler_id is not None:
@@ -600,6 +612,7 @@ def compatible_journeys_for_request(
     queryset = queryset.order_by(
         "-has_exact_pickup_node",
         "-has_exact_delivery_node",
+        "-has_possible_timing_fit",
         "-published_at",
         "pk",
     )[: policy.candidate_scan_limit]
@@ -618,16 +631,17 @@ def compatible_journeys_for_request(
         )
         for journey in journeys
     ]
-    compatible = [row for row in evaluations if row.compatibility.compatible]
-    compatible.sort(
+    discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
+    discoverable_rows.sort(
         key=lambda row: (
+            not row.compatibility.compatible,
             -(row.ranking or {}).get("score", 0),
             row.compatibility.added_distance_meters,
-            row.compatibility.pickup_at,
+            row.compatibility.covered_legs[0].depart_at,
             row.journey.pk,
         )
     )
-    return compatible[: policy.result_limit]
+    return discoverable_rows[: policy.result_limit]
 
 
 def compatible_requests_for_journey(
@@ -642,13 +656,10 @@ def compatible_requests_for_journey(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
     )
     legs = list(journey._matching_legs)
-    if not legs:
+    future_departures = [leg.depart_at for leg in legs if leg.depart_at > at]
+    if not future_departures:
         return []
     _attach_sea_switch([journey])
-    first_departure = legs[0].depart_at
-    # Keep the broad overlap window for candidate ranking. Compatibility
-    # checks whether the request's pickup window includes a stop's departure.
-    coverage_end = legs[-1].arrive_at or legs[-1].depart_at
     route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
     route_localities = {
         locality_id
@@ -674,9 +685,7 @@ def compatible_requests_for_journey(
             status=ParcelRequest.Status.OPEN,
             sender__is_active=True,
             sender__is_banned=False,
-            ready_window_start__lte=coverage_end,
-            ready_window_end__gte=first_departure,
-            deadline_at__gte=first_departure,
+            deadline_at__isnull=False,
             # Dimensions are optional (Phase 8F-B). Filtering on them here
             # would have made every unmeasured request invisible to every
             # traveller — a posted request nobody can find is worse than the
@@ -691,6 +700,16 @@ def compatible_requests_for_journey(
         .annotate(has_active_deal_value=Exists(active_deal))
         .filter(has_active_deal_value=False)
         .annotate(
+            has_possible_timing_fit=Case(
+                When(
+                    ready_window_start__lte=max(future_departures),
+                    ready_window_end__gt=at,
+                    deadline_at__gt=min(future_departures),
+                    then=Value(1),
+                ),
+                default=Value(0),
+                output_field=IntegerField(),
+            ),
             has_exact_pickup_node=Case(
                 When(
                     _canonical_place_in_localities_q(
@@ -715,6 +734,7 @@ def compatible_requests_for_journey(
         .order_by(
             "-has_exact_pickup_node",
             "-has_exact_delivery_node",
+            "-has_possible_timing_fit",
             "-created_at",
             "pk",
         )[: policy.candidate_scan_limit]
@@ -729,16 +749,17 @@ def compatible_requests_for_journey(
         )
         for delivery_request in queryset
     ]
-    compatible = [row for row in evaluations if row.compatibility.compatible]
-    compatible.sort(
+    discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
+    discoverable_rows.sort(
         key=lambda row: (
+            not row.compatibility.compatible,
             -(row.ranking or {}).get("score", 0),
             row.compatibility.added_distance_meters,
             row.delivery_request.created_at,
             row.delivery_request.pk,
         )
     )
-    return compatible[: policy.result_limit]
+    return discoverable_rows[: policy.result_limit]
 
 
 def explain_candidate(*, delivery_request_id: int, journey_id: int, at=None):

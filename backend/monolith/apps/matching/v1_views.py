@@ -147,6 +147,7 @@ class SenderProposeV1View(APIView):
                 end_leg_id=data["end_leg_id"],
                 traveler_reward_eur_cents=data["traveler_reward_eur_cents"],
                 note=data.get("note", ""),
+                timing=data.get("timing"),
             )
         except (
             V1OfferError,
@@ -235,11 +236,9 @@ class OfferAcceptV1View(APIView):
 
 
 class FindTravelersV1View(APIView):
-    """`GET /api/matches/find-travelers` — the frozen J4 browse contract.
+    """`GET /api/matches/find-travelers` — the sender's browse results.
 
-    The Sender's Find Travelers screen. It replaced the J3
-    `compatible-journeys` endpoint, which L1A removed; both read the same
-    hard-compatibility set from `compatible_journeys_for_request`.
+    `compatible_journeys_for_request` supplies direct fits and timing alternatives.
 
     Three things it adds over that set.
 
@@ -367,7 +366,7 @@ class PricingQuoteV1View(APIView):
             PricingError,
         ) as exc:
             return _domain_error_response(exc)
-        if not evaluation.compatibility.compatible:
+        if not evaluation.compatibility.discoverable:
             compatibility = public_compatibility_payload(
                 evaluation.compatibility.as_dict()
             )
