@@ -7,7 +7,7 @@ needs is in this repository. Nothing here depends on an earlier conversation.
 **Read `CLAUDE.md` first** (the rules), then this file, then the board
 (`docs/WASSLA_L_SERIES_PROGRESS.md`).
 
-## 0. Current status (2026-11-29, Lagos time) — read this before section 1
+## 0. Current status (2026-11-30, Lagos time) — read this before section 1
 
 **Since 2026-11-28 coordination runs in Codex on Ismail's computer. A new coordinator reads
 `docs/handoff/CODEX_COORDINATOR.md` first**: the role, the model mapping, Ismail's standing rules,
@@ -136,21 +136,24 @@ the tested key also carried bucket settings permissions. No key was installed.
 
 [PR #84](https://github.com/is-bo/shiptripis/pull/84) merged as `46778960c95f338a024a2280903e44ad53eb40e7`
 after all 11 checks passed, including Schema drift. The fix uses a signed upload with an object key
-derived from the exact encrypted bytes. It awaits approval to deploy. O4 still needs a dedicated
-object-scoped key, a synthetic crossed-cheque rehearsal on the new release, and activation of payout
-profiles. Stripe Connect and payout execution require separate approval.
+derived from the exact encrypted bytes. On the deployed release, the application storage writer
+uploaded an encrypted synthetic image and read and authenticated it. Anonymous reads were denied
+and no test object versions were left. The one-off probe stored no credentials on the VPS. Payout
+profiles remain off while O4 needs an object-scoped runtime key and the full crossed-cheque setup
+rehearsal. Stripe Connect and payout execution require separate approval.
 
 ### 0.5 Live server
-Release `055cd9106b2c030050a91023ff186bb13b0d8581` (deployed 2026-11-29 Lagos). Public health and
-readiness passed for this release. The 16 pending migrations were rehearsed on an isolated
-restore, then applied on the VPS. The encrypted pre-migration recovery snapshot and old image
-are retained. The old image requires restoration into a separate database before recovery.
+Release `2100c87b54e086de2a99c3e73a36b3dd072cdca6` (O4 upload fix) is live. Public health and
+readiness passed. The deployment took a verified encrypted backup and applied zero migrations.
+An isolated database clone confirmed schema compatibility with the previous release `055cd91`.
+That previous release applied the 16 pending migrations after rehearsal. Its encrypted
+pre-migration recovery snapshot and source image are retained for recovery into a separate database.
 Payments remain in TEST mode (Chargily and Stripe on). Stripe Connect, payout profiles and FCM
 push remain off. Testers must sign in again. New deal funding needs the separately approved
 payout profiles activation under C1.
 
-The signed ARM64 Android APK was built in GitHub Actions from `3702109` (same app code as the
-VPS release), signature-checked in CI, and checksum-verified after download to Ismail's PC.
+The signed ARM64 Android APK was built in GitHub Actions from `3702109`, signature-checked in CI,
+and checksum-verified after download to Ismail's PC. The O4 upload fix is server-side.
 The GitHub artifact and its build runs were deleted after delivery. Physical-device testing is pending.
 
 ### 0.6 After every package is merged (each step needs Ismail's OK)
