@@ -9,6 +9,11 @@ needs is in this repository. Nothing here depends on an earlier conversation.
 
 ## 0. Current status (2026-11-30, Lagos time) — read this before section 1
 
+**Paused by Ismail on 2026-11-30.** Do not retry Stripe, change the VPS, build the app or start a
+package until he says to continue. The [coordinator resume note](docs/handoff/RESUME_2026-11-30.md)
+records the exact release, what was verified, what approvals carry forward and where to resume.
+Stripe Connect TEST is waiting for Ismail to acknowledge the platform responsibilities in Stripe.
+
 **Since 2026-11-28 coordination runs in Codex on Ismail's computer. A new coordinator reads
 `docs/handoff/CODEX_COORDINATOR.md` first**: the role, the model mapping, Ismail's standing rules,
 running locally, the packages already merged at takeover, and what is deferred. The latest updates
@@ -114,6 +119,10 @@ F2 [#83](https://github.com/is-bo/shiptripis/pull/83)
 (`055cd9106b2c030050a91023ff186bb13b0d8581`, 2026-11-29 Lagos): payout history, method setup,
 and checkout follow the server's choices and status. All 11 checks passed, including Schema drift.
 See the [phase record and 360 px screenshots](docs/PHASE_F2_PAYOUT_SCREENS.md).
+
+O4 B2 payout evidence [#84](https://github.com/is-bo/shiptripis/pull/84)
+(`46778960c95f338a024a2280903e44ad53eb40e7`): encrypted uploads now work with Backblaze B2.
+All 11 checks passed, including Schema drift. See the [phase record](docs/PHASE_O4_B2_PAYOUT_EVIDENCE.md).
 
 ### 0.4 Next packages, in order (each planned in `docs/WASSLA_PHONE_TEST_2_PLAN.md`, each reviewed by Astra)
 Replaced by plan section 9 (see 0.0); kept for the package descriptions.

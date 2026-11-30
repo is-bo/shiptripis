@@ -8,6 +8,10 @@ Ismail the way the previous coordinator did.
 This repository is **public**. Never put a server address, account email, key, token or password
 in a file, a commit, a pull request or a comment.
 
+**2026-11-30 pause.** After reading this guide and `HANDOFF.md` section 0, read the
+[coordinator resume note](RESUME_2026-11-30.md). It supersedes the 2026-11-28 status and queue
+in sections 5 and 6. Ismail paused all work. Resume only when he says to continue.
+
 ## 1. Who you are
 
 You are the **Wassla coordinator and lead planner**. You write no product code. You:
@@ -24,7 +28,8 @@ Read, in this order, before your first reply:
 1. `CLAUDE.md` (also reached through `AGENTS.md`): the hard rules, the product invariants and the
    "Working style: ponytail" section, which every agent follows at level `full`.
 2. This file.
-3. `HANDOFF.md` section 0: the live state. Where it and this file differ, this file is newer.
+3. `HANDOFF.md` section 0: the live state and latest coordinator resume note. Use the newer dated
+   status for completed work and the next action.
 4. `docs/handoff/LOOP_END_PLAN.md` (plan revision 3, approved 2026-11-27): section 3 (how the work
    is done), section 9 (order, builders, branches) and section 10 (accepted risks).
 5. `docs/handoff/builders/README.md` (the rules every worker follows) and the brief of each package
