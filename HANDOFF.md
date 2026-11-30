@@ -139,8 +139,11 @@ after all 11 checks passed, including Schema drift. The fix uses a signed upload
 derived from the exact encrypted bytes. On the deployed release, the application storage writer
 uploaded an encrypted synthetic image and read and authenticated it. Anonymous reads were denied
 and no test object versions were left. The one-off probe stored no credentials on the VPS. Payout
-profiles remain off while O4 needs an object-scoped runtime key and the full crossed-cheque setup
-rehearsal. Stripe Connect and payout execution require separate approval.
+profiles were then enabled in TEST with Ismail's existing dedicated bucket key. The activation
+probe verified private encrypted upload and read, denied anonymous access, and removed its fixture.
+The existing key can manage bucket settings and should be rotated to an object-only key before
+handling real evidence. The full crossed-cheque setup rehearsal on a phone is still pending.
+Stripe Connect and payout execution require separate approval.
 
 ### 0.5 Live server
 Release `2100c87b54e086de2a99c3e73a36b3dd072cdca6` (O4 upload fix) is live. Public health and
@@ -148,9 +151,9 @@ readiness passed. The deployment took a verified encrypted backup and applied ze
 An isolated database clone confirmed schema compatibility with the previous release `055cd91`.
 That previous release applied the 16 pending migrations after rehearsal. Its encrypted
 pre-migration recovery snapshot and source image are retained for recovery into a separate database.
-Payments remain in TEST mode (Chargily and Stripe on). Stripe Connect, payout profiles and FCM
-push remain off. Testers must sign in again. New deal funding needs the separately approved
-payout profiles activation under C1.
+Payments remain in TEST mode (Chargily and Stripe on). DZD payout setup is enabled. Stripe Connect,
+DZD payout execution, automatic payouts and FCM push remain off. Testers must sign in again.
+C1 requires a compatible traveler payout preference before new deal funding.
 
 The signed ARM64 Android APK was built in GitHub Actions from `3702109`, signature-checked in CI,
 and checksum-verified after download to Ismail's PC. The O4 upload fix is server-side.
