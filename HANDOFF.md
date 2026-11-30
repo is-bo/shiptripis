@@ -145,6 +145,13 @@ The existing key can manage bucket settings and should be rotated to an object-o
 handling real evidence. The full crossed-cheque setup rehearsal on a phone is still pending.
 Stripe Connect and payout execution require separate approval.
 
+**O5 Stripe Connect TEST:** Ismail approved France-only onboarding on 2026-11-30. The deployed
+gateway verified the Stripe test platform identity. Stripe rejected a synthetic French Express
+account until the platform acknowledges its responsibilities for losses and collecting onboarding
+information in the Stripe Connect platform profile. No test account, webhook or server switch
+changed. Once that acknowledgement is complete, repeat the hosted-link check, configure the TEST
+connected-accounts webhook, then enable France only. Payout execution remains off.
+
 ### 0.5 Live server
 Release `2100c87b54e086de2a99c3e73a36b3dd072cdca6` (O4 upload fix) is live. Public health and
 readiness passed. The deployment took a verified encrypted backup and applied zero migrations.
