@@ -5,6 +5,7 @@ Endpoints:
   POST /api/parcels/media                   — stage the required item photo
   POST /api/parcels/delivery/v1             — create a canonical-place request
   GET  /api/parcels/<id>                    — retrieve
+  PATCH /api/parcels/<id>                   — update (owner only, while open)
   POST /api/parcels/<id>/cancel             — cancel (owner only, while open)
   POST /api/parcels/<id>/media              — attach a further photo
   GET  /api/parcels/<id>/media/<mid>/url    — short-lived signed read
@@ -67,12 +68,17 @@ from .serializers import (
     DeliveryV1CreateSerializer,
     ParcelMediaSerializer,
     ParcelRequestSerializer,
+    ParcelUpdateSerializer,
 )
 from .services import (
     ParcelCancellationForbidden,
     ParcelHasDeal,
     ParcelNotCancellable,
+    ParcelNotUpdatable,
+    ParcelUpdateForbidden,
+    ParcelUpdateHasDeal,
     cancel_delivery_request,
+    update_delivery_request,
 )
 
 logger = logging.getLogger(__name__)
@@ -551,6 +557,13 @@ class DeliveryV1CreateView(APIView):
 class ParcelDetailView(APIView):
     permission_classes = (IsAuthenticated,)
 
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            # Updating a parcel is posting to it again, so the same email
+            # gate applies (L18A). Reads stay open.
+            return [IsAuthenticated(), EmailVerifiedToWrite()]
+        return super().get_permissions()
+
     def get(self, request: Request, pk: int) -> Response:
         parcel = get_object_or_404(
             _read_queryset(),
@@ -565,6 +578,44 @@ class ParcelDetailView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         return Response(_serialize(parcel, request).data)
+
+    def patch(self, request: Request, pk: int) -> Response:
+        parcel = get_object_or_404(DeliveryRequest, pk=pk)
+        # The sender check comes before validation so a stranger learns nothing
+        # from the error messages of a body they may not send anyway.
+        if parcel.sender_id != request.user.id:
+            return _error(
+                ParcelUpdateForbidden.code,
+                "Only the sender can update this request.",
+                status.HTTP_403_FORBIDDEN,
+            )
+        serializer = ParcelUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            result = update_delivery_request(
+                request_id=pk,
+                actor_id=request.user.id,
+                changes=serializer.validated_data,
+            )
+        except ParcelUpdateForbidden as exc:
+            return _error(exc.code, str(exc), status.HTTP_403_FORBIDDEN)
+        except ParcelUpdateHasDeal as exc:
+            return Response(
+                {"detail": str(exc), "code": exc.code},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except ParcelNotUpdatable as exc:
+            return Response(
+                {
+                    "code": exc.code,
+                    "detail": str(exc),
+                    "parcel_status": exc.parcel_status,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        payload = _serialize(_refetch(pk), request).data
+        payload["withdrawn_proposals"] = result.withdrawn_proposals
+        return Response(payload)
 
 
 class ParcelCancelView(APIView):

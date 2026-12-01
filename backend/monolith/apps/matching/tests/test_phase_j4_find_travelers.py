@@ -867,7 +867,12 @@ class PageTests(FindTravelersFixture, TestCase):
     def test_every_order_puts_fits_before_earlier_timing_alternatives(self):
         self._extra(1)
         earlier = Journey.objects.exclude(pk=self.journey.pk).get()
-        earlier.legs.filter(position=0).update(depart_at=self.depart - timedelta(hours=2))
+        # The whole trip leaves before the parcel is ready, so the scan's
+        # potential-fit hint is false for it and the direct fit keeps its room.
+        for leg in earlier.legs.all():
+            leg.depart_at -= timedelta(hours=6)
+            leg.arrive_at -= timedelta(hours=6)
+            leg.save(update_fields=["depart_at", "arrive_at"])
         for sort in (SORT_BEST_MATCH, SORT_SOONEST_DEPARTURE, SORT_LISTED_PRICE):
             with self.subTest(sort=sort):
                 payload = self.page(sort=sort, limit=1)
@@ -877,8 +882,20 @@ class PageTests(FindTravelersFixture, TestCase):
                 [second] = self.page(sort=sort, limit=1, offset=1)["results"]
                 self.assertEqual(second["journey_id"], earlier.pk)
                 self.assertEqual(second["timing_fit"], TIMING_FIT_NEEDS_COORDINATION)
-                self.assertEqual(second["timing_rejection_codes"], ["pickup_within_ready_window"])
-                self.assertIsNotNone(second["proposal"])
+                self.assertEqual(second["differences"], ["pickup_within_ready_window"])
+                # Proposing is exact-only: this row needs a parcel update first.
+                self.assertIsNone(second["proposal"])
+                self.assertEqual(
+                    {
+                        action["code"]: action["available"]
+                        for action in second["actions"]
+                    },
+                    {
+                        "view_journey": True,
+                        "propose_offer": False,
+                        "update_parcel": True,
+                    },
+                )
                 self.assertNotIn(
                     "arrives_before_deadline", {reason["code"] for reason in second["match_reasons"]}
                 )
@@ -916,7 +933,7 @@ class PageTests(FindTravelersFixture, TestCase):
         )
         self.assertEqual(
             {action["code"]: action["available"] for action in row["actions"]},
-            {"view_journey": True, "propose_offer": True},
+            {"view_journey": True, "propose_offer": True, "update_parcel": False},
         )
 
     def test_a_row_carries_the_four_numbers_the_propose_sheet_renders(self):
@@ -1099,6 +1116,8 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "ready_window_start",
                 "ready_window_end",
                 "deadline_at",
+                "pickup_place",
+                "delivery_place",
                 "chosen_reward_eur_cents",
                 "boost_eur_cents",
                 "total_offered_reward_eur_cents",
@@ -1114,7 +1133,8 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "route",
                 "route_fit",
                 "timing_fit",
-                "timing_rejection_codes",
+                "differences",
+                "route_difference",
                 "departs_at",
                 "arrives_at",
                 "transfers",
@@ -1122,6 +1142,7 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "match_reasons",
                 "caveats",
                 "economics",
+                "parcel_update",
                 "proposal",
                 "actions",
             },

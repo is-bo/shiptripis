@@ -208,8 +208,6 @@ String staleMessage(BuildContext context, ApiErrorCode code) {
     'request_already_matched' => l.staleRequestAlreadyMatched,
     'journey_not_active' => l.staleJourneyNotActive,
     'offer_not_pending' => l.staleOfferNotPending,
-    'proposal_timing_required' => l.offerTimingRequired,
-    'proposal_timing_unavailable' => l.offerTimingUnavailable,
     'offer_economics_changed' ||
     'offer_economics_confirmation_required' => l.staleOfferEconomicsChanged,
     'match_not_pending' => l.staleMatchNotPending,

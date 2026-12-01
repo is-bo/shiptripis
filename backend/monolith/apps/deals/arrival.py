@@ -75,7 +75,6 @@ MATERIAL_EARLY_ARRIVAL_THRESHOLD_SECONDS = 21_600
 #: Where a funded arrival instant may come from, most specific first. The value
 #: is stored in `arrival_snapshot["basis"]` so an audit can reproduce it.
 BASIS_MATCH_DELIVERY = "match_delivery_interpolation"
-BASIS_AGREED_DELIVERY = "agreed_delivery"
 BASIS_ALLOCATED_LEG_ARRIVAL = "allocated_leg_arrival"
 BASIS_MATCHED_END_LEG_ARRIVAL = "matched_end_leg_arrival"
 BASIS_UNAVAILABLE = "unavailable"
@@ -168,7 +167,6 @@ def build_funding_snapshot(
     journey_legs,
     allocations,
     at: datetime,
-    agreed_delivery_at: datetime | None = None,
 ) -> tuple[datetime | None, dict]:
     """Freeze this Deal's arrival basis and its carrying route.
 
@@ -178,16 +176,15 @@ def build_funding_snapshot(
 
     The instant is resolved in this order, most specific first:
 
-    1. An arrival the two parties explicitly accepted for this deal.
-    2. ``match.compatibility_snapshot["delivery_at"]`` -- the server's own
+    1. ``match.compatibility_snapshot["delivery_at"]`` -- the server's own
        interpolated arrival at *this sender's* delivery anchor, computed by
        `apps.matching.compatibility` when the match was made and never
        recomputed. It is the instant the compatibility decision was actually
        taken against, which makes it the honest answer to "what arrival did
        these two parties agree to?".
-    3. The latest ``arrive_at`` among the legs this Deal's capacity is allocated
+    2. The latest ``arrive_at`` among the legs this Deal's capacity is allocated
        on -- the parcel's last carrying leg.
-    4. The matched ``end_leg.arrive_at``.
+    3. The matched ``end_leg.arrive_at``.
 
     If none of the three yields an instant the snapshot records
     `basis="unavailable"` and the floor is `None`. A null floor is not a
@@ -219,14 +216,9 @@ def build_funding_snapshot(
         "handover_stops": _handover_stops_snapshot(journey, carrying),
     }
 
-    if agreed_delivery_at is not None:
-        instant = agreed_delivery_at
-        basis = BASIS_AGREED_DELIVERY
-        leg = carrying[-1] if carrying else None
-    else:
-        instant, basis, leg = _resolve_scheduled_arrival(
-            match=match, carrying=carrying, legs_by_id=legs_by_id
-        )
+    instant, basis, leg = _resolve_scheduled_arrival(
+        match=match, carrying=carrying, legs_by_id=legs_by_id
+    )
     snapshot["basis"] = basis
     snapshot["scheduled_arrival_at"] = instant.isoformat() if instant else None
     snapshot["arrival_leg_id"] = leg.pk if leg is not None else None

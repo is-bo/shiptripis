@@ -235,22 +235,6 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
         self.assertEqual(child.expires_at, departure)
         self.assertLess(child.expires_at, offer.expires_at)
 
-    def test_acceptance_uses_the_rechecked_pickup_without_rewriting_the_offer(self):
-        offer = self.propose()
-        original_pickup = self.pickup_of(offer)
-        self.leave_in(timedelta(hours=2))
-
-        accepted = accept_offer(pending_offer=offer, actor=self.traveler)
-
-        departure = JourneyLeg.objects.get(pk=self.flight_leg.pk).depart_at
-        self.assertEqual(accepted.deal.agreed_pickup_at, departure)
-        self.assertNotEqual(departure, original_pickup)
-        offer.refresh_from_db()
-        self.assertEqual(self.pickup_of(offer), original_pickup)
-        self.assertEqual(
-            accepted.deal.terms.traveler_reward_minor, offer.traveler_reward_minor
-        )
-
     def test_no_reminder_when_the_deadline_is_closer_than_the_reminder_delay(self):
         self.leave_in(timedelta(minutes=50))
 

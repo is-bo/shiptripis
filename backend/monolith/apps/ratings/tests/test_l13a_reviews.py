@@ -345,6 +345,24 @@ class TripReviewsTests(ReviewsWorld, TestCase):
         response = self.trip_reviews(viewer=finder, request=request.pk)
         self.assertEqual(self.ids(response), [self.as_traveler.pk])
 
+    def test_a_route_alternative_request_can_still_read_the_reviews(self):
+        """A trip Find Travelers lists as a labelled alternative is a doorway too.
+
+        The owner's rule: the sender updates their own parcel before proposing,
+        and reading the traveler's reviews is part of deciding to. The journey is
+        not a direct fit for this request — it drops off one city away.
+        """
+
+        oran = self._locality("DZ", "Oran", "35.6976", "-0.6337")
+        finder = _user("alternative-l13a@example.com")
+        request = self._request(self.paris, oran, title="Oran parcel")
+        DeliveryRequest.objects.filter(pk=request.pk).update(sender=finder)
+        activate_marketplace({"discovery": {"listings_enabled": False}})
+
+        self.assertEqual(self.trip_reviews(viewer=finder).data["state"], "disabled")
+        response = self.trip_reviews(viewer=finder, request=request.pk)
+        self.assertEqual(self.ids(response), [self.as_traveler.pk])
+
     def test_every_failure_of_the_request_path_reads_as_an_unknown_journey(self):
         finder, request = self.finder()
         activate_marketplace({"discovery": {"listings_enabled": False}})

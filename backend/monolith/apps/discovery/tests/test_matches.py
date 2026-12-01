@@ -85,11 +85,12 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
                 })
                 self.assertEqual(sender_groups[request.pk]["results"], [candidate])
 
-        self._request(self.paris_twin, self.jijel, title="Different pickup city")
+        twin = self._request(self.paris_twin, self.jijel, title="Different pickup city")
         late = self._request(self.algiers, self.jijel, title="Transfer deadline missed")
         late.deadline_at = self.flight_leg.depart_at
         # The trip leaves after this request's window and deadline, so the
-        # new alternative must stay behind both direct fits.
+        # date conflict and the pickup-city alternative stay behind both
+        # direct fits.
         late.ready_window_start = late.deadline_at - timedelta(hours=2)
         late.ready_window_end = late.deadline_at - timedelta(hours=1)
         late.save(update_fields=["ready_window_start", "ready_window_end", "deadline_at"])
@@ -97,20 +98,28 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
             reverse("matches-compatible-requests-v1"), {"journey_id": self.journey.pk}
         )
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["count"], 3)
-        direct, alternative = response.data["results"][:2], response.data["results"][2]
+        self.assertEqual(response.data["count"], 4)
+        direct = response.data["results"][:2]
+        date_conflict, alternative = response.data["results"][2:]
         self.assertCountEqual(
             [row["delivery_request"]["id"] for row in direct],
             [self.request.pk, transfer.pk],
         )
-        self.assertEqual(alternative["delivery_request"]["id"], late.pk)
-        self.assertFalse(alternative["compatibility"]["compatible"])
-        self.assertEqual(alternative["compatibility"]["covered_leg_ids"], [self.drive_leg.pk])
-        self.assertCountEqual(alternative["compatibility"]["rejection_codes"], [
+        self.assertEqual(date_conflict["delivery_request"]["id"], late.pk)
+        self.assertIsNone(date_conflict["route_difference"])
+        self.assertFalse(date_conflict["compatibility"]["compatible"])
+        self.assertEqual(date_conflict["compatibility"]["covered_leg_ids"], [self.drive_leg.pk])
+        self.assertCountEqual(date_conflict["compatibility"]["rejection_codes"], [
             "pickup_within_ready_window", "delivery_before_deadline",
         ])
+        self.assertEqual(alternative["delivery_request"]["id"], twin.pk)
+        self.assertFalse(alternative["compatibility"]["compatible"])
+        self.assertEqual(
+            alternative["route_difference"]["pickup"]["place"]["name"], "Paris"
+        )
         [traveler_group] = self.matches(self.traveler, "traveler")["groups"]
-        self.assertEqual(traveler_group["results"], response.data["results"])
+        self.assertEqual(traveler_group["results"], response.data["results"][:3])
+        self.assertTrue(traveler_group["more_available"])
 
         candidates = compatible_requests_for_journey(
             journey=self.journey,
@@ -121,20 +130,18 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
             [self.request.pk, transfer.pk],
         )
 
-    def test_a_request_with_past_dates_still_finds_a_future_route(self):
+    def test_a_request_with_a_past_pickup_window_still_finds_a_future_route(self):
         DeliveryRequest.objects.filter(pk=self.request.pk).update(
             ready_window_start=self.now - timedelta(hours=3),
             ready_window_end=self.now - timedelta(hours=2),
-            deadline_at=self.now - timedelta(hours=1),
         )
         payload = self.matches(self.sender, "sender")
         self.assertEqual(payload["state"], "results")
         [candidate] = payload["groups"][0]["results"]
         self.assertEqual(candidate["journey_id"], self.journey.pk)
         self.assertEqual(candidate["timing_fit"], "needs_coordination")
-        self.assertCountEqual(candidate["timing_rejection_codes"], [
-            "pickup_within_ready_window", "delivery_before_deadline",
-        ])
+        self.assertEqual(candidate["differences"], ["pickup_within_ready_window"])
+        self.assertIsNotNone(candidate["parcel_update"])
 
     def test_items_without_a_compatible_counterpart_answer_none(self):
         Journey.objects.filter(pk=self.journey.pk).update(status=Journey.Status.CANCELLED)

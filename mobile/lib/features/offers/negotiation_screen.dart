@@ -61,9 +61,7 @@ import '../../domain/money_perspective.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../common/status_copy.dart';
-import '../common/timing_coordination.dart';
 import 'offer_deadline.dart';
-import 'offer_timing_editor.dart';
 
 class NegotiationScreen extends ConsumerStatefulWidget {
   const NegotiationScreen({required this.matchId, super.key});
@@ -179,7 +177,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       if (perspective == null) return;
       final amount = offer.amountFor(perspective);
       final isSender = perspective.isSender;
-      final timing = offer.timing;
       final confirmed = await confirmAction(
         context,
         title: amount == null
@@ -188,7 +185,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             ? l.offerAcceptSenderConfirmTitle(amount.format(locale))
             : l.offerAcceptTravelerConfirmTitle(amount.format(locale)),
         body: isSender ? l.offerAcceptSenderBody : l.offerAcceptTravelerBody,
-        consequence: timing == null ? null : OfferTimingSummary(timing: timing),
         confirmLabel: l.offerAccept,
       );
       if (!confirmed || !mounted) return;
@@ -258,36 +254,20 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     final perspective = match.moneyPerspectiveFor(account.id);
     if (perspective == null) return;
 
-    final snapshot = offer.tripTiming;
-    final live = match.tripTiming;
-    final changed = snapshot != null && live != null &&
-        (!snapshot.pickupAt.isAtSameMomentAs(live.pickupAt) ||
-            !snapshot.deliveryAt.isAtSameMomentAs(live.deliveryAt));
-    final proposed = offer.timing;
-    final draft = await showAppSheet<_CounterDraft>(
+    final cents = await showAppSheet<int>(
       context,
       builder: (sheetContext) => _CounterSheet(
         current: offer.travelerReward,
         boost: offer.hasBoost ? offer.boostTravelerBonus : null,
         perspective: perspective,
-        proposedTiming: proposed,
-        defaultTiming: !changed && proposed != null && proposed.isValid
-            ? proposed
-            : live ?? snapshot,
-        timingRejectionCodes: offer.timingRejectionCodes,
       ),
     );
-    if (draft == null || !mounted) return;
+    if (cents == null || !mounted) return;
 
     await _run(() async {
       await ref
           .read(matchingRepositoryProvider)
-          .counter(
-            offerId: offer.id,
-            travelerRewardEurCents: draft.cents,
-            timing: draft.timing,
-            note: draft.note,
-          );
+          .counter(offerId: offer.id, travelerRewardEurCents: cents);
       if (!mounted) return;
       refreshVolatileState(ref);
       ref.invalidate(matchOffersProvider(widget.matchId));
@@ -481,10 +461,6 @@ class _CurrentOffer extends StatelessWidget {
     final senderTotal = offer.senderTotalWithBoost;
     final boost = offer.boostTravelerBonus;
     final hasBoost = offer.hasBoost;
-    final timing = offer.timing;
-    final tripTiming = offer.tripTiming;
-    final timingDiscussion = offer.status.isOpen &&
-        offer.timingRejectionCodes.isNotEmpty;
     // A pending offer's Boost is still the sender's to change. Say so, once,
     // rather than let a figure move without explanation.
     final provisionalBoostNote =
@@ -557,28 +533,6 @@ class _CurrentOffer extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpace.lg),
-
-        if (timing != null || timingDiscussion) ...[
-          if (timing != null || tripTiming != null)
-            AppInsetGroup(
-              child: OfferTimingSummary(
-                timing: timing ?? tripTiming!,
-                isTripSchedule: timing == null,
-              ),
-            ),
-          if (timingDiscussion) ...[
-            const SizedBox(height: AppSpace.sm),
-            InfoNotice(
-              message: [
-                ...timingCoordinationLabels(l, offer.timingRejectionCodes),
-                l.offerTimingRequired,
-              ].join('\n'),
-              tone: StatusTone.waiting,
-              icon: Icons.schedule_outlined,
-            ),
-          ],
-          const SizedBox(height: AppSpace.lg),
-        ],
 
         // The designed end of a proposal nobody answered in time. The next
         // step is on the action bar below.
@@ -731,43 +685,32 @@ class _History extends ConsumerWidget {
             for (final offer in past)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        StatusDot(tone: offerStatusCopy(context, offer.status).tone),
-                        const SizedBox(width: AppSpace.md),
-                        Expanded(
-                          child: Text(
-                            _historyLabel(
-                              l,
-                              offer,
-                              perspective: perspective,
-                              viewerId: account.id,
-                              locale: locale,
-                            ),
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          offerStatusCopy(context, offer.status).label,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        ),
-                      ],
+                    StatusDot(
+                      tone: offerStatusCopy(context, offer.status).tone,
                     ),
-                    if (offer.timing case final timing?) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      OfferTimingSummary(timing: timing),
-                    ],
-                    if (offer.note.isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      Text(offer.note),
-                    ],
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Text(
+                        _historyLabel(
+                          l,
+                          offer,
+                          perspective: perspective,
+                          viewerId: account.id,
+                          locale: locale,
+                        ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
+                      ),
+                    ),
+                    Text(
+                      offerStatusCopy(context, offer.status).label,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelSmall?.copyWith(color: c.textTertiary),
+                    ),
                   ],
                 ),
               ),
@@ -915,9 +858,7 @@ class _ExpiredNextStep extends ConsumerWidget {
   }
 }
 
-typedef _CounterDraft = ({int cents, String note, OfferTiming? timing});
-
-/// Update the reward, timing, or note.
+/// Enter a different reward.
 ///
 /// Shows the current figure for reference and nothing else — the minimum is
 /// the server's to enforce, and it says so with `reward_below_minimum` and the
@@ -927,20 +868,10 @@ typedef _CounterDraft = ({int cents, String note, OfferTiming? timing});
 /// request, the field says so and names the Boost that is added on top, so
 /// nobody counters "€40" believing it is the whole payment.
 class _CounterSheet extends StatefulWidget {
-  const _CounterSheet({
-    required this.perspective,
-    required this.timingRejectionCodes,
-    this.current,
-    this.boost,
-    this.proposedTiming,
-    this.defaultTiming,
-  });
+  const _CounterSheet({required this.perspective, this.current, this.boost});
 
   final MoneyPerspective perspective;
   final Money? current;
-  final OfferTiming? proposedTiming;
-  final OfferTiming? defaultTiming;
-  final List<String> timingRejectionCodes;
 
   /// The Boost the Traveler receives on top, when there is one.
   final Money? boost;
@@ -953,16 +884,12 @@ class _CounterSheetState extends State<_CounterSheet> {
   late final TextEditingController _amount = TextEditingController(
     text: widget.current?.editableString ?? '',
   );
-  final _note = TextEditingController();
-  OfferTiming? _timing;
-  bool _showTimingErrors = false;
 
   String? _error;
 
   @override
   void dispose() {
     _amount.dispose();
-    _note.dispose();
     super.dispose();
   }
 
@@ -979,11 +906,7 @@ class _CounterSheetState extends State<_CounterSheet> {
       );
       return;
     }
-    if (_timing != null && !_timing!.isValid) {
-      setState(() => _showTimingErrors = true);
-      return;
-    }
-    Navigator.of(context).pop((cents: cents, note: _note.text.trim(), timing: _timing));
+    Navigator.of(context).pop(cents);
   }
 
   @override
@@ -991,58 +914,28 @@ class _CounterSheetState extends State<_CounterSheet> {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final boost = widget.boost;
-    final currentTiming = widget.proposedTiming;
-    final defaults = widget.defaultTiming;
     return AppSheet(
       title: l.offerCounter,
       subtitle: widget.perspective.isTraveler
           ? l.offerCounterTravelerExplainer
           : l.offerProposeExplainer,
       footer: AppButton(label: l.offerSendCounter, onPressed: _submit),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppAmountField(
-            label: boost != null
-                ? l.offerBaseRewardLabel
-                : widget.perspective.isTraveler
-                ? l.moneyYouReceive
-                : l.offerRewardLabel,
-            helper: boost == null
-                ? null
-                : widget.perspective.isTraveler
-                ? l.offerSenderBoostAddedOnTop(boost.format(locale))
-                : l.offerBoostAddedOnTop(boost.format(locale)),
-            controller: _amount,
-            errorText: _error,
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-          ),
-          if (currentTiming != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            OfferTimingSummary(timing: currentTiming),
-          ],
-          if (defaults != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            OfferTimingEditor(
-              defaults: defaults,
-              value: _timing,
-              onChanged: (value) => setState(() => _timing = value),
-              showErrors: _showTimingErrors,
-            ),
-          ],
-          if (widget.timingRejectionCodes.isNotEmpty || defaults != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            AppTextField(
-              label: l.offerTimingNote,
-              helper: l.offerTimingNoteHelp,
-              controller: _note,
-              maxLines: 3,
-              maxLength: 1000,
-            ),
-          ],
-        ],
+      child: AppAmountField(
+        label: boost != null
+            ? l.offerBaseRewardLabel
+            : widget.perspective.isTraveler
+            ? l.moneyYouReceive
+            : l.offerRewardLabel,
+        helper: boost == null
+            ? null
+            : widget.perspective.isTraveler
+            ? l.offerSenderBoostAddedOnTop(boost.format(locale))
+            : l.offerBoostAddedOnTop(boost.format(locale)),
+        controller: _amount,
+        errorText: _error,
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
       ),
     );
   }

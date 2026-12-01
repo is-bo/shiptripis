@@ -48,7 +48,6 @@ from django.utils.dateparse import parse_datetime
 from apps.core import channels, redis_bus
 from apps.core.event_resources import deal_resources
 from apps.core.marketplace_policy import marketplace_policy
-from apps.matching.offer_timing import OfferTiming
 from apps.parcels import tracking
 
 from .models import (
@@ -319,7 +318,7 @@ class ParcelImpact:
         }
 
 
-def last_applied_consent(deal) -> Consent | None:
+def _last_accepted(deal) -> Consent | None:
     """The answer of the latest change this deal's sender accepted that applied."""
 
     return (
@@ -333,9 +332,7 @@ def last_applied_consent(deal) -> Consent | None:
     )
 
 
-def _agreed_arrival(
-    deal, accepted: Consent | None, timing: OfferTiming | None, *, current: datetime
-) -> datetime:
+def _agreed_arrival(deal, accepted: Consent | None, *, current: datetime) -> datetime:
     """The drop-off arrival this deal's sender last agreed to.
 
     The arrival of the latest change they accepted that applied; otherwise the
@@ -353,8 +350,6 @@ def _agreed_arrival(
         frozen = _parse(route[-1].get("arrive_at"))
         if frozen is not None:
             return frozen
-    if timing is not None:
-        return timing.delivery_at
     return current
 
 
@@ -443,10 +438,9 @@ def classify(
         arrival_before = old[dropoff].arrive_at or old[dropoff].depart_at
         arrival_after = new[dropoff].arrive_at or new[dropoff].depart_at
         pickup_before, pickup_after = old[pickup].depart_at, new[pickup].depart_at
-        accepted = last_applied_consent(deal)
-        timing = OfferTiming.from_offer(deal.accepted_offer)
-        agreed = _agreed_arrival(deal, accepted, timing, current=arrival_before)
-        deadline = agreed if timing is not None else deal.delivery_request.deadline_at
+        accepted = _last_accepted(deal)
+        agreed = _agreed_arrival(deal, accepted, current=arrival_before)
+        deadline = deal.delivery_request.deadline_at
         impact = ParcelImpact(
             deal,
             arrival_before,

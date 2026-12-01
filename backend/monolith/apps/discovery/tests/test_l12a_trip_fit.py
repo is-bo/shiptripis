@@ -103,6 +103,17 @@ class TripFitTests(TripFitWorld, TestCase):
         self.assertEqual(self.told(), [])
         self.assertEqual(self.notifications().count(), 0)
 
+    def test_a_route_alternative_does_not_trigger_trip_fit(self):
+        lyon = self._locality("FR", "Lyon", "45.7640", "4.8357")
+        request = self._request(lyon, self.jijel, title="Nearby stop only")
+
+        handle_route_alert_fanout({"request_id": request.pk})
+
+        self.assertFalse(
+            TripFitAlert.objects.filter(delivery_request=request).exists()
+        )
+        self.assertEqual(self.notifications().count(), 0)
+
     def test_the_cap_per_request_keeps_the_engine_ranking_order(self):
         for index in range(3):
             self.fitting_traveler(index)

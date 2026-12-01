@@ -84,29 +84,6 @@ enum EconomicsVersion {
   );
 }
 
-class OfferTiming {
-  const OfferTiming({required this.pickupAt, required this.deliveryAt});
-
-  static OfferTiming? maybe(Object? raw) {
-    final json = readObject(raw);
-    final pickupAt = readDate(json?['pickup_at']);
-    final deliveryAt = readDate(json?['delivery_at']);
-    if (pickupAt == null || deliveryAt == null) return null;
-    return OfferTiming(pickupAt: pickupAt, deliveryAt: deliveryAt);
-  }
-
-  final DateTime pickupAt;
-  final DateTime deliveryAt;
-
-  bool get isValid =>
-      pickupAt.isAfter(DateTime.now()) && pickupAt.isBefore(deliveryAt);
-
-  Map<String, dynamic> toJson() => {
-    'pickup_at': pickupAt.toUtc().toIso8601String(),
-    'delivery_at': deliveryAt.toUtc().toIso8601String(),
-  };
-}
-
 class Offer {
   const Offer({
     required this.id,
@@ -135,9 +112,6 @@ class Offer {
     this.businessSettingsVersionId,
     this.termsPricing,
     this.termsCompatibility,
-    this.timing,
-    this.tripTiming,
-    this.timingRejectionCodes = const [],
     this.paymentGraceSeconds,
     this.awaitingUserId,
     this.expiresAt,
@@ -185,9 +159,6 @@ class Offer {
       businessSettingsVersionId: readInt(json['business_settings_version_id']),
       termsPricing: PricingQuote.maybe(terms?['pricing']),
       termsCompatibility: Compatibility.maybe(terms?['compatibility']),
-      timing: OfferTiming.maybe(json['timing']),
-      tripTiming: OfferTiming.maybe(json['trip_timing']),
-      timingRejectionCodes: readStringList(json['timing_rejection_codes']),
       paymentGraceSeconds: readInt(reservation?['payment_grace_seconds']),
       status: readEnum(
         json['status'],
@@ -268,10 +239,6 @@ class Offer {
   final PricingQuote? termsPricing;
 
   final Compatibility? termsCompatibility;
-
-  final OfferTiming? timing;
-  final OfferTiming? tripTiming;
-  final List<String> timingRejectionCodes;
 
   /// How long the sender has to fund a Deal once this offer is accepted.
   final int? paymentGraceSeconds;
@@ -387,7 +354,6 @@ class Match {
     this.trackingNumber,
     this.matchedDistanceBand,
     this.compatibility,
-    this.tripTiming,
     this.parcel,
     this.latestOffer,
     this.acceptedOffer,
@@ -417,7 +383,6 @@ class Match {
       ),
       matchedDistanceBand: DistanceBand.maybe(json['matched_distance_band']),
       compatibility: Compatibility.maybe(json['compatibility_snapshot']),
-      tripTiming: OfferTiming.maybe(json['trip_timing']),
       parcel: MatchParcel.maybe(json['parcel']),
       latestOffer: latest == null ? null : Offer.fromJson(latest),
       acceptedOffer: accepted == null ? null : Offer.fromJson(accepted),
@@ -448,7 +413,6 @@ class Match {
   final MatchStatus status;
   final DistanceBand? matchedDistanceBand;
   final Compatibility? compatibility;
-  final OfferTiming? tripTiming;
   final MatchParcel? parcel;
   final Offer? latestOffer;
   final Offer? acceptedOffer;

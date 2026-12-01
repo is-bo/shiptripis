@@ -1030,7 +1030,6 @@ def create_deal_balance_order(
     deal: Deal,
     sender_total_eur_cents: int,
     policy: Phase3Policy,
-    at: datetime,
 ) -> PaymentOrder:
     """Create the accepted Deal's balance obligation and apply any deposit.
 
@@ -1057,14 +1056,12 @@ def create_deal_balance_order(
         business_settings_version=policy.settings_version,
         terms_snapshot=policy.snapshot(),
     )
-    apply_posting_deposit_credit(order=order, deal=deal, at=at)
+    apply_posting_deposit_credit(order=order, deal=deal)
     return order
 
 
 @transaction.atomic
-def apply_posting_deposit_credit(
-    *, order: PaymentOrder, deal: Deal, at: datetime | None = None
-) -> int:
+def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     """Credit an eligible paid posting deposit into a deal balance. Idempotent.
 
     Atomic in its own right rather than relying on an ambient transaction: it
@@ -1147,13 +1144,11 @@ def apply_posting_deposit_credit(
     )
     _recompute_order_money(order)
     if order.status == PaymentOrder.Status.PAID:
-        _fund_deal_if_covered(order, route=route, at=at)
+        _fund_deal_if_covered(order, route=route)
     return credit
 
 
-def _fund_deal_if_covered(
-    order: PaymentOrder, *, route: FundingRoute | None = None, at: datetime | None = None
-) -> bool:
+def _fund_deal_if_covered(order: PaymentOrder, *, route: FundingRoute | None = None) -> bool:
     """Hand a fully covered balance order to the Deal funding service."""
 
     if order.purpose != PaymentOrder.Purpose.DEAL_BALANCE or order.deal_id is None:
@@ -1163,7 +1158,7 @@ def _fund_deal_if_covered(
 
     from apps.deals.services import fund_deal
 
-    result = fund_deal(deal_id=order.deal_id, order_id=order.pk, at=at)
+    result = fund_deal(deal_id=order.deal_id, order_id=order.pk)
     if result.changed:
         terms = result.terms
         ledger.record_deal_funding(
@@ -1722,8 +1717,7 @@ def _checkout_step(
     """
 
     with transaction.atomic():
-        locked = lock_payment_order_aggregate(order_id)
-        order = locked.order
+        order = lock_payment_order_aggregate(order_id).order
         if guest_link is not None:
             guest_link = _recheck_guest_link(order=order, link_id=guest_link.pk)
         elif actor_id is None or order.owner_id != actor_id:
@@ -1762,11 +1756,6 @@ def _checkout_step(
         decision = checkout_gate(replace(facts, at=now, resume_allowed=resume_allowed))
         if decision.refusal is not None:
             raise decision.refusal
-        if locked.deal_aggregate is not None:
-            from apps.deals.services import funding_timing
-
-            if funding_timing(locked.deal_aggregate, at=now) is None:
-                raise OrderNotCollectable("The deal no longer has a feasible reserved pickup.")
         if decision.action != "reuse":
             amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy, fx_source=fx_source)
         attempt = decision.attempt
@@ -3026,19 +3015,10 @@ def reconcile_attempt(
     # Money that the obligation cannot absorb is recorded honestly and refunded,
     # never quietly dropped and never allowed to fund anything twice.
     deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
-    from apps.deals.services import funding_timing
-
     absorbable = (
         order.cancelled_at is None
         and order.outstanding_eur_cents >= attempt.amount_eur_cents
-        and (
-            not deal_balance
-            or (
-                order.is_collectable
-                and locked.deal_aggregate is not None
-                and funding_timing(locked.deal_aggregate, at=now) is not None
-            )
-        )
+        and (not deal_balance or order.is_collectable)
     )
     route = None
     if absorbable and deal_balance:
@@ -3104,7 +3084,7 @@ def reconcile_attempt(
         if order.status == PaymentOrder.Status.PAID:
             _publish_request_after_deposit(order, at=now)
     elif order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
-        _fund_deal_if_covered(order, route=route, at=now)
+        _fund_deal_if_covered(order, route=route)
 
     _publish(
         channels.PAYMENT_CAPTURED,

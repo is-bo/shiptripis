@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import copy
 from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import ROUND_CEILING, Decimal
@@ -33,6 +34,14 @@ MATCHING_VERSION = "v1-matching-3"
 ADJUSTABLE_TIMING_CODES = frozenset(
     {"pickup_within_ready_window", "delivery_before_deadline"}
 )
+#: The sender can resolve these by updating the parcel's city to the trip's stop.
+CITY_DIFFERENCE_CODES = frozenset({"pickup_city_differs", "delivery_city_differs"})
+#: Every failure the sender can resolve by updating their own parcel.
+ADJUSTABLE_CODES = ADJUSTABLE_TIMING_CODES | CITY_DIFFERENCE_CODES
+#: The failures that say a parcel city is not on the trip in the right order.
+ROUTE_STOP_CODES = frozenset(
+    {"pickup_stop_on_route", "delivery_stop_on_route", "pickup_before_delivery"}
+)
 ACTIVE_DEAL_STATUSES = (
     Deal.Status.OFFER_ACCEPTED,
     Deal.Status.PAYMENT_REQUIRED,
@@ -45,6 +54,25 @@ ACTIVE_DEAL_STATUSES = (
     Deal.Status.PROTECTION_WINDOW,
     Deal.Status.DISPUTED,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class RouteDifference:
+    """Where a trip boards or leaves when a parcel city is not one of its stops.
+
+    Each place is the trip's own stop locality in the parcel city's country;
+    ``None`` means that end already is the parcel's city. Distances are
+    straight-line metres between the two catalogue cities.
+    """
+
+    pickup_place: Place | None
+    pickup_distance_meters: int | None
+    delivery_place: Place | None
+    delivery_distance_meters: int | None
+
+    @property
+    def distance_meters(self) -> int:
+        return (self.pickup_distance_meters or 0) + (self.delivery_distance_meters or 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,14 +96,16 @@ class CompatibilityResult:
     capacity_remaining_by_leg: tuple[dict, ...]
     limitations: tuple[str, ...]
     route_provider: str | None
+    #: Set only on a route alternative (`evaluate_route_alternative`).
+    route_difference: RouteDifference | None = None
 
     @property
     def discoverable(self) -> bool:
-        """A direct fit or a future route with only adjustable date conflicts."""
+        """A direct fit, or one the sender can reach by updating the parcel."""
 
         return self.compatible or (
             bool(self.rejection_codes)
-            and ADJUSTABLE_TIMING_CODES.issuperset(self.rejection_codes)
+            and ADJUSTABLE_CODES.issuperset(self.rejection_codes)
         )
 
     def as_dict(self) -> dict:
@@ -971,3 +1001,203 @@ def evaluate_compatibility(
         limitations=tuple(dict.fromkeys(limitations)),
         route_provider=None,
     )
+
+
+def _city_distance_meters(first: Place, second: Place) -> int | None:
+    """Straight-line metres between two catalogue cities, if both have coordinates."""
+
+    if first.pk == second.pk:
+        return 0
+    if None in (first.latitude, first.longitude, second.latitude, second.longitude):
+        return None
+    return haversine_meters(
+        GeoPoint(float(first.latitude), float(first.longitude)),
+        GeoPoint(float(second.latitude), float(second.longitude)),
+    )
+
+
+def _alternative_stop_pairs(
+    delivery_request: DeliveryRequest, journey: Journey, legs: list[JourneyLeg]
+) -> list[tuple]:
+    """Ordered stop pairs in the parcel's two countries, closest first.
+
+    A boarding stop must lie nearer the parcel's origin than its destination,
+    and a drop-off stop nearer its destination than its origin, so a trip
+    heading the other way is never offered. The pair made of both parcel
+    cities is left to the exact evaluation.
+    """
+
+    def locality(place: Place | None) -> Place | None:
+        return place.resolve_matching_locality() if place is not None else None
+
+    wanted_pickup = locality(delivery_request.pickup_place)
+    wanted_delivery = locality(delivery_request.delivery_place)
+    if wanted_pickup is None or wanted_delivery is None:
+        return []
+    stops = [
+        locality(place)
+        for place in (legs[0].origin_place, *(leg.destination_place for leg in legs))
+    ]
+    pairs = []
+    for board, pickup in enumerate(stops[:-1]):
+        if (
+            pickup is None
+            or pickup.country_id != wanted_pickup.country_id
+            or not _stop_accepts_pickup(journey, legs, board)
+        ):
+            continue
+        to_pickup = _city_distance_meters(pickup, wanted_pickup)
+        toward_delivery = _city_distance_meters(pickup, wanted_delivery)
+        if to_pickup is None or toward_delivery is None or to_pickup >= toward_delivery:
+            continue
+        for leave in range(board + 1, len(stops)):
+            dropoff = stops[leave]
+            if (
+                dropoff is None
+                or dropoff.pk == pickup.pk
+                or dropoff.country_id != wanted_delivery.country_id
+                or not _stop_accepts_dropoff(journey, legs, leave)
+            ):
+                continue
+            to_delivery = _city_distance_meters(dropoff, wanted_delivery)
+            toward_pickup = _city_distance_meters(dropoff, wanted_pickup)
+            if (
+                to_delivery is None
+                or toward_pickup is None
+                or to_delivery >= toward_pickup
+                or (pickup.pk == wanted_pickup.pk and dropoff.pk == wanted_delivery.pk)
+            ):
+                continue
+            pairs.append(
+                (
+                    to_pickup + to_delivery,
+                    leave - board,
+                    board,
+                    leave,
+                    pickup if pickup.pk != wanted_pickup.pk else None,
+                    dropoff if dropoff.pk != wanted_delivery.pk else None,
+                    pickup,
+                    dropoff,
+                    to_pickup,
+                    to_delivery,
+                )
+            )
+    pairs.sort(key=lambda pair: pair[:4])
+    return pairs
+
+
+def evaluate_route_alternative(
+    *,
+    delivery_request: DeliveryRequest,
+    journey: Journey,
+    policy: Phase2Policy,
+    at: datetime,
+    route_provider: RouteProvider | None = None,
+) -> CompatibilityResult | None:
+    """The closest stops this trip offers when a parcel city is not on it.
+
+    Each candidate pair is judged by the full engine on a copy of the parcel
+    whose cities are those stops, so the verdict is exactly what the sender
+    gets after updating the parcel to them. The first pair that is then a
+    direct fit, or only has date conflicts, is returned with the cities that
+    differ as rejection codes; it is never `compatible` itself.
+    """
+
+    legs = _journey_legs(journey)
+    for pair in _alternative_stop_pairs(delivery_request, journey, legs):
+        _, _, board, leave, new_pickup, new_dropoff, pickup, dropoff, to_pickup, to_delivery = (
+            pair
+        )
+        moved = copy(delivery_request)
+        moved.pickup_place = pickup
+        moved.delivery_place = dropoff
+        result = evaluate_compatibility(
+            delivery_request=moved,
+            journey=journey,
+            policy=policy,
+            at=at,
+            route_provider=route_provider,
+            _anchor_pair=(float(board), float(leave)),
+        )
+        if not result.discoverable:
+            continue
+        differences = [
+            {
+                "code": code,
+                "passed": False,
+                "details": {"stop": stop, "distance_meters": metres},
+            }
+            for code, stop, metres, differs in (
+                ("pickup_city_differs", board, to_pickup, new_pickup),
+                ("delivery_city_differs", leave, to_delivery, new_dropoff),
+            )
+            if differs is not None
+        ]
+        return replace(
+            result,
+            compatible=False,
+            rejection_codes=(
+                *(row["code"] for row in differences),
+                *result.rejection_codes,
+            ),
+            checks=(*result.checks, *differences),
+            route_difference=RouteDifference(
+                pickup_place=new_pickup,
+                pickup_distance_meters=to_pickup if new_pickup else None,
+                delivery_place=new_dropoff,
+                delivery_distance_meters=to_delivery if new_dropoff else None,
+            ),
+        )
+    return None
+
+
+def suggested_parcel_update(
+    *,
+    delivery_request: DeliveryRequest,
+    journey: Journey,
+    compatibility: CompatibilityResult,
+    at: datetime,
+) -> dict | None:
+    """The parcel fields that turn an adjustable result into a direct fit.
+
+    Built from public facts only: the trip's stop cities and its published leg
+    times. The pickup window becomes the traveler's time at the boarding stop,
+    from their arrival there (or now) until departure; a missed deadline
+    becomes the drop-off arrival. None when nothing the sender owns can fix it.
+    """
+
+    if compatibility.compatible or not compatibility.discoverable:
+        return None
+    if not compatibility.covered_legs:
+        return None
+    codes = set(compatibility.rejection_codes)
+    update: dict = {}
+    difference = compatibility.route_difference
+    if difference is not None and difference.pickup_place is not None:
+        update["pickup_place_id"] = difference.pickup_place.pk
+    if difference is not None and difference.delivery_place is not None:
+        update["delivery_place_id"] = difference.delivery_place.pk
+    boarding = compatibility.covered_legs[0]
+    arrival = compatibility.covered_legs[-1].arrive_at
+    departure = boarding.depart_at
+    ready_end = delivery_request.ready_window_end
+    if "pickup_within_ready_window" in codes:
+        legs = _journey_legs(journey)
+        index = next(i for i, leg in enumerate(legs) if leg.pk == boarding.pk)
+        reached = legs[index - 1].arrive_at if index else None
+        start = max(bound for bound in (at.replace(microsecond=0), reached) if bound)
+        if not start < departure:
+            return None
+        update["ready_window_start"] = start
+        update["ready_window_end"] = ready_end = departure
+    if "delivery_before_deadline" in codes:
+        update["deadline_at"] = arrival
+        if ready_end > arrival:
+            # The pickup window may not end after the deadline.
+            if not update.get("ready_window_start", delivery_request.ready_window_start) < departure:
+                return None
+            update["ready_window_end"] = departure
+    return {
+        key: value.isoformat() if isinstance(value, datetime) else value
+        for key, value in update.items()
+    }

@@ -237,14 +237,20 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
         self.assertEqual(self.ids(departing_after=end.isoformat()), [self.request.pk])
         self.assertEqual(self.ids(departing_after=(end + timedelta(minutes=1)).isoformat()), [])
 
-    def test_an_open_request_with_past_dates_can_still_be_browsed(self):
+    def test_an_open_request_with_a_past_pickup_window_is_still_browsed(self):
+        # The sender can update the window; only the deadline ends the listing.
         type(self.request).objects.filter(pk=self.request.pk).update(
             ready_window_start=self.now - timedelta(hours=3),
             ready_window_end=self.now - timedelta(hours=2),
-            deadline_at=self.now - timedelta(hours=1),
         )
         self.assertEqual(self.ids(), [self.request.pk])
         self.assertEqual(self.ids(departing_after=self.now.isoformat()), [])
+
+    def test_an_open_request_past_its_deadline_is_not_listed(self):
+        type(self.request).objects.filter(pk=self.request.pk).update(
+            deadline_at=self.now - timedelta(hours=1)
+        )
+        self.assertEqual(self.ids(), [])
 
     def test_newest_first(self):
         newer = self._request(self.algiers, self.jijel, title="Newer")

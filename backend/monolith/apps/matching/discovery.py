@@ -37,8 +37,11 @@ from apps.trips.transport_rules import sea_crossing_active_exists, sea_legs_enab
 
 from .compatibility import (
     ACTIVE_DEAL_STATUSES,
+    ADJUSTABLE_TIMING_CODES,
+    ROUTE_STOP_CODES,
     CompatibilityResult,
     evaluate_compatibility,
+    evaluate_route_alternative,
     _matching_locality_id,
 )
 from .listed_price import ListedPrice, listed_reward
@@ -148,6 +151,7 @@ class CandidateEvaluation:
             "delivery_request": self._request_block(),
             "journey": self._journey_block(compatibility),
             "compatibility": compatibility,
+            "route_difference": public_route_difference(self.compatibility),
             "pricing": public_pricing_payload(
                 self.pricing.as_dict() if self.pricing else None,
                 include_recommendation=include_recommendation,
@@ -182,6 +186,7 @@ class CandidateEvaluation:
             "delivery_request": self._request_block(cards=True),
             "journey": self._journey_block(compatibility, cards=True),
             "compatibility": compatibility,
+            "route_difference": public_route_difference(self.compatibility),
             "pricing": public_pricing_payload(
                 self.pricing.as_dict() if self.pricing else None,
                 include_recommendation=False,
@@ -217,6 +222,50 @@ def _endpoint(location, place: Place | None, *, cards: bool) -> dict | None:
     if location is not None:
         return PublicLocationSerializer(location).data
     return _place_summary(place)
+
+
+def public_route_difference(compatibility: CompatibilityResult) -> dict | None:
+    """The trip stops a route alternative asks the sender to reach for.
+
+    Each side is a card-level catalogue place and a whole-kilometre
+    straight-line gap between two cities both parties already name; the exact
+    handover points never ride here.
+    """
+
+    difference = compatibility.route_difference
+    if difference is None:
+        return None
+
+    def side(place: Place | None, metres: int | None) -> dict | None:
+        if place is None:
+            return None
+        return {"place": card_place(place), "distance_km": round((metres or 0) / 1000)}
+
+    return {
+        "pickup": side(difference.pickup_place, difference.pickup_distance_meters),
+        "delivery": side(
+            difference.delivery_place, difference.delivery_distance_meters
+        ),
+    }
+
+
+def _sort_group(compatibility: CompatibilityResult) -> tuple[int, int, bool]:
+    """Direct fit first, then an exact-route date conflict, then an alternative.
+
+    Alternatives are ordered by the straight-line gap they add, and at an equal
+    gap a date-fitting one comes before one that also needs new dates.
+    """
+
+    if compatibility.compatible:
+        return (0, 0, False)
+    difference = compatibility.route_difference
+    if difference is None:
+        return (1, 0, False)
+    return (
+        2,
+        difference.distance_meters,
+        bool(ADJUSTABLE_TIMING_CODES.intersection(compatibility.rejection_codes)),
+    )
 
 
 def phase2_policy() -> Phase2Policy:
@@ -473,6 +522,7 @@ def evaluate_candidate(
     policy: Phase2Policy,
     at=None,
     route_provider: RouteProvider | None = None,
+    alternatives: bool = False,
 ) -> CandidateEvaluation:
     at = at or timezone.now()
     compatibility = evaluate_compatibility(
@@ -482,6 +532,21 @@ def evaluate_candidate(
         at=at,
         route_provider=route_provider,
     )
+    if (
+        alternatives
+        and not compatibility.discoverable
+        and compatibility.rejection_codes
+        and ROUTE_STOP_CODES.issuperset(compatibility.rejection_codes)
+    ):
+        alternative = evaluate_route_alternative(
+            delivery_request=delivery_request,
+            journey=journey,
+            policy=policy,
+            at=at,
+            route_provider=route_provider,
+        )
+        if alternative is not None:
+            compatibility = alternative
     pricing = None
     ranking = None
     listed = None
@@ -591,9 +656,23 @@ def compatible_journeys_for_request(
         | Q(origin_place_id=delivery_locality.pk)
         | Q(destination_place_id=delivery_locality.pk)
     )
+    # A direct or alternative fit boards and leaves inside the parcel's two
+    # countries, so no other journey can carry it.
+    pickup_country_leg = JourneyLeg.objects.filter(
+        journey_id=OuterRef("pk"),
+        origin_place__country_id=pickup_locality.country_id,
+    )
+    delivery_country_leg = JourneyLeg.objects.filter(
+        journey_id=OuterRef("pk"),
+        destination_place__country_id=delivery_locality.country_id,
+    )
     from apps.trips.lifecycle import discoverable
     queryset = (
         discoverable(_matching_journey_queryset(at=at), at=at)
+        .filter(
+            Exists(pickup_country_leg),
+            Exists(delivery_country_leg),
+        )
         .filter(
             traveler__is_active=True,
             traveler__is_banned=False,
@@ -628,13 +707,14 @@ def compatible_journeys_for_request(
             policy=policy,
             at=at,
             route_provider=route_provider,
+            alternatives=True,
         )
         for journey in journeys
     ]
     discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
     discoverable_rows.sort(
         key=lambda row: (
-            not row.compatibility.compatible,
+            _sort_group(row.compatibility),
             -(row.ranking or {}).get("score", 0),
             row.compatibility.added_distance_meters,
             row.compatibility.covered_legs[0].depart_at,
@@ -670,6 +750,16 @@ def compatible_requests_for_journey(
         delivery_request_id=OuterRef("pk"),
         status__in=ACTIVE_DEAL_STATUSES,
     )
+    # A direct or alternative fit boards and leaves inside this trip's own stop
+    # countries, so no other request can ride it.
+    boarding_countries = {
+        leg.origin_place.country_id for leg in legs if leg.origin_place is not None
+    }
+    arrival_countries = {
+        leg.destination_place.country_id
+        for leg in legs
+        if leg.destination_place is not None
+    }
     queryset = (
         # K7-E: the places (with parents and served mappings) are read for
         # every candidate by compatibility and by the request block.
@@ -691,6 +781,8 @@ def compatible_requests_for_journey(
             # traveller — a posted request nobody can find is worse than the
             # bounce the rule was meant to prevent.
             actual_weight_kg__isnull=False,
+            pickup_place__country_id__in=boarding_countries,
+            delivery_place__country_id__in=arrival_countries,
         )
         .filter(
             Q(target_traveler__isnull=True) | Q(target_traveler_id=journey.traveler_id)
@@ -746,13 +838,14 @@ def compatible_requests_for_journey(
             policy=policy,
             at=at,
             route_provider=route_provider,
+            alternatives=True,
         )
         for delivery_request in queryset
     ]
     discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
     discoverable_rows.sort(
         key=lambda row: (
-            not row.compatibility.compatible,
+            _sort_group(row.compatibility),
             -(row.ranking or {}).get("score", 0),
             row.compatibility.added_distance_meters,
             row.delivery_request.created_at,
@@ -793,4 +886,5 @@ def explain_candidate(*, delivery_request_id: int, journey_id: int, at=None):
         policy=policy,
         at=at,
         route_provider=route_provider,
+        alternatives=True,
     )

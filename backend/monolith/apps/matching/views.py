@@ -91,7 +91,7 @@ def _offer_expired_response(offer: Offer) -> Response:
 
 
 def _refetch_match(pk: int) -> Match:
-    return _match_read_queryset().select_related("start_leg", "end_leg").get(pk=pk)
+    return _match_read_queryset().get(pk=pk)
 
 
 def _match_read_queryset():
@@ -164,7 +164,7 @@ class MatchDetailView(APIView):
 
     def get(self, request: Request, pk: int) -> Response:
         match = get_object_or_404(
-            _match_read_queryset().select_related("start_leg", "end_leg"),
+            _match_read_queryset(),
             pk=pk,
         )
         if not _is_party(match, request.user.id):

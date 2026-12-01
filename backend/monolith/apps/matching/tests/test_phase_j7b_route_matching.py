@@ -527,13 +527,29 @@ class RouteShapeTests(RouteMatchingFixture, TestCase):
         request = self.request_between(self.cdg, self.jijel, **self._window(self.d))
         self.assertTrue(self.verdict(request, self.journey).compatible)
 
-    def test_a_different_route_does_not_match(self):
+    def test_a_different_city_in_the_country_is_a_labelled_alternative(self):
+        # Oran is not on the trip, but the trip reaches Algeria, so the sender
+        # can bring the parcel to its Algiers stop. Exact matching still
+        # refuses; the browse list shows it as an alternative, never a fit.
         oran = self._locality("DZ", "Oran", "35.6976", "-0.6337")
         request = self.request_between(self.paris, oran, **self._window(self.d))
         verdict = self.verdict(request, self.journey)
         self.assertFalse(verdict.compatible)
         self.assertEqual(verdict.rejection_codes, ("delivery_stop_on_route",))
-        self.assertEqual(self.page(request)["state"], STATE_NO_CANDIDATES)
+
+        payload = self.page(request)
+        self.assertEqual(payload["state"], STATE_RESULTS)
+        self.assertEqual(payload["page"]["direct_total"], 0)
+        row = next(
+            candidate
+            for candidate in payload["results"]
+            if candidate["journey_id"] == self.journey.pk
+        )
+        self.assertEqual(row["differences"], ["delivery_city_differs"])
+        self.assertIsNone(row["route_difference"]["pickup"])
+        self.assertEqual(row["route_difference"]["delivery"]["place"]["name"], "Algiers")
+        self.assertGreater(row["route_difference"]["delivery"]["distance_km"], 0)
+        self.assertIsNone(row["proposal"])
 
     def test_the_reverse_direction_does_not_match(self):
         request = self.request_between(
@@ -636,23 +652,45 @@ class IncidentPairTests(RouteMatchingFixture, TestCase):
             [leg.pk for leg in control.covered_legs], [self.flight_11.pk]
         )
 
-    def test_find_travelers_omits_journey_11_and_finds_it_from_algiers(self):
-        self.assertEqual(self.page(self.request_1)["state"], STATE_NO_CANDIDATES)
-        self.assertIn(self.journey_11.pk, self.found(self.request_from(self.algiers)))
+    def test_find_travelers_shows_journey_11_as_a_route_alternative(self):
+        """From Jijel the trip is an alternative that boards at Algiers.
 
-    def test_the_quote_refusal_carries_the_stop_reason_in_the_public_shape(self):
+        The owner's rule: a nearby stop the sender can reach is shown and
+        labelled, never hidden and never claimed as a fit.
+        """
+
+        payload = self.page(self.request_1)
+        self.assertEqual(payload["state"], STATE_RESULTS)
+        row = next(
+            candidate
+            for candidate in payload["results"]
+            if candidate["journey_id"] == self.journey_11.pk
+        )
+        self.assertEqual(row["differences"], ["pickup_city_differs"])
+        self.assertEqual(row["route_difference"]["pickup"]["place"]["name"], "Algiers")
+        self.assertIsNone(row["route_difference"]["delivery"])
+        self.assertIsNone(row["proposal"])
+        self.assertEqual(payload["page"]["direct_total"], 0)
+
+        # The same request from Algiers is a direct fit on the same flight.
+        algiers_request = self.request_from(self.algiers)
+        self.assertEqual(self.page(algiers_request)["page"]["direct_total"], 1)
+        self.assertIn(self.journey_11.pk, self.found(algiers_request))
+
+    def test_the_quote_refusal_names_the_city_difference_in_the_public_shape(self):
         response = self.quote(self.request_1)
 
         self.assertEqual(response.status_code, 409, response.data)
         self.assertEqual(response.data["code"], "incompatible_candidate")
-        self.assertEqual(response.data["rejection_codes"], ["pickup_stop_on_route"])
+        self.assertEqual(response.data["rejection_codes"], ["pickup_city_differs"])
         compatibility = response.data["compatibility"]
-        # Exactly the allowlisted projection: no gate details, positions or
-        # covered legs for a pair that never reached the route.
+        # Exactly the allowlisted projection: the covered leg's published
+        # schedule, never a gate detail or a route position.
         self.assertEqual(set(compatibility), set(public_compatibility_payload({})))
-        self.assertEqual(compatibility["rejection_codes"], ["pickup_stop_on_route"])
-        self.assertEqual(compatibility["covered_legs"], [])
-        self.assertIsNone(compatibility["estimated_pickup_window"])
+        self.assertEqual(compatibility["rejection_codes"], ["pickup_city_differs"])
+        self.assertEqual(compatibility["covered_leg_ids"], [self.flight_11.pk])
+        self.assertNotIn("checks", compatibility)
+        self.assertNotIn("pickup_route_position", compatibility)
 
         self.assertEqual(self.quote(self.request_from(self.algiers)).status_code, 200)
 
@@ -703,17 +741,19 @@ class TimingTests(RouteMatchingFixture, TestCase):
         self.assertEqual(verdict.rejection_codes, ("delivery_before_deadline",))
         [candidate] = self.page(request)["results"]
         self.assertEqual(candidate["timing_fit"], "needs_coordination")
-        self.assertEqual(candidate["timing_rejection_codes"], ["delivery_before_deadline"])
+        self.assertEqual(candidate["differences"], ["delivery_before_deadline"])
 
+        # A quote is exact-only: it refuses to price a timing alternative and
+        # names the date the sender would have to move.
         response = client_for(self.sender).post(
             reverse("matches-quote-v1"),
             {"parcel_id": request.pk, "journey_id": self.journey.pk},
             format="json",
         )
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertFalse(response.data["compatibility"]["compatible"])
-        self.assertEqual(response.data["compatibility"]["rejection_codes"], ["delivery_before_deadline"])
-        self.assertIsNotNone(response.data["pricing"]["minimum_reward_eur_cents"])
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data["code"], "incompatible_candidate")
+        self.assertEqual(response.data["rejection_codes"], ["delivery_before_deadline"])
+        self.assertNotIn("pricing", response.data)
         self.assertNotIn("pickup_at", response.data["compatibility"])
 
     def test_a_future_boarding_leg_wins_over_an_elapsed_visit_to_the_same_city(self):
@@ -743,7 +783,16 @@ class TimingTests(RouteMatchingFixture, TestCase):
             row for row in self.page(request)["results"] if row["journey_id"] == journey.pk
         )
         self.assertEqual(candidate["timing_fit"], "needs_coordination")
-        self.assertEqual(candidate["proposal"]["start_leg_id"], legs[-1].pk)
+        # Proposing is exact-only; the row offers the parcel update instead.
+        self.assertIsNone(candidate["proposal"])
+        self.assertEqual(
+            candidate["parcel_update"]["ready_window_end"],
+            legs[-1].depart_at.isoformat(),
+        )
+        self.assertEqual(
+            {action["code"]: action["available"] for action in candidate["actions"]},
+            {"view_journey": True, "propose_offer": False, "update_parcel": True},
+        )
 
     def test_a_closed_stop_window_with_future_departure_can_still_be_discussed(self):
         JourneyStopDetail.objects.create(

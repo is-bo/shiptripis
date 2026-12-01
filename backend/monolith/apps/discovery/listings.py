@@ -8,8 +8,9 @@ has inventory ahead (`trips.lifecycle.discoverable`), the traveler is an
 active, unbanned member with a current ID check, every ticket the journey
 needs is approved (`trips.proofs`), every sea leg's crossing is open and the
 switch is on, and every leg still ahead has room by weight, volume and parcel
-slots. An open, untargeted request with no active Deal stays visible when
-its dates may need adjustment.
+slots. An open, untargeted request with no active Deal stays visible while its
+deadline is ahead, even when its pickup window has passed: the sender can
+still update it.
 
 **Cards are allowlists.** `trip_card` and `request_card` build their payload
 key by key from spec 4.2. A field that is not written here cannot be
@@ -295,9 +296,20 @@ def trip_card(
 # ---------------------------------------------------------------------------
 
 
-def listable_requests() -> QuerySet:
-    """Every open request a traveler may browse right now, card rows loaded."""
+def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet:
+    """Every open request a traveler may browse right now, card rows loaded.
 
+    A request whose deadline has passed is not listed. One whose pickup window
+    has passed still is, because its sender can update the window.
+
+    With no ``viewer_id`` this is the public browse: only untargeted requests.
+    A traveler passing their own id also sees a request aimed at them, which is
+    theirs to answer.
+    """
+
+    targets = Q(target_traveler__isnull=True)
+    if viewer_id is not None:
+        targets |= Q(target_traveler_id=viewer_id)
     active_deal = Deal.objects.filter(
         delivery_request_id=OuterRef("pk"), status__in=ACTIVE_DEAL_STATUSES
     )
@@ -310,12 +322,12 @@ def listable_requests() -> QuerySet:
         )
         .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
+            targets,
             kind=ParcelRequest.Kind.DELIVERY,
             status=ParcelRequest.Status.OPEN,
-            target_traveler__isnull=True,
             sender__is_active=True,
             sender__is_banned=False,
-            deadline_at__isnull=False,
+            deadline_at__gt=at,
             actual_weight_kg__isnull=False,
         )
         .alias(has_active_deal=Exists(active_deal))

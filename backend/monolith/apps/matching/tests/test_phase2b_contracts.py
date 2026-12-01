@@ -166,8 +166,10 @@ class Phase2BQuoteVersusExplainTests(Phase2BContractTestCase):
             "delivery_request",
             "journey",
             "compatibility",
+            "route_difference",
             "pricing",
         }
+        assert quote.data["route_difference"] is None
         assert "ranking" not in quote.data
         for internal in ("checks", "distance_components", "capacity_remaining_by_leg"):
             assert internal not in quote.data["compatibility"]

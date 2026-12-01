@@ -1,11 +1,12 @@
 """"I can carry this" (spec 4.4, kept by Ismail on 2026-11-11).
 
-A traveler signals interest in carrying the sender's parcel, including when
-the route fits and timing needs coordination. The matching engine checks
-eligibility with the same evaluation Find Travelers and the quote use.
-The signal then sends the sender exactly one notification carrying the two ids
-Find Travelers needs to focus on this traveler. It creates no match, no offer
-and no reservation, and carries no price: the sender still proposes first.
+A traveler signals interest in carrying the sender's parcel, including when a
+nearby stop or a date the sender can update is the only difference. The
+matching engine checks eligibility with the same evaluation Find Travelers and
+the quote use. The signal then sends the sender exactly one notification
+carrying the two ids Find Travelers needs to focus on this traveler. It creates
+no match, no offer and no reservation, and carries no price: the sender still
+proposes first.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from django.utils import timezone
 from apps.accounts.blocks import blocked_between
 from apps.core import channels, redis_bus
 from apps.core.marketplace_policy import marketplace_policy
+from apps.matching.compatibility import ADJUSTABLE_CODES
 from apps.matching.discovery import explain_candidate
 from apps.matching.public_contract import public_compatibility_payload
 from apps.trips.models import Journey
@@ -43,7 +45,7 @@ class IncompatibleInterest(DiscoveryError):
 
 
 def register_interest(*, traveler, request_id: int, journey_id: int):
-    """Record one signal and notify the sender once, returning any timing conflicts."""
+    """Record one signal and notify the sender once, returning the differences."""
 
     policy = marketplace_policy()
     if not policy.discovery.listings_enabled:
@@ -54,7 +56,10 @@ def register_interest(*, traveler, request_id: int, journey_id: int):
         )
     at = timezone.now()
     delivery_request = (
-        listable_requests().filter(pk=request_id).exclude(sender=traveler).first()
+        listable_requests(at=at, viewer_id=traveler.pk)
+        .filter(pk=request_id)
+        .exclude(sender=traveler)
+        .first()
     )
     if delivery_request is None:
         raise DiscoveryError(
@@ -74,6 +79,11 @@ def register_interest(*, traveler, request_id: int, journey_id: int):
         raise IncompatibleInterest(
             public_compatibility_payload(evaluation.compatibility.as_dict())
         )
+    differences = tuple(
+        code
+        for code in evaluation.compatibility.rejection_codes
+        if code in ADJUSTABLE_CODES
+    )
 
     with transaction.atomic():
         # One traveler's signals are serialised so the daily cap cannot be
@@ -83,7 +93,7 @@ def register_interest(*, traveler, request_id: int, journey_id: int):
             delivery_request_id=delivery_request.pk, journey_id=journey_id
         ).first()
         if existing is not None:
-            return existing, False, evaluation.compatibility.rejection_codes
+            return existing, False, differences
         sent_today = TravelerInterest.objects.filter(
             traveler=traveler, created_at__gt=at - CAP_WINDOW
         ).count()
@@ -104,4 +114,4 @@ def register_interest(*, traveler, request_id: int, journey_id: int):
             targets=[delivery_request.sender_id],
             idempotency_key=f"traveler_interest:{interest.pk}",
         )
-    return interest, True, evaluation.compatibility.rejection_codes
+    return interest, True, differences

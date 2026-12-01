@@ -251,6 +251,7 @@ class RequestsView(_PublicDiscoveryView):
         query = ListingQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         values = query.validated_data
+        at = timezone.now()
         try:
             if not marketplace_policy().discovery.listings_enabled:
                 return Response(_DISABLED_PAGE)
@@ -259,7 +260,7 @@ class RequestsView(_PublicDiscoveryView):
             return Response({"code": exc.code, "detail": str(exc)}, status=400)
         except _UNAVAILABLE as exc:
             return _refusal(exc)
-        queryset = listable_requests()
+        queryset = listable_requests(at=at)
         if (viewer_id := _viewer_id(request)) is not None:
             queryset = queryset.exclude(sender_id=viewer_id)
         queryset = queryset.filter(request_route_q(route)).order_by("-created_at", "-pk")
@@ -277,7 +278,7 @@ class InterestView(_MemberDiscoveryView):
         body = InterestCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         try:
-            interest, created, timing_codes = register_interest(
+            interest, created, differences = register_interest(
                 traveler=request.user,
                 request_id=pk,
                 journey_id=body.validated_data["journey_id"],
@@ -290,8 +291,7 @@ class InterestView(_MemberDiscoveryView):
                 "journey_id": interest.journey_id,
                 "sent_at": interest.created_at.isoformat(),
                 "created": created,
-                "timing_needs_coordination": bool(timing_codes),
-                "timing_rejection_codes": list(timing_codes),
+                "differences": list(differences),
             },
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
@@ -347,7 +347,7 @@ class PersonView(_PublicDiscoveryView):
             trips = _trip_cards(journeys, at=at, policy=policy)
             requests = [
                 request_card(row)
-                for row in listable_requests()
+                for row in listable_requests(at=at)
                 .filter(sender_id=profile.user_id)
                 .order_by("-created_at", "-pk")[:PERSON_ITEMS_LIMIT]
             ]

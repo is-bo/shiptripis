@@ -168,8 +168,6 @@ class ApiErrorCode {
   static const matchNotPending = ApiErrorCode('match_not_pending');
   static const matchLegRangeMissing = ApiErrorCode('match_leg_range_missing');
   static const offerNotPending = ApiErrorCode('offer_not_pending');
-  static const proposalTimingRequired = ApiErrorCode('proposal_timing_required');
-  static const proposalTimingUnavailable = ApiErrorCode('proposal_timing_unavailable');
 
   /// L12A. The proposal's deadline has passed. Not a failure to report: the
   /// screen re-reads and shows the expired state with its next step.
@@ -421,8 +419,6 @@ class ApiErrorCode {
     'request_already_matched',
     'journey_not_active',
     'offer_not_pending',
-    'proposal_timing_required',
-    'proposal_timing_unavailable',
     'offer_economics_changed',
     'offer_economics_confirmation_required',
     'match_not_pending',

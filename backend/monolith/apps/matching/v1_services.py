@@ -28,12 +28,11 @@ from apps.routing.providers import (
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.trips.proofs import leg_requires_proof
 
-from .compatibility import ADJUSTABLE_TIMING_CODES, leg_reservations, request_volume_litres
+from .compatibility import leg_reservations, request_volume_litres
 from .discovery import evaluate_candidate, phase2_policy
 from .models import Match, MatchEvent, Offer
 from .offer_deadlines import deadline_passed, response_deadline, schedule_deadline_jobs
 from .offer_economics import commitment_terms
-from .offer_timing import OfferTiming, timing_rejection_codes
 from .policy import Phase2Policy
 
 
@@ -183,14 +182,6 @@ class IncompatibleCandidate(OfferStateError):
     """
 
     code = "incompatible_candidate"
-
-
-class ProposalTimingUnavailable(OfferStateError):
-    code = "proposal_timing_unavailable"
-
-
-class ProposalTimingRequired(OfferStateError):
-    code = "proposal_timing_required"
 
 
 class _OfferEconomicsRefusal(OfferStateError):
@@ -437,7 +428,6 @@ def _v1_offer_values(
     *,
     evaluation,
     policy,
-    timing: OfferTiming | None,
 ) -> dict:
     settings_version = policy.settings_version
     economics = calculate_offer_economics(traveler_reward_eur_cents, settings_version)
@@ -458,8 +448,6 @@ def _v1_offer_values(
         # It is a record, never a term: the reward above is what was offered.
         "listed_price": evaluation.listed.as_dict() if evaluation.listed else None,
     }
-    if timing is not None:
-        snapshot["timing"] = timing.as_dict()
     return {
         **economics,
         "economics_version": Offer.EconomicsVersion.V1_EUR,
@@ -483,28 +471,16 @@ def _refuse_lapsed(offer: Offer, *, at) -> None:
         )
 
 
-def _timing_for_acceptance(offer: Offer) -> OfferTiming | None:
-    rejection_codes = timing_rejection_codes(offer)
-    if rejection_codes:
-        raise ProposalTimingRequired(
-            "Send a new offer with workable pickup and delivery times.",
-            rejection_codes=rejection_codes,
-        )
-    timing = OfferTiming.from_offer(offer)
-    if timing is None and "timing" in offer.terms_snapshot:
-        raise ProposalTimingUnavailable("The offer has no valid timing terms.")
-    return timing
-
-
 def _deadline_for(evaluation, *, policy: Phase2Policy, sent_at):
-    """Discussion can run up to published departure when pickup is unresolved."""
+    """The response deadline of an offer written from this evaluation.
+
+    The pickup time is the engine's own, from the evaluation that just passed;
+    the revision is the one the offer is priced under.
+    """
 
     return response_deadline(
         sent_at=sent_at,
-        pickup_at=(
-            evaluation.compatibility.pickup_at
-            or evaluation.compatibility.covered_legs[0].depart_at
-        ),
+        pickup_at=evaluation.compatibility.pickup_at,
         settings_version=policy.settings_version,
     )
 
@@ -519,14 +495,8 @@ def _validate_evaluation(
     policy: Phase2Policy | None = None,
     route_provider: RouteProvider | None = None,
     at=None,
-    allow_timing_discussion: bool = False,
-    timing: OfferTiming | None = None,
 ):
     policy = policy or phase2_policy()
-    if timing is not None:
-        if not timing.is_chronological():
-            raise ProposalTimingUnavailable("Pickup must be before delivery.")
-        delivery_request = timing.apply_to_request(delivery_request)
     try:
         evaluation = evaluate_candidate(
             delivery_request=delivery_request,
@@ -537,10 +507,7 @@ def _validate_evaluation(
         )
     except _FrozenRouteReplayMiss as exc:
         raise RouteInputsChanged(str(exc)) from exc
-    compatible = evaluation.compatibility.compatible
-    if allow_timing_discussion and timing is None:
-        compatible = evaluation.compatibility.discoverable
-    if not compatible:
+    if not evaluation.compatibility.compatible:
         rejection_codes = evaluation.compatibility.rejection_codes
         if CAPACITY_GATES.intersection(rejection_codes):
             raise CapacityExceeded(
@@ -554,11 +521,6 @@ def _validate_evaluation(
         for code, error_class in GATE_ERROR_CLASSES:
             if code in rejection_codes:
                 raise error_class(message, rejection_codes=rejection_codes)
-        if timing is not None and ADJUSTABLE_TIMING_CODES.issuperset(rejection_codes):
-            raise ProposalTimingUnavailable(
-                "The proposed times do not fit the trip's current schedule.",
-                rejection_codes=rejection_codes,
-            )
         raise IncompatibleCandidate(message, rejection_codes=rejection_codes)
     covered = evaluation.compatibility.covered_legs
     if not covered:
@@ -571,10 +533,6 @@ def _validate_evaluation(
     ):
         raise InvalidLegRange(
             "The submitted leg range does not match the server-calculated sub-route."
-        )
-    if timing is not None and evaluation.compatibility.delivery_at != timing.delivery_at:
-        raise ProposalTimingUnavailable(
-            "The proposed delivery time must match the trip's current arrival."
         )
     assert evaluation.pricing is not None
     minimum = evaluation.pricing.minimum_reward_eur_cents
@@ -594,8 +552,6 @@ def _preflight_evaluation(
     expected_start_leg_id: int,
     expected_end_leg_id: int,
     policy: Phase2Policy,
-    allow_timing_discussion: bool = False,
-    timing: OfferTiming | None = None,
 ) -> _FrozenRouteProvider:
     """Resolve every possible external route lookup before taking row locks."""
 
@@ -614,8 +570,6 @@ def _preflight_evaluation(
         expected_end_leg_id=expected_end_leg_id,
         policy=policy,
         route_provider=provider,
-        allow_timing_discussion=allow_timing_discussion,
-        timing=timing,
     )
     return provider.replay()
 
@@ -709,7 +663,6 @@ def create_sender_offer(
     end_leg_id: int,
     traveler_reward_eur_cents: int,
     note: str = "",
-    timing: OfferTiming | None = None,
 ) -> Offer:
     request_row = DeliveryRequest.objects.select_related(
         "sender", "pickup_location", "delivery_location"
@@ -739,8 +692,6 @@ def create_sender_offer(
         expected_start_leg_id=start_leg_id,
         expected_end_leg_id=end_leg_id,
         policy=phase2_policy(),
-        allow_timing_discussion=True,
-        timing=timing,
     )
     return _create_sender_offer_locked(
         sender=sender,
@@ -750,7 +701,6 @@ def create_sender_offer(
         end_leg_id=end_leg_id,
         traveler_reward_eur_cents=traveler_reward_eur_cents,
         note=note,
-        timing=timing,
         replay_provider=replay_provider,
     )
 
@@ -766,7 +716,6 @@ def _create_sender_offer_locked(
     traveler_reward_eur_cents: int,
     note: str,
     replay_provider: RouteProvider,
-    timing: OfferTiming | None,
 ) -> Offer:
     request_row = (
         DeliveryRequest.objects.select_for_update(
@@ -808,15 +757,12 @@ def _create_sender_offer_locked(
         expected_end_leg_id=end_leg_id,
         route_provider=replay_provider,
         at=sent_at,
-        allow_timing_discussion=True,
-        timing=timing,
     )
     legs = list(evaluation.compatibility.covered_legs)
     offer_values = _v1_offer_values(
         traveler_reward_eur_cents,
         evaluation=evaluation,
         policy=policy,
-        timing=timing,
     )
     deadline = _deadline_for(evaluation, policy=policy, sent_at=sent_at)
     match = Match.objects.create(
@@ -868,7 +814,6 @@ def counter_offer(
     actor: User,
     traveler_reward_eur_cents: int,
     note: str = "",
-    timing: OfferTiming | None = None,
 ) -> Offer:
     current = Offer.objects.select_related(
         "match", "match__parcel", "match__journey"
@@ -904,15 +849,12 @@ def counter_offer(
         expected_start_leg_id=match.start_leg_id,
         expected_end_leg_id=match.end_leg_id,
         policy=phase2_policy(),
-        allow_timing_discussion=True,
-        timing=timing,
     )
     return _counter_offer_locked(
         pending_offer_id=pending_offer.pk,
         actor=actor,
         traveler_reward_eur_cents=traveler_reward_eur_cents,
         note=note,
-        timing=timing,
         replay_provider=replay_provider,
     )
 
@@ -925,7 +867,6 @@ def _counter_offer_locked(
     traveler_reward_eur_cents: int,
     note: str,
     replay_provider: RouteProvider,
-    timing: OfferTiming | None,
 ) -> Offer:
     # Every V1 negotiation write locks in request -> Match -> Offer order.
     # Locking the request first also serializes acceptance against counters and
@@ -963,7 +904,6 @@ def _counter_offer_locked(
     )
     journey._matching_legs = _lock_journey_legs(journey)
     sent_at = timezone.now()
-    _refuse_lapsed(current, at=sent_at)
     policy, evaluation = _validate_evaluation(
         delivery_request=request_row,
         journey=journey,
@@ -972,8 +912,6 @@ def _counter_offer_locked(
         expected_end_leg_id=match.end_leg_id,
         route_provider=replay_provider,
         at=sent_at,
-        allow_timing_discussion=True,
-        timing=timing,
     )
     deadline = _deadline_for(evaluation, policy=policy, sent_at=sent_at)
     current.status = Offer.Status.COUNTERED
@@ -995,7 +933,6 @@ def _counter_offer_locked(
             traveler_reward_eur_cents,
             evaluation=evaluation,
             policy=policy,
-            timing=timing,
         ),
     )
     if deadline is not None:
@@ -1050,7 +987,6 @@ def accept_offer(
     if match.status != Match.Status.PENDING:
         raise MatchNotPending("The negotiation is no longer pending.")
     _refuse_blocked(match.sender_id, match.traveler_id)
-    timing = _timing_for_acceptance(current)
     if (
         current.traveler_reward_minor is None
         or current.business_settings_version is None
@@ -1074,7 +1010,6 @@ def accept_offer(
         expected_start_leg_id=match.start_leg_id,
         expected_end_leg_id=match.end_leg_id,
         policy=Phase2Policy.from_settings(current.business_settings_version),
-        timing=timing,
     )
     return _accept_offer_locked(
         pending_offer_id=pending_offer.pk,
@@ -1137,7 +1072,6 @@ def _accept_offer_locked(
     if match.status != Match.Status.PENDING:
         raise MatchNotPending("The negotiation is no longer pending.")
     _refuse_blocked(match.sender_id, match.traveler_id)
-    timing = _timing_for_acceptance(current)
 
     if request_row.status != ParcelRequest.Status.OPEN:
         raise RequestAlreadyMatched(
@@ -1181,7 +1115,6 @@ def _accept_offer_locked(
         policy=offer_policy,
         route_provider=replay_provider,
         at=eligibility_at,
-        timing=timing,
     )
     legs = list(evaluation.compatibility.covered_legs)
     weight = getattr(request_row, "actual_weight_kg", None)
@@ -1228,15 +1161,6 @@ def _accept_offer_locked(
     terms = commitment_terms(current, boost)
     _confirm_committed_economics(terms, confirmation)
 
-    now = timezone.now()
-    _refuse_lapsed(current, at=now)
-    pickup_at = evaluation.compatibility.pickup_at
-    assert pickup_at is not None
-    if pickup_at <= now:
-        raise IncompatibleCandidate(
-            "The feasible pickup window has closed.",
-            rejection_codes=("pickup_within_ready_window",),
-        )
     deal = Deal.objects.create(
         accepted_offer=current,
         match=match,
@@ -1245,10 +1169,10 @@ def _accept_offer_locked(
         sender_id=match.sender_id,
         traveler_id=match.traveler_id,
         status=Deal.Status.PAYMENT_REQUIRED,
-        agreed_pickup_at=pickup_at,
     )
     terms.deal = deal
     terms.save(force_insert=True)
+    now = timezone.now()
     grace_seconds = current.terms_snapshot.get("reservation", {}).get(
         "payment_grace_seconds",
         policy.payment_grace_seconds,
@@ -1261,7 +1185,7 @@ def _accept_offer_locked(
         raise InvalidReservationGrace(
             "The offer has an invalid reservation grace snapshot."
         )
-    reservation_expires_at = min(now + timedelta(seconds=grace_seconds), pickup_at)
+    reservation_expires_at = now + timedelta(seconds=grace_seconds)
     DealLegAllocation.objects.bulk_create(
         [
             DealLegAllocation(
@@ -1317,7 +1241,6 @@ def _accept_offer_locked(
         deal=deal,
         sender_total_eur_cents=int(current.sender_total_minor) + boost_due,
         policy=payment_policy,
-        at=now,
     )
     # Durable companion to the reservation sweep: the release obligation exists
     # in the database from the moment capacity is reserved, so it survives a
