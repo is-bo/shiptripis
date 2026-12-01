@@ -1927,5 +1927,20 @@
   "paymentFundingRouteUnavailable": "لا توجد حاليًا طريقة دفع متاحة لهذه التوصيلة.",
   "guestShareUnavailable": "مشاركة رابط الدفع غير متاحة حاليًا.",
   "guestManagePaymentLink": "إدارة رابط الدفع",
-  "guestPaymentUnavailable": "لا تتوفر حاليًا طريقة دفع لهذا الرابط."
+  "guestPaymentUnavailable": "لا تتوفر حاليًا طريقة دفع لهذا الرابط.",
+  "findTravelersOtherTripsTitle": "رحلات أخرى قد تناسبك",
+  "findTravelersOtherTripsBody": "تحتاج أولًا إلى تغيير مدينة الطرد أو تواريخه.",
+  "findTravelersNoDirectBody": "لا يوجد مسافر يطابق طردك تمامًا بعد. {count, plural, zero{لا توجد رحلات} one{رحلة واحدة قد تناسبك} two{رحلتان قد تناسبانك} few{{count} رحلات قد تناسبك} many{{count} رحلة قد تناسبك} other{{count} رحلة قد تناسبك}} إذا غيّرت تفاصيل طردك.",
+  "updateParcelTitle": "حدّث طردك لهذه الرحلة",
+  "updateParcelDeliveryTo": "تغيير التوصيل إلى {city}",
+  "updateParcelPickupTo": "تغيير الاستلام إلى {city}",
+  "updateParcelDates": "تغيير تواريخ طردي",
+  "updateParcelToFit": "تحديث طردي ليتوافق",
+  "updateParcelMeetingPointNote": "تُحذف نقطة اللقاء التي اخترتها في المدينة السابقة.",
+  "updateParcelOffersNote": "يُسحب أي عرض أرسلته لهذا الطرد.",
+  "updateParcelMoneyNote": "يبقى سعرك وعربونك وتعزيزك كما هي.",
+  "updateParcelConfirm": "تحديث الطرد",
+  "updateParcelDone": "تم تحديث الطرد.",
+  "updateParcelNotAllowed": "لم يعد من الممكن تغيير هذا الطرد.",
+  "updateParcelStale": "هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى."
 }

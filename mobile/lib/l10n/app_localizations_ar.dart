@@ -6697,4 +6697,68 @@ class LAr extends L {
   @override
   String get guestPaymentUnavailable =>
       'لا تتوفر حاليًا طريقة دفع لهذا الرابط.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'رحلات أخرى قد تناسبك';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'تحتاج أولًا إلى تغيير مدينة الطرد أو تواريخه.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count رحلة قد تناسبك',
+      many: '$count رحلة قد تناسبك',
+      few: '$count رحلات قد تناسبك',
+      two: 'رحلتان قد تناسبانك',
+      one: 'رحلة واحدة قد تناسبك',
+      zero: 'لا توجد رحلات',
+    );
+    return 'لا يوجد مسافر يطابق طردك تمامًا بعد. $_temp0 إذا غيّرت تفاصيل طردك.';
+  }
+
+  @override
+  String get updateParcelTitle => 'حدّث طردك لهذه الرحلة';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'تغيير التوصيل إلى $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'تغيير الاستلام إلى $city';
+  }
+
+  @override
+  String get updateParcelDates => 'تغيير تواريخ طردي';
+
+  @override
+  String get updateParcelToFit => 'تحديث طردي ليتوافق';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'تُحذف نقطة اللقاء التي اخترتها في المدينة السابقة.';
+
+  @override
+  String get updateParcelOffersNote => 'يُسحب أي عرض أرسلته لهذا الطرد.';
+
+  @override
+  String get updateParcelMoneyNote => 'يبقى سعرك وعربونك وتعزيزك كما هي.';
+
+  @override
+  String get updateParcelConfirm => 'تحديث الطرد';
+
+  @override
+  String get updateParcelDone => 'تم تحديث الطرد.';
+
+  @override
+  String get updateParcelNotAllowed => 'لم يعد من الممكن تغيير هذا الطرد.';
+
+  @override
+  String get updateParcelStale =>
+      'هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى.';
 }

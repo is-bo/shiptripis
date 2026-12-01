@@ -6810,4 +6810,67 @@ class LFr extends L {
   @override
   String get guestPaymentUnavailable =>
       'Aucun moyen de paiement n’est actuellement disponible pour ce lien.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'Autres trajets possibles';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'Il faut d’abord modifier la ville ou les dates de votre colis.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trajets pourraient convenir',
+      one: '1 trajet pourrait convenir',
+    );
+    return 'Aucun voyageur ne correspond encore exactement à votre colis. $_temp0 si vous modifiez votre colis.';
+  }
+
+  @override
+  String get updateParcelTitle => 'Mettre à jour votre colis pour ce trajet';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Changer la livraison pour $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Changer la remise pour $city';
+  }
+
+  @override
+  String get updateParcelDates => 'Changer les dates de mon colis';
+
+  @override
+  String get updateParcelToFit =>
+      'Mettre à jour mon colis pour qu’il corresponde';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'Un point de rendez-vous choisi dans l’ancienne ville est supprimé.';
+
+  @override
+  String get updateParcelOffersNote =>
+      'Toute offre déjà envoyée pour ce colis est retirée.';
+
+  @override
+  String get updateParcelMoneyNote =>
+      'Votre prix, votre acompte et votre Boost restent inchangés.';
+
+  @override
+  String get updateParcelConfirm => 'Mettre à jour le colis';
+
+  @override
+  String get updateParcelDone => 'Colis mis à jour.';
+
+  @override
+  String get updateParcelNotAllowed => 'Ce colis ne peut plus être modifié.';
+
+  @override
+  String get updateParcelStale =>
+      'Ces changements ne sont plus possibles. Actualisez la liste et réessayez.';
 }

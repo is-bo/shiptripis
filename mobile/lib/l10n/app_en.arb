@@ -3419,5 +3419,78 @@
   "paymentFundingRouteUnavailable": "No payment method can be used for this delivery right now.",
   "guestShareUnavailable": "This payment link cannot be shared right now.",
   "guestManagePaymentLink": "Manage payment link",
-  "guestPaymentUnavailable": "No payment methods are available for this link right now."
+  "guestPaymentUnavailable": "No payment methods are available for this link right now.",
+  "findTravelersOtherTripsTitle": "Other trips that could work",
+  "@findTravelersOtherTripsTitle": {
+    "description": "Section heading above the partial matches on Find Travelers."
+  },
+  "findTravelersOtherTripsBody": "They need a change to your parcel's city or dates first.",
+  "@findTravelersOtherTripsBody": {
+    "description": "findTravelersOtherTripsBody"
+  },
+  "findTravelersNoDirectBody": "No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.",
+  "@findTravelersNoDirectBody": {
+    "description": "Shown above the list when every candidate needs a parcel change.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "updateParcelTitle": "Update your parcel for this trip",
+  "@updateParcelTitle": {
+    "description": "updateParcelTitle"
+  },
+  "updateParcelDeliveryTo": "Change delivery to {city}",
+  "@updateParcelDeliveryTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "updateParcelPickupTo": "Change pickup to {city}",
+  "@updateParcelPickupTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "updateParcelDates": "Change my parcel's dates",
+  "@updateParcelDates": {
+    "description": "updateParcelDates"
+  },
+  "updateParcelToFit": "Update my parcel to fit",
+  "@updateParcelToFit": {
+    "description": "updateParcelToFit"
+  },
+  "updateParcelMeetingPointNote": "A meeting point you chose in the old city is removed.",
+  "@updateParcelMeetingPointNote": {
+    "description": "updateParcelMeetingPointNote"
+  },
+  "updateParcelOffersNote": "Any offer you already sent for this parcel is withdrawn.",
+  "@updateParcelOffersNote": {
+    "description": "updateParcelOffersNote"
+  },
+  "updateParcelMoneyNote": "Your price, deposit and Boost stay the same.",
+  "@updateParcelMoneyNote": {
+    "description": "updateParcelMoneyNote"
+  },
+  "updateParcelConfirm": "Update parcel",
+  "@updateParcelConfirm": {
+    "description": "updateParcelConfirm"
+  },
+  "updateParcelDone": "Parcel updated.",
+  "@updateParcelDone": {
+    "description": "updateParcelDone"
+  },
+  "updateParcelNotAllowed": "This parcel can't be changed any more.",
+  "@updateParcelNotAllowed": {
+    "description": "updateParcelNotAllowed"
+  },
+  "updateParcelStale": "These changes are no longer possible. Refresh the list and try again.",
+  "@updateParcelStale": {
+    "description": "updateParcelStale"
+  }
 }

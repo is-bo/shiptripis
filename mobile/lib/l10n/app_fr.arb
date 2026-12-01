@@ -1927,5 +1927,20 @@
   "paymentFundingRouteUnavailable": "Aucun moyen de paiement ne peut être utilisé pour cette livraison actuellement.",
   "guestShareUnavailable": "Ce lien de paiement ne peut pas être partagé actuellement.",
   "guestManagePaymentLink": "Gérer le lien de paiement",
-  "guestPaymentUnavailable": "Aucun moyen de paiement n’est actuellement disponible pour ce lien."
+  "guestPaymentUnavailable": "Aucun moyen de paiement n’est actuellement disponible pour ce lien.",
+  "findTravelersOtherTripsTitle": "Autres trajets possibles",
+  "findTravelersOtherTripsBody": "Il faut d’abord modifier la ville ou les dates de votre colis.",
+  "findTravelersNoDirectBody": "Aucun voyageur ne correspond encore exactement à votre colis. {count, plural, =1{1 trajet pourrait convenir} other{{count} trajets pourraient convenir}} si vous modifiez votre colis.",
+  "updateParcelTitle": "Mettre à jour votre colis pour ce trajet",
+  "updateParcelDeliveryTo": "Changer la livraison pour {city}",
+  "updateParcelPickupTo": "Changer la remise pour {city}",
+  "updateParcelDates": "Changer les dates de mon colis",
+  "updateParcelToFit": "Mettre à jour mon colis pour qu’il corresponde",
+  "updateParcelMeetingPointNote": "Un point de rendez-vous choisi dans l’ancienne ville est supprimé.",
+  "updateParcelOffersNote": "Toute offre déjà envoyée pour ce colis est retirée.",
+  "updateParcelMoneyNote": "Votre prix, votre acompte et votre Boost restent inchangés.",
+  "updateParcelConfirm": "Mettre à jour le colis",
+  "updateParcelDone": "Colis mis à jour.",
+  "updateParcelNotAllowed": "Ce colis ne peut plus être modifié.",
+  "updateParcelStale": "Ces changements ne sont plus possibles. Actualisez la liste et réessayez."
 }

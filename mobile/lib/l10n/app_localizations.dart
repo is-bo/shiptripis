@@ -11582,6 +11582,96 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No payment methods are available for this link right now.'**
   String get guestPaymentUnavailable;
+
+  /// Section heading above the partial matches on Find Travelers.
+  ///
+  /// In en, this message translates to:
+  /// **'Other trips that could work'**
+  String get findTravelersOtherTripsTitle;
+
+  /// findTravelersOtherTripsBody
+  ///
+  /// In en, this message translates to:
+  /// **'They need a change to your parcel\'s city or dates first.'**
+  String get findTravelersOtherTripsBody;
+
+  /// Shown above the list when every candidate needs a parcel change.
+  ///
+  /// In en, this message translates to:
+  /// **'No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.'**
+  String findTravelersNoDirectBody(int count);
+
+  /// updateParcelTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Update your parcel for this trip'**
+  String get updateParcelTitle;
+
+  /// No description provided for @updateParcelDeliveryTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change delivery to {city}'**
+  String updateParcelDeliveryTo(String city);
+
+  /// No description provided for @updateParcelPickupTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change pickup to {city}'**
+  String updateParcelPickupTo(String city);
+
+  /// updateParcelDates
+  ///
+  /// In en, this message translates to:
+  /// **'Change my parcel\'s dates'**
+  String get updateParcelDates;
+
+  /// updateParcelToFit
+  ///
+  /// In en, this message translates to:
+  /// **'Update my parcel to fit'**
+  String get updateParcelToFit;
+
+  /// updateParcelMeetingPointNote
+  ///
+  /// In en, this message translates to:
+  /// **'A meeting point you chose in the old city is removed.'**
+  String get updateParcelMeetingPointNote;
+
+  /// updateParcelOffersNote
+  ///
+  /// In en, this message translates to:
+  /// **'Any offer you already sent for this parcel is withdrawn.'**
+  String get updateParcelOffersNote;
+
+  /// updateParcelMoneyNote
+  ///
+  /// In en, this message translates to:
+  /// **'Your price, deposit and Boost stay the same.'**
+  String get updateParcelMoneyNote;
+
+  /// updateParcelConfirm
+  ///
+  /// In en, this message translates to:
+  /// **'Update parcel'**
+  String get updateParcelConfirm;
+
+  /// updateParcelDone
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel updated.'**
+  String get updateParcelDone;
+
+  /// updateParcelNotAllowed
+  ///
+  /// In en, this message translates to:
+  /// **'This parcel can\'t be changed any more.'**
+  String get updateParcelNotAllowed;
+
+  /// updateParcelStale
+  ///
+  /// In en, this message translates to:
+  /// **'These changes are no longer possible. Refresh the list and try again.'**
+  String get updateParcelStale;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

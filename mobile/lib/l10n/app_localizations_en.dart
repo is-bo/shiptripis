@@ -6728,4 +6728,67 @@ class LEn extends L {
   @override
   String get guestPaymentUnavailable =>
       'No payment methods are available for this link right now.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'Other trips that could work';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'They need a change to your parcel\'s city or dates first.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trips could work',
+      one: '1 trip could work',
+    );
+    return 'No traveler matches your parcel exactly yet. $_temp0 if you change your parcel.';
+  }
+
+  @override
+  String get updateParcelTitle => 'Update your parcel for this trip';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Change delivery to $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Change pickup to $city';
+  }
+
+  @override
+  String get updateParcelDates => 'Change my parcel\'s dates';
+
+  @override
+  String get updateParcelToFit => 'Update my parcel to fit';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'A meeting point you chose in the old city is removed.';
+
+  @override
+  String get updateParcelOffersNote =>
+      'Any offer you already sent for this parcel is withdrawn.';
+
+  @override
+  String get updateParcelMoneyNote =>
+      'Your price, deposit and Boost stay the same.';
+
+  @override
+  String get updateParcelConfirm => 'Update parcel';
+
+  @override
+  String get updateParcelDone => 'Parcel updated.';
+
+  @override
+  String get updateParcelNotAllowed =>
+      'This parcel can\'t be changed any more.';
+
+  @override
+  String get updateParcelStale =>
+      'These changes are no longer possible. Refresh the list and try again.';
 }

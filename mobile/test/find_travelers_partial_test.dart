@@ -1,0 +1,552 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/design/components/primitives.dart' show DetailRow;
+import 'package:shiptrip/features/requests/discovery_screen.dart';
+
+import 'support/fake_api.dart';
+import 'support/harness.dart';
+
+/// Package 3b, over the real client and the real decoder: partial matches
+/// under their own heading, and the sender's own parcel update in one tap.
+
+const _requestId = 5;
+
+Map<String, dynamic> _place(int id, String name) => {
+  'id': id,
+  'name': name,
+  'display_label': name,
+  'place_type': 'locality',
+  'country_code': 'DZ',
+  'iata_code': null,
+  'matching_locality_id': id,
+};
+
+Map<String, dynamic> _traveler(int journeyId, String name) => {
+  'id': 200 + journeyId,
+  'display_name': name,
+  'identity_verified': true,
+  'rating': {'state': 'rated', 'count': 3, 'average': 4.5},
+  'completed_deliveries': 3,
+};
+
+Map<String, dynamic> _route(int journeyId) => {
+  'stops': [
+    {
+      'place_id': 1,
+      'label': 'Paris',
+      'country_code': 'FR',
+      'airport_iata': 'CDG',
+    },
+    {
+      'place_id': 2,
+      'label': 'Algiers',
+      'country_code': 'DZ',
+      'airport_iata': 'ALG',
+    },
+  ],
+  'segments': [
+    {'journey_leg_id': journeyId, 'mode': 'FLIGHT'},
+  ],
+  'continues_before': false,
+  'continues_after': false,
+};
+
+Map<String, dynamic> _direct({required int journeyId, required String name}) =>
+    {
+      'journey_id': journeyId,
+      'traveler': _traveler(journeyId, name),
+      'route': _route(journeyId),
+      'route_fit': 'excellent',
+      'timing_fit': 'comfortable',
+      'differences': <String>[],
+      'route_difference': null,
+      'parcel_update': null,
+      'departs_at': '2026-12-02T10:00:00Z',
+      'arrives_at': '2026-12-02T14:00:00Z',
+      'transfers': 0,
+      'primary_mode': 'FLIGHT',
+      'match_reasons': [
+        {
+          'code': 'picks_up_in',
+          'params': {'place': 'Paris'},
+        },
+      ],
+      'caveats': <String>[],
+      'economics': {'currency': 'EUR', 'minimum_reward_eur_cents': 2000},
+      'proposal': {
+        'journey_id': journeyId,
+        'start_leg_id': journeyId,
+        'end_leg_id': journeyId,
+      },
+      'actions': [
+        {'code': 'view_journey', 'available': true},
+        {'code': 'propose_offer', 'available': true},
+      ],
+    };
+
+/// A trip that fits only after the sender changes their own parcel. `newCity`
+/// names the delivery city the trip asks for; null means the differences are
+/// dates only.
+Map<String, dynamic> _partial({
+  required int journeyId,
+  required String name,
+  required Map<String, dynamic> parcelUpdate,
+  List<String> differences = const ['delivery_city_differs'],
+  String? newCity = 'Constantine',
+}) => {
+  'journey_id': journeyId,
+  'traveler': _traveler(journeyId, name),
+  'route': _route(journeyId),
+  'route_fit': 'good',
+  'timing_fit': 'comfortable',
+  'differences': differences,
+  'route_difference': newCity == null
+      ? null
+      : {
+          'pickup': null,
+          'delivery': {'place': _place(77, newCity), 'distance_km': 95},
+        },
+  'parcel_update': parcelUpdate,
+  'departs_at': '2026-12-02T10:00:00Z',
+  'arrives_at': '2026-12-02T14:00:00Z',
+  'transfers': 0,
+  'primary_mode': 'FLIGHT',
+  'match_reasons': <Map<String, dynamic>>[],
+  'caveats': <String>[],
+  'economics': {'currency': 'EUR', 'minimum_reward_eur_cents': 2000},
+  'proposal': null,
+  'actions': [
+    {'code': 'view_journey', 'available': true},
+    {'code': 'propose_offer', 'available': false},
+    {'code': 'update_parcel', 'available': true},
+  ],
+};
+
+Map<String, dynamic> _summary() => {
+  'id': _requestId,
+  'chosen_reward_eur_cents': 3000,
+  'boost_eur_cents': 0,
+  'total_offered_reward_eur_cents': 3000,
+  'pickup_place': _place(11, 'Jijel'),
+  'delivery_place': _place(11, 'Jijel'),
+  'ready_window_start': '2026-12-02T08:00:00Z',
+  'ready_window_end': '2026-12-02T12:00:00Z',
+  'deadline_at': '2026-12-04T18:00:00Z',
+};
+
+Map<String, dynamic> _page({
+  required List<Map<String, dynamic>> results,
+  required int total,
+  int directTotal = 0,
+  int offset = 0,
+  bool hasMore = false,
+  int? nextOffset,
+}) => {
+  'state': 'results',
+  'sort': 'best_match',
+  'request_status': 'open',
+  'request': _summary(),
+  'page': {
+    'limit': 10,
+    'offset': offset,
+    'total': total,
+    'direct_total': directTotal,
+    'has_more': hasMore,
+    'next_offset': nextOffset,
+  },
+  'results': results,
+};
+
+FakeBackend _backend() => FakeBackend()
+  ..on(
+    'GET',
+    '/api/journeys/pricing-policy',
+    const FakeResponse(200, {'enabled': false}),
+  );
+
+Future<void> _open(
+  WidgetTester tester,
+  FakeBackend backend, {
+  Locale locale = const Locale('en'),
+  DeviceProfile device = DeviceProfile.android,
+}) async {
+  await pumpApp(
+    tester,
+    const DiscoveryScreen(requestId: _requestId),
+    container: containerFor(backend),
+    locale: locale,
+    device: device,
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('direct fits and other trips are separated once, across pages', (
+    tester,
+  ) async {
+    var calls = 0;
+    final backend = _backend();
+    backend.handle('GET', '/api/matches/find-travelers', (_) {
+      calls++;
+      if (calls == 1) {
+        return FakeResponse(
+          200,
+          _page(
+            results: [
+              _direct(journeyId: 201, name: 'Direct One'),
+              _direct(journeyId: 202, name: 'Direct Two'),
+              _partial(
+                journeyId: 203,
+                name: 'Partial One',
+                parcelUpdate: const {'delivery_place_id': 77},
+              ),
+              _partial(
+                journeyId: 204,
+                name: 'Partial Two',
+                parcelUpdate: const {'delivery_place_id': 77},
+              ),
+            ],
+            total: 6,
+            directTotal: 2,
+            hasMore: true,
+            nextOffset: 4,
+          ),
+        );
+      }
+      return FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 205,
+              name: 'Partial Three',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+            _partial(
+              journeyId: 206,
+              name: 'Partial Four',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+          ],
+          total: 6,
+          directTotal: 2,
+          offset: 4,
+        ),
+      );
+    });
+
+    final container = containerFor(backend);
+    await pumpApp(
+      tester,
+      const DiscoveryScreen(requestId: _requestId),
+      container: container,
+    );
+    await tester.pumpAndSettle();
+
+    final header = find.text('Other trips that could work');
+    expect(header, findsOneWidget);
+    final headerY = tester.getTopLeft(header).dy;
+    expect(headerY, greaterThan(tester.getTopLeft(find.text('Direct Two')).dy));
+    expect(headerY, lessThan(tester.getTopLeft(find.text('Partial One')).dy));
+    expect(
+      find.text("They need a change to your parcel's city or dates first."),
+      findsOneWidget,
+    );
+
+    unawaited(
+      container
+          .read(findTravelersControllerProvider(_requestId).notifier)
+          .loadMore(),
+    );
+    await tester.pumpAndSettle();
+
+    expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
+    expect(find.text('Other trips that could work'), findsOneWidget);
+  });
+
+  testWidgets('no direct fit says how many trips could work', (tester) async {
+    final backend = _backend();
+    backend.on(
+      'GET',
+      '/api/matches/find-travelers',
+      FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 301,
+              name: 'Partial One',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+            _partial(
+              journeyId: 302,
+              name: 'Partial Two',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+            _partial(
+              journeyId: 303,
+              name: 'Partial Three',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+          ],
+          total: 3,
+        ),
+      ),
+    );
+
+    await _open(tester, backend);
+
+    final notice = find.text(
+      'No traveler matches your parcel exactly yet. '
+      '3 trips could work if you change your parcel.',
+    );
+    expect(notice, findsOneWidget);
+    expect(
+      tester.getTopLeft(notice).dy,
+      lessThan(tester.getTopLeft(find.text('Partial One')).dy),
+    );
+  });
+
+  testWidgets('a delivery-only change names the city in the footer', (
+    tester,
+  ) async {
+    final backend = _backend();
+    backend.on(
+      'GET',
+      '/api/matches/find-travelers',
+      FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 401,
+              name: 'Karim',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+          ],
+          total: 1,
+        ),
+      ),
+    );
+
+    await _open(tester, backend);
+    await tester.tap(find.text('Karim'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Change delivery to Constantine'), findsOneWidget);
+    expect(find.text('Make an offer'), findsNothing);
+  });
+
+  testWidgets('a dates-only change reads "Change my parcel\'s dates"', (
+    tester,
+  ) async {
+    final backend = _backend();
+    backend.on(
+      'GET',
+      '/api/matches/find-travelers',
+      FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 501,
+              name: 'Amina',
+              differences: const ['pickup_within_ready_window'],
+              newCity: null,
+              parcelUpdate: const {
+                'ready_window_start': '2026-12-03T08:00:00Z',
+                'ready_window_end': '2026-12-03T12:00:00Z',
+              },
+            ),
+          ],
+          total: 1,
+        ),
+      ),
+    );
+
+    await _open(tester, backend);
+    await tester.tap(find.text('Amina'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Change my parcel's dates"), findsOneWidget);
+    expect(find.text('Make an offer'), findsNothing);
+  });
+
+  testWidgets(
+    'the confirm sheet shows old and new, sends exactly the update, then '
+    'offers the trip again',
+    (tester) async {
+      var reads = 0;
+      final backend = _backend();
+      backend.handle('GET', '/api/matches/find-travelers', (_) {
+        reads++;
+        // After the update, the server sees a direct fit for the same trip.
+        return FakeResponse(
+          200,
+          reads == 1
+              ? _page(
+                  results: [
+                    _partial(
+                      journeyId: 601,
+                      name: 'Karim',
+                      parcelUpdate: const {'delivery_place_id': 77},
+                    ),
+                  ],
+                  total: 1,
+                )
+              : _page(
+                  results: [_direct(journeyId: 601, name: 'Karim')],
+                  total: 1,
+                  directTotal: 1,
+                ),
+        );
+      });
+      backend.on(
+        'PATCH',
+        '/api/parcels/$_requestId',
+        const FakeResponse(200, {
+          'id': _requestId,
+          'status': 'open',
+          'withdrawn_proposals': 1,
+        }),
+      );
+
+      await _open(tester, backend);
+      await tester.tap(find.text('Karim'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change delivery to Constantine'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Update your parcel for this trip'), findsOneWidget);
+      // Old from the request summary, new from the trip's own difference.
+      expect(find.text('Jijel'), findsOneWidget);
+      expect(find.text('Constantine'), findsOneWidget);
+      // One notice carries the consequences, one line each.
+      expect(
+        find.textContaining('A meeting point you chose in the old city'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Any offer you already sent for this parcel'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Your price, deposit and Boost stay the same.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Update parcel'));
+      await tester.pumpAndSettle();
+
+      final patch = backend.lastTo('PATCH', '/api/parcels/$_requestId');
+      expect(patch, isNotNull);
+      expect(patch!.body, {'delivery_place_id': 77});
+      expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
+      expect(find.text('Parcel updated.'), findsOneWidget);
+      // The re-read row can propose, so the sender lands on the offer sheet.
+      expect(find.text('Send offer'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a parcel that cannot change stays open with the reason, once', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final backend = _backend();
+    backend.on(
+      'GET',
+      '/api/matches/find-travelers',
+      FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 701,
+              name: 'Karim',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+          ],
+          total: 1,
+        ),
+      ),
+    );
+    backend.handle('PATCH', '/api/parcels/$_requestId', (_) async {
+      await gate.future;
+      return const FakeResponse(409, {
+        'code': 'parcel_not_updatable',
+        'detail': 'Cannot update a parcel in this status.',
+        'parcel_status': 'matched',
+      });
+    });
+
+    await _open(tester, backend);
+    await tester.tap(find.text('Karim'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change delivery to Constantine'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    // The button is a spinner now; a second tap must not send a second PATCH.
+    await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+    await tester.pump();
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(backend.to('PATCH', '/api/parcels/$_requestId').length, 1);
+    expect(find.text("This parcel can't be changed any more."), findsOneWidget);
+    expect(find.text('Update your parcel for this trip'), findsOneWidget);
+  });
+
+  testWidgets('the confirm sheet holds at 360 px in Arabic, arrow mirrored', (
+    tester,
+  ) async {
+    final backend = _backend();
+    backend.on(
+      'GET',
+      '/api/matches/find-travelers',
+      FakeResponse(
+        200,
+        _page(
+          results: [
+            _partial(
+              journeyId: 801,
+              name: 'Karim',
+              parcelUpdate: const {'delivery_place_id': 77},
+            ),
+          ],
+          total: 1,
+        ),
+      ),
+    );
+
+    await _open(
+      tester,
+      backend,
+      locale: const Locale('ar'),
+      device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
+    );
+    await tester.tap(find.text('Karim'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تغيير التوصيل إلى Constantine'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('حدّث طردك لهذه الرحلة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final deliveryRow = find.byWidgetPredicate(
+      (widget) => widget is DetailRow && widget.label == 'التوصيل إلى',
+    );
+    expect(deliveryRow, findsOneWidget);
+    final arrow = find.descendant(
+      of: deliveryRow,
+      matching: find.byIcon(Icons.arrow_forward_rounded),
+    );
+    expect(arrow, findsOneWidget);
+    expect(tester.widget<Icon>(arrow).icon!.matchTextDirection, isTrue);
+    expect(Directionality.of(tester.element(arrow)), TextDirection.rtl);
+  });
+}

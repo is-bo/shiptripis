@@ -813,6 +813,14 @@ class RequestRepository {
     await _api.postObject('/api/parcels/$id/cancel'),
   );
 
+  /// The sender changes their open parcel to fit a partial match (3b). The
+  /// body is exactly the candidate's `parcel_update` map; the server
+  /// re-validates every field against the current parcel.
+  Future<DeliveryRequest> update(int id, Map<String, dynamic> changes) async =>
+      DeliveryRequest.fromJson(
+        await _api.patchObject('/api/parcels/$id', body: changes),
+      );
+
   /// Uploads the required item photo *before* the request exists.
   ///
   /// The order is the guarantee. Creating the request first and uploading
