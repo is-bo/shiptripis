@@ -96,7 +96,8 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 
 ## How does a proposal work? Who proposes first?
 - The sender proposes first, to a specific traveler's journey, with a reward in EUR cents. The traveler cannot start a negotiation.
-- The other side (not the proposer) can accept, decline or counter. Counter creates a new offer with a new price; the old one becomes `countered`. The proposer can withdraw while it is pending.
+- The other side (not the proposer) can accept, decline or counter (the app's button is "Propose another price"). Counter creates a new offer with a new price, never a message; the old one becomes `countered`. The proposer can withdraw while it is pending.
+- While payout profiles are on, a traveler who has not chosen a payout currency cannot counter, and no offer can be accepted for them by either side: refusal `payout_preference_required`. Only the currency is needed (Profile > Payout methods); bank details can come later. The sender's proposals are never refused for it.
 - Only one pending offer per negotiation. A negotiation ("match") is `pending` until an offer is accepted, declined, withdrawn or expires.
 - Checks at proposing: request is `open`; journey is active or in progress and not paused; the traveler is not the sender; a targeted request only accepts its target traveler; the journey must truly be compatible (route, timing, capacity); a partial match from Find Travelers cannot be proposed to until the sender changes the parcel to fit it. Boost cannot bypass compatibility. Price below minimum is refused (`reward_below_minimum`, with the minimum).
 - Offer statuses: `pending`, `countered`, `accepted`, `declined`, `withdrawn`, `expired`.
@@ -116,8 +117,8 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 - A deal is created with status `payment_required`. Prices, commission and Boost are frozen on the deal. Space on the traveler's legs is reserved for the payment grace period (seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form). The balance to pay is created after applying compatible posting deposit credit.
 - Offer becomes `accepted`, negotiation `accepted`, request `matched`. Competing pending offers on the same request are expired.
 - Accepting the same offer again returns the existing deal.
-- Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`.
-<!-- src: backend/monolith/apps/matching/v1_services.py, core/migrations/0006_seed_phase4_business_settings.py -->
+- Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`, `payout_preference_required` (the traveler has no payout currency yet), and from the posting deposit credit `funding_route_unavailable` (the paid deposit cannot pay this traveler: a different currency, or a euro payout without a Stripe Connect account, which is the case for every card-paid deposit while Connect is off) and `payout_profiles_disabled`. Nothing is created or moved on a refusal; the sender can choose another traveler or cancel for a full deposit refund.
+<!-- src: backend/monolith/apps/matching/v1_services.py, finance/payout_snapshots.py, core/migrations/0006_seed_phase4_business_settings.py -->
 
 ## What are all the deal statuses and what do they mean?
 | Status | Meaning |

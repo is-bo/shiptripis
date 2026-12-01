@@ -12,8 +12,9 @@
 /// server refuses, the refusal carries a machine code, and the screen refreshes
 /// and explains rather than insisting.
 ///
-/// The sender proposes first in V1. A traveller therefore never sees a
-/// "propose" affordance here — only accept, counter or decline on what arrived.
+/// The sender proposes first in V1. A traveller therefore never opens a
+/// negotiation here — only accept, decline, or propose another price in reply
+/// to what arrived.
 ///
 /// ## Money (J6.1)
 ///
@@ -61,6 +62,7 @@ import '../../domain/money_perspective.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../common/status_copy.dart';
+import '../discovery/discovery_actions.dart' show rejectionReasons;
 import 'offer_deadline.dart';
 
 class NegotiationScreen extends ConsumerStatefulWidget {
@@ -75,6 +77,16 @@ class NegotiationScreen extends ConsumerStatefulWidget {
 class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   bool _busy = false;
   bool _acceptPending = false;
+
+  /// The last payment or fit refusal, shown beside the offer it refused.
+  ///
+  /// It outlives a snackbar because its cause does: the fix may take the
+  /// traveler to another screen, and the sender needs the reason while they
+  /// decide whether to pick another traveler.
+  ({int offerId, ApiException error})? _refusal;
+
+  /// Anchors the notice so it can be scrolled into view when it appears.
+  final _refusalKey = GlobalKey();
 
   /// Held only while the offer on screen is provisional.
   LiveUnsubscribe? _economicsSubscription;
@@ -145,21 +157,49 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     );
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    setState(() => _busy = true);
+  Future<void> _run(Offer offer, Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _refusal = null;
+    });
     try {
       await action();
     } on ApiException catch (error) {
       if (!mounted) return;
-      // A stale-state refusal means this screen's picture of the world moved
-      // on. Refreshing is the fix, and the explanation comes from the code.
-      if (error.code.impliesStaleClientState) refreshVolatileState(ref);
-      // The deadline passed under the user's finger. That is not an error to
-      // report: the refresh above shows the expired state and its next step.
-      if (error.code == ApiErrorCode.offerExpired) return;
-      AppSnack.failure(context, error);
+      _handleRefusal(offer, error);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Turns a refusal into what the user sees.
+  ///
+  /// A payment or fit refusal is persistent: it stays true after a snackbar
+  /// would have gone, and its remedy is often a place to go. Every other code
+  /// keeps the transient snackbar.
+  void _handleRefusal(Offer offer, ApiException error) {
+    // A stale-state refusal means this screen's picture of the world moved
+    // on. Refreshing is the fix, and the explanation comes from the code.
+    if (error.code.impliesStaleClientState) refreshVolatileState(ref);
+    // The deadline passed under the user's finger. That is not an error to
+    // report: the refresh above shows the expired state and its next step.
+    if (error.code == ApiErrorCode.offerExpired) return;
+    switch (error.code) {
+      case ApiErrorCode.payoutPreferenceRequired ||
+          ApiErrorCode.fundingRouteUnavailable ||
+          ApiErrorCode.payoutProfilesDisabled ||
+          ApiErrorCode.incompatibleCandidate:
+        setState(() => _refusal = (offerId: offer.id, error: error));
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final notice = _refusalKey.currentContext;
+          if (notice == null || !mounted) return;
+          Scrollable.ensureVisible(
+            notice,
+            duration: AppMotion.respecting(context, AppMotion.fast),
+          );
+        });
+      default:
+        AppSnack.failure(context, error);
     }
   }
 
@@ -189,7 +229,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       );
       if (!confirmed || !mounted) return;
 
-      await _run(() async {
+      await _run(offer, () async {
         // Exactly the totals on the screen and in the dialog. If the sender
         // changed their Boost in the meantime the server refuses, the screen
         // refreshes, and the user is told the amounts moved.
@@ -230,7 +270,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       isDestructive: true,
     );
     if (!confirmed || !mounted) return;
-    await _run(() async {
+    await _run(offer, () async {
       await ref.read(matchingRepositoryProvider).decline(offer.id);
       if (!mounted) return;
       refreshVolatileState(ref);
@@ -239,7 +279,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   }
 
   Future<void> _withdraw(Offer offer) async {
-    await _run(() async {
+    await _run(offer, () async {
       await ref.read(matchingRepositoryProvider).withdraw(offer.id);
       if (!mounted) return;
       refreshVolatileState(ref);
@@ -254,24 +294,50 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     final perspective = match.moneyPerspectiveFor(account.id);
     if (perspective == null) return;
 
-    final cents = await showAppSheet<int>(
+    await showAppSheet<void>(
       context,
       builder: (sheetContext) => _CounterSheet(
         current: offer.travelerReward,
         boost: offer.hasBoost ? offer.boostTravelerBonus : null,
         perspective: perspective,
+        onSend: (cents) => _sendCounter(offer, cents),
       ),
     );
-    if (cents == null || !mounted) return;
+  }
 
-    await _run(() async {
+  /// Sends a counter from inside the sheet.
+  ///
+  /// A refusal the field can fix comes back as its message, so the sheet
+  /// stays open on the amount. Anything else is handled on the screen, and
+  /// the sheet closes.
+  Future<String?> _sendCounter(Offer offer, int cents) async {
+    setState(() {
+      _busy = true;
+      _refusal = null;
+    });
+    try {
       await ref
           .read(matchingRepositoryProvider)
           .counter(offerId: offer.id, travelerRewardEurCents: cents);
-      if (!mounted) return;
+      if (!mounted) return null;
       refreshVolatileState(ref);
       ref.invalidate(matchOffersProvider(widget.matchId));
-    });
+      return null;
+    } on ApiException catch (error) {
+      if (!mounted) return null;
+      if (error.code == ApiErrorCode.rewardBelowMinimum) {
+        final l = L.of(context);
+        final locale = Localizations.localeOf(context);
+        final minimum = error.intExtra('minimum_reward_eur_cents');
+        return minimum == null
+            ? l.staleRewardBelowMinimum
+            : l.offerBelowMinimum(Money.eurCents(minimum).format(locale));
+      }
+      _handleRefusal(offer, error);
+      return null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -324,6 +390,15 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                     onDeadlinePassed: () => refreshVolatileState(ref),
                   ),
                   const SizedBox(height: AppSpace.xl),
+                  if (_refusal case final refusal?
+                      when refusal.offerId == current.id) ...[
+                    _RefusalNotice(
+                      key: _refusalKey,
+                      error: refusal.error,
+                      perspective: perspective,
+                    ),
+                    const SizedBox(height: AppSpace.xl),
+                  ],
                 ],
 
                 _History(
@@ -647,6 +722,80 @@ class _CurrentOffer extends StatelessWidget {
   }
 }
 
+/// Why an accept or a counter was refused, kept beside the offer it refused.
+///
+/// A payment or fit refusal is a condition, not a failed tap: the traveler's
+/// payout setup is missing, the sender's deposit cannot fund this rail, or
+/// the parcel and trip stopped fitting. The traveler is sent to the fix; the
+/// sender is told what changed and what their choices are.
+class _RefusalNotice extends StatelessWidget {
+  const _RefusalNotice({
+    required this.error,
+    required this.perspective,
+    super.key,
+  });
+
+  final ApiException error;
+  final MoneyPerspective perspective;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final isSender = perspective.isSender;
+    var title = l.offerCannotAcceptTitle;
+    var tone = StatusTone.waiting;
+    var icon = Icons.info_outline_rounded;
+    String? actionLabel;
+    VoidCallback? onAction;
+    final String message;
+
+    switch (error.code) {
+      case ApiErrorCode.payoutPreferenceRequired when isSender:
+        message = l.offerPayoutCurrencySender;
+      case ApiErrorCode.payoutPreferenceRequired:
+        title = l.offerPayoutCurrencyTitle;
+        message = l.offerPayoutCurrencyTraveler;
+        tone = StatusTone.action;
+        icon = Icons.account_balance_wallet_outlined;
+        actionLabel = l.offerChoosePayoutCurrency;
+        onAction = () => context.openPayoutMethods();
+      case ApiErrorCode.fundingRouteUnavailable when isSender:
+        message = l.offerDepositRouteSender;
+      case ApiErrorCode.fundingRouteUnavailable:
+        message = l.offerDepositRouteTraveler;
+        icon = Icons.account_balance_wallet_outlined;
+        actionLabel = l.payoutMethodsTitle;
+        onAction = () => context.openPayoutMethods();
+      case ApiErrorCode.payoutProfilesDisabled:
+        message = l.offerPaymentsPaused;
+      default:
+        title = l.staleTitle;
+        message = _doesNotFitMessage(l);
+    }
+
+    return InfoNotice(
+      title: title,
+      message: message,
+      tone: tone,
+      icon: icon,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
+  }
+
+  /// The server's reasons, listed as `sendCarrySignal` lists them, or the
+  /// plain line when it sent none.
+  String _doesNotFitMessage(L l) {
+    final reasons = rejectionReasons(
+      l,
+      error.stringListExtra('rejection_codes'),
+    );
+    return reasons.isEmpty
+        ? l.offerNoLongerFits
+        : '${l.carryIncompatible}\n${reasons.map((r) => '• $r').join('\n')}';
+  }
+}
+
 class _History extends ConsumerWidget {
   const _History({
     required this.matchId,
@@ -801,7 +950,7 @@ class _Actions extends ConsumerWidget {
         if (offer.canCounter) ...[
           if (offer.canAccept) const SizedBox(height: AppSpace.sm),
           AppButton(
-            label: l.offerCounter,
+            label: l.offerProposeAnotherPrice,
             variant: AppButtonVariant.secondary,
             onPressed: disabled ? null : () => onCounter(offer),
           ),
@@ -858,23 +1007,33 @@ class _ExpiredNextStep extends ConsumerWidget {
   }
 }
 
-/// Enter a different reward.
+/// Enter a different price.
 ///
-/// Shows the current figure for reference and nothing else — the minimum is
-/// the server's to enforce, and it says so with `reward_below_minimum` and the
-/// real floor if this one is too low.
+/// Shows the current figure for reference. The minimum is still the server's
+/// to enforce, but a `reward_below_minimum` refusal now comes back into this
+/// field so the amount is corrected here rather than in a snackbar over a
+/// closed sheet.
 ///
 /// The amount entered is always the **base** reward. With a Boost on the
 /// request, the field says so and names the Boost that is added on top, so
 /// nobody counters "€40" believing it is the whole payment.
 class _CounterSheet extends StatefulWidget {
-  const _CounterSheet({required this.perspective, this.current, this.boost});
+  const _CounterSheet({
+    required this.perspective,
+    required this.onSend,
+    this.current,
+    this.boost,
+  });
 
   final MoneyPerspective perspective;
   final Money? current;
 
   /// The Boost the Traveler receives on top, when there is one.
   final Money? boost;
+
+  /// Sends the amount. A returned message is shown under the field and the
+  /// sheet stays open; null closes it.
+  final Future<String?> Function(int cents) onSend;
 
   @override
   State<_CounterSheet> createState() => _CounterSheetState();
@@ -886,6 +1045,7 @@ class _CounterSheetState extends State<_CounterSheet> {
   );
 
   String? _error;
+  bool _sending = false;
 
   @override
   void dispose() {
@@ -893,7 +1053,8 @@ class _CounterSheetState extends State<_CounterSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_sending) return;
     final cents = AppAmountField.centsOf(_amount);
     if (cents == null || cents <= 0) {
       final l = L.of(context);
@@ -906,7 +1067,20 @@ class _CounterSheetState extends State<_CounterSheet> {
       );
       return;
     }
-    Navigator.of(context).pop(cents);
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final refusal = await widget.onSend(cents);
+    if (!mounted) return;
+    if (refusal == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _sending = false;
+      _error = refusal;
+    });
   }
 
   @override
@@ -915,11 +1089,15 @@ class _CounterSheetState extends State<_CounterSheet> {
     final locale = Localizations.localeOf(context);
     final boost = widget.boost;
     return AppSheet(
-      title: l.offerCounter,
+      title: l.offerProposeAnotherPrice,
       subtitle: widget.perspective.isTraveler
           ? l.offerCounterTravelerExplainer
           : l.offerProposeExplainer,
-      footer: AppButton(label: l.offerSendCounter, onPressed: _submit),
+      footer: AppButton(
+        label: l.offerSendCounter,
+        isLoading: _sending,
+        onPressed: _sending ? null : _submit,
+      ),
       child: AppAmountField(
         label: boost != null
             ? l.offerBaseRewardLabel

@@ -323,6 +323,11 @@ class FindTravelersListedPriceTests(PricedWorld, TestCase):
 class OfferOnPricedJourneyTests(PricedWorld, TestCase):
     def setUp(self):
         self.build_priced_world()
+        # Acceptance and the traveler's counter need a chosen payout currency
+        # while profiles are on (O-01); this class is not about payout setup.
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.set_price(self.journey, 900, 1_000)
         self.evaluated = self.evaluation(self.parcel, self.journey)
         self.minimum = self.evaluated.pricing.minimum_reward_eur_cents

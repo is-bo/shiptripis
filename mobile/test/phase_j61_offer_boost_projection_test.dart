@@ -364,7 +364,9 @@ void main() {
         final backend = _backend(viewerIsSender: false, latest: _offer);
         final l = await _pump(tester, backend);
 
-        await tester.tap(find.widgetWithText(AppButton, l.offerCounter));
+        await tester.tap(
+          find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
+        );
         await tester.pumpAndSettle();
         final field = find.byType(AppAmountField);
         expect(

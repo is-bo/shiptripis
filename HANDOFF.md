@@ -190,6 +190,11 @@ screen, an uptime monitor, and the older findings (parcel photo GPS metadata, fu
 detail, own-card labels).
 
 ### 0.8 Follow-up packages (out-of-scope findings, not yet planned)
+- **Payments series: acceptances still refused (from the O-series, 2026-12-01):** a card (Stripe,
+  EUR) posting deposit reaches no traveler while Stripe Connect is off in production; a deposit and
+  a traveler in different currencies are refused; agreeing and being ready to pay are one step.
+  Ismail's future rule (DZD deposit kept by Wassla against its fee, EUR traveler paid in full) is
+  addendum section 23. Details: `docs/PHASE_O_SERIES_OFFERS.md`, "Still blocked".
 - **Stripe onboarding (Ismail, 2026-11-29):** Prefer one **Connect Stripe** action and let Stripe
   collect the account country during hosted onboarding. Revisit after F2. Any server design should
   check Stripe's reported country against the rollout allowlist and verify payout readiness before

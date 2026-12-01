@@ -268,7 +268,7 @@ class LAr extends L {
   String get staleTitle => 'تغيّر هذا';
 
   @override
-  String get staleRefreshAction => 'تحديث';
+  String get staleTryAgain => 'أعد تحميل هذه الشاشة ثم حاول مجددًا.';
 
   @override
   String get staleRequestNotOpen => 'لم يعد هذا الطلب مفتوحًا.';
@@ -1354,7 +1354,7 @@ class LAr extends L {
 
   @override
   String get offerProposeExplainer =>
-      'أنت تحدد ما سيربحه المسافر. يمكنه القبول أو الرفض أو الرد بمبلغ مختلف.';
+      'أنت تحدد ما سيربحه المسافر، وتُضاف رسوم Wassla إلى هذا المبلغ. يمكنه القبول أو الرفض أو اقتراح سعر آخر.';
 
   @override
   String get offerRewardLabel => 'مكافأة المسافر';
@@ -1366,10 +1366,13 @@ class LAr extends L {
   String get offerSend => 'إرسال العرض';
 
   @override
-  String get offerSendCounter => 'إرسال العرض المقابل';
+  String get offerSendCounter => 'إرسال هذا السعر';
 
   @override
   String get offerCounter => 'عرض مقابل';
+
+  @override
+  String get offerProposeAnotherPrice => 'اقتراح سعر آخر';
 
   @override
   String get offerAccept => 'قبول';
@@ -1439,7 +1442,7 @@ class LAr extends L {
 
   @override
   String get offerCounterTravelerExplainer =>
-      'اختر المبلغ الذي ستحصل عليه مقابل هذا التوصيل. يمكن للمُرسِل القبول أو الرفض أو تقديم عرض مقابل آخر.';
+      'اختر المبلغ الذي ستحصل عليه مقابل هذا التوصيل. تُضاف رسوم Wassla على المُرسِل، فلا تُخصم أبدًا من مبلغك. يمكن للمُرسِل القبول أو الرفض أو اقتراح سعر آخر.';
 
   @override
   String get offerYourOfferTitle => 'عرضك';
@@ -1477,6 +1480,38 @@ class LAr extends L {
   String offerBelowMinimum(String amount) {
     return 'اعرض $amount على الأقل';
   }
+
+  @override
+  String get offerPayoutCurrencyTitle => 'اختر طريقة تحويل أرباحك';
+
+  @override
+  String get offerPayoutCurrencyTraveler =>
+      'قبل أن تقبل سعرًا أو تقترحه، اختر العملة التي تريد أن تُحوَّل بها أرباحك. يمكنك إضافة بياناتك المصرفية لاحقًا.';
+
+  @override
+  String get offerChoosePayoutCurrency => 'اختيار عملة التحويل';
+
+  @override
+  String get offerCannotAcceptTitle => 'لا يمكن قبول هذا العرض بعد';
+
+  @override
+  String get offerPayoutCurrencySender =>
+      'لم يختر المسافر بعد طريقة تحويل أرباحه، لذا لا يمكن قبول هذا السعر. حاول مجددًا بعد قليل أو اختر مسافرًا آخر.';
+
+  @override
+  String get offerDepositRouteSender =>
+      'لا يمكن استخدام عربون النشر الذي دفعته للدفع لهذا المسافر، لذا لا يمكن قبول هذا العرض. يمكنك اختيار مسافر آخر، أو إلغاء الطرد واسترداد عربونك كاملًا.';
+
+  @override
+  String get offerDepositRouteTraveler =>
+      'لا تستطيع Wassla أن تدفع لك مقابل هذا الطرد وفق اختيارك الحالي للتحويل، لذا لا يمكن قبول هذا العرض بعد. راجع وسائل تحويل الأرباح أو تصفّح طرودًا أخرى.';
+
+  @override
+  String get offerPaymentsPaused =>
+      'قبول العروض متوقف مؤقتًا أثناء إعداد المدفوعات. حاول مجددًا لاحقًا.';
+
+  @override
+  String get offerNoLongerFits => 'تغيّر الطرد أو الرحلة، ولم يعودا متوافقين.';
 
   @override
   String get offerEmptyTitle => 'لا توجد عروض بعد';

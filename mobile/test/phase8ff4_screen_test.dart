@@ -340,7 +340,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(NegotiationScreen)));
-    expect(find.text(l.offerCounter), findsOneWidget);
+    expect(find.text(l.offerProposeAnotherPrice), findsOneWidget);
 
     accepted = true;
     await _emit(
@@ -352,7 +352,7 @@ void main() {
     );
 
     expect(find.text(l.offerStatusAccepted), findsWidgets);
-    expect(find.text(l.offerCounter), findsNothing);
+    expect(find.text(l.offerProposeAnotherPrice), findsNothing);
     expect(
       backend.to('GET', '/api/matches/77/offers').length,
       greaterThanOrEqualTo(2),

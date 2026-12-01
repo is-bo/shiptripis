@@ -585,11 +585,11 @@ abstract class L {
   /// **'This has changed'**
   String get staleTitle;
 
-  /// No description provided for @staleRefreshAction.
+  /// No description provided for @staleTryAgain.
   ///
   /// In en, this message translates to:
-  /// **'Refresh'**
-  String get staleRefreshAction;
+  /// **'Reload this screen and try again.'**
+  String get staleTryAgain;
 
   /// No description provided for @staleRequestNotOpen.
   ///
@@ -2478,7 +2478,7 @@ abstract class L {
   /// No description provided for @offerProposeExplainer.
   ///
   /// In en, this message translates to:
-  /// **'You choose what the traveler earns. They can accept, decline, or come back with a different amount.'**
+  /// **'You choose what the traveler earns. Wassla\'s fee is added on top of that amount. They can accept, decline or propose another price.'**
   String get offerProposeExplainer;
 
   /// No description provided for @offerRewardLabel.
@@ -2502,7 +2502,7 @@ abstract class L {
   /// No description provided for @offerSendCounter.
   ///
   /// In en, this message translates to:
-  /// **'Send counter-offer'**
+  /// **'Send this price'**
   String get offerSendCounter;
 
   /// No description provided for @offerCounter.
@@ -2510,6 +2510,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Counter'**
   String get offerCounter;
+
+  /// No description provided for @offerProposeAnotherPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Propose another price'**
+  String get offerProposeAnotherPrice;
 
   /// No description provided for @offerAccept.
   ///
@@ -2628,7 +2634,7 @@ abstract class L {
   /// No description provided for @offerCounterTravelerExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Choose how much you receive for this delivery. The sender can accept, decline, or counter again.'**
+  /// **'Choose how much you receive for this delivery. Wassla\'s fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.'**
   String get offerCounterTravelerExplainer;
 
   /// No description provided for @offerYourOfferTitle.
@@ -2684,6 +2690,60 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Offer at least {amount}'**
   String offerBelowMinimum(String amount);
+
+  /// No description provided for @offerPayoutCurrencyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how you\'ll be paid'**
+  String get offerPayoutCurrencyTitle;
+
+  /// No description provided for @offerPayoutCurrencyTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.'**
+  String get offerPayoutCurrencyTraveler;
+
+  /// No description provided for @offerChoosePayoutCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose payout currency'**
+  String get offerChoosePayoutCurrency;
+
+  /// No description provided for @offerCannotAcceptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This offer can\'t be accepted yet'**
+  String get offerCannotAcceptTitle;
+
+  /// No description provided for @offerPayoutCurrencySender.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.'**
+  String get offerPayoutCurrencySender;
+
+  /// No description provided for @offerDepositRouteSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Your posting deposit can\'t be used to pay this traveler, so this offer can\'t be accepted. You can choose another traveler, or cancel the parcel and get your deposit back in full.'**
+  String get offerDepositRouteSender;
+
+  /// No description provided for @offerDepositRouteTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla can\'t pay you for this parcel with your current payout choice, so this offer can\'t be accepted yet. Check your payout methods, or look at other parcels.'**
+  String get offerDepositRouteTraveler;
+
+  /// No description provided for @offerPaymentsPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepting offers is paused while payments are being set up. Please try again later.'**
+  String get offerPaymentsPaused;
+
+  /// No description provided for @offerNoLongerFits.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel or the trip changed, and they no longer fit together.'**
+  String get offerNoLongerFits;
 
   /// No description provided for @offerEmptyTitle.
   ///
