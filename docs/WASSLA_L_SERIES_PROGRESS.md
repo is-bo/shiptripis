@@ -68,6 +68,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | A1 | Offer a route alert after an empty search and after posting | Sonnet | high | not_started | | | | |
 | M3 | Other departure cities, browse only (after A1, M2) | Opus | high | parked | | | | replaced by M4 (owner decision of 2026-12-01: the sender updates their own parcel) |
 | M4 | Matching fixes: pickup dates, partial matches, "I can carry this" | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3m2jy2` | #86 | `3eed2ac` | `docs/PHASE_M4_MATCHING_FIXES.md` |
+| O | Offer acceptance and price negotiation (O-01 to O-03; O-01 partly, rest in the payments series) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-g2k67t` | #88 | `bde60b0` | `docs/PHASE_O_SERIES_OFFERS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
