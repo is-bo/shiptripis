@@ -958,7 +958,6 @@ class MatchingRepository {
     required int endLegId,
     required int travelerRewardEurCents,
     String note = '',
-    OfferTiming? timing,
   }) async => Offer.fromJson(
     await _api.postObject(
       '/api/matches/propose',
@@ -969,26 +968,20 @@ class MatchingRepository {
         'end_leg_id': endLegId,
         'traveler_reward_eur_cents': travelerRewardEurCents,
         'note': note,
-        if (timing != null) 'timing': timing.toJson(),
       },
     ),
   );
 
-  /// Counter with updated terms. Creates a **new** offer; the parent
+  /// Counter with a different reward. Creates a **new** offer; the parent
   /// becomes `countered`.
   Future<Offer> counter({
     required int offerId,
     required int travelerRewardEurCents,
     String note = '',
-    OfferTiming? timing,
   }) async => Offer.fromJson(
     await _api.postObject(
       '/api/offers/$offerId/counter',
-      body: {
-        'traveler_reward_eur_cents': travelerRewardEurCents,
-        'note': note,
-        if (timing != null) 'timing': timing.toJson(),
-      },
+      body: {'traveler_reward_eur_cents': travelerRewardEurCents, 'note': note},
     ),
   );
 

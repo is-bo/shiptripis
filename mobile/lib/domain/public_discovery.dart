@@ -636,18 +636,20 @@ class InterestResult {
   const InterestResult({
     required this.created,
     this.sentAt,
-    this.timingRejectionCodes = const [],
+    this.differences = const [],
   });
 
   factory InterestResult.fromJson(Map<String, dynamic> json) => InterestResult(
     created: readBool(json['created']),
     sentAt: readDate(json['sent_at']),
-    timingRejectionCodes: readStringList(json['timing_rejection_codes']),
+    differences: readStringList(json['differences']),
   );
 
   final bool created;
   final DateTime? sentAt;
-  final List<String> timingRejectionCodes;
+
+  /// The adjustable differences on the pair, empty when it is a direct fit.
+  final List<String> differences;
 }
 
 // ---------------------------------------------------------------------------

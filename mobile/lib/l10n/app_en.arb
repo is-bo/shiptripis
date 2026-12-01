@@ -561,16 +561,6 @@
   "offerUseRecommended": "Use suggested",
   "offerSend": "Send offer",
   "offerSendCounter": "Send counter-offer",
-  "offerTimingOptIn": "Propose pickup and delivery times",
-  "offerTimingOptInBody": "The other person can accept these times or reply with a counter-offer.",
-  "offerTimingPickup": "Parcel pickup",
-  "offerTimingDeparture": "Scheduled departure",
-  "offerTimingArrival": "Delivery at scheduled arrival",
-  "offerTimingProposedTitle": "Proposed timing",
-  "offerTimingTripTitle": "Published trip times",
-  "offerTimingInvalidPickup": "Choose a pickup time in the future and before arrival.",
-  "offerTimingRequired": "To book this delivery, one person must propose pickup and delivery times in a counter-offer and the other must accept them.",
-  "offerTimingUnavailable": "The proposed times are no longer available. Check the published trip times and choose a pickup time again.",
   "offerCounter": "Counter",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
@@ -2502,6 +2492,37 @@
   "carrySentTitle": "Sender notified",
   "carryAlreadySentTitle": "Already sent",
   "carrySentBody": "The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.",
+  "carrySentPartialBody": "We told the sender. They can change their parcel to fit your trip and then send you an offer.",
+  "partialPickupMoves": "Pickup would move to {city} ({km} km away)",
+  "@partialPickupMoves": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "partialDeliveryMoves": "Delivery would move to {city} ({km} km away)",
+  "@partialDeliveryMoves": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "partialPickupCityDiffers": "The trip doesn't leave from the parcel's pickup city",
+  "partialDeliveryCityDiffers": "The trip doesn't arrive in the parcel's delivery city",
+  "partialPickupDates": "Pickup dates would need to change",
+  "partialDeadline": "Arrives after the delivery deadline",
+  "partialLabelNearbyPickupAndDelivery": "Other pickup and delivery cities",
+  "partialLabelNearbyDelivery": "Other delivery city",
+  "partialLabelNearbyPickup": "Other pickup city",
+  "partialLabelDates": "Different dates",
   "carryIncompatible": "This parcel doesn't fit that trip:",
   "carryDailyCap": "You have reached today's limit for \"I can carry this\". Try again tomorrow.",
   "carryRequestGone": "That parcel is no longer open.",
@@ -2509,14 +2530,12 @@
   "rejectCapacity": "There isn't enough space left on every leg.",
   "rejectDeadline": "It would arrive after the deadline.",
   "rejectPickupWindow": "The traveler can’t collect the parcel during its pickup window.",
-  "rejectTiming": "The dates don't line up.",
-  "pickupTimingDiscuss": "Pickup timing needs discussion",
-  "deliveryDeadlineDiscuss": "Delivery deadline needs discussion",
-  "scheduleTimingDiscuss": "Timing needs discussion",
+  "rejectPickupStop": "This trip doesn't stop in the parcel's pickup city or country.",
+  "rejectDeliveryStop": "This trip doesn't stop in the parcel's delivery city or country.",
+  "rejectTiming": "This trip goes the other way or in the wrong order.",
   "findTravelersRouteDetails": "Route details",
-  "offerTimingNote": "Timing note (optional)",
-  "offerTimingNoteHelp": "Suggest a different time or ask when they are available.",
   "rejectRoute": "The detour from the route is too large.",
+  "rejectPlaceUnavailable": "One of the places isn't available for matching right now.",
   "rejectClosed": "One of them is no longer open.",
   "rejectVerification": "The traveler's verification isn't complete.",
   "rejectItem": "This item can't be carried on this trip.",

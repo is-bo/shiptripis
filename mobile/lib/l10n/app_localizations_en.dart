@@ -1372,40 +1372,6 @@ class LEn extends L {
   String get offerSendCounter => 'Send counter-offer';
 
   @override
-  String get offerTimingOptIn => 'Propose pickup and delivery times';
-
-  @override
-  String get offerTimingOptInBody =>
-      'The other person can accept these times or reply with a counter-offer.';
-
-  @override
-  String get offerTimingPickup => 'Parcel pickup';
-
-  @override
-  String get offerTimingDeparture => 'Scheduled departure';
-
-  @override
-  String get offerTimingArrival => 'Delivery at scheduled arrival';
-
-  @override
-  String get offerTimingProposedTitle => 'Proposed timing';
-
-  @override
-  String get offerTimingTripTitle => 'Published trip times';
-
-  @override
-  String get offerTimingInvalidPickup =>
-      'Choose a pickup time in the future and before arrival.';
-
-  @override
-  String get offerTimingRequired =>
-      'To accept, first send a counter-offer with pickup and delivery times for the other person to agree to.';
-
-  @override
-  String get offerTimingUnavailable =>
-      'The proposed times are no longer available. Check the published trip times and choose a pickup time again.';
-
-  @override
   String get offerCounter => 'Counter';
 
   @override
@@ -4650,6 +4616,47 @@ class LEn extends L {
       'The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.';
 
   @override
+  String get carrySentPartialBody =>
+      'We told the sender. They can change their parcel to fit your trip and then send you an offer.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'Pickup would move to $city ($km km away)';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'Delivery would move to $city ($km km away)';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'The trip doesn\'t leave from the parcel\'s pickup city';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'The trip doesn\'t arrive in the parcel\'s delivery city';
+
+  @override
+  String get partialPickupDates => 'Pickup dates would need to change';
+
+  @override
+  String get partialDeadline => 'Arrives after the delivery deadline';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'Other pickup and delivery cities';
+
+  @override
+  String get partialLabelNearbyDelivery => 'Other delivery city';
+
+  @override
+  String get partialLabelNearbyPickup => 'Other pickup city';
+
+  @override
+  String get partialLabelDates => 'Different dates';
+
+  @override
   String get carryIncompatible => 'This parcel doesn\'t fit that trip:';
 
   @override
@@ -4673,29 +4680,26 @@ class LEn extends L {
       'The traveler can’t collect the parcel during its pickup window.';
 
   @override
-  String get rejectTiming => 'The dates don\'t line up.';
+  String get rejectPickupStop =>
+      'This trip doesn\'t stop in the parcel\'s pickup city or country.';
 
   @override
-  String get pickupTimingDiscuss => 'Pickup timing needs discussion';
+  String get rejectDeliveryStop =>
+      'This trip doesn\'t stop in the parcel\'s delivery city or country.';
 
   @override
-  String get deliveryDeadlineDiscuss => 'Delivery deadline needs discussion';
-
-  @override
-  String get scheduleTimingDiscuss => 'Timing needs discussion';
+  String get rejectTiming =>
+      'This trip goes the other way or in the wrong order.';
 
   @override
   String get findTravelersRouteDetails => 'Route details';
 
   @override
-  String get offerTimingNote => 'Timing note (optional)';
-
-  @override
-  String get offerTimingNoteHelp =>
-      'Suggest a different time or ask when they are available.';
-
-  @override
   String get rejectRoute => 'The detour from the route is too large.';
+
+  @override
+  String get rejectPlaceUnavailable =>
+      'One of the places isn\'t available for matching right now.';
 
   @override
   String get rejectClosed => 'One of them is no longer open.';

@@ -1013,8 +1013,8 @@ class _CandidateCard extends StatelessWidget {
             key: ValueKey((request.id, journeyId)),
             requestId: request.id,
             journeyId: journeyId,
-            timingRejectionCodes:
-                candidate.compatibility?.rejectionCodes ?? const [],
+            differences: candidate.compatibility?.rejectionCodes ?? const [],
+            routeDifference: candidate.routeDifference,
           ),
         ],
       ),

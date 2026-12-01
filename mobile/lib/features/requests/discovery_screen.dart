@@ -39,14 +39,12 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
-import '../../domain/offer.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/partial_match.dart';
 import '../common/status_copy.dart';
-import '../common/timing_coordination.dart';
 import '../common/traveler_candidate_card.dart';
 import '../reviews/review_widgets.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
-import '../offers/offer_timing_editor.dart';
 import 'checkout_section.dart';
 
 // ---------------------------------------------------------------------------
@@ -852,10 +850,10 @@ class _TripDetailSheet extends StatelessWidget {
 
     final traveler = candidate.traveler;
     final canPropose = candidate.can(CandidateAction.proposeOffer);
-    final timing = timingCoordinationLabels(
+    final partialLines = partialMatchLines(
       l,
-      candidate.timingRejectionCodes,
-      needsCoordination: candidate.timingFit == TimingFit.needsCoordination,
+      differences: candidate.differences,
+      routeDifference: candidate.routeDifference,
     );
 
     return AppSheet(
@@ -965,13 +963,13 @@ class _TripDetailSheet extends StatelessWidget {
           // Route Details
           _DetailedRouteStops(candidate: candidate),
           _TripSchedule(candidate: candidate),
-          TimingCoordinationNotice(labels: timing),
+          PartialMatchNotice(lines: partialLines),
 
           const SizedBox(height: AppSpace.lg),
 
           // Match Quality & Timing Fit
           Text(
-            timing.isEmpty
+            partialLines.isEmpty
                 ? l.findTravelersWhyThisFits
                 : l.findTravelersRouteDetails,
             style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -1372,9 +1370,6 @@ class _ProposeSheet extends ConsumerStatefulWidget {
 
 class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
   final _reward = TextEditingController();
-  final _timingNote = TextEditingController();
-  OfferTiming? _timing;
-  bool _showTimingErrors = false;
   bool _busy = false;
   String? _rewardError;
   String? _notice;
@@ -1405,7 +1400,6 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
   @override
   void dispose() {
     _reward.dispose();
-    _timingNote.dispose();
     super.dispose();
   }
 
@@ -1418,14 +1412,9 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     final l = L.of(context);
     final target = widget.candidate.proposal;
     final cents = _offeringListed?.reward ?? AppAmountField.centsOf(_reward);
-    final timing = _timing;
 
     if (target == null) {
       setState(() => _notice = l.discoveryProposeBlocked);
-      return;
-    }
-    if (timing != null && !timing.isValid) {
-      setState(() => _showTimingErrors = true);
       return;
     }
     if (cents == null || cents <= 0) {
@@ -1454,8 +1443,6 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
             startLegId: target.startLegId,
             endLegId: target.endLegId,
             travelerRewardEurCents: cents,
-            note: _timingNote.text.trim(),
-            timing: timing,
           );
       if (!mounted) return;
       refreshVolatileState(ref);
@@ -1471,11 +1458,6 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
   void _handle(ApiException error) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
-
-    if (error.code == ApiErrorCode.proposalTimingUnavailable) {
-      setState(() => _notice = l.offerTimingUnavailable);
-      return;
-    }
 
     // Floor moved: correct the field directly
     if (error.code == ApiErrorCode.rewardBelowMinimum) {
@@ -1531,14 +1513,6 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     final economics = widget.candidate.economics;
     final request = widget.requestSummary;
     final canPropose = widget.candidate.proposal != null;
-    final timing = timingCoordinationLabels(
-      l,
-      widget.candidate.timingRejectionCodes,
-      needsCoordination:
-          widget.candidate.timingFit == TimingFit.needsCoordination,
-    );
-    final pickupAt = widget.candidate.departsAt;
-    final deliveryAt = widget.candidate.arrivesAt;
 
     final hasBoost = request != null && request.boostEurCents > 0;
     // The Boost box states the server's own total for the request's chosen
@@ -1609,33 +1583,6 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                 )
                 .toList(),
           ),
-          if (timing.isNotEmpty) ...[
-            TimingCoordinationNotice(labels: timing),
-            const SizedBox(height: AppSpace.md),
-            AppTextField(
-              label: l.offerTimingNote,
-              helper: l.offerTimingNoteHelp,
-              controller: _timingNote,
-              enabled: !_busy,
-              minLines: 2,
-              maxLines: 4,
-              maxLength: 1000,
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            if (pickupAt != null && deliveryAt != null) ...[
-              const SizedBox(height: AppSpace.md),
-              OfferTimingEditor(
-                defaults: OfferTiming(
-                  pickupAt: pickupAt,
-                  deliveryAt: deliveryAt,
-                ),
-                value: _timing,
-                onChanged: (value) => setState(() => _timing = value),
-                showErrors: _showTimingErrors,
-                enabled: !_busy,
-              ),
-            ],
-          ],
 
           const SizedBox(height: AppSpace.lg),
 

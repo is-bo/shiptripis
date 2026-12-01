@@ -384,7 +384,7 @@ void main() {
       );
     });
 
-    testWidgets('successful interest explains a timing conflict', (
+    testWidgets('a partial-match signal says the parcel can change', (
       tester,
     ) async {
       final backend = await carryBackend()
@@ -395,7 +395,7 @@ void main() {
             'request_id': 31,
             'journey_id': 3,
             'created': true,
-            'timing_rejection_codes': ['delivery_before_deadline'],
+            'differences': ['delivery_before_deadline'],
           }),
         );
       await pumpDiscovery(
@@ -411,7 +411,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Sender notified'), findsOneWidget);
-      expect(find.text('Delivery deadline needs discussion'), findsOneWidget);
+      expect(
+        find.text(
+          'We told the sender. They can change their parcel to fit your '
+          'trip and then send you an offer.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('"I can carry this" on a single live trip sends it', (

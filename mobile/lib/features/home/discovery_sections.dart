@@ -254,8 +254,8 @@ class _CarryableRequest extends StatelessWidget {
         key: ValueKey((requestId, group.journeyId)),
         requestId: requestId,
         journeyId: group.journeyId,
-        timingRejectionCodes:
-            candidate.compatibility?.rejectionCodes ?? const [],
+        differences: candidate.compatibility?.rejectionCodes ?? const [],
+        routeDifference: candidate.routeDifference,
       ),
       onTap: () => context.openJourney(group.journeyId),
     );

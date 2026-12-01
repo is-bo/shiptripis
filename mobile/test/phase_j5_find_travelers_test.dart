@@ -5,11 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/data/repositories.dart';
-import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
 import 'package:shiptrip/domain/offer.dart';
+import 'package:shiptrip/features/common/traveler_candidate_card.dart';
+import 'package:shiptrip/features/discovery/discovery_actions.dart'
+    show rejectionReasons;
 import 'package:shiptrip/features/requests/discovery_screen.dart';
+import 'package:shiptrip/l10n/app_localizations_en.dart';
 import 'support/harness.dart';
 
 class FakeMatchingRepository implements MatchingRepository {
@@ -31,7 +34,6 @@ class FakeMatchingRepository implements MatchingRepository {
     required int endLegId,
     required int travelerRewardEurCents,
     String note,
-    OfferTiming? timing,
   })?
   proposeHandler;
 
@@ -63,7 +65,6 @@ class FakeMatchingRepository implements MatchingRepository {
     required int endLegId,
     required int travelerRewardEurCents,
     String note = '',
-    OfferTiming? timing,
   }) async {
     if (proposeHandler != null) {
       return proposeHandler!(
@@ -73,7 +74,6 @@ class FakeMatchingRepository implements MatchingRepository {
         endLegId: endLegId,
         travelerRewardEurCents: travelerRewardEurCents,
         note: note,
-        timing: timing,
       );
     }
     throw UnimplementedError();
@@ -94,7 +94,8 @@ Map<String, dynamic> candidateFixture({
   String? avatarUrl,
   String routeFit = 'excellent',
   String? timingFit = 'comfortable',
-  List<String> timingRejectionCodes = const [],
+  List<String> differences = const [],
+  Map<String, dynamic>? routeDifference,
   int transfers = 0,
   String primaryMode = 'FLIGHT',
   List<Map<String, dynamic>>? stops,
@@ -147,7 +148,8 @@ Map<String, dynamic> candidateFixture({
     },
     'route_fit': routeFit,
     'timing_fit': timingFit,
-    'timing_rejection_codes': timingRejectionCodes,
+    'differences': differences,
+    'route_difference': routeDifference,
     'departs_at': '2026-09-20T10:00:00Z',
     'arrives_at': '2026-09-20T14:00:00Z',
     'transfers': transfers,
@@ -219,6 +221,7 @@ Map<String, dynamic> pageFixture({
       'limit': limit,
       'offset': offset,
       'total': total,
+      'direct_total': total,
       'has_more': hasMore,
       'next_offset': nextOffset,
     },
@@ -227,23 +230,12 @@ Map<String, dynamic> pageFixture({
 }
 
 void main() {
-  testWidgets('a timing alternative can send an offer with a note', (
-    tester,
-  ) async {
-    String? sentNote;
+  testWidgets('a direct candidate can send an offer', (tester) async {
+    int? sentReward;
     final repo = FakeMatchingRepository(
       findTravelersHandler:
           ({required parcelId, limit, offset, sort, cancelToken}) async =>
-              FindTravelersPage.fromJson(
-                pageFixture(
-                  candidates: [
-                    candidateFixture(
-                      timingFit: 'needs_coordination',
-                      timingRejectionCodes: ['pickup_within_ready_window'],
-                    ),
-                  ],
-                ),
-              ),
+              FindTravelersPage.fromJson(pageFixture()),
       proposeHandler:
           ({
             required parcelId,
@@ -252,10 +244,8 @@ void main() {
             required endLegId,
             required travelerRewardEurCents,
             note = '',
-            timing,
           }) async {
-            sentNote = note;
-            expect(timing, isNull);
+            sentReward = travelerRewardEurCents;
             return Offer.fromJson({'id': 51, 'match': 19});
           },
     );
@@ -275,22 +265,15 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    expect(find.text('Pickup timing needs discussion'), findsOneWidget);
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
-    expect(find.text('Why this trip fits'), findsNothing);
+    expect(find.text('Why this trip fits'), findsOneWidget);
     await tester.tap(find.text('Make an offer'));
     await tester.pumpAndSettle();
-
-    final field = find.descendant(
-      of: find.widgetWithText(AppTextField, 'Timing note (optional)'),
-      matching: find.byType(TextField),
-    );
-    await tester.ensureVisible(field);
-    await tester.enterText(field, 'Could we meet at noon?');
     await tester.tap(find.text('Send offer'));
     await tester.pumpAndSettle();
-    expect(sentNote, 'Could we meet at noon?');
+    // The sender's own posted reward opens the field, not the suggestion.
+    expect(sentReward, 3000);
     expect(find.text('Negotiating'), findsOneWidget);
   });
 
@@ -1071,6 +1054,78 @@ void main() {
         expect(button.onPressed, isNull);
       },
     );
+  });
+
+  group('Rejection reasons', () {
+    test('new codes get their own sentences and an unknown stays generic', () {
+      final reasons = rejectionReasons(LEn(), const [
+        'pickup_stop_on_route',
+        'canonical_geography_complete',
+        'a_code_from_the_future',
+      ]);
+
+      expect(reasons, [
+        "This trip doesn't stop in the parcel's pickup city or country.",
+        "One of the places isn't available for matching right now.",
+        "The trip and the parcel don't match.",
+      ]);
+    });
+  });
+
+  group('Partial matches', () {
+    Map<String, dynamic> partialCandidate() => candidateFixture(
+      differences: ['delivery_city_differs'],
+      routeDifference: {
+        'pickup': null,
+        'delivery': {
+          'place': {
+            'id': 7,
+            'name': 'Constantine',
+            'display_label': 'Constantine',
+            'place_type': 'locality',
+            'country_code': 'DZ',
+            'iata_code': null,
+            'matching_locality_id': 7,
+          },
+          'distance_km': 95,
+        },
+      },
+    );
+
+    Widget card() => Scaffold(
+      body: TravelerCandidateCard(
+        candidate: TravelerCandidate.fromJson(partialCandidate()),
+        onTap: null,
+      ),
+    );
+
+    testWidgets('a partial row shows its label and first line, no route-fit '
+        'badge', (tester) async {
+      await pumpApp(tester, card());
+
+      expect(find.text('Other delivery city'), findsOneWidget);
+      expect(
+        find.text('Delivery would move to Constantine (95 km away)'),
+        findsOneWidget,
+      );
+      expect(find.text('Excellent route match'), findsNothing);
+    });
+
+    testWidgets('the partial card fits a 360 px Arabic screen', (tester) async {
+      await pumpApp(
+        tester,
+        card(),
+        locale: const Locale('ar'),
+        device: const DeviceProfile(name: '360 wide', size: Size(360, 800)),
+      );
+
+      expect(find.text('مدينة تسليم أخرى'), findsOneWidget);
+      expect(
+        find.text('سيصبح التسليم في Constantine (على بُعد 95 كم)'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Device responsiveness', () {

@@ -13,6 +13,7 @@
 library;
 
 import '../core/money/money.dart';
+import 'find_travelers.dart' show RouteDifference;
 import 'json.dart';
 import 'location.dart';
 import 'transport_mode.dart';
@@ -388,6 +389,7 @@ class DiscoveryCandidate {
     this.request,
     this.journey,
     this.compatibility,
+    this.routeDifference,
     this.pricing,
   });
 
@@ -396,12 +398,16 @@ class DiscoveryCandidate {
         request: CandidateRequest.maybe(json['delivery_request']),
         journey: CandidateJourney.maybe(json['journey']),
         compatibility: Compatibility.maybe(json['compatibility']),
+        routeDifference: RouteDifference.maybe(json['route_difference']),
         pricing: PricingQuote.maybe(json['pricing']),
       );
 
   final CandidateRequest? request;
   final CandidateJourney? journey;
   final Compatibility? compatibility;
+
+  /// Where a partial match asks the parcel to move. Null on a direct fit.
+  final RouteDifference? routeDifference;
   final PricingQuote? pricing;
 
   /// Everything a proposal needs, or null when the server did not resolve a

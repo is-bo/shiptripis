@@ -1386,41 +1386,6 @@ class LFr extends L {
   String get offerSendCounter => 'Envoyer la contre-offre';
 
   @override
-  String get offerTimingOptIn =>
-      'Proposer des horaires de retrait et de livraison';
-
-  @override
-  String get offerTimingOptInBody =>
-      'L’autre personne peut accepter ces horaires ou répondre par une contre-offre.';
-
-  @override
-  String get offerTimingPickup => 'Retrait du colis';
-
-  @override
-  String get offerTimingDeparture => 'Départ prévu';
-
-  @override
-  String get offerTimingArrival => 'Livraison à l’arrivée prévue';
-
-  @override
-  String get offerTimingProposedTitle => 'Horaires proposés';
-
-  @override
-  String get offerTimingTripTitle => 'Horaires du trajet publié';
-
-  @override
-  String get offerTimingInvalidPickup =>
-      'Choisissez une heure de retrait dans le futur et avant l’arrivée.';
-
-  @override
-  String get offerTimingRequired =>
-      'Pour qu’une offre puisse être acceptée, envoyez une contre-offre avec des horaires de retrait et de livraison à faire valider par l’autre personne.';
-
-  @override
-  String get offerTimingUnavailable =>
-      'Les horaires proposés ne sont plus disponibles. Consultez les horaires du trajet publié et choisissez une nouvelle heure de retrait.';
-
-  @override
   String get offerCounter => 'Contre-offre';
 
   @override
@@ -4689,6 +4654,47 @@ class LFr extends L {
       'L\'expéditeur a reçu une notification indiquant que vous pouvez le transporter. Il peut consulter votre trajet et proposer une livraison. Rien n\'est réservé.';
 
   @override
+  String get carrySentPartialBody =>
+      'L’expéditeur est prévenu. Il peut modifier son colis pour l’adapter à votre trajet, puis vous envoyer une offre.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'Le retrait se ferait à $city ($km km).';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'La livraison se ferait à $city ($km km).';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'Le trajet ne part pas de la ville de retrait du colis.';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'Le trajet n’arrive pas dans la ville de livraison du colis.';
+
+  @override
+  String get partialPickupDates => 'Les dates de retrait devraient changer.';
+
+  @override
+  String get partialDeadline => 'Arriverait après la date limite de livraison.';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'Autres villes de retrait et de livraison';
+
+  @override
+  String get partialLabelNearbyDelivery => 'Autre ville de livraison';
+
+  @override
+  String get partialLabelNearbyPickup => 'Autre ville de retrait';
+
+  @override
+  String get partialLabelDates => 'Dates différentes';
+
+  @override
   String get carryIncompatible => 'Ce colis ne correspond pas à ce trajet :';
 
   @override
@@ -4713,30 +4719,27 @@ class LFr extends L {
       'Le colis ne peut pas être récupéré pendant le créneau prévu.';
 
   @override
-  String get rejectTiming => 'Les dates ne coïncident pas.';
+  String get rejectPickupStop =>
+      'Ce trajet ne s’arrête pas dans la ville ou le pays de retrait du colis.';
 
   @override
-  String get pickupTimingDiscuss => 'Horaire de retrait à discuter';
+  String get rejectDeliveryStop =>
+      'Ce trajet ne s’arrête pas dans la ville ou le pays de livraison du colis.';
 
   @override
-  String get deliveryDeadlineDiscuss => 'Date limite de livraison à discuter';
-
-  @override
-  String get scheduleTimingDiscuss => 'Horaires à discuter';
+  String get rejectTiming =>
+      'Ce trajet va dans l’autre sens ou dans le mauvais ordre.';
 
   @override
   String get findTravelersRouteDetails => 'Détails du trajet';
 
   @override
-  String get offerTimingNote => 'Message sur les horaires (facultatif)';
-
-  @override
-  String get offerTimingNoteHelp =>
-      'Proposez un autre horaire ou demandez quelles sont ses disponibilités.';
-
-  @override
   String get rejectRoute =>
       'Le détour par rapport à l\'itinéraire est trop important.';
+
+  @override
+  String get rejectPlaceUnavailable =>
+      'Un des lieux n’est pas disponible pour la mise en relation pour le moment.';
 
   @override
   String get rejectClosed => 'L\'un des deux n\'est plus ouvert.';

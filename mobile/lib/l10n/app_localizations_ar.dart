@@ -1369,40 +1369,6 @@ class LAr extends L {
   String get offerSendCounter => 'إرسال العرض المقابل';
 
   @override
-  String get offerTimingOptIn => 'اقتراح موعدَي الاستلام والتسليم';
-
-  @override
-  String get offerTimingOptInBody =>
-      'يمكن للطرف الآخر قبول الموعدين أو الرد بعرض مقابل.';
-
-  @override
-  String get offerTimingPickup => 'استلام الطرد';
-
-  @override
-  String get offerTimingDeparture => 'المغادرة المقررة';
-
-  @override
-  String get offerTimingArrival => 'التسليم عند الوصول المقرر';
-
-  @override
-  String get offerTimingProposedTitle => 'المواعيد المقترحة';
-
-  @override
-  String get offerTimingTripTitle => 'مواعيد الرحلة المنشورة';
-
-  @override
-  String get offerTimingInvalidPickup =>
-      'اختر موعدًا للاستلام في المستقبل وقبل الوصول.';
-
-  @override
-  String get offerTimingRequired =>
-      'حتى يصبح العرض قابلاً للقبول، أرسل عرضًا مقابلًا يحدد موعدَي الاستلام والتسليم ليوافق عليهما الطرف الآخر.';
-
-  @override
-  String get offerTimingUnavailable =>
-      'المواعيد المقترحة لم تعد متاحة. راجع مواعيد الرحلة المنشورة واختر موعدًا جديدًا للاستلام.';
-
-  @override
   String get offerCounter => 'عرض مقابل';
 
   @override
@@ -4647,6 +4613,47 @@ class LAr extends L {
       'أرسلنا إلى المُرسِل إشعارًا واحدًا بأنك تستطيع حمل الطرد. يمكنه الاطلاع على رحلتك وتقديم عرض للتوصيل. لم يُحجز شيء.';
 
   @override
+  String get carrySentPartialBody =>
+      'أبلغنا المُرسِل. يمكنه تعديل طرده ليتوافق مع رحلتك، ثم يرسل إليك عرضًا.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'سيصبح الاستلام من $city (على بُعد $km كم)';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'سيصبح التسليم في $city (على بُعد $km كم)';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'الرحلة لا تنطلق من مدينة استلام الطرد.';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'الرحلة لا تصل إلى مدينة تسليم الطرد.';
+
+  @override
+  String get partialPickupDates => 'ستحتاج مواعيد الاستلام إلى تغيير.';
+
+  @override
+  String get partialDeadline => 'سيصل بعد الموعد النهائي للتسليم.';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'مدينتا استلام وتسليم أخريان';
+
+  @override
+  String get partialLabelNearbyDelivery => 'مدينة تسليم أخرى';
+
+  @override
+  String get partialLabelNearbyPickup => 'مدينة استلام أخرى';
+
+  @override
+  String get partialLabelDates => 'مواعيد مختلفة';
+
+  @override
   String get carryIncompatible => 'هذا الطرد لا يناسب تلك الرحلة:';
 
   @override
@@ -4668,30 +4675,25 @@ class LAr extends L {
   String get rejectPickupWindow => 'يتعذّر استلام الطرد خلال الفترة المحددة.';
 
   @override
-  String get rejectTiming => 'التواريخ غير متوافقة.';
+  String get rejectPickupStop =>
+      'هذه الرحلة لا تتوقف في مدينة أو بلد استلام الطرد.';
 
   @override
-  String get pickupTimingDiscuss => 'موعد الاستلام يحتاج إلى اتفاق';
+  String get rejectDeliveryStop =>
+      'هذه الرحلة لا تتوقف في مدينة أو بلد تسليم الطرد.';
 
   @override
-  String get deliveryDeadlineDiscuss =>
-      'الموعد النهائي للتسليم يحتاج إلى اتفاق';
-
-  @override
-  String get scheduleTimingDiscuss => 'المواعيد تحتاج إلى اتفاق';
+  String get rejectTiming =>
+      'هذه الرحلة تسير في الاتجاه المعاكس أو بالترتيب الخطأ.';
 
   @override
   String get findTravelersRouteDetails => 'تفاصيل المسار';
 
   @override
-  String get offerTimingNote => 'ملاحظة حول المواعيد (اختيارية)';
-
-  @override
-  String get offerTimingNoteHelp =>
-      'اقترح موعدًا آخر أو اسأل عن الأوقات المناسبة.';
-
-  @override
   String get rejectRoute => 'الالتفاف عن المسار كبير جدًا.';
+
+  @override
+  String get rejectPlaceUnavailable => 'أحد الأماكن غير متاح للمطابقة الآن.';
 
   @override
   String get rejectClosed => 'أحدهما لم يعد مفتوحًا.';
