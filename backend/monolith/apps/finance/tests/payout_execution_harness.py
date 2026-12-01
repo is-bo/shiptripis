@@ -359,7 +359,7 @@ def build_stripe_payout(
 
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
         scenario = build_scenario(prefix=prefix)
-    scenario.accept(reward_eur_cents=reward_eur_cents)
+    # The traveler chooses a payout currency before any acceptance (O-01).
     method = set_preference(
         actor=scenario.traveler,
         currency="EUR",
@@ -399,6 +399,7 @@ def build_stripe_payout(
     )
     method.current_version, method.status = version, "ready"
     method.save(update_fields=["current_version", "status"])
+    scenario.accept(reward_eur_cents=reward_eur_cents)
 
     order = scenario.balance_order()
     outstanding = order.outstanding_eur_cents

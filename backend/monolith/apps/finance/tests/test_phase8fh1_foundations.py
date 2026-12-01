@@ -392,10 +392,11 @@ def test_postgres_raw_history_update_refused(configured):
 @pytest.fixture
 def funded_snapshot(configured, db):
     scenario = build_scenario(prefix="h1funded")
-    scenario.accept(reward_eur_cents=6000)
+    # The traveler chooses a payout currency before any acceptance (O-01).
     set_preference(
         actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0
     )
+    scenario.accept(reward_eur_cents=6000)
     source = pending_test_capture(scenario.balance_order(), provider="chargily")
     assert reconcile_test_capture(source) == "applied"
     payout = Payout.objects.get(deal=scenario.deal)
@@ -405,8 +406,9 @@ def funded_snapshot(configured, db):
 @pytest.mark.django_db
 def test_missing_fx_provenance_returns_capture_without_funding(configured):
     scenario = build_scenario(prefix="h1-missing-fx")
-    scenario.accept(reward_eur_cents=6000)
+    # The traveler chooses a payout currency before any acceptance (O-01).
     set_preference(actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+    scenario.accept(reward_eur_cents=6000)
     source = pending_test_capture(scenario.balance_order(), provider="chargily")
     source.fx_source = ""
     source.save(update_fields=["fx_source"])
