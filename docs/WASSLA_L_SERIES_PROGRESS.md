@@ -1116,6 +1116,15 @@ fit one; "I can carry this" works on them. Delivers M2 and replaces M3. Five jud
 finding outside the package (sender cannot cancel a request reopened after an expired deal) are in the
 [phase record](PHASE_M4_MATCHING_FIXES.md).
 
+### O-series (O-01 to O-03). Offer acceptance and price negotiation
+
+Owner decisions of 2026-12-01 (addendum section 23). Accept failed because the traveler had no payout
+currency and the phone said only "Refresh". A traveler must now choose a payout currency before
+proposing another price or being accepted; every payment refusal is a named notice for each side;
+"Counter" is "Propose another price" and a too-low price is corrected in the sheet. O-01 is partly
+fixed: four acceptance cases stay blocked until the payments series (card deposits while Stripe
+Connect is off, among them), listed in the [phase record](PHASE_O_SERIES_OFFERS.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

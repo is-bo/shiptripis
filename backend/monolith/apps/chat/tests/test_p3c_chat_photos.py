@@ -26,6 +26,7 @@ from apps.core.storage import make_key, storage_for
 
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
+from apps.finance.tests.factories import ready_for_test_eur
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.tests.test_v1_matching import _approve_kyc
 from apps.matching.tests.test_v1_matching import _user as _v1_user
@@ -219,6 +220,10 @@ class ChatPhotoQueryCountTests(CanonicalOfferFixture, TestCase):
     def setUp(self):
         enable_mock_rail()
         self.build_world()
+        # Acceptance needs a chosen payout currency while profiles are on (O-01).
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
 
     def add_funded_thread(self, *, sender, traveler, index: int) -> None:
         journey, flight, drive = self._journey(traveler, origin=self.cdg)
@@ -248,6 +253,11 @@ class ChatPhotoQueryCountTests(CanonicalOfferFixture, TestCase):
     def new_member(self, role: str, index: int):
         member = _v1_user(f"p3c-flat-{role}-{index}@example.com")
         _approve_kyc(member, f"p3c-flat-{role}-{index}")
+        if role == "traveler":
+            # Acceptance needs a chosen payout currency while profiles are on (O-01).
+            member.is_email_verified = True
+            member.save(update_fields=["is_email_verified"])
+            ready_for_test_eur(member)
         give_photo(member)
         return member
 

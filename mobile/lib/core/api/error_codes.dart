@@ -186,6 +186,23 @@ class ApiErrorCode {
     'offer_economics_confirmation_required',
   );
   static const rewardBelowMinimum = ApiErrorCode('reward_below_minimum');
+
+  /// The traveler has not chosen a payout currency yet. Refused on their
+  /// counter and on any acceptance until they have.
+  static const payoutPreferenceRequired = ApiErrorCode(
+    'payout_preference_required',
+  );
+
+  /// The sender's posting deposit cannot pay this traveler — a currency or
+  /// payout-rail mismatch. Acceptance only.
+  static const fundingRouteUnavailable = ApiErrorCode(
+    'funding_route_unavailable',
+  );
+
+  /// Payments are paused, so no offer can be accepted right now.
+  static const payoutProfilesDisabled = ApiErrorCode(
+    'payout_profiles_disabled',
+  );
   static const routeInputsChanged = ApiErrorCode('route_inputs_changed');
   static const routePreflightMissing = ApiErrorCode('route_preflight_missing');
   static const routeProviderUnavailable = ApiErrorCode(

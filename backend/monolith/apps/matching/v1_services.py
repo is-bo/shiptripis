@@ -61,11 +61,27 @@ class PartiesBlocked(OfferAuthorizationError):
     code = "party_blocked"
 
 
+class PayoutPreferenceRequired(V1OfferError):
+    """The traveler has not chosen a payout currency yet. Asked when the traveler
+    counters and at every acceptance, so no price is agreed that nobody can pay."""
+
+    code = "payout_preference_required"
+
+
 def _refuse_blocked(first_id: int, second_id: int) -> None:
     from apps.accounts.blocks import blocked_between
 
     if blocked_between(first_id, second_id):
         raise PartiesBlocked("One of you blocked the other.")
+
+
+def _refuse_without_payout_preference(traveler_id: int) -> None:
+    if not settings.PAYOUT_PROFILES_ENABLED:
+        return
+    from apps.finance.models import TravelerPayoutMethod  # late: matching does not import finance at load
+
+    if not TravelerPayoutMethod.objects.filter(traveler_id=traveler_id, enabled=True).exists():
+        raise PayoutPreferenceRequired("The traveler must choose a payout currency first.")
 
 
 class OfferStateError(V1OfferError):
@@ -893,6 +909,8 @@ def _counter_offer_locked(
         raise LegacyContractNotSupported(
             "Use the legacy counter path for a legacy DZD offer."
         )
+    if actor.id == match.traveler_id:
+        _refuse_without_payout_preference(match.traveler_id)
 
     request_row = DeliveryRequest.objects.select_related(
         "sender", "pickup_location", "delivery_location"
@@ -1072,6 +1090,7 @@ def _accept_offer_locked(
     if match.status != Match.Status.PENDING:
         raise MatchNotPending("The negotiation is no longer pending.")
     _refuse_blocked(match.sender_id, match.traveler_id)
+    _refuse_without_payout_preference(match.traveler_id)
 
     if request_row.status != ParcelRequest.Status.OPEN:
         raise RequestAlreadyMatched(

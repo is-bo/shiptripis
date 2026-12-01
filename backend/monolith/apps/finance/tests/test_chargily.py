@@ -491,8 +491,9 @@ class ChargilyFxSnapshotTests(TestCase):
         )
         enable_test_chargily()
         self.scenario = build_scenario(prefix="fx")
-        self.scenario.accept(reward_eur_cents=3_200)
+        # The traveler chooses a payout currency before any acceptance (O-01).
         self.select_dzd(self.scenario)
+        self.scenario.accept(reward_eur_cents=3_200)
         self.order = self.scenario.balance_order()
 
     def select_dzd(self, scenario):
@@ -578,8 +579,8 @@ class ChargilyFxSnapshotTests(TestCase):
 
         # A new attempt on a fresh order picks up the new rate.
         other = build_scenario(prefix="fx-second")
-        other.accept(reward_eur_cents=3_200)
         self.select_dzd(other)
+        other.accept(reward_eur_cents=3_200)
         second = self._checkout(
             200_000_000,
             [
@@ -738,8 +739,9 @@ class ChargilyFundingPayoutTests(TestCase):
 
         enable_test_chargily()
         self.scenario = build_scenario(prefix="chg-payout")
-        self.scenario.accept(reward_eur_cents=3_200)
+        # The traveler chooses a payout currency before any acceptance (O-01).
         set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+        self.scenario.accept(reward_eur_cents=3_200)
         attempt = pending_test_capture(self.scenario.balance_order(), provider="chargily")
         assert reconcile_test_capture(attempt) == "applied"
 

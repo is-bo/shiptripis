@@ -233,7 +233,7 @@ String staleMessage(BuildContext context, ApiErrorCode code) {
     'payout_setup_invalid' => l.stalePayoutSetupInvalid,
     'payout_setup_in_progress' => l.stalePayoutSetupInProgress,
     'payout_evidence_unavailable' => l.stalePayoutEvidenceUnavailable,
-    _ => l.staleRefreshAction,
+    _ => l.staleTryAgain,
   };
 }
 

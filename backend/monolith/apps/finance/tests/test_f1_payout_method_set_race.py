@@ -34,7 +34,13 @@ from apps.finance.providers.chargily import TEST_API_BASE
 from apps.finance.payout_profile_api import PayoutMethodsView
 from apps.finance.payout_profiles import set_preference
 
-from .factories import build_scenario, enable_test_chargily, pending_test_capture, reconcile_test_capture
+from .factories import (
+    build_scenario,
+    enable_test_chargily,
+    pending_test_capture,
+    ready_for_test_eur,
+    reconcile_test_capture,
+)
 from .test_phase8fh2_accounts import H2
 
 POSTGRES_ONLY = unittest.skipUnless(
@@ -64,13 +70,14 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.addCleanup(publisher.stop)
         enable_test_chargily()
         scenario = build_scenario(prefix="f1race")
-        self.deal = scenario.accept(reward_eur_cents=6_000)
         self.traveler = scenario.traveler
-        self.capture = pending_test_capture(scenario.balance_order(), provider="chargily")
         # Only an enabled DZD row exists, as the single-currency POST leaves it.
+        # The traveler chooses a payout currency before any acceptance (O-01).
         self.dzd = set_preference(
             actor=self.traveler, currency="DZD", enabled=True, expected_revision=0
         )
+        self.deal = scenario.accept(reward_eur_cents=6_000)
+        self.capture = pending_test_capture(scenario.balance_order(), provider="chargily")
 
     def change_to_eur_only(self):
         client = APIClient()
@@ -184,12 +191,14 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         client = APIClient()
         client.force_authenticate(self.traveler)
         return client.patch("/api/payouts/methods", {
-            "preference": "dzd_only", "eur_revision": 0, "dzd_revision": 0,
+            "preference": "dzd_only", "eur_revision": self.eur.revision, "dzd_revision": 0,
             "consent_policy": "payout_profile_v1",
         }, format="json")
 
     def test_capture_waits_for_the_first_preference_insert(self):
         world = build_scenario(prefix="c1-first-capture")
+        # The traveler chooses a payout currency before any acceptance (O-01).
+        self.eur = ready_for_test_eur(world.traveler)
         world.accept(reward_eur_cents=6000)
         self.traveler = world.traveler
         self.capture = pending_test_capture(world.balance_order(), provider="chargily")
@@ -209,6 +218,8 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         from apps.finance.services import start_checkout
 
         world = build_scenario(prefix="c1-first-choice")
+        # The traveler chooses a payout currency before any acceptance (O-01).
+        self.eur = ready_for_test_eur(world.traveler)
         world.accept(reward_eur_cents=6000)
         self.traveler = world.traveler
         order = world.balance_order()

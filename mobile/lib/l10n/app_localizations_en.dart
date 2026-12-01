@@ -270,7 +270,7 @@ class LEn extends L {
   String get staleTitle => 'This has changed';
 
   @override
-  String get staleRefreshAction => 'Refresh';
+  String get staleTryAgain => 'Reload this screen and try again.';
 
   @override
   String get staleRequestNotOpen => 'This request isn\'t open any more.';
@@ -1357,7 +1357,7 @@ class LEn extends L {
 
   @override
   String get offerProposeExplainer =>
-      'You choose what the traveler earns. They can accept, decline, or come back with a different amount.';
+      'You choose what the traveler earns. Wassla\'s fee is added on top of that amount. They can accept, decline or propose another price.';
 
   @override
   String get offerRewardLabel => 'Traveler\'s reward';
@@ -1369,10 +1369,13 @@ class LEn extends L {
   String get offerSend => 'Send offer';
 
   @override
-  String get offerSendCounter => 'Send counter-offer';
+  String get offerSendCounter => 'Send this price';
 
   @override
   String get offerCounter => 'Counter';
+
+  @override
+  String get offerProposeAnotherPrice => 'Propose another price';
 
   @override
   String get offerAccept => 'Accept';
@@ -1442,7 +1445,7 @@ class LEn extends L {
 
   @override
   String get offerCounterTravelerExplainer =>
-      'Choose how much you receive for this delivery. The sender can accept, decline, or counter again.';
+      'Choose how much you receive for this delivery. Wassla\'s fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.';
 
   @override
   String get offerYourOfferTitle => 'Your offer';
@@ -1480,6 +1483,39 @@ class LEn extends L {
   String offerBelowMinimum(String amount) {
     return 'Offer at least $amount';
   }
+
+  @override
+  String get offerPayoutCurrencyTitle => 'Choose how you\'ll be paid';
+
+  @override
+  String get offerPayoutCurrencyTraveler =>
+      'Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.';
+
+  @override
+  String get offerChoosePayoutCurrency => 'Choose payout currency';
+
+  @override
+  String get offerCannotAcceptTitle => 'This offer can\'t be accepted yet';
+
+  @override
+  String get offerPayoutCurrencySender =>
+      'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.';
+
+  @override
+  String get offerDepositRouteSender =>
+      'Your posting deposit can\'t be used to pay this traveler, so this offer can\'t be accepted. You can choose another traveler, or cancel the parcel and get your deposit back in full.';
+
+  @override
+  String get offerDepositRouteTraveler =>
+      'Wassla can\'t pay you for this parcel with your current payout choice, so this offer can\'t be accepted yet. Check your payout methods, or look at other parcels.';
+
+  @override
+  String get offerPaymentsPaused =>
+      'Accepting offers is paused while payments are being set up. Please try again later.';
+
+  @override
+  String get offerNoLongerFits =>
+      'The parcel or the trip changed, and they no longer fit together.';
 
   @override
   String get offerEmptyTitle => 'No offers yet';

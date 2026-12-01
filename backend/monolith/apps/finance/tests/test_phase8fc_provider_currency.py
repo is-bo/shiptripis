@@ -614,8 +614,9 @@ class FrozenFxSnapshotTests(PolicyTestCase):
 
         enable_test_chargily()
         self.scenario = build_scenario(prefix="p8fc-fx")
-        self.scenario.accept()
+        # The traveler chooses a payout currency before any acceptance (O-01).
         set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+        self.scenario.accept()
         self.order = self.scenario.balance_order()
 
     def _open_chargily_attempt(self, policy):
@@ -723,15 +724,16 @@ class TravelerCurrencyTests(PolicyTestCase):
 
         enable_in_active_settings(stripe_enabled=True, chargily_enabled=True, new_checkouts=True)
         self.world = build_scenario(prefix="c1")
+        # The traveler chooses a payout currency before any acceptance (O-01).
+        self.dzd = set_preference(
+            actor=self.world.traveler, currency="DZD", enabled=True, expected_revision=0,
+        )
         self.world.accept(reward_eur_cents=6000)
         self.order = self.world.balance_order()
         self.owner = APIClient()
         self.owner.force_authenticate(self.world.sender)
         self.detail = reverse("finance-order-detail", args=[self.order.public_reference])
         self.checkout = reverse("finance-order-checkout", args=[self.order.public_reference])
-        self.dzd = set_preference(
-            actor=self.world.traveler, currency="DZD", enabled=True, expected_revision=0,
-        )
 
     def test_dzd_only_screen_and_direct_checkout_agree(self):
         with mock.patch.object(StripeGateway, "create_checkout", side_effect=AssertionError("Ineligible Stripe checkout")) as create:

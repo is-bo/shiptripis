@@ -274,7 +274,7 @@ class LFr extends L {
   String get staleTitle => 'Ceci a changé';
 
   @override
-  String get staleRefreshAction => 'Actualiser';
+  String get staleTryAgain => 'Rechargez cet écran et réessayez.';
 
   @override
   String get staleRequestNotOpen => 'Cette demande n’est plus ouverte.';
@@ -1371,7 +1371,7 @@ class LFr extends L {
 
   @override
   String get offerProposeExplainer =>
-      'Vous choisissez ce que le voyageur gagne. Il peut accepter, refuser, ou revenir avec un montant différent.';
+      'Vous choisissez ce que le voyageur gagne. Les frais Wassla s’ajoutent à ce montant. Il peut accepter, refuser ou proposer un autre prix.';
 
   @override
   String get offerRewardLabel => 'Rémunération du voyageur';
@@ -1383,10 +1383,13 @@ class LFr extends L {
   String get offerSend => 'Envoyer l’offre';
 
   @override
-  String get offerSendCounter => 'Envoyer la contre-offre';
+  String get offerSendCounter => 'Envoyer ce prix';
 
   @override
   String get offerCounter => 'Contre-offre';
+
+  @override
+  String get offerProposeAnotherPrice => 'Proposer un autre prix';
 
   @override
   String get offerAccept => 'Accepter';
@@ -1456,7 +1459,7 @@ class LFr extends L {
 
   @override
   String get offerCounterTravelerExplainer =>
-      'Choisissez le montant que vous recevrez pour cette livraison. L’expéditeur peut accepter, refuser ou faire une nouvelle contre-offre.';
+      'Choisissez le montant que vous recevrez pour cette livraison. Les frais Wassla s’ajoutent pour l’expéditeur : ils ne sont jamais retirés de votre montant. L’expéditeur peut accepter, refuser ou proposer un autre prix.';
 
   @override
   String get offerYourOfferTitle => 'Votre offre';
@@ -1494,6 +1497,40 @@ class LFr extends L {
   String offerBelowMinimum(String amount) {
     return 'Offrez au moins $amount';
   }
+
+  @override
+  String get offerPayoutCurrencyTitle => 'Choisissez comment être payé';
+
+  @override
+  String get offerPayoutCurrencyTraveler =>
+      'Avant d’accepter ou de proposer un prix, choisissez la devise dans laquelle vous voulez être payé. Vos coordonnées bancaires peuvent attendre.';
+
+  @override
+  String get offerChoosePayoutCurrency => 'Choisir la devise de versement';
+
+  @override
+  String get offerCannotAcceptTitle =>
+      'Cette offre ne peut pas encore être acceptée';
+
+  @override
+  String get offerPayoutCurrencySender =>
+      'Le voyageur n’a pas encore choisi comment être payé : ce prix ne peut donc pas être accepté. Réessayez un peu plus tard ou choisissez un autre voyageur.';
+
+  @override
+  String get offerDepositRouteSender =>
+      'Votre dépôt de publication ne peut pas servir à payer ce voyageur : cette offre ne peut donc pas être acceptée. Vous pouvez choisir un autre voyageur, ou annuler le colis et récupérer votre dépôt en totalité.';
+
+  @override
+  String get offerDepositRouteTraveler =>
+      'Wassla ne peut pas vous payer pour ce colis avec votre choix de versement actuel : cette offre ne peut donc pas encore être acceptée. Vérifiez vos moyens de versement ou regardez d’autres colis.';
+
+  @override
+  String get offerPaymentsPaused =>
+      'L’acceptation des offres est suspendue pendant la mise en place des paiements. Réessayez plus tard.';
+
+  @override
+  String get offerNoLongerFits =>
+      'Le colis ou le trajet a changé, et ils ne correspondent plus.';
 
   @override
   String get offerEmptyTitle => 'Aucune offre pour le moment';

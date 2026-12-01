@@ -698,3 +698,18 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
 - **The one distance shown** is the straight-line gap between the parcel's city and the trip's stop,
   two named catalogue cities, in whole kilometres. Section 4.2's ban on distance and detour figures
   still holds for everything else.
+
+## 23. Negotiation and the traveler's payout currency (Ismail, 2026-12-01)
+
+- **The sender still proposes first.** The traveler accepts, declines or proposes another price; a
+  counter-offer carries a price only, never a message, another city or other dates.
+- **A payout currency before a price is agreed.** While payout profiles are on, a traveler who has
+  not chosen a payout currency cannot propose another price, and no offer can be accepted for them,
+  by either side (`payout_preference_required`). Only the currency is asked for: bank details, the
+  DZD profile and a Stripe account can come later. The sender's proposals are never refused for it.
+- **Every refusal says what is wrong, who must act and how.** The traveler is sent to their payout
+  methods; the sender is told their choices (another traveler, or cancel for a full deposit refund).
+- **Left to the payments series:** separating agreement from payment readiness, Stripe Connect and
+  payouts, and the future rule that a DZD deposit is kept by Wassla against its fee while a EUR
+  traveler is paid in full, without the sender paying twice. Nothing may be added before then that
+  blocks that rule; the agreed price stays in EUR and the deposit keeps its own currency and rate.

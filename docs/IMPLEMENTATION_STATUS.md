@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Wassla offer acceptance and price negotiation (O-series, 2026-12-01)
+
+- A traveler chooses a payout currency before proposing another price or being accepted
+  (`payout_preference_required`); bank details can come later. The sender still proposes first.
+- On the negotiation screen every payment or fit refusal is a notice that says who must act; the
+  traveler gets a button to their payout methods. "Counter" is "Propose another price", and a price
+  under the minimum is corrected in the sheet. The bare "Refresh" fallback is a sentence.
+- Card deposits cannot reach a traveler until Stripe Connect is on, so O-01 is only partly fixed. See
+  the [phase record](PHASE_O_SERIES_OFFERS.md) for the cases left to the payments series.
+
 ## Cancel a parcel reopened after an expired deal (2026-12-01)
 
 - A sender can now cancel a parcel that went back to `open` after an unpaid deal expired. Only a live

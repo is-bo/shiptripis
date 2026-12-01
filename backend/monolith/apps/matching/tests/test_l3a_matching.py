@@ -77,6 +77,11 @@ class MatchingWorld(SeaWorld):
         self.traveler = self.person("l3a-traveler@example.com")
         self.sender = self.person("l3a-sender@example.com")
         self.policy = phase2_policy()
+        # Acceptance and the traveler's counter need a chosen payout currency
+        # while profiles are on (O-01); these tests are not about payout setup.
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
 
     def scan(self, delivery_request):
         return compatible_journeys_for_request(delivery_request=delivery_request, policy=self.policy)
@@ -624,9 +629,6 @@ class HandoverNotePrivacyTests(MatchingWorld, APITestCase):
     def setUp(self):
         enable_mock_rail()
         self.build_matching_world()
-        self.traveler.is_email_verified = True
-        self.traveler.save(update_fields=["is_email_verified"])
-        ready_for_test_eur(self.traveler)
         self.journey = self.make_journey(
             self.traveler,
             [(DRIVE, self.algiers, self.setif), (DRIVE, self.setif, self.constantine)],

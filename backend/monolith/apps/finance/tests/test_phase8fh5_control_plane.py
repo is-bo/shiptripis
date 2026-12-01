@@ -33,7 +33,7 @@ from apps.finance.models import (
 from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.services import reconcile_attempt
 from .payout_execution_harness import H3_SETTINGS, build_stripe_payout
-from .factories import build_scenario
+from .factories import build_scenario, ready_for_test_eur
 from .test_phase8fh4_manual import configured_h4, build_manual  # noqa: F401
 
 pytestmark = [
@@ -112,6 +112,8 @@ def record_capture(
 
     extra = build_scenario(prefix=f"h5extra-{uuid4().hex[:8]}")
     if purpose == "deal_balance":
+        # The traveler chooses a payout currency before any acceptance (O-01).
+        ready_for_test_eur(extra.traveler)
         extra.accept()
         order = extra.balance_order()
         PaymentOrder.objects.filter(pk=order.pk).update(amount_eur_cents=amount)
