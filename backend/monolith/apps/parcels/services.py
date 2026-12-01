@@ -12,6 +12,7 @@ from apps.core.event_resources import match_resources
 from apps.core.financial_locks import lock_request_graph
 from apps.finance.models import PaymentOrder, PaymentRefund
 from apps.finance.services import cancel_order, refund_order_in_full
+from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.models import Match, MatchEvent, Offer
 
 from .models import ParcelRequest
@@ -187,7 +188,9 @@ def update_delivery_request(
     parcel = delivery.parcelrequest_ptr
     if parcel.sender_id != actor_id:
         raise ParcelUpdateForbidden("Only the sender can update this request.")
-    if delivery.deals.exists():
+    # An unpaid deal that expires puts the parcel back to OPEN, so only a live
+    # deal keeps it frozen.
+    if delivery.deals.filter(status__in=ACTIVE_DEAL_STATUSES).exists():
         raise ParcelUpdateHasDeal("A request with a Deal cannot be changed.")
     if parcel.status != ParcelRequest.Status.OPEN:
         raise ParcelNotUpdatable(parcel.status)

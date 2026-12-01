@@ -109,8 +109,8 @@ class ApiErrorCode {
   static const requestWeightInvalid = ApiErrorCode('request_weight_invalid');
   static const parcelNotCancellable = ApiErrorCode('parcel_not_cancellable');
 
-  /// The sender's own parcel update (3b): a matched or no-longer-open parcel
-  /// cannot be changed any more.
+  /// The sender's own parcel update: a parcel with a live deal, or one no
+  /// longer open, cannot be changed any more.
   static const parcelHasDeal = ApiErrorCode('parcel_has_deal');
   static const parcelNotUpdatable = ApiErrorCode('parcel_not_updatable');
   static const parcelPhotoMissing = ApiErrorCode('parcel_photo_missing');

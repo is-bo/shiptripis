@@ -1250,7 +1250,7 @@ The status shown is worked out from the latest deal: no deal = the request's own
 It depends on the payment setting "timing mode" (`payments.timing_mode`, no console form). The seeded default is `posting_deposit`: the request starts as `awaiting_deposit` and becomes `open` only after a confirmed payment (the app never decides that itself). The other mode, `after_acceptance`, needs no deposit (app: "No deposit needed"). Recommended deposit: 10% of the recommended sender total, kept between EUR 3.00 and EUR 7.00; the sender may choose from EUR 3.00 up to the whole amount owed. The console Settings card "Commission, deposit and floors" has "Posting deposit (%)", "Minimum posting deposit (€)", "Maximum posting deposit (€)" (admins can change them). An accepted deal can use the deposit when the traveler accepts its currency. An incompatible deposit stays available for another traveler or cancellation and refund. If the request ends unmatched or is cancelled, the deposit is refunded. See money.md and pricing.md.
 
 ## When does a request expire?
-A request is listed to travelers only while the deadline and the ready-window end are in the future, it is `open`, has no active deal and is not targeted at one traveler.
+A request is listed to travelers only while its deadline is in the future, it is `open`, has no active deal and is not targeted at one traveler. A request whose ready window has passed stays listed until the deadline, because its sender can still change the dates (see "Can the sender change a parcel request?").
 - Expiry is done by the "Deposit expiry refund" background job. It is scheduled when the posting deposit is paid and the request is published, to run at the request's deadline plus the deposit expiry grace (seeded 0 seconds). It marks a still-`open` request `expired`, refunds the deposit in full (refund reason "Request expired unmatched") and ends its Boost.
 - A request that found a traveler is not expired; its deposit is credited, not refunded.
 - In the `after_acceptance` mode (no deposit) no such job is scheduled, and the code has no other job that marks a request `expired`. Such a request just stops being listed once its deadline passes.
@@ -1260,8 +1260,15 @@ A request is listed to travelers only while the deadline and the ready-window en
 - Pending proposals on it are withdrawn and the negotiations cancelled. The deposit (if paid) is refunded in full and the order cancelled. Any unpaid Boost ends.
 - Errors: "Only the sender can cancel." (403); "A request with a Deal must use the Deal cancellation workflow." (409); "Cannot cancel a parcel in status '<status>'." (409).
 
+## Can the sender change a parcel request?
+- Yes: the pickup city, the delivery city, the ready window and the deadline. Only the sender, with a confirmed email, while the request is `open` and has no live deal (an unpaid deal that expired or was cancelled does not block it). The app offers it from a partial match on Find Travelers ("Change delivery to Constantine", "Change my parcel's dates"), with the exact values that make that trip fit; the sender confirms on a sheet that shows before and after.
+- Fields not sent keep their value. The result must pass the posting rules: a city or airport the matching catalogue can place, two different cities, window start before its end, end not after the deadline, deadline in the future.
+- What happens: a changed city removes the preferred meeting point chosen in the old city. The sender's pending proposals on the request are withdrawn and their negotiations cancelled (reason `parcel_updated`, both people are told). A new deadline also moves the end of the Boost ranking. The reward, deposit, Boost amount, tracking number and codes do not change. The reward is not re-checked against the new route's minimum here; the minimum applies when the sender proposes.
+- Route alerts and trip-fit alerts are not sent again after a change.
+- Errors: `parcel_update_forbidden` "Only the sender can update this request." (403); `parcel_has_deal` (409); `parcel_not_updatable` "Cannot update a parcel in status '<status>'." (409, with the status); field errors (400) as when posting.
+
 ## What is "I can carry this"?
-A traveler tells a sender that one of the traveler's journeys could carry that request. The server first checks the traveler's journey really fits (the same check as Find Travelers). It creates no offer, no price, no reservation; the sender gets one notification and still proposes first.
+A traveler tells a sender that one of the traveler's journeys could carry that request. The server checks the journey with the same engine as Find Travelers: a direct fit, or a partial match the sender could reach by changing one city or the dates (the answer lists those `differences`, and the app tells the traveler the sender will need to change their parcel first). A request aimed at this traveler can be answered too. It creates no offer, no price, no reservation; the sender gets one notification ("A traveler is interested in carrying your parcel") and still proposes first.
 - Limit: 10 signals per traveler per rolling 24 hours (setting: Marketplace features, "I can carry this signals per traveler per day", 1 to 100).
 - Repeating a signal for the same request and journey returns the existing one.
 - Refusals: "This request is no longer open." (404), "Choose one of your own journeys." (404), "This journey cannot carry this request." (409), "You have reached today's limit. Try again tomorrow." (429), "Browsing requests is not available right now." (listings switched off).
@@ -1271,7 +1278,7 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 - The sender proposes first, to a specific traveler's journey, with a reward in EUR cents. The traveler cannot start a negotiation.
 - The other side (not the proposer) can accept, decline or counter. Counter creates a new offer with a new price; the old one becomes `countered`. The proposer can withdraw while it is pending.
 - Only one pending offer per negotiation. A negotiation ("match") is `pending` until an offer is accepted, declined, withdrawn or expires.
-- Checks at proposing: request is `open`; journey is active or in progress and not paused; the traveler is not the sender; a targeted request only accepts its target traveler; the journey must truly be compatible (route, timing, capacity). Boost cannot bypass compatibility. Price below minimum is refused (`reward_below_minimum`, with the minimum).
+- Checks at proposing: request is `open`; journey is active or in progress and not paused; the traveler is not the sender; a targeted request only accepts its target traveler; the journey must truly be compatible (route, timing, capacity); a partial match from Find Travelers cannot be proposed to until the sender changes the parcel to fit it. Boost cannot bypass compatibility. Price below minimum is refused (`reward_below_minimum`, with the minimum).
 - Offer statuses: `pending`, `countered`, `accepted`, `declined`, `withdrawn`, `expired`.
 - Common refusals: "Only the request sender may propose first.", "A sender cannot propose to their own journey.", "The delivery request is not open.", "The journey is not active.", "This private delivery request targets a different traveler.", "The proposer cannot accept their own offer.", "The offer is no longer pending."
 
@@ -1317,7 +1324,7 @@ Before paying, either party can cancel: the deal becomes `cancelled`, space free
 ## What changes at funding?
 - Deal `funded`; the funded time is stored. Prices stay as frozen at acceptance.
 - The lifecycle rules are copied onto the deal (30-minute buffer, 48-hour protection, review window, cancellation rules, code limits). A later settings change does not affect this deal.
-- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). It is used for the cancellation cutoff and no-show window.
+- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. It is used for the cancellation cutoff and no-show window.
 - The funded arrival time is frozen (used as a payout floor; see Early arrival).
 - Any Boost paid is consumed (cleared from the request).
 - The sender's pickup code is created.
@@ -1376,7 +1383,7 @@ Worked example: base reward EUR 20.00, sender cancels 5 hours before pickup: 10%
 - Cancelling again after a cancellation returns the same answer, not an error.
 
 ## What if the traveler changes the journey times? Declined schedule change?
-A traveler may re-time legs of an active journey. A parcel is "affected" if on that leg, and "material" if the new arrival is after its deadline or moves more than 360 minutes (6 hours; setting "route change material shift minutes", 30 to 10,080) from the last agreed arrival, or the pickup moves by the same amount (or earlier than agreed pickup). A collected parcel is only informed. With no material parcel the change applies at once. Otherwise each material sender accepts or declines; it applies when all accept, collected or inactive; the traveler can withdraw it. A sender who declines may cancel, and that cancellation is treated as the traveler's (full refund, reason `declined_schedule_change`). Funded arrival, payout floor and agreed pickup stay as frozen.
+A traveler may re-time legs of an active journey. A parcel is "affected" if on that leg, and "material" if the new arrival is after its deadline or moves more than 360 minutes (6 hours; setting "route change material shift minutes", 30 to 10,080) from the last agreed arrival, or the pickup moves by the same amount (or earlier than agreed pickup), or the traveler would now reach the pickup stop after the agreed pickup time. A collected parcel is only informed. With no material parcel the change applies at once. Otherwise each material sender accepts or declines; it applies when all accept, collected or inactive; the traveler can withdraw it. A sender who declines may cancel, and that cancellation is treated as the traveler's (full refund, reason `declined_schedule_change`). Funded arrival, payout floor and agreed pickup stay as frozen.
 
 ## What are no-show reports and what does staff do?
 - Reporting (parties): the person left waiting reports. A traveler reports `sender_unavailable` ("The sender did not come"); a sender reports `traveler_no_show` ("The traveler did not come"). Allowed only from the agreed pickup time until pickup is confirmed, on a funded, active deal with no no-show already recorded. Refusal `no_show_report_not_allowed` with reason: `deal_not_funded`, `deal_not_active`, `pickup_time_unknown`, `pickup_time_not_reached` (with when), `pickup_already_confirmed`, `no_show_already_recorded`. Wrong person: "Only the person who was left waiting can report this."
@@ -3204,7 +3211,7 @@ Worked example: traveler 8 EUR/kg (800 cents), minimum 10 EUR (1000), parcel cha
 - Each parcel on a changed leg (not yet delivered) is "affected". A parcel is "material" (needs the sender's answer) when:
   - the new arrival is after the sender's deadline (and later than agreed), or
   - the arrival moves by more than the threshold from what the sender last agreed to, or
-  - for a parcel not yet picked up, the pickup departure moves by more than the threshold, or earlier than the agreed pickup time.
+  - for a parcel not yet picked up, the pickup departure moves by more than the threshold, or earlier than the agreed pickup time, or the traveler would now reach the pickup stop after the agreed pickup time.
   Threshold: stored marketplace setting `route_change.material_shift_minutes`, default 360 minutes (6 hours), range 30 to 10080. It has no form on the console Settings page.
 - A parcel already picked up is only informed, never asked.
 - No material parcel: the change applies at once and affected senders are told. Otherwise it waits: each material sender accepts or declines (can change their answer while waiting); it applies once all are accepted/collected/no longer active. The traveler can withdraw it. The server re-checks every 30 minutes and withdraws it (`no_longer_valid`) if the trip moved on.
@@ -3225,28 +3232,38 @@ A request and a journey are compatible only if every check passes. Failed checks
 - `pickup_before_delivery`: both cities are on the route, but the journey never visits the pickup city and then a later drop-off stop. That happens when it goes the other way, and also when both request places count as the same stop (for example Orly to Charles de Gaulle on a flight that ends in Paris: both are Paris). It is about the order of stops, never about dates.
 - A request city the matching catalogue cannot place (for example an airport with no served city) fails only `canonical_geography_complete`; no stop is reported missing.
 - `stop_services_allow_handover`, `sea_legs_available`, `flight_proofs_approved`, `sea_proofs_approved`, `flight_coordinates_trusted`.
-- `route_time_order_feasible`: pickup time is in the future and before drop-off.
-- `pickup_within_ready_window`: the traveler's departure from the pickup stop is inside the sender's ready window.
+- `route_time_order_feasible`: the departure from the pickup stop is in the future and before the drop-off arrival, the leg times are in order, and the traveler can still take a parcel at the pickup stop (its handover window, if set, has not ended).
+- `pickup_within_ready_window`: there is a moment, from now on, inside both the sender's ready window and the traveler's time at the pickup stop (after arriving there, at the first stop any time before leaving; inside the stop's handover window if set; before leaving). A trip that leaves after the sender's "ready until" time still fits: the parcel is handed over before it leaves. The match's pickup time is the last such moment.
 - `delivery_before_deadline`: arrival at the drop-off stop is on or before the sender's deadline.
 - Capacity on every covered leg: `capacity_available_on_every_leg` (parcel actual weight vs remaining kg after active reservations), `volume_available_on_every_leg` (only if the leg has a volume limit and the parcel has dimensions; volume = L x W x H cm / 1000, rounded up to litres; without dimensions the match carries a "volume_unverified" caveat), `parcel_slots_available_on_every_leg` (only if the leg has a parcel count).
 - Weight used for capacity is actual weight; chargeable (billing) weight is in the pricing file.
-- Worked example: Algiers to Paris parcel, 3 kg, ready 10-12 June, deadline 14 June. Journey: flight Algiers to Paris departs 11 June 09:00, arrives 11 June 12:00, 20 kg free, KYC and ticket approved, not paused. All checks pass, so it is shown. If the flight departed 13 June it fails `pickup_within_ready_window`; if it arrived 15 June it fails `delivery_before_deadline`.
+- Worked example: Algiers to Paris parcel, 3 kg, ready 10-12 June, deadline 14 June. Journey: flight Algiers to Paris departs 11 June 09:00, arrives 11 June 12:00, 20 kg free, KYC and ticket approved, not paused. All checks pass, so it is shown. If the flight departed 13 June it still fits (the parcel is handed over by 12 June, before the flight leaves). If the parcel were ready only from 12 June and the flight left 11 June, it fails `pickup_within_ready_window`; if it arrived 15 June it fails `delivery_before_deadline`. Both of those make it a partial match (next question), not a hidden trip.
+
+## What is a partial match ("Other trips that could work")?
+Owner decision of 2026-12-01. Find Travelers, the Home Matches tier and a traveler's list of requests for a journey also show trips that would fit if the sender changed their own parcel. They always come after every direct fit, under "Other trips that could work". Two kinds:
+- Same route, other dates: the trip fails only `pickup_within_ready_window` and/or `delivery_before_deadline`.
+- Another stop: the parcel's pickup or drop-off city is not on the trip in the right order (only `pickup_stop_on_route`, `delivery_stop_on_route` or `pickup_before_delivery` fail), but the trip stops in another city of the same country that is closer to the parcel's city than to the other end, so a trip going the other way is never offered. The closest stops are tried first; the first pair that then fits, or only has date differences, is shown with `pickup_city_differs` and/or `delivery_city_differs` and the straight-line distance in whole km between the two cities (the only distance any row shows).
+- Any other failed check (capacity, ticket, ID check, item, a stop that refuses pickup or drop-off, a stop whose handover window is over, pause, sea crossing) still hides the trip. Boost changes nothing here.
+- A partial row has no "Make an offer". It offers one button that changes the parcel to fit ("Change delivery to <city>", "Change pickup to <city>", "Change my parcel's dates" or "Update my parcel to fit", see deliveries.md "Can the sender change a parcel request?"); after the change the trip is a direct fit and the offer sheet opens.
+- Proposals, quotes, acceptance and trip-fit alerts stay exact: only a direct fit can be proposed to or alerted.
+- In the staff match explanation, a partial match shows the alternative's verdict with its city codes.
 
 ## Why is a trip not shown to a sender in Find Travelers?
 Check in order:
 1. Request not `open` (states: awaiting deposit, already matched, closed, in progress). The screen then shows state `request_ineligible` with a reason (`awaiting_deposit`, `already_matched`, `closed`, `in_progress`), not an empty list.
 2. Journey not discoverable: not active/in progress, paused (by anyone), no leg left in the future, traveler inactive/banned/KYC missing or expired, owner is the same person.
-3. Any failed check from the list above (time window, deadline, capacity, ticket not approved, sea leg closed, stop does not accept pickup/drop-off, refused category or fragile).
-4. The journey does not stop in both cities (`pickup_stop_on_route`, `delivery_stop_on_route`), or does not visit the pickup city and then a later drop-off stop (`pickup_before_delivery`).
-5. Limits: only the first 200 candidate journeys are scanned (`candidate_scan_limit`) and at most 50 are returned (`result_limit`). Candidates with an exact pickup and drop-off node, then newest published, are scanned first. Both limits are stored matching settings with no console form.
+3. Any failed check from the list above that a parcel change cannot fix (capacity, ticket not approved, sea leg closed, stop does not accept pickup/drop-off or its handover window is over, refused category or fragile). Date differences and another stop in the same country make a partial match instead (see above).
+4. The journey does not stop in both cities (`pickup_stop_on_route`, `delivery_stop_on_route`), or does not visit the pickup city and then a later drop-off stop (`pickup_before_delivery`), and has no usable stop in the same countries either (see partial matches).
+5. Limits: only journeys with a leg leaving the parcel's pickup country and a leg arriving in its delivery country are candidates. Only the first 200 are scanned (`candidate_scan_limit`) and at most 50 are returned (`result_limit`). Candidates with an exact pickup and drop-off node, then a possible date fit, then newest published, are scanned first. Both limits are stored matching settings with no console form.
 - An empty result is state `no_candidates` (normal, not an error).
 
 ## How are Find Travelers results ordered and labelled?
-- Ordering sorts by score (high first), then less added distance, earlier pickup, then id. Sort options in the app: `best_match` (default), `soonest_departure`, `listed_price` (cheapest listed reward first; unpriced journeys keep best-match order after priced ones). Pages of 10.
+- Direct fits always come first, then same-route date differences, then other-stop partial matches by distance (at an equal distance, one that needs no new dates first); this holds under every sort. Within a group, ordering sorts by score (high first), then less added distance, earlier departure, then id. Sort options in the app: `best_match` (default), `soonest_departure`, `listed_price` (cheapest listed reward first; unpriced journeys keep best-match order after priced ones). Pages of 10.
 - Score = weighted average of factors, each 0 to 1000: route_fit 30, detour 25, time_fit 20, verification 10, freshness 5, neutral_reputation 10 (defaults in the stored ranking settings; no console form). For current journeys route fit and detour are always full score, so in practice order is decided by time slack (deadline minus arrival; full score at 7 or more days), request age (full score fresh, zero at 30 days), the fixed verification score and fixed neutral reputation 500. Ratings do not affect ranking. Scores are never shown to users.
 - Labels the sender sees:
   - Route fit: `excellent` (parcel rides the whole trip), `good` (shares the start or end of the trip), `compatible` (traveler passes through). All three are real matches.
-  - Timing fit: `comfortable` (arrives 24 hours or more before the deadline) or `fits`.
+  - Timing fit: `comfortable` (arrives 24 hours or more before the deadline) or `fits`; empty on a partial match.
+  - A partial match carries its `differences` (the codes above), `route_difference` (the other stops) and `parcel_update` (the exact parcel fields that make it fit). The page also says how many results are direct (`direct_total`); with none, the app says "No traveler matches your parcel exactly yet. N trips could work if you change your parcel."
   - "Why this trip fits" reasons: picks up in, arrives in, direct leg or number of transfers, whole trip matches, arrives before deadline, has room for N kg, identity verified, flight/ferry ticket approved.
   - Traveler card: first name, rating (average to one decimal, or "new"), completed deliveries as a traveler.
 - Primary mode shown: flight beats sea beats drive.
@@ -3258,7 +3275,7 @@ Check in order:
 
 ## What does a traveler see for matching requests?
 - Home "Matches" tier shows, for the sender, up to 3 of their open requests each with up to 3 best trips; for the traveler, up to 3 of their next journeys each with up to 3 best requests. States: `results`, `none`, `no_active_items`.
-- Traveler matching scans open, untargeted-or-targeted-at-them requests whose ready window overlaps the journey and whose deadline is not before the first departure, with weight set, no active deal, sender active and not banned.
+- Traveler matching scans open, untargeted-or-targeted-at-them requests whose pickup city is in a country where the journey boards and whose delivery city is in a country where it arrives, with a deadline and weight set, no active deal, sender active and not banned. Partial matches are listed there too, after direct fits and labelled.
 - A trip card shows the space left as `free_weight_kg`: the smallest free weight on the legs still ahead, in whole kilos rounded down (0 means under 1 kg). The app reads "14 kg left"; 0 reads "Less than 1 kg left".
 
 ## What is Home discovery and what switches control it?
@@ -3278,14 +3295,14 @@ Settings (console Business settings, "Marketplace features" card; stored under `
 
 ## Which trips and requests are listed on Home?
 - Trip listed only if the matching engine could still offer on it: active/in progress, not paused, has a future leg, traveler active, not banned, current KYC, every needed ticket approved, sea legs open, and no leg ahead that is already full (by kg, volume or parcels). Only journeys created with the current route format are listed.
-- Request listed only if: delivery request, open, not aimed at one traveler, not expired (deadline and ready window end both in the future), weight set, no active deal, sender active and not banned.
+- Request listed only if: delivery request, open, not aimed at one traveler, deadline in the future (a passed ready window does not hide it: the sender can still change the dates), weight set, no active deal, sender active and not banned.
 - Trips sorted by next departure; requests newest first. Own items are hidden from the owner. Filters: origin/destination city or country, "departing after". Pages of 20 (max 50), paging limited to offset 1000.
 - A trip card shows first name, ID verified, rating, completed deliveries, stops (city labels only), leg modes and times, capacity band, optional price. Request cards show sender first name, cities, title, category, fragile, weight, windows, deadline, reward, boost and total. Never addresses, recipient, dimensions or coordinates.
 - Cards show cities; detail pages show the catalogue place; the exact location only after funding. Every card and list row (trip, request and profile cards, Find Travelers, route alerts, Matches, the compatible-request rows on a journey) names the city only: in Algeria the wilaya (Alger Centre and Bab Ezzouar both read "Alger"), in Germany the name before the comma ("Berlin, Stadt" reads "Berlin"), in Spain the article first ("Coruña, A" reads "A Coruña"), in France the commune, and an airport reads as the city it serves; journey and request detail, the negotiation screen, the place picker, the owner's own screens and the staff console keep the full "name · area" label.
 
 ## What is "I can carry this" and what limits it?
-- A traveler taps it on an open listed request with one of their own journeys. The server first checks full compatibility; if not compatible: 409 `incompatible_candidate` "This journey cannot carry this request." with the rejection codes.
-- It sends the sender one notification. It is not an offer, has no price, reserves nothing, and the sender still proposes first.
+- A traveler taps it on an open listed request (or one aimed at them) with one of their own journeys. The server checks the pair with the Find Travelers engine. A direct fit or a partial match is accepted; the answer lists the `differences` and the app tells the traveler the sender will need to change their parcel. Anything else: 409 `incompatible_candidate` "This journey cannot carry this request." with the rejection codes, which the app explains (for example "This trip does not pick up in the parcel's departure city.").
+- It sends the sender one notification ("A traveler is interested in carrying your parcel"). It is not an offer, has no price, reserves nothing, and the sender still proposes first.
 - One signal per request and journey (repeat returns the existing one). Daily cap: 10 per traveler in the last 24 hours (rolling, setting `interest_daily_cap`). At the cap: 429 `interest_daily_cap_reached` "You have reached today's limit. Try again tomorrow."
 - Other errors: `discovery_listings_disabled` "Browsing requests is not available right now.", `request_not_found` "This request is no longer open.", `journey_not_found` "Choose one of your own journeys."
 - Staff can read these under a person's profile, Discovery tab, "I can carry this".
@@ -3302,7 +3319,7 @@ Settings (console Business settings, "Marketplace features" card; stored under `
 - Fan-out runs after a journey is published or a request opens. A trip alert covers every city pair of the stops still ahead. At most one notification per alert every 6 hours. The owner is never notified of their own item. If the traveler was already given a trip-fit alert for that request, the route alert is skipped.
 
 ## What are trip-fit alerts to travelers?
-- When a request becomes listed, travelers whose published trip really fits (same engine as Find Travelers) get one notification "a parcel fits your trip". Not an offer; reserves nothing.
+- When a request becomes listed, travelers whose published trip really fits (same engine as Find Travelers, direct fits only, never a partial match) get one notification "a parcel fits your trip". Not an offer; reserves nothing.
 - Limits: at most 30 travelers per request (best ranked first), at most 5 trip-fit alerts per traveler in 24 hours, never twice for the same request and journey; a traveler with two fitting trips is told once about the better one. Settings in the discovery table above.
 
 ## Which places can a traveler's Home "route" search find, and what can staff see?

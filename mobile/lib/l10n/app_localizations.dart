@@ -8169,6 +8169,12 @@ abstract class L {
   /// **'This trip goes the other way or in the wrong order.'**
   String get rejectTiming;
 
+  /// No description provided for @rejectTripTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip has already left the pickup city, or no longer takes parcels there.'**
+  String get rejectTripTiming;
+
   /// No description provided for @findTravelersRouteDetails.
   ///
   /// In en, this message translates to:

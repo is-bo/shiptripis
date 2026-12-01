@@ -307,6 +307,12 @@ void main() {
       tester.getTopLeft(notice).dy,
       lessThan(tester.getTopLeft(find.text('Partial One')).dy),
     );
+    // The notice already says these trips need a change; no header on top.
+    expect(find.text('Other trips that could work'), findsNothing);
+    expect(
+      find.text("They need a change to your parcel's city or dates first."),
+      findsNothing,
+    );
   });
 
   testWidgets('a delivery-only change names the city in the footer', (

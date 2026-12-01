@@ -2533,6 +2533,7 @@
   "rejectPickupStop": "This trip doesn't stop in the parcel's pickup city or country.",
   "rejectDeliveryStop": "This trip doesn't stop in the parcel's delivery city or country.",
   "rejectTiming": "This trip goes the other way or in the wrong order.",
+  "rejectTripTiming": "This trip has already left the pickup city, or no longer takes parcels there.",
   "findTravelersRouteDetails": "Route details",
   "rejectRoute": "The detour from the route is too large.",
   "rejectPlaceUnavailable": "One of the places isn't available for matching right now.",

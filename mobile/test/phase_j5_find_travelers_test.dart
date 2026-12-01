@@ -1061,12 +1061,15 @@ void main() {
       final reasons = rejectionReasons(LEn(), const [
         'pickup_stop_on_route',
         'canonical_geography_complete',
+        'route_time_order_feasible',
         'a_code_from_the_future',
       ]);
 
       expect(reasons, [
         "This trip doesn't stop in the parcel's pickup city or country.",
         "One of the places isn't available for matching right now.",
+        'This trip has already left the pickup city, or no longer takes '
+            'parcels there.',
         "The trip and the parcel don't match.",
       ]);
     });

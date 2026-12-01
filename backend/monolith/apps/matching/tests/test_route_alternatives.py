@@ -27,7 +27,7 @@ from apps.matching.discovery import (
 )
 from apps.matching.tests.test_phase_j7b_route_matching import RouteMatchingFixture
 from apps.parcels.models import DeliveryRequest
-from apps.trips.models import JourneyLeg
+from apps.trips.models import JourneyLeg, JourneyStopDetail
 
 FIND = "matches-find-travelers-v1"
 INTEREST = "discovery-request-interest"
@@ -234,6 +234,86 @@ class RouteDifferenceTests(RouteAlternativeFixture, TestCase):
         )
         self.assertEqual(update["delivery_place_id"], self.constantine.pk)
         self.assertEqual(update["ready_window_end"], self.depart.isoformat())
+
+
+class StopPresenceTests(RouteAlternativeFixture, TestCase):
+    """The traveler's time at the boarding stop decides fit and the suggestion."""
+
+    def setUp(self):
+        super().setUp()
+        self.sender.is_email_verified = True
+        self.sender.save(update_fields=["is_email_verified"])
+
+    def api(self):
+        from apps.matching.tests.test_phase_j7b_route_matching import client_for
+
+        return client_for(self.sender)
+
+    def rows(self, request) -> list[dict]:
+        response = self.api().get(reverse(FIND), {"parcel_id": request.pk})
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data["results"]
+
+    def test_a_stop_window_that_has_passed_is_a_route_time_failure(self):
+        journey, _ = self.trip(self.paris, self.jijel)
+        JourneyStopDetail.objects.create(
+            journey=journey,
+            position=0,
+            window_start=self.now - timedelta(hours=3),
+            window_end=self.now - timedelta(hours=1),
+        )
+        request = self.request_between(
+            self.paris, self.jijel, **self.window(self.depart)
+        )
+
+        verdict = self.verdict(request, journey)
+        self.assertFalse(verdict.discoverable)
+        self.assertIn("route_time_order_feasible", verdict.rejection_codes)
+        self.assertNotIn(
+            journey.pk, [row["journey_id"] for row in self.rows(request)]
+        )
+
+    def test_a_future_stop_window_is_the_suggested_pickup_window(self):
+        journey, _ = self.trip(self.paris, self.jijel)
+        stop_start = self.depart - timedelta(hours=2)
+        JourneyStopDetail.objects.create(
+            journey=journey,
+            position=0,
+            window_start=stop_start,
+            window_end=self.depart,
+        )
+        request = self.request_between(
+            self.paris,
+            self.jijel,
+            ready_start=self.depart - timedelta(hours=12),
+            ready_end=self.depart - timedelta(hours=8),
+            deadline=self.depart + timedelta(hours=16),
+        )
+
+        row = next(
+            row for row in self.rows(request) if row["journey_id"] == journey.pk
+        )
+        self.assertEqual(row["differences"], ["pickup_within_ready_window"])
+        self.assertEqual(
+            row["parcel_update"],
+            {
+                "ready_window_start": stop_start.replace(microsecond=0).isoformat(),
+                "ready_window_end": self.depart.isoformat(),
+            },
+        )
+
+        response = self.api().patch(
+            reverse("parcels-detail", args=[request.pk]),
+            row["parcel_update"],
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+
+        updated = next(
+            row for row in self.rows(request) if row["journey_id"] == journey.pk
+        )
+        self.assertEqual(updated["differences"], [])
+        self.assertEqual(updated["proposal"]["journey_id"], journey.pk)
 
 
 class OrderingTests(RouteAlternativeFixture, TestCase):

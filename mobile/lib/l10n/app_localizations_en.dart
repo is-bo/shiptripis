@@ -4692,6 +4692,10 @@ class LEn extends L {
       'This trip goes the other way or in the wrong order.';
 
   @override
+  String get rejectTripTiming =>
+      'This trip has already left the pickup city, or no longer takes parcels there.';
+
+  @override
   String get findTravelersRouteDetails => 'Route details';
 
   @override

@@ -139,7 +139,7 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         self.assertEqual(payload["state"], "results")
         [candidate] = payload["groups"][0]["results"]
         self.assertEqual(candidate["journey_id"], self.journey.pk)
-        self.assertEqual(candidate["timing_fit"], "needs_coordination")
+        self.assertIsNone(candidate["timing_fit"])
         self.assertEqual(candidate["differences"], ["pickup_within_ready_window"])
         self.assertIsNotNone(candidate["parcel_update"])
 

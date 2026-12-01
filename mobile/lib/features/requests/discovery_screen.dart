@@ -682,7 +682,9 @@ class _CandidateListView extends StatelessWidget {
                           icon: Icons.alt_route_rounded,
                         ),
                       ),
-                    if (candidateIndex == firstPartial)
+                    // With no direct row above it the notice already says
+                    // this; the header only separates two sections.
+                    if (candidateIndex == firstPartial && firstPartial > 0)
                       const _PartialSectionHeader(),
                     TravelerCandidateCard(
                       candidate: candidate,
@@ -1439,9 +1441,7 @@ class _WhyThisTripFits extends StatelessWidget {
           reason.count != null ? l.findTravelersTransfers(reason.count!) : null,
         'whole_trip_matches' => l.findTravelersWholeTripMatches,
         'arrives_before_deadline' =>
-          candidate.timingFit != TimingFit.needsCoordination &&
-                  reason.arrivesAt != null &&
-                  reason.deadlineAt != null
+          reason.arrivesAt != null && reason.deadlineAt != null
               ? l.findTravelersArrivesBeforeDeadline(
                   LocaleFormats.dateTime(locale, reason.arrivesAt!),
                   LocaleFormats.dateTime(locale, reason.deadlineAt!),
@@ -1467,7 +1467,7 @@ class _WhyThisTripFits extends StatelessWidget {
       final timingText = switch (candidate.timingFit!) {
         TimingFit.comfortable => l.findTravelersTimingComfortable,
         TimingFit.fits => l.findTravelersTimingFits,
-        TimingFit.needsCoordination || TimingFit.unknown => null,
+        TimingFit.unknown => null,
       };
       if (timingText != null && !items.contains(timingText)) {
         items.add(timingText);

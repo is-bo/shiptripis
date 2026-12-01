@@ -97,8 +97,6 @@ enum TimingFit {
   /// Arrives before the deadline.
   fits,
 
-  needsCoordination,
-
   unknown;
 
   static TimingFit? maybe(Object? raw) {
@@ -132,7 +130,7 @@ enum CandidateAction {
   proposeOffer,
 
   /// The sender updates their own parcel to fit this trip. Offered on partial
-  /// matches only; the update is package 3b's flow.
+  /// matches only, carrying the exact changes that make the trip a direct fit.
   updateParcel,
   unknown;
 
@@ -576,7 +574,8 @@ class TravelerCandidate {
   /// The stops the parcel would move to, for the city differences.
   final RouteDifference? routeDifference;
 
-  /// The sender's parcel-change offer, kept raw for package 3b.
+  /// The sender's parcel fields that make this trip a direct fit, sent back
+  /// unchanged to update the parcel.
   final Map<String, dynamic>? parcelUpdate;
 
   final DateTime? departsAt;

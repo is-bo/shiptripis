@@ -740,7 +740,7 @@ class TimingTests(RouteMatchingFixture, TestCase):
         self.assertFalse(verdict.compatible)
         self.assertEqual(verdict.rejection_codes, ("delivery_before_deadline",))
         [candidate] = self.page(request)["results"]
-        self.assertEqual(candidate["timing_fit"], "needs_coordination")
+        self.assertIsNone(candidate["timing_fit"])
         self.assertEqual(candidate["differences"], ["delivery_before_deadline"])
 
         # A quote is exact-only: it refuses to price a timing alternative and
@@ -782,7 +782,7 @@ class TimingTests(RouteMatchingFixture, TestCase):
         candidate = next(
             row for row in self.page(request)["results"] if row["journey_id"] == journey.pk
         )
-        self.assertEqual(candidate["timing_fit"], "needs_coordination")
+        self.assertIsNone(candidate["timing_fit"])
         # Proposing is exact-only; the row offers the parcel update instead.
         self.assertIsNone(candidate["proposal"])
         self.assertEqual(
@@ -794,7 +794,9 @@ class TimingTests(RouteMatchingFixture, TestCase):
             {"view_journey": True, "propose_offer": False, "update_parcel": True},
         )
 
-    def test_a_closed_stop_window_with_future_departure_can_still_be_discussed(self):
+    def test_a_closed_stop_window_is_a_route_time_failure(self):
+        # The traveler can no longer take a parcel at this stop; no parcel
+        # change makes them be there, so it is not a listing.
         JourneyStopDetail.objects.create(
             journey=self.journey,
             position=0,
@@ -803,10 +805,12 @@ class TimingTests(RouteMatchingFixture, TestCase):
         )
         verdict = self.verdict(self.request, self.journey)
         self.assertFalse(verdict.compatible)
-        self.assertTrue(verdict.discoverable)
-        self.assertEqual(verdict.rejection_codes, ("pickup_within_ready_window",))
-        [candidate] = self.page(self.request)["results"]
-        self.assertEqual(candidate["timing_fit"], "needs_coordination")
+        self.assertFalse(verdict.discoverable)
+        self.assertIn("route_time_order_feasible", verdict.rejection_codes)
+        self.assertNotIn(
+            self.journey.pk,
+            [row["journey_id"] for row in self.page(self.request)["results"]],
+        )
 
     def test_every_boundary_is_inclusive(self):
         # Departure exactly at ready-start, and again exactly at ready-end;

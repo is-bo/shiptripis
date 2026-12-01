@@ -38,7 +38,6 @@ from apps.matching.find_travelers import (
     STATE_RESULTS,
     TIMING_FIT_COMFORTABLE,
     TIMING_FIT_FITS,
-    TIMING_FIT_NEEDS_COORDINATION,
     classify_route_fit,
     classify_timing_fit,
     find_travelers,
@@ -881,7 +880,7 @@ class PageTests(FindTravelersFixture, TestCase):
                 self.assertEqual(first["journey_id"], self.journey.pk)
                 [second] = self.page(sort=sort, limit=1, offset=1)["results"]
                 self.assertEqual(second["journey_id"], earlier.pk)
-                self.assertEqual(second["timing_fit"], TIMING_FIT_NEEDS_COORDINATION)
+                self.assertIsNone(second["timing_fit"])
                 self.assertEqual(second["differences"], ["pickup_within_ready_window"])
                 # Proposing is exact-only: this row needs a parcel update first.
                 self.assertIsNone(second["proposal"])

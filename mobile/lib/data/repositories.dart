@@ -813,7 +813,7 @@ class RequestRepository {
     await _api.postObject('/api/parcels/$id/cancel'),
   );
 
-  /// The sender changes their open parcel to fit a partial match (3b). The
+  /// The sender changes their open parcel to fit a partial match. The
   /// body is exactly the candidate's `parcel_update` map; the server
   /// re-validates every field against the current parcel.
   Future<DeliveryRequest> update(int id, Map<String, dynamic> changes) async =>

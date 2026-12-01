@@ -1,4 +1,4 @@
-"""The sender updates their own open parcel (package 2, discovery pro).
+"""The sender updates their own open parcel.
 
 Find Travelers may list a trip that fits once one parcel city or its dates are
 changed; the sender resolves that by updating their own parcel in one call and
@@ -19,6 +19,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.core import channels
+from apps.deals.services import release_pending_deal_reservation
 from apps.finance.tests.factories import place_for
 from apps.locations.models import Place
 from apps.matching.models import Match, MatchEvent, Offer
@@ -259,6 +260,19 @@ class ParcelUpdateConflictTests(RouteAlternativeFixture, TestCase):
 
         self.assertEqual(response.status_code, 409, response.data)
         self.assertEqual(response.data["code"], "parcel_has_deal")
+
+    def test_a_reopened_parcel_can_be_updated(self):
+        offer = self.propose()
+        accepted = accept_offer(pending_offer=offer, actor=self.traveler)
+        release_pending_deal_reservation(
+            deal_id=accepted.deal.pk, reason="payment_grace_expired"
+        )
+        self.request.refresh_from_db()
+        self.assertEqual(self.request.status, ParcelRequest.Status.OPEN)
+
+        response = self.client.patch(_url(self.request), self.body(), format="json")
+
+        self.assertEqual(response.status_code, 200, response.data)
 
 
 class ParcelUpdateWithdrawalTests(RouteAlternativeFixture, TestCase):

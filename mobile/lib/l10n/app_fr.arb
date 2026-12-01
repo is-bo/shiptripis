@@ -1359,6 +1359,7 @@
   "rejectPickupStop": "Ce trajet ne s’arrête pas dans la ville ou le pays de retrait du colis.",
   "rejectDeliveryStop": "Ce trajet ne s’arrête pas dans la ville ou le pays de livraison du colis.",
   "rejectTiming": "Ce trajet va dans l’autre sens ou dans le mauvais ordre.",
+  "rejectTripTiming": "Ce trajet a déjà quitté la ville de retrait du colis, ou n’y prend plus de colis.",
   "findTravelersRouteDetails": "Détails du trajet",
   "rejectRoute": "Le détour par rapport à l'itinéraire est trop important.",
   "rejectPlaceUnavailable": "Un des lieux n’est pas disponible pour la mise en relation pour le moment.",

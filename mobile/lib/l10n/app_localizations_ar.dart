@@ -4687,6 +4687,10 @@ class LAr extends L {
       'هذه الرحلة تسير في الاتجاه المعاكس أو بالترتيب الخطأ.';
 
   @override
+  String get rejectTripTiming =>
+      'غادرت هذه الرحلة مدينة الاستلام بالفعل، أو لم تعد تقبل الطرود فيها.';
+
+  @override
   String get findTravelersRouteDetails => 'تفاصيل المسار';
 
   @override

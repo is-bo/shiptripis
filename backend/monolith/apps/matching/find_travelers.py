@@ -78,11 +78,9 @@ ROUTE_FIT_VALUES: tuple[str, ...] = (
 #: Frozen timing-fit vocabulary. Ordered best first. See `classify_timing_fit`.
 TIMING_FIT_COMFORTABLE = "comfortable"
 TIMING_FIT_FITS = "fits"
-TIMING_FIT_NEEDS_COORDINATION = "needs_coordination"
 TIMING_FIT_VALUES: tuple[str, ...] = (
     TIMING_FIT_COMFORTABLE,
     TIMING_FIT_FITS,
-    TIMING_FIT_NEEDS_COORDINATION,
 )
 
 #: A full day of margin between the carrying route's published arrival and the
@@ -517,11 +515,7 @@ def match_reasons(
     )
     if route_fit == ROUTE_FIT_EXCELLENT:
         reasons.append({"code": "whole_trip_matches", "params": {}})
-    if (
-        timing_fit in (TIMING_FIT_COMFORTABLE, TIMING_FIT_FITS)
-        and arrives_at
-        and deadline_at
-    ):
+    if timing_fit is not None and arrives_at and deadline_at:
         reasons.append(
             {
                 "code": "arrives_before_deadline",
@@ -594,7 +588,7 @@ def candidate_payload(
     timing_fit = (
         classify_timing_fit(arrives_at=arrival, deadline_at=deadline_at)
         if evaluation.compatibility.compatible
-        else TIMING_FIT_NEEDS_COORDINATION
+        else None
     )
     # A reason is stated only for a ticket that was actually approved, which
     # `apps.trips.proofs` decides; the mode only names which ticket it is.

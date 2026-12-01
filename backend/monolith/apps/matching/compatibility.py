@@ -430,26 +430,22 @@ def _canonical_candidate_anchors(place: Place, legs: list[JourneyLeg]) -> list[f
     ]
 
 
-def pickup_window_at_stop(
-    delivery_request: DeliveryRequest,
+def _stop_presence(
     journey: Journey,
-    legs: list[JourneyLeg] | tuple[JourneyLeg, ...],
+    legs: list[JourneyLeg],
     node: int,
     *,
     at: datetime,
 ) -> tuple[datetime, datetime] | None:
-    """Future intersection of parcel readiness and stop availability."""
+    """When the traveler is still at the stop, or None once they are gone.
+
+    From the latest of now, their arrival there and the stop's own window
+    start, until the earliest of their departure and the stop window's end.
+    """
 
     leg = legs[node]
     arrives = legs[node - 1].arrive_at if node else None
-    ready_start = delivery_request.ready_window_start
-    ready_end = delivery_request.ready_window_end
-    if (
-        ready_start is None
-        or ready_end is None
-        or leg.depart_at is None
-        or (node and arrives is None)
-    ):
+    if leg.depart_at is None or (node and arrives is None):
         return None
     if hasattr(leg, "origin_window_start_value"):
         window_start = leg.origin_window_start_value
@@ -458,12 +454,25 @@ def pickup_window_at_stop(
         detail = _stop_details(journey).get(node)
         window_start = detail.window_start if detail else None
         window_end = detail.window_end if detail else None
-    earliest = max(
-        bound for bound in (at, ready_start, arrives, window_start) if bound is not None
-    )
-    latest = min(
-        bound for bound in (ready_end, leg.depart_at, window_end) if bound is not None
-    )
+    earliest = max(bound for bound in (at, arrives, window_start) if bound is not None)
+    latest = min(bound for bound in (leg.depart_at, window_end) if bound is not None)
+    return (earliest, latest) if earliest <= latest and latest > at else None
+
+
+def _pickup_window_at_stop(
+    delivery_request: DeliveryRequest,
+    presence: tuple[datetime, datetime] | None,
+    *,
+    at: datetime,
+) -> tuple[datetime, datetime] | None:
+    """Future intersection of parcel readiness and stop availability."""
+
+    ready_start = delivery_request.ready_window_start
+    ready_end = delivery_request.ready_window_end
+    if presence is None or ready_start is None or ready_end is None:
+        return None
+    earliest = max(presence[0], ready_start)
+    latest = min(presence[1], ready_end)
     return (earliest, latest) if earliest <= latest and latest > at else None
 
 
@@ -885,8 +894,10 @@ def evaluate_compatibility(
     )
     pickup_departure = legs[pickup_node].depart_at
     delivery_at = legs[delivery_node - 1].arrive_at
+    stop_presence = _stop_presence(journey, legs, pickup_node, at=at)
     temporal_order = (
-        pickup_departure is not None
+        stop_presence is not None
+        and pickup_departure is not None
         and delivery_at is not None
         and at < pickup_departure < delivery_at
     )
@@ -896,9 +907,7 @@ def evaluate_compatibility(
         except JourneyDomainError:
             temporal_order = False
     check("route_time_order_feasible", temporal_order)
-    pickup_window = pickup_window_at_stop(
-        delivery_request, journey, legs, pickup_node, at=at
-    )
+    pickup_window = _pickup_window_at_stop(delivery_request, stop_presence, at=at)
     pickup_at = pickup_window[1] if pickup_window else None
     check("pickup_within_ready_window", pickup_at is not None)
     deadline_ok = bool(
@@ -1161,9 +1170,9 @@ def suggested_parcel_update(
     """The parcel fields that turn an adjustable result into a direct fit.
 
     Built from public facts only: the trip's stop cities and its published leg
-    times. The pickup window becomes the traveler's time at the boarding stop,
-    from their arrival there (or now) until departure; a missed deadline
-    becomes the drop-off arrival. None when nothing the sender owns can fix it.
+    times. The pickup window becomes the traveler's time at the boarding stop
+    (`_stop_presence`); a missed deadline becomes the drop-off arrival. None
+    when nothing the sender owns can fix it.
     """
 
     if compatibility.compatible or not compatibility.discoverable:
@@ -1179,24 +1188,29 @@ def suggested_parcel_update(
         update["delivery_place_id"] = difference.delivery_place.pk
     boarding = compatibility.covered_legs[0]
     arrival = compatibility.covered_legs[-1].arrive_at
-    departure = boarding.depart_at
     ready_end = delivery_request.ready_window_end
-    if "pickup_within_ready_window" in codes:
+    presence = None
+    if "pickup_within_ready_window" in codes or (
+        "delivery_before_deadline" in codes and ready_end > arrival
+    ):
         legs = _journey_legs(journey)
         index = next(i for i, leg in enumerate(legs) if leg.pk == boarding.pk)
-        reached = legs[index - 1].arrive_at if index else None
-        start = max(bound for bound in (at.replace(microsecond=0), reached) if bound)
-        if not start < departure:
+        presence = _stop_presence(journey, legs, index, at=at)
+        if presence is None:
+            return None
+    if "pickup_within_ready_window" in codes:
+        start = presence[0].replace(microsecond=0)
+        if not start < presence[1]:
             return None
         update["ready_window_start"] = start
-        update["ready_window_end"] = ready_end = departure
+        update["ready_window_end"] = ready_end = presence[1]
     if "delivery_before_deadline" in codes:
         update["deadline_at"] = arrival
         if ready_end > arrival:
             # The pickup window may not end after the deadline.
-            if not update.get("ready_window_start", delivery_request.ready_window_start) < departure:
+            if not update.get("ready_window_start", delivery_request.ready_window_start) < presence[1]:
                 return None
-            update["ready_window_end"] = departure
+            update["ready_window_end"] = presence[1]
     return {
         key: value.isoformat() if isinstance(value, datetime) else value
         for key, value in update.items()

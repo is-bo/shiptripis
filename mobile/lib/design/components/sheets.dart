@@ -287,7 +287,6 @@ Future<bool> confirmAction(
     builder: (dialogContext) {
       final c = dialogContext.colors;
       return AlertDialog(
-        scrollable: consequence != null,
         title: Text(title),
         content: Column(
           mainAxisSize: MainAxisSize.min,

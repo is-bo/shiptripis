@@ -1,8 +1,14 @@
 # Waçla V1 Implementation Status
 
-## Wassla pickup availability matching (2026-11-30)
+## Wassla matching fixes (M4, 2026-12-01)
 
-Work in progress on the pickup availability branch. Sender and traveler discovery use the handover interval at the parcel's boarding stop. Date conflicts remain visible for discussion, with separate pickup and delivery warnings. Final integration and mobile checks are pending. See the [handoff, verification record and phone checks](PHASE_PICKUP_AVAILABILITY.md).
+- A trip that leaves after the parcel's "ready until" time fits when the handover can happen before it
+  leaves, inside the traveler's time at the pickup stop.
+- Find Travelers, Matches and the traveler's lists show partial matches after direct fits: other dates,
+  or another stop in the same country. The sender updates their own parcel in one tap
+  (`PATCH /api/parcels/<id>`), then proposes as usual; money, codes and tracking are untouched.
+- "I can carry this" works on partial matches, explains each refusal and shows its outcome on the card.
+  See the [phase record](PHASE_M4_MATCHING_FIXES.md) for the causes, judgment calls and phone test.
 
 ## Wassla private payout evidence on Backblaze B2 (O4, 2026-11-29)
 

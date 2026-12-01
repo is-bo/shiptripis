@@ -4731,6 +4731,10 @@ class LFr extends L {
       'Ce trajet va dans l’autre sens ou dans le mauvais ordre.';
 
   @override
+  String get rejectTripTiming =>
+      'Ce trajet a déjà quitté la ville de retrait du colis, ou n’y prend plus de colis.';
+
+  @override
   String get findTravelersRouteDetails => 'Détails du trajet';
 
   @override
