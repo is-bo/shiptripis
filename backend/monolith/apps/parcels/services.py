@@ -86,7 +86,8 @@ def cancel_delivery_request(
     parcel = delivery.parcelrequest_ptr
     if parcel.sender_id != actor_id:
         raise ParcelCancellationForbidden("Only the sender can cancel.")
-    if delivery.deals.exists():
+    # An unpaid deal that expires puts the parcel back to OPEN, so only a live deal blocks this.
+    if delivery.deals.filter(status__in=ACTIVE_DEAL_STATUSES).exists():
         raise ParcelHasDeal(
             "A request with a Deal must use the Deal cancellation workflow."
         )

@@ -73,7 +73,7 @@ A request is listed to travelers only while its deadline is in the future, it is
 <!-- src: backend/monolith/apps/discovery/listings.py, finance/services.py _publish_request_after_deposit, finance/jobs.py handle_deposit_expiry_refund -->
 
 ## Can the sender cancel a parcel request?
-- Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no deal.
+- Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its deposit credit was already handed back, so the deposit is refunded in full).
 - Pending proposals on it are withdrawn and the negotiations cancelled. The deposit (if paid) is refunded in full and the order cancelled. Any unpaid Boost ends.
 - Errors: "Only the sender can cancel." (403); "A request with a Deal must use the Deal cancellation workflow." (409); "Cannot cancel a parcel in status '<status>'." (409).
 <!-- src: backend/monolith/apps/parcels/services.py -->

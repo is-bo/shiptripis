@@ -1,5 +1,11 @@
 # Waçla V1 Implementation Status
 
+## Cancel a parcel reopened after an expired deal (2026-12-01)
+
+- A sender can now cancel a parcel that went back to `open` after an unpaid deal expired. Only a live
+  deal blocks the cancel. The deposit is refunded in full, once. See the
+  [M4 phase record](PHASE_M4_MATCHING_FIXES.md), "Found outside this package".
+
 ## Wassla matching fixes (M4, 2026-12-01)
 
 - A trip that leaves after the parcel's "ready until" time fits when the handover can happen before it

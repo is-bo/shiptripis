@@ -96,12 +96,15 @@ This package covers M2 of the phone test 2 plan and replaces M3 (see "Board" bel
 5. The pickup time frozen on a deal at funding is now the last moment the handover can happen, which
    can be before the departure. It drives the late-cancellation cutoff and the no-show window, as before.
 
-## Found outside this package (not changed)
+## Found outside this package (fixed afterwards)
 
-- `cancel_delivery_request` refuses any request that ever had a deal (`deals.exists()`). An unpaid deal
-  that expired puts the request back to `open`, and its sender then cannot cancel it ("must use the Deal
-  cancellation workflow", but that deal is dead). The update path uses live deals only; the cancel path
-  touches refunds, so it is left for a decision.
+- `cancel_delivery_request` refused any request that ever had a deal (`deals.exists()`). An unpaid deal
+  that expired puts the request back to `open`, and its sender then could not cancel it ("must use the
+  Deal cancellation workflow", but that deal is dead). Fixed on 2026-12-01 with Ismail's approval, in a
+  follow-up pull request: only a live deal (`ACTIVE_DEAL_STATUSES`) blocks the cancel, as on the update
+  path. The expired deal's balance order already handed the deposit credit back
+  (`_release_deposit_credit`), so the cancel refunds the deposit in full, once
+  (`test_cancelling_after_an_expired_unpaid_deal_refunds_in_full`).
 
 ## Verification
 
