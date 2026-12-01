@@ -64,9 +64,10 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | N1 | Ask for notifications once on first open | Sonnet | high | in_review | `claude/n1-notification-first-open` | #71 | | `docs/PHASE_N1_NOTIFICATION_FIRST_OPEN.md` |
 | N2 | Name the ticket decision in the bell | Sonnet | medium | merged | `claude/n2-ticket-decision-bell` | #70 | `ec24abc` | `docs/PHASE_N2_TICKET_DECISION_BELL.md` |
 | F2 | Payout history and method setup on the phone (after F1, P3B) | Opus | high | not_started | | | | |
-| M2 | Route and date failures explained on the phone (after M1, P3B) | Opus | high | not_started | | | | |
+| M2 | Route and date failures explained on the phone (after M1, P3B) | Opus | high | merged | `claude/project-thread-3m2jy2` | #86 | `3eed2ac` | delivered by M4, `docs/PHASE_M4_MATCHING_FIXES.md` |
 | A1 | Offer a route alert after an empty search and after posting | Sonnet | high | not_started | | | | |
-| M3 | Other departure cities, browse only (after A1, M2) | Opus | high | not_started | | | | |
+| M3 | Other departure cities, browse only (after A1, M2) | Opus | high | parked | | | | replaced by M4 (owner decision of 2026-12-01: the sender updates their own parcel) |
+| M4 | Matching fixes: pickup dates, partial matches, "I can carry this" | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3m2jy2` | #86 | `3eed2ac` | `docs/PHASE_M4_MATCHING_FIXES.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
