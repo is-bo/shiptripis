@@ -198,7 +198,7 @@ class LFr extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'L’échéance doit être postérieure à la date de disponibilité du colis';
+      'La date limite de livraison doit coïncider avec la fin du créneau de récupération ou la suivre';
 
   @override
   String get stateOfflineTitle => 'Vous êtes hors ligne';
@@ -590,10 +590,10 @@ class LFr extends L {
   String get requestDeliveryHint => 'Où le colis est remis au destinataire';
 
   @override
-  String get requestReadyFrom => 'Disponible à partir de';
+  String get requestReadyFrom => 'Retrait possible à partir du';
 
   @override
-  String get requestDeadline => 'Doit arriver avant le';
+  String get requestDeadline => 'À livrer au plus tard le';
 
   @override
   String get requestTitle => 'Que voulez-vous envoyer ?';
@@ -2770,18 +2770,18 @@ class LFr extends L {
       'Ce paiement a été clôturé ou remboursé, aucun nouveau paiement ne peut donc être ouvert.';
 
   @override
-  String get requestReadyUntil => 'Disponible jusqu’au';
+  String get requestReadyUntil => 'Retrait possible jusqu’au';
 
   @override
-  String get requestReadyWindow => 'Créneau de disponibilité';
+  String get requestReadyWindow => 'Créneau de récupération';
 
   @override
   String get requestReadyWindowHelp =>
-      'La période pendant laquelle un voyageur peut le récupérer. Indiquez un créneau, pas une minute précise.';
+      'Le voyageur peut récupérer le colis pendant ce créneau et partir après, s’il peut le livrer à temps.';
 
   @override
   String get requestDeadlineHelp =>
-      'La date limite d’arrivée. Elle doit être postérieure à la fin de votre créneau de disponibilité.';
+      'Choisissez une date limite de livraison à la fin du créneau de récupération ou après.';
 
   @override
   String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
@@ -2954,7 +2954,7 @@ class LFr extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'Le créneau de disponibilité doit se terminer après son début';
+      'Le créneau de récupération doit se terminer après son début';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -4583,6 +4583,9 @@ class LFr extends L {
   String get browseFilterDate => 'À partir du';
 
   @override
+  String get browseFilterPickupDate => 'Récupération à partir du';
+
+  @override
   String get countryAlgeria => 'Algérie';
 
   @override
@@ -4651,6 +4654,47 @@ class LFr extends L {
       'L\'expéditeur a reçu une notification indiquant que vous pouvez le transporter. Il peut consulter votre trajet et proposer une livraison. Rien n\'est réservé.';
 
   @override
+  String get carrySentPartialBody =>
+      'L’expéditeur est prévenu. Il peut modifier son colis pour l’adapter à votre trajet, puis vous envoyer une offre.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'Le retrait se ferait à $city ($km km).';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'La livraison se ferait à $city ($km km).';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'Le trajet ne part pas de la ville de retrait du colis.';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'Le trajet n’arrive pas dans la ville de livraison du colis.';
+
+  @override
+  String get partialPickupDates => 'Les dates de retrait devraient changer.';
+
+  @override
+  String get partialDeadline => 'Arriverait après la date limite de livraison.';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'Autres villes de retrait et de livraison';
+
+  @override
+  String get partialLabelNearbyDelivery => 'Autre ville de livraison';
+
+  @override
+  String get partialLabelNearbyPickup => 'Autre ville de retrait';
+
+  @override
+  String get partialLabelDates => 'Dates différentes';
+
+  @override
   String get carryIncompatible => 'Ce colis ne correspond pas à ce trajet :';
 
   @override
@@ -4671,11 +4715,35 @@ class LFr extends L {
   String get rejectDeadline => 'Il arriverait après la date limite.';
 
   @override
-  String get rejectTiming => 'Les dates ne coïncident pas.';
+  String get rejectPickupWindow =>
+      'Le colis ne peut pas être récupéré pendant le créneau prévu.';
+
+  @override
+  String get rejectPickupStop =>
+      'Ce trajet ne s’arrête pas dans la ville ou le pays de retrait du colis.';
+
+  @override
+  String get rejectDeliveryStop =>
+      'Ce trajet ne s’arrête pas dans la ville ou le pays de livraison du colis.';
+
+  @override
+  String get rejectTiming =>
+      'Ce trajet va dans l’autre sens ou dans le mauvais ordre.';
+
+  @override
+  String get rejectTripTiming =>
+      'Ce trajet a déjà quitté la ville de retrait du colis, ou n’y prend plus de colis.';
+
+  @override
+  String get findTravelersRouteDetails => 'Détails du trajet';
 
   @override
   String get rejectRoute =>
       'Le détour par rapport à l\'itinéraire est trop important.';
+
+  @override
+  String get rejectPlaceUnavailable =>
+      'Un des lieux n’est pas disponible pour la mise en relation pour le moment.';
 
   @override
   String get rejectClosed => 'L\'un des deux n\'est plus ouvert.';
@@ -4958,7 +5026,7 @@ class LFr extends L {
 
   @override
   String get notificationTravelerInterested =>
-      'Un voyageur peut transporter votre colis';
+      'Un voyageur souhaite transporter votre colis';
 
   @override
   String get journeyModeSea => 'Ferry';
@@ -6746,4 +6814,67 @@ class LFr extends L {
   @override
   String get guestPaymentUnavailable =>
       'Aucun moyen de paiement n’est actuellement disponible pour ce lien.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'Autres trajets possibles';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'Il faut d’abord modifier la ville ou les dates de votre colis.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trajets pourraient convenir',
+      one: '1 trajet pourrait convenir',
+    );
+    return 'Aucun voyageur ne correspond encore exactement à votre colis. $_temp0 si vous modifiez votre colis.';
+  }
+
+  @override
+  String get updateParcelTitle => 'Mettre à jour votre colis pour ce trajet';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Changer la livraison pour $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Changer la remise pour $city';
+  }
+
+  @override
+  String get updateParcelDates => 'Changer les dates de mon colis';
+
+  @override
+  String get updateParcelToFit =>
+      'Mettre à jour mon colis pour qu’il corresponde';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'Un point de rendez-vous choisi dans l’ancienne ville est supprimé.';
+
+  @override
+  String get updateParcelOffersNote =>
+      'Toute offre déjà envoyée pour ce colis est retirée.';
+
+  @override
+  String get updateParcelMoneyNote =>
+      'Votre prix, votre acompte et votre Boost restent inchangés.';
+
+  @override
+  String get updateParcelConfirm => 'Mettre à jour le colis';
+
+  @override
+  String get updateParcelDone => 'Colis mis à jour.';
+
+  @override
+  String get updateParcelNotAllowed => 'Ce colis ne peut plus être modifié.';
+
+  @override
+  String get updateParcelStale =>
+      'Ces changements ne sont plus possibles. Actualisez la liste et réessayez.';
 }

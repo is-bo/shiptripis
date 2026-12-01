@@ -397,17 +397,13 @@ class CompatibleRequestCard extends StatelessWidget {
   const CompatibleRequestCard({
     required this.candidate,
     required this.onTap,
-    this.onCarry,
-    this.carrying = false,
+    required this.action,
     super.key,
   });
 
   final DiscoveryCandidate candidate;
   final VoidCallback onTap;
-
-  /// "I can carry this". Null hides the action.
-  final VoidCallback? onCarry;
-  final bool carrying;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -464,19 +460,7 @@ class CompatibleRequestCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (onCarry != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: AppButton(
-                label: l.requestCarryAction,
-                variant: AppButtonVariant.secondary,
-                expand: false,
-                isLoading: carrying,
-                onPressed: onCarry,
-              ),
-            ),
-          ],
+          action,
         ],
       ),
     );

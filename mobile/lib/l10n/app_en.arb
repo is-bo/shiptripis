@@ -81,7 +81,7 @@
   },
   "validationSelectOne": "Choose one",
   "validationDateInPast": "Choose a date in the future",
-  "validationDeadlineBeforeReady": "The deadline has to be after the parcel is ready",
+  "validationDeadlineBeforeReady": "The delivery deadline must be at or after the end of the pickup window",
   "stateOfflineTitle": "You're offline",
   "stateOfflineBody": "Check your connection. We'll load this as soon as you're back.",
   "stateTimeoutTitle": "That took too long",
@@ -207,7 +207,7 @@
   "requestDeliveryLocation": "Deliver to",
   "requestPickupHint": "Where the traveler collects the parcel",
   "requestDeliveryHint": "Where the parcel is handed to the recipient",
-  "requestReadyFrom": "Ready from",
+  "requestReadyFrom": "Available for pickup from",
   "requestDeadline": "Must arrive by",
   "requestTitle": "What are you sending?",
   "requestTitleHint": "Documents, medicine, clothes…",
@@ -1376,10 +1376,10 @@
   "paymentNothingOutstandingBody": "This has already been settled.",
   "paymentOrderClosedTitle": "This can't be paid now",
   "paymentOrderClosedBody": "This payment was closed or refunded, so no new checkout can be opened.",
-  "requestReadyUntil": "Ready until",
-  "requestReadyWindow": "Ready window",
-  "requestReadyWindowHelp": "The stretch of time a traveler could collect it. Give a window, not a minute.",
-  "requestDeadlineHelp": "The latest it can arrive. This has to be after your ready window closes.",
+  "requestReadyUntil": "Available for pickup until",
+  "requestReadyWindow": "Pickup window",
+  "requestReadyWindowHelp": "A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.",
+  "requestDeadlineHelp": "Choose the latest delivery time, at or after the end of the pickup window.",
   "requestWeightHelp": "Between 0.01 and 100 kg.",
   "requestCategoryDocuments": "Documents",
   "requestCategorySmallBox": "Small box",
@@ -1439,7 +1439,7 @@
   "moneyBaseReward": "Base delivery reward",
   "moneyBoostBonus": "Boost bonus",
   "moneyBoostFee": "Boost fee",
-  "validationReadyWindowOrder": "The ready window has to end after it starts",
+  "validationReadyWindowOrder": "The pickup window has to end after it starts",
   "validationWeightRange": "Enter a weight between {min} and {max} kg",
   "@validationWeightRange": {
     "placeholders": {
@@ -2461,6 +2461,7 @@
   "browseFilterFrom": "From",
   "browseFilterTo": "To",
   "browseFilterDate": "From date",
+  "browseFilterPickupDate": "Pickup on or after",
   "countryAlgeria": "Algeria",
   "countryFrance": "France",
   "countrySpain": "Spain",
@@ -2491,14 +2492,51 @@
   "carrySentTitle": "Sender notified",
   "carryAlreadySentTitle": "Already sent",
   "carrySentBody": "The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.",
+  "carrySentPartialBody": "We told the sender. They can change their parcel to fit your trip and then send you an offer.",
+  "partialPickupMoves": "Pickup would move to {city} ({km} km away)",
+  "@partialPickupMoves": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "partialDeliveryMoves": "Delivery would move to {city} ({km} km away)",
+  "@partialDeliveryMoves": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "partialPickupCityDiffers": "The trip doesn't leave from the parcel's pickup city",
+  "partialDeliveryCityDiffers": "The trip doesn't arrive in the parcel's delivery city",
+  "partialPickupDates": "Pickup dates would need to change",
+  "partialDeadline": "Arrives after the delivery deadline",
+  "partialLabelNearbyPickupAndDelivery": "Other pickup and delivery cities",
+  "partialLabelNearbyDelivery": "Other delivery city",
+  "partialLabelNearbyPickup": "Other pickup city",
+  "partialLabelDates": "Different dates",
   "carryIncompatible": "This parcel doesn't fit that trip:",
   "carryDailyCap": "You have reached today's limit for \"I can carry this\". Try again tomorrow.",
   "carryRequestGone": "That parcel is no longer open.",
   "carryJourneyGone": "That trip is no longer available.",
   "rejectCapacity": "There isn't enough space left on every leg.",
   "rejectDeadline": "It would arrive after the deadline.",
-  "rejectTiming": "The dates don't line up.",
+  "rejectPickupWindow": "The traveler can’t collect the parcel during its pickup window.",
+  "rejectPickupStop": "This trip doesn't stop in the parcel's pickup city or country.",
+  "rejectDeliveryStop": "This trip doesn't stop in the parcel's delivery city or country.",
+  "rejectTiming": "This trip goes the other way or in the wrong order.",
+  "rejectTripTiming": "This trip has already left the pickup city, or no longer takes parcels there.",
+  "findTravelersRouteDetails": "Route details",
   "rejectRoute": "The detour from the route is too large.",
+  "rejectPlaceUnavailable": "One of the places isn't available for matching right now.",
   "rejectClosed": "One of them is no longer open.",
   "rejectVerification": "The traveler's verification isn't complete.",
   "rejectItem": "This item can't be carried on this trip.",
@@ -2660,7 +2698,7 @@
   "publicPreviewVisible": "This is what others see right now.",
   "publicPreviewHidden": "This is what others would see if you turn it on.",
   "notificationRouteAlert": "New on a route you follow",
-  "notificationTravelerInterested": "A traveler can carry your parcel",
+  "notificationTravelerInterested": "A traveler is interested in carrying your parcel",
   "journeyModeSea": "Ferry",
   "routeSeaMode": "Ferry",
   "routeSeaSwitchedOff": "Ferry legs are switched off for now.",
@@ -3382,5 +3420,78 @@
   "paymentFundingRouteUnavailable": "No payment method can be used for this delivery right now.",
   "guestShareUnavailable": "This payment link cannot be shared right now.",
   "guestManagePaymentLink": "Manage payment link",
-  "guestPaymentUnavailable": "No payment methods are available for this link right now."
+  "guestPaymentUnavailable": "No payment methods are available for this link right now.",
+  "findTravelersOtherTripsTitle": "Other trips that could work",
+  "@findTravelersOtherTripsTitle": {
+    "description": "Section heading above the partial matches on Find Travelers."
+  },
+  "findTravelersOtherTripsBody": "They need a change to your parcel's city or dates first.",
+  "@findTravelersOtherTripsBody": {
+    "description": "findTravelersOtherTripsBody"
+  },
+  "findTravelersNoDirectBody": "No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.",
+  "@findTravelersNoDirectBody": {
+    "description": "Shown above the list when every candidate needs a parcel change.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "updateParcelTitle": "Update your parcel for this trip",
+  "@updateParcelTitle": {
+    "description": "updateParcelTitle"
+  },
+  "updateParcelDeliveryTo": "Change delivery to {city}",
+  "@updateParcelDeliveryTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "updateParcelPickupTo": "Change pickup to {city}",
+  "@updateParcelPickupTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "updateParcelDates": "Change my parcel's dates",
+  "@updateParcelDates": {
+    "description": "updateParcelDates"
+  },
+  "updateParcelToFit": "Update my parcel to fit",
+  "@updateParcelToFit": {
+    "description": "updateParcelToFit"
+  },
+  "updateParcelMeetingPointNote": "A meeting point you chose in the old city is removed.",
+  "@updateParcelMeetingPointNote": {
+    "description": "updateParcelMeetingPointNote"
+  },
+  "updateParcelOffersNote": "Any offer you already sent for this parcel is withdrawn.",
+  "@updateParcelOffersNote": {
+    "description": "updateParcelOffersNote"
+  },
+  "updateParcelMoneyNote": "Your price, deposit and Boost stay the same.",
+  "@updateParcelMoneyNote": {
+    "description": "updateParcelMoneyNote"
+  },
+  "updateParcelConfirm": "Update parcel",
+  "@updateParcelConfirm": {
+    "description": "updateParcelConfirm"
+  },
+  "updateParcelDone": "Parcel updated.",
+  "@updateParcelDone": {
+    "description": "updateParcelDone"
+  },
+  "updateParcelNotAllowed": "This parcel can't be changed any more.",
+  "@updateParcelNotAllowed": {
+    "description": "updateParcelNotAllowed"
+  },
+  "updateParcelStale": "These changes are no longer possible. Refresh the list and try again.",
+  "@updateParcelStale": {
+    "description": "updateParcelStale"
+  }
 }

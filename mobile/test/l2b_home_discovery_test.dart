@@ -47,6 +47,52 @@ Future<void> _pullToRefresh(WidgetTester tester) async {
 
 void main() {
   group('a sender', () {
+    testWidgets('a partial match is labeled and can open the trip', (
+      tester,
+    ) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/matches',
+          senderMatches([
+            senderMatchGroup(5, [
+              {
+                ...travelerCandidateFixture(101, name: 'Karim'),
+                'differences': ['delivery_city_differs'],
+                'route_difference': {
+                  'pickup': null,
+                  'delivery': {
+                    'place': {
+                      'id': 7,
+                      'name': 'Constantine',
+                      'display_label': 'Constantine',
+                      'place_type': 'locality',
+                      'country_code': 'DZ',
+                      'iata_code': null,
+                      'matching_locality_id': 7,
+                    },
+                    'distance_km': 95,
+                  },
+                },
+              },
+            ]),
+          ]),
+        );
+      await _pumpHome(tester, backend);
+
+      expect(find.text('Other delivery city'), findsOneWidget);
+      expect(
+        find.text('Delivery would move to Constantine (95 km away)'),
+        findsOneWidget,
+      );
+      expect(find.text('Excellent route match'), findsNothing);
+      await tester.tap(find.text('Karim'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('at request-discovery {id: 5}'),
+        findsOneWidget,
+      );
+    });
     testWidgets('sees matches, trips and people, each from its own read', (
       tester,
     ) async {
@@ -279,6 +325,80 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a partial match shows its lines and the sent signal says the parcel '
+      'can change',
+      (tester) async {
+        final backend = discoveryBackend()
+          ..on(
+            'GET',
+            '/api/discovery/matches',
+            FakeResponse(200, {
+              'state': 'results',
+              'groups': [
+                travelerMatchGroup(3, [
+                  {
+                    ...compatibleRequestFixture(21),
+                    'compatibility': {
+                      'compatible': false,
+                      'rejection_codes': ['delivery_city_differs'],
+                      'start_leg_id': 1,
+                      'end_leg_id': 1,
+                    },
+                    'route_difference': {
+                      'pickup': null,
+                      'delivery': {
+                        'place': {
+                          'id': 7,
+                          'name': 'Constantine',
+                          'display_label': 'Constantine',
+                          'place_type': 'locality',
+                          'country_code': 'DZ',
+                          'iata_code': null,
+                          'matching_locality_id': 7,
+                        },
+                        'distance_km': 95,
+                      },
+                    },
+                  },
+                ]),
+              ],
+            }),
+          )
+          ..on(
+            'POST',
+            '/api/discovery/requests/21/interest',
+            const FakeResponse(201, {
+              'request_id': 21,
+              'journey_id': 3,
+              'created': true,
+              'differences': ['delivery_city_differs'],
+            }),
+          );
+        await _pumpHome(tester, backend, role: RoleContext.traveler);
+
+        expect(find.text('Other delivery city'), findsOneWidget);
+        expect(
+          find.text('Delivery would move to Constantine (95 km away)'),
+          findsOneWidget,
+        );
+        expect(find.text('I can carry this'), findsOneWidget);
+
+        await tester.tap(find.text('I can carry this'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sender notified'), findsOneWidget);
+        expect(
+          find.text(
+            'We told the sender. They can change their parcel to fit your '
+            'trip and then send you an offer.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('I can carry this'), findsNothing);
+      },
+    );
+
     testWidgets('a refusal from the server is shown as the server\'s reasons', (
       tester,
     ) async {
@@ -300,6 +420,7 @@ void main() {
             'code': 'incompatible_candidate',
             'rejection_codes': [
               'delivery_before_deadline',
+              'pickup_within_ready_window',
               'a_code_from_the_future',
             ],
           }),
@@ -315,6 +436,12 @@ void main() {
       );
       expect(
         find.textContaining('It would arrive after the deadline.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'The traveler can’t collect the parcel during its pickup window.',
+        ),
         findsOneWidget,
       );
       expect(

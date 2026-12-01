@@ -12,6 +12,7 @@ that is the shape every journey has: legs described by
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -29,6 +30,8 @@ from apps.matching.find_travelers import (
     ROUTE_FIT_COMPATIBLE,
     ROUTE_FIT_EXCELLENT,
     ROUTE_FIT_GOOD,
+    SORT_BEST_MATCH,
+    SORT_LISTED_PRICE,
     SORT_SOONEST_DEPARTURE,
     STATE_NO_CANDIDATES,
     STATE_REQUEST_INELIGIBLE,
@@ -45,7 +48,7 @@ from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.v1_services import accept_offer
 from apps.parcels.models import ParcelRequest
 from apps.ratings.models import Rating
-from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
 
 
 FIND = "matches-find-travelers-v1"
@@ -842,6 +845,66 @@ class PageTests(FindTravelersFixture, TestCase):
             self.page(sort=SORT_SOONEST_DEPARTURE)["sort"], SORT_SOONEST_DEPARTURE
         )
 
+    def test_departure_breaks_best_match_ties_when_pickup_order_differs(self):
+        self._extra(1)
+        later = Journey.objects.exclude(pk=self.journey.pk).get()
+        later.legs.filter(position=0).update(depart_at=self.depart + timedelta(minutes=30))
+        JourneyStopDetail.objects.create(
+            journey=later,
+            position=0,
+            window_start=self.request.ready_window_start,
+            window_end=self.depart - timedelta(minutes=30),
+        )
+
+        expected = [self.journey.pk, later.pk]
+        self.assertEqual([row["journey_id"] for row in self.page()["results"]], expected)
+        self.assertEqual(
+            [row["journey_id"] for row in self.page(sort=SORT_SOONEST_DEPARTURE)["results"]],
+            expected,
+        )
+
+    def test_every_order_puts_fits_before_earlier_timing_alternatives(self):
+        self._extra(1)
+        earlier = Journey.objects.exclude(pk=self.journey.pk).get()
+        # The whole trip leaves before the parcel is ready, so the scan's
+        # potential-fit hint is false for it and the direct fit keeps its room.
+        for leg in earlier.legs.all():
+            leg.depart_at -= timedelta(hours=6)
+            leg.arrive_at -= timedelta(hours=6)
+            leg.save(update_fields=["depart_at", "arrive_at"])
+        for sort in (SORT_BEST_MATCH, SORT_SOONEST_DEPARTURE, SORT_LISTED_PRICE):
+            with self.subTest(sort=sort):
+                payload = self.page(sort=sort, limit=1)
+                self.assertEqual(payload["page"]["total"], 2)
+                [first] = payload["results"]
+                self.assertEqual(first["journey_id"], self.journey.pk)
+                [second] = self.page(sort=sort, limit=1, offset=1)["results"]
+                self.assertEqual(second["journey_id"], earlier.pk)
+                self.assertIsNone(second["timing_fit"])
+                self.assertEqual(second["differences"], ["pickup_within_ready_window"])
+                # Proposing is exact-only: this row needs a parcel update first.
+                self.assertIsNone(second["proposal"])
+                self.assertEqual(
+                    {
+                        action["code"]: action["available"]
+                        for action in second["actions"]
+                    },
+                    {
+                        "view_journey": True,
+                        "propose_offer": False,
+                        "update_parcel": True,
+                    },
+                )
+                self.assertNotIn(
+                    "arrives_before_deadline", {reason["code"] for reason in second["match_reasons"]}
+                )
+
+        # The newer alternative also cannot displace the fit inside a capped scan.
+        earlier.published_at = self.now + timedelta(minutes=1)
+        earlier.save(update_fields=["published_at"])
+        self.policy = replace(self.policy, candidate_scan_limit=1, result_limit=1)
+        self.assertEqual([row.journey.pk for row in self.candidates()], [self.journey.pk])
+
     def test_an_unknown_sort_is_refused_rather_than_guessed(self):
         self.assertEqual(self.get(sort="cheapest").status_code, 400)
 
@@ -869,7 +932,7 @@ class PageTests(FindTravelersFixture, TestCase):
         )
         self.assertEqual(
             {action["code"]: action["available"] for action in row["actions"]},
-            {"view_journey": True, "propose_offer": True},
+            {"view_journey": True, "propose_offer": True, "update_parcel": False},
         )
 
     def test_a_row_carries_the_four_numbers_the_propose_sheet_renders(self):
@@ -1052,6 +1115,8 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "ready_window_start",
                 "ready_window_end",
                 "deadline_at",
+                "pickup_place",
+                "delivery_place",
                 "chosen_reward_eur_cents",
                 "boost_eur_cents",
                 "total_offered_reward_eur_cents",
@@ -1067,6 +1132,8 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "route",
                 "route_fit",
                 "timing_fit",
+                "differences",
+                "route_difference",
                 "departs_at",
                 "arrives_at",
                 "transfers",
@@ -1074,6 +1141,7 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "match_reasons",
                 "caveats",
                 "economics",
+                "parcel_update",
                 "proposal",
                 "actions",
             },

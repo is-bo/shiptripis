@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import timedelta
+
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.matching.discovery import compatible_requests_for_journey, phase2_policy
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey
 
@@ -49,6 +53,95 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
         )
         self.assertEqual(group["results"], engine.data["results"][:3])
         self.assertEqual(len(group["results"]), 1)
+
+    def test_handover_before_departure_surfaces_whole_trips_and_subroutes(self):
+        self.request.ready_window_end = self.flight_leg.depart_at - timedelta(minutes=30)
+        self.request.save(update_fields=["ready_window_end"])
+        transfer = self._request(self.algiers, self.jijel, title="Transfer pickup")
+        transfer.ready_window_start = self.flight_leg.arrive_at
+        transfer.ready_window_end = self.drive_leg.depart_at - timedelta(minutes=30)
+        transfer.save(update_fields=["ready_window_start", "ready_window_end"])
+
+        sender_matches = self.matches(self.sender, "sender")
+        self.assertEqual(sender_matches["state"], "results")
+        sender_groups = {group["request"]["id"]: group for group in sender_matches["groups"]}
+        sender = client_for(self.sender)
+        for request, fit, start_leg in (
+            (self.request, "excellent", self.flight_leg),
+            (transfer, "good", self.drive_leg),
+        ):
+            with self.subTest(fit=fit):
+                response = sender.get(
+                    reverse("matches-find-travelers-v1"), {"parcel_id": request.pk}
+                )
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.data["page"]["total"], 1)
+                [candidate] = response.data["results"]
+                self.assertEqual(candidate["route_fit"], fit)
+                self.assertEqual(candidate["proposal"], {
+                    "journey_id": self.journey.pk,
+                    "start_leg_id": start_leg.pk,
+                    "end_leg_id": self.drive_leg.pk,
+                })
+                self.assertEqual(sender_groups[request.pk]["results"], [candidate])
+
+        twin = self._request(self.paris_twin, self.jijel, title="Different pickup city")
+        late = self._request(self.algiers, self.jijel, title="Transfer deadline missed")
+        late.deadline_at = self.flight_leg.depart_at
+        # The trip leaves after this request's window and deadline, so the
+        # date conflict and the pickup-city alternative stay behind both
+        # direct fits.
+        late.ready_window_start = late.deadline_at - timedelta(hours=2)
+        late.ready_window_end = late.deadline_at - timedelta(hours=1)
+        late.save(update_fields=["ready_window_start", "ready_window_end", "deadline_at"])
+        response = client_for(self.traveler).get(
+            reverse("matches-compatible-requests-v1"), {"journey_id": self.journey.pk}
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["count"], 4)
+        direct = response.data["results"][:2]
+        date_conflict, alternative = response.data["results"][2:]
+        self.assertCountEqual(
+            [row["delivery_request"]["id"] for row in direct],
+            [self.request.pk, transfer.pk],
+        )
+        self.assertEqual(date_conflict["delivery_request"]["id"], late.pk)
+        self.assertIsNone(date_conflict["route_difference"])
+        self.assertFalse(date_conflict["compatibility"]["compatible"])
+        self.assertEqual(date_conflict["compatibility"]["covered_leg_ids"], [self.drive_leg.pk])
+        self.assertCountEqual(date_conflict["compatibility"]["rejection_codes"], [
+            "pickup_within_ready_window", "delivery_before_deadline",
+        ])
+        self.assertEqual(alternative["delivery_request"]["id"], twin.pk)
+        self.assertFalse(alternative["compatibility"]["compatible"])
+        self.assertEqual(
+            alternative["route_difference"]["pickup"]["place"]["name"], "Paris"
+        )
+        [traveler_group] = self.matches(self.traveler, "traveler")["groups"]
+        self.assertEqual(traveler_group["results"], response.data["results"][:3])
+        self.assertTrue(traveler_group["more_available"])
+
+        candidates = compatible_requests_for_journey(
+            journey=self.journey,
+            policy=replace(phase2_policy(), candidate_scan_limit=2, result_limit=2),
+        )
+        self.assertCountEqual(
+            [row.delivery_request.pk for row in candidates],
+            [self.request.pk, transfer.pk],
+        )
+
+    def test_a_request_with_a_past_pickup_window_still_finds_a_future_route(self):
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(
+            ready_window_start=self.now - timedelta(hours=3),
+            ready_window_end=self.now - timedelta(hours=2),
+        )
+        payload = self.matches(self.sender, "sender")
+        self.assertEqual(payload["state"], "results")
+        [candidate] = payload["groups"][0]["results"]
+        self.assertEqual(candidate["journey_id"], self.journey.pk)
+        self.assertIsNone(candidate["timing_fit"])
+        self.assertEqual(candidate["differences"], ["pickup_within_ready_window"])
+        self.assertIsNotNone(candidate["parcel_update"])
 
     def test_items_without_a_compatible_counterpart_answer_none(self):
         Journey.objects.filter(pk=self.journey.pk).update(status=Journey.Status.CANCELLED)

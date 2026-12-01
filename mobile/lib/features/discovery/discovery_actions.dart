@@ -31,11 +31,13 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart';
+import '../../domain/find_travelers.dart' show RouteDifference;
 import '../../domain/journey.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/formatters.dart';
+import '../common/partial_match.dart';
 import '../common/status_copy.dart';
 import '../common/traveler_candidate_card.dart';
 import '../reviews/review_widgets.dart';
@@ -58,14 +60,16 @@ List<String> rejectionReasons(L l, Iterable<String> codes) {
     reasons.add(switch (code) {
       'capacity_available_on_every_leg' => l.rejectCapacity,
       'delivery_before_deadline' => l.rejectDeadline,
-      'pickup_within_ready_window' ||
-      'pickup_before_delivery' ||
-      'route_time_order_feasible' => l.rejectTiming,
+      'pickup_within_ready_window' => l.rejectPickupWindow,
+      'pickup_before_delivery' => l.rejectTiming,
+      'route_time_order_feasible' => l.rejectTripTiming,
+      'pickup_stop_on_route' => l.rejectPickupStop,
+      'delivery_stop_on_route' => l.rejectDeliveryStop,
+      'canonical_geography_complete' => l.rejectPlaceUnavailable,
       'pickup_detour_within_limit' ||
       'delivery_detour_within_limit' ||
       'total_added_distance_within_limit' ||
-      'total_added_duration_within_limit' ||
-      'canonical_geography_complete' => l.rejectRoute,
+      'total_added_duration_within_limit' => l.rejectRoute,
       'request_active' ||
       'request_has_no_active_deal' ||
       'journey_active' ||
@@ -126,10 +130,15 @@ sealed class CarryOutcome {
 }
 
 class CarrySent extends CarryOutcome {
-  const CarrySent({required this.created});
+  const CarrySent({required this.created, required this.differences});
 
   /// False when the same signal had already been sent: nothing was sent again.
   final bool created;
+
+  /// The city or date differences the pair still has, from the server.
+  final List<String> differences;
+
+  bool get isPartial => differences.isNotEmpty;
 }
 
 class CarryRefused extends CarryOutcome {
@@ -152,7 +161,7 @@ Future<CarryOutcome> sendCarrySignal(
     final result = await ref
         .read(discoveryRepositoryProvider)
         .sendInterest(requestId: requestId, journeyId: journeyId);
-    return CarrySent(created: result.created);
+    return CarrySent(created: result.created, differences: result.differences);
   } on ApiException catch (error) {
     if (!context.mounted) return CarryRefused(l.stateUnexpectedBody);
     if (error.code == ApiErrorCode.incompatibleCandidate) {
@@ -167,6 +176,114 @@ Future<CarryOutcome> sendCarrySignal(
       );
     }
     return CarryRefused(discoveryFailureMessage(context, error));
+  }
+}
+
+class CarryRequestButton extends ConsumerStatefulWidget {
+  const CarryRequestButton({
+    required this.requestId,
+    required this.journeyId,
+    this.differences = const [],
+    this.routeDifference,
+    super.key,
+  });
+
+  final int requestId;
+  final int journeyId;
+
+  /// The pair's adjustable differences: non-empty on a partial match.
+  final List<String> differences;
+  final RouteDifference? routeDifference;
+
+  @override
+  ConsumerState<CarryRequestButton> createState() => _CarryRequestButtonState();
+}
+
+class _CarryRequestButtonState extends ConsumerState<CarryRequestButton> {
+  bool _busy = false;
+  CarrySent? _sent;
+  String? _refusal;
+
+  Future<void> _carry() async {
+    if (_busy || _sent != null) return;
+    setState(() {
+      _busy = true;
+      _refusal = null;
+    });
+    final outcome = await sendCarrySignal(
+      context,
+      ref,
+      requestId: widget.requestId,
+      journeyId: widget.journeyId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      switch (outcome) {
+        case CarrySent sent:
+          _sent = sent;
+        case CarryRefused(:final message):
+          _refusal = message;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final sent = _sent;
+    final title = partialMatchTitle(l, widget.differences);
+    final lines = partialMatchLines(
+      l,
+      differences: widget.differences,
+      routeDifference: widget.routeDifference,
+    );
+
+    if (sent != null) {
+      return InfoNotice(
+        title: sent.created ? l.carrySentTitle : l.carryAlreadySentTitle,
+        message: sent.isPartial ? l.carrySentPartialBody : l.carrySentBody,
+        tone: StatusTone.good,
+        icon: Icons.check_circle_outline_rounded,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusPill(
+              label: title,
+              tone: StatusTone.waiting,
+              icon: Icons.alt_route_rounded,
+              compact: true,
+            ),
+          ),
+        PartialMatchNotice(lines: lines),
+        if (_refusal case final message?)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: InfoNotice(
+              message: message,
+              tone: StatusTone.waiting,
+              icon: Icons.info_outline_rounded,
+            ),
+          ),
+        const SizedBox(height: AppSpace.sm),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: AppButton(
+            label: l.requestCarryAction,
+            variant: AppButtonVariant.secondary,
+            expand: false,
+            isLoading: _busy,
+            onPressed: _busy ? null : _carry,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -487,7 +604,17 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
     if (!_carryOnceSignedIn) return;
     if (!myJourneys.hasValue && !myJourneys.hasError) return;
     _carryOnceSignedIn = false;
-    if (!myJourneys.hasValue || live.isEmpty) return;
+    if (myJourneys.hasError) {
+      final error = myJourneys.error!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _outcome = CarryRefused(discoveryFailureMessage(context, error));
+        });
+      });
+      return;
+    }
+    if (live.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _carry(live);
     });
@@ -574,6 +701,20 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
         icon: Icons.back_hand_outlined,
         onPressed: _carryAsGuest,
       );
+    } else if (myJourneys.hasError && !myJourneys.hasValue) {
+      // The refusal says why; this retries the trips read and carries on
+      // once they are known.
+      footer = AppButton(
+        label: l.requestCarryAction,
+        icon: Icons.back_hand_outlined,
+        onPressed: () {
+          setState(() {
+            _carryOnceSignedIn = true;
+            _outcome = null;
+          });
+          ref.invalidate(myJourneysProvider);
+        },
+      );
     } else if (journeys.isEmpty && myJourneys.hasValue) {
       footer = AppButton(
         label: l.carryPublishTrip,
@@ -659,14 +800,16 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
               ),
             ),
           const SizedBox(height: AppSpace.md),
-          if (_outcome case CarrySent(:final created))
+          if (_outcome case CarrySent(:final created, :final differences)) ...[
             InfoNotice(
               title: created ? l.carrySentTitle : l.carryAlreadySentTitle,
-              message: l.carrySentBody,
+              message: differences.isEmpty
+                  ? l.carrySentBody
+                  : l.carrySentPartialBody,
               tone: StatusTone.good,
               icon: Icons.check_circle_outline_rounded,
-            )
-          else if (_outcome case CarryRefused(:final message))
+            ),
+          ] else if (_outcome case CarryRefused(:final message))
             InfoNotice(
               message: message,
               tone: StatusTone.waiting,

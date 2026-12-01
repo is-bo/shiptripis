@@ -10,8 +10,8 @@
 ///    worse than no button.
 /// 3. **Show what is out there**, without lying about what the traveller can
 ///    do with it. In V1 the **sender proposes first**: a traveller cannot
-///    offer on a request. So the compatible-requests list is informational,
-///    and says so, instead of rendering a dead "Apply".
+///    offer on a request. The traveler can signal interest, and the sender
+///    decides whether to make an offer.
 ///
 /// The leg projection differs by viewer: the owner gets `distance_meters`, a
 /// counterparty gets a `distance_band` in its place. `JourneyLeg.isOwnerView`
@@ -43,6 +43,7 @@ import '../common/contact_support.dart';
 import '../common/formatters.dart';
 import '../common/status_copy.dart';
 import '../common/traveler_candidate_card.dart' show modeAccentColor;
+import '../discovery/discovery_actions.dart' show CarryRequestButton;
 import '../requests/request_labels.dart' show itemCategoryLabel;
 import 'journey_create_screen.dart' show journeyRouteFailure;
 import 'journey_labels.dart';
@@ -923,7 +924,10 @@ class _CompatibleRequests extends ConsumerWidget {
               itemCount: data.candidates.length,
               itemBuilder: (context, index) => Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: _CandidateCard(candidate: data.candidates[index]),
+                child: _CandidateCard(
+                  candidate: data.candidates[index],
+                  journeyId: journeyId,
+                ),
               ),
             );
           },
@@ -934,9 +938,10 @@ class _CompatibleRequests extends ConsumerWidget {
 }
 
 class _CandidateCard extends StatelessWidget {
-  const _CandidateCard({required this.candidate});
+  const _CandidateCard({required this.candidate, required this.journeyId});
 
   final DiscoveryCandidate candidate;
+  final int journeyId;
 
   @override
   Widget build(BuildContext context) {
@@ -974,13 +979,25 @@ class _CandidateCard extends StatelessWidget {
                   ),
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
-              if (request.deadlineAt != null)
-                Text(
-                  LocaleFormats.dayMonth(locale, request.deadlineAt!),
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                ),
             ],
           ),
+          if (request.readyWindowStart != null &&
+              request.readyWindowEnd != null)
+            DetailRow(
+              label: l.requestReadyWindow,
+              value: Text(
+                LocaleFormats.range(
+                  locale,
+                  request.readyWindowStart!,
+                  request.readyWindowEnd!,
+                ),
+              ),
+            ),
+          if (request.deadlineAt != null)
+            DetailRow(
+              label: l.requestDeadline,
+              value: Text(LocaleFormats.dateTime(locale, request.deadlineAt!)),
+            ),
           // The traveller sees the enforced floor. The server deliberately
           // withholds the recommendation from this endpoint, so nothing here
           // shows or implies one.
@@ -992,6 +1009,13 @@ class _CandidateCard extends StatelessWidget {
               style: text.labelMedium?.copyWith(color: c.textSecondary),
             ),
           ],
+          CarryRequestButton(
+            key: ValueKey((request.id, journeyId)),
+            requestId: request.id,
+            journeyId: journeyId,
+            differences: candidate.compatibility?.rejectionCodes ?? const [],
+            routeDifference: candidate.routeDifference,
+          ),
         ],
       ),
     );

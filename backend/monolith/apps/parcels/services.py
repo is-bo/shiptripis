@@ -12,9 +12,11 @@ from apps.core.event_resources import match_resources
 from apps.core.financial_locks import lock_request_graph
 from apps.finance.models import PaymentOrder, PaymentRefund
 from apps.finance.services import cancel_order, refund_order_in_full
+from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.models import Match, MatchEvent, Offer
 
 from .models import ParcelRequest
+from .serializers import validate_ready_window, validate_route_places
 
 
 CANCELLABLE_STATUSES = frozenset(
@@ -39,6 +41,26 @@ class ParcelNotCancellable(ParcelCancellationError):
 
     def __init__(self, parcel_status: str):
         super().__init__(f"Cannot cancel a parcel in status '{parcel_status}'.")
+        self.parcel_status = parcel_status
+
+
+class ParcelUpdateError(RuntimeError):
+    code = "parcel_update_failed"
+
+
+class ParcelUpdateForbidden(ParcelUpdateError):
+    code = "parcel_update_forbidden"
+
+
+class ParcelUpdateHasDeal(ParcelUpdateError):
+    code = "parcel_has_deal"
+
+
+class ParcelNotUpdatable(ParcelUpdateError):
+    code = "parcel_not_updatable"
+
+    def __init__(self, parcel_status: str):
+        super().__init__(f"Cannot update a parcel in status '{parcel_status}'.")
         self.parcel_status = parcel_status
 
 
@@ -135,3 +157,112 @@ def cancel_delivery_request(
             targets=[match.sender_id, match.traveler_id],
         )
     return ParcelCancellationResult(parcel_id=parcel.pk)
+
+
+@dataclass(frozen=True, slots=True)
+class ParcelUpdateResult:
+    parcel_id: int
+    withdrawn_proposals: int
+
+
+#: The fields `update_delivery_request` may change that live on the child table.
+DELIVERY_UPDATE_FIELDS = frozenset(
+    {"pickup_place", "delivery_place", "ready_window_start", "ready_window_end"}
+)
+
+
+@transaction.atomic
+def update_delivery_request(
+    *, request_id: int, actor_id: int, changes: dict
+) -> ParcelUpdateResult:
+    """Change an open request's route or dates, and withdraw what no longer holds.
+
+    A pending proposal was evaluated and priced against the parcel as it was,
+    so it cannot survive a change to the route or dates it was matched on. The
+    sender's own pending proposals are withdrawn in the same commit rather than
+    left for a traveler to accept against terms the sender has left behind.
+    """
+
+    graph = lock_request_graph(request_id, include_negotiation=True)
+    delivery = graph.request
+    parcel = delivery.parcelrequest_ptr
+    if parcel.sender_id != actor_id:
+        raise ParcelUpdateForbidden("Only the sender can update this request.")
+    # An unpaid deal that expires puts the parcel back to OPEN, so only a live
+    # deal keeps it frozen.
+    if delivery.deals.filter(status__in=ACTIVE_DEAL_STATUSES).exists():
+        raise ParcelUpdateHasDeal("A request with a Deal cannot be changed.")
+    if parcel.status != ParcelRequest.Status.OPEN:
+        raise ParcelNotUpdatable(parcel.status)
+
+    changed = {
+        name: value
+        for name, value in changes.items()
+        if getattr(delivery, name) != value
+    }
+    if not changed:
+        return ParcelUpdateResult(parcel_id=parcel.pk, withdrawn_proposals=0)
+
+    for name, value in changed.items():
+        setattr(delivery, name, value)
+    # The posting rules, on the merged values as they are under the lock.
+    validate_route_places(delivery.pickup_place, delivery.delivery_place)
+    validate_ready_window(
+        delivery.ready_window_start, delivery.ready_window_end, delivery.deadline_at
+    )
+    child_fields = [name for name in changed if name in DELIVERY_UPDATE_FIELDS]
+    for place_field, location_field in (
+        ("pickup_place", "pickup_location"),
+        ("delivery_place", "delivery_location"),
+    ):
+        if place_field in changed:
+            # The preferred meeting point belonged to the old city.
+            setattr(delivery, location_field, None)
+            child_fields.append(location_field)
+    if child_fields:
+        delivery.save(update_fields=child_fields)
+    # `deadline_at` and `updated_at` live on the parent table, so they are
+    # written on the parent row; the child save above must not carry them.
+    if "deadline_at" in changed:
+        parcel.deadline_at = changed["deadline_at"]
+    parcel.save(update_fields=["deadline_at", "updated_at"])
+    if "deadline_at" in changed:
+        from apps.boosts.services import recompute_request_boost  # noqa: WPS433
+
+        # A Boost's ranking lasts exactly as long as the request's deadline.
+        recompute_request_boost(delivery)
+
+    now = timezone.now()
+    pending_matches = tuple(
+        row for row in graph.matches if row.status == Match.Status.PENDING
+    )
+    pending_ids = [row.pk for row in pending_matches]
+    if pending_ids:
+        Offer.objects.filter(
+            match_id__in=pending_ids,
+            status=Offer.Status.PENDING,
+        ).update(status=Offer.Status.WITHDRAWN, responded_at=now)
+        Match.objects.filter(pk__in=pending_ids).update(status=Match.Status.CANCELLED)
+        MatchEvent.objects.bulk_create(
+            [
+                MatchEvent(
+                    match=row,
+                    actor_id=actor_id,
+                    kind=MatchEvent.Kind.MATCH_CANCELLED,
+                    payload={
+                        "reason": "parcel_updated",
+                        "changed": sorted(changed),
+                    },
+                )
+                for row in pending_matches
+            ]
+        )
+        for match in pending_matches:
+            redis_bus.publish_after_commit(
+                channels.OFFER_UPDATED,
+                match_resources(match),
+                targets=[match.sender_id, match.traveler_id],
+            )
+    return ParcelUpdateResult(
+        parcel_id=parcel.pk, withdrawn_proposals=len(pending_matches)
+    )

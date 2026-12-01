@@ -63,7 +63,7 @@ from apps.matching.tests.test_phase8dr_offer_locks import REWARD_EUR_CENTS
 from apps.matching.v1_services import accept_offer
 from apps.parcels.models import DeliveryRequest, ParcelMedia, ParcelRequest
 from apps.trips.lifecycle import discoverable
-from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
 
 FIND = "matches-find-travelers-v1"
 
@@ -527,13 +527,29 @@ class RouteShapeTests(RouteMatchingFixture, TestCase):
         request = self.request_between(self.cdg, self.jijel, **self._window(self.d))
         self.assertTrue(self.verdict(request, self.journey).compatible)
 
-    def test_a_different_route_does_not_match(self):
+    def test_a_different_city_in_the_country_is_a_labelled_alternative(self):
+        # Oran is not on the trip, but the trip reaches Algeria, so the sender
+        # can bring the parcel to its Algiers stop. Exact matching still
+        # refuses; the browse list shows it as an alternative, never a fit.
         oran = self._locality("DZ", "Oran", "35.6976", "-0.6337")
         request = self.request_between(self.paris, oran, **self._window(self.d))
         verdict = self.verdict(request, self.journey)
         self.assertFalse(verdict.compatible)
         self.assertEqual(verdict.rejection_codes, ("delivery_stop_on_route",))
-        self.assertEqual(self.page(request)["state"], STATE_NO_CANDIDATES)
+
+        payload = self.page(request)
+        self.assertEqual(payload["state"], STATE_RESULTS)
+        self.assertEqual(payload["page"]["direct_total"], 0)
+        row = next(
+            candidate
+            for candidate in payload["results"]
+            if candidate["journey_id"] == self.journey.pk
+        )
+        self.assertEqual(row["differences"], ["delivery_city_differs"])
+        self.assertIsNone(row["route_difference"]["pickup"])
+        self.assertEqual(row["route_difference"]["delivery"]["place"]["name"], "Algiers")
+        self.assertGreater(row["route_difference"]["delivery"]["distance_km"], 0)
+        self.assertIsNone(row["proposal"])
 
     def test_the_reverse_direction_does_not_match(self):
         request = self.request_between(
@@ -636,23 +652,45 @@ class IncidentPairTests(RouteMatchingFixture, TestCase):
             [leg.pk for leg in control.covered_legs], [self.flight_11.pk]
         )
 
-    def test_find_travelers_omits_journey_11_and_finds_it_from_algiers(self):
-        self.assertEqual(self.page(self.request_1)["state"], STATE_NO_CANDIDATES)
-        self.assertIn(self.journey_11.pk, self.found(self.request_from(self.algiers)))
+    def test_find_travelers_shows_journey_11_as_a_route_alternative(self):
+        """From Jijel the trip is an alternative that boards at Algiers.
 
-    def test_the_quote_refusal_carries_the_stop_reason_in_the_public_shape(self):
+        The owner's rule: a nearby stop the sender can reach is shown and
+        labelled, never hidden and never claimed as a fit.
+        """
+
+        payload = self.page(self.request_1)
+        self.assertEqual(payload["state"], STATE_RESULTS)
+        row = next(
+            candidate
+            for candidate in payload["results"]
+            if candidate["journey_id"] == self.journey_11.pk
+        )
+        self.assertEqual(row["differences"], ["pickup_city_differs"])
+        self.assertEqual(row["route_difference"]["pickup"]["place"]["name"], "Algiers")
+        self.assertIsNone(row["route_difference"]["delivery"])
+        self.assertIsNone(row["proposal"])
+        self.assertEqual(payload["page"]["direct_total"], 0)
+
+        # The same request from Algiers is a direct fit on the same flight.
+        algiers_request = self.request_from(self.algiers)
+        self.assertEqual(self.page(algiers_request)["page"]["direct_total"], 1)
+        self.assertIn(self.journey_11.pk, self.found(algiers_request))
+
+    def test_the_quote_refusal_names_the_city_difference_in_the_public_shape(self):
         response = self.quote(self.request_1)
 
         self.assertEqual(response.status_code, 409, response.data)
         self.assertEqual(response.data["code"], "incompatible_candidate")
-        self.assertEqual(response.data["rejection_codes"], ["pickup_stop_on_route"])
+        self.assertEqual(response.data["rejection_codes"], ["pickup_city_differs"])
         compatibility = response.data["compatibility"]
-        # Exactly the allowlisted projection: no gate details, positions or
-        # covered legs for a pair that never reached the route.
+        # Exactly the allowlisted projection: the covered leg's published
+        # schedule, never a gate detail or a route position.
         self.assertEqual(set(compatibility), set(public_compatibility_payload({})))
-        self.assertEqual(compatibility["rejection_codes"], ["pickup_stop_on_route"])
-        self.assertEqual(compatibility["covered_legs"], [])
-        self.assertIsNone(compatibility["estimated_pickup_window"])
+        self.assertEqual(compatibility["rejection_codes"], ["pickup_city_differs"])
+        self.assertEqual(compatibility["covered_leg_ids"], [self.flight_11.pk])
+        self.assertNotIn("checks", compatibility)
+        self.assertNotIn("pickup_route_position", compatibility)
 
         self.assertEqual(self.quote(self.request_from(self.algiers)).status_code, 200)
 
@@ -689,9 +727,7 @@ class IncidentPairTests(RouteMatchingFixture, TestCase):
 
 
 class TimingTests(RouteMatchingFixture, TestCase):
-    """Implementation checks only; the timing policy itself is unchanged."""
-
-    def test_arrival_after_the_deadline_does_not_match(self):
+    def test_arrival_after_the_deadline_is_only_a_timing_alternative(self):
         arrival = self.drive_leg.arrive_at
         request = self.request_between(
             self.paris,
@@ -703,7 +739,78 @@ class TimingTests(RouteMatchingFixture, TestCase):
         verdict = self.verdict(request, self.journey)
         self.assertFalse(verdict.compatible)
         self.assertEqual(verdict.rejection_codes, ("delivery_before_deadline",))
-        self.assertEqual(self.page(request)["state"], STATE_NO_CANDIDATES)
+        [candidate] = self.page(request)["results"]
+        self.assertIsNone(candidate["timing_fit"])
+        self.assertEqual(candidate["differences"], ["delivery_before_deadline"])
+
+        # A quote is exact-only: it refuses to price a timing alternative and
+        # names the date the sender would have to move.
+        response = client_for(self.sender).post(
+            reverse("matches-quote-v1"),
+            {"parcel_id": request.pk, "journey_id": self.journey.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data["code"], "incompatible_candidate")
+        self.assertEqual(response.data["rejection_codes"], ["delivery_before_deadline"])
+        self.assertNotIn("pricing", response.data)
+        self.assertNotIn("pickup_at", response.data["compatibility"])
+
+    def test_a_future_boarding_leg_wins_over_an_elapsed_visit_to_the_same_city(self):
+        now = self.now
+        drive = JourneyLeg.Mode.DRIVE
+        journey, legs = self.journey_over(
+            self.other,
+            [
+                (self.algiers, drive, now - timedelta(hours=4), now - timedelta(hours=3)),
+                (self.jijel, drive, now - timedelta(hours=2), now - timedelta(hours=1)),
+                (self.algiers, drive, now + timedelta(hours=2), now + timedelta(hours=3)),
+                self.jijel,
+            ],
+        )
+        request = self.request_between(
+            self.algiers,
+            self.jijel,
+            ready_start=now - timedelta(hours=4),
+            ready_end=now - timedelta(hours=3),
+            deadline=now - timedelta(hours=2),
+        )
+        verdict = self.verdict(request, journey)
+        self.assertFalse(verdict.compatible)
+        self.assertTrue(verdict.discoverable)
+        self.assertEqual(verdict.covered_legs, (legs[-1],))
+        candidate = next(
+            row for row in self.page(request)["results"] if row["journey_id"] == journey.pk
+        )
+        self.assertIsNone(candidate["timing_fit"])
+        # Proposing is exact-only; the row offers the parcel update instead.
+        self.assertIsNone(candidate["proposal"])
+        self.assertEqual(
+            candidate["parcel_update"]["ready_window_end"],
+            legs[-1].depart_at.isoformat(),
+        )
+        self.assertEqual(
+            {action["code"]: action["available"] for action in candidate["actions"]},
+            {"view_journey": True, "propose_offer": False, "update_parcel": True},
+        )
+
+    def test_a_closed_stop_window_is_a_route_time_failure(self):
+        # The traveler can no longer take a parcel at this stop; no parcel
+        # change makes them be there, so it is not a listing.
+        JourneyStopDetail.objects.create(
+            journey=self.journey,
+            position=0,
+            window_start=self.now - timedelta(hours=2),
+            window_end=self.now - timedelta(hours=1),
+        )
+        verdict = self.verdict(self.request, self.journey)
+        self.assertFalse(verdict.compatible)
+        self.assertFalse(verdict.discoverable)
+        self.assertIn("route_time_order_feasible", verdict.rejection_codes)
+        self.assertNotIn(
+            self.journey.pk,
+            [row["journey_id"] for row in self.page(self.request)["results"]],
+        )
 
     def test_every_boundary_is_inclusive(self):
         # Departure exactly at ready-start, and again exactly at ready-end;
@@ -723,18 +830,65 @@ class TimingTests(RouteMatchingFixture, TestCase):
             verdict = self.verdict(request, self.journey)
             self.assertTrue(verdict.compatible, verdict.rejection_codes)
 
-    def test_a_departure_outside_the_ready_window_is_the_ready_window_rule(self):
-        # Recorded, not changed: the parcel is collected at the traveller's
-        # departure, so that departure must fall inside the sender's window.
-        request = self.request_between(
-            self.paris,
-            self.jijel,
-            ready_start=self.depart - timedelta(days=1),
-            ready_end=self.depart - timedelta(hours=1),
-            deadline=self.depart + timedelta(days=2),
+    def test_origin_pickup_uses_the_latest_feasible_time(self):
+        departure = (self.now + timedelta(days=2)).replace(
+            hour=3, minute=0, second=0, microsecond=0
         )
-        verdict = self.verdict(request, self.journey)
-        self.assertEqual(verdict.rejection_codes, ("pickup_within_ready_window",))
+        arrival = departure + timedelta(hours=3)
+        journey, _ = self.journey_over(
+            self.traveler,
+            [(self.cdg, JourneyLeg.Mode.FLIGHT, departure, arrival), self.alg],
+        )
+        night_before = departure - timedelta(hours=4)
+        same_morning = departure - timedelta(hours=1)
+        windows = (
+            (night_before - timedelta(hours=1), night_before, night_before),
+            (same_morning - timedelta(hours=1), same_morning, same_morning),
+            (departure - timedelta(hours=1), departure + timedelta(hours=1), departure),
+            (departure + timedelta(minutes=1), departure + timedelta(hours=1), None),
+        )
+        for ready_start, ready_end, pickup_at in windows:
+            with self.subTest(ready_start=ready_start, ready_end=ready_end):
+                request = self.request_between(
+                    self.paris,
+                    self.algiers,
+                    ready_start=ready_start,
+                    ready_end=ready_end,
+                    deadline=arrival,
+                )
+                verdict = self.verdict(request, journey)
+                self.assertEqual(verdict.pickup_at, pickup_at)
+                self.assertEqual(verdict.compatible, pickup_at is not None)
+                if pickup_at is None:
+                    self.assertEqual(verdict.rejection_codes, ("pickup_within_ready_window",))
+
+    def test_intermediate_pickup_starts_on_arrival_and_respects_the_stop_window(self):
+        arrival = self.flight_leg.arrive_at
+        departure = self.drive_leg.depart_at
+        stop_end = arrival + (departure - arrival) / 2
+        windows = (
+            (arrival - timedelta(hours=1), arrival - timedelta(microseconds=1), None),
+            (arrival - timedelta(hours=1), arrival, arrival),
+            (arrival - timedelta(hours=1), departure, stop_end),
+            (stop_end + timedelta(microseconds=1), departure, None),
+        )
+        JourneyStopDetail.objects.create(
+            journey=self.journey, position=1, window_start=arrival, window_end=stop_end,
+        )
+        for ready_start, ready_end, pickup_at in windows:
+            with self.subTest(ready_start=ready_start, ready_end=ready_end):
+                request = self.request_between(
+                    self.algiers,
+                    self.jijel,
+                    ready_start=ready_start,
+                    ready_end=ready_end,
+                    deadline=self.drive_leg.arrive_at,
+                )
+                verdict = self.verdict(request, self.journey)
+                self.assertEqual(verdict.pickup_at, pickup_at)
+                self.assertEqual(verdict.compatible, pickup_at is not None)
+                if pickup_at is None:
+                    self.assertEqual(verdict.rejection_codes, ("pickup_within_ready_window",))
 
     def test_offsets_are_instants_not_wall_clock_labels(self):
         """A window posted in Algiers time is the same window posted in UTC."""
@@ -754,8 +908,10 @@ class TimingTests(RouteMatchingFixture, TestCase):
             ready_end=(self.depart + timedelta(hours=1)).astimezone(algiers),
             deadline=self.drive_leg.arrive_at.astimezone(algiers),
         )
-        self.assertTrue(self.verdict(utc_request, self.journey).compatible)
-        self.assertTrue(self.verdict(local_request, self.journey).compatible)
+        utc_verdict = self.verdict(utc_request, self.journey)
+        local_verdict = self.verdict(local_request, self.journey)
+        self.assertTrue(utc_verdict.compatible)
+        self.assertEqual(local_verdict.pickup_at, utc_verdict.pickup_at)
 
 
 class CapacityTests(RouteMatchingFixture, TestCase):

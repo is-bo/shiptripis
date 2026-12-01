@@ -196,7 +196,7 @@ class LAr extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'يجب أن يكون الموعد النهائي بعد جاهزية الطرد';
+      'يجب أن يكون آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها';
 
   @override
   String get stateOfflineTitle => 'أنت غير متصل بالإنترنت';
@@ -580,10 +580,10 @@ class LAr extends L {
       'المكان الذي يُسلَّم فيه الطرد إلى المستلِم';
 
   @override
-  String get requestReadyFrom => 'جاهز ابتداءً من';
+  String get requestReadyFrom => 'متاح للاستلام من';
 
   @override
-  String get requestDeadline => 'يجب أن يصل قبل';
+  String get requestDeadline => 'آخر موعد للتسليم';
 
   @override
   String get requestTitle => 'ماذا ترسل؟';
@@ -2753,18 +2753,18 @@ class LAr extends L {
       'تم إغلاق هذا الدفع أو استرداده، لذا لا يمكن فتح عملية دفع جديدة.';
 
   @override
-  String get requestReadyUntil => 'جاهز حتى';
+  String get requestReadyUntil => 'متاح للاستلام حتى';
 
   @override
-  String get requestReadyWindow => 'فترة الجاهزية';
+  String get requestReadyWindow => 'فترة استلام الطرد';
 
   @override
   String get requestReadyWindowHelp =>
-      'الفترة الزمنية التي يمكن للمسافر خلالها استلامه. حدد فترة، لا لحظة واحدة.';
+      'يمكن للمسافر استلام الطرد خلال هذه الفترة والمغادرة بعد انتهائها إذا أمكنه التسليم في الموعد المحدد.';
 
   @override
   String get requestDeadlineHelp =>
-      'أقصى موعد يمكن أن يصل فيه. يجب أن يكون بعد إغلاق فترة الجاهزية.';
+      'اختر آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها.';
 
   @override
   String get requestWeightHelp => 'بين 0.01 و100 كغ.';
@@ -2938,7 +2938,7 @@ class LAr extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'يجب أن تنتهي فترة الجاهزية بعد بدايتها';
+      'يجب أن تنتهي فترة الاستلام بعد بدايتها';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -4544,6 +4544,9 @@ class LAr extends L {
   String get browseFilterDate => 'ابتداءً من';
 
   @override
+  String get browseFilterPickupDate => 'الاستلام ابتداءً من';
+
+  @override
   String get countryAlgeria => 'الجزائر';
 
   @override
@@ -4610,6 +4613,47 @@ class LAr extends L {
       'أرسلنا إلى المُرسِل إشعارًا واحدًا بأنك تستطيع حمل الطرد. يمكنه الاطلاع على رحلتك وتقديم عرض للتوصيل. لم يُحجز شيء.';
 
   @override
+  String get carrySentPartialBody =>
+      'أبلغنا المُرسِل. يمكنه تعديل طرده ليتوافق مع رحلتك، ثم يرسل إليك عرضًا.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'سيصبح الاستلام من $city (على بُعد $km كم)';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'سيصبح التسليم في $city (على بُعد $km كم)';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'الرحلة لا تنطلق من مدينة استلام الطرد.';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'الرحلة لا تصل إلى مدينة تسليم الطرد.';
+
+  @override
+  String get partialPickupDates => 'ستحتاج مواعيد الاستلام إلى تغيير.';
+
+  @override
+  String get partialDeadline => 'سيصل بعد الموعد النهائي للتسليم.';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'مدينتا استلام وتسليم أخريان';
+
+  @override
+  String get partialLabelNearbyDelivery => 'مدينة تسليم أخرى';
+
+  @override
+  String get partialLabelNearbyPickup => 'مدينة استلام أخرى';
+
+  @override
+  String get partialLabelDates => 'مواعيد مختلفة';
+
+  @override
   String get carryIncompatible => 'هذا الطرد لا يناسب تلك الرحلة:';
 
   @override
@@ -4628,10 +4672,32 @@ class LAr extends L {
   String get rejectDeadline => 'سيصل بعد الموعد النهائي.';
 
   @override
-  String get rejectTiming => 'التواريخ غير متوافقة.';
+  String get rejectPickupWindow => 'يتعذّر استلام الطرد خلال الفترة المحددة.';
+
+  @override
+  String get rejectPickupStop =>
+      'هذه الرحلة لا تتوقف في مدينة أو بلد استلام الطرد.';
+
+  @override
+  String get rejectDeliveryStop =>
+      'هذه الرحلة لا تتوقف في مدينة أو بلد تسليم الطرد.';
+
+  @override
+  String get rejectTiming =>
+      'هذه الرحلة تسير في الاتجاه المعاكس أو بالترتيب الخطأ.';
+
+  @override
+  String get rejectTripTiming =>
+      'غادرت هذه الرحلة مدينة الاستلام بالفعل، أو لم تعد تقبل الطرود فيها.';
+
+  @override
+  String get findTravelersRouteDetails => 'تفاصيل المسار';
 
   @override
   String get rejectRoute => 'الالتفاف عن المسار كبير جدًا.';
+
+  @override
+  String get rejectPlaceUnavailable => 'أحد الأماكن غير متاح للمطابقة الآن.';
 
   @override
   String get rejectClosed => 'أحدهما لم يعد مفتوحًا.';
@@ -4899,7 +4965,7 @@ class LAr extends L {
   String get notificationRouteAlert => 'جديد على مسار تتابعه';
 
   @override
-  String get notificationTravelerInterested => 'مسافر يستطيع حمل طردك';
+  String get notificationTravelerInterested => 'مسافر مهتم بنقل طردك';
 
   @override
   String get journeyModeSea => 'باخرة';
@@ -6635,4 +6701,68 @@ class LAr extends L {
   @override
   String get guestPaymentUnavailable =>
       'لا تتوفر حاليًا طريقة دفع لهذا الرابط.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'رحلات أخرى قد تناسبك';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'تحتاج أولًا إلى تغيير مدينة الطرد أو تواريخه.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count رحلة قد تناسبك',
+      many: '$count رحلة قد تناسبك',
+      few: '$count رحلات قد تناسبك',
+      two: 'رحلتان قد تناسبانك',
+      one: 'رحلة واحدة قد تناسبك',
+      zero: 'لا توجد رحلات',
+    );
+    return 'لا يوجد مسافر يطابق طردك تمامًا بعد. $_temp0 إذا غيّرت تفاصيل طردك.';
+  }
+
+  @override
+  String get updateParcelTitle => 'حدّث طردك لهذه الرحلة';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'تغيير التوصيل إلى $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'تغيير الاستلام إلى $city';
+  }
+
+  @override
+  String get updateParcelDates => 'تغيير تواريخ طردي';
+
+  @override
+  String get updateParcelToFit => 'تحديث طردي ليتوافق';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'تُحذف نقطة اللقاء التي اخترتها في المدينة السابقة.';
+
+  @override
+  String get updateParcelOffersNote => 'يُسحب أي عرض أرسلته لهذا الطرد.';
+
+  @override
+  String get updateParcelMoneyNote => 'يبقى سعرك وعربونك وتعزيزك كما هي.';
+
+  @override
+  String get updateParcelConfirm => 'تحديث الطرد';
+
+  @override
+  String get updateParcelDone => 'تم تحديث الطرد.';
+
+  @override
+  String get updateParcelNotAllowed => 'لم يعد من الممكن تغيير هذا الطرد.';
+
+  @override
+  String get updateParcelStale =>
+      'هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى.';
 }

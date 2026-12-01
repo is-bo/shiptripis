@@ -3,8 +3,8 @@
 When a request becomes open, the travelers whose published trip really fits it
 are told once. "Really fits" is the matching engine's verdict and nothing
 else: this module calls `compatible_journeys_for_request`, the function Find
-Travelers and the Matches tier use, and keeps its eligible evaluations in the
-engine's own ranking order. It evaluates, filters and ranks nothing itself.
+Travelers and the Matches tier use, and keeps the direct fits in the engine's
+own ranking order.
 
 It runs inside the request's route-alert fan-out job, before the route alerts,
 so it is as durable as they are and re-reads every gate at run time: the
@@ -65,7 +65,8 @@ def _notify(delivery_request: DeliveryRequest, *, policy: MarketplacePolicy, at)
     for evaluation in compatible_journeys_for_request(
         delivery_request=delivery_request, policy=phase2_policy(), at=at
     ):
-        ranked.setdefault(evaluation.journey.traveler_id, evaluation.journey.pk)
+        if evaluation.compatibility.compatible:
+            ranked.setdefault(evaluation.journey.traveler_id, evaluation.journey.pk)
     if not ranked:
         return
 

@@ -85,6 +85,7 @@ FindTravelersPage _page(String sort, List<int> journeys) => FindTravelersPage(
     limit: 10,
     offset: 0,
     total: 1,
+    directTotal: 1,
     hasMore: false,
     nextOffset: null,
   ),

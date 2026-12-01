@@ -775,8 +775,8 @@ class RequestRepository {
         if (lengthCm != null) 'length_cm': lengthCm.toStringAsFixed(2),
         if (widthCm != null) 'width_cm': widthCm.toStringAsFixed(2),
         if (heightCm != null) 'height_cm': heightCm.toStringAsFixed(2),
-        'ready_window_end': readyWindowEnd.toIso8601String(),
-        'deadline_at': deadlineAt.toIso8601String(),
+        'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
+        'deadline_at': deadlineAt.toUtc().toIso8601String(),
         'chosen_reward_eur_cents': ?chosenRewardEurCents,
         'boost_eur_cents': ?boostEurCents,
       },
@@ -812,6 +812,14 @@ class RequestRepository {
   Future<DeliveryRequest> cancel(int id) async => DeliveryRequest.fromJson(
     await _api.postObject('/api/parcels/$id/cancel'),
   );
+
+  /// The sender changes their open parcel to fit a partial match. The
+  /// body is exactly the candidate's `parcel_update` map; the server
+  /// re-validates every field against the current parcel.
+  Future<DeliveryRequest> update(int id, Map<String, dynamic> changes) async =>
+      DeliveryRequest.fromJson(
+        await _api.patchObject('/api/parcels/$id', body: changes),
+      );
 
   /// Uploads the required item photo *before* the request exists.
   ///

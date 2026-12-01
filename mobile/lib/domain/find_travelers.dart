@@ -20,6 +20,7 @@
 ///   somebody who has never carried anything is a lie the UI must not tell.
 library;
 
+import 'canonical_place.dart';
 import 'json.dart';
 import 'transport_mode.dart';
 
@@ -127,6 +128,10 @@ enum TravelerRatingState {
 enum CandidateAction {
   viewJourney,
   proposeOffer,
+
+  /// The sender updates their own parcel to fit this trip. Offered on partial
+  /// matches only, carrying the exact changes that make the trip a direct fit.
+  updateParcel,
   unknown;
 
   static CandidateAction parse(Object? raw) =>
@@ -463,6 +468,52 @@ class ProposalTarget {
   final int endLegId;
 }
 
+/// One side of a [RouteDifference]: the trip's own stop the parcel would move
+/// to, and the straight-line gap between the two cities.
+class RouteDifferenceSide {
+  const RouteDifferenceSide({required this.place, required this.distanceKm});
+
+  static RouteDifferenceSide? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    final placeJson = readObject(json['place']);
+    if (placeJson == null) return null;
+    return RouteDifferenceSide(
+      place: CanonicalPlace.fromJson(placeJson),
+      distanceKm: readInt(json['distance_km']) ?? 0,
+    );
+  }
+
+  final CanonicalPlace place;
+
+  /// Straight-line kilometre gap. Never a driving distance.
+  final int distanceKm;
+}
+
+/// Where a partial match asks the sender's parcel to move: the pickup city,
+/// the delivery city, or both.
+class RouteDifference {
+  const RouteDifference({this.pickup, this.delivery});
+
+  static RouteDifference? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    final pickup = RouteDifferenceSide.maybe(json['pickup']);
+    final delivery = RouteDifferenceSide.maybe(json['delivery']);
+    if (pickup == null && delivery == null) return null;
+    return RouteDifference(pickup: pickup, delivery: delivery);
+  }
+
+  final RouteDifferenceSide? pickup;
+  final RouteDifferenceSide? delivery;
+}
+
+/// A catalogue place under the card projection, or null.
+CanonicalPlace? _canonicalPlace(Object? raw) {
+  final json = readObject(raw);
+  return json == null ? null : CanonicalPlace.fromJson(json);
+}
+
 /// One row on Find Travelers. Route and fit first, person second, money last.
 class TravelerCandidate {
   const TravelerCandidate({
@@ -475,6 +526,9 @@ class TravelerCandidate {
     required this.caveats,
     required this.actions,
     this.timingFit,
+    this.differences = const [],
+    this.routeDifference,
+    this.parcelUpdate,
     this.departsAt,
     this.arrivesAt,
     this.primaryMode = TransportMode.unknown,
@@ -489,6 +543,9 @@ class TravelerCandidate {
         route: CandidateRoute.fromJson(readObject(json['route'])),
         routeFit: RouteFit.parse(json['route_fit']),
         timingFit: TimingFit.maybe(json['timing_fit']),
+        differences: readStringList(json['differences']),
+        routeDifference: RouteDifference.maybe(json['route_difference']),
+        parcelUpdate: readObject(json['parcel_update']),
         departsAt: readDate(json['departs_at']),
         arrivesAt: readDate(json['arrives_at']),
         transfers: readInt(json['transfers']) ?? 0,
@@ -509,6 +566,18 @@ class TravelerCandidate {
   final CandidateRoute route;
   final RouteFit routeFit;
   final TimingFit? timingFit;
+
+  /// The adjustable differences that make this a partial match, in the
+  /// server's order of importance. Empty on a direct fit.
+  final List<String> differences;
+
+  /// The stops the parcel would move to, for the city differences.
+  final RouteDifference? routeDifference;
+
+  /// The sender's parcel fields that make this trip a direct fit, sent back
+  /// unchanged to update the parcel.
+  final Map<String, dynamic>? parcelUpdate;
+
   final DateTime? departsAt;
   final DateTime? arrivesAt;
 
@@ -533,6 +602,9 @@ class TravelerCandidate {
   bool can(CandidateAction action) => actions.any(
     (candidate) => candidate.code == action && candidate.available,
   );
+
+  /// A direct fit: the trip already fits the parcel as posted.
+  bool get isDirect => differences.isEmpty;
 }
 
 /// The sender's own request, sent once per page rather than on every row.
@@ -542,6 +614,8 @@ class DiscoveryRequestSummary {
     required this.chosenRewardEurCents,
     required this.boostEurCents,
     required this.totalOfferedRewardEurCents,
+    this.pickupPlace,
+    this.deliveryPlace,
     this.actualWeightKg,
     this.volumetricWeightKg,
     this.chargeableWeightKg,
@@ -555,6 +629,8 @@ class DiscoveryRequestSummary {
     if (json == null) return null;
     return DiscoveryRequestSummary(
       id: readInt(json['id']) ?? 0,
+      pickupPlace: _canonicalPlace(json['pickup_place']),
+      deliveryPlace: _canonicalPlace(json['delivery_place']),
       actualWeightKg: readDouble(json['actual_weight_kg']),
       volumetricWeightKg: readDouble(json['volumetric_weight_kg']),
       chargeableWeightKg: readDouble(json['chargeable_weight_kg']),
@@ -569,6 +645,11 @@ class DiscoveryRequestSummary {
   }
 
   final int id;
+
+  /// The sender's own pickup and delivery cities, as card places.
+  final CanonicalPlace? pickupPlace;
+  final CanonicalPlace? deliveryPlace;
+
   final double? actualWeightKg;
   final double? volumetricWeightKg;
   final double? chargeableWeightKg;
@@ -601,6 +682,7 @@ class DiscoveryPageInfo {
     required this.limit,
     required this.offset,
     required this.total,
+    required this.directTotal,
     required this.hasMore,
     this.nextOffset,
   });
@@ -611,6 +693,7 @@ class DiscoveryPageInfo {
       limit: readInt(data['limit']) ?? 0,
       offset: readInt(data['offset']) ?? 0,
       total: readInt(data['total']) ?? 0,
+      directTotal: readInt(data['direct_total']) ?? 0,
       hasMore: readBool(data['has_more']),
       nextOffset: readInt(data['next_offset']),
     );
@@ -619,6 +702,9 @@ class DiscoveryPageInfo {
   final int limit;
   final int offset;
   final int total;
+
+  /// How many of [total] are direct fits; the rest are partial.
+  final int directTotal;
   final bool hasMore;
 
   /// Where the next read starts. Null on the last page — the client does not

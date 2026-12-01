@@ -673,3 +673,28 @@ reversing plan decision 5.1b. Fix plan P3A (server) and P3B (app). The rule live
 - The AI helper never carries a photo, and removing one is on its "never" list.
 - There is no "report this photo" for now: the existing reports carry a chat message or a review only.
   A member can block a counterparty from the chat or write to support.
+
+## 22. Partial matches and the sender's own parcel update (Ismail, 2026-12-01)
+
+This section overrides sections 4.1 and 4.4 where they say "really compatible" and "confirms is
+compatible", and replaces package M3 of the phone test 2 plan (browse-only other departures).
+
+- **What is listed.** Find Travelers, "Matches for you" and a traveler's compatible requests list, after
+  every direct fit, the trips that would fit if the sender changed their own parcel: the same route with
+  other pickup dates or deadline, or another stop of the trip in the same country as the parcel's city
+  (direction kept, closest first). Each is labelled with what would change. Every other check (capacity,
+  verification, tickets, item, stop options, a stop whose handover time is over, pause) still hides the
+  trip, and Boost bypasses nothing.
+- **Who changes what.** The sender updates their own open parcel in one tap: the city, the ready window
+  or the deadline the row names, then proposes as usual. The parcel stays the single source of truth.
+  Payment, deposit, Boost amount, codes, tracking and payout are unchanged. The sender's pending
+  proposals on that parcel are withdrawn, because they were made on the old route or dates.
+- **What stays exact.** A proposal, a quote, an acceptance and a trip-fit alert need a direct fit.
+- **"I can carry this"** may be sent on a direct fit or a partial match; the traveler is told the
+  sender will need to change their parcel first.
+- **Dates.** A trip fits when the parcel can be handed over while the traveler is at the pickup stop and
+  inside the sender's ready window; a trip that leaves after "ready until" fits when the handover
+  happens before it leaves.
+- **The one distance shown** is the straight-line gap between the parcel's city and the trip's stop,
+  two named catalogue cities, in whole kilometres. Section 4.2's ban on distance and detour figures
+  still holds for everything else.

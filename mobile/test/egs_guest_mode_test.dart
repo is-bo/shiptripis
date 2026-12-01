@@ -940,6 +940,41 @@ void main() {
       await _shutdown(tester);
     });
 
+    testWidgets('"I can carry this" says why when the trips read fails', (
+      tester,
+    ) async {
+      final server = _Server(journeys: [3]);
+      server.backend.on(
+        'GET',
+        '/api/journeys',
+        const FakeResponse(404, {'detail': 'unavailable'}),
+      );
+      await _boot(tester, server);
+      await tester.tap(find.text(_en.roleTraveler));
+      await _settle(tester);
+
+      await tester.tap(find.text('Passport photos').first);
+      await _settle(tester);
+      await tester.tap(_button(_en.requestCarryAction));
+      await _settle(tester);
+      await _signInFromGate(tester);
+
+      expect(server.posts('/api/discovery/requests/31/interest'), isEmpty);
+      expect(
+        find.text(_en.stateNotFoundBody),
+        findsWidgets,
+        reason: 'the failed trips read is said out loud, not dropped',
+      );
+      expect(
+        _button(_en.requestCarryAction),
+        findsOneWidget,
+        reason: 'the carry can be tried again',
+      );
+      _expectFlowClosed();
+
+      await _shutdown(tester);
+    });
+
     testWidgets('"I can carry this" without a trip offers to add one', (
       tester,
     ) async {

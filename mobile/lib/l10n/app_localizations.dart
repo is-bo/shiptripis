@@ -456,7 +456,7 @@ abstract class L {
   /// No description provided for @validationDeadlineBeforeReady.
   ///
   /// In en, this message translates to:
-  /// **'The deadline has to be after the parcel is ready'**
+  /// **'The delivery deadline must be at or after the end of the pickup window'**
   String get validationDeadlineBeforeReady;
 
   /// No description provided for @stateOfflineTitle.
@@ -1170,7 +1170,7 @@ abstract class L {
   /// No description provided for @requestReadyFrom.
   ///
   /// In en, this message translates to:
-  /// **'Ready from'**
+  /// **'Available for pickup from'**
   String get requestReadyFrom;
 
   /// No description provided for @requestDeadline.
@@ -4836,25 +4836,25 @@ abstract class L {
   /// No description provided for @requestReadyUntil.
   ///
   /// In en, this message translates to:
-  /// **'Ready until'**
+  /// **'Available for pickup until'**
   String get requestReadyUntil;
 
   /// No description provided for @requestReadyWindow.
   ///
   /// In en, this message translates to:
-  /// **'Ready window'**
+  /// **'Pickup window'**
   String get requestReadyWindow;
 
   /// No description provided for @requestReadyWindowHelp.
   ///
   /// In en, this message translates to:
-  /// **'The stretch of time a traveler could collect it. Give a window, not a minute.'**
+  /// **'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.'**
   String get requestReadyWindowHelp;
 
   /// No description provided for @requestDeadlineHelp.
   ///
   /// In en, this message translates to:
-  /// **'The latest it can arrive. This has to be after your ready window closes.'**
+  /// **'Choose the latest delivery time, at or after the end of the pickup window.'**
   String get requestDeadlineHelp;
 
   /// No description provided for @requestWeightHelp.
@@ -5130,7 +5130,7 @@ abstract class L {
   /// No description provided for @validationReadyWindowOrder.
   ///
   /// In en, this message translates to:
-  /// **'The ready window has to end after it starts'**
+  /// **'The pickup window has to end after it starts'**
   String get validationReadyWindowOrder;
 
   /// No description provided for @validationWeightRange.
@@ -7917,6 +7917,12 @@ abstract class L {
   /// **'From date'**
   String get browseFilterDate;
 
+  /// No description provided for @browseFilterPickupDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup on or after'**
+  String get browseFilterPickupDate;
+
   /// No description provided for @countryAlgeria.
   ///
   /// In en, this message translates to:
@@ -8037,6 +8043,72 @@ abstract class L {
   /// **'The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.'**
   String get carrySentBody;
 
+  /// No description provided for @carrySentPartialBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We told the sender. They can change their parcel to fit your trip and then send you an offer.'**
+  String get carrySentPartialBody;
+
+  /// No description provided for @partialPickupMoves.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup would move to {city} ({km} km away)'**
+  String partialPickupMoves(String city, int km);
+
+  /// No description provided for @partialDeliveryMoves.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery would move to {city} ({km} km away)'**
+  String partialDeliveryMoves(String city, int km);
+
+  /// No description provided for @partialPickupCityDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The trip doesn\'t leave from the parcel\'s pickup city'**
+  String get partialPickupCityDiffers;
+
+  /// No description provided for @partialDeliveryCityDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'The trip doesn\'t arrive in the parcel\'s delivery city'**
+  String get partialDeliveryCityDiffers;
+
+  /// No description provided for @partialPickupDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup dates would need to change'**
+  String get partialPickupDates;
+
+  /// No description provided for @partialDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrives after the delivery deadline'**
+  String get partialDeadline;
+
+  /// No description provided for @partialLabelNearbyPickupAndDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Other pickup and delivery cities'**
+  String get partialLabelNearbyPickupAndDelivery;
+
+  /// No description provided for @partialLabelNearbyDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Other delivery city'**
+  String get partialLabelNearbyDelivery;
+
+  /// No description provided for @partialLabelNearbyPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Other pickup city'**
+  String get partialLabelNearbyPickup;
+
+  /// No description provided for @partialLabelDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Different dates'**
+  String get partialLabelDates;
+
   /// No description provided for @carryIncompatible.
   ///
   /// In en, this message translates to:
@@ -8073,17 +8145,53 @@ abstract class L {
   /// **'It would arrive after the deadline.'**
   String get rejectDeadline;
 
+  /// No description provided for @rejectPickupWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler can’t collect the parcel during its pickup window.'**
+  String get rejectPickupWindow;
+
+  /// No description provided for @rejectPickupStop.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip doesn\'t stop in the parcel\'s pickup city or country.'**
+  String get rejectPickupStop;
+
+  /// No description provided for @rejectDeliveryStop.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip doesn\'t stop in the parcel\'s delivery city or country.'**
+  String get rejectDeliveryStop;
+
   /// No description provided for @rejectTiming.
   ///
   /// In en, this message translates to:
-  /// **'The dates don\'t line up.'**
+  /// **'This trip goes the other way or in the wrong order.'**
   String get rejectTiming;
+
+  /// No description provided for @rejectTripTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip has already left the pickup city, or no longer takes parcels there.'**
+  String get rejectTripTiming;
+
+  /// No description provided for @findTravelersRouteDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Route details'**
+  String get findTravelersRouteDetails;
 
   /// No description provided for @rejectRoute.
   ///
   /// In en, this message translates to:
   /// **'The detour from the route is too large.'**
   String get rejectRoute;
+
+  /// No description provided for @rejectPlaceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'One of the places isn\'t available for matching right now.'**
+  String get rejectPlaceUnavailable;
 
   /// No description provided for @rejectClosed.
   ///
@@ -8550,7 +8658,7 @@ abstract class L {
   /// No description provided for @notificationTravelerInterested.
   ///
   /// In en, this message translates to:
-  /// **'A traveler can carry your parcel'**
+  /// **'A traveler is interested in carrying your parcel'**
   String get notificationTravelerInterested;
 
   /// No description provided for @journeyModeSea.
@@ -11480,6 +11588,96 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No payment methods are available for this link right now.'**
   String get guestPaymentUnavailable;
+
+  /// Section heading above the partial matches on Find Travelers.
+  ///
+  /// In en, this message translates to:
+  /// **'Other trips that could work'**
+  String get findTravelersOtherTripsTitle;
+
+  /// findTravelersOtherTripsBody
+  ///
+  /// In en, this message translates to:
+  /// **'They need a change to your parcel\'s city or dates first.'**
+  String get findTravelersOtherTripsBody;
+
+  /// Shown above the list when every candidate needs a parcel change.
+  ///
+  /// In en, this message translates to:
+  /// **'No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.'**
+  String findTravelersNoDirectBody(int count);
+
+  /// updateParcelTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Update your parcel for this trip'**
+  String get updateParcelTitle;
+
+  /// No description provided for @updateParcelDeliveryTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change delivery to {city}'**
+  String updateParcelDeliveryTo(String city);
+
+  /// No description provided for @updateParcelPickupTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Change pickup to {city}'**
+  String updateParcelPickupTo(String city);
+
+  /// updateParcelDates
+  ///
+  /// In en, this message translates to:
+  /// **'Change my parcel\'s dates'**
+  String get updateParcelDates;
+
+  /// updateParcelToFit
+  ///
+  /// In en, this message translates to:
+  /// **'Update my parcel to fit'**
+  String get updateParcelToFit;
+
+  /// updateParcelMeetingPointNote
+  ///
+  /// In en, this message translates to:
+  /// **'A meeting point you chose in the old city is removed.'**
+  String get updateParcelMeetingPointNote;
+
+  /// updateParcelOffersNote
+  ///
+  /// In en, this message translates to:
+  /// **'Any offer you already sent for this parcel is withdrawn.'**
+  String get updateParcelOffersNote;
+
+  /// updateParcelMoneyNote
+  ///
+  /// In en, this message translates to:
+  /// **'Your price, deposit and Boost stay the same.'**
+  String get updateParcelMoneyNote;
+
+  /// updateParcelConfirm
+  ///
+  /// In en, this message translates to:
+  /// **'Update parcel'**
+  String get updateParcelConfirm;
+
+  /// updateParcelDone
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel updated.'**
+  String get updateParcelDone;
+
+  /// updateParcelNotAllowed
+  ///
+  /// In en, this message translates to:
+  /// **'This parcel can\'t be changed any more.'**
+  String get updateParcelNotAllowed;
+
+  /// updateParcelStale
+  ///
+  /// In en, this message translates to:
+  /// **'These changes are no longer possible. Refresh the list and try again.'**
+  String get updateParcelStale;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

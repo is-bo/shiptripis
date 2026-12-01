@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Wassla matching fixes (M4, 2026-12-01)
+
+- A trip that leaves after the parcel's "ready until" time fits when the handover can happen before it
+  leaves, inside the traveler's time at the pickup stop.
+- Find Travelers, Matches and the traveler's lists show partial matches after direct fits: other dates,
+  or another stop in the same country. The sender updates their own parcel in one tap
+  (`PATCH /api/parcels/<id>`), then proposes as usual; money, codes and tracking are untouched.
+- "I can carry this" works on partial matches, explains each refusal and shows its outcome on the card.
+  See the [phase record](PHASE_M4_MATCHING_FIXES.md) for the causes, judgment calls and phone test.
+
 ## Wassla private payout evidence on Backblaze B2 (O4, 2026-11-29)
 
 - Payout evidence uses its encrypted bytes to name the object. The storage writer

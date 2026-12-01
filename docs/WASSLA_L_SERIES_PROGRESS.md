@@ -1107,6 +1107,14 @@ The payout writer checks the encrypted bytes against the storage key before a
 signed upload. The [phase record](PHASE_O4_B2_PAYOUT_EVIDENCE.md) covers the
 retry behavior and both evidence types. The O4 rehearsal remains pending.
 
+### M4. Matching fixes: pickup dates, partial matches, "I can carry this"
+
+Owner decision of 2026-12-01 (addendum section 22). Pickup dates follow the traveler's time at the
+pickup stop; partial matches are listed after direct fits and the sender updates their own parcel to
+fit one; "I can carry this" works on them. Delivers M2 and replaces M3. Five judgment calls and one
+finding outside the package (sender cannot cancel a request reopened after an expired deal) are in the
+[phase record](PHASE_M4_MATCHING_FIXES.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

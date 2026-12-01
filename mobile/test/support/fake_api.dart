@@ -736,7 +736,7 @@ Map<String, dynamic> compatibleRequestFixture(
     'actual_weight_kg': 3.0,
     'deadline_at': '2026-12-20T18:00:00Z',
   },
-  'compatibility': {'start_leg_id': 1, 'end_leg_id': 1},
+  'compatibility': {'compatible': true, 'start_leg_id': 1, 'end_leg_id': 1},
 };
 
 FakeResponse senderMatches(List<Map<String, dynamic>> groups) => FakeResponse(

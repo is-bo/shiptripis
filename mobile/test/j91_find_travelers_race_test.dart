@@ -36,6 +36,7 @@ FindTravelersPage _page(
     limit: 10,
     offset: offset,
     total: 20,
+    directTotal: 20,
     hasMore: hasMore,
     nextOffset: hasMore ? offset + 10 : null,
   ),

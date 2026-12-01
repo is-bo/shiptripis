@@ -196,7 +196,7 @@ class LEn extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'The deadline has to be after the parcel is ready';
+      'The delivery deadline must be at or after the end of the pickup window';
 
   @override
   String get stateOfflineTitle => 'You\'re offline';
@@ -585,7 +585,7 @@ class LEn extends L {
       'Where the parcel is handed to the recipient';
 
   @override
-  String get requestReadyFrom => 'Ready from';
+  String get requestReadyFrom => 'Available for pickup from';
 
   @override
   String get requestDeadline => 'Must arrive by';
@@ -2750,18 +2750,18 @@ class LEn extends L {
       'This payment was closed or refunded, so no new checkout can be opened.';
 
   @override
-  String get requestReadyUntil => 'Ready until';
+  String get requestReadyUntil => 'Available for pickup until';
 
   @override
-  String get requestReadyWindow => 'Ready window';
+  String get requestReadyWindow => 'Pickup window';
 
   @override
   String get requestReadyWindowHelp =>
-      'The stretch of time a traveler could collect it. Give a window, not a minute.';
+      'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.';
 
   @override
   String get requestDeadlineHelp =>
-      'The latest it can arrive. This has to be after your ready window closes.';
+      'Choose the latest delivery time, at or after the end of the pickup window.';
 
   @override
   String get requestWeightHelp => 'Between 0.01 and 100 kg.';
@@ -2930,7 +2930,7 @@ class LEn extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'The ready window has to end after it starts';
+      'The pickup window has to end after it starts';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -4547,6 +4547,9 @@ class LEn extends L {
   String get browseFilterDate => 'From date';
 
   @override
+  String get browseFilterPickupDate => 'Pickup on or after';
+
+  @override
   String get countryAlgeria => 'Algeria';
 
   @override
@@ -4613,6 +4616,47 @@ class LEn extends L {
       'The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.';
 
   @override
+  String get carrySentPartialBody =>
+      'We told the sender. They can change their parcel to fit your trip and then send you an offer.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'Pickup would move to $city ($km km away)';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'Delivery would move to $city ($km km away)';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'The trip doesn\'t leave from the parcel\'s pickup city';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'The trip doesn\'t arrive in the parcel\'s delivery city';
+
+  @override
+  String get partialPickupDates => 'Pickup dates would need to change';
+
+  @override
+  String get partialDeadline => 'Arrives after the delivery deadline';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'Other pickup and delivery cities';
+
+  @override
+  String get partialLabelNearbyDelivery => 'Other delivery city';
+
+  @override
+  String get partialLabelNearbyPickup => 'Other pickup city';
+
+  @override
+  String get partialLabelDates => 'Different dates';
+
+  @override
   String get carryIncompatible => 'This parcel doesn\'t fit that trip:';
 
   @override
@@ -4632,10 +4676,34 @@ class LEn extends L {
   String get rejectDeadline => 'It would arrive after the deadline.';
 
   @override
-  String get rejectTiming => 'The dates don\'t line up.';
+  String get rejectPickupWindow =>
+      'The traveler can’t collect the parcel during its pickup window.';
+
+  @override
+  String get rejectPickupStop =>
+      'This trip doesn\'t stop in the parcel\'s pickup city or country.';
+
+  @override
+  String get rejectDeliveryStop =>
+      'This trip doesn\'t stop in the parcel\'s delivery city or country.';
+
+  @override
+  String get rejectTiming =>
+      'This trip goes the other way or in the wrong order.';
+
+  @override
+  String get rejectTripTiming =>
+      'This trip has already left the pickup city, or no longer takes parcels there.';
+
+  @override
+  String get findTravelersRouteDetails => 'Route details';
 
   @override
   String get rejectRoute => 'The detour from the route is too large.';
+
+  @override
+  String get rejectPlaceUnavailable =>
+      'One of the places isn\'t available for matching right now.';
 
   @override
   String get rejectClosed => 'One of them is no longer open.';
@@ -4910,7 +4978,7 @@ class LEn extends L {
 
   @override
   String get notificationTravelerInterested =>
-      'A traveler can carry your parcel';
+      'A traveler is interested in carrying your parcel';
 
   @override
   String get journeyModeSea => 'Ferry';
@@ -6664,4 +6732,67 @@ class LEn extends L {
   @override
   String get guestPaymentUnavailable =>
       'No payment methods are available for this link right now.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'Other trips that could work';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'They need a change to your parcel\'s city or dates first.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trips could work',
+      one: '1 trip could work',
+    );
+    return 'No traveler matches your parcel exactly yet. $_temp0 if you change your parcel.';
+  }
+
+  @override
+  String get updateParcelTitle => 'Update your parcel for this trip';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Change delivery to $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Change pickup to $city';
+  }
+
+  @override
+  String get updateParcelDates => 'Change my parcel\'s dates';
+
+  @override
+  String get updateParcelToFit => 'Update my parcel to fit';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'A meeting point you chose in the old city is removed.';
+
+  @override
+  String get updateParcelOffersNote =>
+      'Any offer you already sent for this parcel is withdrawn.';
+
+  @override
+  String get updateParcelMoneyNote =>
+      'Your price, deposit and Boost stay the same.';
+
+  @override
+  String get updateParcelConfirm => 'Update parcel';
+
+  @override
+  String get updateParcelDone => 'Parcel updated.';
+
+  @override
+  String get updateParcelNotAllowed =>
+      'This parcel can\'t be changed any more.';
+
+  @override
+  String get updateParcelStale =>
+      'These changes are no longer possible. Refresh the list and try again.';
 }

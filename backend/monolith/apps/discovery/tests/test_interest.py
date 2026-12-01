@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -61,6 +62,23 @@ class InterestTests(DiscoveryWorld, TestCase):
         self.assertEqual(Offer.objects.count(), 0)
         self.assertEqual(DealLegAllocation.objects.count(), 0)
 
+    def test_handover_before_departure_can_signal_if_the_trip_meets_the_deadline(self):
+        self.request.ready_window_end = self.flight_leg.depart_at - timedelta(minutes=30)
+        self.request.deadline_at = self.drive_leg.arrive_at - timedelta(minutes=1)
+        self.request.save(update_fields=["ready_window_end", "deadline_at"])
+
+        body, publish = self.signal()
+        self.assertTrue(body["created"])
+        self.assertEqual(body["differences"], ["delivery_before_deadline"])
+        publish.assert_called_once()
+
+        self.request.deadline_at = self.drive_leg.arrive_at
+        self.request.save(update_fields=["deadline_at"])
+        body, publish = self.signal(status=200)
+        self.assertFalse(body["created"])
+        self.assertEqual(body["differences"], [])
+        publish.assert_not_called()
+
     def test_a_repeat_tap_is_the_same_signal_and_sends_nothing(self):
         self.signal()
         body, publish = self.signal(status=200)
@@ -75,6 +93,24 @@ class InterestTests(DiscoveryWorld, TestCase):
         self.assertEqual(body["rejection_codes"], ["pickup_stop_on_route"])
         publish.assert_not_called()
         self.assertFalse(TravelerInterest.objects.exists())
+
+    def test_a_wrong_direction_journey_is_refused(self):
+        wrong = self.drive_journey(
+            self.traveler, origin=self.jijel, destination=self.paris
+        )
+        body, publish = self.signal(journey_id=wrong.pk, status=409)
+        self.assertEqual(body["code"], "incompatible_candidate")
+        self.assertEqual(body["rejection_codes"], ["pickup_before_delivery"])
+        publish.assert_not_called()
+
+    def test_a_request_targeted_at_this_traveler_can_be_answered(self):
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(
+            target_traveler=self.traveler
+        )
+        body, publish = self.signal()
+        self.assertTrue(body["created"])
+        self.assertEqual(body["differences"], [])
+        publish.assert_called_once()
 
     def test_someone_elses_journey_is_refused(self):
         body, _ = self.signal(traveler=self.other, status=404)
@@ -109,8 +145,9 @@ class IncidentInterestTests(DiscoveryWorld, TestCase):
     """Phone test 2 (M1): "I can carry this" from journey 11 (ALG → CDG) to
     request 1 (Jijel → Paris), on the clock of the test.
 
-    The signal stays refused, Boost or not, and the refusal now names the
-    missing pickup stop instead of a code the app read as a date problem.
+    The trip boards one city away from the parcel, so the owner's rule makes it
+    a route alternative: the signal is accepted and names the city difference.
+    A Boost changes neither the verdict nor the difference.
     """
 
     signal = InterestTests.signal
@@ -158,28 +195,26 @@ class IncidentInterestTests(DiscoveryWorld, TestCase):
         )
         return request
 
-    def test_the_signal_is_refused_with_the_missing_pickup_stop_even_with_a_boost(self):
-        for boosted in (False, True):
-            if boosted:
-                self.request_1.boost_eur_cents = 100_000
-                self.request_1.ranking_boost_weight = 20
-                self.request_1.ranking_boost_expires_at = self.request_1.deadline_at
-                self.request_1.save(
-                    update_fields=[
-                        "boost_eur_cents",
-                        "ranking_boost_weight",
-                        "ranking_boost_expires_at",
-                    ]
-                )
-            with self.subTest(boosted=boosted):
-                body, publish = self.signal(
-                    self.request_1.pk, self.journey_11.pk, status=409
-                )
-                self.assertEqual(set(body), {"code", "detail", "rejection_codes"})
-                self.assertEqual(body["code"], "incompatible_candidate")
-                self.assertEqual(body["rejection_codes"], ["pickup_stop_on_route"])
-                publish.assert_not_called()
-        self.assertFalse(TravelerInterest.objects.exists())
+    def test_the_signal_is_accepted_with_the_pickup_city_difference(self):
+        self.request_1.boost_eur_cents = 100_000
+        self.request_1.ranking_boost_weight = 20
+        self.request_1.ranking_boost_expires_at = self.request_1.deadline_at
+        self.request_1.save(
+            update_fields=[
+                "boost_eur_cents",
+                "ranking_boost_weight",
+                "ranking_boost_expires_at",
+            ]
+        )
+
+        body, publish = self.signal(self.request_1.pk, self.journey_11.pk)
+
+        self.assertTrue(body["created"])
+        self.assertEqual(body["differences"], ["pickup_city_differs"])
+        publish.assert_called_once()
+        self.assertTrue(
+            TravelerInterest.objects.filter(delivery_request=self.request_1).exists()
+        )
         self.assertEqual(Offer.objects.count(), 0)
 
     def test_the_same_dates_from_algiers_are_a_real_signal(self):

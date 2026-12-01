@@ -33,6 +33,45 @@ class ParcelMediaSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+def validate_route_places(pickup_place: Place, delivery_place: Place) -> None:
+    """The place rules every parcel write shares: create, and the sender's update."""
+
+    for field, place in (
+        ("pickup_place_id", pickup_place),
+        ("delivery_place_id", delivery_place),
+    ):
+        if place.place_type not in {
+            Place.PlaceType.LOCALITY,
+            Place.PlaceType.AIRPORT,
+        }:
+            raise serializers.ValidationError({field: "Choose a locality or airport."})
+        if place.resolve_matching_locality() is None:
+            raise serializers.ValidationError(
+                {field: "This place is temporarily unavailable for matching."}
+            )
+    if pickup_place.pk == delivery_place.pk:
+        raise serializers.ValidationError(
+            {"delivery_place_id": "Pickup and delivery places must differ."}
+        )
+
+
+def validate_ready_window(ready_start, ready_end, deadline) -> None:
+    """The window rules every parcel write shares: create, and the sender's update."""
+
+    if ready_start >= ready_end:
+        raise serializers.ValidationError(
+            {"ready_window_end": "Ready window end must be after its start."}
+        )
+    if ready_end > deadline:
+        raise serializers.ValidationError(
+            {"deadline_at": "Deadline must be at or after the ready window end."}
+        )
+    if deadline <= timezone.now():
+        raise serializers.ValidationError(
+            {"deadline_at": "Deadline must be in the future."}
+        )
+
+
 class DeliveryV1CreateSerializer(serializers.Serializer):
     """Canonical geography write contract for every new V1 request.
 
@@ -186,25 +225,7 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         delivery_place = attrs.get("delivery_place")
         pickup = attrs.get("pickup_location")
         delivery = attrs.get("delivery_location")
-        for field, place in (
-            ("pickup_place_id", pickup_place),
-            ("delivery_place_id", delivery_place),
-        ):
-            if place.place_type not in {
-                Place.PlaceType.LOCALITY,
-                Place.PlaceType.AIRPORT,
-            }:
-                raise serializers.ValidationError(
-                    {field: "Choose a locality or airport."}
-                )
-            if place.resolve_matching_locality() is None:
-                raise serializers.ValidationError(
-                    {field: "This place is temporarily unavailable for matching."}
-                )
-        if pickup_place.pk == delivery_place.pk:
-            raise serializers.ValidationError(
-                {"delivery_place_id": "Pickup and delivery places must differ."}
-            )
+        validate_route_places(pickup_place, delivery_place)
 
         # A parcel owner receives exact nested location data. Requiring ownership
         # here prevents a sender from using a guessed Location ID to disclose
@@ -233,21 +254,11 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
                     {field: "Preferred point must belong to the selected place."}
                 )
 
-        ready_start = attrs["ready_window_start"]
-        ready_end = attrs["ready_window_end"]
-        deadline = attrs["deadline_at"]
-        if ready_start >= ready_end:
-            raise serializers.ValidationError(
-                {"ready_window_end": "Ready window end must be after its start."}
-            )
-        if ready_end > deadline:
-            raise serializers.ValidationError(
-                {"deadline_at": "Deadline must be at or after the ready window end."}
-            )
-        if deadline <= timezone.now():
-            raise serializers.ValidationError(
-                {"deadline_at": "Deadline must be in the future."}
-            )
+        validate_ready_window(
+            attrs["ready_window_start"],
+            attrs["ready_window_end"],
+            attrs["deadline_at"],
+        )
 
         # Empty is always acceptable. A partial set is not: the volume the
         # marketplace prices and reserves capacity against needs three sides.
@@ -313,6 +324,45 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
                 {"target_traveler_id": "You cannot send a request to this traveler."},
                 code="party_blocked",
             )
+        return attrs
+
+
+class ParcelUpdateSerializer(serializers.Serializer):
+    """The parcel fields a sender may change while their request is open.
+
+    Every field is optional, and the values not sent keep the parcel's current
+    ones. The create contract's rules are applied to the merged result by
+    `update_delivery_request`, under the request's lock, so a lone new start is
+    still refused when it crosses the current end.
+    """
+
+    pickup_place_id = serializers.PrimaryKeyRelatedField(
+        source="pickup_place",
+        queryset=Place.objects.filter(active=True),
+        required=False,
+        allow_null=False,
+    )
+    delivery_place_id = serializers.PrimaryKeyRelatedField(
+        source="delivery_place",
+        queryset=Place.objects.filter(active=True),
+        required=False,
+        allow_null=False,
+    )
+    ready_window_start = serializers.DateTimeField(required=False)
+    ready_window_end = serializers.DateTimeField(required=False)
+    deadline_at = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs: dict) -> dict:
+        unexpected = set(self.initial_data) - set(self.fields)
+        if unexpected:
+            raise serializers.ValidationError(
+                {
+                    field: "This field is not accepted by the V1 delivery contract."
+                    for field in sorted(unexpected)
+                }
+            )
+        if not attrs:
+            raise serializers.ValidationError("Change at least one field.")
         return attrs
 
 
