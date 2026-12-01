@@ -725,6 +725,36 @@ class DepositRefundTests(DepositTestCase):
             PaymentRefund.Reason.SENDER_CANCELLED
         )
 
+    def test_cancelling_after_an_expired_unpaid_deal_refunds_in_full(self):
+        from apps.deals.services import release_pending_deal_reservation
+
+        deposit = self._paid_deposit()
+        deal = self.scenario.accept()
+        balance = self.scenario.balance_order()
+        assert balance.credit_source_id == deposit.pk
+        with self.captureOnCommitCallbacks(execute=True):
+            release_pending_deal_reservation(
+                deal_id=deal.pk, reason="payment_grace_expired"
+            )
+        self.scenario.delivery_request.refresh_from_db()
+        assert self.scenario.delivery_request.status == ParcelRequest.Status.OPEN
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client_for(self.scenario.sender).post(
+                reverse("parcels-cancel", args=[self.scenario.delivery_request.pk])
+            )
+
+        assert response.status_code == 200, response.data
+        deposit.refresh_from_db()
+        balance.refresh_from_db()
+        self.scenario.delivery_request.refresh_from_db()
+        assert self.scenario.delivery_request.status == ParcelRequest.Status.CANCELLED
+        assert balance.credit_source_id is None
+        assert deposit.refunded_eur_cents == deposit.paid_eur_cents
+        assert PaymentRefund.objects.get(order=deposit).reason == (
+            PaymentRefund.Reason.SENDER_CANCELLED
+        )
+
     def test_cancelling_an_unpaid_request_closes_the_obligation(self):
         order = ensure_posting_deposit_order(
             delivery_request=self.scenario.delivery_request,
