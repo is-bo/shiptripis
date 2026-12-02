@@ -114,6 +114,41 @@ class SecondProposalTests(RepeatOfferFixture):
         )
         self.assertEqual(MatchEvent.objects.count(), 1)
 
+    def test_a_lapsed_waiting_offer_is_expired_and_the_new_offer_goes_through(self):
+        first = self.propose()
+        assert first.status_code == 201, first.data
+        old = Offer.objects.get(pk=first.data["id"])
+        self.lapse(old)
+
+        again = self.propose()
+
+        self.assertEqual(again.status_code, 201, again.data)
+        old.refresh_from_db()
+        self.assertEqual(old.status, Offer.Status.EXPIRED)
+        self.assertIsNotNone(old.responded_at)
+        self.assertEqual(
+            Match.objects.get(pk=old.match_id).status, Match.Status.CANCELLED
+        )
+        self.assertEqual(
+            MatchEvent.objects.filter(
+                match_id=old.match_id, kind=MatchEvent.Kind.OFFER_EXPIRED
+            ).count(),
+            1,
+        )
+        new_match = Match.objects.get(pk=again.data["match"])
+        self.assertNotEqual(new_match.pk, old.match_id)
+        self.assertEqual(new_match.status, Match.Status.PENDING)
+        # The old expiry job, when it finally runs, finds nothing left to do.
+        self.assertEqual(
+            handle_offer_expiry(
+                {"offer_id": old.pk, "expires_at": old.expires_at.isoformat()}
+            ),
+            "not_pending",
+        )
+        self.assertEqual(
+            MatchEvent.objects.filter(kind=MatchEvent.Kind.OFFER_EXPIRED).count(), 1
+        )
+
 
 # ---------------------------------------------------------------------------
 # Raising a waiting offer

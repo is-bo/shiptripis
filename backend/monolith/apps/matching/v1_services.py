@@ -31,7 +31,12 @@ from apps.trips.proofs import leg_requires_proof
 from .compatibility import leg_reservations, request_volume_litres
 from .discovery import evaluate_candidate, phase2_policy
 from .models import Match, MatchEvent, Offer
-from .offer_deadlines import deadline_passed, response_deadline, schedule_deadline_jobs
+from .offer_deadlines import (
+    deadline_passed,
+    expire_lapsed_offer,
+    response_deadline,
+    schedule_deadline_jobs,
+)
 from .offer_economics import commitment_terms
 from .policy import Phase2Policy
 
@@ -862,21 +867,32 @@ def _create_sender_offer_locked(
     _refuse_blocked(sender.id, journey_row.traveler_id)
 
     # The request row is locked, so this also serializes competing creates for
-    # the same request. A waiting offer may be raised, never duplicated.
-    pending_match_id = (
-        Match.objects.filter(
+    # the same request. A waiting offer may be raised, never duplicated; a
+    # lapsed one is ended here so the fresh offer replaces it at once.
+    # Every create holds the request lock first, so Match -> Offer cannot cycle.
+    pending_match = (
+        Match.objects.select_for_update(no_key=True)
+        .filter(
             parcel_id=request_row.parcelrequest_ptr_id,
             journey_id=journey_row.pk,
             status=Match.Status.PENDING,
         )
-        .values_list("pk", flat=True)
         .first()
     )
-    if pending_match_id is not None:
-        raise OfferAlreadyPending(
-            "An offer to this trip for this parcel is already waiting.",
-            match_id=pending_match_id,
+    if pending_match is not None:
+        pending_offer = (
+            Offer.objects.select_for_update(no_key=True)
+            .filter(match=pending_match, status=Offer.Status.PENDING)
+            .first()
         )
+        now = timezone.now()
+        if pending_offer is not None and deadline_passed(pending_offer, at=now):
+            expire_lapsed_offer(pending_match, pending_offer, now=now)
+        else:
+            raise OfferAlreadyPending(
+                "An offer to this trip for this parcel is already waiting.",
+                match_id=pending_match.pk,
+            )
     history = decline_histories(
         parcel_id=request_row.parcelrequest_ptr_id, journey_ids=[journey_row.pk]
     ).get(journey_row.pk)
@@ -987,18 +1003,9 @@ def raise_offer(
     )
 
 
-def _replace_pending_offer(
-    *,
-    pending_offer: Offer,
-    actor: User,
-    traveler_reward_eur_cents: int,
-    note: str,
-    raising: bool,
-) -> Offer:
-    current = Offer.objects.select_related(
-        "match", "match__parcel", "match__journey"
-    ).get(pk=pending_offer.pk)
-    match = current.match
+def _refuse_unauthorized_replacement(
+    current: Offer, match: Match, actor: User, *, raising: bool
+) -> None:
     if raising:
         if (
             current.proposer_id != actor.id
@@ -1012,6 +1019,29 @@ def _replace_pending_offer(
             raise OfferAuthorizationError("Only a party may counter this offer.")
         if current.proposer_id == actor.id:
             raise OfferAuthorizationError("The proposer cannot counter their own offer.")
+
+
+def _refuse_not_higher(current: Offer, reward_eur_cents: int) -> None:
+    if reward_eur_cents <= current.traveler_reward_minor:
+        raise OfferNotHigher(
+            "A raise must be strictly higher than the waiting offer.",
+            previous_reward_eur_cents=current.traveler_reward_minor,
+        )
+
+
+def _replace_pending_offer(
+    *,
+    pending_offer: Offer,
+    actor: User,
+    traveler_reward_eur_cents: int,
+    note: str,
+    raising: bool,
+) -> Offer:
+    current = Offer.objects.select_related(
+        "match", "match__parcel", "match__journey"
+    ).get(pk=pending_offer.pk)
+    match = current.match
+    _refuse_unauthorized_replacement(current, match, actor, raising=raising)
     _refuse_blocked(match.sender_id, match.traveler_id)
     _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
@@ -1022,12 +1052,9 @@ def _replace_pending_offer(
         raise LegacyContractNotSupported(
             "Use the legacy counter path for a legacy DZD offer."
         )
-    if raising and traveler_reward_eur_cents <= current.traveler_reward_minor:
+    if raising:
         # Also refused before the route preflight, so a refused raise costs no lookup.
-        raise OfferNotHigher(
-            "A raise must be strictly higher than the waiting offer.",
-            previous_reward_eur_cents=current.traveler_reward_minor,
-        )
+        _refuse_not_higher(current, traveler_reward_eur_cents)
     request_row = DeliveryRequest.objects.select_related(
         "sender", "pickup_location", "delivery_location"
     ).get(pk=match.parcel_id)
@@ -1076,19 +1103,7 @@ def _replace_pending_offer_locked(
     ).get(pk=snapshot["match__parcel_id"])
     match = Match.objects.select_for_update(no_key=True).get(pk=snapshot["match_id"])
     current = Offer.objects.select_for_update(no_key=True).get(pk=pending_offer_id)
-    if raising:
-        if (
-            current.proposer_id != actor.id
-            or current.proposed_by != Offer.ProposedBy.SENDER
-        ):
-            raise OfferAuthorizationError(
-                "Only the sender may raise their own waiting offer."
-            )
-    else:
-        if actor.id not in (match.sender_id, match.traveler_id):
-            raise OfferAuthorizationError("Only a party may counter this offer.")
-        if current.proposer_id == actor.id:
-            raise OfferAuthorizationError("The proposer cannot counter their own offer.")
+    _refuse_unauthorized_replacement(current, match, actor, raising=raising)
     _refuse_blocked(match.sender_id, match.traveler_id)
     _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
@@ -1099,11 +1114,8 @@ def _replace_pending_offer_locked(
         raise LegacyContractNotSupported(
             "Use the legacy counter path for a legacy DZD offer."
         )
-    if raising and traveler_reward_eur_cents <= current.traveler_reward_minor:
-        raise OfferNotHigher(
-            "A raise must be strictly higher than the waiting offer.",
-            previous_reward_eur_cents=current.traveler_reward_minor,
-        )
+    if raising:
+        _refuse_not_higher(current, traveler_reward_eur_cents)
     if not raising and actor.id == match.traveler_id:
         _refuse_without_payout_preference(match.traveler_id)
 
@@ -1139,14 +1151,6 @@ def _replace_pending_offer_locked(
     )
     expires_at = deadline.expires_at if deadline else None
     if raising:
-        child = Offer.objects.create(
-            match=match,
-            proposed_by=Offer.ProposedBy.SENDER,
-            proposer=actor,
-            note=note,
-            expires_at=expires_at,
-            **offer_values,
-        )
         event_kind = MatchEvent.Kind.OFFER_RAISED
         event_payload = {
             "superseded_offer_id": current.id,
@@ -1155,26 +1159,25 @@ def _replace_pending_offer_locked(
             "currency": Offer.Currency.EUR,
         }
     else:
-        side = (
-            Offer.ProposedBy.SENDER
-            if actor.id == match.sender_id
-            else Offer.ProposedBy.TRAVELER
-        )
-        child = Offer.objects.create(
-            match=match,
-            parent_offer=current,
-            proposed_by=side,
-            proposer=actor,
-            note=note,
-            expires_at=expires_at,
-            **offer_values,
-        )
         event_kind = MatchEvent.Kind.OFFER_COUNTERED
         event_payload = {
             "parent_offer_id": current.id,
             "economics_version": Offer.EconomicsVersion.V1_EUR,
             "currency": Offer.Currency.EUR,
         }
+    child = Offer.objects.create(
+        match=match,
+        parent_offer=None if raising else current,
+        proposed_by=(
+            Offer.ProposedBy.SENDER
+            if raising or actor.id == match.sender_id
+            else Offer.ProposedBy.TRAVELER
+        ),
+        proposer=actor,
+        note=note,
+        expires_at=expires_at,
+        **offer_values,
+    )
     if deadline is not None:
         schedule_deadline_jobs(child, deadline)
     MatchEvent.objects.create(

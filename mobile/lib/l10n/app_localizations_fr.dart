@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1045,7 +1044,8 @@ class LFr extends L {
       locale: localeName,
       other:
           'Trajet mis à jour. $count justificatifs de vol repassent en vérification car ces vols ont changé.',
-      one: 'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
+      one:
+          'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
     );
     return '$_temp0';
   }
@@ -1405,6 +1405,25 @@ class LFr extends L {
   String get offerProposeAnotherPrice => 'Proposer un autre prix';
 
   @override
+  String get offerRaise => 'Augmenter l’offre';
+
+  @override
+  String get offerRaiseTitle => 'Augmentez votre offre';
+
+  @override
+  String offerRaiseExplainer(String amount) {
+    return 'Vous avez proposé $amount. Une offre plus élevée la remplace et le voyageur est prévenu une seule fois.';
+  }
+
+  @override
+  String get offerSendHigher => 'Envoyer l’offre plus élevée';
+
+  @override
+  String offerMoreThan(String amount) {
+    return 'Proposez plus de $amount';
+  }
+
+  @override
   String get offerAccept => 'Accepter';
 
   @override
@@ -1446,11 +1465,17 @@ class LFr extends L {
   String get offerStatusExpired => 'Expirée';
 
   @override
+  String get offerStatusSuperseded => 'Augmentée';
+
+  @override
   String get offerDeclineConfirmTitle => 'Refuser cette offre ?';
 
   @override
   String get offerDeclineConfirmBody =>
       'L’autre partie sera informée. Vous pourrez encore négocier ensuite.';
+
+  @override
+  String get offerNoMoreOffers => 'Ne plus recevoir d’offres pour ce colis';
 
   @override
   String get offerAcceptTravelerBody =>
@@ -3153,6 +3178,29 @@ class LFr extends L {
 
   @override
   String get discoveryProposalSent => 'Offre envoyée';
+
+  @override
+  String get discoveryViewOffer => 'Voir l’offre';
+
+  @override
+  String get discoveryAnswerCounterOffer => 'Répondre à la contre-offre';
+
+  @override
+  String discoveryDeclinedCanOfferMore(String name, String amount) {
+    return '$name a refusé $amount. Vous pouvez proposer plus.';
+  }
+
+  @override
+  String get discoveryDeclinedChooseAnother =>
+      'Ce voyageur a refusé ce colis. Choisissez un autre voyageur.';
+
+  @override
+  String get discoveryOfferAlreadyPending =>
+      'Vous avez déjà une offre en attente avec ce voyageur.';
+
+  @override
+  String get discoveryTravelerDeclined =>
+      'Ce voyageur n’accepte plus d’offres pour ce colis.';
 
   @override
   String get discoveryLegRangeMoved =>
@@ -5602,6 +5650,21 @@ class LFr extends L {
   @override
   String findTravelersListedPrice(String amount) {
     return '$amount pour ce colis';
+  }
+
+  @override
+  String findTravelersOfferSent(String amount) {
+    return 'Offre envoyée · $amount';
+  }
+
+  @override
+  String findTravelersCounterOffer(String amount) {
+    return 'Contre-offre · $amount';
+  }
+
+  @override
+  String findTravelersDeclinedAmount(String amount) {
+    return 'Refusée · $amount';
   }
 
   @override

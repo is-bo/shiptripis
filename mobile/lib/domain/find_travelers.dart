@@ -20,6 +20,7 @@
 ///   somebody who has never carried anything is a lie the UI must not tell.
 library;
 
+import '../core/money/money.dart';
 import 'canonical_place.dart';
 import 'json.dart';
 import 'person_photo.dart';
@@ -130,6 +131,11 @@ enum CandidateAction {
   viewJourney,
   proposeOffer,
 
+  /// The sender already has a waiting offer or a received counter on this
+  /// trip for this parcel; [TravelerCandidate.negotiation] says which match to
+  /// open. Never inferred from local state.
+  viewOffer,
+
   /// The sender updates their own parcel to fit this trip. Offered on partial
   /// matches only, carrying the exact changes that make the trip a direct fit.
   updateParcel,
@@ -159,6 +165,77 @@ class AuthorizedAction {
   /// A machine code when [available] is false. Rendered through the client's
   /// own copy, never printed raw.
   final String? reason;
+}
+
+/// What the sender already did with this trip for this parcel.
+enum NegotiationState {
+  /// The sender's own offer waits for the Traveler.
+  offerSent,
+
+  /// The Traveler's counter waits for the sender.
+  counterReceived,
+
+  /// A Traveler declined; the row is a history, not an open negotiation.
+  declined,
+
+  unknown;
+
+  static NegotiationState parse(Object? raw) => readEnum(
+    raw,
+    NegotiationState.values,
+    fallback: NegotiationState.unknown,
+  );
+}
+
+/// The negotiation a sender already has with one trip for this parcel, or the
+/// decline that closed it. A different parcel or trip is a fresh start, which
+/// is why this is read per row and nothing is remembered here.
+class CandidateNegotiation {
+  const CandidateNegotiation({
+    required this.matchId,
+    required this.state,
+    required this.amount,
+    required this.canOfferAgain,
+  });
+
+  /// Reads the row's `negotiation` block, or null when it is absent or
+  /// unusable: a state the client cannot name is not one it may act on.
+  static CandidateNegotiation? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    final state = NegotiationState.parse(json['state']);
+    final amount = Money.eurCentsOrNull(json['amount_eur_cents']);
+    if (state == NegotiationState.unknown || amount == null) return null;
+    return CandidateNegotiation(
+      matchId: readInt(json['match_id']),
+      state: state,
+      amount: amount,
+      canOfferAgain: readBool(json['can_offer_again']),
+    );
+  }
+
+  /// The negotiation to open. Null on a [declined] row.
+  final int? matchId;
+  final NegotiationState state;
+
+  /// The waiting offer's or counter's reward; on a decline, the amount the
+  /// next offer has to beat. Never the listed price.
+  final Money amount;
+
+  /// True while a strictly higher offer may still follow a decline. Always
+  /// false on an open negotiation.
+  final bool canOfferAgain;
+
+  /// An offer or counter waits; the sender may view it, not propose again.
+  bool get isOpen =>
+      state == NegotiationState.offerSent ||
+      state == NegotiationState.counterReceived;
+
+  /// Declined for good: no offer, no button.
+  bool get isClosed => state == NegotiationState.declined && !canOfferAgain;
+
+  /// Declined, but a strictly higher offer may follow.
+  bool get isReopenable => state == NegotiationState.declined && canOfferAgain;
 }
 
 /// A Traveler's rating, or the honest absence of one.
@@ -539,6 +616,7 @@ class TravelerCandidate {
     this.primaryMode = TransportMode.unknown,
     this.economics,
     this.proposal,
+    this.negotiation,
   });
 
   factory TravelerCandidate.fromJson(Map<String, dynamic> json) =>
@@ -561,6 +639,7 @@ class TravelerCandidate {
         caveats: readStringList(json['caveats']),
         economics: CandidateEconomics.maybe(json['economics']),
         proposal: ProposalTarget.maybe(json['proposal']),
+        negotiation: CandidateNegotiation.maybe(json['negotiation']),
         actions: readObjectList(
           json['actions'],
         ).map(AuthorizedAction.fromJson).toList(growable: false),
@@ -600,6 +679,11 @@ class TravelerCandidate {
 
   final CandidateEconomics? economics;
   final ProposalTarget? proposal;
+
+  /// What the sender already did with this trip for this parcel. Null on a
+  /// fresh row.
+  final CandidateNegotiation? negotiation;
+
   final List<AuthorizedAction> actions;
 
   /// Whether the **server** says this action can be taken. A missing action is

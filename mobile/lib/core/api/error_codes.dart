@@ -189,6 +189,18 @@ class ApiErrorCode {
   static const matchLegRangeMissing = ApiErrorCode('match_leg_range_missing');
   static const offerNotPending = ApiErrorCode('offer_not_pending');
 
+  /// O2. A second proposal to the same trip while one already waits. The body
+  /// carries `match_id`; the sender opens that negotiation instead.
+  static const offerAlreadyPending = ApiErrorCode('offer_already_pending');
+
+  /// O2. A raise, or an offer after a decline, that does not beat the amount
+  /// it follows. Not stale state: the sheet stays open and the amount is
+  /// corrected in its own field.
+  static const offerNotHigher = ApiErrorCode('offer_not_higher');
+
+  /// O2. The traveler takes no further offers from this parcel on this trip.
+  static const travelerDeclined = ApiErrorCode('traveler_declined');
+
   /// L12A. The proposal's deadline has passed. Not a failure to report: the
   /// screen re-reads and shows the expired state with its next step.
   static const offerExpired = ApiErrorCode('offer_expired');

@@ -2535,6 +2535,36 @@ abstract class L {
   /// **'Propose another price'**
   String get offerProposeAnotherPrice;
 
+  /// No description provided for @offerRaise.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise offer'**
+  String get offerRaise;
+
+  /// No description provided for @offerRaiseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise your offer'**
+  String get offerRaiseTitle;
+
+  /// No description provided for @offerRaiseExplainer.
+  ///
+  /// In en, this message translates to:
+  /// **'You offered {amount}. A higher offer replaces it and the traveler is told once.'**
+  String offerRaiseExplainer(String amount);
+
+  /// No description provided for @offerSendHigher.
+  ///
+  /// In en, this message translates to:
+  /// **'Send higher offer'**
+  String get offerSendHigher;
+
+  /// No description provided for @offerMoreThan.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer more than {amount}'**
+  String offerMoreThan(String amount);
+
   /// No description provided for @offerAccept.
   ///
   /// In en, this message translates to:
@@ -2613,6 +2643,12 @@ abstract class L {
   /// **'Expired'**
   String get offerStatusExpired;
 
+  /// No description provided for @offerStatusSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Raised'**
+  String get offerStatusSuperseded;
+
   /// No description provided for @offerDeclineConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -2624,6 +2660,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'The other side will be told. You can still negotiate afterwards.'**
   String get offerDeclineConfirmBody;
+
+  /// No description provided for @offerNoMoreOffers.
+  ///
+  /// In en, this message translates to:
+  /// **'No more offers for this parcel'**
+  String get offerNoMoreOffers;
 
   /// No description provided for @offerAcceptTravelerBody.
   ///
@@ -5474,6 +5516,42 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Offer sent'**
   String get discoveryProposalSent;
+
+  /// No description provided for @discoveryViewOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'View offer'**
+  String get discoveryViewOffer;
+
+  /// No description provided for @discoveryAnswerCounterOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer counter-offer'**
+  String get discoveryAnswerCounterOffer;
+
+  /// No description provided for @discoveryDeclinedCanOfferMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} declined {amount}. You can offer more.'**
+  String discoveryDeclinedCanOfferMore(String name, String amount);
+
+  /// No description provided for @discoveryDeclinedChooseAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'This traveler declined this parcel. Choose another traveler.'**
+  String get discoveryDeclinedChooseAnother;
+
+  /// No description provided for @discoveryOfferAlreadyPending.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have an offer waiting with this traveler.'**
+  String get discoveryOfferAlreadyPending;
+
+  /// No description provided for @discoveryTravelerDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'This traveler doesn\'t take more offers for this parcel.'**
+  String get discoveryTravelerDeclined;
 
   /// No description provided for @discoveryLegRangeMoved.
   ///
@@ -9608,6 +9686,24 @@ abstract class L {
   /// In en, this message translates to:
   /// **'{amount} for this parcel'**
   String findTravelersListedPrice(String amount);
+
+  /// No description provided for @findTravelersOfferSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer sent · {amount}'**
+  String findTravelersOfferSent(String amount);
+
+  /// No description provided for @findTravelersCounterOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Counter-offer · {amount}'**
+  String findTravelersCounterOffer(String amount);
+
+  /// No description provided for @findTravelersDeclinedAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined · {amount}'**
+  String findTravelersDeclinedAmount(String amount);
 
   /// No description provided for @offerListedLabel.
   ///

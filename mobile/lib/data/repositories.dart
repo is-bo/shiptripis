@@ -990,6 +990,18 @@ class MatchingRepository {
     ),
   );
 
+  /// The sender replaces their own waiting offer with a strictly higher one.
+  /// The old offer becomes `superseded` and the traveler is told once.
+  Future<Offer> raise({
+    required int offerId,
+    required int travelerRewardEurCents,
+  }) async => Offer.fromJson(
+    await _api.postObject(
+      '/api/offers/$offerId/raise',
+      body: {'traveler_reward_eur_cents': travelerRewardEurCents},
+    ),
+  );
+
   /// Accepting creates the Deal, which arrives in `payment_required`.
   ///
   /// Idempotent server-side: accepting an already-accepted offer returns the
@@ -1013,8 +1025,16 @@ class MatchingRepository {
     ),
   );
 
-  Future<Offer> decline(int offerId) async =>
-      Offer.fromJson(await _api.postObject('/api/offers/$offerId/decline'));
+  /// Declines a waiting offer. [noMoreOffers] is the traveler's answer to
+  /// "no more offers for this parcel"; the server records it only when the
+  /// traveler declines the sender's offer. Sent only when true.
+  Future<Offer> decline(int offerId, {bool noMoreOffers = false}) async =>
+      Offer.fromJson(
+        await _api.postObject(
+          '/api/offers/$offerId/decline',
+          body: noMoreOffers ? const {'no_more_offers': true} : null,
+        ),
+      );
 
   Future<Offer> withdraw(int offerId) async =>
       Offer.fromJson(await _api.postObject('/api/offers/$offerId/withdraw'));

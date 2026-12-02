@@ -33,11 +33,18 @@ enum OfferStatus {
   declined,
   withdrawn,
   expired,
+
+  /// The proposer replaced this waiting offer with a strictly higher one from
+  /// the same side. History only; the newer offer is the live one.
+  superseded,
   unknown;
 
   bool get isOpen => this == pending;
   bool get isFinished =>
-      this == declined || this == withdrawn || this == expired;
+      this == declined ||
+      this == withdrawn ||
+      this == expired ||
+      this == superseded;
 }
 
 enum ProposedBy { traveler, sender, unknown }
@@ -46,7 +53,7 @@ enum ProposedBy { traveler, sender, unknown }
 enum OfferParty { sender, traveler, unknown }
 
 /// The actions the server says this viewer may take right now.
-enum OfferAction { accept, counter, decline, withdraw, unknown }
+enum OfferAction { accept, counter, decline, withdraw, raise, unknown }
 
 /// Where an offer's Boost-inclusive totals come from.
 ///
@@ -271,6 +278,10 @@ class Offer {
   bool get canCounter => allowedActions.contains(OfferAction.counter);
   bool get canDecline => allowedActions.contains(OfferAction.decline);
   bool get canWithdraw => allowedActions.contains(OfferAction.withdraw);
+
+  /// The sender may replace this waiting offer with a strictly higher one.
+  bool get canRaise => allowedActions.contains(OfferAction.raise);
+
   bool get hasAnyAction => allowedActions.isNotEmpty;
 
   bool isAwaiting(int userId) =>

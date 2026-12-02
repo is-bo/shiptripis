@@ -123,6 +123,36 @@ def effective_status(offer: Offer, *, at: datetime) -> str:
     return Offer.Status.EXPIRED if deadline_passed(offer, at=at) else offer.status
 
 
+def expire_lapsed_offer(match: Match, offer: Offer, *, now: datetime) -> None:
+    """End a lapsed unanswered offer exactly as a decline does.
+
+    Call with both rows already locked, Match before Offer. Shared by the
+    expiry job and the create path, which ends a lapsed waiting offer inline.
+    """
+
+    offer.status = Offer.Status.EXPIRED
+    offer.responded_at = now
+    offer.save(update_fields=["status", "responded_at", "updated_at"])
+    if offer.economics_version == Offer.EconomicsVersion.V1_EUR:
+        # The same ending as a decline: the negotiation is over and the
+        # request stays open, so the sender may propose to someone else.
+        match.status = Match.Status.CANCELLED
+        match.save(update_fields=["status", "updated_at"])
+    MatchEvent.objects.create(
+        match=match,
+        offer=offer,
+        actor=None,
+        kind=MatchEvent.Kind.OFFER_EXPIRED,
+        payload={"expires_at": offer.expires_at.isoformat()},
+    )
+    redis_bus.publish_after_commit(
+        channels.OFFER_UPDATED,
+        {**match_resources(match), "offer_id": offer.pk, "status": "expired"},
+        targets=[match.sender_id, match.traveler_id],
+        idempotency_key=f"offer_expired:{offer.pk}",
+    )
+
+
 # ---------------------------------------------------------------------------
 # Job handlers
 # ---------------------------------------------------------------------------
@@ -223,25 +253,5 @@ def handle_offer_expiry(payload: dict) -> str:
                 code="deadline_not_reached",
                 delay=offer.expires_at - now,
             )
-        offer.status = Offer.Status.EXPIRED
-        offer.responded_at = now
-        offer.save(update_fields=["status", "responded_at", "updated_at"])
-        if offer.economics_version == Offer.EconomicsVersion.V1_EUR:
-            # The same ending as a decline: the negotiation is over and the
-            # request stays open, so the sender may propose to someone else.
-            match.status = Match.Status.CANCELLED
-            match.save(update_fields=["status", "updated_at"])
-        MatchEvent.objects.create(
-            match=match,
-            offer=offer,
-            actor=None,
-            kind=MatchEvent.Kind.OFFER_EXPIRED,
-            payload={"expires_at": offer.expires_at.isoformat()},
-        )
-        redis_bus.publish_after_commit(
-            channels.OFFER_UPDATED,
-            {**match_resources(match), "offer_id": offer.pk, "status": "expired"},
-            targets=[match.sender_id, match.traveler_id],
-            idempotency_key=f"offer_expired:{offer.pk}",
-        )
+        expire_lapsed_offer(match, offer, now=now)
     return "expired"

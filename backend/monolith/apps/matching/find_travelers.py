@@ -568,7 +568,8 @@ def _negotiations(
     """What the sender already did with each journey for this parcel.
 
     A waiting offer or a received counter blocks a second proposal; a decline
-    history caps the next amount. Two constant queries, never one per row.
+    history caps the next amount. A fixed number of queries — the waiting
+    offers, then the decline histories — never one per row.
     """
 
     if not journey_ids:

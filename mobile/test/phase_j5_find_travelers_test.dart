@@ -106,6 +106,7 @@ Map<String, dynamic> candidateFixture({
   List<Map<String, dynamic>>? actions,
   Map<String, dynamic>? economics,
   Map<String, dynamic>? proposal,
+  Map<String, dynamic>? negotiation,
 }) {
   return {
     'journey_id': journeyId,
@@ -179,6 +180,7 @@ Map<String, dynamic> candidateFixture({
     'proposal':
         proposal ??
         {'journey_id': journeyId, 'start_leg_id': 1, 'end_leg_id': 1},
+    'negotiation': negotiation,
     'actions':
         actions ??
         [

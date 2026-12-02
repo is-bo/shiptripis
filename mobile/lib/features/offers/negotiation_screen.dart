@@ -264,16 +264,40 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
 
   Future<void> _decline(Offer offer) async {
     final l = L.of(context);
+    final account = ref.read(accountProvider);
+    final match = ref.read(matchDetailProvider(widget.matchId)).value;
+    final perspective = account == null || match == null
+        ? null
+        : match.moneyPerspectiveFor(account.id);
+    // The server records "no more offers" only when the traveler declines the
+    // sender's offer; the checkbox means nothing anywhere else.
+    final canCloseToParcel =
+        perspective != null &&
+        perspective.isTraveler &&
+        offer.proposedBy == ProposedBy.sender &&
+        offer.isV1;
+    var noMoreOffers = false;
     final confirmed = await confirmAction(
       context,
       title: l.offerDeclineConfirmTitle,
       body: l.offerDeclineConfirmBody,
       confirmLabel: l.offerDecline,
       isDestructive: true,
+      consequence: canCloseToParcel
+          ? StatefulBuilder(
+              builder: (_, setCheck) => AppCheckTile(
+                value: noMoreOffers,
+                onChanged: (value) => setCheck(() => noMoreOffers = value),
+                title: l.offerNoMoreOffers,
+              ),
+            )
+          : null,
     );
     if (!confirmed || !mounted) return;
     await _run(offer, () async {
-      await ref.read(matchingRepositoryProvider).decline(offer.id);
+      await ref
+          .read(matchingRepositoryProvider)
+          .decline(offer.id, noMoreOffers: noMoreOffers);
       if (!mounted) return;
       refreshVolatileState(ref);
       ref.invalidate(matchOffersProvider(widget.matchId));
@@ -289,7 +313,12 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     });
   }
 
-  Future<void> _counter(Offer offer) async {
+  Future<void> _counter(Offer offer) =>
+      _openCounterSheet(offer, raising: false);
+
+  Future<void> _raise(Offer offer) => _openCounterSheet(offer, raising: true);
+
+  Future<void> _openCounterSheet(Offer offer, {required bool raising}) async {
     final account = ref.read(accountProvider);
     final match = ref.read(matchDetailProvider(widget.matchId)).value;
     if (account == null || match == null) return;
@@ -302,25 +331,39 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         current: offer.travelerReward,
         boost: offer.hasBoost ? offer.boostTravelerBonus : null,
         perspective: perspective,
-        onSend: (cents) => _sendCounter(offer, cents),
+        raising: raising,
+        onSend: (cents) => _sendCounter(offer, cents, raising: raising),
       ),
     );
   }
 
-  /// Sends a counter from inside the sheet.
+  /// Sends a counter or a raise from inside the sheet.
   ///
   /// A refusal the field can fix comes back as its message, so the sheet
   /// stays open on the amount. Anything else is handled on the screen, and
   /// the sheet closes.
-  Future<String?> _sendCounter(Offer offer, int cents) async {
+  Future<String?> _sendCounter(
+    Offer offer,
+    int cents, {
+    bool raising = false,
+  }) async {
     setState(() {
       _busy = true;
       _refusal = null;
     });
     try {
-      await ref
-          .read(matchingRepositoryProvider)
-          .counter(offerId: offer.id, travelerRewardEurCents: cents);
+      final repository = ref.read(matchingRepositoryProvider);
+      if (raising) {
+        await repository.raise(
+          offerId: offer.id,
+          travelerRewardEurCents: cents,
+        );
+      } else {
+        await repository.counter(
+          offerId: offer.id,
+          travelerRewardEurCents: cents,
+        );
+      }
       if (!mounted) return null;
       refreshVolatileState(ref);
       ref.invalidate(matchOffersProvider(widget.matchId));
@@ -334,6 +377,18 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         return minimum == null
             ? l.staleRewardBelowMinimum
             : l.offerBelowMinimum(Money.eurCents(minimum).format(locale));
+      }
+      // A raise that no longer beats the waiting offer: correct the amount
+      // here with the server's own figure rather than close the sheet.
+      if (raising && error.code == ApiErrorCode.offerNotHigher) {
+        final l = L.of(context);
+        final locale = Localizations.localeOf(context);
+        final previous =
+            error.intExtra('previous_reward_eur_cents') ??
+            offer.travelerReward?.minorUnits;
+        return previous == null
+            ? l.staleTryAgain
+            : l.offerMoreThan(Money.eurCents(previous).format(locale));
       }
       _handleRefusal(offer, error);
       return null;
@@ -421,6 +476,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         onCounter: _counter,
         onDecline: _decline,
         onWithdraw: _withdraw,
+        onRaise: _raise,
       ),
     );
   }
@@ -935,6 +991,7 @@ class _Actions extends ConsumerWidget {
     required this.onCounter,
     required this.onDecline,
     required this.onWithdraw,
+    required this.onRaise,
   });
 
   final int matchId;
@@ -944,6 +1001,7 @@ class _Actions extends ConsumerWidget {
   final Future<void> Function(Offer) onCounter;
   final Future<void> Function(Offer) onDecline;
   final Future<void> Function(Offer) onWithdraw;
+  final Future<void> Function(Offer) onRaise;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -980,12 +1038,22 @@ class _Actions extends ConsumerWidget {
             onPressed: disabled ? null : () => onDecline(offer),
           ),
         ],
-        if (offer.canWithdraw)
+        if (offer.canRaise) ...[
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.offerRaise,
+            variant: AppButtonVariant.secondary,
+            onPressed: disabled ? null : () => onRaise(offer),
+          ),
+        ],
+        if (offer.canWithdraw) ...[
+          if (offer.canRaise) const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerWithdraw,
             variant: AppButtonVariant.tertiary,
             onPressed: disabled ? null : () => onWithdraw(offer),
           ),
+        ],
       ],
     );
   }
@@ -1024,12 +1092,14 @@ class _ExpiredNextStep extends ConsumerWidget {
   }
 }
 
-/// Enter a different price.
+/// Enter a different price, or raise the sender's own waiting one.
 ///
 /// Shows the current figure for reference. The minimum is still the server's
 /// to enforce, but a `reward_below_minimum` refusal now comes back into this
 /// field so the amount is corrected here rather than in a snackbar over a
-/// closed sheet.
+/// closed sheet. In raise mode the same happens for `offer_not_higher`: only a
+/// strictly higher amount replaces the waiting offer, and the traveler is told
+/// once.
 ///
 /// The amount entered is always the **base** reward. With a Boost on the
 /// request, the field says so and names the Boost that is added on top, so
@@ -1040,6 +1110,7 @@ class _CounterSheet extends StatefulWidget {
     required this.onSend,
     this.current,
     this.boost,
+    this.raising = false,
   });
 
   final MoneyPerspective perspective;
@@ -1047,6 +1118,9 @@ class _CounterSheet extends StatefulWidget {
 
   /// The Boost the Traveler receives on top, when there is one.
   final Money? boost;
+
+  /// The sender replaces their own waiting offer instead of answering one.
+  final bool raising;
 
   /// Sends the amount. A returned message is shown under the field and the
   /// sheet stays open; null closes it.
@@ -1058,7 +1132,13 @@ class _CounterSheet extends StatefulWidget {
 
 class _CounterSheetState extends State<_CounterSheet> {
   late final TextEditingController _amount = TextEditingController(
-    text: widget.current?.editableString ?? '',
+    // A raise opens one euro above the waiting offer: the smallest legal step,
+    // not a price the app pretends to recommend.
+    text: widget.raising
+        ? (widget.current == null
+              ? ''
+              : Money.eurCents(widget.current!.minorUnits + 100).editableString)
+        : widget.current?.editableString ?? '',
   );
 
   String? _error;
@@ -1072,9 +1152,10 @@ class _CounterSheetState extends State<_CounterSheet> {
 
   Future<void> _submit() async {
     if (_sending) return;
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
     final cents = AppAmountField.centsOf(_amount);
     if (cents == null || cents <= 0) {
-      final l = L.of(context);
       setState(
         () => _error = cents == null
             ? AppAmountField.hasExcessPrecision(_amount)
@@ -1082,6 +1163,13 @@ class _CounterSheetState extends State<_CounterSheet> {
                   : l.validationNumberInvalid
             : l.validationMustBePositive,
       );
+      return;
+    }
+    // The server refuses a raise that does not beat the waiting offer; this
+    // says the same thing without a round trip.
+    final current = widget.current;
+    if (widget.raising && current != null && cents <= current.minorUnits) {
+      setState(() => _error = l.offerMoreThan(current.format(locale)));
       return;
     }
     setState(() {
@@ -1105,13 +1193,18 @@ class _CounterSheetState extends State<_CounterSheet> {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final boost = widget.boost;
+    final current = widget.current;
     return AppSheet(
-      title: l.offerProposeAnotherPrice,
-      subtitle: widget.perspective.isTraveler
+      title: widget.raising ? l.offerRaiseTitle : l.offerProposeAnotherPrice,
+      subtitle: widget.raising
+          ? current == null
+                ? null
+                : l.offerRaiseExplainer(current.format(locale))
+          : widget.perspective.isTraveler
           ? l.offerCounterTravelerExplainer
           : l.offerProposeExplainer,
       footer: AppButton(
-        label: l.offerSendCounter,
+        label: widget.raising ? l.offerSendHigher : l.offerSendCounter,
         isLoading: _sending,
         onPressed: _sending ? null : _submit,
       ),
