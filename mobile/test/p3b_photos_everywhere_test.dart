@@ -24,6 +24,7 @@ import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart';
 import 'package:shiptrip/features/discovery/person_screen.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
+import 'package:shiptrip/features/profile/profile_photo_section.dart';
 import 'package:shiptrip/features/profile/profile_screen.dart';
 
 import 'support/discovery_harness.dart';
@@ -332,32 +333,46 @@ void main() {
       ],
     );
 
-    testWidgets('the passport and the photo section draw the same photo', (
-      tester,
-    ) async {
-      installPhotoCache(PhotoCacheBehavior.serve);
-      await pumpApp(
-        tester,
-        const ProfileScreen(),
-        container: container(
-          account(
-            photo: const OwnPhoto.active(
-              url: 'https://media.test/me.jpg?sig=1',
-              version: 'm1',
+    testWidgets(
+      'the card\'s picture draws the photo and is the photo control',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        installPhotoCache(PhotoCacheBehavior.serve);
+        await pumpApp(
+          tester,
+          const ProfileScreen(),
+          container: container(
+            account(
+              photo: const OwnPhoto.active(
+                url: 'https://media.test/me.jpg?sig=1',
+                version: 'm1',
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await settlePhotos(tester);
+        );
+        await tester.pumpAndSettle();
+        await settlePhotos(tester);
 
-      expect(find.text('Profile photo'), findsOneWidget);
-      expect(_pictures, findsNWidgets(2));
-    });
+        expect(_pictures, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ProfilePhotoAvatar),
+            matching: _pictures,
+          ),
+          findsOneWidget,
+          reason: 'the card\'s avatar draws the photo',
+        );
+        expect(
+          find.bySemanticsLabel('Profile photo'),
+          findsOneWidget,
+          reason: 'the avatar is the photo control',
+        );
+        semantics.dispose();
+      },
+    );
 
-    testWidgets('a member with no photo gets the section and initials', (
-      tester,
-    ) async {
+    testWidgets('a member with no photo gets initials and the camera badge on '
+        'the card', (tester) async {
       await pumpApp(
         tester,
         const ProfileScreen(),
@@ -365,9 +380,29 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Profile photo'), findsOneWidget);
-      expect(find.text('Take a photo'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ProfilePhotoAvatar),
+          matching: find.text('AB'),
+        ),
+        findsOneWidget,
+        reason: 'Amina Bouzid is drawn as initials',
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ProfilePhotoAvatar),
+          matching: find.byIcon(Icons.photo_camera_rounded),
+        ),
+        findsOneWidget,
+        reason: 'the badge says the avatar can be pressed',
+      );
+      expect(find.text('Take a photo'), findsNothing);
       expect(_images, findsNothing);
+
+      await tester.tap(find.byType(ProfilePhotoAvatar));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Take a photo'), findsOneWidget);
     });
   });
 }

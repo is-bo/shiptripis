@@ -1,22 +1,29 @@
-/// The profile photo section of Profile (spec 21).
+/// The member's profile photo on Profile (spec 21).
+///
+/// The picture is managed from the passport card at the top of the screen: its
+/// avatar is the control, and tapping it opens a sheet with only the actions
+/// that apply. The notices that belong to the photo — Wassla removed it, an
+/// upload failed, a picked photo waits for another try — sit in the list right
+/// under that card, beside the picture they talk about.
 ///
 /// A member adds, changes and removes one optional photo. Everyone who sees
 /// their first name sees it at once, guests included: there is no review step,
 /// so there is no "waiting" state. Staff can remove a photo later, and then the
-/// member sees that here, with the reason, until they dismiss it or add a new
-/// one.
+/// member sees that below the card, with the reason, until they dismiss it or
+/// add a new one.
 ///
-/// The server stores a centred square, so the preview crops to one: what the
-/// member sees while uploading is what others will see.
+/// The server stores a centred square, so the picture is drawn cropped to one:
+/// what the member sees while uploading is what others will see.
 ///
 /// What is picked, uploaded or refused lives in `profilePhotoProvider` and not
-/// here: the Profile list is lazy, so this widget is disposed when it scrolls
-/// away, and a pending upload, its outcome and its busy flag must survive that.
-/// **A photo is uploaded once per press**; every retry is the member pressing a
-/// button.
+/// here: the Profile list is lazy, so these widgets are disposed when they
+/// scroll away, and a pending upload, its outcome and its busy flag must survive
+/// that. **A photo is uploaded once per press**; every retry is the member
+/// pressing an action.
 library;
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,54 +41,372 @@ import '../../domain/person_photo.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 
-class ProfilePhotoSection extends ConsumerStatefulWidget {
-  const ProfilePhotoSection({required this.account, super.key});
+/// The member's photo in the passport card, and the way to manage it.
+///
+/// The whole avatar is one button, 64 dp by default: well above the 48 dp
+/// tap-target floor. The camera badge only says it can be pressed.
+class ProfilePhotoAvatar extends ConsumerStatefulWidget {
+  const ProfilePhotoAvatar({required this.account, this.size = 64, super.key});
 
   final Account account;
+  final double size;
 
   @override
-  ConsumerState<ProfilePhotoSection> createState() =>
-      _ProfilePhotoSectionState();
+  ConsumerState<ProfilePhotoAvatar> createState() => _ProfilePhotoAvatarState();
 }
 
-class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
-  ProfilePhotoController get _controller =>
-      ref.read(profilePhotoProvider.notifier);
+class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar>
+    with _PhotoActions<ProfilePhotoAvatar> {
+  @override
+  Account get account => widget.account;
 
-  Future<void> _choose() async {
-    final source = await showAppSheet<ImageSource>(
+  Future<void> _openSheet() async {
+    final own = account.photo;
+    final shownVersion = own?.version;
+    final hasPhoto = own != null && own.isActive;
+    final action = await showAppSheet<_PhotoAction>(
       context,
       builder: (sheetContext) {
         final l = L.of(sheetContext);
-        return AppChoiceSheet<ImageSource>(
+        return AppChoiceSheet<_PhotoAction>(
           title: l.profilePhotoTitle,
+          subtitle: hasPhoto
+              ? l.profilePhotoHelpActive
+              : l.profilePhotoHelpEmpty,
           selected: null,
           options: [
             AppSheetOption(
-              value: ImageSource.camera,
+              value: _PhotoAction.take,
               label: l.profilePhotoTake,
               icon: Icons.photo_camera_outlined,
             ),
             AppSheetOption(
-              value: ImageSource.gallery,
+              value: _PhotoAction.choose,
               label: l.profilePhotoChoose,
               icon: Icons.photo_library_outlined,
             ),
+            // An active photo the server could not sign has no picture to
+            // show, so it is not offered for viewing.
+            if (own != null && own.isActive && own.photo != null)
+              AppSheetOption(
+                value: _PhotoAction.view,
+                label: l.profilePhotoView,
+                icon: Icons.visibility_outlined,
+              ),
+            if (hasPhoto)
+              AppSheetOption(
+                value: _PhotoAction.remove,
+                label: l.profilePhotoRemove,
+                icon: Icons.delete_outline_rounded,
+              ),
           ],
         );
       },
     );
-    // The sheet may have been open while the session ended and this section
+    // The sheet may have been open while the session ended and this avatar
     // went away with it.
-    if (source == null || !mounted) return;
-    await _pick(source);
+    if (action == null || !mounted) return;
+    switch (action) {
+      case _PhotoAction.take:
+        await _pick(ImageSource.camera);
+      case _PhotoAction.choose:
+        await _pick(ImageSource.gallery);
+      case _PhotoAction.view:
+        await _view();
+      case _PhotoAction.remove:
+        if (shownVersion == null) return;
+        await _remove(confirm: true, shownVersion: shownVersion);
+    }
   }
+
+  /// The photo at the largest size that still leaves the screen's gutters, so
+  /// the member can look at what others see. No zoom.
+  Future<void> _view() async {
+    final name = account.fullName.trim().isEmpty
+        ? account.email
+        : account.fullName;
+    final available = MediaQuery.sizeOf(context).width - AppSpace.gutter * 2;
+    final side = math.min(320.0, available);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final l = L.of(dialogContext);
+        final c = dialogContext.colors;
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppAvatar(
+                  initials: initialsFor(name),
+                  name: name,
+                  photo: account.photo?.photo,
+                  size: side,
+                ),
+                const SizedBox(height: AppSpace.md),
+                Material(
+                  color: c.surface,
+                  borderRadius: AppRadius.rPill,
+                  child: AppButton(
+                    label: l.a11yCloseSheet,
+                    variant: AppButtonVariant.tertiary,
+                    expand: false,
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final account = widget.account;
+    final size = widget.size;
+    final photo = ref.watch(profilePhotoProvider);
+    final name = account.fullName.trim().isEmpty
+        ? account.email
+        : account.fullName;
+    final picked = photo.picked;
+    final uploadingPhoto = photo.uploading && picked != null;
+
+    final Widget face;
+    if (uploadingPhoto) {
+      // The centred square the server will keep, drawn from the local file: the
+      // bytes are on the device already. Each pick has a path of its own, so a
+      // new photo is never drawn as an earlier one cached under the same name.
+      face = ClipOval(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.file(
+              File(picked.path),
+              key: ValueKey(picked.path),
+              fit: BoxFit.cover,
+              cacheWidth: decodeWidthFor(context, size),
+              errorBuilder: (_, _, _) => ColoredBox(
+                color: c.surfaceSunken,
+                child: Icon(
+                  Icons.image_not_supported_outlined,
+                  color: c.textTertiary,
+                ),
+              ),
+            ),
+            ColoredBox(
+              color: c.surface.withValues(alpha: 0.55),
+              child: Center(
+                child: SizedBox(
+                  width: size * 0.45,
+                  height: size * 0.45,
+                  child: CircularProgressIndicator(
+                    value: photo.progress == 0 ? null : photo.progress,
+                    strokeWidth: 3,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (photo.removing) {
+      face = ClipOval(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            AppAvatar(
+              initials: initialsFor(name),
+              name: name,
+              photo: account.photo?.photo,
+              size: size,
+            ),
+            ColoredBox(
+              color: c.surface.withValues(alpha: 0.55),
+              child: Center(
+                child: SizedBox(
+                  width: size * 0.45,
+                  height: size * 0.45,
+                  child: const CircularProgressIndicator(strokeWidth: 3),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      face = AppAvatar(
+        initials: initialsFor(name),
+        name: name,
+        photo: account.photo?.photo,
+        size: size,
+      );
+    }
+
+    return KeyedSubtree(
+      // The control belongs to the version it was drawn for: when the shown
+      // photo changes, a press still held ends instead of running its callback
+      // against the new state.
+      key: ValueKey(account.photo?.version ?? 'none'),
+      child: Semantics(
+        container: true,
+        button: true,
+        enabled: !photo.busy,
+        label: uploadingPhoto ? l.profilePhotoUploading : l.profilePhotoTitle,
+        liveRegion: uploadingPhoto,
+        onTap: photo.busy ? null : _openSheet,
+        excludeSemantics: true,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: photo.busy ? null : _openSheet,
+                  child: face,
+                ),
+              ),
+              if (!photo.uploading && !photo.removing)
+                PositionedDirectional(
+                  bottom: -2,
+                  end: -2,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: c.canvas,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: c.hairline, width: 1.5),
+                      ),
+                      child: Icon(
+                        Icons.photo_camera_rounded,
+                        size: size * 0.26,
+                        color: c.brandStrong,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the photo has to say about itself, directly under the passport card:
+/// Wassla's removal and its reason, a failure with its retry or dismissal, and
+/// the pending photo's discard. Nothing to say draws nothing.
+class ProfilePhotoNotices extends ConsumerStatefulWidget {
+  const ProfilePhotoNotices({required this.account, super.key});
+
+  final Account account;
+
+  @override
+  ConsumerState<ProfilePhotoNotices> createState() =>
+      _ProfilePhotoNoticesState();
+}
+
+class _ProfilePhotoNoticesState extends ConsumerState<ProfilePhotoNotices>
+    with _PhotoActions<ProfilePhotoNotices> {
+  @override
+  Account get account => widget.account;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final photo = ref.watch(profilePhotoProvider);
+    final own = account.photo;
+    // The photo, or the notice for it, this build of the notices is drawn for.
+    final shown = own?.version;
+    final removedByWassla = own != null && own.isRemoved;
+    final failure = photo.phase == ProfilePhotoPhase.failed
+        ? photo.failure
+        : null;
+    final discardable = photo.picked != null && !photo.uploading;
+
+    if (!removedByWassla && failure == null && !discardable) {
+      return const SizedBox.shrink();
+    }
+
+    return KeyedSubtree(
+      key: ValueKey(shown ?? 'none'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpace.md),
+          if (removedByWassla)
+            InfoNotice(
+              title: l.profilePhotoWassla,
+              message: _removedMessage(l, own),
+              tone: StatusTone.bad,
+              icon: Icons.no_photography_outlined,
+              actionLabel: l.profilePhotoDismiss,
+              onAction: photo.busy || shown == null
+                  ? null
+                  : () => _remove(confirm: false, shownVersion: shown),
+            ),
+          if (removedByWassla && failure != null)
+            const SizedBox(height: AppSpace.md),
+          if (failure != null)
+            InfoNotice(
+              message: _failureCopy(l, failure),
+              tone: failure.canRetry ? StatusTone.waiting : StatusTone.bad,
+              icon: switch (failure) {
+                ProfilePhotoFailure.offline => Icons.wifi_off_rounded,
+                ProfilePhotoFailure.storageUnavailable ||
+                ProfilePhotoFailure.general => Icons.cloud_off_rounded,
+                _ => Icons.error_outline_rounded,
+              },
+              // Nothing else would clear a failure that cannot be retried.
+              actionLabel: failure.canRetry
+                  ? l.actionRetry
+                  : l.profilePhotoDismiss,
+              onAction: photo.busy
+                  ? null
+                  : failure.canRetry
+                  ? _upload
+                  : _controller.discard,
+            ),
+          if (discardable) ...[
+            const SizedBox(height: AppSpace.sm),
+            AppButton(
+              label: l.profilePhotoDiscard,
+              variant: AppButtonVariant.tertiary,
+              icon: Icons.close_rounded,
+              onPressed: photo.busy ? null : _controller.discard,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The photo actions both widgets share. The controller is read here, never
+/// owned: a pending upload must outlive a widget that scrolls away.
+mixin _PhotoActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  /// The member whose photo this is.
+  Account get account;
+
+  ProfilePhotoController get _controller =>
+      ref.read(profilePhotoProvider.notifier);
 
   Future<void> _pick(ImageSource source) async {
     final l = L.of(context);
     final saved = await _controller.pick(
       source,
-      shownVersion: widget.account.photo?.version,
+      shownVersion: account.photo?.version,
     );
     if (saved && mounted) AppSnack.success(context, l.profilePhotoUpdated);
   }
@@ -89,7 +414,7 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
   Future<void> _upload() async {
     final l = L.of(context);
     final saved = await _controller.upload(
-      shownVersion: widget.account.photo?.version,
+      shownVersion: account.photo?.version,
     );
     if (saved && mounted) AppSnack.success(context, l.profilePhotoUpdated);
   }
@@ -121,274 +446,33 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
       AppSnack.success(context, l.profilePhotoRemoved);
     }
   }
-
-  String _failureCopy(L l, ProfilePhotoFailure failure) => switch (failure) {
-    ProfilePhotoFailure.tooLarge => l.profilePhotoTooLarge,
-    ProfilePhotoFailure.unsupported => l.profilePhotoTypeNotAllowed,
-    ProfilePhotoFailure.accountInactive => l.profilePhotoAccountInactive,
-    ProfilePhotoFailure.storageUnavailable => l.profilePhotoStorageUnavailable,
-    ProfilePhotoFailure.offline => l.profilePhotoOffline,
-    ProfilePhotoFailure.general => l.profilePhotoFailed,
-    ProfilePhotoFailure.photoChanged => l.profilePhotoChanged,
-    ProfilePhotoFailure.unreadable => l.profilePhotoUnreadable,
-    ProfilePhotoFailure.pickFailed => l.profilePhotoPickFailed,
-    ProfilePhotoFailure.pickBlocked => l.photoPickBlocked,
-    ProfilePhotoFailure.pickUncertain => l.profilePhotoUncertain,
-    ProfilePhotoFailure.prepareFailed => l.profilePhotoPrepareFailed,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final account = widget.account;
-    final photo = ref.watch(profilePhotoProvider);
-    final own = account.photo;
-    // The photo, or the notice for it, this build of the section is drawn for.
-    final shown = own?.version;
-    final name = account.fullName.trim().isEmpty
-        ? account.email
-        : account.fullName;
-    final removedByWassla = own != null && own.isRemoved;
-    // An active photo the server could not sign is still the member's photo:
-    // initials are drawn, and it can still be changed or removed.
-    final hasPhoto = own != null && own.isActive;
-    final failure = photo.phase == ProfilePhotoPhase.failed
-        ? photo.failure
-        : null;
-
-    final help = hasPhoto ? l.profilePhotoHelpActive : l.profilePhotoHelpEmpty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: l.profilePhotoTitle),
-        AppCard(
-          // The controls belong to the version they were drawn for: when the
-          // shown photo changes, a press still held ends instead of running
-          // its callback against the new state.
-          child: KeyedSubtree(
-            key: ValueKey(shown ?? 'none'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _PhotoFrame(
-                      picked: photo.picked,
-                      uploading: photo.uploading,
-                      progress: photo.progress,
-                      name: name,
-                      initials: initialsFor(name),
-                      photo: own?.photo,
-                    ),
-                    const SizedBox(width: AppSpace.lg),
-                    Expanded(
-                      child: photo.uploading
-                          ? Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                l.profilePhotoUploading,
-                                style: text.bodyMedium,
-                              ),
-                            )
-                          : Text(
-                              help,
-                              style: text.bodySmall?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
-                if (removedByWassla) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  InfoNotice(
-                    title: l.profilePhotoWassla,
-                    message: _removedMessage(l, own),
-                    tone: StatusTone.bad,
-                    icon: Icons.no_photography_outlined,
-                    actionLabel: l.profilePhotoDismiss,
-                    onAction: photo.busy || shown == null
-                        ? null
-                        : () => _remove(confirm: false, shownVersion: shown),
-                  ),
-                ],
-                if (failure != null) ...[
-                  const SizedBox(height: AppSpace.lg),
-                  InfoNotice(
-                    message: _failureCopy(l, failure),
-                    tone: failure.canRetry
-                        ? StatusTone.waiting
-                        : StatusTone.bad,
-                    icon: switch (failure) {
-                      ProfilePhotoFailure.offline => Icons.wifi_off_rounded,
-                      ProfilePhotoFailure.storageUnavailable ||
-                      ProfilePhotoFailure.general => Icons.cloud_off_rounded,
-                      _ => Icons.error_outline_rounded,
-                    },
-                    actionLabel: failure.canRetry ? l.actionRetry : null,
-                    onAction: failure.canRetry && !photo.busy ? _upload : null,
-                  ),
-                ],
-                const SizedBox(height: AppSpace.lg),
-                if (hasPhoto) ...[
-                  AppButton(
-                    label: l.profilePhotoChange,
-                    variant: AppButtonVariant.secondary,
-                    icon: Icons.photo_camera_outlined,
-                    onPressed: photo.busy ? null : _choose,
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  // Stays available beside a failed replacement: the photo
-                  // others see is the one on the server.
-                  AppButton(
-                    label: l.profilePhotoRemove,
-                    variant: AppButtonVariant.tertiary,
-                    icon: Icons.delete_outline_rounded,
-                    isLoading: photo.removing,
-                    onPressed: photo.busy || shown == null
-                        ? null
-                        : () => _remove(confirm: true, shownVersion: shown),
-                  ),
-                ] else ...[
-                  AppButton(
-                    label: l.profilePhotoTake,
-                    variant: AppButtonVariant.secondary,
-                    icon: Icons.photo_camera_outlined,
-                    onPressed: photo.busy
-                        ? null
-                        : () => _pick(ImageSource.camera),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  AppButton(
-                    label: l.profilePhotoChoose,
-                    variant: AppButtonVariant.secondary,
-                    icon: Icons.photo_library_outlined,
-                    onPressed: photo.busy
-                        ? null
-                        : () => _pick(ImageSource.gallery),
-                  ),
-                ],
-                if (photo.picked != null && !photo.uploading) ...[
-                  const SizedBox(height: AppSpace.sm),
-                  AppButton(
-                    label: l.profilePhotoDiscard,
-                    variant: AppButtonVariant.tertiary,
-                    icon: Icons.close_rounded,
-                    onPressed: photo.busy ? null : _controller.discard,
-                  ),
-                ],
-                const SizedBox(height: AppSpace.md),
-                Text(
-                  l.profilePhotoFormatRule,
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// What Wassla said, or the generic sentence when it gave no reason.
-  static String _removedMessage(L l, OwnPhoto photo) {
-    final reason = photo.reason?.trim() ?? '';
-    return reason.isEmpty
-        ? l.profilePhotoWasslaBody
-        // The reason is staff's own words, in any language: isolated, so it
-        // cannot reorder the label around it in a right-to-left sentence.
-        : '${l.profilePhotoWasslaBody}\n'
-              '${l.profilePhotoWasslaReason('\u2068$reason\u2069')}';
-  }
 }
 
-/// The photo, its initials, or the file going up. 96 dp square so it stays
-/// well clear of a 360 dp screen's edges.
-class _PhotoFrame extends StatelessWidget {
-  const _PhotoFrame({
-    required this.picked,
-    required this.uploading,
-    required this.progress,
-    required this.name,
-    required this.initials,
-    required this.photo,
-  });
+/// What the photo sheet can ask for.
+enum _PhotoAction { take, choose, view, remove }
 
-  static const double _size = 96;
+String _failureCopy(L l, ProfilePhotoFailure failure) => switch (failure) {
+  ProfilePhotoFailure.tooLarge => l.profilePhotoTooLarge,
+  ProfilePhotoFailure.unsupported => l.profilePhotoTypeNotAllowed,
+  ProfilePhotoFailure.accountInactive => l.profilePhotoAccountInactive,
+  ProfilePhotoFailure.storageUnavailable => l.profilePhotoStorageUnavailable,
+  ProfilePhotoFailure.offline => l.profilePhotoOffline,
+  ProfilePhotoFailure.general => l.profilePhotoFailed,
+  ProfilePhotoFailure.photoChanged => l.profilePhotoChanged,
+  ProfilePhotoFailure.unreadable => l.profilePhotoUnreadable,
+  ProfilePhotoFailure.pickFailed => l.profilePhotoPickFailed,
+  ProfilePhotoFailure.pickBlocked => l.photoPickBlocked,
+  ProfilePhotoFailure.pickUncertain => l.profilePhotoUncertain,
+  ProfilePhotoFailure.prepareFailed => l.profilePhotoPrepareFailed,
+};
 
-  final PickedPhoto? picked;
-  final bool uploading;
-  final double progress;
-  final String name;
-  final String initials;
-  final PersonPhoto? photo;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final file = picked;
-
-    if (file == null) {
-      return AppAvatar(
-        initials: initials,
-        name: name,
-        photo: photo,
-        size: _size,
-      );
-    }
-
-    // The centred square the server will keep, drawn from the local file: the
-    // bytes are on the device already. Each pick has a path of its own, so a
-    // new photo is never drawn as an earlier one cached under the same name.
-    return Semantics(
-      image: true,
-      label: l.profilePhotoPreview,
-      child: ExcludeSemantics(
-        child: ClipRRect(
-          borderRadius: AppRadius.rMd,
-          child: SizedBox(
-            width: _size,
-            height: _size,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.file(
-                  File(file.path),
-                  key: ValueKey(file.path),
-                  fit: BoxFit.cover,
-                  cacheWidth: decodeWidthFor(context, _size),
-                  errorBuilder: (_, _, _) => ColoredBox(
-                    color: c.surfaceSunken,
-                    child: Icon(
-                      Icons.image_not_supported_outlined,
-                      color: c.textTertiary,
-                    ),
-                  ),
-                ),
-                if (uploading)
-                  ColoredBox(
-                    color: c.surface.withValues(alpha: 0.55),
-                    child: Center(
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: CircularProgressIndicator(
-                          value: progress == 0 ? null : progress,
-                          strokeWidth: 3,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+/// What Wassla said, or the generic sentence when it gave no reason.
+String _removedMessage(L l, OwnPhoto photo) {
+  final reason = photo.reason?.trim() ?? '';
+  return reason.isEmpty
+      ? l.profilePhotoWasslaBody
+      // The reason is staff's own words, in any language: isolated, so it
+      // cannot reorder the label around it in a right-to-left sentence.
+      : '${l.profilePhotoWasslaBody}\n'
+            '${l.profilePhotoWasslaReason('\u2068$reason\u2069')}';
 }

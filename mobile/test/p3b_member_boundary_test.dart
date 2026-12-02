@@ -30,6 +30,7 @@ import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/data/auth_repository.dart';
+import 'package:shiptrip/features/profile/profile_photo_section.dart';
 import 'package:shiptrip/l10n/app_localizations_en.dart';
 
 import 'support/fake_api.dart';
@@ -274,7 +275,7 @@ class _Phone {
     shownContainer(tester).read(routerProvider).goNamed(Routes.profile);
     await _settle(tester);
     await tester.scrollUntilVisible(
-      find.text(_en.profilePhotoTitle),
+      find.byType(ProfilePhotoAvatar),
       300,
       scrollable: find.byType(Scrollable).first,
     );
@@ -348,12 +349,15 @@ Future<void> _settle(WidgetTester tester, [int frames = 30]) async {
 }
 
 Future<void> _tapChoose(WidgetTester tester) async {
-  await tester.ensureVisible(photoButton(_en.profilePhotoChoose));
-  await tester.pump();
-  await tester.tap(photoButton(_en.profilePhotoChoose));
+  await choosePhotoAction(tester, _en.profilePhotoChoose);
 }
 
 void main() {
+  setUp(() {
+    // A successful upload leaves the avatar drawing its photo, and the default
+    // image cache asks a phone for a platform directory a test runner has none.
+    installPhotoCache(PhotoCacheBehavior.serve);
+  });
   // ---------------------------------------------------------------------------
   group('an upload does not outlive its member', () {
     testWidgets('a sign-in while the prepared file is being read stops the '
@@ -929,10 +933,14 @@ void main() {
       final phone = _Phone();
       await phone.boot(tester);
       await phone.openProfile(tester);
-      await tester.ensureVisible(photoButton(_en.profilePhotoChoose));
-      await tester.pump();
+      await openPhotoSheet(tester);
       final gesture = await tester.startGesture(
-        tester.getCenter(photoButton(_en.profilePhotoChoose)),
+        tester.getCenter(
+          find.descendant(
+            of: photoSheet,
+            matching: find.text(_en.profilePhotoChoose),
+          ),
+        ),
       );
 
       await phone.endA();
@@ -997,10 +1005,14 @@ void main() {
       );
       await phone.boot(tester);
       await phone.openProfile(tester);
-      await tester.ensureVisible(photoButton(_en.profilePhotoRemove));
-      await tester.pump();
+      await openPhotoSheet(tester);
       final gesture = await tester.startGesture(
-        tester.getCenter(photoButton(_en.profilePhotoRemove)),
+        tester.getCenter(
+          find.descendant(
+            of: photoSheet,
+            matching: find.text(_en.profilePhotoRemove),
+          ),
+        ),
       );
 
       await phone.endA();
@@ -1029,9 +1041,7 @@ void main() {
       );
       await phone.boot(tester);
       await phone.openProfile(tester);
-      await tester.ensureVisible(photoButton(_en.profilePhotoRemove));
-      await tester.pump();
-      await tester.tap(photoButton(_en.profilePhotoRemove));
+      await choosePhotoAction(tester, _en.profilePhotoRemove);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget, reason: 'A\'s dialog');
 
@@ -1067,12 +1077,12 @@ void main() {
       );
       await phone.boot(tester);
       await phone.openProfile(tester);
-      await tester.ensureVisible(photoButton(_en.profilePhotoChange));
-      await tester.pump();
-      await tester.tap(photoButton(_en.profilePhotoChange));
-      await tester.pumpAndSettle();
+      await openPhotoSheet(tester);
       expect(
-        find.text(_en.profilePhotoChoose),
+        find.descendant(
+          of: photoSheet,
+          matching: find.text(_en.profilePhotoChoose),
+        ),
         findsOneWidget,
         reason: 'sheet',
       );

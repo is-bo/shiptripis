@@ -200,7 +200,7 @@ void main() {
           await rig.pump(tester);
           final l = rig.l(tester);
 
-          await tester.tap(photoButton(l.profilePhotoChoose));
+          await choosePhotoAction(tester, l.profilePhotoChoose);
           await untilReached(
             tester,
             () => find.text(l.profilePhotoTypeNotAllowed).evaluate().isNotEmpty,
@@ -221,7 +221,7 @@ void main() {
           await rig.pump(tester);
           final l = rig.l(tester);
 
-          await tester.tap(photoButton(l.profilePhotoChoose));
+          await choosePhotoAction(tester, l.profilePhotoChoose);
           await untilReached(
             tester,
             () => find.text(l.profilePhotoPrepareFailed).evaluate().isNotEmpty,
@@ -242,7 +242,7 @@ void main() {
           await rig.pump(tester);
           final l = rig.l(tester);
 
-          await tester.tap(photoButton(l.profilePhotoChoose));
+          await choosePhotoAction(tester, l.profilePhotoChoose);
           await untilReached(
             tester,
             () => find.text(l.profilePhotoPrepareFailed).evaluate().isNotEmpty,

@@ -34,7 +34,6 @@ import '../../design/tokens.dart';
 import '../../domain/account.dart';
 import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/formatters.dart';
 import '../shell/app_shell.dart';
 import 'profile_photo_section.dart';
 import '../auth/account_gate.dart';
@@ -80,6 +79,7 @@ class ProfileScreen extends ConsumerWidget {
               completedDeals: completedDeals,
               rating: rating,
             ),
+            ProfilePhotoNotices(account: account),
             const SizedBox(height: AppSpace.xl),
 
             _VerificationCard(account: account),
@@ -96,8 +96,6 @@ class ProfileScreen extends ConsumerWidget {
                 },
               ),
             ],
-            // After verification, which gates carrying and so stays first.
-            ProfilePhotoSection(account: account),
             const SizedBox(height: AppSpace.xl),
 
             SectionHeader(title: l.profilePayments),
@@ -435,13 +433,7 @@ class _PassportCard extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AppAvatar(
-                          initials: initialsFor(displayName),
-                          name: displayName,
-                          photo: account.photo?.photo,
-                          size: 64,
-                          isVerified: account.isKycVerified,
-                        ),
+                        ProfilePhotoAvatar(account: account),
                         const SizedBox(width: AppSpace.lg),
                         Expanded(
                           child: Column(
