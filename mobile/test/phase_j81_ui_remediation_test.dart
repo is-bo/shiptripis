@@ -330,8 +330,15 @@ void main() {
         );
 
         expect(find.byType(RouteSummary), findsWidgets);
-        final originPos = tester.getTopLeft(find.text('الجزائر'));
-        final destPos = tester.getTopLeft(find.text('باريس'));
+        // The corridor chips above the card also print country names, so read
+        // the route inside the card itself.
+        final route = find.byType(RouteSummary).first;
+        final originPos = tester.getTopLeft(
+          find.descendant(of: route, matching: find.text('الجزائر')),
+        );
+        final destPos = tester.getTopLeft(
+          find.descendant(of: route, matching: find.text('باريس')),
+        );
 
         expect(
           originPos.dx > destPos.dx,
