@@ -72,6 +72,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | P | Payments: switching method, deposits in another currency, payout account code (P-01 to P-07) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-vzmv4o` | #89 | `784136c` | `docs/PHASE_P_SERIES_PAYMENTS.md` |
 | S/T | Parcel posting and trip creation: documents, faster posting, leg durations, transfers and time zones (S-01, S-02, T-01, T-02) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ex9ycr` | #90 | `ac110c2` | `docs/PHASE_ST_SERIES_POSTING_AND_TRIPS.md` |
 | UI | Interface polish: trip details itinerary, readable selected chips, edge-to-edge carousels, compact Home (UI-01 to UI-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ph5nzq` | #91 | `4462986` | `docs/PHASE_UI_SERIES_INTERFACE.md` |
+| PT | A parcel's times on its cities' clocks: pickup window, deadline and search cards | Opus (lead) and DeepSeek | max | merged | `claude/parcel-city-times` | #93 | `404808f` | `docs/PHASE_PT_PARCEL_CITY_TIMES.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1155,6 +1156,15 @@ once and "Post a parcel for this route" pinned. Selected chips are white on navy
 the shared `ChoiceChip` theme fixed at their source). Home's sideways rows run to the screen edges,
 trips leaving soon are a carousel above the member's own section, and empty sections no longer repeat
 "Send a parcel". No business logic changed. Details in the [phase record](PHASE_UI_SERIES_INTERFACE.md).
+
+### PT. A parcel's times on its cities' clocks
+
+Follow-up from HANDOFF 0.8 (addendum section 25). A parcel's pickup window is entered and shown on
+the pickup city's clock and its deadline on the delivery city's, in the posting form, the request
+detail and every search card; trip cards date a departure on the first stop's clock. Places sent with
+requests and cards now carry `time_zone`. No stored value, price or match changed. A deal's legs and
+handover windows still use the phone's clock (HANDOFF 0.8). Details in the
+[phase record](PHASE_PT_PARCEL_CITY_TIMES.md).
 
 ## Questions for Ismail
 
