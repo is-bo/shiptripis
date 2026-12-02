@@ -58,6 +58,7 @@ from .v1_services import (
     accept_offer,
     counter_offer,
     create_sender_offer,
+    raise_offer,
 )
 
 logger = logging.getLogger(__name__)
@@ -172,6 +173,36 @@ class CounterOfferV1View(APIView):
         pending_offer = get_object_or_404(Offer, pk=pk)
         try:
             offer = counter_offer(
+                pending_offer=pending_offer,
+                actor=request.user,
+                **serializer.validated_data,
+            )
+        except (
+            V1OfferError,
+            IntegrityError,
+            NoActiveBusinessSettings,
+            InvalidPhase2Policy,
+            InvalidMarketplacePolicy,
+            PricingError,
+        ) as exc:
+            return _domain_error_response(exc)
+        return Response(
+            OfferSerializer(offer, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class RaiseOfferV1View(APIView):
+    """The sender replaces their own waiting offer with a strictly higher one."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request, pk: int) -> Response:
+        serializer = CounterOfferV1Serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        pending_offer = get_object_or_404(Offer, pk=pk)
+        try:
+            offer = raise_offer(
                 pending_offer=pending_offer,
                 actor=request.user,
                 **serializer.validated_data,

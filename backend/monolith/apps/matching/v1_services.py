@@ -31,7 +31,12 @@ from apps.trips.proofs import leg_requires_proof
 from .compatibility import leg_reservations, request_volume_litres
 from .discovery import evaluate_candidate, phase2_policy
 from .models import Match, MatchEvent, Offer
-from .offer_deadlines import deadline_passed, response_deadline, schedule_deadline_jobs
+from .offer_deadlines import (
+    deadline_passed,
+    expire_lapsed_offer,
+    response_deadline,
+    schedule_deadline_jobs,
+)
 from .offer_economics import commitment_terms
 from .policy import Phase2Policy
 
@@ -127,6 +132,46 @@ class JourneyPaused(OfferStateError):
 
 class OfferNotPending(OfferStateError):
     code = "offer_not_pending"
+
+
+class OfferAlreadyPending(OfferStateError):
+    """This parcel already has a waiting offer to this trip.
+
+    The sender may raise that offer, not start a second negotiation with it.
+    `match_id` tells the client which negotiation to open.
+    """
+
+    code = "offer_already_pending"
+
+    def __init__(self, message: str, *, match_id: int):
+        super().__init__(message)
+        self.match_id = match_id
+
+    def details(self) -> dict:
+        return {"match_id": self.match_id}
+
+
+class OfferNotHigher(OfferStateError):
+    """A re-offer or raise that does not beat the amount it follows.
+
+    A raise must beat the waiting offer; an offer after a decline must beat
+    the declined amount. `previous_reward_eur_cents` is the amount to beat.
+    """
+
+    code = "offer_not_higher"
+
+    def __init__(self, message: str, *, previous_reward_eur_cents: int):
+        super().__init__(message)
+        self.previous_reward_eur_cents = previous_reward_eur_cents
+
+    def details(self) -> dict:
+        return {"previous_reward_eur_cents": self.previous_reward_eur_cents}
+
+
+class TravelerDeclined(OfferStateError):
+    """No further offer to this trip for this parcel (owner decision 2 and 3)."""
+
+    code = "traveler_declined"
 
 
 class OfferExpired(OfferStateError):
@@ -266,6 +311,80 @@ CAPACITY_GATES = frozenset(
         "parcel_slots_available_on_every_leg",
     }
 )
+
+#: Owner decision of 2026-12-02: a parcel gets at most two traveler declines per journey.
+MAX_TRAVELER_DECLINES = 2
+
+
+@dataclass(frozen=True, slots=True)
+class DeclineHistory:
+    """What the traveler already declined for one parcel and one journey."""
+
+    #: Traveler declines of sender offers for this parcel and journey.
+    count: int
+    #: The highest declined sender reward (each re-offer must be higher, so it is
+    #: also the last).
+    last_reward_eur_cents: int
+    #: `count >= MAX_TRAVELER_DECLINES`, or the traveler ticked "no more offers".
+    closed: bool
+
+
+def decline_histories(*, parcel_id: int, journey_ids) -> dict[int, DeclineHistory]:
+    """The decline state of one parcel on each journey, in at most two queries."""
+
+    journey_ids = list(journey_ids)
+    if not journey_ids:
+        return {}
+    declines = Offer.objects.filter(
+        match__parcel_id=parcel_id,
+        match__journey_id__in=journey_ids,
+        proposed_by=Offer.ProposedBy.SENDER,
+        status=Offer.Status.DECLINED,
+    ).values_list("match__journey_id", "traveler_reward_minor")
+    return decline_history_rows(
+        parcel_id=parcel_id, journey_ids=journey_ids, declines=declines
+    )
+
+
+def decline_history_rows(
+    *, parcel_id: int, journey_ids, declines
+) -> dict[int, DeclineHistory]:
+    """Fold declined `(journey_id, reward)` rows into one history per journey.
+
+    One query, for the "no more offers" flags, and only when something was
+    declined. `decline_histories` reads its own rows; Find Travelers passes the
+    declined offers it already fetched, so a page never pays for a second read.
+    """
+
+    counts: dict[int, int] = {}
+    last_rewards: dict[int, int] = {}
+    for journey_id, reward in declines:
+        counts[journey_id] = counts.get(journey_id, 0) + 1
+        # As SQL `Max`: a null reward is counted but never the amount to beat.
+        if reward is not None and (
+            last_rewards.get(journey_id) is None or reward > last_rewards[journey_id]
+        ):
+            last_rewards[journey_id] = reward
+    if not counts:
+        # "No more offers" is only ever recorded on a decline of a sender
+        # offer, so there is nothing for the second query to find.
+        return {}
+    no_more = set(
+        MatchEvent.objects.filter(
+            kind=MatchEvent.Kind.OFFER_DECLINED,
+            payload__no_more_offers=True,
+            match__parcel_id=parcel_id,
+            match__journey_id__in=journey_ids,
+        ).values_list("match__journey_id", flat=True)
+    )
+    return {
+        journey_id: DeclineHistory(
+            count=count,
+            last_reward_eur_cents=last_rewards.get(journey_id),
+            closed=count >= MAX_TRAVELER_DECLINES or journey_id in no_more,
+        )
+        for journey_id, count in counts.items()
+    }
 
 
 class _FrozenRouteReplayMiss(RuntimeError):
@@ -762,6 +881,47 @@ def _create_sender_offer_locked(
         )
     _refuse_blocked(sender.id, journey_row.traveler_id)
 
+    # The request row is locked, so this also serializes competing creates for
+    # the same request. A waiting offer may be raised, never duplicated; a
+    # lapsed one is ended here so the fresh offer replaces it at once.
+    # Every create holds the request lock first, so Match -> Offer cannot cycle.
+    pending_match = (
+        Match.objects.select_for_update(no_key=True)
+        .filter(
+            parcel_id=request_row.parcelrequest_ptr_id,
+            journey_id=journey_row.pk,
+            status=Match.Status.PENDING,
+        )
+        .first()
+    )
+    if pending_match is not None:
+        pending_offer = (
+            Offer.objects.select_for_update(no_key=True)
+            .filter(match=pending_match, status=Offer.Status.PENDING)
+            .first()
+        )
+        now = timezone.now()
+        if pending_offer is not None and deadline_passed(pending_offer, at=now):
+            expire_lapsed_offer(pending_match, pending_offer, now=now)
+        else:
+            raise OfferAlreadyPending(
+                "An offer to this trip for this parcel is already waiting.",
+                match_id=pending_match.pk,
+            )
+    history = decline_histories(
+        parcel_id=request_row.parcelrequest_ptr_id, journey_ids=[journey_row.pk]
+    ).get(journey_row.pk)
+    if history is not None:
+        if history.closed:
+            raise TravelerDeclined(
+                "The traveler declined this parcel for this trip too many times."
+            )
+        if traveler_reward_eur_cents <= history.last_reward_eur_cents:
+            raise OfferNotHigher(
+                "A new offer after a decline must be higher than the declined one.",
+                previous_reward_eur_cents=history.last_reward_eur_cents,
+            )
+
     locked_legs = _lock_journey_legs(journey_row)
     journey_row._matching_legs = locked_legs
     sent_at = timezone.now()
@@ -831,14 +991,72 @@ def counter_offer(
     traveler_reward_eur_cents: int,
     note: str = "",
 ) -> Offer:
+    return _replace_pending_offer(
+        pending_offer=pending_offer,
+        actor=actor,
+        traveler_reward_eur_cents=traveler_reward_eur_cents,
+        note=note,
+        raising=False,
+    )
+
+
+def raise_offer(
+    *,
+    pending_offer: Offer,
+    actor: User,
+    traveler_reward_eur_cents: int,
+    note: str = "",
+) -> Offer:
+    """The sender replaces their own waiting offer with a strictly higher one."""
+
+    return _replace_pending_offer(
+        pending_offer=pending_offer,
+        actor=actor,
+        traveler_reward_eur_cents=traveler_reward_eur_cents,
+        note=note,
+        raising=True,
+    )
+
+
+def _refuse_unauthorized_replacement(
+    current: Offer, match: Match, actor: User, *, raising: bool
+) -> None:
+    if raising:
+        if (
+            current.proposer_id != actor.id
+            or current.proposed_by != Offer.ProposedBy.SENDER
+        ):
+            raise OfferAuthorizationError(
+                "Only the sender may raise their own waiting offer."
+            )
+    else:
+        if actor.id not in (match.sender_id, match.traveler_id):
+            raise OfferAuthorizationError("Only a party may counter this offer.")
+        if current.proposer_id == actor.id:
+            raise OfferAuthorizationError("The proposer cannot counter their own offer.")
+
+
+def _refuse_not_higher(current: Offer, reward_eur_cents: int) -> None:
+    if reward_eur_cents <= current.traveler_reward_minor:
+        raise OfferNotHigher(
+            "A raise must be strictly higher than the waiting offer.",
+            previous_reward_eur_cents=current.traveler_reward_minor,
+        )
+
+
+def _replace_pending_offer(
+    *,
+    pending_offer: Offer,
+    actor: User,
+    traveler_reward_eur_cents: int,
+    note: str,
+    raising: bool,
+) -> Offer:
     current = Offer.objects.select_related(
         "match", "match__parcel", "match__journey"
     ).get(pk=pending_offer.pk)
     match = current.match
-    if actor.id not in (match.sender_id, match.traveler_id):
-        raise OfferAuthorizationError("Only a party may counter this offer.")
-    if current.proposer_id == actor.id:
-        raise OfferAuthorizationError("The proposer cannot counter their own offer.")
+    _refuse_unauthorized_replacement(current, match, actor, raising=raising)
     _refuse_blocked(match.sender_id, match.traveler_id)
     _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
@@ -849,6 +1067,9 @@ def counter_offer(
         raise LegacyContractNotSupported(
             "Use the legacy counter path for a legacy DZD offer."
         )
+    if raising:
+        # Also refused before the route preflight, so a refused raise costs no lookup.
+        _refuse_not_higher(current, traveler_reward_eur_cents)
     request_row = DeliveryRequest.objects.select_related(
         "sender", "pickup_location", "delivery_location"
     ).get(pk=match.parcel_id)
@@ -866,22 +1087,24 @@ def counter_offer(
         expected_end_leg_id=match.end_leg_id,
         policy=phase2_policy(),
     )
-    return _counter_offer_locked(
+    return _replace_pending_offer_locked(
         pending_offer_id=pending_offer.pk,
         actor=actor,
         traveler_reward_eur_cents=traveler_reward_eur_cents,
         note=note,
+        raising=raising,
         replay_provider=replay_provider,
     )
 
 
 @transaction.atomic
-def _counter_offer_locked(
+def _replace_pending_offer_locked(
     *,
     pending_offer_id: int,
     actor: User,
     traveler_reward_eur_cents: int,
     note: str,
+    raising: bool,
     replay_provider: RouteProvider,
 ) -> Offer:
     # Every V1 negotiation write locks in request -> Match -> Offer order.
@@ -895,10 +1118,7 @@ def _counter_offer_locked(
     ).get(pk=snapshot["match__parcel_id"])
     match = Match.objects.select_for_update(no_key=True).get(pk=snapshot["match_id"])
     current = Offer.objects.select_for_update(no_key=True).get(pk=pending_offer_id)
-    if actor.id not in (match.sender_id, match.traveler_id):
-        raise OfferAuthorizationError("Only a party may counter this offer.")
-    if current.proposer_id == actor.id:
-        raise OfferAuthorizationError("The proposer cannot counter their own offer.")
+    _refuse_unauthorized_replacement(current, match, actor, raising=raising)
     _refuse_blocked(match.sender_id, match.traveler_id)
     _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
@@ -909,7 +1129,9 @@ def _counter_offer_locked(
         raise LegacyContractNotSupported(
             "Use the legacy counter path for a legacy DZD offer."
         )
-    if actor.id == match.traveler_id:
+    if raising:
+        _refuse_not_higher(current, traveler_reward_eur_cents)
+    if not raising and actor.id == match.traveler_id:
         _refuse_without_payout_preference(match.traveler_id)
 
     request_row = DeliveryRequest.objects.select_related(
@@ -932,26 +1154,44 @@ def _counter_offer_locked(
         at=sent_at,
     )
     deadline = _deadline_for(evaluation, policy=policy, sent_at=sent_at)
-    current.status = Offer.Status.COUNTERED
+    current.status = (
+        Offer.Status.SUPERSEDED if raising else Offer.Status.COUNTERED
+    )
     current.responded_at = sent_at
     current.save(update_fields=["status", "responded_at", "updated_at"])
-    side = (
-        Offer.ProposedBy.SENDER
-        if actor.id == match.sender_id
-        else Offer.ProposedBy.TRAVELER
+    offer_values = _v1_offer_values(
+        traveler_reward_eur_cents,
+        evaluation=evaluation,
+        policy=policy,
     )
+    expires_at = deadline.expires_at if deadline else None
+    if raising:
+        event_kind = MatchEvent.Kind.OFFER_RAISED
+        event_payload = {
+            "superseded_offer_id": current.id,
+            "previous_reward_eur_cents": current.traveler_reward_minor,
+            "economics_version": Offer.EconomicsVersion.V1_EUR,
+            "currency": Offer.Currency.EUR,
+        }
+    else:
+        event_kind = MatchEvent.Kind.OFFER_COUNTERED
+        event_payload = {
+            "parent_offer_id": current.id,
+            "economics_version": Offer.EconomicsVersion.V1_EUR,
+            "currency": Offer.Currency.EUR,
+        }
     child = Offer.objects.create(
         match=match,
-        parent_offer=current,
-        proposed_by=side,
+        parent_offer=None if raising else current,
+        proposed_by=(
+            Offer.ProposedBy.SENDER
+            if raising or actor.id == match.sender_id
+            else Offer.ProposedBy.TRAVELER
+        ),
         proposer=actor,
         note=note,
-        expires_at=deadline.expires_at if deadline else None,
-        **_v1_offer_values(
-            traveler_reward_eur_cents,
-            evaluation=evaluation,
-            policy=policy,
-        ),
+        expires_at=expires_at,
+        **offer_values,
     )
     if deadline is not None:
         schedule_deadline_jobs(child, deadline)
@@ -959,18 +1199,27 @@ def _counter_offer_locked(
         match=match,
         offer=child,
         actor=actor,
-        kind=MatchEvent.Kind.OFFER_COUNTERED,
-        payload={
-            "parent_offer_id": current.id,
-            "economics_version": Offer.EconomicsVersion.V1_EUR,
-            "currency": Offer.Currency.EUR,
-        },
+        kind=event_kind,
+        payload=event_payload,
     )
-    redis_bus.publish_after_commit(
-        channels.OFFER_UPDATED,
-        {**match_resources(match), "offer_id": child.pk},
-        targets=[match.sender_id, match.traveler_id],
-    )
+    if raising:
+        # The sender acted on their own offer, so only the traveler is told.
+        redis_bus.publish_after_commit(
+            channels.OFFER_UPDATED,
+            {
+                **match_resources(match),
+                "offer_id": child.pk,
+                "status": "raised",
+                "recipient_id": match.traveler_id,
+            },
+            targets=[match.traveler_id],
+        )
+    else:
+        redis_bus.publish_after_commit(
+            channels.OFFER_UPDATED,
+            {**match_resources(match), "offer_id": child.pk},
+            targets=[match.sender_id, match.traveler_id],
+        )
     return child
 
 

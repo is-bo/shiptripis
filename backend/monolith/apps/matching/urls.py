@@ -19,6 +19,7 @@ from .v1_views import (
     CounterOfferV1View,
     FindTravelersV1View,
     OfferAcceptV1View,
+    RaiseOfferV1View,
     SenderProposeV1View,
     PricingQuoteV1View,
 )
@@ -55,6 +56,7 @@ urlpatterns = [
         CounterOfferV1View.as_view(),
         name="offers-counter-v1",
     ),
+    path("offers/<int:pk>/raise", RaiseOfferV1View.as_view(), name="offers-raise-v1"),
     path("offers/<int:pk>/accept", OfferAcceptV1View.as_view(), name="offers-accept"),
     path("offers/<int:pk>/decline", OfferDeclineView.as_view(), name="offers-decline"),
     path("offers/<int:pk>/withdraw", OfferWithdrawView.as_view(), name="offers-withdraw"),

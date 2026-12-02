@@ -106,6 +106,7 @@ Map<String, dynamic> candidateFixture({
   List<Map<String, dynamic>>? actions,
   Map<String, dynamic>? economics,
   Map<String, dynamic>? proposal,
+  Map<String, dynamic>? negotiation,
 }) {
   return {
     'journey_id': journeyId,
@@ -179,6 +180,7 @@ Map<String, dynamic> candidateFixture({
     'proposal':
         proposal ??
         {'journey_id': journeyId, 'start_leg_id': 1, 'end_leg_id': 1},
+    'negotiation': negotiation,
     'actions':
         actions ??
         [
@@ -270,9 +272,10 @@ void main() {
     expect(find.text('Why this trip fits'), findsOneWidget);
     await tester.tap(find.text('Make an offer'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Send offer'));
+    // The sender's own posted reward opens the field, not the suggestion, and
+    // the button states the amount it will send.
+    await tester.tap(find.text('Offer €30.00'));
     await tester.pumpAndSettle();
-    // The sender's own posted reward opens the field, not the suggestion.
     expect(sentReward, 3000);
     expect(find.text('Negotiating'), findsOneWidget);
   });

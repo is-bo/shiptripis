@@ -583,6 +583,25 @@
   "offerSendCounter": "Send this price",
   "offerCounter": "Counter",
   "offerProposeAnotherPrice": "Propose another price",
+  "offerRaise": "Raise offer",
+  "offerRaiseTitle": "Raise your offer",
+  "offerRaiseExplainer": "You offered {amount}. A higher offer replaces it and the traveler is told once.",
+  "@offerRaiseExplainer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "offerSendHigher": "Send higher offer",
+  "offerMoreThan": "Offer more than {amount}",
+  "@offerMoreThan": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw",
@@ -603,8 +622,10 @@
   "offerStatusDeclined": "Declined",
   "offerStatusWithdrawn": "Withdrawn",
   "offerStatusExpired": "Expired",
+  "offerStatusSuperseded": "Raised",
   "offerDeclineConfirmTitle": "Decline this offer?",
   "offerDeclineConfirmBody": "The other side will be told. You can still negotiate afterwards.",
+  "offerNoMoreOffers": "No more offers for this parcel",
   "offerAcceptTravelerBody": "Space on your journey is reserved as soon as you accept. The sender then has to pay.",
   "offerAcceptSenderBody": "Once you accept, you'll be asked to pay so the delivery can start.",
   "offerAcceptSenderConfirmTitle": "Pay {amount} for this delivery?",
@@ -1521,6 +1542,22 @@
   "discoveryProposeBlocked": "We can't work out which part of this journey fits your parcel. Refresh and try again.",
   "discoveryBreakdownNote": "This is how the suggested amount adds up. Offer something different and the total moves with it.",
   "discoveryProposalSent": "Offer sent",
+  "discoveryViewOffer": "View offer",
+  "discoveryAnswerCounterOffer": "Answer counter-offer",
+  "discoveryDeclinedCanOfferMore": "{name} declined {amount}. You can offer more.",
+  "@discoveryDeclinedCanOfferMore": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "discoveryDeclinedChooseAnother": "This traveler declined this parcel. Choose another traveler.",
+  "discoveryOfferAlreadyPending": "You already have an offer waiting with this traveler.",
+  "discoveryTravelerDeclined": "This traveler doesn't take more offers for this parcel.",
   "discoveryLegRangeMoved": "This traveler's route changed while you were looking. We've refreshed it.",
   "discoveryIncompatibleCount": "{count, plural, =1{This traveler no longer fits your parcel, for 1 reason.} other{This traveler no longer fits your parcel, for {count} reasons.}}",
   "@discoveryIncompatibleCount": {
@@ -2106,8 +2143,8 @@
   "pricingTravelerReceives": "Traveler receives",
   "pricingPlatformFee": "Wassla fee",
   "pricingTotalSenderCost": "Total sender cost",
-  "pricingIncrement50c": "Increase by 50 cents",
-  "pricingDecrement50c": "Decrease by 50 cents",
+  "pricingIncrementStep": "Increase by €1",
+  "pricingDecrementStep": "Decrease by €1",
   "depositSectionTitle": "Posting deposit",
   "depositPresetMin": "Minimum ({amount})",
   "@depositPresetMin": {
@@ -2946,6 +2983,30 @@
   "findTravelersSortPrice": "Lowest price",
   "findTravelersListedPrice": "{amount} for this parcel",
   "@findTravelersListedPrice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersOfferSent": "Offer sent · {amount}",
+  "@findTravelersOfferSent": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersCounterOffer": "Counter-offer · {amount}",
+  "@findTravelersCounterOffer": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "findTravelersDeclinedAmount": "Declined · {amount}",
+  "@findTravelersDeclinedAmount": {
     "placeholders": {
       "amount": {
         "type": "String"

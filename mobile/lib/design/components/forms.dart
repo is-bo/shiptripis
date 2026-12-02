@@ -20,6 +20,9 @@
 ///   instead of a generic banner at the top of the form.
 library;
 
+import 'dart:async';
+
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -916,8 +919,8 @@ class AppAmountStepper extends StatefulWidget {
   final bool labelVisible;
 
   /// Accessible names for the two controls. They say what changes and by how
-  /// much ("Decrease by 50 cents"), because "minus" is not an answer to "what
-  /// does this button do".
+  /// much ("Decrease by €1"), because "minus" is not an answer to "what does
+  /// this button do".
   final String decrementLabel;
   final String incrementLabel;
 
@@ -1101,7 +1104,14 @@ class _StepperRule extends StatelessWidget {
 /// the whole end of the control rather than a 24-point glyph. It has no border
 /// of its own: the enclosing box draws one, and the rule beside it is what
 /// separates the two.
-class _StepControl extends StatelessWidget {
+///
+/// A tap moves the amount once; holding the press moves it repeatedly, until
+/// release, a cancelled pointer, or the control becoming disabled. The repeat
+/// is deliberately not a `GestureDetector` long press: that waits 500 ms and
+/// then only fires on release, while a held stepper should start stepping
+/// after about 400 ms and keep going. Screen readers keep the single-tap
+/// action declared below.
+class _StepControl extends StatefulWidget {
   const _StepControl({
     required this.icon,
     required this.label,
@@ -1115,9 +1125,75 @@ class _StepControl extends StatelessWidget {
   final _StepSide side;
 
   @override
+  State<_StepControl> createState() => _StepControlState();
+}
+
+class _StepControlState extends State<_StepControl> {
+  static const _holdDelay = Duration(milliseconds: 400);
+  static const _repeatEvery = Duration(milliseconds: 100);
+
+  Timer? _hold;
+  Timer? _repeat;
+
+  /// True once a hold has moved the amount, so the release that ends the hold
+  /// is not also read as a tap.
+  bool _repeated = false;
+
+  /// Where the press started. A finger that moves past the touch slop is
+  /// scrolling the form, not stepping, and the repeat stops with the tap.
+  Offset? _downAt;
+
+  @override
+  void didUpdateWidget(_StepControl old) {
+    super.didUpdateWidget(old);
+    if (widget.onPressed == null) _stopRepeat();
+  }
+
+  @override
+  void dispose() {
+    _stopRepeat();
+    super.dispose();
+  }
+
+  void _startHold(PointerDownEvent event) {
+    if (widget.onPressed == null) return;
+    _stopRepeat();
+    _repeated = false;
+    _downAt = event.position;
+    _hold = Timer(_holdDelay, () {
+      _repeated = true;
+      widget.onPressed?.call();
+      _repeat = Timer.periodic(_repeatEvery, (_) => widget.onPressed?.call());
+    });
+  }
+
+  void _movePointer(PointerMoveEvent event) {
+    final downAt = _downAt;
+    if (downAt != null && (event.position - downAt).distance > kTouchSlop) {
+      _stopRepeat();
+    }
+  }
+
+  void _stopRepeat() {
+    _hold?.cancel();
+    _hold = null;
+    _repeat?.cancel();
+    _repeat = null;
+    _downAt = null;
+  }
+
+  void _tap() {
+    if (_repeated) {
+      _repeated = false;
+      return;
+    }
+    widget.onPressed?.call();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = side == _StepSide.start
+    final radius = widget.side == _StepSide.start
         ? const BorderRadiusDirectional.horizontal(
             start: Radius.circular(AppRadius.md),
           )
@@ -1127,34 +1203,44 @@ class _StepControl extends StatelessWidget {
 
     return Semantics(
       button: true,
-      enabled: onPressed != null,
-      label: label,
-      onTap: onPressed,
+      enabled: widget.onPressed != null,
+      label: widget.label,
+      onTap: widget.onPressed,
       child: ExcludeSemantics(
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: radius.resolve(Directionality.of(context)),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: AppSpace.minTapTarget,
-                minHeight: AppSpace.minTapTarget,
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-                  child: Icon(
-                    icon,
-                    // The glyph grows with the text it sits beside, but only
-                    // so far: the button is already as tall as the input, and
-                    // a 35-point minus inside it reads as a banner rather than
-                    // a control.
-                    size: MediaQuery.textScalerOf(
-                      context,
-                    ).scale(22).clamp(22.0, 29.0),
-                    color: onPressed == null ? c.textTertiary : c.textPrimary,
+          child: Listener(
+            onPointerDown: _startHold,
+            onPointerMove: _movePointer,
+            onPointerUp: (_) => _stopRepeat(),
+            onPointerCancel: (_) => _stopRepeat(),
+            child: InkWell(
+              onTap: widget.onPressed == null ? null : _tap,
+              borderRadius: radius.resolve(Directionality.of(context)),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: AppSpace.minTapTarget,
+                  minHeight: AppSpace.minTapTarget,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.md,
+                    ),
+                    child: Icon(
+                      widget.icon,
+                      // The glyph grows with the text it sits beside, but only
+                      // so far: the button is already as tall as the input, and
+                      // a 35-point minus inside it reads as a banner rather than
+                      // a control.
+                      size: MediaQuery.textScalerOf(
+                        context,
+                      ).scale(22).clamp(22.0, 29.0),
+                      color: widget.onPressed == null
+                          ? c.textTertiary
+                          : c.textPrimary,
+                    ),
                   ),
                 ),
               ),

@@ -1405,6 +1405,25 @@ class LFr extends L {
   String get offerProposeAnotherPrice => 'Proposer un autre prix';
 
   @override
+  String get offerRaise => 'Augmenter l’offre';
+
+  @override
+  String get offerRaiseTitle => 'Augmentez votre offre';
+
+  @override
+  String offerRaiseExplainer(String amount) {
+    return 'Vous avez proposé $amount. Une offre plus élevée la remplace et le voyageur est prévenu une seule fois.';
+  }
+
+  @override
+  String get offerSendHigher => 'Envoyer l’offre plus élevée';
+
+  @override
+  String offerMoreThan(String amount) {
+    return 'Proposez plus de $amount';
+  }
+
+  @override
   String get offerAccept => 'Accepter';
 
   @override
@@ -1446,11 +1465,17 @@ class LFr extends L {
   String get offerStatusExpired => 'Expirée';
 
   @override
+  String get offerStatusSuperseded => 'Augmentée';
+
+  @override
   String get offerDeclineConfirmTitle => 'Refuser cette offre ?';
 
   @override
   String get offerDeclineConfirmBody =>
       'L’autre partie sera informée. Vous pourrez encore négocier ensuite.';
+
+  @override
+  String get offerNoMoreOffers => 'Ne plus recevoir d’offres pour ce colis';
 
   @override
   String get offerAcceptTravelerBody =>
@@ -3148,6 +3173,29 @@ class LFr extends L {
   String get discoveryProposalSent => 'Offre envoyée';
 
   @override
+  String get discoveryViewOffer => 'Voir l’offre';
+
+  @override
+  String get discoveryAnswerCounterOffer => 'Répondre à la contre-offre';
+
+  @override
+  String discoveryDeclinedCanOfferMore(String name, String amount) {
+    return '$name a refusé $amount. Vous pouvez proposer plus.';
+  }
+
+  @override
+  String get discoveryDeclinedChooseAnother =>
+      'Ce voyageur a refusé ce colis. Choisissez un autre voyageur.';
+
+  @override
+  String get discoveryOfferAlreadyPending =>
+      'Vous avez déjà une offre en attente avec ce voyageur.';
+
+  @override
+  String get discoveryTravelerDeclined =>
+      'Ce voyageur n’accepte plus d’offres pour ce colis.';
+
+  @override
   String get discoveryLegRangeMoved =>
       'Le trajet de ce voyageur a changé pendant que vous consultiez la page. Nous l’avons actualisé.';
 
@@ -4188,10 +4236,10 @@ class LFr extends L {
   String get pricingTotalSenderCost => 'Coût total expéditeur';
 
   @override
-  String get pricingIncrement50c => 'Augmenter de 50 centimes';
+  String get pricingIncrementStep => 'Augmenter de 1 €';
 
   @override
-  String get pricingDecrement50c => 'Diminuer de 50 centimes';
+  String get pricingDecrementStep => 'Diminuer de 1 €';
 
   @override
   String get depositSectionTitle => 'Acompte de publication';
@@ -5595,6 +5643,21 @@ class LFr extends L {
   @override
   String findTravelersListedPrice(String amount) {
     return '$amount pour ce colis';
+  }
+
+  @override
+  String findTravelersOfferSent(String amount) {
+    return 'Offre envoyée · $amount';
+  }
+
+  @override
+  String findTravelersCounterOffer(String amount) {
+    return 'Contre-offre · $amount';
+  }
+
+  @override
+  String findTravelersDeclinedAmount(String amount) {
+    return 'Refusée · $amount';
   }
 
   @override

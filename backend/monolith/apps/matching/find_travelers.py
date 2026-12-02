@@ -18,6 +18,9 @@ engine:
   from `apps.matching.discovery.compatible_journeys_for_request`.
 * A row the sender can reach by updating their own parcel carries
   `parcel_update` and `differences`, and offers no proposal until they do.
+* A row says what the sender already did with that trip for this parcel: a
+  waiting offer, a received counter, or a history of declines that caps the
+  next amount (`negotiation`).
 * Every field here is derived from that verdict, from the published Journey
   schedule, or from the sender's own request. Nothing is recomputed, softened
   or second-guessed.
@@ -48,7 +51,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.accounts.photos import public_photo
@@ -62,7 +65,10 @@ from apps.trips.proofs import STATE_APPROVED, leg_proof_state
 
 from .compatibility import ADJUSTABLE_CODES, suggested_parcel_update
 from .discovery import CandidateEvaluation, public_route_difference
+from .models import Match, Offer
+from .offer_deadlines import deadline_passed
 from .public_contract import public_compatibility_payload, public_pricing_payload
+from .v1_services import decline_history_rows
 
 
 #: Frozen route-fit vocabulary. Ordered best first. See `classify_route_fit`.
@@ -109,7 +115,14 @@ STATE_REQUEST_INELIGIBLE = "request_ineligible"
 #: Frozen action vocabulary.
 ACTION_VIEW_JOURNEY = "view_journey"
 ACTION_PROPOSE_OFFER = "propose_offer"
+ACTION_VIEW_OFFER = "view_offer"
 ACTION_UPDATE_PARCEL = "update_parcel"
+
+#: Frozen negotiation states: what the sender already did with this trip for
+#: this parcel.
+NEGOTIATION_OFFER_SENT = "offer_sent"
+NEGOTIATION_COUNTER_RECEIVED = "counter_received"
+NEGOTIATION_DECLINED = "declined"
 
 #: A bounded first page. Four compact cards fill a 390x844 viewport (measured
 #: against the real design system in `docs/PHASE_J4_FIND_TRAVELERS_CONTRACT.md`),
@@ -549,12 +562,64 @@ def _parse(value) -> datetime | None:
     return None
 
 
+def _negotiations(
+    *, delivery_request: DeliveryRequest, journey_ids: list[int], at: datetime
+) -> dict[int, dict]:
+    """What the sender already did with each journey for this parcel.
+
+    A waiting offer or a received counter blocks a second proposal; a decline
+    history caps the next amount. Two queries at most for the whole page — the
+    waiting and declined offers in one read, then the "no more offers" flags
+    only when something was declined — never one per row.
+    """
+
+    if not journey_ids:
+        return {}
+    offers = Offer.objects.filter(
+        Q(status=Offer.Status.PENDING, match__status=Match.Status.PENDING)
+        | Q(status=Offer.Status.DECLINED, proposed_by=Offer.ProposedBy.SENDER),
+        match__parcel_id=delivery_request.pk,
+        match__journey_id__in=journey_ids,
+    ).select_related("match")
+    negotiations: dict[int, dict] = {}
+    declines: list[tuple[int, int | None]] = []
+    for offer in offers:
+        if offer.status == Offer.Status.DECLINED:
+            declines.append((offer.match.journey_id, offer.traveler_reward_minor))
+            continue
+        if deadline_passed(offer, at=at):
+            continue
+        negotiations[offer.match.journey_id] = {
+            "match_id": offer.match_id,
+            "state": (
+                NEGOTIATION_OFFER_SENT
+                if offer.proposed_by == Offer.ProposedBy.SENDER
+                else NEGOTIATION_COUNTER_RECEIVED
+            ),
+            "amount_eur_cents": offer.traveler_reward_minor,
+            "can_offer_again": False,
+        }
+    for journey_id, history in decline_history_rows(
+        parcel_id=delivery_request.pk, journey_ids=journey_ids, declines=declines
+    ).items():
+        if journey_id in negotiations:
+            continue
+        negotiations[journey_id] = {
+            "match_id": None,
+            "state": NEGOTIATION_DECLINED,
+            "amount_eur_cents": history.last_reward_eur_cents,
+            "can_offer_again": not history.closed,
+        }
+    return negotiations
+
+
 def candidate_payload(
     evaluation: CandidateEvaluation,
     *,
     trust: dict,
     public_compatibility: dict,
     public_pricing: dict | None,
+    negotiation: dict | None,
     at: datetime,
 ) -> dict:
     """One browse row. Route and fit first, person second, money last.
@@ -562,6 +627,9 @@ def candidate_payload(
     Everything a J5 card and the propose sheet behind it need, and nothing that
     would cost the sender a second request. The privacy allowlist *is* this
     function's shape: a field not built here cannot be published here.
+    `negotiation` says what the sender already did with this trip for this
+    parcel; it is the only new source of truth and comes from the page's
+    negotiation read, never from a per-row read.
     """
 
     journey = evaluation.journey
@@ -603,6 +671,20 @@ def candidate_payload(
     can_propose = (
         compatible and start_leg_id is not None and end_leg_id is not None
     )
+    has_open_negotiation = negotiation is not None and negotiation["state"] in (
+        NEGOTIATION_OFFER_SENT,
+        NEGOTIATION_COUNTER_RECEIVED,
+    )
+    if has_open_negotiation:
+        propose_reason = "offer_pending"
+    elif negotiation is not None and not negotiation["can_offer_again"]:
+        propose_reason = "traveler_declined"
+    elif not compatible:
+        propose_reason = "parcel_update_required"
+    elif not can_propose:
+        propose_reason = "leg_range_unresolved"
+    else:
+        propose_reason = None
     # Documents carry the pricing step, not a weight the sender gave, so "has
     # room for" would quote a number nobody entered.
     weight_kg = (
@@ -691,18 +773,18 @@ def candidate_payload(
             if can_propose
             else None
         ),
+        "negotiation": negotiation,
         "actions": [
             {"code": ACTION_VIEW_JOURNEY, "available": True, "reason": None},
             {
                 "code": ACTION_PROPOSE_OFFER,
-                "available": can_propose,
-                "reason": (
-                    None
-                    if can_propose
-                    else "parcel_update_required"
-                    if not compatible
-                    else "leg_range_unresolved"
-                ),
+                "available": propose_reason is None,
+                "reason": propose_reason,
+            },
+            {
+                "code": ACTION_VIEW_OFFER,
+                "available": has_open_negotiation,
+                "reason": None if has_open_negotiation else "no_offer",
             },
             {
                 "code": ACTION_UPDATE_PARCEL,
@@ -799,7 +881,9 @@ def find_travelers(
 
     `candidates` arrives in ShipTrip's authoritative best-fit order from
     `compatible_journeys_for_request`. This function never re-filters it and
-    never reorders it except for an explicit alternative sort.
+    never reorders it except for an explicit alternative sort. Every row also
+    carries what the sender already did with that journey for this parcel,
+    read once for the whole page.
     """
 
     at = at or timezone.now()
@@ -852,6 +936,11 @@ def find_travelers(
         )
     )
     signals = trust_signals(traveler_ids, at=at, side=TRUST_AS_TRAVELER)
+    negotiations = _negotiations(
+        delivery_request=delivery_request,
+        journey_ids=[evaluation.journey.pk for evaluation, _, _ in projections],
+        at=at,
+    )
 
     rows = [
         candidate_payload(
@@ -859,6 +948,7 @@ def find_travelers(
             trust=signals.get(evaluation.journey.traveler_id) or _empty_trust(),
             public_compatibility=compatibility,
             public_pricing=pricing,
+            negotiation=negotiations.get(evaluation.journey.pk),
             at=at,
         )
         for evaluation, compatibility, pricing in projections

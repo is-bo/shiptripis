@@ -534,6 +534,12 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
 
     if (result == null || !context.mounted) return;
 
+    if (result == _TripSheetResult.viewOffer) {
+      final matchId = candidate.negotiation?.matchId;
+      if (matchId != null) context.openNegotiation(matchId);
+      return;
+    }
+
     if (result == _TripSheetResult.propose) {
       await _openProposeSheet(context, ref, candidate, state.requestSummary);
       return;
@@ -598,7 +604,12 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     final matchId = outcome.matchId;
     if (matchId != null) {
       ref.read(findTravelersControllerProvider(requestId)).refresh();
-      AppSnack.success(context, L.of(context).discoveryProposalSent);
+      // Nothing was sent this time: an older offer already waits there.
+      if (outcome.alreadyPending) {
+        AppSnack.info(context, L.of(context).discoveryOfferAlreadyPending);
+      } else {
+        AppSnack.success(context, L.of(context).discoveryProposalSent);
+      }
       context.openNegotiation(matchId);
     }
     return outcome;
@@ -916,7 +927,7 @@ class _ListFooter extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// What the trip sheet was asked to do; null when the sender just closed it.
-enum _TripSheetResult { propose, updateParcel }
+enum _TripSheetResult { propose, updateParcel, viewOffer }
 
 class _TripDetailSheet extends StatelessWidget {
   const _TripDetailSheet({
@@ -939,12 +950,22 @@ class _TripDetailSheet extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     final traveler = candidate.traveler;
+    final locale = Localizations.localeOf(context);
     final canPropose = candidate.can(CandidateAction.proposeOffer);
     // The server offers the parcel update on partial rows only, and always
     // with the changes that make this trip fit.
     final canUpdate =
         candidate.can(CandidateAction.updateParcel) &&
         candidate.parcelUpdate != null;
+    // An open negotiation is viewed on its own screen; a decline that still
+    // allows a higher offer keeps today's propose button with the amount to
+    // beat in front of it; a closed one gets a notice and no button.
+    final negotiation = candidate.negotiation;
+    final viewMatchId = candidate.can(CandidateAction.viewOffer)
+        ? negotiation?.matchId
+        : null;
+    final declinedCanOffer = negotiation?.isReopenable ?? false;
+    final declinedForGood = negotiation?.isClosed ?? false;
     final partialLines = partialMatchLines(
       l,
       differences: candidate.differences,
@@ -966,10 +987,40 @@ class _TripDetailSheet extends StatelessWidget {
     return AppSheet(
       title: l.tripDetailsTitle,
       footer: canPropose
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (declinedCanOffer) ...[
+                  InfoNotice(
+                    message: l.discoveryDeclinedCanOfferMore(
+                      traveler.displayName,
+                      negotiation!.amount.format(locale),
+                    ),
+                    tone: StatusTone.waiting,
+                    icon: Icons.info_outline_rounded,
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                ],
+                AppButton(
+                  label: l.offerProposeTitle,
+                  onPressed: () =>
+                      Navigator.of(context).pop(_TripSheetResult.propose),
+                ),
+              ],
+            )
+          : viewMatchId != null
           ? AppButton(
-              label: l.offerProposeTitle,
+              label: negotiation!.state == NegotiationState.counterReceived
+                  ? l.discoveryAnswerCounterOffer
+                  : l.discoveryViewOffer,
               onPressed: () =>
-                  Navigator.of(context).pop(_TripSheetResult.propose),
+                  Navigator.of(context).pop(_TripSheetResult.viewOffer),
+            )
+          : declinedForGood
+          ? InfoNotice(
+              message: l.discoveryDeclinedChooseAnother,
+              tone: StatusTone.neutral,
+              icon: Icons.do_not_disturb_on_rounded,
             )
           : canUpdate
           ? AppButton(
@@ -1062,8 +1113,9 @@ class _TripDetailSheet extends StatelessWidget {
           _TripCaveats(candidate: candidate),
 
           // Saying "refresh and try again" would contradict the update button
-          // below, which is the real answer on a partial row.
-          if (!canPropose && !canUpdate) ...[
+          // below, which is the real answer on a partial row — or the decline
+          // notice, which is the answer on a closed one.
+          if (!canPropose && !canUpdate && !declinedForGood) ...[
             const SizedBox(height: AppSpace.md),
             InfoNotice(
               message: l.discoveryProposeBlocked,
@@ -1536,11 +1588,22 @@ class _TripCaveats extends StatelessWidget {
 
 @immutable
 class _ProposeOutcome {
-  const _ProposeOutcome.sent(this.matchId) : staleCode = null;
-  const _ProposeOutcome.stale(this.staleCode) : matchId = null;
+  const _ProposeOutcome.sent(this.matchId)
+    : staleCode = null,
+      alreadyPending = false;
+  const _ProposeOutcome.pending(this.matchId)
+    : staleCode = null,
+      alreadyPending = true;
+  const _ProposeOutcome.stale(this.staleCode)
+    : matchId = null,
+      alreadyPending = false;
 
   final int? matchId;
   final ApiErrorCode? staleCode;
+
+  /// True when no offer was sent because one was already waiting: the outcome
+  /// opens that negotiation instead of announcing a new offer.
+  final bool alreadyPending;
 }
 
 class _ProposeSheet extends ConsumerStatefulWidget {
@@ -1588,7 +1651,12 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
         widget.requestSummary?.chosenRewardEurCents ??
         widget.candidate.economics?.recommendedReward ??
         widget.candidate.economics?.minimumReward;
-    if (opening != null && opening > 0) {
+    // After a decline the next offer must be strictly higher: an amount the
+    // server would refuse is not a default, so the field opens empty instead.
+    final mustBeat = _mustBeat;
+    if (opening != null &&
+        opening > 0 &&
+        (mustBeat == null || opening > mustBeat)) {
       _reward.text = amountFieldText(Money.eurCents(opening));
     }
   }
@@ -1599,13 +1667,31 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     super.dispose();
   }
 
+  /// The declined amount a re-offer has to beat, or null on a fresh row.
+  int? get _mustBeat {
+    final negotiation = widget.candidate.negotiation;
+    return negotiation != null && negotiation.isReopenable
+        ? negotiation.amount.minorUnits
+        : null;
+  }
+
+  /// Whether the traveler's listed price can be sent in one tap: never at or
+  /// below the amount they just declined.
+  bool get _listedIsOfferable {
+    final listed = widget.candidate.economics?.listed;
+    final mustBeat = _mustBeat;
+    return listed != null && (mustBeat == null || listed.reward > mustBeat);
+  }
+
   /// The listed price while the sheet is on it, otherwise what was typed.
-  ListedPrice? get _offeringListed =>
-      _custom ? null : widget.candidate.economics?.listed;
+  ListedPrice? get _offeringListed => _custom || !_listedIsOfferable
+      ? null
+      : widget.candidate.economics?.listed;
 
   Future<void> _send() async {
     if (_busy) return;
     final l = L.of(context);
+    final locale = Localizations.localeOf(context);
     final target = widget.candidate.proposal;
     final cents = _offeringListed?.reward ?? AppAmountField.centsOf(_reward);
 
@@ -1620,6 +1706,17 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                   ? l.validationMoneyPrecision
                   : l.validationNumberInvalid
             : l.validationMustBePositive,
+      );
+      return;
+    }
+    // A strictly higher offer is the server's rule and it is checked there;
+    // this only saves a round trip and says the reason in the field.
+    final mustBeat = _mustBeat;
+    if (mustBeat != null && cents <= mustBeat) {
+      setState(
+        () => _rewardError = l.offerMoreThan(
+          Money.eurCents(mustBeat).format(locale),
+        ),
       );
       return;
     }
@@ -1666,6 +1763,37 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
             ? l.staleRewardBelowMinimum
             : l.offerBelowMinimum(Money.eurCents(minimum).format(locale));
       });
+      return;
+    }
+
+    // Not high enough for what the traveler declined: keep the sheet open and
+    // name the amount to beat, the server's own figure.
+    if (error.code == ApiErrorCode.offerNotHigher) {
+      final previous = error.intExtra('previous_reward_eur_cents') ?? _mustBeat;
+      setState(() {
+        _custom = true;
+        _rewardError = previous == null
+            ? l.staleTryAgain
+            : l.offerMoreThan(Money.eurCents(previous).format(locale));
+      });
+      return;
+    }
+
+    // An offer was already waiting with this traveler: nothing was sent, and
+    // the server names the negotiation to open instead.
+    if (error.code == ApiErrorCode.offerAlreadyPending) {
+      final matchId = error.intExtra('match_id');
+      if (matchId != null) {
+        Navigator.of(context).pop(_ProposeOutcome.pending(matchId));
+        return;
+      }
+    }
+
+    // The traveler closed this trip to this parcel's offers. It is not an
+    // error to report: the refreshed row says "Declined" plainly.
+    if (error.code == ApiErrorCode.travelerDeclined) {
+      AppSnack.info(context, l.discoveryTravelerDeclined);
+      Navigator.of(context).pop(_ProposeOutcome.stale(error.code));
       return;
     }
 
@@ -1728,6 +1856,14 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     final listed = economics?.listed;
     final offeringListed = _offeringListed;
     final enteredCents = AppAmountField.centsOf(_reward);
+    final mustBeat = _mustBeat;
+    final mustBeatLabel = mustBeat == null
+        ? null
+        : l.offerMoreThan(Money.eurCents(mustBeat).format(locale));
+    // The primary action states the price it will send, whether that is the
+    // traveller's listed price or one the sender typed. An empty or unusable
+    // field falls back to the plain action; tapping it says why.
+    final offerCents = offeringListed?.reward ?? enteredCents;
 
     return AppSheet(
       title: l.offerProposeTitle,
@@ -1736,11 +1872,9 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           AppButton(
-            label: offeringListed == null
+            label: offerCents == null || offerCents <= 0
                 ? l.offerSend
-                : l.offerSendListed(
-                    Money.eurCents(offeringListed.reward).format(locale),
-                  ),
+                : l.offerSendListed(Money.eurCents(offerCents).format(locale)),
             isLoading: _busy,
             onPressed: canPropose ? _send : null,
           ),
@@ -1907,9 +2041,11 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
             AppAmountField(
               label: l.offerBaseRewardLabel,
               controller: _reward,
-              helper: minimumReward == null
-                  ? null
-                  : l.offerBelowMinimum(minimumReward.format(locale)),
+              helper:
+                  mustBeatLabel ??
+                  (minimumReward == null
+                      ? null
+                      : l.offerBelowMinimum(minimumReward.format(locale))),
               errorText: _rewardError,
               enabled: !_busy,
               onChanged: (_) => setState(() {}),
@@ -1935,7 +2071,9 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
               ),
             ],
 
-            if (recommendedReward != null) ...[
+            if (recommendedReward != null &&
+                (mustBeat == null ||
+                    recommendedReward.minorUnits > mustBeat)) ...[
               const SizedBox(height: AppSpace.xs),
               AppButton(
                 label: l.offerUseRecommended,
@@ -1947,7 +2085,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
               ),
             ],
 
-            if (listed != null) ...[
+            if (_listedIsOfferable) ...[
               const SizedBox(height: AppSpace.xs),
               AppButton(
                 label: l.offerUseListed,

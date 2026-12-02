@@ -56,6 +56,12 @@ def allowed_offer_actions(offer: Offer, match: Match, *, user_id: int | None) ->
     if deadline_passed(offer, at=timezone.now()):
         return []
     if offer.proposer_id == user_id:
+        if (
+            offer.proposed_by == Offer.ProposedBy.SENDER
+            and offer.economics_version == Offer.EconomicsVersion.V1_EUR
+            and match.parcel.status == ParcelRequest.Status.OPEN
+        ):
+            return ["raise", "withdraw"]
         return ["withdraw"]
     actions = []
     is_v1 = offer.economics_version == Offer.EconomicsVersion.V1_EUR
@@ -427,6 +433,12 @@ class CounterOfferV1Serializer(serializers.Serializer):
         min_value=1, max_value=100_000_000
     )
     note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+
+class OfferDeclineSerializer(serializers.Serializer):
+    """The traveler may close the negotiation with one decline."""
+
+    no_more_offers = serializers.BooleanField(required=False, default=False)
 
 
 class OfferAcceptV1Serializer(serializers.Serializer):

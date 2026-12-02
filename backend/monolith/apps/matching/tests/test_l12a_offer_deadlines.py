@@ -391,7 +391,9 @@ class ExpiryTests(DeadlineWorld, TestCase):
         declined_match = Match.objects.get(pk=declined.match_id)
         request_after_decline = DeliveryRequest.objects.get(pk=self.request.pk).status
 
-        offer = self.propose()  # the sender proposes again, then nobody answers
+        # The sender proposes again, strictly higher than the declined amount
+        # (O2), then nobody answers.
+        offer = self.propose(traveler_reward_eur_cents=REWARD_EUR_CENTS + 100)
         self.lapse(offer)
         before = _table_snapshot()
 

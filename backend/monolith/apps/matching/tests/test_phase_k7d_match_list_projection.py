@@ -96,7 +96,8 @@ class MatchListProjectionTests(TestCase):
             "decline",
         ]
         assert self._pair(self.scenario.sender)[0]["latest_offer"]["allowed_actions"] == [
-            "withdraw"
+            "raise",
+            "withdraw",
         ]
 
     def test_the_detail_is_still_complete(self):

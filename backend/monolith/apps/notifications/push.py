@@ -527,6 +527,16 @@ _STATUS_PUSH_COPY: dict[
         ),
         "ar": ("انتهت صلاحية العرض", "لم يتم الرد عليه في الوقت المحدد. لم يُحجز أو يُدفع أي شيء."),
     },
+    # O2: the sender raised their waiting offer. No amount and no place on the
+    # lock screen; the app reads them from the negotiation.
+    ("offer.updated", "raised"): {
+        "en": ("Offer raised", "The sender raised their offer. Open Wassla to review it."),
+        "fr": (
+            "Offre augmentée",
+            "L'expéditeur a augmenté son offre. Ouvrez Wassla pour la consulter.",
+        ),
+        "ar": ("تمت زيادة العرض", "رفع المُرسِل قيمة عرضه. افتح Wassla لمراجعته."),
+    },
     ("kyc.status_changed", "approved"): {
         "en": ("Your KYC was approved", "You can now publish journeys."),
         "fr": ("Votre KYC a été approuvé", "Vous pouvez maintenant publier des trajets."),

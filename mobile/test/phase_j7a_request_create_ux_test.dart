@@ -76,9 +76,9 @@ const _feeFor = <int, int>{
   500: 125,
   2000: 500,
   2500: 625,
-  2950: 738,
+  2900: 725,
   3000: 750,
-  3050: 763,
+  3100: 775,
   3500: 875,
   4000: 1000,
   5000: 1250,
@@ -769,25 +769,25 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  group('the stepper moves the offer by exactly fifty cents', () {
-    testWidgets('+ adds €0.50 and the field says so at once', (tester) async {
+  group('the stepper moves the offer by exactly one euro', () {
+    testWidgets('+ adds €1 and the field says so at once', (tester) async {
       final backend = _backend();
       final l = await _pumpCreate(tester, backend);
-      await _tapStep(tester, l.pricingIncrement50c);
+      await _tapStep(tester, l.pricingIncrementStep);
 
-      expect(_rewardText(tester), '30.50');
+      expect(_rewardText(tester), '31.00');
       await _tick(tester);
-      expect(_rewardOf(backend.lastTo('POST', _quotePath)!), 3050);
+      expect(_rewardOf(backend.lastTo('POST', _quotePath)!), 3100);
     });
 
-    testWidgets('− takes €0.50 off', (tester) async {
+    testWidgets('− takes €1 off', (tester) async {
       final backend = _backend();
       final l = await _pumpCreate(tester, backend);
-      await _tapStep(tester, l.pricingDecrement50c);
+      await _tapStep(tester, l.pricingDecrementStep);
 
-      expect(_rewardText(tester), '29.50');
+      expect(_rewardText(tester), '29.00');
       await _tick(tester);
-      expect(_rewardOf(backend.lastTo('POST', _quotePath)!), 2950);
+      expect(_rewardOf(backend.lastTo('POST', _quotePath)!), 2900);
     });
 
     testWidgets('− stops at the server minimum rather than below it', (
@@ -798,7 +798,7 @@ void main() {
       await _typeReward(tester, '20.00');
       await _tick(tester);
 
-      await _tapStep(tester, l.pricingDecrement50c);
+      await _tapStep(tester, l.pricingDecrementStep);
       expect(_rewardText(tester), '20.00');
       await _tick(tester);
       expect(_rewardOf(backend.lastTo('POST', _quotePath)!), 2000);
@@ -809,9 +809,9 @@ void main() {
     ) async {
       final l = await _pumpCreate(tester, _backend());
       await _typeReward(tester, '40.00');
-      await _tapStep(tester, l.pricingIncrement50c);
-      expect(_rewardText(tester), '40.50');
-      await _tapStep(tester, l.pricingDecrement50c);
+      await _tapStep(tester, l.pricingIncrementStep);
+      expect(_rewardText(tester), '41.00');
+      await _tapStep(tester, l.pricingDecrementStep);
       expect(_rewardText(tester), '40.00');
       await _tick(tester);
     });
@@ -824,17 +824,17 @@ void main() {
       final before = backend.to('POST', _quotePath).length;
 
       for (var i = 0; i < 5; i++) {
-        await _tapStep(tester, l.pricingIncrement50c);
+        await _tapStep(tester, l.pricingIncrementStep);
         await tester.pump(const Duration(milliseconds: 60));
       }
       // The field moved on every press; the server was not asked five times.
-      expect(_rewardText(tester), '32.50');
+      expect(_rewardText(tester), '35.00');
       expect(backend.to('POST', _quotePath).length, before);
 
       await _tick(tester);
       final reads = backend.to('POST', _quotePath).skip(before).toList();
       expect(reads, hasLength(1));
-      expect(_rewardOf(reads.single), 3250);
+      expect(_rewardOf(reads.single), 3500);
     });
   });
 
@@ -941,9 +941,9 @@ void main() {
             device: device,
             locale: locale,
           );
-          final minus = tester.getRect(_stepControl(l.pricingDecrement50c));
+          final minus = tester.getRect(_stepControl(l.pricingDecrementStep));
           final input = tester.getRect(_rewardField);
-          final plus = tester.getRect(_stepControl(l.pricingIncrement50c));
+          final plus = tester.getRect(_stepControl(l.pricingIncrementStep));
 
           // One vertical centre, to within a rounding error. This is the bug
           // the owner reported: the buttons used to sit a label's height above
@@ -996,18 +996,18 @@ void main() {
       // Mirrored: the decrement sits at the start edge, which in Arabic is the
       // right-hand side.
       expect(
-        tester.getRect(_stepControl(l.pricingDecrement50c)).center.dx,
+        tester.getRect(_stepControl(l.pricingDecrementStep)).center.dx,
         greaterThan(
-          tester.getRect(_stepControl(l.pricingIncrement50c)).center.dx,
+          tester.getRect(_stepControl(l.pricingIncrementStep)).center.dx,
         ),
       );
 
       // Not mirrored: minus still subtracts and plus still adds.
-      await _tapStep(tester, l.pricingDecrement50c);
-      expect(_rewardText(tester), '29.50');
-      await _tapStep(tester, l.pricingIncrement50c);
-      await _tapStep(tester, l.pricingIncrement50c);
-      expect(_rewardText(tester), '30.50');
+      await _tapStep(tester, l.pricingDecrementStep);
+      expect(_rewardText(tester), '29.00');
+      await _tapStep(tester, l.pricingIncrementStep);
+      await _tapStep(tester, l.pricingIncrementStep);
+      expect(_rewardText(tester), '31.00');
       await _tick(tester);
     });
 
@@ -1015,8 +1015,8 @@ void main() {
       tester,
     ) async {
       final l = await _pumpCreate(tester, _backend());
-      expect(_stepControl(l.pricingDecrement50c), findsOneWidget);
-      expect(_stepControl(l.pricingIncrement50c), findsOneWidget);
+      expect(_stepControl(l.pricingDecrementStep), findsOneWidget);
+      expect(_stepControl(l.pricingIncrementStep), findsOneWidget);
       // The input keeps its name even though the heading above carries the
       // same words and the visible label is suppressed.
       expect(_namedSemantics(l.pricingYourOfferLabel), findsWidgets);

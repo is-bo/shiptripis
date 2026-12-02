@@ -451,8 +451,9 @@ void main() {
       expect(patch!.body, {'delivery_place_id': 77});
       expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
       expect(find.text('Parcel updated.'), findsOneWidget);
-      // The re-read row can propose, so the sender lands on the offer sheet.
-      expect(find.text('Send offer'), findsOneWidget);
+      // The re-read row can propose, so the sender lands on the offer sheet,
+      // whose button states the sender's own €30.00.
+      expect(find.text('Offer €30.00'), findsOneWidget);
     },
   );
 

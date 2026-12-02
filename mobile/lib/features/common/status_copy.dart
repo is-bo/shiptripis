@@ -271,6 +271,13 @@ StatusCopy offerStatusCopy(BuildContext context, OfferStatus status) {
       tone: StatusTone.neutral,
       icon: Icons.timer_off_rounded,
     ),
+    // Replaced by a higher offer from the same side. The newer offer is the
+    // live one; this row is history.
+    OfferStatus.superseded => StatusCopy(
+      label: l.offerStatusSuperseded,
+      tone: StatusTone.neutral,
+      icon: Icons.trending_up_rounded,
+    ),
     OfferStatus.unknown => StatusCopy(
       label: l.stateUnexpectedTitle,
       tone: StatusTone.neutral,

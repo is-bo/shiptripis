@@ -187,7 +187,11 @@ class V1OfferDealTests(APITestCase):
             customs_responsibilities_understood=True,
         )
 
-    def _propose(self, delivery_request: DeliveryRequest | None = None):
+    def _propose(
+        self,
+        delivery_request: DeliveryRequest | None = None,
+        reward_eur_cents: int = 2_000,
+    ):
         delivery_request = delivery_request or self.request
         return _client(self.sender).post(
             reverse("matches-propose-v1"),
@@ -196,7 +200,7 @@ class V1OfferDealTests(APITestCase):
                 "journey_id": self.journey.pk,
                 "start_leg_id": self.first_leg.pk,
                 "end_leg_id": self.second_leg.pk,
-                "traveler_reward_eur_cents": 2_000,
+                "traveler_reward_eur_cents": reward_eur_cents,
             },
             format="json",
         )
@@ -283,7 +287,8 @@ class V1OfferDealTests(APITestCase):
         assert declined.data["allowed_actions"] == []
         assert declined.data["awaiting_party"] is None
 
-        replacement = self._propose()
+        # O2: after a decline, the next offer must be strictly higher.
+        replacement = self._propose(reward_eur_cents=2_100)
         traveler_withdraw = _client(self.traveler).post(
             reverse("offers-withdraw", args=[replacement.data["id"]]), format="json"
         )
@@ -298,7 +303,7 @@ class V1OfferDealTests(APITestCase):
             == Match.Status.CANCELLED
         )
 
-        third = self._propose()
+        third = self._propose(reward_eur_cents=2_100)
         cancelled = _client(self.traveler).post(
             reverse("matches-cancel", args=[third.data["match"]]), format="json"
         )

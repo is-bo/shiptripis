@@ -104,6 +104,13 @@ class TravelerCandidateCard extends StatelessWidget {
         .where((label) => label.isNotEmpty)
         .join(' — ');
 
+    // What the sender already did with this trip for this parcel. One short
+    // line, because the row is still first of all a trip.
+    final negotiation = candidate.negotiation;
+    final negotiationStatus = negotiation == null
+        ? null
+        : _negotiationStatus(context, negotiation);
+
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.all(AppSpace.md),
@@ -111,6 +118,7 @@ class TravelerCandidateCard extends StatelessWidget {
         if (hasName) displayName,
         if (routeLabel.isNotEmpty) routeLabel,
         travelMeta,
+        if (negotiationStatus case final status?) status.label,
         if (candidate.economics?.listed case final listed?)
           l.findTravelersListedPrice(
             Money.eurCents(listed.reward).format(locale),
@@ -244,6 +252,18 @@ class TravelerCandidateCard extends StatelessWidget {
             ],
           ),
 
+          // Row 3a — the sender's own negotiation on this trip, when there is
+          // one: a waiting offer, a received counter, or a decline.
+          if (negotiationStatus case final status?) ...[
+            const SizedBox(height: AppSpace.sm),
+            StatusPill(
+              label: status.label,
+              tone: status.tone,
+              icon: status.icon,
+              compact: true,
+            ),
+          ],
+
           // Row 3b — what this traveller would charge for this parcel, from
           // the server. Absent when the journey has no price.
           if (candidate.economics?.listed case final listed?) ...[
@@ -329,6 +349,35 @@ class TravelerCandidateCard extends StatelessWidget {
         ? used.join(' + ')
         : transportModeLabel(context, candidate.primaryMode);
   }
+}
+
+/// The one line a row says about an offer already made to this trip.
+({String label, StatusTone tone, IconData icon})? _negotiationStatus(
+  BuildContext context,
+  CandidateNegotiation negotiation,
+) {
+  final l = L.of(context);
+  final amount = negotiation.amount.format(Localizations.localeOf(context));
+  return switch (negotiation.state) {
+    NegotiationState.offerSent => (
+      label: l.findTravelersOfferSent(amount),
+      tone: StatusTone.waiting,
+      icon: Icons.outbox_rounded,
+    ),
+    NegotiationState.counterReceived => (
+      label: l.findTravelersCounterOffer(amount),
+      tone: StatusTone.progress,
+      icon: Icons.swap_horiz_rounded,
+    ),
+    NegotiationState.declined => (
+      label: negotiation.canOfferAgain
+          ? l.findTravelersDeclinedAmount(amount)
+          : l.offerStatusDeclined,
+      tone: StatusTone.neutral,
+      icon: Icons.do_not_disturb_on_rounded,
+    ),
+    NegotiationState.unknown => null,
+  };
 }
 
 class _RouteFitBadge extends StatelessWidget {

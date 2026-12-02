@@ -1,5 +1,18 @@
 # Waçla V1 Implementation Status
 
+## Wassla offer price buttons and repeat offers (O2, 2026-12-02)
+
+- Posting: the price buttons step €1 and repeat when held; the minimum, the recommended price and the
+  competitive note stay on screen while only the totals refresh, without moving anything; one quote
+  follows a pause and an older answer never replaces a newer price.
+- One waiting offer per parcel and trip (`offer_already_pending`). The sender can raise it
+  (`POST /api/offers/<id>/raise`, old offer `superseded`, one "Offer raised" notification). After a
+  traveler's decline only a higher offer (`offer_not_higher`); two declines, or "No more offers for this
+  parcel" ticked when declining, close that trip to the parcel (`traveler_declined`). Find Travelers rows
+  carry a `negotiation` block and a `view_offer` action; the card says "Offer sent · €25" and the sheet
+  "View offer". No database change, nothing deployed. See the
+  [phase record](PHASE_O2_OFFER_PRICE_AND_REPEAT_OFFERS.md).
+
 ## Wassla profile photo on the Profile card, and push diagnosis (U2, 2026-12-02)
 
 - The picture at the top of Profile is the photo control: a camera badge, and a tap opens a sheet with
