@@ -6,6 +6,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shiptrip/app/discovery_state.dart';
+import 'package:shiptrip/app/profile_photo_state.dart';
 import 'package:shiptrip/core/api/api_exception.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
@@ -20,13 +21,19 @@ Map<String, dynamic> _ownProfile(Map<String, dynamic>? photo) => {
   'card': profileCardFixture(id: 'me', name: 'Amina', photo: photo),
 };
 
-/// A phone whose stored account has [fullName], as a launch would find it.
-void _store(PhotoRig rig, FakeBackend backend, {required String fullName}) {
+/// A phone whose stored account has [fullName] and [photo], as a launch would
+/// find it.
+void _store(
+  PhotoRig rig,
+  FakeBackend backend, {
+  String fullName = 'Amina Bouzid',
+  Map<String, dynamic>? photo,
+}) {
   backend.session = coreFor(
     backend,
     storage: MemoryStorage({
       SessionCore.recordKey: signedInRecord(
-        account: {...meFixture(), 'full_name': fullName},
+        account: {...meFixture(photo: photo), 'full_name': fullName},
       ),
     }),
   );
@@ -262,5 +269,163 @@ void main() {
         expect(rig.account.photo?.isRemoved, isTrue);
       },
     );
+  });
+
+  // ---------------------------------------------------------------------------
+  // Rule R9: the one read of `/api/me` owns the photo shown. A read that began
+  // before a photo write and answers after it is older truth: it is dropped,
+  // whole, and never puts the old photo back.
+  group('a read that answers after a photo write', () {
+    /// A signed-in phone showing [photo], with `/api/me` answered by [answer]:
+    /// the launch confirmation first, then each read the test causes.
+    Future<PhotoRig> started(
+      WidgetTester tester,
+      FakeBackend backend,
+      Map<String, dynamic> photo,
+      FakeHandler answer, {
+      ProfilePhotoPicker? picker,
+    }) async {
+      final rig = PhotoRig(backend, picker: picker);
+      _store(rig, backend, photo: photo);
+      backend.handle('GET', '/api/me', answer);
+      await rig.start(tester, restore: false);
+      await tester.runAsync(() async {
+        await untilTrue(() => rig.account.photo?.version == photo['version']);
+        // The launch confirmation read; the test's reads follow it.
+        await untilTrue(() => backend.to('GET', '/api/me').isNotEmpty);
+      });
+      return rig;
+    }
+
+    testWidgets('a refresh begun before a completed PUT does not put the old '
+        'photo back', (tester) async {
+      final held = await realCompleter<FakeResponse>(tester);
+      final backend = FakeBackend()
+        ..on('PUT', _put, FakeResponse(200, photoActive('v2')));
+      var reads = 0;
+      final rig = await started(
+        tester,
+        backend,
+        photoActive('v1'),
+        (_) => switch (++reads) {
+          1 => FakeResponse(200, meFixture(photo: photoActive('v1'))),
+          2 => held.future,
+          _ => FakeResponse(200, meFixture(photo: photoActive('v2'))),
+        },
+        picker: pickerReturning(sourceFile()),
+      );
+
+      await tester.runAsync(() async {
+        final older = rig.container
+            .read(sessionProvider.notifier)
+            .refreshAccount();
+        await untilTrue(() => reads == 2);
+        expect(await pickPhoto(rig.container, ImageSource.gallery), isTrue);
+        await untilTrue(() => rig.account.photo?.version == 'v2');
+        // The older answer arrives last: it says v1.
+        held.complete(FakeResponse(200, meFixture(photo: photoActive('v1'))));
+        await older;
+      });
+
+      expect(rig.account.photo?.version, 'v2');
+    });
+
+    testWidgets('a refresh begun before a completed DELETE does not put the '
+        'old photo back', (tester) async {
+      final held = await realCompleter<FakeResponse>(tester);
+      final backend = FakeBackend()
+        ..on('DELETE', _put, const FakeResponse(204));
+      var reads = 0;
+      final rig = await started(
+        tester,
+        backend,
+        photoActive('v1'),
+        (_) => switch (++reads) {
+          1 => FakeResponse(200, meFixture(photo: photoActive('v1'))),
+          2 => held.future,
+          _ => FakeResponse(200, meFixture()),
+        },
+      );
+
+      await tester.runAsync(() async {
+        final older = rig.container
+            .read(sessionProvider.notifier)
+            .refreshAccount();
+        await untilTrue(() => reads == 2);
+        final removal = await removeOwnPhoto(rig.container);
+        expect(removal.isDone, isTrue);
+        await untilTrue(() => rig.account.photo == null);
+        held.complete(FakeResponse(200, meFixture(photo: photoActive('v1'))));
+        await older;
+      });
+
+      expect(rig.account.photo, isNull);
+    });
+
+    testWidgets('a late read answered after the write is dropped whole, name '
+        'and all', (tester) async {
+      final held = await realCompleter<FakeResponse>(tester);
+      final backend = FakeBackend()
+        ..on('DELETE', _put, const FakeResponse(204));
+      var reads = 0;
+      final rig = await started(
+        tester,
+        backend,
+        photoActive('v1'),
+        (_) => switch (++reads) {
+          1 => FakeResponse(200, meFixture(photo: photoActive('v1'))),
+          2 => held.future,
+          _ => FakeResponse(200, {
+            ...meFixture(),
+            'full_name': 'Amina (new)',
+          }),
+        },
+      );
+
+      await tester.runAsync(() async {
+        final older = rig.container
+            .read(sessionProvider.notifier)
+            .refreshAccount();
+        await untilTrue(() => reads == 2);
+        await removeOwnPhoto(rig.container);
+        await untilTrue(() => rig.account.fullName == 'Amina (new)');
+        held.complete(
+          FakeResponse(200, {
+            ...meFixture(photo: photoActive('v1')),
+            'full_name': 'Amina (late)',
+          }),
+        );
+        await older;
+      });
+
+      expect(rig.account.photo, isNull, reason: 'the old photo is not back');
+      expect(
+        rig.account.fullName,
+        'Amina (new)',
+        reason: 'the older read is dropped whole, not just its photo',
+      );
+    });
+
+    testWidgets('a refresh begun after the write is believed', (tester) async {
+      final backend = FakeBackend()
+        ..on('DELETE', _put, const FakeResponse(204));
+      var reads = 0;
+      final rig = await started(
+        tester,
+        backend,
+        photoActive('v1'),
+        (_) => ++reads == 1
+            ? FakeResponse(200, meFixture(photo: photoActive('v1')))
+            : FakeResponse(200, meFixture(photo: photoActive('v3'))),
+      );
+
+      await tester.runAsync(() async {
+        await removeOwnPhoto(rig.container);
+        await rig.container.read(sessionProvider.notifier).refreshAccount();
+        await untilTrue(() => rig.account.photo?.version == 'v3');
+      });
+
+      expect(rig.account.photo?.version, 'v3');
+    });
   });
 }

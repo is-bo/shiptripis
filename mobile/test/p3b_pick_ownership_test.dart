@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -21,6 +22,74 @@ import 'support/photo_rig.dart';
 
 const _put = photoPut;
 const _kPickMarker = 'wassla/pick_marker';
+const _launchChannel = MethodChannel('wassla/pick_launch');
+
+/// A guard that announces its launches, over [picks] and a fake picker.
+({PickGuard guard, FakeImagePicker picker}) _announcingGuard(
+  FakePendingPickStore picks, {
+  DateTime Function()? now,
+}) {
+  final picker = FakeImagePicker();
+  return (
+    guard: PickGuard(
+      pendingPicks: picks,
+      picker: picker,
+      now: now,
+      nativeLaunchGate: true,
+    ),
+    picker: picker,
+  );
+}
+
+/// Records every call on `wassla/pick_launch` into [log]; [refuse] names the
+/// calls that fail like a native side that errored.
+void _listenToLaunches(
+  WidgetTester tester,
+  List<String> log, {
+  Set<String> refuse = const {},
+}) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    _launchChannel,
+    (call) async {
+      log.add(call.method);
+      if (refuse.contains(call.method)) {
+        throw PlatformException(code: 'gate', message: 'refused');
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      _launchChannel,
+      null,
+    ),
+  );
+}
+
+/// A marker store whose release can run something while it waits: the moment
+/// a real store spends on the disk.
+class _SlowReleaseStore extends FakePendingPickStore {
+  void Function()? whileReleasing;
+
+  @override
+  Future<void> release(String released) async {
+    whileReleasing?.call();
+    await super.release(released);
+  }
+}
+
+/// The directory of the pinned plugin [name], from the package configuration.
+String _pluginSource(String name) {
+  final config =
+      jsonDecode(File('.dart_tool/package_config.json').readAsStringSync())
+          as Map<String, dynamic>;
+  final package = (config['packages'] as List)
+      .cast<Map<String, dynamic>>()
+      .firstWhere((p) => p['name'] == name);
+  final root = Uri.parse(package['rootUri'] as String);
+  final base = Uri.file('${Directory.current.path}/.dart_tool/');
+  return Directory.fromUri(base.resolveUri(root)).path;
+}
 
 /// The guard over [picks] and [picker], in a container of its own.
 PickGuard _guard(FakePendingPickStore picks, FakeImagePicker picker) {
@@ -598,6 +667,250 @@ void main() {
       expect(picker.picks, isEmpty, reason: 'no marker on disk, no picker');
       expect(picker.lostReads, 0);
       expect(disk.values, isEmpty);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // The Dart half of the Android launch gate (`PickLaunchGate.kt` holds the
+  // other half and has its own JUnit tests).
+  group('the native launch gate', () {
+    testWidgets('the launch is announced before the picker opens, and ended '
+        'after it answers', (tester) async {
+      final log = <String>[];
+      _listenToLaunches(tester, log);
+      final (:guard, :picker) = _announcingGuard(FakePendingPickStore());
+      picker.onPick = (_) async {
+        log.add('picker');
+        return null;
+      };
+
+      await tester.runAsync(
+        () => guard.pickImage(
+          PickPurpose.profilePhoto,
+          source: ImageSource.gallery,
+        ),
+      );
+
+      expect(log, ['opened', 'picker', 'closed']);
+    });
+
+    testWidgets('a picker that throws still ends the launch', (tester) async {
+      final log = <String>[];
+      _listenToLaunches(tester, log);
+      final (:guard, :picker) = _announcingGuard(FakePendingPickStore());
+      picker.onPick = (_) async =>
+          throw PlatformException(code: 'camera_access_denied');
+
+      await tester.runAsync(() async {
+        await expectLater(
+          guard.pickImage(PickPurpose.profilePhoto, source: ImageSource.camera),
+          throwsA(isA<PlatformException>()),
+        );
+      });
+
+      expect(log, ['opened', 'closed']);
+    });
+
+    testWidgets('a native side that refuses the opening opens no picker', (
+      tester,
+    ) async {
+      final log = <String>[];
+      _listenToLaunches(tester, log, refuse: {'opened'});
+      final picks = FakePendingPickStore();
+      final (:guard, :picker) = _announcingGuard(picks);
+
+      await tester.runAsync(() async {
+        await expectLater(
+          guard.pickImage(
+            PickPurpose.profilePhoto,
+            source: ImageSource.gallery,
+          ),
+          throwsA(isA<PickBlockedException>()),
+        );
+      });
+
+      expect(picker.picks, isEmpty, reason: 'a launch the gate does not know');
+      expect(picks.marker, isNull, reason: 'the marker was released');
+      expect(guard.busy, isFalse);
+    });
+
+    testWidgets('a refusal of the closing does not fail the pick', (
+      tester,
+    ) async {
+      final log = <String>[];
+      _listenToLaunches(tester, log, refuse: {'closed'});
+      final (:guard, :picker) = _announcingGuard(FakePendingPickStore());
+
+      final picked = await tester.runAsync(
+        () => guard.pickImage(
+          PickPurpose.profilePhoto,
+          source: ImageSource.gallery,
+        ),
+      );
+
+      expect(picked, isNull, reason: 'the member picked nothing');
+      expect(log, ['opened', 'closed']);
+    });
+
+    testWidgets('a pick the caller no longer wants announces nothing', (
+      tester,
+    ) async {
+      final log = <String>[];
+      _listenToLaunches(tester, log);
+      final (:guard, :picker) = _announcingGuard(FakePendingPickStore());
+
+      await tester.runAsync(
+        () => guard.run(
+          PickPurpose.profilePhoto,
+          () async => throw StateError('must not open'),
+          proceed: () => false,
+        ),
+      );
+
+      expect(log, isEmpty);
+      expect(picker.picks, isEmpty);
+    });
+
+    testWidgets('a caller that no longer wants the pick opens no picker', (
+      tester,
+    ) async {
+      final log = <String>[];
+      final hold = await realCompleter<void>(tester);
+      var wanted = true;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        _launchChannel,
+        (call) async {
+          log.add(call.method);
+          if (call.method == 'opened') await hold.future;
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          _launchChannel,
+          null,
+        ),
+      );
+      final (:guard, :picker) = _announcingGuard(FakePendingPickStore());
+
+      await tester.runAsync(() async {
+        final pick = guard.run(
+          PickPurpose.profilePhoto,
+          () async => throw StateError('must not open'),
+          proceed: () => wanted,
+        );
+        await untilTrue(() => log.contains('opened'));
+        wanted = false;
+        hold.complete();
+        expect(await pick, isNull);
+      });
+
+      expect(picker.picks, isEmpty);
+      expect(log, ['opened', 'closed']);
+    });
+
+    testWidgets('a build with no native gate opens no picker', (tester) async {
+      final (:guard, :picker) = _announcingGuard(FakePendingPickStore());
+
+      await tester.runAsync(() async {
+        await expectLater(
+          guard.pickImage(PickPurpose.itemPhoto, source: ImageSource.gallery),
+          throwsA(isA<PickBlockedException>()),
+        );
+      });
+
+      expect(picker.picks, isEmpty);
+      expect(guard.busy, isFalse);
+    });
+
+    testWidgets('without the native gate nothing is announced', (tester) async {
+      final log = <String>[];
+      _listenToLaunches(tester, log);
+      final picker = FakeImagePicker();
+      final guard = _guard(FakePendingPickStore(), picker);
+
+      await tester.runAsync(
+        () => guard.pickImage(
+          PickPurpose.itemPhoto,
+          source: ImageSource.gallery,
+        ),
+      );
+
+      expect(picker.picks, hasLength(1));
+      expect(log, isEmpty, reason: 'this host is not Android');
+    });
+
+    test('the request codes the native gate knows are the plugin\'s own', () {
+      final plugin = _pluginSource('image_picker_android');
+      final java = File(
+        '$plugin/android/src/main/java/io/flutter/plugins/imagepicker/'
+        'ImagePickerDelegate.java',
+      ).readAsStringSync();
+      // The codes a picker is launched with. The two permission codes are
+      // answered through another callback and are not results of a launch.
+      final pluginCodes = RegExp(
+        r'static final int REQUEST_CODE_\w+ = (\d+);',
+      ).allMatches(java).map((m) => int.parse(m.group(1)!)).toSet();
+      final kotlin = File(
+        'android/app/src/main/kotlin/eu/wassla/app/PickLaunchGate.kt',
+      ).readAsStringSync();
+      final listed = RegExp(
+        r'PICKER_REQUEST_CODES: Set<Int> = setOf\(([^)]*)\)',
+      ).firstMatch(kotlin)!.group(1)!;
+      final gateCodes = listed
+          .split(',')
+          .map((code) => int.parse(code.trim()))
+          .toSet();
+
+      expect(pluginCodes, isNotEmpty);
+      expect(gateCodes, pluginCodes);
+    });
+
+    test('the pinned plugin is the one the gate was written for', () {
+      expect(
+        _pluginSource('image_picker_android'),
+        contains('image_picker_android-0.8.13+21'),
+      );
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('a result is judged when the picker answers', () {
+    testWidgets('a window that ends while the marker is released does not '
+        'make the result believable', (tester) async {
+      var now = DateTime(2026, 11, 26, 12);
+      final picks = _SlowReleaseStore()..marker = 'identityDocument:old';
+      _listenToLaunches(tester, <String>[]);
+      final (:guard, :picker) = _announcingGuard(picks, now: () => now);
+      final first = sourceFile(name: 'first.jpg');
+      final second = sourceFile(name: 'second.jpg');
+      final answers = [first, second];
+      picker.onPick = (_) async => XFile(answers.removeAt(0));
+
+      await tester.runAsync(() async {
+        // The stale marker taints the first pick and opens the window.
+        await expectLater(
+          guard.pickImage(PickPurpose.itemPhoto, source: ImageSource.gallery),
+          throwsA(isA<PickBlockedException>()),
+        );
+        // The second picker answers 29 s into the window; the marker's release
+        // then takes long enough to pass the window's end.
+        now = now.add(const Duration(seconds: 29));
+        picks.whileReleasing = () => now = now.add(const Duration(seconds: 5));
+        await expectLater(
+          guard.pickImage(PickPurpose.itemPhoto, source: ImageSource.gallery),
+          throwsA(
+            isA<PickBlockedException>().having(
+              (e) => e.uncertain,
+              'uncertain',
+              true,
+            ),
+          ),
+          reason: 'it answered inside the window',
+        );
+      });
+
+      expect(File(second).existsSync(), isFalse, reason: 'deleted, not kept');
     });
   });
 }

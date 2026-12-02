@@ -14,6 +14,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -34,6 +36,7 @@ import 'package:shiptrip/l10n/app_localizations_en.dart';
 import 'support/fake_api.dart';
 import 'support/fake_image_picker.dart';
 import 'support/harness.dart';
+import 'support/photo_cache.dart';
 import 'support/photo_rig.dart';
 
 final _en = LEn();
@@ -143,10 +146,22 @@ File _realFile(String path) =>
 
 /// One phone: its storage, its core, the server, the picker's marker and the
 /// one mock camera, and how each member's container is built, as `main()`
-/// builds it.
+/// builds it. [photo] is the photo the server holds for A and [photoB] the one
+/// it holds for B; [nativeLaunchGate] runs the picks through the Android
+/// launch gate.
 class _Phone {
-  _Phone({Map<String, dynamic>? accountA, ProfilePhotoPreparer? preparer})
-    : accountA = accountA ?? meFixture() {
+  _Phone({
+    Map<String, dynamic>? accountA,
+    ProfilePhotoPreparer? preparer,
+    Map<String, dynamic>? photo,
+    Map<String, dynamic>? photoB,
+    FakeTokenStore? tokens,
+    bool nativeLaunchGate = false,
+  }) : accountA = accountA ?? meFixture(),
+       tokens = tokens ?? AppTokenStore(),
+       _photo = photo,
+       _photoB = photoB,
+       _nativeLaunchGate = nativeLaunchGate {
     this.preparer = preparer ?? preparerWriting(jpegBytes, outputs: outputs);
     storage = MemoryStorage({
       SessionCore.recordKey: signedInRecord(account: this.accountA),
@@ -164,12 +179,13 @@ class _Phone {
   final Map<String, dynamic> accountA;
   final backend = FakeBackend();
   late final MemoryStorage storage;
-  final tokens = AppTokenStore();
+  final FakeTokenStore tokens;
   final settings = DeviceSettings();
   final picks = FakePendingPickStore();
   final imagePicker = FakeImagePicker();
   final outputs = <String>[];
   late final ProfilePhotoPreparer preparer;
+  final bool _nativeLaunchGate;
 
   SessionCore get core => backend.session;
 
@@ -179,18 +195,23 @@ class _Phone {
         final mine = _sentAs(r) != 'sid-b';
         return FakeResponse(200, {
           ...(mine ? accountA : _accountB()),
-          'photo': mine ? _photo : null,
+          'photo': mine ? _photo : _photoB,
         });
       })
       ..handle('PUT', photoPut, (r) async {
         final answer = FakeResponse(200, photoActive('v2'));
-        _photo = answer.body as Map<String, dynamic>;
+        if (_sentAs(r) == 'sid-b') {
+          _photoB = answer.body as Map<String, dynamic>;
+        } else {
+          _photo = answer.body as Map<String, dynamic>;
+        }
         return answer;
       })
       ..on('DELETE', photoPut, const FakeResponse(204));
   }
 
   Map<String, dynamic>? _photo;
+  Map<String, dynamic>? _photoB;
 
   ProviderContainer container() => ProviderContainer(
     overrides: [
@@ -201,6 +222,14 @@ class _Phone {
       pendingPickStoreProvider.overrideWithValue(picks),
       imagePickerProvider.overrideWithValue(imagePicker),
       profilePhotoPreparerProvider.overrideWithValue(preparer),
+      if (_nativeLaunchGate)
+        pickGuardProvider.overrideWith(
+          (ref) => PickGuard(
+            pendingPicks: picks,
+            picker: imagePicker,
+            nativeLaunchGate: true,
+          ),
+        ),
       notificationSocketProvider.overrideWith(
         (ref) =>
             NotificationSocket(connector: (_, _) async => _IdleConnection()),
@@ -279,6 +308,38 @@ class _Phone {
     }
     return const FakeResponse(200, <Object>[]);
   }
+}
+
+/// A keystore that refuses to keep the role context, as one can.
+class _RoleRefusingStore extends AppTokenStore {
+  @override
+  Future<void> writeRoleContext(String? value) async =>
+      throw PlatformException(code: 'storage');
+}
+
+/// The Android launch gate's channel.
+const _launchChannel = MethodChannel('wassla/pick_launch');
+
+/// Answers `opened` and `closed`, holding `opened` until the test lets go.
+void _holdLaunches(
+  WidgetTester tester,
+  List<String> log,
+  Completer<void> hold,
+) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    _launchChannel,
+    (call) async {
+      log.add(call.method);
+      if (call.method == 'opened') await hold.future;
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      _launchChannel,
+      null,
+    ),
+  );
 }
 
 Future<void> _settle(WidgetTester tester, [int frames = 30]) async {
@@ -859,6 +920,319 @@ void main() {
       expect(shownContainer(tester).read(profilePhotoProvider).picked, isNull);
       expect(File(phone.outputs.single).existsSync(), isFalse);
       expect(phone.backend.to('PUT', photoPut), hasLength(1));
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('a press does not outlive its member', () {
+    testWidgets('a press while A is being replaced by B opens no picker and '
+        'sends nothing', (tester) async {
+      final phone = _Phone();
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      await tester.ensureVisible(photoButton(_en.profilePhotoChoose));
+      await tester.pump();
+      final gesture = await tester.startGesture(
+        tester.getCenter(photoButton(_en.profilePhotoChoose)),
+      );
+
+      await phone.endA();
+      await phone.signInB();
+      await tester.pump();
+      await gesture.up();
+      await _settle(tester);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await _settle(tester);
+
+      expect(
+        phone.imagePicker.picks,
+        isEmpty,
+        reason: 'no picker for A under B\'s sign-in',
+      );
+      expect(phone.backend.to('PUT', photoPut), isEmpty);
+    });
+
+    testWidgets('a press on A\'s Dismiss after A\'s sign-in ended removes '
+        'nothing', (tester) async {
+      installPhotoCache(PhotoCacheBehavior.serve);
+      final phone = _Phone(
+        accountA: {...meFixture(), 'photo': photoRemoved()},
+        photo: photoRemoved(),
+        photoB: photoActive('v-b'),
+      );
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      await tester.ensureVisible(find.text(_en.profilePhotoDismiss));
+      await tester.pump();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(_en.profilePhotoDismiss)),
+      );
+
+      await phone.endA();
+      await phone.signInB();
+      await tester.pump();
+      await gesture.up();
+      await _settle(tester);
+
+      expect(phone.backend.to('DELETE', photoPut), isEmpty);
+      expect(phone.sentAs('sid-b', 'DELETE', photoPut), isEmpty);
+      final b = shownContainer(tester);
+      expect(b.read(accountProvider)?.id, 43);
+      expect(
+        b.read(accountProvider)?.photo?.version,
+        'v-b',
+        reason: 'B kept their photo',
+      );
+      expect(find.text(_en.profilePhotoWassla), findsNothing);
+    });
+
+    testWidgets('a press on A\'s Remove after A\'s sign-in ended opens no '
+        'dialog and removes nothing', (tester) async {
+      installPhotoCache(PhotoCacheBehavior.serve);
+      final phone = _Phone(
+        accountA: {...meFixture(), 'photo': photoActive('v-a')},
+        photo: photoActive('v-a'),
+        photoB: photoActive('v-b'),
+      );
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      await tester.ensureVisible(photoButton(_en.profilePhotoRemove));
+      await tester.pump();
+      final gesture = await tester.startGesture(
+        tester.getCenter(photoButton(_en.profilePhotoRemove)),
+      );
+
+      await phone.endA();
+      await phone.signInB();
+      await tester.pump();
+      await gesture.up();
+      await _settle(tester);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(phone.backend.to('DELETE', photoPut), isEmpty);
+      expect(
+        shownContainer(tester).read(accountProvider)?.photo?.version,
+        'v-b',
+      );
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('a dialog or a sheet does not outlive its member', () {
+    testWidgets('a removal confirmed after A\'s sign-in ended removes nothing '
+        'and is not a success', (tester) async {
+      installPhotoCache(PhotoCacheBehavior.serve);
+      final phone = _Phone(
+        accountA: {...meFixture(), 'photo': photoActive('v-a')},
+        photo: photoActive('v-a'),
+      );
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      await tester.ensureVisible(photoButton(_en.profilePhotoRemove));
+      await tester.pump();
+      await tester.tap(photoButton(_en.profilePhotoRemove));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget, reason: 'A\'s dialog');
+
+      await phone.endA();
+      await phone.signInB();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(_en.profilePhotoRemove),
+        ),
+      );
+      await tester.pump();
+      await _settle(tester);
+
+      expect(
+        phone.backend.to('DELETE', photoPut),
+        isEmpty,
+        reason: 'nothing was sent',
+      );
+      expect(
+        find.text(_en.profilePhotoRemoved),
+        findsNothing,
+        reason: 'and the screen does not claim a removal',
+      );
+    });
+
+    testWidgets('a source sheet open at the end of A\'s sign-in opens no '
+        'picker and throws nothing', (tester) async {
+      installPhotoCache(PhotoCacheBehavior.serve);
+      final phone = _Phone(
+        accountA: {...meFixture(), 'photo': photoActive('v-a')},
+        photo: photoActive('v-a'),
+      );
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      await tester.ensureVisible(photoButton(_en.profilePhotoChange));
+      await tester.pump();
+      await tester.tap(photoButton(_en.profilePhotoChange));
+      await tester.pumpAndSettle();
+      expect(find.text(_en.profilePhotoChoose), findsOneWidget, reason: 'sheet');
+
+      await phone.endA();
+      await phone.signInB();
+      await _settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(phone.imagePicker.picks, isEmpty);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('a pick or a removal in flight when the member leaves', () {
+    testWidgets('a sign-out while the opening is announced opens no picker', (
+      tester,
+    ) async {
+      final log = <String>[];
+      final hold = await realCompleter<void>(tester);
+      _holdLaunches(tester, log, hold);
+      final phone = _Phone(nativeLaunchGate: true);
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      late Future<bool> pick;
+
+      await tester.runAsync(() async {
+        pick = pickPhoto(shownContainer(tester), ImageSource.gallery);
+        await untilTrue(() => log.contains('opened'));
+      });
+
+      await phone.endA();
+      await phone.signInB();
+      await _settle(tester);
+      await tester.runAsync(() async {
+        hold.complete();
+        expect(await pick, isFalse);
+      });
+      await _settle(tester);
+
+      expect(log, ['opened', 'closed'], reason: 'the launch was ended');
+      expect(
+        phone.imagePicker.picks,
+        isEmpty,
+        reason: 'no picker for a member who left',
+      );
+      expect(phone.picks.marker, isNull, reason: 'the marker was released');
+      expect(
+        shownContainer(tester).read(profilePhotoProvider),
+        const ProfilePhotoState(),
+      );
+    });
+
+    testWidgets('a removal in flight at the end of A\'s sign-in leaves B\'s '
+        'controls usable', (tester) async {
+      final held = await realCompleter<FakeResponse>(tester);
+      final phone = _Phone();
+      phone.backend.handle('DELETE', photoPut, (_) => held.future);
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      late Future<ProfilePhotoRemoval> removal;
+      await tester.runAsync(() async {
+        removal = removeOwnPhoto(shownContainer(tester));
+      });
+      await untilReached(
+        tester,
+        () => phone.backend.to('DELETE', photoPut).isNotEmpty,
+      );
+
+      await phone.endA();
+      await phone.signInB();
+      await _settle(tester);
+      await tester.runAsync(() async {
+        held.complete(const FakeResponse(204));
+        final answer = await removal;
+        expect(answer.isStale, isTrue);
+        expect(answer.isDone, isFalse);
+      });
+      await _settle(tester);
+
+      expect(phone.backend.to('DELETE', photoPut), hasLength(1));
+      expect(phone.sentAs('sid-b', 'DELETE', photoPut), isEmpty);
+      final b = shownContainer(tester).read(profilePhotoProvider);
+      expect(b.busy, isFalse, reason: 'the controls are usable again');
+      expect(b.removing, isFalse);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('the member who follows', () {
+    testWidgets('B can use the photo flow once the sign-in settled', (
+      tester,
+    ) async {
+      final phone = _Phone();
+      await phone.boot(tester);
+      await phone.endA();
+      await phone.signInB();
+      await _settle(tester);
+      await phone.openProfile(tester);
+
+      await _tapChoose(tester);
+      await untilReached(
+        tester,
+        () => phone.backend.to('PUT', photoPut).isNotEmpty,
+      );
+
+      expect(phone.sentAs('sid-b', 'PUT', photoPut), hasLength(1));
+      expect(phone.sentAs('sid-a', 'PUT', photoPut), isEmpty);
+    });
+
+    testWidgets('signing in as someone else starts from nothing', (
+      tester,
+    ) async {
+      final phone = _Phone();
+      phone.backend.on('PUT', photoPut, _storageDown);
+      await phone.boot(tester);
+      await phone.openProfile(tester);
+      await tester.runAsync(
+        () => shownContainer(
+          tester,
+        ).read(profilePhotoProvider.notifier).pick(ImageSource.gallery),
+      );
+      expect(
+        shownContainer(tester).read(profilePhotoProvider).picked,
+        isNotNull,
+      );
+
+      await phone.endA();
+      await phone.signInB();
+      await _settle(tester);
+
+      expect(
+        shownContainer(tester).read(profilePhotoProvider),
+        const ProfilePhotoState(),
+        reason: 'picked and failure of A are not B\'s',
+      );
+    });
+
+    testWidgets('a role context that cannot be kept does not undo the '
+        'sign-in', (tester) async {
+      final phone = _Phone(tokens: _RoleRefusingStore());
+      await phone.boot(tester);
+      await phone.endA();
+      await _settle(tester);
+
+      // The guest signs in the way the sign-in screen does.
+      unawaited(
+        shownContainer(tester).read(sessionProvider.notifier).signIn(
+          email: 'b@example.test',
+          password: 'password-b',
+        ),
+      );
+      await _settle(tester);
+      await phone.openProfile(tester);
+      await _tapChoose(tester);
+      await untilReached(
+        tester,
+        () => phone.backend.to('PUT', photoPut).isNotEmpty,
+      );
+
+      expect(phone.core.current?.sid, 'sid-b');
+      expect(shownContainer(tester).read(accountProvider)?.id, 43);
+      expect(phone.sentAs('sid-b', 'PUT', photoPut), hasLength(1));
     });
   });
 }
