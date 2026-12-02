@@ -57,7 +57,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | P2 | Cards show cities, detail pages the catalogue place | Opus | high | merged | `claude/p2-public-city-names` | #62 | `5cb73b7` | `docs/PHASE_P2_PUBLIC_CITY_NAMES.md` |
 | P3A | Profile photos, server side | Opus | high | merged | `claude/p3a-profile-photos` | #64 | `4d65629` | `docs/PHASE_P3A_PROFILE_PHOTOS.md` |
 | P3C | Chat photos, server side | Sonnet | high | merged | `claude/p3c-chat-photos` | #65 | `f039f67` | `docs/PHASE_P3C_CHAT_PHOTOS.md` |
-| P3B | Profile photos in the app | Sonnet | high | changes_requested | `claude/p3b-profile-photos-app` | #66 | | `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md` |
+| P3B | Profile photos in the app | Opus (lead) and DeepSeek | high | merged | `claude/project-thread-lis0py` | #92 (supersedes #66) | `89475b0` | `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md` |
 | G1 | Guest checkout without a browser-session dependency | Opus | xhigh | changes_requested | `claude/g1-guest-checkout-csrf` | #67 | | `docs/PHASE_G1_GUEST_CHECKOUT_CSRF.md` |
 | M1 | Missing route stops get their own rejection reasons | Opus | xhigh | merged | `claude/m1-route-stop-reasons` | #68 | `da475ec` | `docs/PHASE_M1_ROUTE_STOP_REASONS.md` |
 | F1 | Payout setup availability and actions, server | Opus | xhigh | changes_requested | `claude/f1-payout-availability` | #69 | | `docs/PHASE_F1_PAYOUT_AVAILABILITY.md` |
