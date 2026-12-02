@@ -998,19 +998,15 @@ void main() {
       final zoned = pickupQuickWindowsIn(null, now);
       final plain = pickupQuickWindows(now);
       // The instants are the same moments, whichever way they are written.
-      expect(
-        zoned.today!.start.isAtSameMomentAs(plain.today!.start),
-        isTrue,
-      );
-      expect(
-        zoned.tomorrow.end.isAtSameMomentAs(plain.tomorrow.end),
-        isTrue,
-      );
+      expect(zoned.today!.start.isAtSameMomentAs(plain.today!.start), isTrue);
+      expect(zoned.tomorrow.end.isAtSameMomentAs(plain.tomorrow.end), isTrue);
       expect(zoned.next7.start.isAtSameMomentAs(plain.next7.start), isTrue);
       expect(
-        deadlineEndOfDayIn(null, now, 0).isAtSameMomentAs(
-          deadlineEndOfDay(now, 0),
-        ),
+        deadlineEndOfDayIn(
+          null,
+          now,
+          0,
+        ).isAtSameMomentAs(deadlineEndOfDay(now, 0)),
         isTrue,
       );
     });
