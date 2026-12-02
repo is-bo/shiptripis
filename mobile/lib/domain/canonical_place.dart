@@ -20,6 +20,7 @@ class CanonicalPlace {
     this.matchingLocalityName,
     this.latitude,
     this.longitude,
+    this.timeZone,
     this.availableForMatching = true,
     this.searchRelation = CanonicalPlaceSearchRelation.unknown,
     this.searchContextName,
@@ -50,6 +51,7 @@ class CanonicalPlace {
           readString(matching?['name']),
       latitude: readDouble(json['latitude']),
       longitude: readDouble(json['longitude']),
+      timeZone: readString(json['time_zone']),
       availableForMatching: json['available_for_matching'] != false,
       searchRelation: readEnum(
         json['search_relation'],
@@ -78,6 +80,11 @@ class CanonicalPlace {
   final String? matchingLocalityName;
   final double? latitude;
   final double? longitude;
+
+  /// The IANA zone a clock at this place follows (`Europe/Paris`,
+  /// `Atlantic/Canary`), decided by the server from the catalogue. Journey
+  /// times are read and entered in it; see `PlaceClock`.
+  final String? timeZone;
   final bool availableForMatching;
 
   /// Why this airport appeared for the current search. Presentation only:
