@@ -271,7 +271,7 @@ List<_Scenario> _scenarios() => [
     'a pick that an earlier pick may have answered',
     make: () => PhotoRig(
       FakeBackend(),
-      tokens: FakeTokenStore()..pendingPick = 'identityDocument:abc',
+      pendingPicks: FakePendingPickStore(marker: 'identityDocument:abc'),
       picker: (_) async => XFile(sourceFile()),
     ),
     drive: _chooseUntilNotice,
@@ -293,7 +293,7 @@ List<_Scenario> _scenarios() => [
     'the pick could not be given an owner',
     make: () => PhotoRig(
       FakeBackend(),
-      tokens: FakeTokenStore()..pendingPickWritesFail = true,
+      pendingPicks: FakePendingPickStore(exchangeThrows: true),
     ),
     drive: _chooseUntilNotice,
     messages: [(l) => l.photoPickBlocked],

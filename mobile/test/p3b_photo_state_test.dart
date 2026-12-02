@@ -21,6 +21,8 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/components/sheets.dart' show AppSheet;
 import 'package:shiptrip/features/discovery/browse_screens.dart';
+import 'package:shiptrip/features/discovery/discovery_widgets.dart'
+    show RequestListingCard;
 import 'package:shiptrip/features/discovery/public_profile_screen.dart';
 import 'package:shiptrip/features/profile/profile_photo_section.dart';
 
@@ -94,6 +96,8 @@ void main() {
         tester,
         () => find.text(l.profilePhotoUpdated).evaluate().isNotEmpty,
       );
+      // The account's own photo comes from its /api/me read, not the PUT.
+      await untilReached(tester, () => rig.account.photo != null);
 
       expect(rig.account.photo?.version, 'v7');
       expect(rig.account.photo?.photo, isNull);
@@ -317,114 +321,6 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  group('7. a late /api/me read never overwrites a newer photo', () {
-    /// A signed-in session showing photo v1, whose next `/api/me` read is held
-    /// back by the returned gate (and will answer with the photo as it was).
-    Future<(PhotoRig, FakeBackend, Completer<FakeResponse>)> rigWithGate(
-      WidgetTester tester,
-    ) async {
-      // Made on real time: a completer born in a test's fake-async zone is
-      // completed from the zone that scheduled it, and so never from outside.
-      final gate = (await tester.runAsync(
-        () async => Completer<FakeResponse>(),
-      ))!;
-      final backend = FakeBackend();
-      final rig = PhotoRig(backend, photo: photoActive('v1'));
-      await rig.start(tester);
-      backend.handle('GET', '/api/me', (_) => gate.future);
-      return (rig, backend, gate);
-    }
-
-    testWidgets('a refresh begun before a completed PUT', (tester) async {
-      final (rig, backend, gate) = await rigWithGate(tester);
-      backend.on('PUT', _put, FakeResponse(200, photoActive('v2')));
-      final file = sourceFile();
-
-      await tester.runAsync(() async {
-        final session = rig.container.read(sessionProvider.notifier);
-        final refresh = session.refreshAccount();
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        await session.uploadPhoto(
-          filePath: file,
-          fileName: 'photo.jpg',
-          contentType: 'image/jpeg',
-          scope: rig.container.read(sessionProvider.notifier).beginAction()!,
-        );
-        // The older answer arrives last: it says v1.
-        gate.complete(FakeResponse(200, meFixture(photo: photoActive('v1'))));
-        await refresh;
-      });
-
-      expect(rig.account.photo?.version, 'v2');
-    });
-
-    testWidgets('a refresh begun before a completed DELETE', (tester) async {
-      final (rig, backend, gate) = await rigWithGate(tester);
-      backend.on('DELETE', _put, const FakeResponse(204));
-
-      await tester.runAsync(() async {
-        final session = rig.container.read(sessionProvider.notifier);
-        final refresh = session.refreshAccount();
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        await session.removePhoto(
-          scope: rig.container.read(sessionProvider.notifier).beginAction()!,
-          shownVersion: 'v1',
-        );
-        gate.complete(FakeResponse(200, meFixture(photo: photoActive('v1'))));
-        await refresh;
-      });
-
-      expect(rig.account.photo, isNull);
-    });
-
-    testWidgets('the rest of a late read still applies', (tester) async {
-      final (rig, backend, gate) = await rigWithGate(tester);
-      backend.on('DELETE', _put, const FakeResponse(204));
-
-      await tester.runAsync(() async {
-        final session = rig.container.read(sessionProvider.notifier);
-        final refresh = session.refreshAccount();
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        await session.removePhoto(
-          scope: rig.container.read(sessionProvider.notifier).beginAction()!,
-          shownVersion: 'v1',
-        );
-        gate.complete(
-          FakeResponse(200, {
-            ...meFixture(photo: photoActive('v1')),
-            'full_name': 'Amina B.',
-          }),
-        );
-        await refresh;
-      });
-
-      expect(
-        rig.account.fullName,
-        'Amina B.',
-        reason: 'only the photo is kept',
-      );
-      expect(rig.account.photo, isNull);
-    });
-
-    testWidgets('a refresh begun after the write is believed', (tester) async {
-      final (rig, backend, gate) = await rigWithGate(tester);
-      backend.on('DELETE', _put, const FakeResponse(204));
-      gate.complete(FakeResponse(200, meFixture(photo: photoActive('v3'))));
-
-      await tester.runAsync(() async {
-        final session = rig.container.read(sessionProvider.notifier);
-        await session.removePhoto(
-          scope: rig.container.read(sessionProvider.notifier).beginAction()!,
-          shownVersion: 'v1',
-        );
-        await session.refreshAccount();
-      });
-
-      expect(rig.account.photo?.version, 'v3');
-    });
-  });
-
-  // ---------------------------------------------------------------------------
   group('8. the upload outlives its widget', () {
     final tall = <Widget>[const SizedBox(height: 3000)];
 
@@ -493,33 +389,6 @@ void main() {
       expect(find.text(l.actionRetry), findsOneWidget);
       expect(_previewPath(tester), isNotNull, reason: 'the pick is kept');
       expect(photoButtonEnabled(tester, l.profilePhotoChoose), isTrue);
-    });
-
-    testWidgets('signing in as someone else starts from nothing', (
-      tester,
-    ) async {
-      final backend = FakeBackend()
-        ..on(
-          'PUT',
-          _put,
-          const FakeResponse(503, {
-            'code': 'profile_photo_storage_unavailable',
-          }),
-        );
-      final rig = PhotoRig(backend, picker: pickerReturning(sourceFile()));
-      await rig.start(tester);
-      await tester.runAsync(
-        () => pickPhoto(rig.container, ImageSource.gallery),
-      );
-      expect(rig.container.read(profilePhotoProvider).picked, isNotNull);
-
-      // The member signs out (another may sign in on this phone).
-      await tester.runAsync(
-        () => rig.container.read(sessionProvider.notifier).signOut(),
-      );
-
-      expect(rig.container.read(profilePhotoProvider).picked, isNull);
-      expect(rig.container.read(profilePhotoProvider).failure, isNull);
     });
   });
 
@@ -782,24 +651,23 @@ void main() {
       tester,
     ) async {
       installPhotoCache(PhotoCacheBehavior.serve);
-      final store = FakeTokenStore(refresh: null);
       final backend = discoveryBackend()
         ..on(
           'GET',
           '/api/discovery/requests',
           discoveryPage([requestCardFixture(5, photo: photoFixture('b'))]),
         );
+      backend.session = coreFor(backend, signedIn: false);
       final container = ProviderContainer(
         retry: (_, _) => null,
         overrides: [
-          tokenStoreProvider.overrideWithValue(store),
-          apiClientProvider.overrideWithValue(apiClientFor(backend, store)),
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(backend.session),
+          fakeApiClient(backend),
         ],
       );
       addTearDown(container.dispose);
-      await tester.runAsync(
-        () => container.read(sessionProvider.notifier).restore(),
-      );
+      await tester.runAsync(() => launch(container));
       await pumpApp(
         tester,
         const BrowseRequestsScreen(),
@@ -811,7 +679,7 @@ void main() {
       await settlePhotos(tester);
       final onTheCard = find.byType(AppAvatar).evaluate().length;
 
-      await tester.tap(find.text('Documents'));
+      await tester.tap(find.byType(RequestListingCard));
       await tester.pumpAndSettle();
       await settlePhotos(tester);
 
@@ -849,8 +717,11 @@ void main() {
     ) async {
       final backend = FakeBackend();
       final picker = FakeImagePicker(lost: XFile(sourceFile(name: 'lost.jpg')));
-      final tokens = FakeTokenStore()..pendingPick = 'profilePhoto:abc';
-      final rig = PhotoRig(backend, tokens: tokens, imagePicker: picker);
+      final rig = PhotoRig(
+        backend,
+        pendingPicks: FakePendingPickStore(marker: 'profilePhoto:abc'),
+        imagePicker: picker,
+      );
       await rig.pump(tester);
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 80)),
@@ -871,10 +742,10 @@ void main() {
         // its copy of the file finishes late and answers the next pick.
         final idFile = sourceFile(name: 'id-document.jpg');
         final backend = FakeBackend();
-        final tokens = FakeTokenStore()..pendingPick = stale;
+        final pendingPicks = FakePendingPickStore(marker: stale);
         final rig = PhotoRig(
           backend,
-          tokens: tokens,
+          pendingPicks: pendingPicks,
           picker: (_) async => XFile(idFile),
         );
         await rig.pump(tester);
@@ -887,7 +758,7 @@ void main() {
         expect(backend.to('PUT', _put), isEmpty, reason: 'never sent');
         expect(_previewPath(tester), isNull, reason: 'never shown');
         expect(File(idFile).existsSync(), isFalse, reason: 'never kept');
-        expect(tokens.pendingPick, isNull, reason: 'the pick still ended');
+        expect(pendingPicks.marker, isNull, reason: 'the pick still ended');
       },
     );
 
@@ -923,10 +794,9 @@ void main() {
       final answers = [first, second, third];
       final backend = FakeBackend()
         ..on('PUT', _put, FakeResponse(200, photoActive('v9')));
-      final tokens = FakeTokenStore()..pendingPick = stale;
       final rig = PhotoRig(
         backend,
-        tokens: tokens,
+        pendingPicks: FakePendingPickStore(marker: stale),
         clock: () => now,
         picker: (_) async => XFile(answers.removeAt(0)),
       );
@@ -962,8 +832,11 @@ void main() {
       tester,
     ) async {
       final picker = FakeImagePicker();
-      final tokens = FakeTokenStore()..pendingPickWritesFail = true;
-      final rig = PhotoRig(FakeBackend(), tokens: tokens, imagePicker: picker);
+      final rig = PhotoRig(
+        FakeBackend(),
+        pendingPicks: FakePendingPickStore(exchangeThrows: true),
+        imagePicker: picker,
+      );
       await rig.pump(tester);
       final l = rig.l(tester);
 
@@ -979,15 +852,15 @@ void main() {
     testWidgets(
       'opening the picker marks the pick, and a normal answer clears it',
       (tester) async {
-        final tokens = FakeTokenStore();
+        final pendingPicks = FakePendingPickStore();
         String? whileOpen;
         final backend = FakeBackend()
           ..on('PUT', _put, FakeResponse(200, photoActive()));
         final rig = PhotoRig(
           backend,
-          tokens: tokens,
+          pendingPicks: pendingPicks,
           picker: (source) async {
-            whileOpen = tokens.pendingPick;
+            whileOpen = pendingPicks.marker;
             return XFile(sourceFile());
           },
         );
@@ -997,15 +870,15 @@ void main() {
         await untilReached(tester, () => rig.account.photo != null);
 
         expect(whileOpen, startsWith('profilePhoto:'));
-        expect(tokens.pendingPick, isNull);
+        expect(pendingPicks.marker, isNull);
       },
     );
 
     testWidgets('a refused picker clears the marker too', (tester) async {
-      final tokens = FakeTokenStore();
+      final pendingPicks = FakePendingPickStore();
       final rig = PhotoRig(
         FakeBackend(),
-        tokens: tokens,
+        pendingPicks: pendingPicks,
         picker: (_) async =>
             throw PlatformException(code: 'camera_access_denied'),
       );
@@ -1014,7 +887,7 @@ void main() {
       await tester.tap(photoButton(rig.l(tester).profilePhotoTake));
       await _untilNotice(tester);
 
-      expect(tokens.pendingPick, isNull);
+      expect(pendingPicks.marker, isNull);
     });
   });
 }

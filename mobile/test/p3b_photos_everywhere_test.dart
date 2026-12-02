@@ -123,18 +123,17 @@ void main() {
       Widget screen,
       FakeBackend backend,
     ) async {
-      final store = FakeTokenStore(refresh: null);
+      backend.session = coreFor(backend, signedIn: false);
       final container = ProviderContainer(
         retry: (_, _) => null,
         overrides: [
-          tokenStoreProvider.overrideWithValue(store),
-          apiClientProvider.overrideWithValue(apiClientFor(backend, store)),
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(backend.session),
+          fakeApiClient(backend),
         ],
       );
       addTearDown(container.dispose);
-      await tester.runAsync(
-        () => container.read(sessionProvider.notifier).restore(),
-      );
+      await tester.runAsync(() => launch(container));
       expect(container.read(isGuestProvider), isTrue);
       await pumpApp(
         tester,

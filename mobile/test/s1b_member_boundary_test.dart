@@ -24,6 +24,7 @@ import 'package:shiptrip/core/api/api_exception.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
+import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/design/components/forms.dart';
@@ -39,6 +40,7 @@ import 'phase8fh6b_payout_screens_test.dart'
 import 'support/fake_api.dart';
 import 'support/fake_social_sign_in.dart';
 import 'support/harness.dart';
+import 'support/photo_rig.dart' show FakePendingPickStore;
 
 final _en = LEn();
 
@@ -111,6 +113,9 @@ class _Phone {
       sessionCoreProvider.overrideWithValue(core),
       deviceSettingsProvider.overrideWithValue(settings),
       fakeApiClient(backend),
+      // The pickers of the app keep their marker in the phone's storage; a
+      // test runner has none.
+      pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
       if (social case final social?)
         socialSignInProvider.overrideWithValue(social),
       notificationSocketProvider.overrideWith(

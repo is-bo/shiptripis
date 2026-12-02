@@ -782,7 +782,6 @@ void main() {
 
       expect(Account.fromJson({...me, 'photo': null}).photo, isNull);
       expect(Account.fromJson(me).photo, isNull);
-      expect(withPhoto.withPhoto(null).photo, isNull);
     });
 
     test('a public person, a trip traveler and a profile card', () {

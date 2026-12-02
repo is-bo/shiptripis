@@ -244,16 +244,6 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
   /// press or discard since.
   bool _live(_Launch launch) => ref.mounted && launch == _epoch;
 
-  /// A step found itself no longer live. If it is still the operation that
-  /// owns the state, nothing else will start it over, so the flow does; a
-  /// discard or a newer press has already taken the state and is left alone.
-  void _abandon(_Launch launch) {
-    if (!ref.mounted || launch != _epoch) return;
-    _epoch++;
-    _deleteOwned();
-    state = const ProfilePhotoState();
-  }
-
   /// Opens the camera or library, prepares what comes back, and uploads it.
   /// Returns true when the photo was saved.
   Future<bool> pick(ImageSource source) async {
@@ -281,21 +271,14 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
               ? ProfilePhotoFailure.pickUncertain
               : ProfilePhotoFailure.pickBlocked,
         );
-      } else {
-        _abandon(launch);
       }
       return false;
     } on PlatformException {
-      if (_live(launch)) {
-        _fail(ProfilePhotoFailure.pickFailed);
-      } else {
-        _abandon(launch);
-      }
+      if (_live(launch)) _fail(ProfilePhotoFailure.pickFailed);
       return false;
     }
     if (!_live(launch)) {
       if (picked != null) await deleteQuietly(picked.path);
-      _abandon(launch);
       return false;
     }
     state = state.copyWith(picking: false);
@@ -320,7 +303,6 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
     if (!identical(state.picked, photo) || state.busy) return false;
     if (!_live(launch)) {
       await _release(photo.path);
-      _abandon(launch);
       return false;
     }
     _uploadingPath = photo.path;
@@ -346,7 +328,6 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
       _uploadingPath = null;
       if (!_live(launch)) {
         await _release(photo.path);
-        _abandon(launch);
         return false;
       }
       final failure = ProfilePhotoFailure.of(error);
@@ -354,20 +335,12 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
         // A file the server will never accept is not kept, and neither is
         // one a banned account cannot send.
         await _drop(photo);
-        if (_live(launch)) {
-          _fail(failure);
-        } else {
-          _abandon(launch);
-        }
+        if (_live(launch)) _fail(failure);
       } else if (!await File(photo.path).exists()) {
         // The phone cleared the file between the pick and the stream: a
         // retry could only fail the same way.
         await _drop(photo);
-        if (_live(launch)) {
-          _fail(ProfilePhotoFailure.unreadable);
-        } else {
-          _abandon(launch);
-        }
+        if (_live(launch)) _fail(ProfilePhotoFailure.unreadable);
       } else if (_live(launch)) {
         state = state.copyWith(
           phase: ProfilePhotoPhase.failed,
@@ -375,7 +348,6 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
         );
       } else {
         await _release(photo.path);
-        _abandon(launch);
       }
       return false;
     } on FileSystemException {
@@ -383,28 +355,19 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
       _uploadingPath = null;
       if (!_live(launch)) {
         await _release(photo.path);
-        _abandon(launch);
         return false;
       }
       await _drop(photo);
-      if (_live(launch)) {
-        _fail(ProfilePhotoFailure.unreadable);
-      } else {
-        _abandon(launch);
-      }
+      if (_live(launch)) _fail(ProfilePhotoFailure.unreadable);
       return false;
     }
     _uploadingPath = null;
     if (!_live(launch)) {
       await _release(photo.path);
-      _abandon(launch);
       return false;
     }
     await _drop(photo);
-    if (!_live(launch)) {
-      _abandon(launch);
-      return false;
-    }
+    if (!_live(launch)) return false;
     state = const ProfilePhotoState();
     unawaited(ref.read(sessionProvider.notifier).refreshAccount());
     _refreshOwnPhotoReads();
@@ -447,20 +410,13 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
       }
       // A later press or discard owns the state now; a late answer to this
       // removal is not its to apply.
-      _abandon(launch);
       return const ProfilePhotoRemoval.stale();
     }
-    if (!_live(launch)) {
-      _abandon(launch);
-      return const ProfilePhotoRemoval.stale();
-    }
+    if (!_live(launch)) return const ProfilePhotoRemoval.stale();
     // Whatever went wrong with an earlier replacement is obsolete now.
     final pending = state.picked;
     if (pending != null) await _drop(pending);
-    if (!_live(launch)) {
-      _abandon(launch);
-      return const ProfilePhotoRemoval.stale();
-    }
+    if (!_live(launch)) return const ProfilePhotoRemoval.stale();
     state = const ProfilePhotoState();
     unawaited(ref.read(sessionProvider.notifier).refreshAccount());
     _refreshOwnPhotoReads();
@@ -491,11 +447,7 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
       if (!await _stillLive(launch, output)) return null;
       if (length > _maxPhotoBytes) {
         await _release(output);
-        if (_live(launch)) {
-          _fail(ProfilePhotoFailure.tooLarge);
-        } else {
-          _abandon(launch);
-        }
+        if (_live(launch)) _fail(ProfilePhotoFailure.tooLarge);
         return null;
       }
       final photo = PickedPhoto(
@@ -532,16 +484,11 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
   Future<bool> _stillLive(_Launch launch, String output) async {
     if (_live(launch)) return true;
     await _release(output);
-    _abandon(launch);
     return false;
   }
 
   void _failPrepare(_Launch launch, ProfilePhotoFailure failure) {
-    if (_live(launch)) {
-      _fail(failure);
-    } else {
-      _abandon(launch);
-    }
+    if (_live(launch)) _fail(failure);
   }
 
   void _fail(ProfilePhotoFailure failure) {

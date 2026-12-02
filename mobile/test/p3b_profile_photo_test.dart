@@ -260,6 +260,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // The account's own photo comes from its /api/me read, not the DELETE.
+      await untilReached(tester, () => rig.account.photo == null);
 
       expect(backend.to('DELETE', _put), hasLength(1));
       expect(rig.account.photo, isNull);
@@ -334,6 +336,8 @@ void main() {
 
       await tester.tap(find.text(l.profilePhotoDismiss));
       await tester.pumpAndSettle();
+      // The account's own photo comes from its /api/me read, not the DELETE.
+      await untilReached(tester, () => rig.account.photo == null);
 
       expect(backend.to('DELETE', _put), hasLength(1));
       expect(find.text(l.profilePhotoWassla), findsNothing);

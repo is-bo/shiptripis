@@ -18,9 +18,10 @@ import 'package:shiptrip/app/app.dart';
 import 'package:shiptrip/app/profile_photo_state.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
+import 'package:shiptrip/core/media/pick_guard.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
-import 'package:shiptrip/core/media/pick_guard.dart';
+import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/account.dart';
@@ -58,6 +59,34 @@ Map<String, dynamic> photoRemoved({String? reason = 'Not a photo of you.'}) => {
   'removed_at': '2026-11-24T10:00:00Z',
   'reason': reason,
 };
+
+/// The pending-pick marker, in memory, as the phone's store keeps it.
+class FakePendingPickStore implements PendingPickStore {
+  FakePendingPickStore({this.marker, this.exchangeThrows = false});
+
+  /// The marker as stored. Set it to start a pick as if an earlier one never
+  /// ended; read it while a picker is open.
+  String? marker;
+
+  /// Makes every exchange refuse, as a keystore that cannot be written would.
+  bool exchangeThrows;
+
+  @override
+  Future<String?> read() async => marker;
+
+  @override
+  Future<String?> exchange(String next) async {
+    if (exchangeThrows) throw StateError('secure storage refused');
+    final previous = marker;
+    marker = next;
+    return previous;
+  }
+
+  @override
+  Future<void> release(String released) async {
+    if (marker == released) marker = null;
+  }
+}
 
 /// The first bytes of a JPEG, a PNG and a GIF: enough for a type check.
 final Uint8List jpegBytes = Uint8List.fromList([
@@ -137,7 +166,7 @@ class PhotoRig {
     this.picker,
     this.preparer,
     this.imagePicker,
-    this.tokens,
+    this.pendingPicks,
     this.clock,
     Map<String, dynamic>? photo,
   }) : _photo = photo;
@@ -149,45 +178,105 @@ class PhotoRig {
   /// The app's one `ImagePicker`, with what a phone that ended the app would
   /// have kept. A fresh one when null.
   final FakeImagePicker? imagePicker;
-  final FakeTokenStore? tokens;
+
+  /// The store the pick guard keeps its marker in. A fresh one when null.
+  final FakePendingPickStore? pendingPicks;
 
   /// The time the pick guard measures its suspicion window by; the real clock
   /// when null.
   final DateTime Function()? clock;
-  final Map<String, dynamic>? _photo;
+
+  /// The photo the fake server holds as the member's own; a write that
+  /// succeeds replaces it, as the real server would.
+  Map<String, dynamic>? _photo;
 
   late final ProviderContainer container;
   late final FakeTokenStore tokenStore;
+  late final FakeImagePicker _imagePicker;
+  late final FakePendingPickStore _pendingPicks;
 
   /// The words of the screen's language. Read from the scaffold, which is
   /// there even while a lazy list has not built the photo section yet.
   L l(WidgetTester tester) => L.of(tester.element(find.byType(Scaffold).first));
 
   /// A container over the fake server; the session is signed in. With
-  /// [restore] false the session is left to start itself (a launch whose
-  /// `/api/me` a test may hold back).
+  /// [restore] false the record is read but `/api/me` is not asked yet.
   Future<void> start(WidgetTester tester, {bool restore = true}) async {
-    backend.on('GET', '/api/me', FakeResponse(200, meFixture(photo: _photo)));
-    tokenStore = tokens ?? FakeTokenStore();
-    container = ProviderContainer(
+    _servePhoto();
+    tokenStore = FakeTokenStore();
+    container = _buildContainer();
+    addTearDown(container.dispose);
+    if (restore) {
+      await tester.runAsync(() => launch(container));
+    } else {
+      await tester.runAsync(() async {
+        container.read(sessionProvider);
+        await container.read(sessionCoreProvider).load();
+      });
+    }
+  }
+
+  ProviderContainer _buildContainer({bool app = false}) {
+    _imagePicker = imagePicker ?? FakeImagePicker();
+    _pendingPicks = pendingPicks ?? FakePendingPickStore();
+    return ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokenStore),
-        apiClientProvider.overrideWithValue(apiClientFor(backend, tokenStore)),
+        sessionCoreProvider.overrideWithValue(backend.session),
+        fakeApiClient(backend),
+        pendingPickStoreProvider.overrideWithValue(_pendingPicks),
+        if (app) ...[
+          notificationSocketProvider.overrideWithValue(
+            NotificationSocket(connector: (_, _) async => _IdleConnection()),
+          ),
+          socialSignInProvider.overrideWithValue(FakeSocialSignIn()),
+        ],
         if (picker != null)
           profilePhotoPickerProvider.overrideWithValue(picker!),
         profilePhotoPreparerProvider.overrideWithValue(
           preparer ?? preparerWriting(jpegBytes),
         ),
-        imagePickerProvider.overrideWithValue(imagePicker ?? FakeImagePicker()),
+        imagePickerProvider.overrideWithValue(_imagePicker),
         if (clock != null)
-          pickGuardProvider.overrideWith((ref) => PickGuard(ref, now: clock)),
+          pickGuardProvider.overrideWith(
+            (ref) => PickGuard(
+              pendingPicks: _pendingPicks,
+              picker: _imagePicker,
+              now: clock,
+            ),
+          ),
       ],
     );
-    addTearDown(container.dispose);
-    if (restore) {
-      await tester.runAsync(
-        () => container.read(sessionProvider.notifier).restore(),
-      );
+  }
+
+  /// The fake server as one: `/api/me` answers with the photo it holds, and an
+  /// upload or a removal that succeeds changes it.
+  void _servePhoto() {
+    backend.handle(
+      'GET',
+      '/api/me',
+      (_) => FakeResponse(200, meFixture(photo: _photo)),
+    );
+    final put = backend.routeFor('PUT', photoPut);
+    if (put != null) {
+      backend.handle('PUT', photoPut, (request) async {
+        final answer = await put(request);
+        if (answer.statusCode >= 200 && answer.statusCode < 300) {
+          final body = answer.body;
+          _photo = body is Map<String, dynamic> && body['state'] is String
+              ? body
+              : null;
+        }
+        return answer;
+      });
+    }
+    final delete = backend.routeFor('DELETE', photoPut);
+    if (delete != null) {
+      backend.handle('DELETE', photoPut, (request) async {
+        final answer = await delete(request);
+        if (answer.statusCode >= 200 && answer.statusCode < 300) _photo = null;
+        return answer;
+      });
     }
   }
 
@@ -234,10 +323,10 @@ class PhotoRig {
     // nothing.
     await tester.pumpWidget(const SizedBox.shrink());
     backend
-      ..on('GET', '/api/me', FakeResponse(200, meFixture(photo: _photo)))
       ..emptyDiscovery()
       ..fallback ??= _memberRead;
-    tokenStore = tokens ?? _AppStore(locale: locale.languageCode);
+    _servePhoto();
+    tokenStore = _AppStore(locale: locale.languageCode);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = device.size;
     tester.view.padding = FakeViewPadding(
@@ -252,33 +341,16 @@ class PhotoRig {
       tester.view.reset();
       tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
+    container = _buildContainer(app: true);
+    addTearDown(container.dispose);
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          tokenStoreProvider.overrideWithValue(tokenStore),
-          apiClientProvider.overrideWithValue(
-            apiClientFor(backend, tokenStore),
-          ),
-          notificationSocketProvider.overrideWithValue(
-            NotificationSocket(connector: (_, _) async => _IdleConnection()),
-          ),
-          socialSignInProvider.overrideWithValue(FakeSocialSignIn()),
-          if (picker != null)
-            profilePhotoPickerProvider.overrideWithValue(picker!),
-          profilePhotoPreparerProvider.overrideWithValue(
-            preparer ?? preparerWriting(jpegBytes),
-          ),
-          imagePickerProvider.overrideWithValue(
-            imagePicker ?? FakeImagePicker(),
-          ),
-        ],
+      MemberBoundary(
+        session: backend.session,
+        container: () => container,
         child: const ShipTripApp(),
       ),
     );
     await _settle(tester);
-    container = ProviderScope.containerOf(
-      tester.element(find.byType(ShipTripApp)),
-    );
     container.read(routerProvider).goNamed(Routes.profile);
     await _settle(tester);
     addTearDown(() async {
@@ -315,9 +387,6 @@ class _AppStore extends FakeTokenStore {
   _AppStore({super.locale});
 
   @override
-  Future<String?> readAccess() async => 'access-token';
-
-  @override
   Future<String> readOrCreateInstallationId() async => 'installation';
 
   @override
@@ -339,24 +408,15 @@ class _IdleConnection implements NotificationSocketConnection {
   }
 }
 
-/// The press of a pick, as a screen makes it: the member is captured first
-/// (`SessionNotifier.beginAction`), then the controller is asked. Nothing is
-/// asked when nobody can begin an action (not signed in, or a sign-in is
-/// replacing the published member).
-Future<bool> pickPhoto(ProviderContainer container, ImageSource source) async {
-  final scope = container.read(sessionProvider.notifier).beginAction();
-  if (scope == null) return false;
-  return container.read(profilePhotoProvider.notifier).pick(source, scope);
-}
+/// The press of a pick, as a screen makes it: the controller belongs to the
+/// member's container, so it cannot outlive its member.
+Future<bool> pickPhoto(ProviderContainer container, ImageSource source) =>
+    container.read(profilePhotoProvider.notifier).pick(source);
 
-/// The press of a removal; see [pickPhoto]. Null when nothing could begin.
-Future<ProfilePhotoRemoval?> removeOwnPhoto(
+/// The press of a removal; see [pickPhoto].
+Future<ProfilePhotoRemoval> removeOwnPhoto(
   ProviderContainer container, {
   String shownVersion = 'v1',
-}) async {
-  final scope = container.read(sessionProvider.notifier).beginAction();
-  if (scope == null) return null;
-  return container
-      .read(profilePhotoProvider.notifier)
-      .remove(scope, shownVersion: shownVersion);
-}
+}) => container
+    .read(profilePhotoProvider.notifier)
+    .remove(shownVersion: shownVersion);

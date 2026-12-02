@@ -38,6 +38,7 @@ import 'package:shiptrip/core/media/pick_guard.dart';
 import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/api/api_exception.dart';
+import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/forms.dart';
@@ -51,6 +52,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/fake_image_picker.dart';
+import 'support/photo_rig.dart' show FakePendingPickStore;
 
 const _stagePath = '/api/parcels/media';
 const _createPath = '/api/parcels/delivery/v1';
@@ -115,14 +117,19 @@ final _algiers = _place(202, 'Algiers', 'DZ');
 /// behind step one. This stands a stub in for that route which pops a canned
 /// place, which is what makes the rest of the form reachable from a test.
 class _FormHarness {
-  _FormHarness(this.backend, {this.picker, this.tokens, this.imagePicker});
+  _FormHarness(
+    this.backend, {
+    this.picker,
+    this.pendingPicks,
+    this.imagePicker,
+  });
 
   final FakeBackend backend;
   final ItemPhotoPicker? picker;
 
   /// For a test about the real picker guard: the store holding the pending-pick
   /// marker, and the one `ImagePicker` the real [itemPhotoPickerProvider] asks.
-  final FakeTokenStore? tokens;
+  final FakePendingPickStore? pendingPicks;
   final ImagePicker? imagePicker;
 
   /// Places the stub picker route hands back, in order.
@@ -135,12 +142,15 @@ class _FormHarness {
     Locale locale = const Locale('en'),
   }) async {
     backend.on('GET', '/api/me', FakeResponse(200, meFixture()));
-    final tokens = this.tokens ?? FakeTokenStore();
+    final tokens = FakeTokenStore();
     container = ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
         sessionCoreProvider.overrideWithValue(backend.session),
         fakeApiClient(backend),
+        pendingPickStoreProvider.overrideWithValue(
+          pendingPicks ?? FakePendingPickStore(),
+        ),
         if (picker != null) itemPhotoPickerProvider.overrideWithValue(picker!),
         if (imagePicker != null)
           imagePickerProvider.overrideWithValue(imagePicker!),
@@ -538,7 +548,7 @@ void main() {
           );
         final harness = _FormHarness(
           backend,
-          tokens: FakeTokenStore()..pendingPick = 'identityDocument:abc',
+          pendingPicks: FakePendingPickStore(marker: 'identityDocument:abc'),
           imagePicker: FakeImagePicker()..onPick = (_) async => XFile(idFile),
         );
         await harness.pump(tester);
