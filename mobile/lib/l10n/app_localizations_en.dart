@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1033,8 +1034,7 @@ class LEn extends L {
       locale: localeName,
       other:
           'Journey updated. $count flight proofs went back for review because those flights changed.',
-      one:
-          'Journey updated. One flight proof went back for review because that flight changed.',
+      one: 'Journey updated. One flight proof went back for review because that flight changed.',
     );
     return '$_temp0';
   }
@@ -4157,10 +4157,10 @@ class LEn extends L {
   String get pricingTotalSenderCost => 'Total sender cost';
 
   @override
-  String get pricingIncrement50c => 'Increase by 50 cents';
+  String get pricingIncrementStep => 'Increase by €1';
 
   @override
-  String get pricingDecrement50c => 'Decrease by 50 cents';
+  String get pricingDecrementStep => 'Decrease by €1';
 
   @override
   String get depositSectionTitle => 'Posting deposit';

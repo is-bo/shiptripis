@@ -330,7 +330,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.offerBelowListedNote), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, l.offerSend));
+      // The typed amount, not the listed one, is what the button states.
+      await tester.tap(
+        find.widgetWithText(FilledButton, l.offerSendListed('€20.00')),
+      );
       await tester.pumpAndSettle();
       expect(
         backend
@@ -352,7 +355,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AppAmountField), findsOneWidget);
-      expect(find.text(l.offerSend), findsOneWidget);
+      // The sheet opens on the request's own €30.00, and the button says so.
+      expect(find.text(l.offerSendListed('€30.00')), findsOneWidget);
       expect(find.text(l.offerDifferentAmount), findsNothing);
     });
 

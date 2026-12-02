@@ -16,7 +16,8 @@ Status machines:
 
   Match:   pending → accepted → ... → completed | cancelled | expired
 
-  Offer:   pending  → countered (a child Offer takes over)
+  Offer:   pending  → countered  (a child Offer takes over)
+                   → superseded (the proposer raised it; a new Offer takes over)
                    → accepted   (terminal — also moves Match to accepted)
                    → declined   (terminal)
                    → withdrawn  (proposer cancels before counterparty acts)
@@ -138,6 +139,7 @@ class Offer(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         COUNTERED = "countered", "Countered"
+        SUPERSEDED = "superseded", "Superseded"
         ACCEPTED = "accepted", "Accepted"
         DECLINED = "declined", "Declined"
         WITHDRAWN = "withdrawn", "Withdrawn"
@@ -158,7 +160,7 @@ class Offer(models.Model):
         null=True,
         blank=True,
         related_name="counter_child",
-        help_text="Previous offer this one counters; null for the first offer.",
+        help_text="Previous offer this one counters; null for the first offer or a raise.",
     )
 
     proposed_by = models.CharField(max_length=10, choices=ProposedBy.choices)
@@ -344,6 +346,7 @@ class MatchEvent(models.Model):
         MATCH_CREATED = "match_created", "Match created"
         OFFER_CREATED = "offer_created", "Offer created"
         OFFER_COUNTERED = "offer_countered", "Offer countered"
+        OFFER_RAISED = "offer_raised", "Offer raised"
         OFFER_ACCEPTED = "offer_accepted", "Offer accepted"
         OFFER_DECLINED = "offer_declined", "Offer declined"
         OFFER_WITHDRAWN = "offer_withdrawn", "Offer withdrawn"

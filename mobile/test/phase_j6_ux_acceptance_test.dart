@@ -427,7 +427,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      expect(find.text(l.offerSend), findsOneWidget);
+      // The button states the amount it will send: the request's own €30.00.
+      expect(find.text(l.offerSendListed('€30.00')), findsOneWidget);
       // The trip sheet used to stay mounted underneath, so returning from the
       // negotiation screen landed on a live "Make an offer" for a Traveler the
       // sender had already proposed to.

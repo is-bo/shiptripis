@@ -140,11 +140,10 @@ const _maxDescriptionLength = 2000;
 
 /// One press of `−` or `+` on the offer, in cents.
 ///
-/// Fifty cents, which is what the app has always stepped by and what
-/// `pricingIncrement50c` says out loud in all three languages. J7A moved where
-/// the control sits and how it is drawn; it deliberately did not change what a
-/// press is worth.
-const _rewardStepCents = 50;
+/// One euro, as `pricingIncrementStep` says out loud in all three languages.
+/// J7A moved where the control sits and how it is drawn; O2 made a press worth
+/// whole euros and a held press repeat it.
+const _rewardStepCents = 100;
 
 /// The server's own ceiling (`MAX_UPLOAD_BYTES`). Checked here as well so a
 /// 12 MB camera original is refused before it is pushed up a mobile uplink.
@@ -276,6 +275,29 @@ bool requestQuoteIsCurrent(
   RequestQuoteInputs? quoted,
   RequestQuoteInputs? current,
 ) => quoted != null && quoted == current;
+
+/// Like [requestQuoteIsCurrent], but ignores the chosen reward.
+///
+/// Only the totals depend on the reward: the server's minimum, recommendation
+/// and deposit are priced from the route, the parcel and the timing (see
+/// `quote_posting_price`). So the band, the floor and the minimum check stay
+/// usable while a reward change is still being priced, instead of vanishing
+/// and pulling the screen up on every tap.
+bool requestQuoteBandIsCurrent(
+  RequestQuoteInputs? quoted,
+  RequestQuoteInputs? current,
+) =>
+    quoted != null &&
+    current != null &&
+    quoted.pickupPlaceId == current.pickupPlaceId &&
+    quoted.deliveryPlaceId == current.deliveryPlaceId &&
+    quoted.category == current.category &&
+    quoted.weightKg == current.weightKg &&
+    quoted.lengthCm == current.lengthCm &&
+    quoted.widthCm == current.widthCm &&
+    quoted.heightCm == current.heightCm &&
+    quoted.readyWindowEnd == current.readyWindowEnd &&
+    quoted.deadlineAt == current.deadlineAt;
 
 bool requestQuoteResponseMayApply({
   required int responseSequence,
@@ -888,7 +910,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         final reward = _amountProblem(l, _reward);
         if (reward != null) {
           problems['sender_proposed_reward_eur_cents'] = reward;
-        } else if (_quoteIsCurrent) {
+        } else if (_bandIsCurrent) {
           final rewardCents = AppAmountField.centsOf(_reward) ?? 0;
           final minCents = _pricingQuote!.minimumReward.minorUnits;
           if (rewardCents < minCents) {
@@ -1477,13 +1499,18 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _pricingQuote != null &&
       requestQuoteIsCurrent(_quotedInputs, _currentQuoteInputs());
 
+  /// True when the quote's band and deposit fit the form as it stands,
+  /// ignoring only the reward that is being adjusted.
+  bool get _bandIsCurrent =>
+      _pricingQuote != null &&
+      requestQuoteBandIsCurrent(_quotedInputs, _currentQuoteInputs());
+
   /// Moves the offer by one step and prices it.
   ///
-  /// The step is the app's approved €0.50 increment and is deliberately not
-  /// rounded to the nearest whole euro: a sender who typed €12.30 and pressed
-  /// `+` gets €12.80, not €13.00. The floor is the server's minimum — pressing
+  /// The step is a whole euro. The floor is the server's minimum — pressing
   /// `−` at the minimum leaves the value where it is rather than sending an
-  /// amount the server will refuse.
+  /// amount the server will refuse — and it is read from the band, which does
+  /// not change when the reward does.
   void _adjustReward(int deltaCents) {
     final currentCents =
         AppAmountField.centsOf(_reward) ??
@@ -1492,7 +1519,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             : null) ??
         _rewardStepCents * 20;
     final minCents =
-        (_quoteIsCurrent ? _pricingQuote?.minimumReward.minorUnits : null) ??
+        (_bandIsCurrent ? _pricingQuote?.minimumReward.minorUnits : null) ??
         _rewardStepCents;
     final newCents = max(minCents, currentCents + deltaCents);
     final text = Money.eurCents(newCents).editableString;
@@ -2528,8 +2555,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         )
       else ...[
         // The band the offer sits in, stated before the sender chooses rather
-        // than discovered by being refused. Both figures are the server's.
-        if (_quoteIsCurrent) ...[
+        // than discovered by being refused. Both figures are the server's, and
+        // neither depends on the reward, so the band stays while one is being
+        // priced.
+        if (_bandIsCurrent) ...[
           _OfferBand(
             minimum: _pricingQuote!.minimumReward,
             recommended: _pricingQuote!.recommendedReward,
@@ -2546,13 +2575,15 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           controller: _reward,
           errorText: _errorFor(l, 'sender_proposed_reward_eur_cents'),
           onChanged: _onRewardChanged,
-          decrementLabel: l.pricingDecrement50c,
-          incrementLabel: l.pricingIncrement50c,
+          decrementLabel: l.pricingDecrementStep,
+          incrementLabel: l.pricingIncrementStep,
           onDecrement: () => _adjustReward(-_rewardStepCents),
           onIncrement: () => _adjustReward(_rewardStepCents),
         ),
 
-        if (_quoteIsCurrent &&
+        // The typed amount is compared with the band's recommendation, so
+        // this note is instant and survives the quote refresh.
+        if (_bandIsCurrent &&
             _errorFor(l, 'sender_proposed_reward_eur_cents') == null) ...[
           if ((AppAmountField.centsOf(_reward) ?? 0) <
               _pricingQuote!.recommendedReward.minorUnits)
@@ -3137,17 +3168,27 @@ class _PricingTotalsCard extends StatelessWidget {
       ],
     );
 
-    if (isCurrent) return figures;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          liveRegion: true,
-          label: l.pricingUpdating,
-          child: const LinearProgressIndicator(minHeight: 2),
+        // The bar's slot is always reserved, even while current: inserting it
+        // only while stale pushed the card and everything below it down by its
+        // own height on every keystroke.
+        SizedBox(
+          height: 2,
+          child: isCurrent
+              ? null
+              : Semantics(
+                  liveRegion: true,
+                  label: l.pricingUpdating,
+                  child: const LinearProgressIndicator(minHeight: 2),
+                ),
         ),
         const SizedBox(height: AppSpace.xs),
-        ExcludeSemantics(child: Opacity(opacity: 0.4, child: figures)),
+        ExcludeSemantics(
+          excluding: !isCurrent,
+          child: Opacity(opacity: isCurrent ? 1 : 0.4, child: figures),
+        ),
       ],
     );
   }

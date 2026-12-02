@@ -7263,17 +7263,17 @@ abstract class L {
   /// **'Total sender cost'**
   String get pricingTotalSenderCost;
 
-  /// No description provided for @pricingIncrement50c.
+  /// No description provided for @pricingIncrementStep.
   ///
   /// In en, this message translates to:
-  /// **'Increase by 50 cents'**
-  String get pricingIncrement50c;
+  /// **'Increase by €1'**
+  String get pricingIncrementStep;
 
-  /// No description provided for @pricingDecrement50c.
+  /// No description provided for @pricingDecrementStep.
   ///
   /// In en, this message translates to:
-  /// **'Decrease by 50 cents'**
-  String get pricingDecrement50c;
+  /// **'Decrease by €1'**
+  String get pricingDecrementStep;
 
   /// No description provided for @depositSectionTitle.
   ///

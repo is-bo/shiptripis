@@ -2108,8 +2108,8 @@
   "pricingTravelerReceives": "Traveler receives",
   "pricingPlatformFee": "Wassla fee",
   "pricingTotalSenderCost": "Total sender cost",
-  "pricingIncrement50c": "Increase by 50 cents",
-  "pricingDecrement50c": "Decrease by 50 cents",
+  "pricingIncrementStep": "Increase by €1",
+  "pricingDecrementStep": "Decrease by €1",
   "depositSectionTitle": "Posting deposit",
   "depositPresetMin": "Minimum ({amount})",
   "@depositPresetMin": {

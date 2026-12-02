@@ -893,6 +893,7 @@ class PageTests(FindTravelersFixture, TestCase):
                     {
                         "view_journey": True,
                         "propose_offer": False,
+                        "view_offer": False,
                         "update_parcel": True,
                     },
                 )
@@ -933,7 +934,12 @@ class PageTests(FindTravelersFixture, TestCase):
         )
         self.assertEqual(
             {action["code"]: action["available"] for action in row["actions"]},
-            {"view_journey": True, "propose_offer": True, "update_parcel": False},
+            {
+                "view_journey": True,
+                "propose_offer": True,
+                "view_offer": False,
+                "update_parcel": False,
+            },
         )
 
     def test_a_row_carries_the_four_numbers_the_propose_sheet_renders(self):
@@ -1159,6 +1165,7 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "economics",
                 "parcel_update",
                 "proposal",
+                "negotiation",
                 "actions",
             },
         )
@@ -1213,11 +1220,12 @@ class ReadCostTests(FindTravelersFixture, TestCase):
         self.assertLessEqual(forty_queries, 10, forty_queries)
 
         # J1.2 measured the scan itself at five queries. J4 is that plus the
-        # two grouped trust aggregates, and the sum is pinned so a future field
-        # cannot quietly add a third read.
+        # two grouped trust aggregates, and O2 adds the two negotiation reads
+        # (waiting offers and decline history). The sum is pinned so a future
+        # field cannot quietly add a fifth read.
         with CaptureQueriesContext(connection) as scan:
             self.candidates()
-        self.assertEqual(forty_queries - len(scan.captured_queries), 2)
+        self.assertEqual(forty_queries - len(scan.captured_queries), 4)
 
     def test_the_two_trust_aggregates_are_the_only_addition(self):
         from apps.matching.find_travelers import TRUST_AS_TRAVELER, trust_signals

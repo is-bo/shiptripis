@@ -407,7 +407,8 @@ class Phase2BOfferActionTests(Phase2BContractTestCase):
 
         assert proposal.data["awaiting_party"] == "traveler"
         assert proposal.data["awaiting_user_id"] == self.traveler.id
-        assert proposal.data["allowed_actions"] == ["withdraw"]
+        # O2: the sender's own waiting offer can be raised or withdrawn.
+        assert proposal.data["allowed_actions"] == ["raise", "withdraw"]
 
         traveler_view = self.offers_for(self.traveler, match_id)[0]
         assert traveler_view["awaiting_party"] == "traveler"

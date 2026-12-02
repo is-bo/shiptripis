@@ -330,13 +330,13 @@ void main() {
   // ---------------------------------------------------------------------------
 
   group('J7A — Request creation & Boost timing', () {
-    test('€0.50 increment alignment and currency step rules', () {
+    test('€1 increment alignment and currency step rules', () {
       final base = Money.eurCents(3000);
-      final stepUp = Money.eurCents(base.minorUnits + 50);
-      final stepDown = Money.eurCents(base.minorUnits - 50);
-      expect(stepUp.minorUnits, equals(3050));
-      expect(stepDown.minorUnits, equals(2950));
-      expect(stepUp.format(const Locale('en')), equals('€30.50'));
+      final stepUp = Money.eurCents(base.minorUnits + 100);
+      final stepDown = Money.eurCents(base.minorUnits - 100);
+      expect(stepUp.minorUnits, equals(3100));
+      expect(stepDown.minorUnits, equals(2900));
+      expect(stepUp.format(const Locale('en')), equals('€31.00'));
     });
   });
 

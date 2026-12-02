@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1030,8 +1031,7 @@ class LAr extends L {
       many: 'تم تحديث الرحلة. أُعيد $count إثباتاً إلى المراجعة.',
       few: 'تم تحديث الرحلة. أُعيدت $count إثباتات إلى المراجعة.',
       two: 'تم تحديث الرحلة. أُعيد إثباتا رحلتين إلى المراجعة.',
-      one:
-          'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
+      one: 'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
       zero: 'تم تحديث الرحلة.',
     );
     return '$_temp0';
@@ -4156,10 +4156,10 @@ class LAr extends L {
   String get pricingTotalSenderCost => 'إجمالي تكلفة المُرسِل';
 
   @override
-  String get pricingIncrement50c => 'زيادة 50 سنتاً';
+  String get pricingIncrementStep => 'زيادة بمقدار 1 €';
 
   @override
-  String get pricingDecrement50c => 'إنقاص 50 سنتاً';
+  String get pricingDecrementStep => 'إنقاص بمقدار 1 €';
 
   @override
   String get depositSectionTitle => 'عربون النشر';

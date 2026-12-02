@@ -1728,6 +1728,10 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     final listed = economics?.listed;
     final offeringListed = _offeringListed;
     final enteredCents = AppAmountField.centsOf(_reward);
+    // The primary action states the price it will send, whether that is the
+    // traveller's listed price or one the sender typed. An empty or unusable
+    // field falls back to the plain action; tapping it says why.
+    final offerCents = offeringListed?.reward ?? enteredCents;
 
     return AppSheet(
       title: l.offerProposeTitle,
@@ -1736,11 +1740,9 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           AppButton(
-            label: offeringListed == null
+            label: offerCents == null || offerCents <= 0
                 ? l.offerSend
-                : l.offerSendListed(
-                    Money.eurCents(offeringListed.reward).format(locale),
-                  ),
+                : l.offerSendListed(Money.eurCents(offerCents).format(locale)),
             isLoading: _busy,
             onPressed: canPropose ? _send : null,
           ),
