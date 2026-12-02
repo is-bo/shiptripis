@@ -134,8 +134,8 @@ void main() {
       ),
     );
 
-    expect(find.text('September 20, 2026'), findsOneWidget);
-    expect(find.text('September 21, 2026'), findsOneWidget);
+    expect(find.text('Sun, Sep 20'), findsOneWidget);
+    expect(find.text('Mon, Sep 21'), findsOneWidget);
     expect(find.text('Departure at 22:00'), findsOneWidget);
     expect(find.text('Final arrival at 02:00'), findsOneWidget);
   });
