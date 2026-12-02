@@ -63,6 +63,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../common/status_copy.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
+import '../requests/request_labels.dart' show requestWeightLabel;
 import 'offer_deadline.dart';
 
 class NegotiationScreen extends ConsumerStatefulWidget {
@@ -436,6 +437,9 @@ class _Header extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final parcel = match.parcel;
+    final weight = parcel == null
+        ? ''
+        : requestWeightLabel(context, parcel.actualWeightKg, parcel.category);
 
     return AppCard(
       child: Column(
@@ -471,10 +475,10 @@ class _Header extends StatelessWidget {
               to: parcel.destination!.coarseLabel,
             ),
           ],
-          if (parcel?.actualWeightKg != null) ...[
+          if (weight.isNotEmpty) ...[
             const SizedBox(height: AppSpace.md),
             Text(
-              formatWeight(context, parcel!.actualWeightKg),
+              weight,
               style: text.bodySmall?.copyWith(color: c.textSecondary),
             ),
           ],

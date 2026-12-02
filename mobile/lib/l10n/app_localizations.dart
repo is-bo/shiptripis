@@ -237,6 +237,12 @@ abstract class L {
   /// **'Clear'**
   String get actionClear;
 
+  /// No description provided for @actionStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get actionStartOver;
+
   /// No description provided for @actionContactSupport.
   ///
   /// In en, this message translates to:
@@ -4971,6 +4977,30 @@ abstract class L {
   /// **'Available for pickup until'**
   String get requestReadyUntil;
 
+  /// No description provided for @requestPickupToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get requestPickupToday;
+
+  /// No description provided for @requestPickupTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get requestPickupTomorrow;
+
+  /// No description provided for @requestPickupNext7.
+  ///
+  /// In en, this message translates to:
+  /// **'Next 7 days'**
+  String get requestPickupNext7;
+
+  /// No description provided for @requestPickupChooseDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose dates'**
+  String get requestPickupChooseDates;
+
   /// No description provided for @requestReadyWindow.
   ///
   /// In en, this message translates to:
@@ -4988,6 +5018,30 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Choose the latest delivery time, at or after the end of the pickup window.'**
   String get requestDeadlineHelp;
+
+  /// No description provided for @requestDeadlineSameDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Same day'**
+  String get requestDeadlineSameDay;
+
+  /// No description provided for @requestDeadlineNextDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day'**
+  String get requestDeadlineNextDay;
+
+  /// No description provided for @requestDeadlineThreeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Within 3 days'**
+  String get requestDeadlineThreeDays;
+
+  /// No description provided for @requestDeadlineChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get requestDeadlineChoose;
 
   /// No description provided for @requestWeightHelp.
   ///
@@ -5054,6 +5108,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Confirm all five before you post.'**
   String get requestAckAllRequired;
+
+  /// No description provided for @requestDraftKept.
+  ///
+  /// In en, this message translates to:
+  /// **'We kept what you entered last time.'**
+  String get requestDraftKept;
 
   /// No description provided for @requestPostAction.
   ///

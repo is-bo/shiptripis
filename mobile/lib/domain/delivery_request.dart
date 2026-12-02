@@ -45,6 +45,15 @@ enum RequestStatus {
 
 enum ItemCategory { documents, smallBox, electronics, clothing, other, unknown }
 
+/// The category as the API names it. One home: the create body and the draft
+/// quote must classify a parcel the same way, or the quote is priced for a
+/// different parcel than the one posted.
+String itemCategoryWire(ItemCategory category) => switch (category) {
+  ItemCategory.smallBox => 'small_box',
+  ItemCategory.unknown => 'other',
+  _ => category.name,
+};
+
 /// What a stored parcel image is for.
 ///
 /// The required photograph of the item is not interchangeable with anything

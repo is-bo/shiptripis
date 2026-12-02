@@ -828,17 +828,25 @@ extension AppNavigation on BuildContext {
   /// Opens the request form, optionally with the route already chosen (a trip
   /// the sender found in Browse). A guest makes an account first, and the
   /// form then opens with the same route, on top of the same screen.
+  ///
+  /// [tripStops] are the chosen trip's stops, shown on the route step as
+  /// one-tap chips so the segment can be adjusted without picking again.
   Future<void> openRequestCreate({
     CanonicalPlace? pickup,
     CanonicalPlace? delivery,
+    List<CanonicalPlace> tripStops = const [],
   }) async {
     final router = GoRouter.of(this);
     if (!await ensureAccount(this, AccountReason.postRequest)) return;
     await router.pushNamed<void>(
       Routes.requestCreate,
-      extra: pickup == null && delivery == null
+      extra: pickup == null && delivery == null && tripStops.isEmpty
           ? null
-          : RequestRoutePrefill(pickup: pickup, delivery: delivery),
+          : RequestRoutePrefill(
+              pickup: pickup,
+              delivery: delivery,
+              tripStops: tripStops,
+            ),
     );
   }
 

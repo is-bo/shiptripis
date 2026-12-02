@@ -19,6 +19,7 @@
 library;
 
 import '../core/money/money.dart';
+import 'delivery_request.dart' show ItemCategory;
 import 'discovery.dart';
 import 'json.dart';
 import 'location.dart';
@@ -309,6 +310,7 @@ class MatchParcel {
   const MatchParcel({
     required this.id,
     required this.kind,
+    this.category = ItemCategory.unknown,
     this.actualWeightKg,
     this.targetTravelerId,
     this.origin,
@@ -321,6 +323,11 @@ class MatchParcel {
     return MatchParcel(
       id: readInt(json['id']) ?? 0,
       kind: readText(json['kind']),
+      category: readEnum(
+        json['category'],
+        ItemCategory.values,
+        fallback: ItemCategory.unknown,
+      ),
       actualWeightKg: readDouble(json['actual_weight_kg']),
       targetTravelerId: readInt(json['target_traveler_id']),
       // Either a coarse Location or, for a legacy row, an airport. Both are
@@ -332,6 +339,9 @@ class MatchParcel {
 
   final int id;
   final String kind;
+
+  /// `unknown` when an older payload carries none.
+  final ItemCategory category;
   final double? actualWeightKg;
   final int? targetTravelerId;
   final AppLocation? origin;

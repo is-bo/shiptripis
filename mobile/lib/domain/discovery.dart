@@ -13,6 +13,7 @@
 library;
 
 import '../core/money/money.dart';
+import 'delivery_request.dart' show ItemCategory;
 import 'find_travelers.dart' show RouteDifference;
 import 'json.dart';
 import 'location.dart';
@@ -286,6 +287,7 @@ class CandidateRequest {
   const CandidateRequest({
     required this.id,
     required this.senderId,
+    this.category = ItemCategory.unknown,
     this.pickup,
     this.delivery,
     this.actualWeightKg,
@@ -301,6 +303,11 @@ class CandidateRequest {
     return CandidateRequest(
       id: readInt(json['id']) ?? 0,
       senderId: readInt(json['sender_id']) ?? 0,
+      category: readEnum(
+        json['category'],
+        ItemCategory.values,
+        fallback: ItemCategory.unknown,
+      ),
       pickup:
           AppLocation.maybe(json['pickup']) ??
           AppLocation.maybe(json['pickup_place']),
@@ -319,6 +326,9 @@ class CandidateRequest {
 
   final int id;
   final int senderId;
+
+  /// `unknown` when an older payload carries none.
+  final ItemCategory category;
   final AppLocation? pickup;
   final AppLocation? delivery;
   final double? actualWeightKg;

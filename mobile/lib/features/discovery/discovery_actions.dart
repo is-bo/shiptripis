@@ -314,10 +314,15 @@ class PostForRoute extends TripChoice {
 
 /// Opens the full trip card and, if the sender acts on it, carries on to Find
 /// Travelers or the request form.
+///
+/// [filter] is the Browse filter the sender was looking at. When it names a
+/// city or a country, the form opens on that part of the trip rather than on
+/// the whole route; Home passes none.
 Future<void> showTripPreview(
   BuildContext context,
   TripCard card, {
   bool canAct = true,
+  BrowseFilter? filter,
 }) async {
   final choice = await showAppSheet<TripChoice>(
     context,
@@ -328,11 +333,11 @@ Future<void> showTripPreview(
     case ChooseRequest(:final requestId):
       context.openDiscovery(requestId, focusJourneyId: card.journeyId);
     case PostForRoute():
-      final first = card.stops.isEmpty ? null : card.stops.first;
-      final last = card.stops.length < 2 ? null : card.stops.last;
+      final segment = tripSegmentFor(card.stops, filter);
       await context.openRequestCreate(
-        pickup: first?.toLocality(),
-        delivery: last?.toLocality(),
+        pickup: segment?.pickup.toLocality(),
+        delivery: segment?.delivery.toLocality(),
+        tripStops: [for (final stop in card.stops) stop.toLocality()],
       );
   }
 }
@@ -764,7 +769,9 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
             icon: Icons.category_outlined,
             value: Text(itemCategoryLabel(l, card.category)),
           ),
-          if (card.weightKg != null)
+          // Documents have no weight of their own; the category row above
+          // says what they are.
+          if (card.category != ItemCategory.documents && card.weightKg != null)
             DetailRow(
               label: l.requestWeight,
               icon: Icons.scale_outlined,
