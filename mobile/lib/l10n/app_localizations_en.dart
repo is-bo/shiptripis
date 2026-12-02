@@ -2226,23 +2226,16 @@ class LEn extends L {
       'Anyone who sees your first name also sees this photo, visitors included.';
 
   @override
-  String get profilePhotoFormatRule =>
-      'JPEG, PNG or WebP, up to 10 MB. It is cropped to a centred square.';
-
-  @override
   String get profilePhotoTake => 'Take a photo';
 
   @override
   String get profilePhotoChoose => 'Choose from library';
 
   @override
-  String get profilePhotoChange => 'Change photo';
-
-  @override
   String get profilePhotoRemove => 'Remove photo';
 
   @override
-  String get profilePhotoPreview => 'Your new photo';
+  String get profilePhotoView => 'View photo';
 
   @override
   String get profilePhotoUploading => 'Uploading your photo…';

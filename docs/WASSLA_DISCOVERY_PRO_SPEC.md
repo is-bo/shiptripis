@@ -629,7 +629,9 @@ reversing plan decision 5.1b. Fix plan P3A (server) and P3B (app). The rule live
 ### 21.1 The member's photo
 
 - **Optional.** A member may add one photo, replace it and remove it, from Profile. Nobody is asked
-  for one, and the ID-check selfie is never used as one.
+  for one, and the ID-check selfie is never used as one. The picture at the top of Profile is the
+  control (Ismail, 2026-12-02, N-01): tapping it offers taking a photo, choosing one, and, when there is
+  a photo, viewing and removing it; there is no separate photo block.
 - **Accepted:** JPEG, PNG or WebP, at most 10 MiB, its type read from the bytes. Anything else is
   refused with a stable code: `profile_photo_media_type_unsupported` (also a file that cannot be decoded
   or claims more than 40 million pixels), `profile_photo_too_large`, `profile_photo_missing`, and

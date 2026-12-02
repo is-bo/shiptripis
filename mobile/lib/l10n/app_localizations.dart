@@ -3951,12 +3951,6 @@ abstract class L {
   /// **'Anyone who sees your first name also sees this photo, visitors included.'**
   String get profilePhotoHelpActive;
 
-  /// No description provided for @profilePhotoFormatRule.
-  ///
-  /// In en, this message translates to:
-  /// **'JPEG, PNG or WebP, up to 10 MB. It is cropped to a centred square.'**
-  String get profilePhotoFormatRule;
-
   /// No description provided for @profilePhotoTake.
   ///
   /// In en, this message translates to:
@@ -3969,23 +3963,17 @@ abstract class L {
   /// **'Choose from library'**
   String get profilePhotoChoose;
 
-  /// No description provided for @profilePhotoChange.
-  ///
-  /// In en, this message translates to:
-  /// **'Change photo'**
-  String get profilePhotoChange;
-
   /// No description provided for @profilePhotoRemove.
   ///
   /// In en, this message translates to:
   /// **'Remove photo'**
   String get profilePhotoRemove;
 
-  /// No description provided for @profilePhotoPreview.
+  /// No description provided for @profilePhotoView.
   ///
   /// In en, this message translates to:
-  /// **'Your new photo'**
-  String get profilePhotoPreview;
+  /// **'View photo'**
+  String get profilePhotoView;
 
   /// No description provided for @profilePhotoUploading.
   ///

@@ -2224,23 +2224,16 @@ class LAr extends L {
       'كل من يرى اسمك الأول يرى هذه الصورة أيضاً، بمن فيهم الزوّار.';
 
   @override
-  String get profilePhotoFormatRule =>
-      'JPEG أو PNG أو WebP، حتى 10 ميغابايت. تُقصّ الصورة إلى مربّع في المنتصف.';
-
-  @override
   String get profilePhotoTake => 'التقاط صورة';
 
   @override
   String get profilePhotoChoose => 'اختيار من المعرض';
 
   @override
-  String get profilePhotoChange => 'تغيير الصورة';
-
-  @override
   String get profilePhotoRemove => 'إزالة الصورة';
 
   @override
-  String get profilePhotoPreview => 'صورتك الجديدة';
+  String get profilePhotoView => 'عرض الصورة';
 
   @override
   String get profilePhotoUploading => 'جارٍ رفع صورتك…';

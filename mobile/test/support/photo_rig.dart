@@ -24,6 +24,7 @@ import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/design/components/sheets.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/features/profile/profile_photo_section.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -145,6 +146,89 @@ Finder photoButton(String label) => find.widgetWithText(AppButton, label);
 
 bool photoButtonEnabled(WidgetTester tester, String label) =>
     tester.widget<AppButton>(photoButton(label)).onPressed != null;
+
+/// The open photo sheet. A predicate, because the sheet's options carry a
+/// private type and `find.byType` cannot name a generic instantiation.
+Finder get photoSheet =>
+    find.byWidgetPredicate((widget) => widget is AppChoiceSheet);
+
+/// The passport avatar is one button; while the photo is busy it has no tap.
+bool photoAvatarEnabled(WidgetTester tester) =>
+    tester
+        .widget<InkWell>(
+          find.descendant(
+            of: find.byType(ProfilePhotoAvatar),
+            matching: find.byType(InkWell),
+          ),
+        )
+        .onTap !=
+    null;
+
+/// Opens the photo sheet from the passport avatar and waits for it to be on
+/// screen and its options pressable. Not for a busy avatar: that one opens
+/// nothing.
+Future<void> openPhotoSheet(WidgetTester tester) async {
+  final avatar = find.byType(ProfilePhotoAvatar);
+  // In a lazy list a notice action can have scrolled the card, avatar and
+  // all, out of the built range: the card is at the top, so scroll up to it.
+  if (avatar.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      avatar,
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(avatar);
+  await tester.pump();
+  // A sheet an earlier action closed may still be sliding away; tapping now
+  // would open the next one over it.
+  await untilReached(tester, () => photoSheet.evaluate().isEmpty);
+  await tester.tap(avatar);
+  // The sheet builds below the viewport and slides up: wait until it has
+  // stopped moving, or an option tapped now could be below the visible part.
+  double? lastBottom;
+  await untilReached(tester, () {
+    if (photoSheet.evaluate().isEmpty) {
+      lastBottom = null;
+      return false;
+    }
+    final bottom = tester.getRect(photoSheet).bottom;
+    final still = lastBottom == bottom;
+    lastBottom = bottom;
+    return still;
+  });
+}
+
+Finder _option(String label) =>
+    find.descendant(of: photoSheet, matching: find.text(label));
+
+/// Scrolls the open sheet until the option labelled [label] is built and on
+/// screen, and returns its finder. A small screen or large text can push the
+/// later options out of the list's lazy range.
+Future<Finder> revealPhotoOption(WidgetTester tester, String label) async {
+  final option = _option(label);
+  await tester.scrollUntilVisible(
+    option,
+    60,
+    scrollable: find.descendant(
+      of: photoSheet,
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await tester.pump();
+  return option;
+}
+
+/// Opens the photo sheet and presses the option labelled [label].
+Future<void> choosePhotoAction(WidgetTester tester, String label) async {
+  await openPhotoSheet(tester);
+  final option = await revealPhotoOption(tester, label);
+  await untilReached(tester, () => option.hitTestable().evaluate().isNotEmpty);
+  await tester.tap(option);
+  // Let the sheet finish sliding away: acting now could find its list twice
+  // or tap through its fading barrier.
+  await untilReached(tester, () => photoSheet.evaluate().isEmpty);
+}
 
 class PhotoRig {
   PhotoRig(
@@ -283,13 +367,22 @@ class PhotoRig {
       tester,
       Scaffold(
         body: Consumer(
-          builder: (context, ref, _) => ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              ProfilePhotoSection(account: ref.watch(accountProvider)!),
-              ...below,
-            ],
-          ),
+          builder: (context, ref, _) {
+            final account = ref.watch(accountProvider)!;
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                // Loose constraints, as beside the name in the passport card:
+                // a ListView alone would stretch the avatar to the full width.
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ProfilePhotoAvatar(account: account),
+                ),
+                ProfilePhotoNotices(account: account),
+                ...below,
+              ],
+            );
+          },
         ),
       ),
       container: container,
