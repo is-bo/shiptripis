@@ -1990,5 +1990,17 @@
   "routeTimeHere": "Temps sur place : {duration}",
   "routeOther": "Autre",
   "routeHoursLabel": "Heures",
-  "routeMinutesLabel": "Minutes"
+  "routeMinutesLabel": "Minutes",
+  "tripDetailsTitle": "Détails du trajet",
+  "itineraryDepartureAt": "Départ à {time}",
+  "itineraryArrivalAt": "Arrivée à {time}",
+  "itineraryFinalArrivalAt": "Arrivée finale à {time}",
+  "itineraryTransferTime": "Correspondance : {duration}",
+  "itineraryLocalTimes": "Heures locales de chaque ville",
+  "itineraryStartsEarlier": "Le trajet commence plus tôt",
+  "itineraryContinuesAfter": "Le trajet continue ensuite",
+  "itineraryParcelPickup": "Votre colis monte ici",
+  "itineraryParcelDropoff": "Votre colis descend ici",
+  "tripYourParcel": "Votre colis",
+  "homeNoDeliveriesYet": "Aucune livraison en cours"
 }

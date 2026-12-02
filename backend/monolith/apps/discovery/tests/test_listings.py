@@ -52,6 +52,16 @@ class TripsListingTests(DiscoveryWorld, TestCase):
         self.assertEqual(card["free_weight_kg"], 8)
         self.assertEqual(card["departs_at"], self.flight_leg.depart_at.isoformat())
 
+    def test_a_stop_is_a_city_with_its_clock_and_nothing_else(self):
+        stops = self.card_for(self.journey)["stops"]
+        for stop in stops:
+            self.assertEqual(set(stop), {"place_id", "label", "country_code", "time_zone"})
+        # The app shows each leg's times on the clock of the city it leaves or reaches.
+        self.assertEqual(
+            [stop["time_zone"] for stop in stops],
+            ["Europe/Paris", "Africa/Algiers", "Africa/Algiers"],
+        )
+
     def test_the_caller_never_sees_their_own_journey(self):
         self.assertEqual(self.ids(self.traveler), [])
 

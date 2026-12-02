@@ -239,6 +239,7 @@ class RouteStopNode {
     required this.label,
     this.countryCode,
     this.airportIata,
+    this.timeZone,
     this.arriveAt,
     this.departAt,
   });
@@ -248,6 +249,7 @@ class RouteStopNode {
     label: readText(json['label']),
     countryCode: readString(json['country_code']),
     airportIata: readString(json['airport_iata']),
+    timeZone: readString(json['time_zone']),
     arriveAt: readDate(json['arrive_at']),
     departAt: readDate(json['depart_at']),
   );
@@ -256,6 +258,9 @@ class RouteStopNode {
   final String label;
   final String? countryCode;
   final String? airportIata;
+
+  /// The city's IANA zone; times at this stop read on its clock.
+  final String? timeZone;
 
   /// Null on the first stop — nothing has arrived there yet.
   final DateTime? arriveAt;

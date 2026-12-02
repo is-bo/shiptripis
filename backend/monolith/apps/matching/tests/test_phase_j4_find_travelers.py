@@ -294,6 +294,7 @@ class RouteProjectionTests(FindTravelersFixture, TestCase):
                     "label",
                     "country_code",
                     "airport_iata",
+                    "time_zone",
                     "arrive_at",
                     "depart_at",
                 },

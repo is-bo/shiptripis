@@ -11960,6 +11960,78 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Minutes'**
   String get routeMinutesLabel;
+
+  /// tripDetailsTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Trip details'**
+  String get tripDetailsTitle;
+
+  /// itineraryDepartureAt
+  ///
+  /// In en, this message translates to:
+  /// **'Departure at {time}'**
+  String itineraryDepartureAt(String time);
+
+  /// itineraryArrivalAt
+  ///
+  /// In en, this message translates to:
+  /// **'Arrival at {time}'**
+  String itineraryArrivalAt(String time);
+
+  /// itineraryFinalArrivalAt
+  ///
+  /// In en, this message translates to:
+  /// **'Final arrival at {time}'**
+  String itineraryFinalArrivalAt(String time);
+
+  /// itineraryTransferTime
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer time: {duration}'**
+  String itineraryTransferTime(String duration);
+
+  /// itineraryLocalTimes
+  ///
+  /// In en, this message translates to:
+  /// **'Times are local to each city'**
+  String get itineraryLocalTimes;
+
+  /// itineraryStartsEarlier
+  ///
+  /// In en, this message translates to:
+  /// **'The trip starts earlier'**
+  String get itineraryStartsEarlier;
+
+  /// itineraryContinuesAfter
+  ///
+  /// In en, this message translates to:
+  /// **'The trip continues after'**
+  String get itineraryContinuesAfter;
+
+  /// itineraryParcelPickup
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel boards here'**
+  String get itineraryParcelPickup;
+
+  /// itineraryParcelDropoff
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel gets off here'**
+  String get itineraryParcelDropoff;
+
+  /// tripYourParcel
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel'**
+  String get tripYourParcel;
+
+  /// homeNoDeliveriesYet
+  ///
+  /// In en, this message translates to:
+  /// **'No active deliveries'**
+  String get homeNoDeliveriesYet;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

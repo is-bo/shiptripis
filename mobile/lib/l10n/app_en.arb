@@ -3629,5 +3629,73 @@
   "routeMinutesLabel": "Minutes",
   "@routeMinutesLabel": {
     "description": "routeMinutesLabel"
+  },
+  "tripDetailsTitle": "Trip details",
+  "@tripDetailsTitle": {
+    "description": "tripDetailsTitle"
+  },
+  "itineraryDepartureAt": "Departure at {time}",
+  "@itineraryDepartureAt": {
+    "description": "itineraryDepartureAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryArrivalAt": "Arrival at {time}",
+  "@itineraryArrivalAt": {
+    "description": "itineraryArrivalAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryFinalArrivalAt": "Final arrival at {time}",
+  "@itineraryFinalArrivalAt": {
+    "description": "itineraryFinalArrivalAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryTransferTime": "Transfer time: {duration}",
+  "@itineraryTransferTime": {
+    "description": "itineraryTransferTime",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryLocalTimes": "Times are local to each city",
+  "@itineraryLocalTimes": {
+    "description": "itineraryLocalTimes"
+  },
+  "itineraryStartsEarlier": "The trip starts earlier",
+  "@itineraryStartsEarlier": {
+    "description": "itineraryStartsEarlier"
+  },
+  "itineraryContinuesAfter": "The trip continues after",
+  "@itineraryContinuesAfter": {
+    "description": "itineraryContinuesAfter"
+  },
+  "itineraryParcelPickup": "Your parcel boards here",
+  "@itineraryParcelPickup": {
+    "description": "itineraryParcelPickup"
+  },
+  "itineraryParcelDropoff": "Your parcel gets off here",
+  "@itineraryParcelDropoff": {
+    "description": "itineraryParcelDropoff"
+  },
+  "tripYourParcel": "Your parcel",
+  "@tripYourParcel": {
+    "description": "tripYourParcel"
+  },
+  "homeNoDeliveriesYet": "No active deliveries",
+  "@homeNoDeliveriesYet": {
+    "description": "homeNoDeliveriesYet"
   }
 }

@@ -6943,4 +6943,48 @@ class LAr extends L {
 
   @override
   String get routeMinutesLabel => 'الدقائق';
+
+  @override
+  String get tripDetailsTitle => 'تفاصيل الرحلة';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'المغادرة في $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'الوصول في $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'الوصول النهائي في $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'مدة التوقف: $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'الأوقات بالتوقيت المحلي لكل مدينة';
+
+  @override
+  String get itineraryStartsEarlier => 'تبدأ الرحلة قبل ذلك';
+
+  @override
+  String get itineraryContinuesAfter => 'تستمر الرحلة بعد ذلك';
+
+  @override
+  String get itineraryParcelPickup => 'يستلم المسافر طردك هنا';
+
+  @override
+  String get itineraryParcelDropoff => 'يسلّم المسافر طردك هنا';
+
+  @override
+  String get tripYourParcel => 'طردك';
+
+  @override
+  String get homeNoDeliveriesYet => 'لا توجد عمليات توصيل جارية';
 }

@@ -367,7 +367,8 @@ def _stop(
     construction — that is the continuity rule — so this only ever chooses
     between two spellings of one place.
 
-    Catalogue identity and label only. No coordinates: a `Place` summary has
+    Catalogue identity, label and the city's time zone (so each time reads on
+    the clock of its own city) only. No coordinates: a `Place` summary has
     never carried them pre-funding, and a browse card is not the place to
     start.
     """
@@ -390,6 +391,7 @@ def _stop(
         "label": label,
         "country_code": country_code,
         "airport_iata": (airport.iata_code or None) if airport else None,
+        "time_zone": locality.time_zone if locality else None,
         "arrive_at": _isoformat(arrive_at),
         "depart_at": _isoformat(depart_at),
     }

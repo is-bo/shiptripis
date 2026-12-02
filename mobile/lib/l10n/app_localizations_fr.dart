@@ -7056,4 +7056,48 @@ class LFr extends L {
 
   @override
   String get routeMinutesLabel => 'Minutes';
+
+  @override
+  String get tripDetailsTitle => 'Détails du trajet';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'Départ à $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'Arrivée à $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'Arrivée finale à $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'Correspondance : $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'Heures locales de chaque ville';
+
+  @override
+  String get itineraryStartsEarlier => 'Le trajet commence plus tôt';
+
+  @override
+  String get itineraryContinuesAfter => 'Le trajet continue ensuite';
+
+  @override
+  String get itineraryParcelPickup => 'Votre colis monte ici';
+
+  @override
+  String get itineraryParcelDropoff => 'Votre colis descend ici';
+
+  @override
+  String get tripYourParcel => 'Votre colis';
+
+  @override
+  String get homeNoDeliveriesYet => 'Aucune livraison en cours';
 }

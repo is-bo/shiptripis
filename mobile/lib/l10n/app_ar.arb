@@ -1990,5 +1990,17 @@
   "routeTimeHere": "المدة هنا: {duration}",
   "routeOther": "أخرى",
   "routeHoursLabel": "الساعات",
-  "routeMinutesLabel": "الدقائق"
+  "routeMinutesLabel": "الدقائق",
+  "tripDetailsTitle": "تفاصيل الرحلة",
+  "itineraryDepartureAt": "المغادرة في {time}",
+  "itineraryArrivalAt": "الوصول في {time}",
+  "itineraryFinalArrivalAt": "الوصول النهائي في {time}",
+  "itineraryTransferTime": "مدة التوقف: {duration}",
+  "itineraryLocalTimes": "الأوقات بالتوقيت المحلي لكل مدينة",
+  "itineraryStartsEarlier": "تبدأ الرحلة قبل ذلك",
+  "itineraryContinuesAfter": "تستمر الرحلة بعد ذلك",
+  "itineraryParcelPickup": "يستلم المسافر طردك هنا",
+  "itineraryParcelDropoff": "يسلّم المسافر طردك هنا",
+  "tripYourParcel": "طردك",
+  "homeNoDeliveriesYet": "لا توجد عمليات توصيل جارية"
 }

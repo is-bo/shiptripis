@@ -6971,4 +6971,48 @@ class LEn extends L {
 
   @override
   String get routeMinutesLabel => 'Minutes';
+
+  @override
+  String get tripDetailsTitle => 'Trip details';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'Departure at $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'Arrival at $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'Final arrival at $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'Transfer time: $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'Times are local to each city';
+
+  @override
+  String get itineraryStartsEarlier => 'The trip starts earlier';
+
+  @override
+  String get itineraryContinuesAfter => 'The trip continues after';
+
+  @override
+  String get itineraryParcelPickup => 'Your parcel boards here';
+
+  @override
+  String get itineraryParcelDropoff => 'Your parcel gets off here';
+
+  @override
+  String get tripYourParcel => 'Your parcel';
+
+  @override
+  String get homeNoDeliveriesYet => 'No active deliveries';
 }
