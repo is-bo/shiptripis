@@ -240,7 +240,7 @@ class DepositPublicationTests(DepositTestCase):
                 "sender_proposed_reward_eur_cents": 2_000,
                 "title": "Deposit gated parcel",
                 "description": "Safe test parcel",
-                "category": "documents",
+                "category": "small_box",
                 "description_is_accurate": True,
                 "item_is_legal": True,
                 "no_prohibited_goods": True,

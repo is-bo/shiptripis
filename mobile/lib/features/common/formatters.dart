@@ -95,6 +95,7 @@ String formatDuration(BuildContext context, Duration duration) {
   final hours = duration.inHours;
   final minutes = duration.inMinutes.remainder(60);
   if (hours == 0) return l.unitDurationM(minutes);
+  if (minutes == 0) return l.unitDurationH(hours);
   return l.unitDurationHm(hours, minutes);
 }
 

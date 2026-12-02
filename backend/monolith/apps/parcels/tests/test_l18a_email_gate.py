@@ -94,7 +94,7 @@ class SenderEmailGateTests(TestCase):
             "sender_proposed_reward_eur_cents": 3_000,
             "title": "Documents for Algiers",
             "description": "A sealed folder of personal documents.",
-            "category": "documents",
+            "category": "small_box",
             "handling_notes": "",
             "fragile": False,
             "description_is_accurate": True,

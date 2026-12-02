@@ -818,6 +818,7 @@ class JourneyLegSerializer(serializers.ModelSerializer):
             else None,
             "matching_locality_id": locality.pk if locality else None,
             "matching_locality_name": locality.name if locality else None,
+            "time_zone": place.time_zone,
         }
 
     def get_origin_place(self, obj: JourneyLeg) -> dict | None:
@@ -1021,6 +1022,7 @@ class JourneySerializer(serializers.ModelSerializer):
             else None,
             "matching_locality_id": locality.pk if locality else None,
             "matching_locality_name": locality.name if locality else None,
+            "time_zone": place.time_zone,
         }
 
     def get_start_place(self, obj: Journey) -> dict | None:

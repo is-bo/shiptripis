@@ -27,6 +27,8 @@ import 'package:intl/date_symbol_data_local.dart' show dateTimeSymbolMap;
 import 'package:intl/date_time_patterns.dart';
 import 'package:intl/intl.dart';
 
+import '../time/place_clock.dart';
+
 abstract final class LocaleFormats {
   /// Loads the date symbol data for every locale the app ships. Must complete
   /// before the first `DateFormat` call; `main` awaits it.
@@ -67,8 +69,11 @@ abstract final class LocaleFormats {
   // -------------------------------------------------------------------------
 
   /// `14 Mar` / `14 mars` — for a row where the year is obvious.
-  static String dayMonth(Locale locale, DateTime when) =>
-      DateFormat.MMMd(intlTag(locale)).format(when.toLocal());
+  ///
+  /// [zone] (an IANA name such as `Europe/Paris`) shows the time a clock at
+  /// that place reads; without it, the phone's own clock. See [PlaceClock].
+  static String dayMonth(Locale locale, DateTime when, {String? zone}) =>
+      DateFormat.MMMd(intlTag(locale)).format(PlaceClock.wall(zone, when));
 
   /// `November 2026` / `novembre 2026` — for "member since", where the day is
   /// deliberately not shown.
@@ -76,38 +81,46 @@ abstract final class LocaleFormats {
       DateFormat.yMMMM(intlTag(locale)).format(when);
 
   /// `14 March 2026`
-  static String fullDate(Locale locale, DateTime when) =>
-      DateFormat.yMMMMd(intlTag(locale)).format(when.toLocal());
+  static String fullDate(Locale locale, DateTime when, {String? zone}) =>
+      DateFormat.yMMMMd(intlTag(locale)).format(PlaceClock.wall(zone, when));
 
   /// `09:40`. Always the locale's own clock convention — a French user gets
   /// 24-hour, an English one may get 12-hour.
-  static String time(Locale locale, DateTime when) =>
-      DateFormat.Hm(intlTag(locale)).format(when.toLocal());
+  static String time(Locale locale, DateTime when, {String? zone}) =>
+      DateFormat.Hm(intlTag(locale)).format(PlaceClock.wall(zone, when));
 
   /// `14 Mar, 09:40` — the default for a timestamp inside a lifecycle event.
-  static String dateTime(Locale locale, DateTime when) =>
-      '${dayMonth(locale, when)}${_comma(locale)}${time(locale, when)}';
+  static String dateTime(Locale locale, DateTime when, {String? zone}) =>
+      '${dayMonth(locale, when, zone: zone)}${_comma(locale)}'
+      '${time(locale, when, zone: zone)}';
 
   /// `14 March 2026 at 09:40` — for a deadline the user is being asked to
   /// rely on, where an abbreviated month is not reassuring enough.
-  static String preciseDateTime(Locale locale, DateTime when) =>
-      DateFormat.yMMMMd(intlTag(locale)).add_Hm().format(when.toLocal());
+  static String preciseDateTime(Locale locale, DateTime when, {String? zone}) =>
+      DateFormat.yMMMMd(
+        intlTag(locale),
+      ).add_Hm().format(PlaceClock.wall(zone, when));
 
   /// Arabic writes its own comma (،) between a date and a time.
   static String _comma(Locale locale) =>
       locale.languageCode == 'ar' ? '، ' : ', ';
 
   /// A date range across one or two days, e.g. a pickup window.
-  static String range(Locale locale, DateTime from, DateTime to) {
-    final sameDay =
-        from.toLocal().year == to.toLocal().year &&
-        from.toLocal().month == to.toLocal().month &&
-        from.toLocal().day == to.toLocal().day;
+  static String range(
+    Locale locale,
+    DateTime from,
+    DateTime to, {
+    String? zone,
+  }) {
+    final a = PlaceClock.wall(zone, from);
+    final b = PlaceClock.wall(zone, to);
+    final sameDay = a.year == b.year && a.month == b.month && a.day == b.day;
     if (sameDay) {
-      return '${dayMonth(locale, from)}${_comma(locale)}'
-          '${time(locale, from)}–${time(locale, to)}';
+      return '${dayMonth(locale, from, zone: zone)}${_comma(locale)}'
+          '${time(locale, from, zone: zone)}–${time(locale, to, zone: zone)}';
     }
-    return '${dateTime(locale, from)} – ${dateTime(locale, to)}';
+    return '${dateTime(locale, from, zone: zone)} – '
+        '${dateTime(locale, to, zone: zone)}';
   }
 }
 

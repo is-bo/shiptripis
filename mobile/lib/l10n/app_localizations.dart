@@ -237,6 +237,12 @@ abstract class L {
   /// **'Clear'**
   String get actionClear;
 
+  /// No description provided for @actionStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get actionStartOver;
+
   /// No description provided for @actionContactSupport.
   ///
   /// In en, this message translates to:
@@ -4563,6 +4569,12 @@ abstract class L {
   /// **'{value} kg free'**
   String unitCapacityKg(String value);
 
+  /// A duration of whole hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String unitDurationH(int hours);
+
   /// A duration in hours and minutes.
   ///
   /// In en, this message translates to:
@@ -4971,6 +4983,30 @@ abstract class L {
   /// **'Available for pickup until'**
   String get requestReadyUntil;
 
+  /// No description provided for @requestPickupToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get requestPickupToday;
+
+  /// No description provided for @requestPickupTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow'**
+  String get requestPickupTomorrow;
+
+  /// No description provided for @requestPickupNext7.
+  ///
+  /// In en, this message translates to:
+  /// **'Next 7 days'**
+  String get requestPickupNext7;
+
+  /// No description provided for @requestPickupChooseDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose dates'**
+  String get requestPickupChooseDates;
+
   /// No description provided for @requestReadyWindow.
   ///
   /// In en, this message translates to:
@@ -4988,6 +5024,30 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Choose the latest delivery time, at or after the end of the pickup window.'**
   String get requestDeadlineHelp;
+
+  /// No description provided for @requestDeadlineSameDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Same day'**
+  String get requestDeadlineSameDay;
+
+  /// No description provided for @requestDeadlineNextDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Next day'**
+  String get requestDeadlineNextDay;
+
+  /// No description provided for @requestDeadlineThreeDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Within 3 days'**
+  String get requestDeadlineThreeDays;
+
+  /// No description provided for @requestDeadlineChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get requestDeadlineChoose;
 
   /// No description provided for @requestWeightHelp.
   ///
@@ -5054,6 +5114,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Confirm all five before you post.'**
   String get requestAckAllRequired;
+
+  /// No description provided for @requestDraftKept.
+  ///
+  /// In en, this message translates to:
+  /// **'We kept what you entered last time.'**
+  String get requestDraftKept;
 
   /// No description provided for @requestPostAction.
   ///
@@ -11816,6 +11882,84 @@ abstract class L {
   /// In en, this message translates to:
   /// **'These changes are no longer possible. Refresh the list and try again.'**
   String get updateParcelStale;
+
+  /// Under a journey time when the phone reads another clock.
+  ///
+  /// In en, this message translates to:
+  /// **'Local time in {city}'**
+  String journeyLocalTime(String city);
+
+  /// Label of the transfer chip row.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves after arriving'**
+  String get routeLeavesAfterArriving;
+
+  /// Transfer chip meaning no wait at all.
+  ///
+  /// In en, this message translates to:
+  /// **'On arrival'**
+  String get routeTransferOnArrival;
+
+  /// Label of the duration chip row.
+  ///
+  /// In en, this message translates to:
+  /// **'Journey time'**
+  String get routeJourneyTime;
+
+  /// The arrival follows from the chosen duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculated from a {duration} journey'**
+  String routeCalculatedFrom(String duration);
+
+  /// The arrival was entered by hand; the duration is what they add up to.
+  ///
+  /// In en, this message translates to:
+  /// **'Entered by you · {duration}'**
+  String routeEnteredByYou(String duration);
+
+  /// Moves this leg and any later overlapping one after the arrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Recalculate from the arrival'**
+  String get routeRecalculateAction;
+
+  /// routeRecalculateDone
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Times updated on one leg} other{Times updated on {count} legs}}'**
+  String routeRecalculateDone(int count);
+
+  /// Adds a stop past the current destination.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue the trip'**
+  String get routeContinueTrip;
+
+  /// How long the traveller waits at an intermediate stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Time here: {duration}'**
+  String routeTimeHere(String duration);
+
+  /// Opens a custom hours-and-minutes picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get routeOther;
+
+  /// routeHoursLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get routeHoursLabel;
+
+  /// routeMinutesLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get routeMinutesLabel;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

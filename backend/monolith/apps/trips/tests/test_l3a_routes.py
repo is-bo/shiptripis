@@ -309,6 +309,13 @@ class SeaJourneyApiTests(RouteApiMixin, APITestCase):
         assert payload["proof_required"] is True
         assert payload["proof_state"] == "missing"
 
+    def test_each_leg_place_names_the_clock_it_keeps(self):
+        journey = self.created(self.route((FLIGHT, self.alg, self.cdg)))
+
+        leg = self.detail(journey).data["legs"][0]
+        assert leg["origin_place"]["time_zone"] == "Africa/Algiers"
+        assert leg["destination_place"]["time_zone"] == "Europe/Paris"
+
     def test_a_ferry_ticket_gates_publication_like_a_flight_ticket(self):
         self.set_sea_switch(True)
         journey = self.created(

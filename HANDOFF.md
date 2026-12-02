@@ -190,6 +190,10 @@ screen, an uptime monitor, and the older findings (parcel photo GPS metadata, fu
 detail, own-card labels).
 
 ### 0.8 Follow-up packages (out-of-scope findings, not yet planned)
+- **Request times at their places (S/T-series, 2026-12-02):** trip legs now show and take times in
+  each stop's own time zone, but a parcel's pickup window and deadline, and the discovery cards, still
+  use the phone's clock. Moving them to the pickup and delivery places' zones is a small phone package
+  using `core/time/place_clock.dart` (`docs/PHASE_ST_SERIES_POSTING_AND_TRIPS.md`).
 - **Stripe Connect (P-series, 2026-12-02):** no code needed. Ismail completes the Connect platform
   profile in the Stripe test dashboard; then, with his OK for each step, the Connect webhook, the
   France-only switch, a restart and one synthetic French traveler onboarding. The cross-currency

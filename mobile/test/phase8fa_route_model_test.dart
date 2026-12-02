@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/core/time/place_clock.dart';
 import 'package:shiptrip/data/repositories.dart' show TransportModeDraft;
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/journey.dart';
@@ -23,7 +24,7 @@ import 'package:shiptrip/features/journeys/journey_route_draft.dart';
 
 int _nextId = 1;
 
-CanonicalPlace _city(String name, String country) {
+CanonicalPlace _city(String name, String country, {String? zone}) {
   final id = _nextId++;
   return CanonicalPlace(
     id: id,
@@ -35,6 +36,7 @@ CanonicalPlace _city(String name, String country) {
     parentAdminLevel: '',
     matchingLocalityId: id,
     matchingLocalityName: name,
+    timeZone: zone,
   );
 }
 
@@ -61,19 +63,21 @@ late CanonicalPlace paris;
 late CanonicalPlace marseille;
 late CanonicalPlace madrid;
 late CanonicalPlace berlin;
+late CanonicalPlace canary;
 late CanonicalPlace gjl;
 late CanonicalPlace alg;
 late CanonicalPlace cdg;
 late CanonicalPlace mad;
 
 void _buildCatalogue() {
-  jijel = _city('Jijel', 'DZ');
-  algiers = _city('Algiers', 'DZ');
-  oran = _city('Oran', 'DZ');
-  paris = _city('Paris', 'FR');
-  marseille = _city('Marseille', 'FR');
-  madrid = _city('Madrid', 'ES');
-  berlin = _city('Berlin', 'DE');
+  jijel = _city('Jijel', 'DZ', zone: 'Africa/Algiers');
+  algiers = _city('Algiers', 'DZ', zone: 'Africa/Algiers');
+  oran = _city('Oran', 'DZ', zone: 'Africa/Algiers');
+  paris = _city('Paris', 'FR', zone: 'Europe/Paris');
+  marseille = _city('Marseille', 'FR', zone: 'Europe/Paris');
+  madrid = _city('Madrid', 'ES', zone: 'Europe/Madrid');
+  berlin = _city('Berlin', 'DE', zone: 'Europe/Berlin');
+  canary = _city('Las Palmas', 'ES', zone: 'Atlantic/Canary');
   gjl = _airport('Jijel Ferhat Abbas', 'GJL', jijel);
   alg = _airport('Houari Boumediene', 'ALG', algiers);
   cdg = _airport('Charles de Gaulle', 'CDG', paris);
@@ -606,6 +610,20 @@ void main() {
       expect(legs[1].flightNumber, 'AH1006');
       addTearDown(draft.dispose);
     });
+
+    test(
+      'saved legs come back timed by hand, with their gaps as transfers',
+      () {
+        final draft = JourneyRouteDraft.fromJourney(savedJourney());
+        addTearDown(draft.dispose);
+
+        expect(draft.segments[0].duration, isNull);
+        expect(draft.segments[1].duration, isNull);
+        expect(draft.segments[0].transfer, isNull);
+        // Leg 0 lands at 13:00Z, leg 1 leaves at 15:00Z.
+        expect(draft.segments[1].transfer, const Duration(hours: 2));
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -698,6 +716,401 @@ void main() {
       expect(legs[1].mode, TransportModeDraft.flight);
       expect(legs[0].departAt.isBefore(legs[1].departAt), isTrue);
       addTearDown(draft.dispose);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group('journey times: duration mode, transfers and rescheduling', () {
+    const parisZone = 'Europe/Paris';
+    const algiersZone = 'Africa/Algiers';
+
+    DateTime at(String zone, DateTime wall) => PlaceClock.instant(zone, wall);
+    DateTime wallAt(String zone, DateTime instant) =>
+        PlaceClock.wall(zone, instant);
+
+    JourneyRouteDraft oranToMarseille() => JourneyRouteDraft()
+      ..setOrigin(oran)
+      ..setDestination(marseille);
+
+    test('duration mode recalculates the arrival when the departure moves', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      draft.setSegmentDeparture(0, departs);
+      draft.setSegmentDuration(0, const Duration(hours: 1, minutes: 50));
+      expect(
+        draft.segments[0].arriveAt,
+        departs.add(const Duration(hours: 1, minutes: 50)),
+      );
+
+      final later = departs.add(const Duration(hours: 2, minutes: 30));
+      draft.setSegmentDeparture(0, later);
+
+      expect(draft.segments[0].duration, const Duration(hours: 1, minutes: 50));
+      expect(
+        draft.segments[0].arriveAt,
+        later.add(const Duration(hours: 1, minutes: 50)),
+      );
+    });
+
+    test('a hand-entered arrival is kept until a duration replaces it', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      final arrival = departs.add(const Duration(hours: 3));
+      draft
+        ..setSegmentDeparture(0, departs)
+        ..setSegmentArrival(0, arrival);
+      expect(draft.segments[0].duration, isNull);
+
+      draft.setSegmentDeparture(0, departs.add(const Duration(minutes: 30)));
+      expect(draft.segments[0].arriveAt, arrival);
+      expect(draft.segments[0].duration, isNull);
+    });
+
+    test('a duration after a manual arrival switches the leg back', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      draft
+        ..setSegmentDeparture(0, departs)
+        ..setSegmentArrival(0, departs.add(const Duration(hours: 3)));
+
+      draft.setSegmentDuration(0, const Duration(hours: 2));
+
+      expect(draft.segments[0].duration, const Duration(hours: 2));
+      expect(draft.segments[0].arriveAt, departs.add(const Duration(hours: 2)));
+    });
+
+    test('the arrival field always returns the leg to manual mode', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      final arrival = departs.add(const Duration(hours: 3));
+      draft
+        ..setSegmentDeparture(0, departs)
+        ..setSegmentDuration(0, const Duration(hours: 2));
+
+      draft.setSegmentArrival(0, arrival);
+
+      expect(draft.segments[0].duration, isNull);
+      expect(draft.segments[0].arriveAt, arrival);
+    });
+
+    test('a transfer chip times the departure from the previous arrival', () {
+      final draft = JourneyRouteDraft()
+        ..setOrigin(oran)
+        ..setDestination(paris);
+      addTearDown(draft.dispose);
+      draft.insertStopAfter(0, marseille);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      draft.setSegmentDeparture(0, departs);
+      draft.setSegmentDuration(0, const Duration(hours: 1, minutes: 50));
+      final landed = draft.segments[0].arriveAt!;
+
+      draft.setSegmentTransfer(1, const Duration(hours: 1));
+
+      expect(draft.segments[1].departAt, landed.add(const Duration(hours: 1)));
+      expect(draft.segments[1].transfer, const Duration(hours: 1));
+      // Oran 09:20 is 08:20 UTC; +1h50 +1h transfer is 12:10 in Marseille.
+      expect(
+        wallAt(parisZone, draft.segments[1].departAt!),
+        DateTime.utc(2026, 12, 6, 12, 10),
+      );
+    });
+
+    test('a transfer chip recalculates a duration-mode arrival too', () {
+      final draft = JourneyRouteDraft()
+        ..setOrigin(oran)
+        ..setDestination(paris);
+      addTearDown(draft.dispose);
+      draft.insertStopAfter(0, marseille);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      draft.setSegmentDeparture(0, departs);
+      draft.setSegmentDuration(0, const Duration(hours: 1, minutes: 50));
+      draft
+        ..setSegmentTransfer(1, const Duration(hours: 1))
+        ..setSegmentDuration(1, const Duration(hours: 2));
+      final before = draft.segments[1].arriveAt!;
+
+      draft.setSegmentTransfer(1, const Duration(hours: 3));
+
+      expect(
+        draft.segments[1].departAt,
+        draft.segments[0].arriveAt!.add(const Duration(hours: 3)),
+      );
+      expect(
+        draft.segments[1].arriveAt,
+        draft.segments[0].arriveAt!.add(const Duration(hours: 5)),
+      );
+      expect(before, isNot(draft.segments[1].arriveAt));
+    });
+
+    test('an invalid manual departure never overwrites the transfer', () {
+      final draft = JourneyRouteDraft()
+        ..setOrigin(oran)
+        ..setDestination(paris);
+      addTearDown(draft.dispose);
+      draft.insertStopAfter(0, marseille);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      draft.setSegmentDeparture(0, departs);
+      draft.setSegmentDuration(0, const Duration(hours: 1, minutes: 50));
+      final landed = draft.segments[0].arriveAt!;
+      draft.setSegmentTransfer(1, const Duration(hours: 1));
+
+      final earlier = landed.subtract(const Duration(minutes: 30));
+      draft.setSegmentDeparture(1, earlier);
+
+      expect(draft.segments[1].departAt, earlier);
+      expect(draft.segments[1].transfer, const Duration(hours: 1));
+      expect(draft.departsBeforePreviousArrival(1), isTrue);
+    });
+
+    test('an evening arrival plus a transfer departs after midnight', () {
+      final draft = JourneyRouteDraft()
+        ..setOrigin(paris)
+        ..setDestination(madrid);
+      addTearDown(draft.dispose);
+      draft.insertStopAfter(0, marseille);
+      draft
+        ..setSegmentDeparture(0, at(parisZone, DateTime(2026, 7, 10, 21)))
+        ..setSegmentArrival(0, at(parisZone, DateTime(2026, 7, 10, 23, 30)));
+
+      draft.setSegmentTransfer(1, const Duration(hours: 2));
+
+      expect(
+        wallAt(parisZone, draft.segments[1].departAt!),
+        DateTime.utc(2026, 7, 11, 1, 30),
+      );
+    });
+
+    test('a four-hour journey from 22:30 lands at 02:30 the next day', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      draft.setSegmentDeparture(
+        0,
+        at(parisZone, DateTime(2026, 7, 10, 22, 30)),
+      );
+
+      draft.setSegmentDuration(0, const Duration(hours: 4));
+
+      expect(
+        wallAt(parisZone, draft.segments[0].arriveAt!),
+        DateTime.utc(2026, 7, 11, 2, 30),
+      );
+    });
+
+    test('a custom duration the chips do not offer is honoured', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      draft.setSegmentDeparture(0, departs);
+
+      draft.setSegmentDuration(0, const Duration(hours: 2, minutes: 45));
+
+      expect(
+        draft.segments[0].arriveAt,
+        departs.add(const Duration(hours: 2, minutes: 45)),
+      );
+    });
+
+    test('a flight from Algiers lands in Paris on the Paris clock', () {
+      for (final (departure, landingHour) in [
+        (DateTime(2026, 7, 10, 10), 13),
+        (DateTime(2026, 1, 10, 10), 12),
+      ]) {
+        final draft = oranToMarseille();
+        addTearDown(draft.dispose);
+        draft.setSegmentDeparture(0, at(algiersZone, departure));
+        draft.setSegmentDuration(0, const Duration(hours: 2));
+
+        expect(
+          wallAt(parisZone, draft.segments[0].arriveAt!),
+          DateTime.utc(
+            departure.year,
+            departure.month,
+            departure.day,
+            landingHour,
+          ),
+        );
+      }
+    });
+
+    test('a drive across the spring clock change keeps its real duration', () {
+      final draft = JourneyRouteDraft()
+        ..setOrigin(paris)
+        ..setDestination(berlin);
+      addTearDown(draft.dispose);
+      draft.setSegmentDeparture(0, at(parisZone, DateTime(2026, 3, 29, 1)));
+
+      draft.setSegmentDuration(0, const Duration(hours: 3));
+
+      expect(
+        wallAt(parisZone, draft.segments[0].arriveAt!),
+        DateTime.utc(2026, 3, 29, 5),
+      );
+    });
+
+    group('recalculate from the arrival', () {
+      JourneyRouteDraft threeLegs() {
+        final draft = JourneyRouteDraft()
+          ..setOrigin(oran)
+          ..setDestination(paris);
+        draft.insertStopAfter(0, algiers);
+        draft.insertStopAfter(1, marseille);
+        return draft;
+      }
+
+      /// 08:00–10:00, then 11:00–13:00, then 15:00–18:00, with 1 h and 2 h
+      /// transfers and duration-mode legs after the first.
+      void schedule(JourneyRouteDraft draft) {
+        DateTime h(int hour) => at(algiersZone, DateTime(2026, 12, 6, hour));
+        draft
+          ..setSegmentDeparture(0, h(8))
+          ..setSegmentArrival(0, h(10))
+          ..setSegmentTransfer(1, const Duration(hours: 1))
+          ..setSegmentDuration(1, const Duration(hours: 2))
+          ..setSegmentTransfer(2, const Duration(hours: 2))
+          ..setSegmentDuration(2, const Duration(hours: 3));
+      }
+
+      test(
+        'moves only the legs that overlap, keeping their lengths and gaps',
+        () {
+          final draft = threeLegs();
+          addTearDown(draft.dispose);
+          schedule(draft);
+
+          // The first leg now lands at 12:00, after the second leaves at 11:00.
+          draft.setSegmentArrival(
+            0,
+            at(algiersZone, DateTime(2026, 12, 6, 12)),
+          );
+          expect(draft.departsBeforePreviousArrival(1), isTrue);
+
+          final moved = draft.rescheduleFrom(1);
+
+          expect(moved, 1);
+          expect(
+            draft.segments[1].departAt,
+            at(algiersZone, DateTime(2026, 12, 6, 13)),
+          );
+          expect(
+            draft.segments[1].arriveAt,
+            at(algiersZone, DateTime(2026, 12, 6, 15)),
+          );
+          expect(draft.segments[1].transfer, const Duration(hours: 1));
+          // It leaves exactly as the previous one lands: no overlap, untouched.
+          expect(
+            draft.segments[2].departAt,
+            at(algiersZone, DateTime(2026, 12, 6, 15)),
+          );
+          expect(
+            draft.segments[2].arriveAt,
+            at(algiersZone, DateTime(2026, 12, 6, 18)),
+          );
+          expect(draft.segments[2].transfer, const Duration(hours: 2));
+        },
+      );
+
+      test('a later leg the move makes overlap moves too', () {
+        final draft = threeLegs();
+        addTearDown(draft.dispose);
+        schedule(draft);
+        draft.setSegmentArrival(0, at(algiersZone, DateTime(2026, 12, 6, 14)));
+
+        final moved = draft.rescheduleFrom(1);
+
+        expect(moved, 2);
+        expect(
+          draft.segments[1].departAt,
+          at(algiersZone, DateTime(2026, 12, 6, 15)),
+        );
+        expect(
+          draft.segments[1].arriveAt,
+          at(algiersZone, DateTime(2026, 12, 6, 17)),
+        );
+        expect(
+          draft.segments[2].departAt,
+          at(algiersZone, DateTime(2026, 12, 6, 19)),
+        );
+        expect(
+          draft.segments[2].arriveAt,
+          at(algiersZone, DateTime(2026, 12, 6, 22)),
+        );
+        expect(draft.segments[2].transfer, const Duration(hours: 2));
+      });
+    });
+
+    test('splitting a leg moves its arrival to the second half', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 9, 20));
+      final arrives = at(parisZone, DateTime(2026, 12, 6, 12));
+      draft
+        ..setSegmentDeparture(0, departs)
+        ..setSegmentArrival(0, arrives);
+
+      draft.insertStopAfter(0, algiers);
+
+      expect(draft.segments[0].departAt, departs);
+      expect(draft.segments[0].arriveAt, isNull);
+      expect(draft.segments[0].duration, isNull);
+      expect(draft.segments[1].departAt, isNull);
+      expect(draft.segments[1].arriveAt, arrives);
+      expect(draft.segments[1].duration, isNull);
+      expect(draft.segments[1].transfer, isNull);
+    });
+
+    test('continue the trip appends a leg from the old destination', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+
+      draft.appendStop(madrid);
+
+      expect(_stopNames(draft), ['Oran', 'Marseille', 'Madrid']);
+      expect(draft.segments, hasLength(2));
+      expect(draft.segments.last.mode, defaultModeFor(marseille, madrid));
+      expect(draft.segments.last.departAt, isNull);
+      expect(draft.segments.last.arriveAt, isNull);
+    });
+
+    test('removing a stop hands the arrival to the survivor, by hand', () {
+      final draft = JourneyRouteDraft()
+        ..setOrigin(oran)
+        ..setDestination(paris);
+      addTearDown(draft.dispose);
+      draft.insertStopAfter(0, marseille);
+      final departs = at(algiersZone, DateTime(2026, 12, 6, 8));
+      final arrival = at(parisZone, DateTime(2026, 12, 6, 18));
+      draft
+        ..setSegmentDeparture(0, departs)
+        ..setSegmentDuration(0, const Duration(hours: 2))
+        ..setSegmentDeparture(1, at(parisZone, DateTime(2026, 12, 6, 14)))
+        ..setSegmentArrival(1, arrival);
+
+      draft.removeStop(1);
+
+      expect(draft.segments, hasLength(1));
+      expect(draft.segments[0].arriveAt, arrival);
+      expect(draft.segments[0].duration, isNull);
+    });
+
+    test('changing a stop keeps the agreed instants, read in the new zone', () {
+      final draft = oranToMarseille();
+      addTearDown(draft.dispose);
+      final arrives = at(parisZone, DateTime(2026, 12, 6, 11, 10));
+      draft
+        ..setSegmentDeparture(0, at(algiersZone, DateTime(2026, 12, 6, 9, 20)))
+        ..setSegmentArrival(0, arrives);
+
+      draft.setStop(1, canary);
+
+      expect(draft.segments[0].arriveAt, arrives);
+      expect(
+        wallAt('Atlantic/Canary', draft.segments[0].arriveAt!),
+        DateTime.utc(2026, 12, 6, 10, 10),
+      );
     });
   });
 }

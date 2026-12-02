@@ -269,7 +269,7 @@ class OwnerScenarioTests(RouteMatchingFixture, TestCase):
             "sender_proposed_reward_eur_cents": 4_000,
             "title": "Documents for Paris",
             "description": "A sealed folder of documents.",
-            "category": "documents",
+            "category": "small_box",
             "handling_notes": "",
             "fragile": False,
             "item_photo_media_id": photo.pk,

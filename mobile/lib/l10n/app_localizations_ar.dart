@@ -79,6 +79,9 @@ class LAr extends L {
   String get actionClear => 'مسح';
 
   @override
+  String get actionStartOver => 'البدء من جديد';
+
+  @override
   String get actionContactSupport => 'التواصل مع الدعم';
 
   @override
@@ -2582,6 +2585,11 @@ class LAr extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '$hours س';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '$hours س $minutes د';
   }
@@ -2836,6 +2844,18 @@ class LAr extends L {
   String get requestReadyUntil => 'متاح للاستلام حتى';
 
   @override
+  String get requestPickupToday => 'اليوم';
+
+  @override
+  String get requestPickupTomorrow => 'غدًا';
+
+  @override
+  String get requestPickupNext7 => 'الأيام السبعة القادمة';
+
+  @override
+  String get requestPickupChooseDates => 'اختر التواريخ';
+
+  @override
   String get requestReadyWindow => 'فترة استلام الطرد';
 
   @override
@@ -2845,6 +2865,18 @@ class LAr extends L {
   @override
   String get requestDeadlineHelp =>
       'اختر آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها.';
+
+  @override
+  String get requestDeadlineSameDay => 'في اليوم نفسه';
+
+  @override
+  String get requestDeadlineNextDay => 'في اليوم التالي';
+
+  @override
+  String get requestDeadlineThreeDays => 'خلال 3 أيام';
+
+  @override
+  String get requestDeadlineChoose => 'اختر';
 
   @override
   String get requestWeightHelp => 'بين 0.01 و100 كغ.';
@@ -2880,6 +2912,9 @@ class LAr extends L {
 
   @override
   String get requestAckAllRequired => 'أكّد جميع النقاط الخمس قبل النشر.';
+
+  @override
+  String get requestDraftKept => 'احتفظنا بما أدخلته في المرة السابقة.';
 
   @override
   String get requestPostAction => 'انشر هذا الطلب';
@@ -6849,4 +6884,63 @@ class LAr extends L {
   @override
   String get updateParcelStale =>
       'هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'الوقت المحلي في $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'المغادرة بعد الوصول';
+
+  @override
+  String get routeTransferOnArrival => 'عند الوصول';
+
+  @override
+  String get routeJourneyTime => 'مدة الرحلة';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'محسوبة على أساس رحلة مدتها $duration';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'أدخلتها بنفسك · $duration';
+  }
+
+  @override
+  String get routeRecalculateAction => 'أعد الحساب من وقت الوصول';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تحديث توقيت $count مرحلة',
+      many: 'تم تحديث توقيت $count مرحلة',
+      few: 'تم تحديث توقيت $count مراحل',
+      two: 'تم تحديث توقيت مرحلتين',
+      one: 'تم تحديث توقيت مرحلة واحدة',
+      zero: 'لم يتغيّر أي توقيت',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'تابع الرحلة';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'المدة هنا: $duration';
+  }
+
+  @override
+  String get routeOther => 'أخرى';
+
+  @override
+  String get routeHoursLabel => 'الساعات';
+
+  @override
+  String get routeMinutesLabel => 'الدقائق';
 }

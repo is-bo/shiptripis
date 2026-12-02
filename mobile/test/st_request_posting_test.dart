@@ -1,0 +1,1259 @@
+/// S-01 and S-02: posting a documents parcel, and the faster posting flow.
+///
+/// **Documents.** The server weighs documents itself, so a documents request
+/// carries no description, weight, dimensions or fragility: asks neither for
+/// them, sends neither of them, and shows its category wherever a weight would
+/// otherwise be read. Whatever a sender typed before switching category stays
+/// in the controllers, for a switch back.
+///
+/// **Faster posting.** Posting from a trip starts on the segment the sender was
+/// browsing; the trip's stops and the sender's recent cities are one tap away;
+/// the pickup and deadline chips fill both ends of a window from one press; and
+/// a form left unfinished comes back as it was left.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shiptrip/app/app_settings.dart';
+import 'package:shiptrip/app/router.dart';
+import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/design/components/primitives.dart';
+import 'package:shiptrip/design/theme.dart';
+import 'package:shiptrip/domain/canonical_place.dart';
+import 'package:shiptrip/domain/delivery_request.dart';
+import 'package:shiptrip/domain/discovery.dart';
+import 'package:shiptrip/domain/public_discovery.dart';
+import 'package:shiptrip/features/discovery/discovery_widgets.dart';
+import 'package:shiptrip/features/requests/request_create_screen.dart';
+import 'package:shiptrip/features/requests/request_detail_screen.dart';
+import 'package:shiptrip/features/requests/request_draft_store.dart';
+import 'package:shiptrip/features/requests/request_quick_times.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
+
+import 'support/fake_api.dart';
+import 'support/harness.dart';
+
+const _quotePath = '/api/parcels/pricing-quote';
+const _createPath = '/api/parcels/delivery/v1';
+
+/// Tall enough that the whole parcel step is laid out at once, so "not on
+/// screen" can be asserted without a scroll deciding the answer.
+const _tall = DeviceProfile(name: 'tall (411x2400)', size: Size(411, 2400));
+
+// ---------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------
+
+CanonicalPlace _place(int id, String name, String country) =>
+    CanonicalPlace.fromJson({
+      'id': id,
+      'country_code': country,
+      'place_type': 'locality',
+      'name': name,
+      'display_label': name,
+      'parent_name': '',
+      'matching_locality': {'id': id, 'name': name},
+    });
+
+final _paris = _place(101, 'Paris', 'FR');
+final _lyon = _place(102, 'Lyon', 'FR');
+final _algiers = _place(202, 'Algiers', 'DZ');
+final _oran = _place(203, 'Oran', 'DZ');
+
+Map<String, dynamic> _placeJson(CanonicalPlace place) => {
+  'id': place.id,
+  'country_code': place.countryCode,
+  'place_type': 'locality',
+  'name': place.name,
+  'display_label': place.displayLabel,
+  'parent_name': '',
+  'matching_locality': {'id': place.id, 'name': place.name},
+};
+
+PlaceRef _ref(CanonicalPlace place) => PlaceRef(
+  placeId: place.id,
+  label: place.name,
+  countryCode: place.countryCode,
+);
+
+RequestCreatePricingSeed _seed({
+  ItemCategory? category,
+  String? title = 'Wedding photos album',
+  String? description = 'A thin album, well wrapped.',
+  String? declaredValue,
+  String weightKg = '2.50',
+  DateTime? readyStart,
+  DateTime? readyEnd,
+  DateTime? deadline,
+  int? itemPhotoMediaId = 9001,
+}) {
+  final base = DateTime.now();
+  final start = readyStart ?? DateTime(base.year, base.month, base.day + 1, 9);
+  return RequestCreatePricingSeed(
+    pickup: _paris,
+    delivery: _algiers,
+    weightKg: weightKg,
+    readyStart: start,
+    readyEnd: readyEnd ?? DateTime(start.year, start.month, start.day, 11),
+    deadline: deadline ?? DateTime(start.year, start.month, start.day + 2, 9),
+    title: title,
+    description: description,
+    category: category,
+    declaredValue: declaredValue,
+    itemPhotoMediaId: itemPhotoMediaId,
+  );
+}
+
+/// The pricing answer. The figures are literals; nothing here computes.
+Map<String, dynamic> _quote(Map<String, dynamic> body) {
+  final chosen = body['chosen_reward_eur_cents'] as int?;
+  return {
+    'currency': 'EUR',
+    'minimum_reward_eur_cents': 2000,
+    'recommended_reward_eur_cents': 3000,
+    'chosen_reward_eur_cents': chosen,
+    'minimum_economics': {
+      'traveler_reward_minor': 2000,
+      'platform_fee_minor': 500,
+      'sender_total_minor': 2500,
+    },
+    'recommended_economics': {
+      'traveler_reward_minor': 3000,
+      'platform_fee_minor': 750,
+      'sender_total_minor': 3750,
+    },
+    'chosen_is_below_minimum': false,
+    'chosen_is_below_recommended': false,
+    'commission_rate_bps': 2500,
+    'pricing_version': 'v1',
+    'boost': <String, dynamic>{},
+    'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
+    'deposit': {
+      'currency': 'EUR',
+      'required': false,
+      'recommended_eur_cents': 0,
+      'minimum_eur_cents': 0,
+    },
+  };
+}
+
+Map<String, dynamic> _createdRequest({String category = 'documents'}) => {
+  'id': 42,
+  'sender_id': 42,
+  'status': 'open',
+  'schema_version': 3,
+  'title': 'Wedding photos album',
+  'description': '',
+  'category': category,
+  'fragile': false,
+  'handling_notes': '',
+  'declared_value_eur_cents': 0,
+  'sender_proposed_reward_eur_cents': 3000,
+  'total_offered_reward_eur_cents': 3000,
+  'ready_window_start': '2026-10-01T09:00:00Z',
+  'ready_window_end': '2026-10-01T11:00:00Z',
+  'deadline_at': '2026-10-03T09:00:00Z',
+  'media': <Object>[],
+  'pickup_place': _placeJson(_paris),
+  'delivery_place': _placeJson(_algiers),
+};
+
+/// A backend that answers the posting flow: quotes, the create call, and the
+/// two destinations the screen navigates to afterwards.
+FakeBackend _postingBackend({String category = 'documents'}) => FakeBackend()
+  ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+  ..handle('POST', _quotePath, (request) async {
+    return FakeResponse(200, _quote(request.body));
+  })
+  ..handle(
+    'POST',
+    _createPath,
+    (_) async => FakeResponse(201, _createdRequest(category: category)),
+  );
+
+// ---------------------------------------------------------------------------
+// Harness
+// ---------------------------------------------------------------------------
+
+/// Pops the next canned place as soon as the picker route is pushed.
+class _StubPlacePicker extends StatefulWidget {
+  const _StubPlacePicker({required this.answers});
+
+  final List<CanonicalPlace> answers;
+
+  @override
+  State<_StubPlacePicker> createState() => _StubPlacePickerState();
+}
+
+class _StubPlacePickerState extends State<_StubPlacePicker> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pop(widget.answers.isEmpty ? null : widget.answers.removeAt(0));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
+/// A host that keeps [container] mounted while the child changes.
+///
+/// `MemberBoundary` owns the container it is given and disposes it with the
+/// tree, so the draft tests — which close the form and open it again on the
+/// same container — run their own scope instead.
+Widget _host(
+  ProviderContainer container,
+  Widget child,
+  List<CanonicalPlace> answers,
+) => UncontrolledProviderScope(
+  container: container,
+  child: MaterialApp.router(
+    locale: const Locale('en'),
+    supportedLocales: supportedLocales,
+    localizationsDelegates: appLocalizationsDelegates,
+    theme: buildAppTheme(
+      brightness: Brightness.light,
+      locale: const Locale('en'),
+    ),
+    routerConfig: GoRouter(
+      initialLocation: '/form',
+      routes: [
+        GoRoute(path: '/form', builder: (_, _) => child),
+        GoRoute(
+          path: '/location/pick',
+          name: Routes.locationPicker,
+          builder: (_, _) => _StubPlacePicker(answers: answers),
+        ),
+      ],
+    ),
+  ),
+);
+
+/// The tall phone the draft tests lay the whole form out on.
+void _useTallScreen(WidgetTester tester) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = _tall.size;
+  addTearDown(tester.view.reset);
+}
+
+/// The form, on a router that can answer its place picker and a successful
+/// post's two destinations.
+Future<void> _pumpForm(
+  WidgetTester tester, {
+  required ProviderContainer container,
+  RequestRoutePrefill? prefill,
+  RequestCreatePricingSeed? seed,
+  Locale locale = const Locale('en'),
+  DeviceProfile device = DeviceProfile.android,
+  List<CanonicalPlace> pickerAnswers = const [],
+  bool settle = true,
+}) async {
+  await pumpApp(
+    tester,
+    RequestCreateScreen(prefill: prefill, debugPricingSeed: seed),
+    container: container,
+    locale: locale,
+    device: device,
+    routed: true,
+    extraRoutes: [
+      GoRoute(
+        path: '/location/pick',
+        name: Routes.locationPicker,
+        builder: (_, _) => _StubPlacePicker(answers: pickerAnswers),
+      ),
+      GoRoute(
+        path: '/posted/:id',
+        name: Routes.requestDetail,
+        builder: (_, _) => const Scaffold(body: Text('posted')),
+      ),
+      GoRoute(
+        path: '/posted/:id/deposit',
+        name: Routes.requestDeposit,
+        builder: (_, _) => const Scaffold(body: Text('deposit')),
+      ),
+    ],
+  );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await _settleQuotes(tester);
+  }
+}
+
+Future<ProviderContainer> _signedIn(
+  WidgetTester tester,
+  FakeBackend backend,
+) async {
+  final container = containerFor(backend);
+  addTearDown(container.dispose);
+  await launchPumped(tester, container);
+  return container;
+}
+
+/// Pumps a few frames past the 350 ms reward debounce and both quote rounds.
+Future<void> _settleQuotes(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await tester.pump();
+  }
+}
+
+Future<void> _tick(WidgetTester tester, [int ms = 400]) async {
+  await tester.pump(Duration(milliseconds: ms));
+  await tester.pump();
+  await tester.pump();
+}
+
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(
+    target,
+    120,
+    scrollable: find.byType(Scrollable).first,
+    maxScrolls: 80,
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _selectField(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(AppSelectField));
+
+Finder _input(String label) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(AppTextField)),
+  matching: find.byType(TextField),
+);
+
+String _inputText(WidgetTester tester, String label) =>
+    tester.widget<TextField>(_input(label)).controller!.text;
+
+String? _inputError(WidgetTester tester, String label) =>
+    tester.widget<TextField>(_input(label)).decoration?.errorText;
+
+String? _selectValue(WidgetTester tester, String label) =>
+    tester.widget<AppSelectField>(_selectField(label)).value;
+
+String? _amountError(WidgetTester tester) => tester
+    .widget<TextField>(
+      find.descendant(
+        of: find.byType(AppAmountField),
+        matching: find.byType(TextField),
+      ),
+    )
+    .decoration
+    ?.errorText;
+
+Finder _chip(String label) => find.widgetWithText(ChoiceChip, label);
+
+Future<void> _choosePlace(WidgetTester tester, String label) async {
+  final field = _selectField(label);
+  if (field.evaluate().isEmpty) await _scrollTo(tester, field);
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+}
+
+/// Route step → parcel step, with both places chosen.
+Future<void> _toParcelStep(
+  WidgetTester tester,
+  ProviderContainer container, {
+  DeviceProfile device = _tall,
+  List<CanonicalPlace>? answers,
+}) async {
+  await _pumpForm(
+    tester,
+    container: container,
+    device: device,
+    pickerAnswers: answers ?? [_paris, _algiers],
+  );
+  final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+  await _choosePlace(tester, l.requestPickupLocation);
+  await _choosePlace(tester, l.requestDeliveryLocation);
+  await tester.tap(find.text(l.actionNext));
+  await tester.pumpAndSettle();
+  expect(find.text(l.requestCategory), findsWidgets);
+}
+
+/// Taps all five declarations and posts.
+Future<void> _post(WidgetTester tester, L l, FakeBackend backend) async {
+  for (final ack in [
+    l.requestAckDescriptionAccurate,
+    l.requestAckItemLegal,
+    l.requestAckNoProhibited,
+    l.requestAckValueAccurate,
+    l.requestAckCustoms,
+  ]) {
+    await _scrollTo(tester, find.text(ack));
+    await tester.tap(find.text(ack));
+    await tester.pump();
+  }
+  await tester.tap(find.text(l.requestPostAction));
+  for (var i = 0; i < 40 && backend.to('POST', _createPath).isEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  await _tick(tester);
+}
+
+/// A draft with every field at its default; each test names only what it
+/// cares about.
+RequestFormDraft _draft({
+  CanonicalPlace? pickup,
+  CanonicalPlace? delivery,
+  String title = '',
+  int step = 0,
+}) => RequestFormDraft(
+  pickup: pickup,
+  delivery: delivery,
+  pickupPreferred: null,
+  deliveryPreferred: null,
+  category: null,
+  title: title,
+  description: '',
+  weight: '',
+  length: '',
+  width: '',
+  height: '',
+  declaredValue: '',
+  handlingNotes: '',
+  reward: '',
+  fragile: false,
+  readyStart: null,
+  readyEnd: null,
+  deadline: null,
+  ackDescription: false,
+  ackLegal: false,
+  ackProhibited: false,
+  ackValue: false,
+  ackCustoms: false,
+  step: step,
+  photoFilePath: null,
+  photoMime: null,
+  photoIdempotencyKey: null,
+  photoMediaId: null,
+);
+
+void main() {
+  // -------------------------------------------------------------------------
+  group('documents need no weight, dimensions or description', () {
+    testWidgets('the parcel step asks the category first and hides the '
+        'physical fields', (tester) async {
+      final container = await _signedIn(tester, FakeBackend());
+      await _toParcelStep(tester, container);
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      final dimensions = find.text(
+        '${l.requestDimensions} · ${l.fieldOptional}',
+      );
+
+      // Every other category asks the physical questions.
+      expect(_input(l.requestDescription), findsOneWidget);
+      expect(find.text(l.requestWeight), findsOneWidget);
+      expect(dimensions, findsOneWidget);
+      expect(find.text(l.requestFragile), findsOneWidget);
+
+      await tester.tap(_chip(l.requestCategoryDocuments));
+      await tester.pumpAndSettle();
+
+      // Documents do not.
+      expect(find.text(l.requestDescription), findsNothing);
+      expect(find.text(l.requestWeight), findsNothing);
+      expect(dimensions, findsNothing);
+      expect(find.text(l.requestFragile), findsNothing);
+      // What stays asked: the photo, the title, the value, the note.
+      expect(find.text(l.requestItemPhoto), findsOneWidget);
+      expect(find.text(l.requestTitle), findsOneWidget);
+      expect(find.text(l.requestDeclaredValue), findsOneWidget);
+      expect(
+        find.text('${l.requestHandlingNotes} · ${l.fieldOptional}'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the title fills with Documents and is cleared only while '
+        'untouched', (tester) async {
+      final container = await _signedIn(tester, FakeBackend());
+      await _toParcelStep(tester, container);
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      await tester.tap(_chip(l.requestCategoryDocuments));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester, l.requestTitle), l.requestCategoryDocuments);
+
+      // Switching away clears the shortcut text...
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester, l.requestTitle), isEmpty);
+
+      // ...and choosing it again types it again.
+      await tester.tap(_chip(l.requestCategoryDocuments));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester, l.requestTitle), l.requestCategoryDocuments);
+
+      // An edited title is the sender's, and survives the switch both ways.
+      await tester.enterText(_input(l.requestTitle), 'Passport');
+      await tester.pump();
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester, l.requestTitle), 'Passport');
+      await tester.tap(_chip(l.requestCategoryDocuments));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester, l.requestTitle), 'Passport');
+    });
+
+    testWidgets('switching back to a box restores the text and its rules', (
+      tester,
+    ) async {
+      final container = await _signedIn(tester, FakeBackend());
+      await _toParcelStep(tester, container);
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
+      await tester.enterText(_input(l.requestTitle), 'Coffee grinder');
+      await tester.enterText(_input(l.requestDescription), 'A boxed grinder');
+      await tester.enterText(_input(l.requestWeight), '2.5');
+      await tester.pump();
+
+      await tester.tap(_chip(l.requestCategoryDocuments));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestDescription), findsNothing);
+      expect(find.text(l.requestWeight), findsNothing);
+
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester, l.requestDescription), 'A boxed grinder');
+      expect(_inputText(tester, l.requestWeight), '2.5');
+
+      // Empty them and the box needs both again.
+      await tester.enterText(_input(l.requestDescription), '');
+      await tester.enterText(_input(l.requestWeight), '');
+      await tester.pump();
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+      expect(_inputError(tester, l.requestDescription), isNotNull);
+      expect(_inputError(tester, l.requestWeight), isNotNull);
+
+      // Documents drop those refusals; a switch back asks for them again.
+      await tester.tap(_chip(l.requestCategoryDocuments));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestDescription), findsNothing);
+      expect(find.text(l.requestWeight), findsNothing);
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+      expect(_inputError(tester, l.requestDescription), isNotNull);
+      expect(_inputError(tester, l.requestWeight), isNotNull);
+    });
+
+    testWidgets('posting documents sends no weight or dimensions, fragile '
+        'false, and prices them as documents', (tester) async {
+      final backend = _postingBackend();
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.documents, declaredValue: '60.00'),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      // Every quote asked for this draft was for documents, and weighed
+      // nothing.
+      final quotes = backend.to('POST', _quotePath);
+      expect(quotes, isNotEmpty);
+      for (final quote in quotes) {
+        expect(quote.body['category'], 'documents');
+        expect(quote.body.containsKey('actual_weight_kg'), isFalse);
+      }
+
+      await _post(tester, l, backend);
+
+      final created = backend.lastTo('POST', _createPath);
+      expect(created, isNotNull, reason: 'the request was never posted');
+      final body = created!.body;
+      expect(body['category'], 'documents');
+      expect(body.containsKey('actual_weight_kg'), isFalse);
+      expect(body.containsKey('length_cm'), isFalse);
+      expect(body.containsKey('width_cm'), isFalse);
+      expect(body.containsKey('height_cm'), isFalse);
+      expect(body['fragile'], isFalse);
+      expect(body['description'], '');
+    });
+
+    testWidgets('a declared value of zero is accepted for documents and '
+        'refused for a box', (tester) async {
+      final documentBackend = _postingBackend();
+      final documentContainer = await _signedIn(tester, documentBackend);
+      await _pumpForm(
+        tester,
+        container: documentContainer,
+        device: _tall,
+        seed: _seed(category: ItemCategory.documents, declaredValue: '0'),
+        settle: false,
+      );
+      var l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await _post(tester, l, documentBackend);
+      final created = documentBackend.lastTo('POST', _createPath);
+      expect(created, isNotNull, reason: 'documents refuse no zero value');
+      expect(created!.body['declared_value_eur_cents'], 0);
+
+      final boxBackend = _postingBackend();
+      final boxContainer = await _signedIn(tester, boxBackend);
+      await _pumpForm(
+        tester,
+        container: boxContainer,
+        device: _tall,
+        seed: _seed(
+          category: ItemCategory.smallBox,
+          title: 'A box',
+          description: 'A boxed grinder',
+          declaredValue: '0',
+        ),
+        settle: false,
+      );
+      l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      // Back to the parcel step, which the zero value blocks.
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+
+      expect(_amountError(tester), l.validationMustBePositive);
+      expect(boxBackend.to('POST', _createPath), isEmpty);
+    });
+
+    testWidgets('a documents request shows its category, never a weight', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..handle(
+          'GET',
+          '/api/parcels/42',
+          (_) async => FakeResponse(200, {
+            ..._createdRequest(),
+            'actual_weight_kg': 2.5,
+          }),
+        )
+        ..handle(
+          'GET',
+          '/api/parcels/42/pricing',
+          (_) async => FakeResponse(200, {
+            ..._quote(const {}),
+            'delivery_request_id': 42,
+            'request_status': 'open',
+            'actions': {
+              'can_edit_boost': false,
+              'can_choose_deposit': false,
+              'can_cancel': false,
+            },
+          }),
+        )
+        ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
+      final container = await _signedIn(tester, backend);
+      await pumpApp(
+        tester,
+        const RequestDetailScreen(requestId: 42),
+        container: container,
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(RequestDetailScreen)));
+
+      // The category row says Documents, and no weight row repeats it.
+      await _scrollTo(tester, find.text(l.requestCategory));
+      expect(
+        find.descendant(
+          of: find.widgetWithText(DetailRow, l.requestCategory),
+          matching: find.text(l.requestCategoryDocuments),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.requestWeight), findsNothing);
+      expect(find.text('2.5 kg'), findsNothing);
+
+      // The same on a candidate card: no weight for documents.
+      final candidate = DiscoveryCandidate.fromJson({
+        'delivery_request': {
+          'id': 5,
+          'sender_id': 7,
+          'category': 'documents',
+          'actual_weight_kg': '2.00',
+          'pickup': {'id': 1, 'public_label': 'Algiers', 'city': 'Algiers'},
+          'delivery': {'id': 2, 'public_label': 'Paris', 'city': 'Paris'},
+        },
+      });
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: CompatibleRequestCard(
+            candidate: candidate,
+            onTap: () {},
+            action: const SizedBox.shrink(),
+          ),
+        ),
+      );
+      expect(find.text('Documents'), findsOneWidget);
+      expect(find.text('2 kg'), findsNothing);
+      // Flush the detail screen's disposal before the test ends.
+      await tester.pump();
+      await tester.pump();
+    });
+
+    testWidgets('the category chips wrap on a small phone in Arabic', (
+      tester,
+    ) async {
+      const small = DeviceProfile(
+        name: 'small (360x640)',
+        size: Size(360, 640),
+      );
+      final container = await _signedIn(tester, FakeBackend());
+      await _pumpForm(
+        tester,
+        container: container,
+        device: small,
+        locale: const Locale('ar'),
+        pickerAnswers: [_paris, _algiers],
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await _choosePlace(tester, l.requestPickupLocation);
+      await _choosePlace(tester, l.requestDeliveryLocation);
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+
+      expect(_chip(l.requestCategoryDocuments), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(_chip(l.requestCategoryDocuments));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        Directionality.of(tester.element(find.byType(RequestCreateScreen))),
+        TextDirection.rtl,
+      );
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group('posting from a trip starts on the browsed segment', () {
+    test('a city filter picks those two stops', () {
+      final stops = [_ref(_paris), _ref(_lyon), _ref(_algiers), _ref(_oran)];
+      final segment = tripSegmentFor(
+        stops,
+        BrowseFilter(origin: _ref(_lyon), destination: _ref(_oran)),
+      )!;
+      expect(segment.pickup.placeId, _lyon.id);
+      expect(segment.delivery.placeId, _oran.id);
+
+      // A destination behind the pickup is not a destination any more: the
+      // last stop carries instead.
+      final backwards = tripSegmentFor(
+        stops,
+        BrowseFilter(origin: _ref(_lyon), destination: _ref(_paris)),
+      )!;
+      expect(backwards.pickup.placeId, _lyon.id);
+      expect(backwards.delivery.placeId, _oran.id);
+    });
+
+    test('a country filter takes the first origin-country stop and the last '
+        'destination-country stop after it', () {
+      final stops = [_ref(_paris), _ref(_lyon), _ref(_algiers), _ref(_oran)];
+      final segment = tripSegmentFor(
+        stops,
+        const BrowseFilter(originCountry: 'FR', destinationCountry: 'DZ'),
+      )!;
+      expect(segment.pickup.placeId, _paris.id);
+      expect(segment.delivery.placeId, _oran.id);
+    });
+
+    test('no filter is the whole trip, and a pickup at the end falls back to '
+        'it too', () {
+      final stops = [_ref(_paris), _ref(_lyon), _ref(_algiers), _ref(_oran)];
+      expect(
+        tripSegmentFor(stops, null)!.pickup.placeId,
+        _paris.id,
+        reason: 'no filter starts at the beginning',
+      );
+      expect(tripSegmentFor(stops, null)!.delivery.placeId, _oran.id);
+
+      final atEnd = tripSegmentFor(
+        stops,
+        BrowseFilter(origin: _ref(_oran), destination: _ref(_paris)),
+      )!;
+      expect(
+        atEnd.pickup.placeId,
+        _paris.id,
+        reason: 'a pickup on the last stop leaves nowhere to deliver',
+      );
+      expect(atEnd.delivery.placeId, _oran.id);
+    });
+
+    testWidgets('trip stops are chips, and delivery offers only stops after '
+        'the pickup', (tester) async {
+      final container = await _signedIn(tester, FakeBackend());
+      await _pumpForm(
+        tester,
+        container: container,
+        device: _tall,
+        prefill: RequestRoutePrefill(
+          pickup: _paris,
+          delivery: _oran,
+          tripStops: [_paris, _lyon, _algiers, _oran],
+        ),
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      // Pickup offers every stop but the last (Paris, Lyon, Algiers);
+      // delivery everything after the pickup opened on (Lyon, Algiers, Oran).
+      expect(_chip(_paris.name), findsOneWidget);
+      expect(_chip(_lyon.name), findsNWidgets(2));
+      expect(_chip(_algiers.name), findsNWidgets(2));
+      expect(
+        _chip(_oran.name),
+        findsOneWidget,
+        reason: 'only the delivery list has the last stop',
+      );
+
+      // A new pickup narrows the delivery chips to the stops after it.
+      await tester.tap(_chip(_lyon.name).first);
+      await tester.pumpAndSettle();
+      expect(
+        _chip(_lyon.name),
+        findsOneWidget,
+        reason: 'the pickup chip is selected, not removed',
+      );
+      expect(tester.widget<ChoiceChip>(_chip(_lyon.name)).selected, isTrue);
+      expect(
+        _chip(_algiers.name),
+        findsNWidgets(2),
+        reason: 'the pickup list and the delivery list',
+      );
+
+      await tester.tap(_chip(_oran.name).last);
+      await tester.pumpAndSettle();
+      expect(_selectValue(tester, l.requestDeliveryLocation), _oran.name);
+      expect(_selectValue(tester, l.requestPickupLocation), _lyon.name);
+    });
+
+    testWidgets('recent cities come from past requests, unique and at most '
+        'four', (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/parcels',
+          FakeResponse(200, [
+            {
+              'id': 3,
+              'sender_id': 42,
+              'status': 'open',
+              'schema_version': 3,
+              'title': 'Newest',
+              'description': '',
+              'category': 'small_box',
+              'fragile': false,
+              'handling_notes': '',
+              'pickup_place': _placeJson(_paris),
+              'delivery_place': _placeJson(_algiers),
+            },
+            {
+              'id': 2,
+              'sender_id': 42,
+              'status': 'completed',
+              'schema_version': 3,
+              'title': 'Older',
+              'description': '',
+              'category': 'small_box',
+              'fragile': false,
+              'handling_notes': '',
+              'pickup_place': _placeJson(_paris),
+              'delivery_place': _placeJson(_lyon),
+            },
+            {
+              'id': 1,
+              'sender_id': 42,
+              'status': 'completed',
+              'schema_version': 3,
+              'title': 'Oldest',
+              'description': '',
+              'category': 'small_box',
+              'fragile': false,
+              'handling_notes': '',
+              'pickup_place': _placeJson(_place(301, 'Nice', 'FR')),
+              'delivery_place': _placeJson(_place(302, 'Madrid', 'ES')),
+            },
+          ]),
+        );
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(tester, container: container, device: _tall);
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      // Four cities, each offered under both fields; Nice makes the cut and
+      // Madrid does not.
+      expect(find.byType(ChoiceChip), findsNWidgets(8));
+      expect(_chip('Nice'), findsNWidgets(2));
+      expect(_chip('Madrid'), findsNothing);
+
+      // Choosing a pickup drops it from its own list only — the fifth city
+      // takes the freed slot there, and stays out of the delivery list.
+      await tester.tap(_chip('Paris').first);
+      await tester.pumpAndSettle();
+      expect(_chip('Paris'), findsOneWidget);
+      expect(_selectValue(tester, l.requestPickupLocation), 'Paris');
+      expect(find.byType(ChoiceChip), findsNWidgets(8));
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group('the quick pickup and deadline chips', () {
+    test('now rounds up to the next quarter hour', () {
+      expect(
+        nextQuarterHour(DateTime(2026, 12, 2, 10)),
+        DateTime(2026, 12, 2, 10),
+      );
+      expect(
+        nextQuarterHour(DateTime(2026, 12, 2, 10, 0, 1)),
+        DateTime(2026, 12, 2, 10, 15),
+      );
+      expect(
+        nextQuarterHour(DateTime(2026, 12, 2, 10, 14)),
+        DateTime(2026, 12, 2, 10, 15),
+      );
+      expect(
+        nextQuarterHour(DateTime(2026, 12, 2, 23, 50)),
+        DateTime(2026, 12, 3),
+      );
+    });
+
+    test('the today window closes after 23:45', () {
+      final early = pickupQuickWindows(DateTime(2026, 12, 2, 10, 7));
+      expect(early.today, (
+        start: DateTime(2026, 12, 2, 10, 15),
+        end: DateTime(2026, 12, 2, 23, 59),
+      ));
+      expect(early.tomorrow, (
+        start: DateTime(2026, 12, 3, 8),
+        end: DateTime(2026, 12, 3, 20),
+      ));
+      expect(early.next7, (
+        start: DateTime(2026, 12, 2, 10, 15),
+        end: DateTime(2026, 12, 8, 23, 59),
+      ));
+
+      expect(pickupQuickWindows(DateTime(2026, 12, 2, 23, 46)).today, isNull);
+    });
+
+    test('deadline chips end the right calendar day across a clock change', () {
+      final until = DateTime(2026, 3, 28, 10);
+      expect(deadlineEndOfDay(until, 0), DateTime(2026, 3, 28, 23, 59));
+      expect(deadlineEndOfDay(until, 1), DateTime(2026, 3, 29, 23, 59));
+      expect(deadlineEndOfDay(until, 3), DateTime(2026, 3, 31, 23, 59));
+    });
+
+    testWidgets('each pickup chip fills both fields', (tester) async {
+      final backend = _postingBackend();
+      final container = containerFor(
+        backend,
+        now: () => DateTime(2026, 12, 2, 10, 7),
+      );
+      addTearDown(container.dispose);
+      await launchPumped(tester, container);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.smallBox),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      final locale = Localizations.localeOf(
+        tester.element(find.byType(RequestCreateScreen)),
+      );
+
+      // The seed opens on the review step; the timing questions are one back.
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+
+      String? start() => _selectValue(tester, l.requestReadyFrom);
+      String? end() => _selectValue(tester, l.requestReadyUntil);
+
+      await tester.tap(_chip(l.requestPickupToday));
+      await tester.pumpAndSettle();
+      expect(
+        start(),
+        LocaleFormats.dateTime(locale, DateTime(2026, 12, 2, 10, 15)),
+      );
+      expect(
+        end(),
+        LocaleFormats.dateTime(locale, DateTime(2026, 12, 2, 23, 59)),
+      );
+
+      await tester.tap(_chip(l.requestPickupTomorrow));
+      await tester.pumpAndSettle();
+      expect(start(), LocaleFormats.dateTime(locale, DateTime(2026, 12, 3, 8)));
+      expect(end(), LocaleFormats.dateTime(locale, DateTime(2026, 12, 3, 20)));
+
+      await tester.tap(_chip(l.requestPickupNext7));
+      await tester.pumpAndSettle();
+      expect(
+        start(),
+        LocaleFormats.dateTime(locale, DateTime(2026, 12, 2, 10, 15)),
+      );
+      expect(
+        end(),
+        LocaleFormats.dateTime(locale, DateTime(2026, 12, 8, 23, 59)),
+      );
+    });
+
+    testWidgets('Today is hidden after 23:45', (tester) async {
+      final backend = _postingBackend();
+      final container = containerFor(
+        backend,
+        now: () => DateTime(2026, 12, 2, 23, 46),
+      );
+      addTearDown(container.dispose);
+      await launchPumped(tester, container);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.smallBox),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+
+      expect(_chip(l.requestPickupToday), findsNothing);
+      expect(_chip(l.requestPickupTomorrow), findsOneWidget);
+    });
+
+    testWidgets('a window chip clears a deadline it no longer fits', (
+      tester,
+    ) async {
+      final backend = _postingBackend();
+      final container = containerFor(
+        backend,
+        now: () => DateTime(2026, 12, 2, 10, 7),
+      );
+      addTearDown(container.dispose);
+      await launchPumped(tester, container);
+      final base = DateTime.now();
+      // A deadline that is before tomorrow's window ends.
+      final seed = _seed(
+        category: ItemCategory.smallBox,
+        readyStart: DateTime(base.year, base.month, base.day, 10),
+        readyEnd: DateTime(base.year, base.month, base.day, 11),
+        deadline: DateTime(base.year, base.month, base.day, 20),
+      );
+      await _pumpForm(tester, container: container, seed: seed, settle: false);
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+
+      expect(_selectValue(tester, l.requestDeadline), isNotNull);
+      await tester.tap(_chip(l.requestPickupTomorrow));
+      await tester.pumpAndSettle();
+      expect(_selectValue(tester, l.requestDeadline), isNull);
+    });
+
+    testWidgets('each deadline chip fills the end of its day', (tester) async {
+      final backend = _postingBackend();
+      final container = await _signedIn(tester, backend);
+      final until = DateTime(
+        DateTime.now().year,
+        DateTime.now().month,
+        DateTime.now().day + 1,
+        11,
+      );
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.smallBox, readyEnd: until),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      final locale = Localizations.localeOf(
+        tester.element(find.byType(RequestCreateScreen)),
+      );
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+
+      await tester.tap(_chip(l.requestDeadlineSameDay));
+      await tester.pumpAndSettle();
+      expect(
+        _selectValue(tester, l.requestDeadline),
+        LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 0)),
+      );
+
+      await tester.tap(_chip(l.requestDeadlineNextDay));
+      await tester.pumpAndSettle();
+      expect(
+        _selectValue(tester, l.requestDeadline),
+        LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 1)),
+      );
+
+      await tester.tap(_chip(l.requestDeadlineThreeDays));
+      await tester.pumpAndSettle();
+      expect(
+        _selectValue(tester, l.requestDeadline),
+        LocaleFormats.dateTime(locale, deadlineEndOfDay(until, 3)),
+      );
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group('an unfinished posting form is kept', () {
+    testWidgets('a draft is restored after closing and reopening, and Start '
+        'over clears it', (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()));
+      final container = await _signedIn(tester, backend);
+      _useTallScreen(tester);
+
+      await tester.pumpWidget(
+        _host(container, const RequestCreateScreen(), [_paris, _algiers]),
+      );
+      await tester.pumpAndSettle();
+      var l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await _choosePlace(tester, l.requestPickupLocation);
+      await _choosePlace(tester, l.requestDeliveryLocation);
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+      await tester.enterText(_input(l.requestTitle), 'Wedding photographs');
+      await tester.pump();
+
+      // Leaving the form writes the draft.
+      await tester.pumpWidget(_host(container, const SizedBox(), const []));
+      await tester.pumpAndSettle();
+      expect(container.read(requestDraftStoreProvider).draft, isNotNull);
+
+      await tester.pumpWidget(
+        _host(container, const RequestCreateScreen(), const []),
+      );
+      await tester.pumpAndSettle();
+      l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      expect(find.text(l.requestDraftKept), findsOneWidget);
+      // It comes back on the step it was left on, with the typed title.
+      expect(_inputText(tester, l.requestTitle), 'Wedding photographs');
+
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+      expect(
+        _selectValue(tester, l.requestPickupLocation),
+        _paris.displayLabel,
+      );
+
+      await tester.tap(find.text(l.actionStartOver));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestDraftKept), findsNothing);
+      expect(_selectValue(tester, l.requestPickupLocation), isNull);
+      expect(container.read(requestDraftStoreProvider).draft, isNull);
+
+      // Leave the form inside the test so its provider disposal runs here.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a prefilled open starts fresh and replaces the draft only '
+        'when left', (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()));
+      final container = await _signedIn(tester, backend);
+      _useTallScreen(tester);
+      final store = container.read(requestDraftStoreProvider);
+      store.save(
+        userId: 42,
+        draft: _draft(pickup: _paris, title: 'Old half-written parcel'),
+      );
+
+      await tester.pumpWidget(
+        _host(
+          container,
+          RequestCreateScreen(
+            prefill: RequestRoutePrefill(
+              pickup: _algiers,
+              delivery: _oran,
+              tripStops: [_algiers, _oran],
+            ),
+          ),
+          const [],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      expect(find.text(l.requestDraftKept), findsNothing);
+      expect(
+        _selectValue(tester, l.requestPickupLocation),
+        _algiers.displayLabel,
+      );
+      expect(store.draft!.title, 'Old half-written parcel');
+
+      // Leaving it is when it takes the old draft's place.
+      await tester.pumpWidget(_host(container, const SizedBox(), const []));
+      await tester.pumpAndSettle();
+      expect(store.draft!.pickup!.id, _algiers.id);
+      expect(store.draft!.title, isEmpty);
+    });
+
+    testWidgets('a successful post clears the draft', (tester) async {
+      final backend = _postingBackend();
+      final container = await _signedIn(tester, backend);
+      final store = container.read(requestDraftStoreProvider);
+      store.save(userId: 42, draft: _draft(pickup: _paris));
+
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.documents, declaredValue: '10.00'),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await _post(tester, l, backend);
+
+      expect(backend.to('POST', _createPath), hasLength(1));
+      expect(store.draft, isNull);
+      expect(store.userId, isNull);
+    });
+
+    testWidgets('an untouched form keeps nothing to restore', (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()));
+      final container = await _signedIn(tester, backend);
+      _useTallScreen(tester);
+
+      await tester.pumpWidget(
+        _host(container, const RequestCreateScreen(), const []),
+      );
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(_host(container, const SizedBox(), const []));
+      await tester.pumpAndSettle();
+
+      expect(container.read(requestDraftStoreProvider).draft, isNull);
+    });
+
+    testWidgets("another user's draft is not restored", (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()));
+      final container = await _signedIn(tester, backend);
+      container
+          .read(requestDraftStoreProvider)
+          .save(
+            userId: 999,
+            draft: _draft(pickup: _paris, title: 'Not mine'),
+          );
+
+      await _pumpForm(tester, container: container, device: _tall);
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      expect(find.text(l.requestDraftKept), findsNothing);
+      expect(_selectValue(tester, l.requestPickupLocation), isNull);
+    });
+  });
+}

@@ -962,6 +962,12 @@ class PageTests(FindTravelersFixture, TestCase):
 
 
 class MatchExplanationTests(FindTravelersFixture, TestCase):
+    def setUp(self):
+        super().setUp()
+        # The room claim quotes a weight the sender gave; documents have none.
+        self.request.category = ParcelRequest.ItemType.SMALL_BOX
+        self.request.save(update_fields=["category"])
+
     def test_every_claim_is_a_code_the_client_localises(self):
         reasons = self.page()["results"][0]["match_reasons"]
         codes = [reason["code"] for reason in reasons]
@@ -991,6 +997,15 @@ class MatchExplanationTests(FindTravelersFixture, TestCase):
         self.assertEqual(reasons["arrives_in"]["place"], "Jijel")
         self.assertEqual(reasons["transfers"]["count"], 1)
         self.assertEqual(reasons["has_room_for"]["weight_kg"], "2.00")
+
+    def test_documents_make_no_weight_claim(self):
+        # A documents request stores the pricing step, not a weight the
+        # sender gave, so no reason quotes it.
+        self.request.category = ParcelRequest.ItemType.DOCUMENTS
+        self.request.save(update_fields=["category"])
+        codes = [r["code"] for r in self.page()["results"][0]["match_reasons"]]
+        self.assertNotIn("has_room_for", codes)
+        self.assertIn("arrives_before_deadline", codes)
 
     def test_a_road_only_route_makes_no_flight_claim(self):
         from apps.matching.tests.test_v1_matching import _approve_kyc, _user

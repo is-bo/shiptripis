@@ -21,10 +21,11 @@ Words used here: the sender posts a parcel request. The traveler carries it on a
 Every request needs all of these (the server refuses otherwise):
 - Pickup place and delivery place: an active locality or airport from the catalogue. They must differ. A place that cannot be matched is refused: "This place is temporarily unavailable for matching."
 - Ready window start and end (start before end), and a deadline (at or after the window end, and in the future). Errors: "Ready window end must be after its start.", "Deadline must be at or after the ready window end.", "Deadline must be in the future."
-- Weight: 0.01 to 100 kg.
+- Weight: 0.01 to 100 kg, except for documents (see below).
 - Declared value: 0 to 100,000,000 EUR cents.
 - Sender's proposed reward for the traveler: 1 to 100,000,000 EUR cents. It is only the sender's intent, not a price; the agreed price is on the offer.
 - Title (max 160 characters), description (max 2000), category (documents, small_box, electronics, clothing, other).
+- Documents (category `documents`) need no weight, no size and no description. The server refuses a weight (`documents_have_no_weight`) or any size (`documents_have_no_dimensions`) sent with documents, and stores the 0.5 kg pricing step itself as the weight. That stored 0.5 kg prices the request and counts against the traveler's space; the apps show "Documents" instead of a weight.
 - One photo of the item (required). It is uploaded first, then used by the create call. JPEG, PNG or WebP only, max 10 MiB. The server never keeps the uploaded file: it stores a new JPEG made from the pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date). An animated image is refused.
 - Five declarations, all must be ticked: description accurate, item legal, no prohibited goods, declared value accurate, customs responsibilities understood. Refusal: "This safety declaration must be confirmed."
 Optional:

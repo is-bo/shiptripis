@@ -11,8 +11,10 @@ from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
+from apps.core.business_settings import get_active_business_settings
 from apps.locations.models import Country, Location, Place
 from apps.finance.tests.factories import place_for
+from apps.matching.policy import Phase2Policy
 from apps.parcels.models import DeliveryRequest, ParcelMedia, ParcelRequest
 from apps.parcels.admin import ParcelRequestAdmin
 
@@ -84,7 +86,7 @@ def _delivery_v1_payload(pickup: Location, delivery: Location, **overrides) -> d
         "sender_proposed_reward_eur_cents": 3_000,
         "title": "Documents for Algiers",
         "description": "A sealed folder of personal documents.",
-        "category": "documents",
+        "category": "small_box",
         "handling_notes": "Keep dry.",
         "fragile": False,
         "description_is_accurate": True,
@@ -402,6 +404,127 @@ class DeliveryV1CreateTests(APITestCase):
         )
         assert response.status_code == 400
         assert "ready_window_end" in response.data
+
+    # -- documents: an envelope with no weight of its own -----------------
+
+    def _policy_weight_step(self):
+        return Phase2Policy.from_settings(
+            get_active_business_settings()
+        ).weight_increment_kg
+
+    def _documents_payload(self, **overrides) -> dict:
+        payload = self._canonical_payload(category="documents")
+        for field in (
+            "actual_weight_kg",
+            "length_cm",
+            "width_cm",
+            "height_cm",
+            "description",
+        ):
+            payload.pop(field)
+        payload.update(overrides)
+        return payload
+
+    def _draft_quote(self, **body):
+        now = timezone.now()
+        payload = {
+            "pickup_place_id": self.pickup_place.pk,
+            "delivery_place_id": self.delivery_place.pk,
+            "ready_window_end": (now + timedelta(days=1, hours=2)).isoformat(),
+            "deadline_at": (now + timedelta(days=3)).isoformat(),
+            **body,
+        }
+        return self.client.post(
+            reverse("parcels-pricing-quote"), payload, format="json"
+        )
+
+    @patch("apps.parcels.views.redis_bus.publish_after_commit")
+    def test_a_documents_request_needs_no_weight_dimensions_or_description(
+        self, _publish
+    ):
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._documents_payload(),
+            format="json",
+        )
+
+        assert response.status_code == 201, response.data
+        parcel = DeliveryRequest.objects.get()
+        assert parcel.actual_weight_kg == self._policy_weight_step()
+        assert parcel.description == ""
+        assert parcel.length_cm is None
+        assert parcel.width_cm is None
+        assert parcel.height_cm is None
+
+    def test_a_documents_request_refuses_a_weight(self):
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._documents_payload(actual_weight_kg="2.50"),
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert response.data["actual_weight_kg"][0].code == "documents_have_no_weight"
+        assert DeliveryRequest.objects.count() == 0
+
+    def test_a_documents_request_refuses_a_dimension(self):
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._documents_payload(length_cm="20.00"),
+            format="json",
+        )
+
+        assert response.status_code == 400
+        assert response.data["length_cm"][0].code == "documents_have_no_dimensions"
+        assert DeliveryRequest.objects.count() == 0
+
+    def test_a_physical_parcel_still_needs_a_weight_and_a_description(self):
+        missing_weight = self._canonical_payload()
+        missing_weight.pop("actual_weight_kg")
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"), missing_weight, format="json"
+        )
+        assert response.status_code == 400
+        assert response.data["actual_weight_kg"][0].code == "required"
+
+        missing_description = self._canonical_payload()
+        missing_description.pop("description")
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"), missing_description, format="json"
+        )
+        assert response.status_code == 400
+        assert response.data["description"][0].code == "required"
+
+        response = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._canonical_payload(description=""),
+            format="json",
+        )
+        assert response.status_code == 400
+        assert response.data["description"][0].code == "blank"
+        assert DeliveryRequest.objects.count() == 0
+
+    def test_a_documents_draft_quote_prices_at_the_policy_step(self):
+        documents = self._draft_quote(category="documents")
+        weighted = self._draft_quote(
+            category="small_box", actual_weight_kg=str(self._policy_weight_step())
+        )
+
+        assert documents.status_code == 200, documents.data
+        assert weighted.status_code == 200, weighted.data
+        assert documents.data == weighted.data
+
+    def test_a_documents_draft_quote_refuses_a_weight(self):
+        response = self._draft_quote(category="documents", actual_weight_kg="2.50")
+
+        assert response.status_code == 400
+        assert response.data["actual_weight_kg"][0].code == "documents_have_no_weight"
+
+    def test_a_physical_draft_quote_still_needs_a_weight(self):
+        response = self._draft_quote(category="small_box")
+
+        assert response.status_code == 400
+        assert response.data["actual_weight_kg"][0].code == "required"
 
     def test_model_and_database_refuse_a_request_without_its_places(self):
         with self.assertRaises(ValidationError):

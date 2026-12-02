@@ -79,6 +79,9 @@ class LFr extends L {
   String get actionClear => 'Effacer';
 
   @override
+  String get actionStartOver => 'Recommencer';
+
+  @override
   String get actionContactSupport => 'Contacter le support';
 
   @override
@@ -2607,6 +2610,11 @@ class LFr extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '$hours h';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '$hours h $minutes min';
   }
@@ -2857,6 +2865,18 @@ class LFr extends L {
   String get requestReadyUntil => 'Retrait possible jusqu’au';
 
   @override
+  String get requestPickupToday => 'Aujourd’hui';
+
+  @override
+  String get requestPickupTomorrow => 'Demain';
+
+  @override
+  String get requestPickupNext7 => '7 prochains jours';
+
+  @override
+  String get requestPickupChooseDates => 'Choisir les dates';
+
+  @override
   String get requestReadyWindow => 'Créneau de récupération';
 
   @override
@@ -2866,6 +2886,18 @@ class LFr extends L {
   @override
   String get requestDeadlineHelp =>
       'Choisissez une date limite de livraison à la fin du créneau de récupération ou après.';
+
+  @override
+  String get requestDeadlineSameDay => 'Le jour même';
+
+  @override
+  String get requestDeadlineNextDay => 'Le lendemain';
+
+  @override
+  String get requestDeadlineThreeDays => 'Sous 3 jours';
+
+  @override
+  String get requestDeadlineChoose => 'Choisir';
 
   @override
   String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
@@ -2902,6 +2934,10 @@ class LFr extends L {
   @override
   String get requestAckAllRequired =>
       'Confirmez les cinq points avant de publier.';
+
+  @override
+  String get requestDraftKept =>
+      'Nous avons conservé ce que vous avez saisi la dernière fois.';
 
   @override
   String get requestPostAction => 'Publier cette demande';
@@ -6965,4 +7001,59 @@ class LFr extends L {
   @override
   String get updateParcelStale =>
       'Ces changements ne sont plus possibles. Actualisez la liste et réessayez.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'Heure locale à $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'Part après l’arrivée';
+
+  @override
+  String get routeTransferOnArrival => 'À l’arrivée';
+
+  @override
+  String get routeJourneyTime => 'Durée du trajet';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'Calculé sur un trajet de $duration';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'Saisi par vous · $duration';
+  }
+
+  @override
+  String get routeRecalculateAction => 'Recalculer à partir de l’arrivée';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Horaires mis à jour sur $count trajets',
+      one: 'Horaires mis à jour sur un trajet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'Poursuivre le voyage';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'Temps sur place : $duration';
+  }
+
+  @override
+  String get routeOther => 'Autre';
+
+  @override
+  String get routeHoursLabel => 'Heures';
+
+  @override
+  String get routeMinutesLabel => 'Minutes';
 }

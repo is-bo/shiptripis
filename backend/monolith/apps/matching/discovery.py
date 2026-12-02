@@ -75,6 +75,9 @@ class CandidateEvaluation:
             ),
             "pickup_place": place_summary(request.pickup_place),
             "delivery_place": place_summary(request.delivery_place),
+            # The mobile card shows the category instead of a weight for
+            # documents, so the two facts always travel together.
+            "category": request.category,
             "actual_weight_kg": str(self.delivery_request.actual_weight_kg),
             "ready_window_start": self.delivery_request.ready_window_start,
             "ready_window_end": self.delivery_request.ready_window_end,

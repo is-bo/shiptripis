@@ -8,6 +8,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 
 from .geography import normalize_search_name
+from .time_zones import time_zone_for
 
 
 latitude_validators = (
@@ -489,6 +490,12 @@ class Place(models.Model):
         if self.parent_id and self.parent is not None:
             return f"{self.name} · {self.parent.name}"
         return self.name
+
+    @property
+    def time_zone(self) -> str | None:
+        """The clock this place keeps; derived from the catalogue, never stored."""
+
+        return time_zone_for(self.country_id, self.latitude, self.longitude)
 
     def resolve_matching_locality(self):
         """Return the canonical locality identity used by V1 compatibility.

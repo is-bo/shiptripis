@@ -28,8 +28,8 @@ import '../../design/tokens.dart';
 import '../../domain/discovery.dart' show DiscoveryCandidate;
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/formatters.dart';
 import '../common/traveler_candidate_card.dart';
+import '../requests/request_labels.dart';
 
 // ---------------------------------------------------------------------------
 // Places and copy
@@ -307,6 +307,7 @@ class RequestListingCard extends StatelessWidget {
     final stops = placeStops([card.pickup, card.delivery]);
     final deadline = card.deadlineAt;
     final reward = card.totalOfferedReward;
+    final weight = requestWeightLabel(context, card.weightKg, card.category);
 
     return AppCard(
       onTap: onTap,
@@ -314,7 +315,7 @@ class RequestListingCard extends StatelessWidget {
       semanticLabel: _spoken([
         card.title,
         routeSemanticLabel(stops: stops, locale: locale),
-        formatWeight(context, card.weightKg),
+        weight,
         if (reward != null) reward.format(locale),
       ]),
       child: Column(
@@ -351,9 +352,9 @@ class RequestListingCard extends StatelessWidget {
                   spacing: AppSpace.md,
                   runSpacing: AppSpace.xs,
                   children: [
-                    if (card.weightKg != null)
+                    if (weight.isNotEmpty)
                       Text(
-                        formatWeight(context, card.weightKg),
+                        weight,
                         style: text.bodySmall?.copyWith(color: c.textSecondary),
                       ),
                     if (deadline != null)
@@ -415,6 +416,11 @@ class CompatibleRequestCard extends StatelessWidget {
     final request = candidate.request;
     if (request == null) return const SizedBox.shrink();
     final minimum = candidate.pricing?.minimumReward;
+    final weight = requestWeightLabel(
+      context,
+      request.actualWeightKg,
+      request.category,
+    );
     final stops = [
       for (final label in [
         request.pickup?.coarseLabel ?? '',
@@ -428,7 +434,7 @@ class CompatibleRequestCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.md),
       semanticLabel: _spoken([
         routeSemanticLabel(stops: stops, locale: locale),
-        formatWeight(context, request.actualWeightKg),
+        weight,
       ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,9 +445,9 @@ class CompatibleRequestCard extends StatelessWidget {
             spacing: AppSpace.md,
             runSpacing: AppSpace.xs,
             children: [
-              if (request.actualWeightKg != null)
+              if (weight.isNotEmpty)
                 Text(
-                  formatWeight(context, request.actualWeightKg),
+                  weight,
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
               if (request.deadlineAt != null)

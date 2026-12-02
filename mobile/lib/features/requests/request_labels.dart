@@ -19,10 +19,13 @@
 /// A locality never gains a code it was not given.
 library;
 
+import 'package:flutter/widgets.dart';
+
 import '../../domain/canonical_place.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/location.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/formatters.dart';
 import '../journeys/journey_labels.dart';
 
 /// Where the parcel is collected: the catalogue place (with its IATA code when
@@ -54,6 +57,19 @@ bool requestHasRoute(DeliveryRequest request) =>
 
 bool _endpointKnown(CanonicalPlace? place, AppLocation? location) =>
     place != null || (location?.coarseLabel.isNotEmpty ?? false);
+
+/// The weight a request is described by, or — for documents, which the
+/// server prices without one — the category's own name.
+///
+/// Empty when there is nothing to say: a category that carries a weight but
+/// the request has none.
+String requestWeightLabel(
+  BuildContext context,
+  double? weightKg,
+  ItemCategory category,
+) => category == ItemCategory.documents
+    ? itemCategoryLabel(L.of(context), category)
+    : formatWeight(context, weightKg);
 
 /// The sender-facing name of an item category, in the app's language.
 String itemCategoryLabel(L l, ItemCategory category) => switch (category) {
