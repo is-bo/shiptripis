@@ -76,6 +76,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | PT-2 | A deal's times on its cities' clocks: deal route, handover windows, schedule changes | Opus (lead) and DeepSeek | max | merged | `claude/deal-city-times` | #94 | `78b91b9` | `docs/PHASE_PT_PARCEL_CITY_TIMES.md` |
 | P2 | Payment recovery and unpaid parcels: Chargily checkout, Start over, Boost only once published (N-02, N-06) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-eqb2s0` | #95 | `28dff95` | `docs/PHASE_P2_PAYMENT_RECOVERY.md` |
 | U2 | Profile photo managed from the Profile card's picture; push diagnosed as switched off on the server (N-01, N-10) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-h0g1au` | #96 | `35555af` | `docs/PHASE_U2_PROFILE_PHOTO_AND_PUSH.md` |
+| O2 | A steady offer price (EUR 1 steps, hold to repeat, no reload) and one offer at a time per traveler: view, raise, higher after a decline (N-05, N-07) | Opus (lead) and DeepSeek | max | in review | `claude/project-thread-l9yv45` | | | `docs/PHASE_O2_OFFER_PRICE_AND_REPEAT_OFFERS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1184,6 +1185,16 @@ Second-round findings of 2026-12-02. The photo is managed from the picture at th
 badge, a sheet with only the actions that apply); the separate photo block is gone. Push was off on the
 server (`FCM_ENABLED=false`) with everything else in place; Ismail switches it on with the final
 round-2 deploy, then a phone test. Details in the [phase record](PHASE_U2_PROFILE_PHOTO_AND_PUSH.md).
+
+### O2 (N-05, N-07). Offer price buttons, repeat offers
+
+Second-round findings of 2026-12-02. The posting price buttons step €1, repeat on hold and no longer
+hide the minimum and recommended prices or move the totals; one quote follows a pause. A sender has
+one waiting offer per parcel and trip: the card says "Offer sent · €25", the sheet says "View offer",
+and the sender can raise it (`POST /api/offers/<id>/raise`, the old offer `superseded`, one
+notification). After a decline only a higher offer; two declines, or the traveler's "No more offers
+for this parcel", close the trip to that parcel. No database change. Details in the
+[phase record](PHASE_O2_OFFER_PRICE_AND_REPEAT_OFFERS.md).
 
 ## Questions for Ismail
 

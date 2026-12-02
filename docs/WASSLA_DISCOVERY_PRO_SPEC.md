@@ -785,3 +785,18 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   creation and not while the deposit is unpaid. An unpaid request shows "Not published yet" and
   "Deposit unpaid", with Pay deposit (or Continue payment) and Cancel, and no Boost or approached
   travelers.
+
+## 28. Offer price buttons and repeat offers (Ismail, 2026-12-02)
+
+- **Choosing a price never reloads the screen.** The minimum and recommended prices stay on screen
+  while the sender adjusts; only the totals refresh, after a short pause, and an older answer never
+  replaces a newer price. The buttons step €1 and repeat when held; the amount can be typed. The
+  server checks the final amount.
+- **One waiting offer per parcel and trip.** A sender who already has an offer waiting with a trip
+  for this parcel sees "Offer sent" with the amount and "View offer", never a second "Make an offer".
+  They may **raise** it: a strictly higher amount replaces the waiting offer (the old one is
+  `superseded`) and the traveler is told once. Same or lower is refused.
+- **After a decline, only a higher offer**, and at most two declines per parcel and trip; the trip is
+  then shown as "Declined" with no button. When declining a sender's offer the traveler may tick "No
+  more offers for this parcel", which closes it at once. Another trip or another parcel starts fresh.
+  Counter-offers are unchanged ("Answer counter-offer").
