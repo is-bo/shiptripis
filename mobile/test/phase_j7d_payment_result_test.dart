@@ -937,7 +937,7 @@ void main() {
       await _settle(tester);
       await _tap(tester, find.text('Back to payment'));
       await _settle(tester);
-      expect(find.text(_en.paymentContinueTitle), findsOneWidget);
+      expect(find.text(_en.paymentWaitingTitle), findsOneWidget);
       // No second checkout was opened by going back.
       expect(
         backend.to('POST', '/api/payments/orders/ord_7/checkout'),
@@ -989,8 +989,11 @@ void main() {
       await _tap(tester, find.text(_en.paymentContinueAction));
       await _settle(tester);
 
+      // The refusal is shown above the open session's own card; nothing opens
+      // a second browser page.
       expect(find.text(_en.paymentInProgressTitle), findsOneWidget);
       expect(find.text(_en.paymentInProgressBody), findsOneWidget);
+      expect(find.text(_en.paymentWaitingTitle), findsOneWidget);
       expect(opened, ['https://checkout.stripe.test/c/pay_1']);
       await tester.pumpWidget(const SizedBox.shrink());
     });

@@ -234,7 +234,7 @@ class FlexibleDepositTests(TestCase):
         assert high.exception.details()["maximum_eur_cents"] == ceiling
 
     def test_the_obligation_ceiling_grows_with_the_boost(self):
-        scenario = build_scenario(prefix="j2d4", open_request=False)
+        scenario = build_scenario(prefix="j2d4")
         request = scenario.delivery_request
         policy = phase3_policy()
         assert maximum_chosen_deposit(delivery_request=request, policy=policy) == 2_500
@@ -253,7 +253,7 @@ class FlexibleDepositTests(TestCase):
     def test_the_recommendation_does_not_move_when_a_boost_is_added(self):
         """Boost is optional extra reward; it must not jiggle the default."""
 
-        scenario = build_scenario(prefix="j2d5", open_request=False)
+        scenario = build_scenario(prefix="j2d5")
         request = scenario.delivery_request
         before = quote_posting_deposit(delivery_request=request).amount_eur_cents
 

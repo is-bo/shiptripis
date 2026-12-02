@@ -183,15 +183,16 @@ class DraftQuoteTotalsTests(TestCase):
         assert after["chosen_terms"]["sender_total_with_boost_minor"] == 4_300
 
     def test_the_draft_ceiling_is_the_one_creation_enforces(self, _publish):
-        quote = self._quote(chosen_reward_eur_cents=3_000, boost_eur_cents=800)
+        # No Boost exists at creation (J7E): 3000 + 750 commission.
+        quote = self._quote(chosen_reward_eur_cents=3_000)
         ceiling = quote["deposit"]["maximum_eur_cents"]
-        assert ceiling == 4_750
+        assert ceiling == 3_750
 
-        over = self._create(boost_eur_cents=800, posting_deposit_eur_cents=ceiling + 1)
+        over = self._create(posting_deposit_eur_cents=ceiling + 1)
         assert over.status_code in (400, 409), over.data
         assert not DeliveryRequest.objects.exists()
 
-        created = self._create(boost_eur_cents=800, posting_deposit_eur_cents=ceiling)
+        created = self._create(posting_deposit_eur_cents=ceiling)
         assert created.status_code == 201, created.data
         request_id = created.data["id"]
 
@@ -205,6 +206,13 @@ class DraftQuoteTotalsTests(TestCase):
         )
         assert deposit.status_code == 200, deposit.data
         assert deposit.data["quote"]["maximum_eur_cents"] == ceiling
+
+    def test_a_boost_is_not_accepted_at_creation(self, _publish):
+        response = self._create(boost_eur_cents=800)
+
+        assert response.status_code == 400, response.data
+        assert "boost_eur_cents" in response.data
+        assert not DeliveryRequest.objects.exists()
 
 
 class RequestOfferDealConsistencyTests(TestCase):

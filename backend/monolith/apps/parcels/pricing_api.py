@@ -387,13 +387,13 @@ def _request_deposit_block(delivery_request: DeliveryRequest) -> dict:
 def _permitted_actions(delivery_request: DeliveryRequest) -> dict:
     """What the sender may still do. Server-decided, so no client guesses it."""
 
-    from apps.boosts.services import EDITABLE_STATUSES
+    from apps.boosts.services import PRE_COMMITMENT_STATUSES
 
-    editable = delivery_request.status in EDITABLE_STATUSES
+    pre_commitment = delivery_request.status in PRE_COMMITMENT_STATUSES
     return {
-        "can_edit_boost": editable,
+        "can_edit_boost": delivery_request.status == delivery_request.Status.OPEN,
         "can_choose_deposit": (
             delivery_request.status == delivery_request.Status.AWAITING_DEPOSIT
         ),
-        "can_cancel": editable,
+        "can_cancel": pre_commitment,
     }

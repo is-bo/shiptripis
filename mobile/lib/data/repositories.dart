@@ -638,7 +638,6 @@ class DeliveryRequestDraft {
     this.handlingNotes = '',
     this.fragile = false,
     this.targetTravelerId,
-    this.boostEurCents = 0,
     this.postingDepositEurCents,
   });
 
@@ -665,9 +664,6 @@ class DeliveryRequestDraft {
 
   /// The sender's posted intent, in cents. Not a price.
   final int senderProposedRewardEurCents;
-
-  /// J2 additive boost reward intent, in cents.
-  final int boostEurCents;
 
   /// J2 sender chosen posting deposit, in cents.
   final int? postingDepositEurCents;
@@ -701,7 +697,6 @@ class DeliveryRequestDraft {
     if (heightCm != null) 'height_cm': heightCm!.toStringAsFixed(2),
     'declared_value_eur_cents': declaredValueEurCents,
     'sender_proposed_reward_eur_cents': senderProposedRewardEurCents,
-    if (boostEurCents > 0) 'boost_eur_cents': boostEurCents,
     if (postingDepositEurCents != null)
       'posting_deposit_eur_cents': postingDepositEurCents,
     'title': title,
@@ -1454,13 +1449,18 @@ class PaymentRepository {
   ///
   /// Amounts, currencies and rates are **not** sent: the server rejects the
   /// whole request if any of them appear.
+  ///
+  /// [restart] asks the server to close the payer's open checkout at its
+  /// provider and open a fresh one, or refuse — the payer's explicit way out
+  /// of a session they cannot finish.
   Future<PaymentAttempt> checkout({
     required String reference,
     required PaymentProviderId provider,
+    bool restart = false,
   }) async => PaymentAttempt.fromJson(
     await _api.postObject(
       '/api/payments/orders/$reference/checkout',
-      body: {'provider': provider.wire},
+      body: {'provider': provider.wire, if (restart) 'restart': true},
     ),
     includeCheckoutUrl: true,
   );

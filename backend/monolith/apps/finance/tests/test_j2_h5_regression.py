@@ -167,14 +167,7 @@ def _build_world():
     scenario = build_scenario(prefix="j2h5", open_request=False)
     request = scenario.delivery_request
 
-    # A Boost the sender chose, and a deposit they chose -- neither the
-    # recommendation nor a fixed fee.
-    set_boost_intent(
-        delivery_request_id=request.pk,
-        actor_id=scenario.sender.pk,
-        amount_eur_cents=800,
-    )
-    request.refresh_from_db()
+    # A deposit the sender chose -- neither the recommendation nor a fixed fee.
     deposit = ensure_posting_deposit_order(
         delivery_request=request, chosen_amount_eur_cents=DEPOSIT
     )
@@ -186,6 +179,14 @@ def _build_world():
         tag="deposit",
         guest_link=issued.link,
         guest_email="relative@example.com",
+    )
+    request.refresh_from_db()
+
+    # Paying it published the request, so the Boost is now the sender's to set.
+    set_boost_intent(
+        delivery_request_id=request.pk,
+        actor_id=scenario.sender.pk,
+        amount_eur_cents=800,
     )
     request.refresh_from_db()
 

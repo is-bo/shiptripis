@@ -39,6 +39,7 @@ from apps.boosts.models import BoostIntentEvent
 from apps.boosts.services import (
     BoostError,
     NotAuthorized,
+    boost_state,
     calculate_boost_reward,
     set_boost_intent,
 )
@@ -198,6 +199,49 @@ class BoostIntentEditingTests(TestCase):
             ("sender_removed", 300, 0),
         ]
 
+    def test_a_boost_is_offered_only_once_the_request_is_published(self):
+        """J7E: while the deposit is still owed the request is not published,
+        so its Boost is not the sender's to set. Cancelling stays allowed."""
+
+        from apps.parcels.pricing_api import _permitted_actions
+
+        scenario = build_scenario(prefix="bi8", open_request=False)
+        request = scenario.delivery_request
+        assert request.status == ParcelRequest.Status.AWAITING_DEPOSIT
+
+        state = boost_state(delivery_request=request, viewer_id=scenario.sender.pk)
+        assert state["can_edit"] is False
+        assert _permitted_actions(request)["can_edit_boost"] is False
+        assert _permitted_actions(request)["can_cancel"] is True
+        with self.assertRaises(BoostError) as caught:
+            set_boost_intent(
+                delivery_request_id=request.pk,
+                actor_id=scenario.sender.pk,
+                amount_eur_cents=500,
+            )
+        assert caught.exception.code == "boost_request_not_active"
+
+        ParcelRequest.objects.filter(pk=request.pk).update(
+            status=ParcelRequest.Status.OPEN
+        )
+        request.refresh_from_db()
+        assert (
+            boost_state(
+                delivery_request=request, viewer_id=scenario.sender.pk
+            )["can_edit"]
+            is True
+        )
+        assert _permitted_actions(request)["can_edit_boost"] is True
+        assert _permitted_actions(request)["can_cancel"] is True
+        assert (
+            set_boost_intent(
+                delivery_request_id=request.pk,
+                actor_id=scenario.sender.pk,
+                amount_eur_cents=500,
+            )["boost_eur_cents"]
+            == 500
+        )
+
     def test_setting_the_same_amount_writes_nothing(self):
         scenario = build_scenario(prefix="bi2")
         for _ in range(3):
@@ -249,7 +293,7 @@ class BoostIntentEditingTests(TestCase):
 
         from apps.finance.services import ensure_posting_deposit_order
 
-        scenario = build_scenario(prefix="bi7", open_request=False)
+        scenario = build_scenario(prefix="bi7")
         request = scenario.delivery_request
         set_boost_intent(
             delivery_request_id=request.pk,

@@ -169,6 +169,48 @@ class ChargilyCheckoutTests(TestCase):
         assert payload["metadata"] == [{"reference": "ref-9"}]
         assert result.provider_session_id == "01checkout"
 
+    def test_an_http_checkout_url_is_handed_out_over_https(self):
+        gateway = _gateway(
+            [
+                _FakeResponse(
+                    200,
+                    {
+                        "id": "01checkout",
+                        "checkout_url": (
+                            "http://pay.chargily.dz/test/checkouts/01checkout/pay"
+                        ),
+                        "status": "pending",
+                    },
+                )
+            ]
+        )
+
+        result = gateway.create_checkout(self._request())
+
+        assert result.checkout_url == (
+            "https://pay.chargily.dz/test/checkouts/01checkout/pay"
+        )
+
+    def test_a_checkout_url_that_is_not_https_or_has_no_host_is_refused(self):
+        for url in (
+            "javascript:alert(1)",
+            "ftp://pay.chargily.dz/x",
+            "https:///no-host",
+        ):
+            with self.subTest(url), self.assertRaises(ProviderError):
+                _gateway(
+                    [
+                        _FakeResponse(
+                            200,
+                            {
+                                "id": "01checkout",
+                                "checkout_url": url,
+                                "status": "pending",
+                            },
+                        )
+                    ]
+                ).create_checkout(self._request())
+
     def test_a_checkout_states_when_chargily_stops_it_collecting(self):
         """Chargily expires a checkout 30 minutes after it created it, and
         says so only in its documentation: the adapter states it, so nothing

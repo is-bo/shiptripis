@@ -498,7 +498,7 @@ class LEn extends L {
   String get deliveriesEmptyAwaitingBody => 'Nothing is waiting on you.';
 
   @override
-  String get requestStatusAwaitingDeposit => 'Deposit needed';
+  String get requestStatusAwaitingDeposit => 'Deposit unpaid';
 
   @override
   String get requestStatusOpen => 'Finding a traveler';
@@ -2905,21 +2905,30 @@ class LEn extends L {
   String get paymentProviderPickAnother => 'Try a different payment method.';
 
   @override
-  String get paymentContinueTitle => 'A checkout is already open';
+  String get paymentContinueAction => 'Continue payment';
 
   @override
-  String get paymentContinueBody =>
-      'Finish the payment you started instead of opening a second one.';
+  String get paymentWaitingTitle => 'Your payment is waiting';
 
   @override
-  String get paymentContinueAction => 'Continue your payment';
+  String get paymentWaitingBody =>
+      'You started this payment but haven\'t finished it. Continue where you left off, or start over.';
+
+  @override
+  String get paymentOpenFailedTitle => 'We couldn\'t open the payment page';
+
+  @override
+  String get paymentOpenFailedBody =>
+      'Your payment hasn\'t been confirmed. Try again, or start over with a new payment page.';
+
+  @override
+  String get paymentStartOver => 'Start over';
+
+  @override
+  String get paymentCopyLink => 'Copy payment link';
 
   @override
   String get paymentPayAnotherWay => 'Or pay another way';
-
-  @override
-  String get paymentCouldNotOpen =>
-      'We couldn\'t open the checkout page. Check that you have a browser installed.';
 
   @override
   String get paymentCheckAgain => 'Check again';
@@ -3036,6 +3045,9 @@ class LEn extends L {
 
   @override
   String get requestNoMatchesYet => 'You haven\'t proposed to anyone yet.';
+
+  @override
+  String get requestNotPublishedTitle => 'Not published yet';
 
   @override
   String get requestAwaitingDepositNotice =>

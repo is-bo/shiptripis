@@ -492,7 +492,7 @@ class LAr extends L {
   String get deliveriesEmptyAwaitingBody => 'لا شيء بانتظارك.';
 
   @override
-  String get requestStatusAwaitingDeposit => 'العربون مطلوب';
+  String get requestStatusAwaitingDeposit => 'العربون غير مدفوع';
 
   @override
   String get requestStatusOpen => 'جارٍ البحث عن مسافر';
@@ -2906,21 +2906,30 @@ class LAr extends L {
   String get paymentProviderPickAnother => 'جرّب وسيلة دفع أخرى.';
 
   @override
-  String get paymentContinueTitle => 'هناك عملية دفع مفتوحة بالفعل';
+  String get paymentContinueAction => 'متابعة الدفع';
 
   @override
-  String get paymentContinueBody =>
-      'أكمل عملية الدفع التي بدأتها بدلاً من فتح عملية ثانية.';
+  String get paymentWaitingTitle => 'دفعتك في انتظار الإتمام';
 
   @override
-  String get paymentContinueAction => 'متابعة دفعتك';
+  String get paymentWaitingBody =>
+      'بدأت هذه الدفعة ولم تُكملها. تابِع من حيث توقفت، أو ابدأ من جديد.';
+
+  @override
+  String get paymentOpenFailedTitle => 'تعذّر علينا فتح صفحة الدفع';
+
+  @override
+  String get paymentOpenFailedBody =>
+      'لم يتم تأكيد دفعتك. أعد المحاولة، أو ابدأ من جديد بصفحة دفع جديدة.';
+
+  @override
+  String get paymentStartOver => 'البدء من جديد';
+
+  @override
+  String get paymentCopyLink => 'نسخ رابط الدفع';
 
   @override
   String get paymentPayAnotherWay => 'أو ادفع بطريقة أخرى';
-
-  @override
-  String get paymentCouldNotOpen =>
-      'تعذّر علينا فتح صفحة الدفع. تأكد من وجود متصفح مثبّت لديك.';
 
   @override
   String get paymentCheckAgain => 'تحقق مرة أخرى';
@@ -3037,6 +3046,9 @@ class LAr extends L {
 
   @override
   String get requestNoMatchesYet => 'لم تقترح على أحد بعد.';
+
+  @override
+  String get requestNotPublishedTitle => 'لم يُنشر بعد';
 
   @override
   String get requestAwaitingDepositNotice =>

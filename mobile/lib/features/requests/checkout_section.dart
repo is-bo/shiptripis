@@ -26,14 +26,15 @@
 /// * No amount, currency or rate is ever sent to `checkout`. The server
 ///   rejects the entire request with `client_supplied_amount_rejected` if any
 ///   of them appear, and rightly so — the price is not the client's to state.
-/// * An attempt that is still in flight is offered for *resumption*, not
-///   replaced. Starting a second checkout while the first is open is how a
-///   nervous user pays twice.
+/// * An attempt that is still in flight is offered for *resumption*, never
+///   silently replaced. The payer may explicitly start over, which the server
+///   does by closing the old checkout at its provider first.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -155,6 +156,12 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   /// user is mid-payment and needs the reason to stay on screen.
   _CheckoutNotice? _notice;
 
+  /// The last hand-off to the provider could not open. Kept apart from
+  /// [_notice] because the retry is shaped by it: a valid page that the
+  /// device could not open can be copied and opened elsewhere.
+  bool _openFailed = false;
+  String? _failedOpenUrl;
+
   @override
   void initState() {
     super.initState();
@@ -168,6 +175,8 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     _stopPolling();
     _phase = CheckoutPhase.choosing;
     _notice = null;
+    _openFailed = false;
+    _failedOpenUrl = null;
     _selected = null;
     _busyProvider = null;
   }
@@ -320,7 +329,10 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   // Checkout
   // -------------------------------------------------------------------------
 
-  Future<void> _checkout(PaymentProviderId provider) async {
+  Future<void> _checkout(
+    PaymentProviderId provider, {
+    bool restart = false,
+  }) async {
     // A second tap can land before the rebuild that disables the button, and
     // two taps must never open two checkouts (J7D).
     final reference = widget.orderReference;
@@ -344,7 +356,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       // three and refuses the request outright if the client states them.
       final attempt = await ref
           .read(paymentRepositoryProvider)
-          .checkout(reference: reference, provider: provider);
+          .checkout(reference: reference, provider: provider, restart: restart);
       if (!mounted || reference != widget.orderReference) return;
       await _open(attempt.checkoutUrl, reference);
     } on ApiException catch (error) {
@@ -363,30 +375,52 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
   Future<void> _open(String? checkoutUrl, String reference) async {
     final uri = checkoutUrl == null ? null : Uri.tryParse(checkoutUrl);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
-      setState(
-        () => _notice = _CheckoutNotice(
-          body: L.of(context).paymentCouldNotOpen,
-          tone: StatusTone.bad,
-        ),
-      );
+      setState(() {
+        _openFailed = true;
+        _failedOpenUrl = null;
+      });
       return;
     }
 
-    // External application only. An in-app webview around a card form is a
-    // worse trust signal and drags us into PCI scope for nothing.
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final opened = await _launch(uri);
     if (!mounted || reference != widget.orderReference) return;
 
     if (!opened) {
-      setState(
-        () => _notice = _CheckoutNotice(
-          body: L.of(context).paymentCouldNotOpen,
-          tone: StatusTone.bad,
-        ),
-      );
+      setState(() {
+        _openFailed = true;
+        _failedOpenUrl = uri.toString();
+      });
       return;
     }
+    setState(() {
+      _openFailed = false;
+      _failedOpenUrl = null;
+    });
     _startConfirming();
+  }
+
+  /// The provider's own page in a browser: the external app first, then a
+  /// browser tab inside Wassla — never a payment form embedded in the app.
+  Future<bool> _launch(Uri uri) async {
+    for (final mode in const [
+      LaunchMode.externalApplication,
+      LaunchMode.inAppBrowserView,
+    ]) {
+      try {
+        if (await launchUrl(uri, mode: mode)) return true;
+      } on Object {
+        // Try the next mode; the last one's failure is reported by _open.
+      }
+    }
+    return false;
+  }
+
+  Future<void> _copyPaymentLink() async {
+    final url = _failedOpenUrl;
+    if (url == null) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    AppSnack.success(context, L.of(context).guestLinkCopied);
   }
 
   void _handleCheckoutFailure(ApiException error) {
@@ -473,7 +507,11 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
 
   void _backToPayment() {
     _stopPolling();
-    setState(() => _notice = null);
+    setState(() {
+      _notice = null;
+      _openFailed = false;
+      _failedOpenUrl = null;
+    });
     _setPhase(CheckoutPhase.choosing);
     final current = ref.read(paymentOrderProvider(widget.orderReference));
     if (current.isLoading) unawaited(_readOrder(fresh: true));
@@ -584,7 +622,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
               )
             : null,
         // The payer may simply not have finished: going back offers the same
-        // open session again ("Continue your payment"), never a second one.
+        // open session again ("Continue payment"), never a second one.
         secondary: PaymentResultAction(
           label: l.payResultBackToPayment,
           onPressed: _backToPayment,
@@ -708,9 +746,9 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
           (option) => option.provider == resumable && option.available,
         )) {
       // The open session is the one to finish, but it must not be a trap: a
-      // payer who cannot complete it on its rail switches to another one the
-      // server offers, and the server closes the open checkout when it opens
-      // the new one.
+      // payer who cannot complete it may start over on the same rail — the
+      // server closes the old checkout first — or switch to another one the
+      // server offers.
       final others = order.providers
           .where(
             (option) =>
@@ -719,6 +757,7 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
                 option.provider != resumable,
           )
           .toList(growable: false);
+      final busy = _busyProvider != null;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -727,18 +766,43 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             const SizedBox(height: AppSpace.lg),
           ],
           InfoNotice(
-            title: l.paymentContinueTitle,
-            message: l.paymentContinueBody,
-            tone: StatusTone.waiting,
-            icon: Icons.open_in_new_rounded,
+            title: _openFailed
+                ? l.paymentOpenFailedTitle
+                : l.paymentWaitingTitle,
+            message: _openFailed
+                ? l.paymentOpenFailedBody
+                : l.paymentWaitingBody,
+            tone: _openFailed ? StatusTone.bad : StatusTone.waiting,
+            icon: _openFailed
+                ? Icons.error_outline_rounded
+                : Icons.open_in_new_rounded,
           ),
           const SizedBox(height: AppSpace.lg),
           AppButton(
-            label: l.paymentContinueAction,
-            icon: Icons.open_in_new_rounded,
-            isLoading: _busyProvider != null,
-            onPressed: refreshing ? null : () => _checkout(resumable),
+            label: _openFailed ? l.actionRetry : l.paymentContinueAction,
+            icon: _openFailed
+                ? Icons.refresh_rounded
+                : Icons.open_in_new_rounded,
+            isLoading: busy,
+            onPressed: refreshing || busy ? null : () => _checkout(resumable),
           ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.paymentStartOver,
+            variant: AppButtonVariant.secondary,
+            isLoading: busy,
+            onPressed: refreshing || busy
+                ? null
+                : () => _checkout(resumable, restart: true),
+          ),
+          if (_openFailed && _failedOpenUrl != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            AppButton(
+              label: l.paymentCopyLink,
+              variant: AppButtonVariant.tertiary,
+              onPressed: _copyPaymentLink,
+            ),
+          ],
           const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.paymentCheckAgain,
@@ -779,6 +843,15 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         .where((p) => p.provider != PaymentProviderId.unknown)
         .toList(growable: false);
 
+    final Widget? openFailure = _openFailed
+        ? InfoNotice(
+            title: l.paymentOpenFailedTitle,
+            message: l.paymentOpenFailedBody,
+            tone: StatusTone.bad,
+            icon: Icons.error_outline_rounded,
+          )
+        : null;
+
     if (options.where((p) => p.available).isEmpty) {
       final reason =
           _paymentOptionsReason(l, order.paymentOptionsReason) ??
@@ -786,6 +859,10 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (openFailure != null) ...[
+            openFailure,
+            const SizedBox(height: AppSpace.lg),
+          ],
           if (_notice != null && _notice!.body != reason) ...[
             _notice!.build(context),
             const SizedBox(height: AppSpace.lg),
@@ -828,6 +905,10 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (openFailure != null) ...[
+          openFailure,
+          const SizedBox(height: AppSpace.lg),
+        ],
         if (_notice != null) ...[
           _notice!.build(context),
           const SizedBox(height: AppSpace.lg),

@@ -990,7 +990,7 @@ abstract class L {
   /// No description provided for @requestStatusAwaitingDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Deposit needed'**
+  /// **'Deposit unpaid'**
   String get requestStatusAwaitingDeposit;
 
   /// No description provided for @requestStatusOpen.
@@ -5079,35 +5079,53 @@ abstract class L {
   /// **'Try a different payment method.'**
   String get paymentProviderPickAnother;
 
-  /// No description provided for @paymentContinueTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'A checkout is already open'**
-  String get paymentContinueTitle;
-
-  /// No description provided for @paymentContinueBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Finish the payment you started instead of opening a second one.'**
-  String get paymentContinueBody;
-
   /// No description provided for @paymentContinueAction.
   ///
   /// In en, this message translates to:
-  /// **'Continue your payment'**
+  /// **'Continue payment'**
   String get paymentContinueAction;
+
+  /// No description provided for @paymentWaitingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is waiting'**
+  String get paymentWaitingTitle;
+
+  /// No description provided for @paymentWaitingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You started this payment but haven\'t finished it. Continue where you left off, or start over.'**
+  String get paymentWaitingBody;
+
+  /// No description provided for @paymentOpenFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t open the payment page'**
+  String get paymentOpenFailedTitle;
+
+  /// No description provided for @paymentOpenFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment hasn\'t been confirmed. Try again, or start over with a new payment page.'**
+  String get paymentOpenFailedBody;
+
+  /// No description provided for @paymentStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get paymentStartOver;
+
+  /// No description provided for @paymentCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy payment link'**
+  String get paymentCopyLink;
 
   /// No description provided for @paymentPayAnotherWay.
   ///
   /// In en, this message translates to:
   /// **'Or pay another way'**
   String get paymentPayAnotherWay;
-
-  /// No description provided for @paymentCouldNotOpen.
-  ///
-  /// In en, this message translates to:
-  /// **'We couldn\'t open the checkout page. Check that you have a browser installed.'**
-  String get paymentCouldNotOpen;
 
   /// No description provided for @paymentCheckAgain.
   ///
@@ -5330,6 +5348,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'You haven\'t proposed to anyone yet.'**
   String get requestNoMatchesYet;
+
+  /// No description provided for @requestNotPublishedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not published yet'**
+  String get requestNotPublishedTitle;
 
   /// No description provided for @requestAwaitingDepositNotice.
   ///

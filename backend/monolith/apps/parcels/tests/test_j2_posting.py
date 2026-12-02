@@ -8,9 +8,9 @@ a reward below the platform minimum for this route and weight is refused before
 a row exists. Below the *recommendation* is the sender's business and is not
 refused.
 
-**A Boost posted with the request is a real Boost.** Bounded by the same policy
-band as one set later, audited from its first cent, and actually ranking once
-the deposit publishes the request.
+**A Boost is set only after publishing.** A request is created with no Boost,
+and the create contract refuses the field; the request screen offers Boost once
+the deposit has published the request.
 
 **The deposit is a choice.** Omitting it takes the recommendation; supplying one
 is bounded by the floor and by the obligation it pre-pays -- and a deposit that
@@ -212,30 +212,23 @@ class J2PostingTests(TestCase):
 
     # -- the boost ---------------------------------------------------------
 
-    def test_a_boost_posted_with_the_request_ranks_and_is_audited(self, _publish):
+    def test_a_boost_posted_with_the_request_is_refused(self, _publish):
+        """J7E: Boost is offered only once the request is published."""
         res = self._create(boost_eur_cents=800)
 
-        assert res.status_code == 201, res.data
-        assert res.data["boost_eur_cents"] == 800
-        assert res.data["total_offered_reward_eur_cents"] == 3_800
-
-        parcel = DeliveryRequest.objects.get(pk=res.data["id"])
-        assert parcel.boost_eur_cents == 800
-        # It actually ranks: weight derived and paired with the deadline.
-        assert parcel.ranking_boost_weight > 0
-        assert parcel.ranking_boost_expires_at == parcel.deadline_at
-        # And it is on the record from its first cent.
-        event = BoostIntentEvent.objects.get(delivery_request_id=parcel.pk)
-        assert event.reason == BoostIntentEvent.Reason.SENDER_SET
-        assert (event.previous_eur_cents, event.amount_eur_cents) == (0, 800)
-        assert event.actor_id == self.sender.pk
-
-    def test_a_boost_outside_the_policy_band_is_refused_at_posting(self, _publish):
-        res = self._create(boost_eur_cents=50)
-
         assert res.status_code == 400, res.data
-        assert res.data["code"] == "boost_amount_below_minimum"
-        assert res.data["minimum_boost_eur_cents"] == 100
+        assert "boost_eur_cents" in res.data
+        assert DeliveryRequest.objects.count() == 0
+        assert BoostIntentEvent.objects.count() == 0
+
+    def test_the_refusal_covers_every_boost_amount(self, _publish):
+        # The field is not part of the create contract, so the policy band
+        # never gets to judge the amount.
+        for amount in (50, 0, 100_000_000):
+            with self.subTest(amount):
+                res = self._create(boost_eur_cents=amount)
+                assert res.status_code == 400, res.data
+                assert "boost_eur_cents" in res.data
         assert DeliveryRequest.objects.count() == 0
 
     def test_no_boost_is_the_default_and_writes_no_event(self, _publish):
@@ -288,11 +281,11 @@ class J2PostingTests(TestCase):
         # The staged photo is not consumed by a creation that did not happen.
         assert ParcelMedia.objects.filter(parcel__isnull=True).exists()
 
-    def test_the_deposit_ceiling_includes_a_boost_posted_alongside_it(
+    def test_the_deposit_ceiling_at_posting_is_the_reward_obligation(
         self, _publish
     ):
-        # 3000 + 750 commission + 800 boost + 200 boost commission = 4750.
-        res = self._create(boost_eur_cents=800, posting_deposit_eur_cents=4_750)
+        # 3000 + 750 commission = 3750 owed; no Boost exists at posting.
+        res = self._create(posting_deposit_eur_cents=3_750)
 
         assert res.status_code == 201, res.data
-        assert res.data["posting_deposit"]["amount_eur_cents"] == 4_750
+        assert res.data["posting_deposit"]["amount_eur_cents"] == 3_750
