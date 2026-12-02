@@ -608,6 +608,10 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
                     : LocaleFormats.dateTime(
                         Localizations.localeOf(context),
                         j.firstDeparture!,
+                        // A departure reads on the clock of where it leaves.
+                        zone: j.legs.isEmpty
+                            ? null
+                            : j.legs.first.originPlace?.timeZone,
                       ),
                 icon: Icons.luggage_outlined,
               ),
@@ -767,6 +771,7 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
                   locale,
                   card.readyWindowStart!,
                   card.readyWindowEnd!,
+                  zone: card.pickup?.timeZone,
                 ),
               ),
             ),
@@ -774,7 +779,13 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
             DetailRow(
               label: l.requestDeadline,
               icon: Icons.flag_outlined,
-              value: Text(LocaleFormats.dateTime(locale, card.deadlineAt!)),
+              value: Text(
+                LocaleFormats.dateTime(
+                  locale,
+                  card.deadlineAt!,
+                  zone: card.delivery?.timeZone,
+                ),
+              ),
             ),
           if (card.totalOfferedReward != null)
             DetailRow(

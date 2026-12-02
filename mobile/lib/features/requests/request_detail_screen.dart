@@ -27,11 +27,13 @@ import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
+import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/images.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
@@ -155,6 +157,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
 
     final pickup = request.pickupLocation;
     final delivery = request.deliveryLocation;
+    final pickupZone = request.pickupPlace?.timeZone;
+    final deliveryZone = request.deliveryPlace?.timeZone;
     final reward = request.senderProposedReward;
     final declared = request.declaredValue;
 
@@ -343,19 +347,42 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                   request.readyWindowEnd != null)
                 DetailRow(
                   label: l.requestReadyWindow,
-                  value: Text(
-                    LocaleFormats.range(
+                  value: _LocalTime(
+                    value: LocaleFormats.range(
                       locale,
                       request.readyWindowStart!,
                       request.readyWindowEnd!,
+                      zone: pickupZone,
                     ),
+                    city: request.pickupPlace == null
+                        ? ''
+                        : placeLabel(request.pickupPlace!),
+                    differs:
+                        pickupZone != null &&
+                        PlaceClock.differsFromDevice(
+                          pickupZone,
+                          request.readyWindowStart!,
+                        ),
                   ),
                 ),
               if (request.deadlineAt != null)
                 DetailRow(
                   label: l.requestDeadline,
-                  value: Text(
-                    LocaleFormats.dateTime(locale, request.deadlineAt!),
+                  value: _LocalTime(
+                    value: LocaleFormats.dateTime(
+                      locale,
+                      request.deadlineAt!,
+                      zone: deliveryZone,
+                    ),
+                    city: request.deliveryPlace == null
+                        ? ''
+                        : placeLabel(request.deliveryPlace!),
+                    differs:
+                        deliveryZone != null &&
+                        PlaceClock.differsFromDevice(
+                          deliveryZone,
+                          request.deadlineAt!,
+                        ),
                   ),
                   emphasise: request.isExpired,
                 ),
@@ -684,6 +711,37 @@ class _MatchRow extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// A formatted time, with "Local time in {city}" beneath it when that city's
+/// clock is not the phone's.
+class _LocalTime extends StatelessWidget {
+  const _LocalTime({
+    required this.value,
+    required this.city,
+    required this.differs,
+  });
+
+  final String value;
+  final String city;
+  final bool differs;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!differs) return Text(value);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(value),
+        Text(
+          L.of(context).journeyLocalTime(city),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
+        ),
+      ],
     );
   }
 }

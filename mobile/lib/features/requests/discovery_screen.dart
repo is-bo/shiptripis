@@ -1158,14 +1158,19 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
       locale,
       summary?.readyWindowStart,
       summary?.readyWindowEnd,
+      zone: summary?.pickupPlace?.timeZone,
     );
     final newWindow = _rangeText(
       locale,
       _dateOf(changes['ready_window_start']) ?? summary?.readyWindowStart,
       _dateOf(changes['ready_window_end']) ?? summary?.readyWindowEnd,
+      zone: pickup?.place.timeZone ?? summary?.pickupPlace?.timeZone,
     );
     final oldDeadline = summary?.deadlineAt;
     final newDeadline = _dateOf(changes['deadline_at']) ?? oldDeadline;
+    final oldDeadlineZone = summary?.deliveryPlace?.timeZone;
+    final newDeadlineZone =
+        delivery?.place.timeZone ?? summary?.deliveryPlace?.timeZone;
 
     final rows = <Widget>[
       if (changes.containsKey('pickup_place_id') && pickup != null)
@@ -1197,8 +1202,16 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
           value: _Change(
             from: oldDeadline == null
                 ? null
-                : LocaleFormats.dateTime(locale, oldDeadline),
-            to: LocaleFormats.dateTime(locale, newDeadline),
+                : LocaleFormats.dateTime(
+                    locale,
+                    oldDeadline,
+                    zone: oldDeadlineZone,
+                  ),
+            to: LocaleFormats.dateTime(
+              locale,
+              newDeadline,
+              zone: newDeadlineZone,
+            ),
           ),
         ),
     ];
@@ -1258,18 +1271,24 @@ DateTime? _dateOf(Object? raw) {
   return text == null ? null : DateTime.tryParse(text)?.toLocal();
 }
 
-/// A window rendered as one range, or as the single date it has.
-String? _rangeText(Locale locale, DateTime? start, DateTime? end) =>
-    switch ((start, end)) {
-      (final DateTime from, final DateTime to) => LocaleFormats.range(
-        locale,
-        from,
-        to,
-      ),
-      (final DateTime only, null) ||
-      (null, final DateTime only) => LocaleFormats.dateTime(locale, only),
-      _ => null,
-    };
+/// A window rendered as one range on the pickup city's clock, or as the single
+/// date it has.
+String? _rangeText(
+  Locale locale,
+  DateTime? start,
+  DateTime? end, {
+  String? zone,
+}) => switch ((start, end)) {
+  (final DateTime from, final DateTime to) => LocaleFormats.range(
+    locale,
+    from,
+    to,
+    zone: zone,
+  ),
+  (final DateTime only, null) || (null, final DateTime only) =>
+    LocaleFormats.dateTime(locale, only, zone: zone),
+  _ => null,
+};
 
 /// A before → after value. The arrow is the route glyph, mirrored by the text
 /// direction, so Arabic reads the sequence right to left like every route.
@@ -1335,8 +1354,16 @@ class _WhyThisTripFits extends StatelessWidget {
         'arrives_before_deadline' =>
           reason.arrivesAt != null && reason.deadlineAt != null
               ? l.findTravelersArrivesBeforeDeadline(
-                  LocaleFormats.dateTime(locale, reason.arrivesAt!),
-                  LocaleFormats.dateTime(locale, reason.deadlineAt!),
+                  LocaleFormats.dateTime(
+                    locale,
+                    reason.arrivesAt!,
+                    zone: requestSummary?.deliveryPlace?.timeZone,
+                  ),
+                  LocaleFormats.dateTime(
+                    locale,
+                    reason.deadlineAt!,
+                    zone: requestSummary?.deliveryPlace?.timeZone,
+                  ),
                 )
               : null,
         'has_room_for' =>

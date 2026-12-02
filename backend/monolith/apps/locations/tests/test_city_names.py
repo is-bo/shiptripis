@@ -121,6 +121,7 @@ class CityNameTests(TestCase):
                 "place_type": Place.PlaceType.AIRPORT,
                 "country_code": "DZ",
                 "iata_code": "ALG",
+                "time_zone": "Africa/Algiers",
                 "matching_locality_id": centre.pk,
             },
         )

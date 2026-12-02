@@ -745,6 +745,8 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   chips (trip stops, recent cities, pickup and deadline periods) only fill editable fields and add no
   matching rule. Unfinished input is kept on the phone for the same account until it is posted or
   cleared.
+- **A parcel is timed at its places** (2026-12-02): its pickup window is entered and shown on the
+  pickup city's clock and its deadline on the delivery city's, on every screen and search card.
 - **Trip legs are timed at their places.** Each departure, arrival and handover window is shown and
   entered in its own stop's time zone (per date, daylight saving included). A journey length is real
   elapsed time, so the arrival is the departure instant plus the length, read at the arrival stop.
