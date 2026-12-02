@@ -5,12 +5,16 @@
 /// and deciding what the user sees is the screen's.
 library;
 
+import 'package:dio/dio.dart'
+    show CancelToken, DioMediaType, FormData, MultipartFile;
+
 import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../core/api/error_codes.dart';
 import '../core/session/session_core.dart';
 import '../domain/account.dart';
 import '../domain/communication_language.dart';
+import '../domain/person_photo.dart';
 
 class AuthRepository {
   AuthRepository(this._api);
@@ -118,6 +122,58 @@ class AuthRepository {
       if (fullName != null) 'full_name': fullName.trim(),
     },
   );
+
+  /// The member's own photo, uploaded whole (spec 21).
+  ///
+  /// Sent once. The server stores a new photo with every upload, so a caller
+  /// never repeats this on its own: every retry is the member pressing the
+  /// button again. The content type is stated rather than inferred, because a
+  /// gallery can hand back a path with no extension at all.
+  ///
+  /// [shownVersion] is the photo (or removal notice) the member was looking
+  /// at, null when they have none: a row that moved on since answers
+  /// `profile_photo_changed` and stores nothing.
+  Future<OwnPhoto> uploadPhoto({
+    required String filePath,
+    required String fileName,
+    required String contentType,
+    String? shownVersion,
+    void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) async {
+    final body = await _api.upload(
+      '/api/me/photo',
+      method: 'PUT',
+      query: {'version': ?shownVersion},
+      form: FormData.fromMap({
+        'photo': await MultipartFile.fromFile(
+          filePath,
+          filename: fileName,
+          contentType: DioMediaType.parse(contentType),
+        ),
+      }),
+      onProgress: onProgress,
+      cancelToken: cancelToken,
+    );
+    final photo = OwnPhoto.maybe(body);
+    if (photo == null) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The photo answer carried no photo.',
+      );
+    }
+    return photo;
+  }
+
+  /// Removes the photo, or dismisses the notice that Wassla removed it. The
+  /// server answers 204 either way, and also when there was nothing.
+  ///
+  /// [shownVersion] is the photo the member was looking at: if another device
+  /// has put a different one up since, the server changes nothing and answers
+  /// `profile_photo_changed`.
+  Future<void> removePhoto({required String shownVersion}) =>
+      _api.deleteVoid('/api/me/photo', query: {'version': shownVersion});
 
   /// What stands before deleting the account.
   Future<AccountDeletionCheck> deletionCheck() async =>

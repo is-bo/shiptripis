@@ -247,8 +247,18 @@ class ApiClient {
   }
 
   /// For `DELETE` endpoints, whose success is a 204.
-  Future<void> deleteVoid(String path, {CancelToken? cancelToken}) async {
-    await _write(() => _dio.delete<dynamic>(path, cancelToken: cancelToken));
+  Future<void> deleteVoid(
+    String path, {
+    Json? query,
+    CancelToken? cancelToken,
+  }) async {
+    await _write(
+      () => _dio.delete<dynamic>(
+        path,
+        queryParameters: _clean(query),
+        cancelToken: cancelToken,
+      ),
+    );
   }
 
   Future<Json> patchObject(
@@ -277,19 +287,26 @@ class ApiClient {
   ///
   /// [onProgress] drives a real progress bar. A 25 MiB video on a mobile
   /// connection needs one, and a spinner for ninety seconds is not a state.
+  ///
+  /// [method] is `POST` unless the endpoint replaces a resource, as the
+  /// profile photo's `PUT` does.
   Future<Json> upload(
     String path, {
     required FormData form,
+    String method = 'POST',
+    Json? query,
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
   }) async => _expectObject(
     await _write(
-      () => _dio.post<dynamic>(
+      () => _dio.request<dynamic>(
         path,
         data: form,
+        queryParameters: _clean(query),
         cancelToken: cancelToken,
         onSendProgress: onProgress,
         options: Options(
+          method: method,
           contentType: 'multipart/form-data',
           // An upload is bounded by bandwidth, not by server think-time.
           sendTimeout: const Duration(minutes: 5),

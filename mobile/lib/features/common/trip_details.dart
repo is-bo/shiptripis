@@ -16,6 +16,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart' show TravelerRating;
+import '../../domain/person_photo.dart';
 import '../../l10n/app_localizations.dart';
 import '../discovery/discovery_widgets.dart' show countryName;
 import '../reviews/review_widgets.dart';
@@ -609,6 +610,7 @@ class TravelerPanel extends StatelessWidget {
     required this.rating,
     required this.completedDeliveries,
     required this.onReviews,
+    this.photo,
     super.key,
   });
 
@@ -617,6 +619,9 @@ class TravelerPanel extends StatelessWidget {
   final TravelerRating rating;
   final int completedDeliveries;
   final VoidCallback onReviews;
+
+  /// Null when they have none, and when Wassla removed it.
+  final PersonPhoto? photo;
 
   @override
   Widget build(BuildContext context) {
@@ -636,6 +641,7 @@ class TravelerPanel extends StatelessWidget {
           AppAvatar(
             initials: travelerInitial(name),
             name: name,
+            photo: photo,
             size: 44,
             isVerified: verified,
           ),

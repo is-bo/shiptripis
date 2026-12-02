@@ -990,6 +990,7 @@ class _TripDetailSheet extends StatelessWidget {
               candidate.journeyId,
               requestId: requestId,
             ),
+            photo: traveler.photo,
           ),
 
           const SizedBox(height: AppSpace.lg),

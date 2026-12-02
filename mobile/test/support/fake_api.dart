@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart' show WidgetTester, addTearDown;
 import 'package:shiptrip/core/api/api_client.dart';
+import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/core/session/token_store.dart';
@@ -58,14 +59,27 @@ class RecordedRequest {
 /// What the fake should answer with.
 class FakeResponse {
   const FakeResponse(this.statusCode, [this.body = const <String, dynamic>{}])
-    : headers = const <String, List<String>>{};
+    : headers = const <String, List<String>>{},
+      raw = null;
+
+  /// An answer whose body is sent exactly as written, not as JSON: what an
+  /// edge proxy writes (HTML, an empty body, a JSON that is cut short). It
+  /// carries the proxy's own `text/html` label, so the client reads the text
+  /// rather than failing to decode a body that was never JSON.
+  const FakeResponse.raw(this.statusCode, String this.raw)
+    : body = const <String, dynamic>{},
+      headers = const {
+        Headers.contentTypeHeader: ['text/html'],
+      };
 
   /// For a contract carried in headers — the K4 bare-array lists say whether
   /// another page follows in `X-Next-Page`, not in the body.
-  const FakeResponse.withHeaders(this.statusCode, this.body, this.headers);
+  const FakeResponse.withHeaders(this.statusCode, this.body, this.headers)
+    : raw = null;
 
   final int statusCode;
   final Object body;
+  final String? raw;
   final Map<String, List<String>> headers;
 }
 
@@ -119,6 +133,10 @@ class FakeBackend {
     return matches.isEmpty ? null : matches.last;
   }
 
+  /// The answer registered for one route, if any, so a rig can wrap it.
+  FakeHandler? routeFor(String method, String path) =>
+      _routes[_key(method, path)];
+
   Future<FakeResponse> _dispatch(RecordedRequest request) async {
     requests.add(request);
     final handler = _routes[_key(request.method, request.path)] ?? fallback;
@@ -166,10 +184,14 @@ class _FakeAdapter implements HttpClientAdapter {
       headers: Map<String, dynamic>.from(options.headers),
     );
     unawaited(cancelFuture?.then((_) => request.cancelled = true));
+    // A real adapter reads the whole body, and so closes a file the body came
+    // from. Leaving it unread would keep that file open, which a test that then
+    // deletes it cannot do on Windows.
+    if (requestStream != null) await requestStream.drain<void>();
 
     final response = await backend._dispatch(request);
     return ResponseBody.fromString(
-      jsonEncode(response.body),
+      response.raw ?? jsonEncode(response.body),
       response.statusCode,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -374,12 +396,58 @@ ProviderContainer containerFor(
       tokenStoreProvider.overrideWithValue(store),
       sessionCoreProvider.overrideWithValue(core),
       fakeApiClient(backend),
+      pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
       if (now != null) clockProvider.overrideWithValue(now),
     ],
   );
   _next[container] = () =>
       containerFor(backend, tokens: store, session: core, now: now);
   return container;
+}
+
+/// The pending-pick marker, in memory, as the phone's store keeps it.
+class FakePendingPickStore implements PendingPickStore {
+  FakePendingPickStore({this.marker, this.exchangeThrows = false});
+
+  /// The marker as stored. Set it to start a pick as if an earlier one never
+  /// ended; read it while a picker is open.
+  String? marker;
+
+  /// Makes every exchange refuse, as a keystore that cannot be written would.
+  bool exchangeThrows;
+
+  /// How many exchanges were asked for.
+  int exchanges = 0;
+
+  /// Holds the first exchange after the marker is written, as a disk that is
+  /// slow to commit would, until the test completes [hold] (once).
+  Completer<void>? hold;
+
+  /// Completed when [hold] is being waited on.
+  Completer<void>? reached;
+
+  @override
+  Future<String?> read() async => marker;
+
+  @override
+  Future<String?> exchange(String next) async {
+    if (exchangeThrows) throw StateError('secure storage refused');
+    exchanges++;
+    final previous = marker;
+    marker = next;
+    final gate = hold;
+    if (gate != null) {
+      hold = null;
+      reached?.complete();
+      await gate.future;
+    }
+    return previous;
+  }
+
+  @override
+  Future<void> release(String released) async {
+    if (marker == released) marker = null;
+  }
 }
 
 /// How the member boundary builds the container after an end, for a
@@ -458,10 +526,12 @@ ApiClient apiClientFor(
 ///
 /// [preferredLanguage] is passed through verbatim, including `null` and `''`,
 /// so a test can reproduce a legacy row exactly as an older deployment would
-/// serialise it rather than as the client wishes it looked.
+/// serialise it rather than as the client wishes it looked. [photo] is the
+/// member's own photo block, null for none.
 Map<String, dynamic> meFixture({
   Object? preferredLanguage = 'en',
   int id = 42,
+  Map<String, dynamic>? photo,
 }) => {
   'id': id,
   'email': 'sender@example.com',
@@ -476,6 +546,13 @@ Map<String, dynamic> meFixture({
   'kyc_status': 'verified',
   'kyc_rejection_reason': null,
   'date_joined': '2026-01-04T09:00:00Z',
+  'photo': photo,
+};
+
+/// A person's `photo` block, as every public payload publishes it.
+Map<String, dynamic> photoFixture([String version = 'v1']) => {
+  'url': 'https://media.test/profile-photos/$version.jpg?sig=1',
+  'version': version,
 };
 
 /// `GET /api/deals/{id}` as the **sender** sees it.
@@ -536,11 +613,13 @@ Map<String, dynamic> discoveryPersonFields({
   bool verified = true,
   Object? rating,
   int deliveries = 0,
+  Map<String, dynamic>? photo,
 }) => {
   'display_name': name,
   'identity_verified': verified,
   'rating': rating,
   'completed_deliveries': deliveries,
+  'photo': photo,
 };
 
 /// A trip card. [id] doubles as the journey id.
@@ -552,12 +631,14 @@ Map<String, dynamic> tripCardFixture(
   String departs = '2026-12-02T10:00:00Z',
   int freeWeightKg = 8,
   Map<String, dynamic>? price,
+  Map<String, dynamic>? photo,
 }) => {
   'journey_id': id,
   'traveler': discoveryPersonFields(
     name: name,
     rating: {'state': 'rated', 'average': 4.8, 'count': 24},
     deliveries: 3,
+    photo: photo,
   ),
   'stops': [discoveryPlace(1, from), discoveryPlace(2, to, 'DZ')],
   'legs': [
@@ -581,9 +662,10 @@ Map<String, dynamic> requestCardFixture(
   String sender = 'Yacine',
   String from = 'Algiers',
   String to = 'Paris',
+  Map<String, dynamic>? photo,
 }) => {
   'request_id': id,
-  'sender': {'display_name': sender},
+  'sender': {'display_name': sender, 'photo': photo},
   'pickup': discoveryPlace(2, from, 'DZ'),
   'delivery': discoveryPlace(1, to),
   'title': title,
@@ -601,9 +683,10 @@ Map<String, dynamic> profileCardFixture({
   String id = 'p-1',
   String name = 'Samira',
   List<Map<String, dynamic>> routes = const [],
+  Map<String, dynamic>? photo,
 }) => {
   'id': id,
-  ...discoveryPersonFields(name: name, deliveries: 2),
+  ...discoveryPersonFields(name: name, deliveries: 2, photo: photo),
   'member_since': '2026-03',
   'usual_routes': routes,
 };

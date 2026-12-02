@@ -102,13 +102,17 @@ void main() {
 
     test('nothing writes a handover code to storage', () {
       final storageWriters = _grepLib(RegExp(r'\.write\(\s*key:'));
-      // The session record and the phone's own keys are the only places
-      // anything is persisted at all, and neither stores handover code
-      // material.
+      // The session record, the phone's own keys and the pending-pick marker
+      // are the only places anything is persisted at all, and none stores
+      // handover code material.
       for (final file in storageWriters) {
         expect(
           file,
-          anyOf(contains('token_store.dart'), contains('session_core.dart')),
+          anyOf(
+            contains('token_store.dart'),
+            contains('session_core.dart'),
+            contains('pending_pick_store.dart'),
+          ),
           reason: 'unexpected secure-storage write in $file',
         );
       }
@@ -151,6 +155,22 @@ void main() {
             'registration, a role and a locale '
             '— never code material, a guest token or recipient details',
       );
+
+      // The pending pick is not in the token store: which pick had a picker
+      // open (a purpose and a nonce), so the next pick knows an earlier one may
+      // still answer. It names no code, token, account or person, and lives in
+      // its own store (on Android, in preferences written with `commit()`,
+      // because secure storage's `apply()` cannot report failure).
+      final pickStore = File(
+        'lib/core/session/pending_pick_store.dart',
+      ).readAsStringSync();
+      expect(
+        RegExp(
+          r'\.write\(\s*key:\s*([A-Za-z]+)',
+        ).allMatches(pickStore).map((m) => m.group(1)).toSet(),
+        {'key'},
+      );
+      expect(pickStore, contains("static const key = 'media.pending_pick';"));
     });
 
     test('nothing logs anything', () {

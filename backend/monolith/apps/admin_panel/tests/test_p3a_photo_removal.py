@@ -93,7 +93,8 @@ class PhotoRemovalTests(TestCase):
         assert entry.actor == self.trust
         assert (entry.target_type, entry.target_id) == ("accounts.user", str(self.member.pk))
         assert entry.before == {"state": "active", "version": self.photo.version}
-        assert entry.after == {"state": "removed", "version": self.photo.version}
+        assert photo.version != self.photo.version
+        assert entry.after == {"state": "removed", "version": photo.version}
         assert entry.reason == REASON
         # The after state on the person page, and on the person's Audit tab.
         html = self.client.get(self.page).content.decode()

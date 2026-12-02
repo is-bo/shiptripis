@@ -38,6 +38,7 @@ import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/formatters.dart';
 import '../common/partial_match.dart';
+import '../common/traveler_candidate_card.dart' show travelerInitial;
 import '../common/trip_details.dart';
 import '../journeys/journey_labels.dart';
 import '../requests/request_labels.dart';
@@ -415,6 +416,7 @@ class _TripPreviewSheet extends ConsumerWidget {
             rating: card.traveler.rating,
             completedDeliveries: card.traveler.completedDeliveries,
             onReviews: () => context.openTripReviews(card.journeyId),
+            photo: card.traveler.photo,
           ),
           const SizedBox(height: AppSpace.lg),
           ItineraryTimeline(
@@ -695,11 +697,36 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
 
     return AppSheet(
       title: card.title,
-      subtitle: card.sender.isEmpty ? null : l.requestCardFrom(card.sender),
       footer: footer,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The sender, with their photo: a guest sees it on the card, so the
+          // sheet keeps it.
+          if (card.sender.isNotEmpty) ...[
+            Row(
+              children: [
+                AppAvatar(
+                  initials: travelerInitial(card.sender),
+                  name: card.sender,
+                  photo: card.senderPhoto,
+                  size: 32,
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    l.requestCardFrom(card.sender),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: context.colors.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
           if (suggested != null) ...[
             InfoNotice(
               message: l.requestFitsTripHint(journeyOptionLabel(suggested)),

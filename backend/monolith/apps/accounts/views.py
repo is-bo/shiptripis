@@ -504,13 +504,22 @@ class MePhotoView(APIView):
     def put(self, request: Request) -> Response:
         request.upload_handlers = [photos.PhotoUploadHandler(request)]
         try:
-            photo = photos.replace_photo(request.user, request.FILES.get("photo"))
+            photo = photos.replace_photo(
+                request.user,
+                request.FILES.get("photo"),
+                version=request.query_params.get("version") or None,
+            )
         except photos.PhotoRefused as exc:
             return Response(exc.payload, status=exc.status)
         return Response(photos.own_view(photo))
 
     def delete(self, request: Request) -> Response:
-        photos.remove_own_photo(request.user)
+        try:
+            photos.remove_own_photo(
+                request.user, version=request.query_params.get("version") or None
+            )
+        except photos.PhotoRefused as exc:
+            return Response(exc.payload, status=exc.status)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

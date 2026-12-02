@@ -250,8 +250,15 @@ void refreshDiscovery(WidgetRef ref) {
 /// therefore always the card the server would publish, never a local
 /// reconstruction of it.
 class OwnProfileController extends AsyncNotifier<OwnProfile> {
+  /// Moves with every build. A removal invalidates the read (rule R9), and a
+  /// write's answer begun before that rebuild must not replace the newer
+  /// read: Riverpod keeps the notifier across a rebuild, so the build itself
+  /// is the signal.
+  int _generation = 0;
+
   @override
   Future<OwnProfile> build() {
+    _generation++;
     final account = ref.watch(accountSessionProvider);
     if (account == null) return _signedOut();
     return _readAs(
@@ -277,7 +284,9 @@ class OwnProfileController extends AsyncNotifier<OwnProfile> {
   Future<void> _apply(
     Future<OwnProfile> Function(DiscoveryRepository repo) write,
   ) async {
+    final generation = _generation;
     final next = await write(ref.read(discoveryRepositoryProvider));
+    if (!ref.mounted || generation != _generation) return;
     state = AsyncData(_mark(next, _readerOf(state.value)));
   }
 }
