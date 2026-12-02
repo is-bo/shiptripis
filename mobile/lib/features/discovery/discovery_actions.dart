@@ -38,9 +38,7 @@ import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/formatters.dart';
 import '../common/partial_match.dart';
-import '../common/status_copy.dart';
-import '../common/traveler_candidate_card.dart';
-import '../reviews/review_widgets.dart';
+import '../common/trip_details.dart';
 import '../journeys/journey_labels.dart';
 import '../requests/request_labels.dart';
 import 'discovery_widgets.dart';
@@ -326,7 +324,8 @@ Future<void> showTripPreview(
 }) async {
   final choice = await showAppSheet<TripChoice>(
     context,
-    builder: (_) => _TripPreviewSheet(card: card, canAct: canAct),
+    builder: (_) =>
+        _TripPreviewSheet(card: card, canAct: canAct, filter: filter),
   );
   if (choice == null || !context.mounted) return;
   switch (choice) {
@@ -343,10 +342,18 @@ Future<void> showTripPreview(
 }
 
 class _TripPreviewSheet extends ConsumerWidget {
-  const _TripPreviewSheet({required this.card, required this.canAct});
+  const _TripPreviewSheet({
+    required this.card,
+    required this.canAct,
+    this.filter,
+  });
 
   final TripCard card;
   final bool canAct;
+
+  /// The Browse filter the sender opened the trip under. Its cities are the
+  /// part of the trip a new parcel would ride; the rest is shown faded.
+  final BrowseFilter? filter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -355,88 +362,85 @@ class _TripPreviewSheet extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
 
-    final stops = placeStops(card.stops);
-    final capacity = spaceLeftValue(l, card.freeWeightKg);
+    final segment = tripSegmentFor(card.stops, filter);
+    final first = segment == null
+        ? -1
+        : card.stops.indexWhere(
+            (stop) => stop.placeId == segment.pickup.placeId,
+          );
+    final last = segment == null
+        ? -1
+        : card.stops.indexWhere(
+            (stop) => stop.placeId == segment.delivery.placeId,
+          );
+    final parcelPart =
+        first >= 0 &&
+            last > first &&
+            (first != 0 || last != card.stops.length - 1)
+        ? (first: first, last: last)
+        : null;
+
+    final price = card.price;
+    final priceLine = price == null
+        ? null
+        : l.tripPriceFrom(
+            Money.eurCents(price.perKgEurCents).format(locale),
+            Money.eurCents(price.minimumEurCents).format(locale),
+          );
+
     final requests = ref.watch(myRequestsProvider);
     final open = (requests.value ?? const <DeliveryRequest>[])
         .where((r) => r.status == RequestStatus.open)
         .toList(growable: false);
 
     return AppSheet(
-      title: card.traveler.displayName,
+      title: l.tripDetailsTitle,
       subtitle: l.tripPreviewSubtitle,
       footer: !canAct
           ? null
-          : open.isEmpty
-          ? AppButton(
+          : AppButton(
               label: l.tripPostForRoute,
-              icon: Icons.add_rounded,
+              icon: Icons.inventory_2_outlined,
+              variant: open.isEmpty
+                  ? AppButtonVariant.primary
+                  : AppButtonVariant.secondary,
               onPressed: () => Navigator.of(context).pop(const PostForRoute()),
-            )
-          : null,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PublicPersonRow(person: card.traveler, avatarSize: 40),
-          const SizedBox(height: AppSpace.md),
-          if (card.traveler.identityVerified)
-            Row(
-              children: [
-                Icon(Icons.verified_rounded, size: 16, color: c.success),
-                const SizedBox(width: AppSpace.sm),
-                Text(l.findTravelersIdentityVerified, style: text.labelMedium),
-              ],
-            ),
-          if (card.traveler.completedDeliveries > 0) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              l.findTravelersDeliveries(card.traveler.completedDeliveries),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ],
-          if (card.traveler.hasRating)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ReviewsLink(
-                rating: card.traveler.rating,
-                onTap: () => context.openTripReviews(card.journeyId),
-              ),
-            ),
+          TravelerPanel(
+            name: card.traveler.displayName,
+            verified: card.traveler.identityVerified,
+            rating: card.traveler.rating,
+            completedDeliveries: card.traveler.completedDeliveries,
+            onReviews: () => context.openTripReviews(card.journeyId),
+          ),
           const SizedBox(height: AppSpace.lg),
-          InlineRoute(stops: stops),
-          const SizedBox(height: AppSpace.md),
-          for (final (index, leg) in card.legs.indexed)
-            _LegRow(
-              leg: leg,
-              from: index < card.stops.length ? card.stops[index].label : '',
-              to: index + 1 < card.stops.length
-                  ? card.stops[index + 1].label
-                  : '',
-            ),
-          const SizedBox(height: AppSpace.sm),
-          if (card.arrivesAt != null)
-            DetailRow(
-              label: l.tripArrives,
-              icon: Icons.flag_outlined,
-              value: Text(LocaleFormats.dateTime(locale, card.arrivesAt!)),
-            ),
-          if (capacity.isNotEmpty)
-            DetailRow(
-              label: l.tripSpace,
-              icon: Icons.luggage_outlined,
-              value: Text(capacity),
-            ),
-          if (card.price case final price?)
-            DetailRow(
-              label: l.tripPrice,
-              icon: Icons.sell_outlined,
-              value: Text(
-                l.tripPriceFrom(
-                  Money.eurCents(price.perKgEurCents).format(locale),
-                  Money.eurCents(price.minimumEurCents).format(locale),
+          ItineraryTimeline(
+            stops: [
+              for (final stop in card.stops)
+                ItineraryStop(
+                  label: stop.label,
+                  countryCode: stop.countryCode,
+                  timeZone: stop.timeZone,
                 ),
-              ),
-            ),
+            ],
+            legs: [
+              for (final leg in card.legs)
+                ItineraryLeg(
+                  mode: leg.mode,
+                  departAt: leg.departAt,
+                  arriveAt: leg.arriveAt,
+                ),
+            ],
+            parcelPart: parcelPart,
+          ),
+          const SizedBox(height: AppSpace.lg),
+          CapacityPanel(
+            value: spaceLeftValue(l, card.freeWeightKg),
+            second: priceLine,
+          ),
           if (canAct && open.isNotEmpty) ...[
             SectionHeader(title: l.tripChooseParcel),
             for (final request in open) ...[
@@ -478,12 +482,6 @@ class _TripPreviewSheet extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpace.sm),
             ],
-            AppButton(
-              label: l.tripPostForRoute,
-              variant: AppButtonVariant.tertiary,
-              icon: Icons.add_rounded,
-              onPressed: () => Navigator.of(context).pop(const PostForRoute()),
-            ),
           ],
           if (canAct && requests.isLoading && !requests.hasValue)
             const Padding(
@@ -498,50 +496,6 @@ class _TripPreviewSheet extends ConsumerWidget {
                 onRetry: () => ref.invalidate(myRequestsProvider),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LegRow extends StatelessWidget {
-  const _LegRow({required this.leg, required this.from, required this.to});
-
-  final TripLeg leg;
-  final String from;
-  final String to;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final depart = leg.departAt;
-    final arrive = leg.arriveAt;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            leg.mode.icon,
-            size: 16,
-            color: modeAccentColor(context, leg.mode),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Text(
-              [
-                transportModeLabel(context, leg.mode),
-                if (from.isNotEmpty && to.isNotEmpty) '$from → $to',
-                if (depart != null) LocaleFormats.dateTime(locale, depart),
-                if (arrive != null && depart != null)
-                  '→ ${LocaleFormats.dateTime(locale, arrive)}',
-              ].join(' · '),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ),
         ],
       ),
     );

@@ -42,9 +42,8 @@ import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
 import '../common/partial_match.dart';
-import '../common/status_copy.dart';
 import '../common/traveler_candidate_card.dart';
-import '../reviews/review_widgets.dart';
+import '../common/trip_details.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
 import 'checkout_section.dart';
 
@@ -951,10 +950,21 @@ class _TripDetailSheet extends StatelessWidget {
       differences: candidate.differences,
       routeDifference: candidate.routeDifference,
     );
+    final route = candidate.route;
+    // The drawn route is already the parcel's part whenever it is cut short
+    // or the parcel itself needs a change: everything shown is aboard.
+    final parcelPart =
+        route.stops.length > 1 &&
+            (route.continuesBefore ||
+                route.continuesAfter ||
+                partialLines.isNotEmpty)
+        ? (first: 0, last: route.stops.length - 1)
+        : null;
+    final pickupLabel = placeLabel(requestSummary?.pickupPlace);
+    final deliveryLabel = placeLabel(requestSummary?.deliveryPlace);
 
     return AppSheet(
-      title: l.findTravelersViewTrip,
-      subtitle: traveler.displayName.isNotEmpty ? traveler.displayName : null,
+      title: l.tripDetailsTitle,
       footer: canPropose
           ? AppButton(
               label: l.offerProposeTitle,
@@ -971,103 +981,65 @@ class _TripDetailSheet extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Traveler Trust Block
-          Container(
-            padding: const EdgeInsets.all(AppSpace.md),
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: AppRadius.rMd,
-              border: Border.all(color: c.hairline),
-            ),
-            child: Row(
-              children: [
-                AppAvatar(
-                  initials: travelerInitial(traveler.displayName),
-                  name: traveler.displayName,
-                  size: 44,
-                  isVerified: traveler.identityVerified,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              traveler.displayName.isNotEmpty
-                                  ? traveler.displayName
-                                  : l.findTravelersViewTrip,
-                              style: text.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (traveler.identityVerified) ...[
-                            const SizedBox(width: AppSpace.xs),
-                            Icon(
-                              Icons.verified_rounded,
-                              size: 16,
-                              color: c.success,
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.xxs),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpace.xs,
-                        runSpacing: AppSpace.xxs,
-                        children: [
-                          if (traveler.rating.hasScore) ...[
-                            ReviewsLink(
-                              rating: traveler.rating,
-                              onTap: () => context.openTripReviews(
-                                candidate.journeyId,
-                                requestId: requestId,
-                              ),
-                            ),
-                          ] else
-                            Text(
-                              l.findTravelersNewTraveller,
-                              style: text.bodySmall?.copyWith(
-                                color: c.brandStrong,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          if (traveler.completedDeliveries > 0) ...[
-                            Text(
-                              '·',
-                              style: text.bodySmall?.copyWith(
-                                color: c.textTertiary,
-                              ),
-                            ),
-                            Text(
-                              l.findTravelersDeliveries(
-                                traveler.completedDeliveries,
-                              ),
-                              style: text.bodySmall?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          TravelerPanel(
+            name: traveler.displayName,
+            verified: traveler.identityVerified,
+            rating: traveler.rating,
+            completedDeliveries: traveler.completedDeliveries,
+            onReviews: () => context.openTripReviews(
+              candidate.journeyId,
+              requestId: requestId,
             ),
           ),
 
           const SizedBox(height: AppSpace.lg),
 
-          // Route Details
-          _DetailedRouteStops(candidate: candidate),
-          _TripSchedule(candidate: candidate),
+          if (partialLines.isNotEmpty &&
+              pickupLabel != null &&
+              deliveryLabel != null) ...[
+            Row(
+              children: [
+                Text(
+                  l.tripYourParcel,
+                  style: text.labelMedium?.copyWith(color: c.textSecondary),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: InlineRoute(
+                    stops: [
+                      InlineRouteStop(label: pickupLabel),
+                      InlineRouteStop(label: deliveryLabel),
+                    ],
+                    style: text.labelMedium?.copyWith(color: c.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+
+          ItineraryTimeline(
+            stops: [
+              for (final stop in route.stops)
+                ItineraryStop(
+                  label: stop.label,
+                  countryCode: stop.countryCode,
+                  airportIata: stop.airportIata,
+                  timeZone: stop.timeZone,
+                ),
+            ],
+            legs: [
+              for (final leg in route.segments)
+                ItineraryLeg(
+                  mode: leg.mode,
+                  departAt: leg.departAt,
+                  arriveAt: leg.arriveAt,
+                ),
+            ],
+            continuesBefore: route.continuesBefore,
+            continuesAfter: route.continuesAfter,
+            parcelPart: parcelPart,
+          ),
           PartialMatchNotice(lines: partialLines),
 
           const SizedBox(height: AppSpace.lg),
@@ -1330,87 +1302,6 @@ class _Change extends StatelessWidget {
   }
 }
 
-class _DetailedRouteStops extends StatelessWidget {
-  const _DetailedRouteStops({required this.candidate});
-
-  final TravelerCandidate candidate;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final stops = candidate.route.stops;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: AppRadius.rMd,
-        border: Border.all(color: c.hairline),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < stops.length; i++) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i == 0 || i == stops.length - 1
-                            ? c.brandInk
-                            : c.textTertiary,
-                      ),
-                    ),
-                    if (i < stops.length - 1)
-                      Container(width: 2, height: 32, color: c.hairlineStrong),
-                  ],
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        stops[i].airportIata != null
-                            ? '${stops[i].label} · ${stops[i].airportIata}'
-                            : stops[i].label,
-                        style: text.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                        ),
-                      ),
-                      if (stops[i].departAt != null)
-                        Text(
-                          LocaleFormats.dateTime(locale, stops[i].departAt!),
-                          style: text.bodySmall?.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        )
-                      else if (stops[i].arriveAt != null)
-                        Text(
-                          LocaleFormats.dateTime(locale, stops[i].arriveAt!),
-                          style: text.bodySmall?.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _WhyThisTripFits extends StatelessWidget {
   const _WhyThisTripFits({
     required this.candidate,
@@ -1512,60 +1403,6 @@ class _WhyThisTripFits extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// When the trip departs and arrives.
-///
-/// The card says "Flight · Sep 20" and the sheet behind it used to say nothing
-/// at all: per-stop times are optional on the wire and the envelope's own
-/// `departs_at` / `arrives_at` were never rendered. A detail sheet with less
-/// detail than the row that opened it is not a detail sheet.
-class _TripSchedule extends StatelessWidget {
-  const _TripSchedule({required this.candidate});
-
-  final TravelerCandidate candidate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-
-    final departsAt = candidate.departsAt;
-    final arrivesAt = candidate.arrivesAt;
-    if (departsAt == null && arrivesAt == null) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: Row(
-        children: [
-          Icon(
-            candidate.primaryMode.icon,
-            size: 15,
-            color: modeAccentColor(context, candidate.primaryMode),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Text(
-              [
-                transportModeLabel(context, candidate.primaryMode),
-                if (departsAt != null)
-                  l.findTravelersDepartureLabel(
-                    LocaleFormats.dateTime(locale, departsAt),
-                  ),
-                if (arrivesAt != null)
-                  l.findTravelersArrivalLabel(
-                    LocaleFormats.dateTime(locale, arrivesAt),
-                  ),
-              ].join(' · '),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ),
         ],
       ),
     );

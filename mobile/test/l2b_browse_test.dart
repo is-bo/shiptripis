@@ -290,6 +290,9 @@ void main() {
           reason: 'only open ones',
         );
 
+        // The itinerary now takes more room, so the parcel list sits below
+        // the fold of the sheet's scroll view.
+        await tester.ensureVisible(find.text('Wedding dress'));
         await tester.tap(find.text('Wedding dress'));
         await tester.pumpAndSettle();
 
