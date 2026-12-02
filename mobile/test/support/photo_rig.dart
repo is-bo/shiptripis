@@ -71,14 +71,31 @@ class FakePendingPickStore implements PendingPickStore {
   /// Makes every exchange refuse, as a keystore that cannot be written would.
   bool exchangeThrows;
 
+  /// How many exchanges were asked for.
+  int exchanges = 0;
+
+  /// Holds the first exchange after the marker is written, as a disk that is
+  /// slow to commit would, until the test completes [hold] (once).
+  Completer<void>? hold;
+
+  /// Completed when [hold] is being waited on.
+  Completer<void>? reached;
+
   @override
   Future<String?> read() async => marker;
 
   @override
   Future<String?> exchange(String next) async {
     if (exchangeThrows) throw StateError('secure storage refused');
+    exchanges++;
     final previous = marker;
     marker = next;
+    final gate = hold;
+    if (gate != null) {
+      hold = null;
+      reached?.complete();
+      await gate.future;
+    }
     return previous;
   }
 
@@ -87,6 +104,20 @@ class FakePendingPickStore implements PendingPickStore {
     if (marker == released) marker = null;
   }
 }
+
+/// Waits (on real time) until [condition] holds.
+Future<void> untilTrue(bool Function() condition) async {
+  for (var i = 0; i < 300; i++) {
+    if (condition()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  throw StateError('never reached the state the test waited for');
+}
+
+/// A [Completer] made on real time: one made in a test's fake-async zone
+/// cannot be completed from outside it.
+Future<Completer<T>> realCompleter<T>(WidgetTester tester) async =>
+    (await tester.runAsync(() async => Completer<T>()))!;
 
 /// The first bytes of a JPEG, a PNG and a GIF: enough for a type check.
 final Uint8List jpegBytes = Uint8List.fromList([
@@ -250,13 +281,16 @@ class PhotoRig {
   }
 
   /// The fake server as one: `/api/me` answers with the photo it holds, and an
-  /// upload or a removal that succeeds changes it.
+  /// upload or a removal that succeeds changes it. A test that answers
+  /// `/api/me` itself keeps its own route.
   void _servePhoto() {
-    backend.handle(
-      'GET',
-      '/api/me',
-      (_) => FakeResponse(200, meFixture(photo: _photo)),
-    );
+    if (backend.routeFor('GET', '/api/me') == null) {
+      backend.handle(
+        'GET',
+        '/api/me',
+        (_) => FakeResponse(200, meFixture(photo: _photo)),
+      );
+    }
     final put = backend.routeFor('PUT', photoPut);
     if (put != null) {
       backend.handle('PUT', photoPut, (request) async {
@@ -326,7 +360,7 @@ class PhotoRig {
       ..emptyDiscovery()
       ..fallback ??= _memberRead;
     _servePhoto();
-    tokenStore = _AppStore(locale: locale.languageCode);
+    tokenStore = AppTokenStore(locale: locale.languageCode);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = device.size;
     tester.view.padding = FakeViewPadding(
@@ -383,8 +417,8 @@ class PhotoRig {
 }
 
 /// A keystore for the whole app: what the shell asks of it at start-up.
-class _AppStore extends FakeTokenStore {
-  _AppStore({super.locale});
+class AppTokenStore extends FakeTokenStore {
+  AppTokenStore({super.locale});
 
   @override
   Future<String> readOrCreateInstallationId() async => 'installation';
