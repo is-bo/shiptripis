@@ -2,29 +2,28 @@
 ///
 /// This lives in a provider and not in the Profile screen's state because the
 /// screen is a lazy list: scrolling the photo section away disposes it, and a
-/// pending upload, its outcome and the busy flag must outlive that. The state
-/// is scoped to the signed-in account and starts over when the account
-/// changes.
+/// pending upload, its outcome and the busy flag must outlive that. The
+/// provider lives in the member's container, which the member boundary
+/// disposes when the sign-in ends (rule S-4), so nothing here outlives its
+/// member.
 ///
 /// **An upload is sent once per press.** Nothing here retries one: not on a
 /// failure, not on a reconnect, and (see `ApiClient.upload`) not after a token
 /// refresh. A retry is the member pressing a button, and each press is a new
 /// upload.
 ///
-/// **A photo belongs to the press that started it.** Every step of a pick, its
-/// preparation and its upload checks, after each wait, that the account, the
-/// credentials (`TokenStore.identityGeneration`, read at the press and carried
-/// to the moment the upload is sent) and the operation are still the ones the
-/// press began under; if not, the step stops and writes nothing. A prepared
-/// photo keeps the account and credentials it was made under ([PickedPhoto]), so
-/// pressing "try again" later is checked against **those**, never against
-/// whoever is signed in by then: a file prepared for one member is not sent
-/// with another's token, even in the moment between the new member's tokens
-/// being saved and their account being published. Only the operation that owns
-/// the state ever starts it over. And the photo that comes back from the picker
-/// is used only when [PickGuard] can vouch for it: this flow never recovers a
+/// **A step belongs to the press that started it.** Every step of a pick, its
+/// preparation and its upload checks, after each wait, that this controller is
+/// still mounted and that no later press or discard has moved the epoch; if
+/// not, the step stops and writes nothing. Only the operation that owns the
+/// state ever starts it over. And the photo that comes back from the picker is
+/// used only when [PickGuard] can vouch for it: this flow never recovers a
 /// photo the phone lost when it ended the app, and never receives one that may
 /// have been meant for another pick.
+///
+/// **The account snapshot owns the photo shown** (rule R9): a successful
+/// upload or removal makes the session read `/api/me` again, and nothing here
+/// sets the account's photo from the write's own answer.
 library;
 
 import 'dart:async';
@@ -122,8 +121,8 @@ enum ProfilePhotoFailure {
 enum ProfilePhotoPhase { idle, uploading, failed }
 
 /// How [ProfilePhotoController.remove] ended: it worked, the server refused
-/// ([error]), or it was not for the member who is signed in any more and
-/// nothing was sent or changed (the screen says nothing).
+/// ([error]), or a newer photo is on the server and nothing was removed (the
+/// screen says nothing; the profile is being read again).
 @immutable
 class ProfilePhotoRemoval {
   const ProfilePhotoRemoval.done() : error = null, isStale = false;
@@ -143,7 +142,6 @@ class PickedPhoto {
     required this.path,
     required this.contentType,
     required this.fileName,
-    required this.scope,
   });
 
   /// A JPEG (or whatever its bytes say it is) at a path used for this pick
@@ -153,10 +151,6 @@ class PickedPhoto {
   /// Read from the file's first bytes, never from its name.
   final String contentType;
   final String fileName;
-
-  /// The member (account, authentication and credentials) the photo was made
-  /// for: an upload of it is sent only while that scope is still current.
-  final MemberScope scope;
 }
 
 @immutable
@@ -207,10 +201,9 @@ final profilePhotoProvider =
       ProfilePhotoController.new,
     );
 
-/// What a press began under: the account, the credential generation and the
-/// operation. A step that finds any of the three changed is not live and
-/// writes nothing.
-typedef _Launch = ({MemberScope scope, int epoch});
+/// The epoch a press began in. A step that finds the epoch moved (a discard,
+/// a newer press) or the container gone is not live and writes nothing.
+typedef _Launch = int;
 
 class ProfilePhotoController extends Notifier<ProfilePhotoState> {
   /// Every prepared file this controller made and has not yet deleted.
@@ -220,30 +213,12 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
   /// has finished with it.
   String? _uploadingPath;
 
-  /// Moves whenever the account changes or the member discards the photo, so a
+  /// Moves whenever the member discards the photo or makes a newer press, so a
   /// step that began before cannot be mistaken for one that began after.
   int _epoch = 0;
 
   @override
   ProfilePhotoState build() {
-    // Watched for its id only: a new account starts from nothing.
-    ref.watch(accountProvider.select((a) => a?.id));
-    // And listened to from the container, because a rebuild waits for the next
-    // read and a provider nobody watches pauses its own listeners: the moment
-    // the account changes (sign-out, another member signing in) any step still
-    // running for the old one stops being live, and the prepared files go,
-    // except one an upload is still reading (that upload deletes it when it
-    // lets go).
-    final accountChanges = ref.container.listen(
-      accountProvider.select((a) => a?.id),
-      (previous, next) {
-        if (previous == next) return;
-        _epoch++;
-        _deleteOwned();
-        state = const ProfilePhotoState();
-      },
-    );
-    ref.onDispose(accountChanges.close);
     _epoch++;
     ref.onDispose(_deleteOwned);
     return const ProfilePhotoState();
@@ -261,36 +236,19 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
     }
   }
 
-  /// The launch of a press made under [scope] (captured when the member first
-  /// touched the control, before any sheet or dialog), in an epoch of its own,
-  /// so that whatever an earlier press left waiting can no longer reset what
-  /// this one is doing.
-  _Launch _launch(MemberScope scope) => (scope: scope, epoch: ++_epoch);
+  /// The launch of a press, in an epoch of its own, so that whatever an
+  /// earlier press left waiting can no longer reset what this one is doing.
+  _Launch _launch() => ++_epoch;
 
-  /// The launch of a retry: the scope [photo] was prepared under, in an epoch
-  /// of its own.
-  _Launch _launchFor(PickedPhoto photo) =>
-      (scope: photo.scope, epoch: ++_epoch);
+  /// Still what [launch] began under: this controller mounted, and no later
+  /// press or discard since.
+  bool _live(_Launch launch) => ref.mounted && launch == _epoch;
 
-  /// Still what [launch] began under, asked of the session at the moment of
-  /// asking (`SessionNotifier.isCurrent`: the account, the authentication and
-  /// the credentials, all of them): a step that began for member A never writes
-  /// anything for member B, however late its answer comes, and a sign-in whose
-  /// tokens are saved before the account is published already ends the step.
-  bool _live(_Launch launch) =>
-      ref.mounted &&
-      launch.epoch == _epoch &&
-      ref.read(sessionProvider.notifier).isCurrent(launch.scope);
-
-  /// A step found itself no longer live. If it is still the operation that owns
-  /// the state and the account is still the one it began for (a credential
-  /// change with the same member), nothing else will start over, so the flow
-  /// does. Anything else already started over, or moved on to a newer press (a
-  /// discard, a sign-out and back in as the same member): the state is that
-  /// one's, and a late step leaves it alone.
+  /// A step found itself no longer live. If it is still the operation that
+  /// owns the state, nothing else will start it over, so the flow does; a
+  /// discard or a newer press has already taken the state and is left alone.
   void _abandon(_Launch launch) {
-    if (!ref.mounted || launch.epoch != _epoch) return;
-    if (ref.read(accountProvider)?.id != launch.scope.accountId) return;
+    if (!ref.mounted || launch != _epoch) return;
     _epoch++;
     _deleteOwned();
     state = const ProfilePhotoState();
@@ -298,15 +256,9 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
 
   /// Opens the camera or library, prepares what comes back, and uploads it.
   /// Returns true when the photo was saved.
-  ///
-  /// [scope] is the member the press was made for, captured by the screen when
-  /// the member first touched the control (`SessionNotifier.beginAction`): a
-  /// sheet that stayed open while another member signed in does not carry its
-  /// choice over to them.
-  Future<bool> pick(ImageSource source, MemberScope scope) async {
+  Future<bool> pick(ImageSource source) async {
     if (state.busy) return false;
-    final launch = _launch(scope);
-    if (!_live(launch)) return false;
+    final launch = _launch();
     // Reserved before the first await: a second tap finds it taken, and only
     // this call writes and clears the pick's marker.
     state = state.copyWith(picking: true);
@@ -354,12 +306,11 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
   }
 
   /// Sends the prepared photo again (it failed before). Returns true when the
-  /// server saved it. It goes only for the account and credentials the photo was
-  /// prepared under: if either has changed it is not sent at all.
+  /// server saved it.
   Future<bool> upload() {
     final photo = state.picked;
     if (photo == null || state.busy) return Future.value(false);
-    return _upload(_launchFor(photo), photo);
+    return _upload(_launch(), photo);
   }
 
   /// Sends [photo], the very photo the caller made or meant: if it is no longer
@@ -380,9 +331,8 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
     );
     try {
       await ref
-          .read(sessionProvider.notifier)
+          .read(authRepositoryProvider)
           .uploadPhoto(
-            scope: launch.scope,
             filePath: photo.path,
             fileName: photo.fileName,
             contentType: photo.contentType,
@@ -456,6 +406,7 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
       return false;
     }
     state = const ProfilePhotoState();
+    unawaited(ref.read(sessionProvider.notifier).refreshAccount());
     _refreshOwnPhotoReads();
     return true;
   }
@@ -471,38 +422,31 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
     if (photo != null) await _release(photo.path);
   }
 
-  /// Removes the photo, or dismisses the notice that Wassla removed it, for the
-  /// member [scope] names (captured by the screen when the member first pressed,
-  /// before any confirmation): a confirmation that was left open while another
-  /// member signed in removes nothing ([ProfilePhotoRemoval.stale]).
+  /// Removes the photo, or dismisses the notice that Wassla removed it.
   ///
   /// [shownVersion] is the photo the member was looking at when they pressed.
   /// If another device has put a different one up since, nothing is removed:
   /// the profile is read again to show what is there and the answer is stale.
-  Future<ProfilePhotoRemoval> remove(
-    MemberScope scope, {
-    required String shownVersion,
-  }) async {
+  Future<ProfilePhotoRemoval> remove({required String shownVersion}) async {
     if (state.busy) return const ProfilePhotoRemoval.stale();
-    final launch = _launch(scope);
-    if (!_live(launch)) return const ProfilePhotoRemoval.stale();
+    final launch = _launch();
     state = state.copyWith(removing: true);
     try {
       await ref
-          .read(sessionProvider.notifier)
-          .removePhoto(scope: scope, shownVersion: shownVersion);
+          .read(authRepositoryProvider)
+          .removePhoto(shownVersion: shownVersion);
     } on ApiException catch (error) {
       if (_live(launch)) {
         state = state.copyWith(removing: false);
         if (error.code == ApiErrorCode.profilePhotoChanged) {
           unawaited(ref.read(sessionProvider.notifier).refreshAccount());
+          _refreshOwnPhotoReads();
           return const ProfilePhotoRemoval.stale();
         }
         return ProfilePhotoRemoval.failed(error);
       }
-      // The credentials moved while the request was out (a sign-in of the same
-      // member, say): it was refused or its answer is not theirs to apply.
-      // Only the operation that owns the state starts it over.
+      // A later press or discard owns the state now; a late answer to this
+      // removal is not its to apply.
       _abandon(launch);
       return const ProfilePhotoRemoval.stale();
     }
@@ -518,6 +462,7 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
       return const ProfilePhotoRemoval.stale();
     }
     state = const ProfilePhotoState();
+    unawaited(ref.read(sessionProvider.notifier).refreshAccount());
     _refreshOwnPhotoReads();
     return const ProfilePhotoRemoval.done();
   }
@@ -557,7 +502,6 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
         path: output,
         contentType: type,
         fileName: 'photo.${extensionFor(type)}',
-        scope: launch.scope,
       );
       final replaced = state.picked;
       state = state.copyWith(

@@ -115,11 +115,8 @@ class _AccountNameScreenState extends ConsumerState<AccountNameScreen> {
       _error = null;
     });
     try {
-      final named = await ref
-          .read(sessionProvider.notifier)
-          .setFullName(_name.text);
-      // Not named for this member: the form is not theirs to leave.
-      if (mounted && named) _leave();
+      await ref.read(sessionProvider.notifier).setFullName(_name.text);
+      if (mounted) _leave();
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _error = describeFailure(context, error).body);

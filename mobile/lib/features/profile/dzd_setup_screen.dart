@@ -19,11 +19,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
+import '../../core/media/pick_blocked_message.dart';
+import '../../core/media/pick_guard.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -118,7 +120,6 @@ class _DzdForm extends ConsumerStatefulWidget {
 
 class _DzdFormState extends ConsumerState<_DzdForm> {
   final _formKey = GlobalKey<FormState>();
-  final _picker = ImagePicker();
 
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
@@ -155,18 +156,28 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
 
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final picked = await _picker.pickImage(
-        source: source,
-        maxWidth: 2400,
-        maxHeight: 2400,
-        imageQuality: 85,
-      );
+      final picked = await ref
+          .read(pickGuardProvider)
+          .pickImage(
+            PickPurpose.payoutCheque,
+            source: source,
+            maxWidth: 2400,
+            maxHeight: 2400,
+            imageQuality: 85,
+          );
       if (picked != null && mounted && _ownsSession) {
         setState(() {
           _chequeFile = picked;
           _chequeError = null;
         });
       }
+    } on PickBlockedException catch (error) {
+      if (!mounted || !_ownsSession) return;
+      AppSnack.failure(
+        context,
+        null,
+        fallback: L.of(context).pickBlocked(error),
+      );
     } on Object catch (e) {
       if (!mounted || !_ownsSession) return;
       AppSnack.failure(context, e);

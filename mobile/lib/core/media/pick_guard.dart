@@ -21,9 +21,9 @@
 ///   never end the owner of the picker that is open;
 /// * **before** a picker opens, the pick makes itself the pending pick in
 ///   durable storage (a marker: the purpose and a nonce), in one serialized step
-///   that also answers the marker it replaced. If storage refuses, or the
-///   sign-in moved meanwhile, the picker does not open ([PickBlockedException]):
-///   a pick with no durable owner is not allowed;
+///   that also answers the marker it replaced. If storage refuses, the picker
+///   does not open ([PickBlockedException]): a pick with no durable owner is
+///   not allowed;
 /// * any earlier lost result is consumed and its file deleted, and if there was
 ///   one, or the replaced marker was not empty (an earlier pick never ended: the
 ///   phone ended the app, or a sign-out came between), the pick is **tainted**
@@ -33,7 +33,11 @@
 ///   ([PickBlockedException.uncertain]) **before it is returned to anyone**, so
 ///   no screen can stage, show or send it;
 /// * after the picker answers the pick clears its own marker, and nobody
-///   else's, in the same serialized queue as the credentials and the sign-out.
+///   else's.
+///
+/// The guard holds its store and its picker from the moment it is built: a
+/// pick can outlive the container it was started from, and nothing here may
+/// read a provider once that container is gone.
 library;
 
 import 'dart:io' show Platform;
@@ -43,7 +47,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../session/session.dart';
+import '../session/pending_pick_store.dart';
 import 'photo_prepare.dart' show deleteQuietly;
 
 /// Why a picker is being opened. Each purpose's results stay with its own
@@ -62,7 +66,11 @@ enum PickPurpose {
 final imagePickerProvider = Provider<ImagePicker>((ref) => ImagePicker());
 
 final pickGuardProvider = Provider<PickGuard>(
-  (ref) => PickGuard(ref, nativeLaunchGate: Platform.isAndroid),
+  (ref) => PickGuard(
+    pendingPicks: ref.read(pendingPickStoreProvider),
+    picker: ref.read(imagePickerProvider),
+    nativeLaunchGate: Platform.isAndroid,
+  ),
 );
 
 /// A pick was not allowed to go on, and why.
@@ -92,14 +100,18 @@ class _Ticket {
 }
 
 class PickGuard {
-  PickGuard(
-    this._ref, {
+  PickGuard({
+    required PendingPickStore pendingPicks,
+    required ImagePicker picker,
     DateTime Function()? now,
     bool nativeLaunchGate = false,
-  }) : _now = now ?? DateTime.now,
+  }) : _pendingPicks = pendingPicks,
+       _picker = picker,
+       _now = now ?? DateTime.now,
        _nativeLaunchGate = nativeLaunchGate;
 
-  final Ref _ref;
+  final PendingPickStore _pendingPicks;
+  final ImagePicker _picker;
   final DateTime Function() _now;
 
   /// Whether the platform has the launch gate of `wassla/pick_launch` (Android:
@@ -130,10 +142,9 @@ class PickGuard {
   ///
   /// Answers null when the member picked nothing, **and** when the pick did not
   /// go on without being a failure: another pick is in progress (it keeps the
-  /// guard, and its marker is not touched), the sign-in changed while the pick
-  /// was being prepared, or [proceed] said the caller no longer wants it. [open]
-  /// is asked only after all of those are checked once more, so a picker never
-  /// opens for a member who has gone.
+  /// guard, and its marker is not touched), or [proceed] said the caller no
+  /// longer wants it. [open] is asked only after those are checked once more,
+  /// so a picker never opens for a member who has gone.
   ///
   /// Throws [PickBlockedException] when the pick has no durable owner (no
   /// picker was opened) and when the answer cannot be proven to be this pick's
@@ -147,21 +158,17 @@ class PickGuard {
     if (_taken) return null;
     _taken = true;
     try {
-      final tokens = _ref.read(tokenStoreProvider);
-      final identity = tokens.identityGeneration;
-      final ticket = await _begin(purpose, identity);
+      final ticket = await _begin(purpose);
       XFile? picked;
       bool trusted = false;
       try {
-        if (tokens.identityGeneration != identity) return null;
         if (proceed != null && !proceed()) return null;
         await _announce('opened');
         try {
           // Asked again: the announcement is a platform round trip, and a
-          // sign-out, an expiry or a newer press may have come while it was
-          // out. The picker never opens for a member who has gone, and the
-          // `finally` below ends the announced launch.
-          if (tokens.identityGeneration != identity) return null;
+          // sign-out or a newer press may have come while it was out. The
+          // picker never opens for a member who has gone, and the `finally`
+          // below ends the announced launch.
           if (proceed != null && !proceed()) return null;
           picked = await open();
           // Judged the moment the picker answers: a long wait for the marker's
@@ -174,10 +181,6 @@ class PickGuard {
         await _end(ticket);
       }
       if (picked == null) return null;
-      if (tokens.identityGeneration != identity) {
-        await deleteQuietly(picked.path);
-        return null;
-      }
       if (!trusted) {
         // It may be another pick's file (an identity document, a ticket): it is
         // never kept, shown or sent.
@@ -200,45 +203,37 @@ class PickGuard {
     CameraDevice preferredCameraDevice = CameraDevice.rear,
   }) => run(
     purpose,
-    () => _ref
-        .read(imagePickerProvider)
-        .pickImage(
-          source: source,
-          maxWidth: maxWidth,
-          maxHeight: maxHeight,
-          imageQuality: imageQuality,
-          preferredCameraDevice: preferredCameraDevice,
-        ),
+    () => _picker.pickImage(
+      source: source,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+      imageQuality: imageQuality,
+      preferredCameraDevice: preferredCameraDevice,
+    ),
   );
 
   /// A pick of a video for [purpose] (see [run]).
   Future<XFile?> pickVideo(
     PickPurpose purpose, {
     required ImageSource source,
-  }) => run(
-    purpose,
-    () => _ref.read(imagePickerProvider).pickVideo(source: source),
-  );
+  }) => run(purpose, () => _picker.pickVideo(source: source));
 
   /// Makes the pick the pending pick (throwing [PickBlockedException] when
-  /// storage cannot be changed, or the sign-in moved meanwhile), then throws
-  /// away a lost result an earlier pick left.
-  Future<_Ticket> _begin(PickPurpose purpose, int identity) async {
+  /// storage cannot be changed), then throws away a lost result an earlier
+  /// pick left.
+  Future<_Ticket> _begin(PickPurpose purpose) async {
     final marker =
         '${purpose.name}:${_random.nextInt(1 << 32).toRadixString(36)}';
-    final ({bool applied, String? previous}) exchange;
+    final String? previous;
     try {
-      exchange = await _ref
-          .read(tokenStoreProvider)
-          .exchangePendingPick(marker, expectedIdentityGeneration: identity);
+      previous = await _pendingPicks.exchange(marker);
     } on Object {
       throw const PickBlockedException();
     }
-    if (!exchange.applied) throw const PickBlockedException();
     final lost = await _consumeLost();
     final lostPath = lost.path;
     if (lostPath != null) await deleteQuietly(lostPath);
-    final tainted = exchange.previous != null || lost.found;
+    final tainted = previous != null || lost.found;
     if (tainted) _suspectUntil = _now().add(suspectWindow);
     return _Ticket(marker, tainted: tainted);
   }
@@ -277,7 +272,7 @@ class PickGuard {
   /// pick careful.
   Future<void> _end(_Ticket ticket) async {
     try {
-      await _ref.read(tokenStoreProvider).releasePendingPick(ticket.marker);
+      await _pendingPicks.release(ticket.marker);
     } on Object {
       // The next pick finds the marker and treats itself as tainted.
     }
@@ -287,7 +282,7 @@ class PickGuard {
   /// where its file is.
   Future<({bool found, String? path})> _consumeLost() async {
     try {
-      final lost = await _ref.read(imagePickerProvider).retrieveLostData();
+      final lost = await _picker.retrieveLostData();
       if (lost.isEmpty) return (found: false, path: null);
       return (found: true, path: (lost.file ?? lost.files?.firstOrNull)?.path);
     } on Object {

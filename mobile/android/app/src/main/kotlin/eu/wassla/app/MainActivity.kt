@@ -86,10 +86,6 @@ class MainActivity : FlutterActivity() {
                                     store.release(requireNotNull(marker))
                                     null
                                 }
-                                "closeBySignOut" -> {
-                                    store.closeBySignOut()
-                                    null
-                                }
                                 "read" -> store.read()
                                 else -> {
                                     runOnUiThread { result.notImplemented() }

@@ -19,6 +19,7 @@ library;
 import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 abstract interface class PendingPickStore {
@@ -30,13 +31,6 @@ abstract interface class PendingPickStore {
   /// Clears the pending pick, but only while it is still [marker].
   Future<void> release(String marker);
 
-  /// A pick still open at sign-out names nobody: a marker, if there is one,
-  /// becomes the bare [closedBySignOut].
-  Future<void> closeBySignOut();
-
-  /// What a marker becomes when the member signs out with a picker open.
-  static const closedBySignOut = 'signed-out';
-
   /// The store this platform can trust: committed writes on Android, secure
   /// storage elsewhere.
   static PendingPickStore forPlatform(FlutterSecureStorage storage) =>
@@ -44,6 +38,19 @@ abstract interface class PendingPickStore {
       ? const CommittedPendingPickStore()
       : SecurePendingPickStore(storage);
 }
+
+/// The store a pick uses, built once: [PickGuard] holds it and never reads a
+/// provider again, because a pick can outlive its member's container.
+final pendingPickStoreProvider = Provider<PendingPickStore>(
+  (ref) => PendingPickStore.forPlatform(
+    const FlutterSecureStorage(
+      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.first_unlock_this_device,
+      ),
+    ),
+  ),
+);
 
 /// The marker in secure storage, as the keychain keeps it.
 class SecurePendingPickStore implements PendingPickStore {
@@ -69,13 +76,6 @@ class SecurePendingPickStore implements PendingPickStore {
       await _storage.delete(key: key);
     }
   }
-
-  @override
-  Future<void> closeBySignOut() async {
-    if (await _storage.read(key: key) != null) {
-      await _storage.write(key: key, value: PendingPickStore.closedBySignOut);
-    }
-  }
 }
 
 /// The marker in Android preferences, every change committed to the disk.
@@ -96,8 +96,4 @@ class CommittedPendingPickStore implements PendingPickStore {
   @override
   Future<void> release(String marker) =>
       _channel.invokeMethod<void>('release', {'marker': marker});
-
-  @override
-  Future<void> closeBySignOut() =>
-      _channel.invokeMethod<void>('closeBySignOut');
 }

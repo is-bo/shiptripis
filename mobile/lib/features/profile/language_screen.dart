@@ -74,12 +74,10 @@ class _LanguageScreenState extends ConsumerState<LanguageScreen> {
       // stranger reads in an email about somebody's money; showing it as
       // changed before the server has stored it would be a lie the user
       // cannot check.
-      final saved = await ref
+      await ref
           .read(sessionProvider.notifier)
           .updatePreferredLanguage(language);
-      // Not saved for this member (they signed out, or someone else signed in,
-      // while it was out): nothing was stored here, so nothing is announced.
-      if (!mounted || !saved) return;
+      if (!mounted) return;
       AppSnack.success(context, l.profileEmailLanguageSaved);
     } on ApiException catch (error) {
       if (!mounted) return;

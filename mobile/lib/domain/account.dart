@@ -146,24 +146,6 @@ class Account {
   /// The member's own photo, or null when they have none.
   final OwnPhoto? photo;
 
-  /// This account with [photo] as the server just answered it. Null clears.
-  Account withPhoto(OwnPhoto? photo) => Account(
-    id: id,
-    email: email,
-    fullName: fullName,
-    phone: phone,
-    wilaya: wilaya,
-    role: role,
-    preferredLanguage: preferredLanguage,
-    isEmailVerified: isEmailVerified,
-    isPhoneVerified: isPhoneVerified,
-    isKycVerified: isKycVerified,
-    kycStatus: kycStatus,
-    kycRejectionReason: kycRejectionReason,
-    dateJoined: dateJoined,
-    photo: photo,
-  );
-
   /// Initials for the avatar. Falls back to the email so a user who signed up
   /// through Google without a name still gets something recognisable rather
   /// than a question mark.

@@ -38,6 +38,7 @@ import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/formatters.dart';
 import '../common/partial_match.dart';
+import '../common/traveler_candidate_card.dart' show travelerInitial;
 import '../common/trip_details.dart';
 import '../journeys/journey_labels.dart';
 import '../requests/request_labels.dart';
@@ -415,6 +416,7 @@ class _TripPreviewSheet extends ConsumerWidget {
             rating: card.traveler.rating,
             completedDeliveries: card.traveler.completedDeliveries,
             onReviews: () => context.openTripReviews(card.journeyId),
+            photo: card.traveler.photo,
           ),
           const SizedBox(height: AppSpace.lg),
           ItineraryTimeline(

@@ -38,15 +38,6 @@ class PickMarkerStore(context: Context) {
         }
     }
 
-    /** A pick still open at sign-out names nobody: its marker becomes a bare tombstone. */
-    @Synchronized
-    fun closeBySignOut() {
-        if (preferences.getString(KEY, null) == null) return
-        if (!preferences.edit().putString(KEY, SIGNED_OUT).commit()) {
-            throw IOException("The pick marker could not be closed")
-        }
-    }
-
     /** The marker as it is stored, or null. */
     @Synchronized
     fun read(): String? = preferences.getString(KEY, null)
@@ -54,6 +45,5 @@ class PickMarkerStore(context: Context) {
     private companion object {
         const val FILE = "wassla_pick_marker"
         const val KEY = "pending_pick"
-        const val SIGNED_OUT = "signed-out"
     }
 }

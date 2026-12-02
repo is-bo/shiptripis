@@ -23,7 +23,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/profile_photo_state.dart';
-import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/images.dart';
 import '../../design/components/primitives.dart';
@@ -49,30 +48,7 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
   ProfilePhotoController get _controller =>
       ref.read(profilePhotoProvider.notifier);
 
-  /// The member and sign-in this section was last drawn for. A press is the
-  /// member's only if it is still theirs: a tap can arrive after another
-  /// member was published and before the next frame replaced the controls.
-  AccountSession? _drawnFor;
-
-  /// The member this press is for, taken when the member first touches a
-  /// control and carried through every sheet and dialog after it: a choice made
-  /// in a sheet that another member's sign-in found open is not theirs. Null
-  /// when the control pressed was drawn for anyone else than who is signed in.
-  MemberScope? _begin() {
-    final scope = ref.read(sessionProvider.notifier).beginAction();
-    final drawn = _drawnFor;
-    if (scope == null ||
-        drawn == null ||
-        scope.accountId != drawn.accountId ||
-        scope.session != drawn.generation) {
-      return null;
-    }
-    return scope;
-  }
-
   Future<void> _choose() async {
-    final scope = _begin();
-    if (scope == null) return;
     final source = await showAppSheet<ImageSource>(
       context,
       builder: (sheetContext) {
@@ -98,17 +74,12 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
     // The sheet may have been open while the session ended and this section
     // went away with it.
     if (source == null || !mounted) return;
-    await _pick(source, scope);
+    await _pick(source);
   }
 
-  Future<void> _take(ImageSource source) async {
-    final scope = _begin();
-    if (scope != null) await _pick(source, scope);
-  }
-
-  Future<void> _pick(ImageSource source, MemberScope scope) async {
+  Future<void> _pick(ImageSource source) async {
     final l = L.of(context);
-    final saved = await _controller.pick(source, scope);
+    final saved = await _controller.pick(source);
     if (saved && mounted) AppSnack.success(context, l.profilePhotoUpdated);
   }
 
@@ -126,10 +97,6 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
   }) async {
     final l = L.of(context);
     if (ref.read(profilePhotoProvider).busy) return;
-    // Before the dialog, not after it: the removal belongs to the member whose
-    // photo the dialog was opened over.
-    final scope = _begin();
-    if (scope == null) return;
     if (confirm) {
       final ok = await confirmAction(
         context,
@@ -140,7 +107,7 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
       );
       if (!ok || !mounted) return;
     }
-    final removal = await _controller.remove(scope, shownVersion: shownVersion);
+    final removal = await _controller.remove(shownVersion: shownVersion);
     if (!mounted) return;
     final error = removal.error;
     if (error != null) {
@@ -171,10 +138,6 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
     final text = Theme.of(context).textTheme;
     final account = widget.account;
     final photo = ref.watch(profilePhotoProvider);
-    final session = ref.watch(accountSessionProvider);
-    _drawnFor = session != null && session.accountId == account.id
-        ? session
-        : null;
     final own = account.photo;
     // The photo, or the notice for it, this build of the section is drawn for.
     final shown = own?.version;
@@ -284,7 +247,7 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
                   icon: Icons.photo_camera_outlined,
                   onPressed: photo.busy
                       ? null
-                      : () => _take(ImageSource.camera),
+                      : () => _pick(ImageSource.camera),
                 ),
                 const SizedBox(height: AppSpace.sm),
                 AppButton(
@@ -293,7 +256,7 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
                   icon: Icons.photo_library_outlined,
                   onPressed: photo.busy
                       ? null
-                      : () => _take(ImageSource.gallery),
+                      : () => _pick(ImageSource.gallery),
                 ),
               ],
               if (photo.picked != null && !photo.uploading) ...[
