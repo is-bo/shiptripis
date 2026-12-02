@@ -190,9 +190,6 @@ screen, an uptime monitor, and the older findings (parcel photo GPS metadata, fu
 detail, own-card labels).
 
 ### 0.8 Follow-up packages (out-of-scope findings, not yet planned)
-- **Deal times at their places (PT, 2026-12-02):** a parcel's window, deadline and search cards now
-  use the cities' clocks; a deal's legs and handover windows still use the phone's, because
-  `apps/deals/route.py` sends no `time_zone` (`docs/PHASE_PT_PARCEL_CITY_TIMES.md`).
 - **Stripe Connect (P-series, 2026-12-02):** no code needed. Ismail completes the Connect platform
   profile in the Stripe test dashboard; then, with his OK for each step, the Connect webhook, the
   France-only switch, a restart and one synthetic French traveler onboarding. The cross-currency

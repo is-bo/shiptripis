@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
@@ -74,6 +75,8 @@ Map<String, dynamic> _legChange(int id, {bool changed = true}) => {
   'mode': 'DRIVE',
   'origin_name': 'Marseille',
   'destination_name': 'Algiers',
+  'origin_time_zone': 'Europe/Paris',
+  'destination_time_zone': 'Africa/Algiers',
   'depart_at_before': '2026-12-02T10:00:00Z',
   'arrive_at_before': '2026-12-02T13:00:00Z',
   'depart_at_after': changed ? '2026-12-02T14:00:00Z' : '2026-12-02T10:00:00Z',
@@ -105,6 +108,8 @@ Map<String, dynamic> _senderChange({
     'arrival_after': '2026-12-02T17:00:00Z',
     'pickup_before': '2026-12-02T10:00:00Z',
     'pickup_after': '2026-12-02T14:00:00Z',
+    'pickup_time_zone': 'Europe/Paris',
+    'delivery_time_zone': 'Africa/Algiers',
     'deadline_at': '2026-12-02T20:00:00Z',
     'consent_state': consent,
     'can_answer': canAnswer,
@@ -183,6 +188,8 @@ Future<void> _pumpDeal(
 L _l(WidgetTester tester) => L.of(tester.element(find.byType(Scaffold).first));
 
 void main() {
+  setUpAll(LocaleFormats.ensureInitialized);
+
   // -------------------------------------------------------------------------
   group('the contract', () {
     test(
@@ -237,13 +244,24 @@ void main() {
       expect(change.canAnswer, isTrue);
       expect(change.reasons, [ChangeReason.shift]);
       expect(change.legs.single.changed, isTrue);
+      // Each time carries the clock of the city where it happens.
+      expect(change.pickupTimeZone, 'Europe/Paris');
+      expect(change.deliveryTimeZone, 'Africa/Algiers');
+      expect(change.legs.single.originTimeZone, 'Europe/Paris');
+      expect(change.legs.single.destinationTimeZone, 'Africa/Algiers');
     });
 
     test('a preview splits who must agree from who is told', () {
       final preview = SchedulePreview.fromJson({
         'legs': [_legChange(100)],
         'parcels': [
-          {'deal_id': 1, 'material': true, 'informed': false, 'reasons': []},
+          {
+            'deal_id': 1,
+            'material': true,
+            'informed': false,
+            'reasons': [],
+            'delivery_time_zone': 'Africa/Algiers',
+          },
           {'deal_id': 2, 'material': false, 'informed': true, 'reasons': []},
         ],
         'applies_at_once': false,
@@ -254,6 +272,8 @@ void main() {
       });
       expect(preview.mustAgree.map((p) => p.dealId), [1]);
       expect(preview.onlyTold.map((p) => p.dealId), [2]);
+      expect(preview.mustAgree.single.deliveryTimeZone, 'Africa/Algiers');
+      expect(preview.onlyTold.single.deliveryTimeZone, isNull);
       expect(preview.notices.single.text, 'Your ticket will be checked.');
     });
 
@@ -628,6 +648,22 @@ void main() {
       expect(find.text(l.scheduleDeclineAction), findsOneWidget);
     });
 
+    testWidgets('each time shows the clock of the city where it happens', (
+      tester,
+    ) async {
+      final body = _senderChange();
+      final change = body['change'] as Map<String, dynamic>;
+      change['pickup_time_zone'] = 'Asia/Tokyo';
+      change['delivery_time_zone'] = 'Asia/Tokyo';
+      await pumpAnswer(tester, body);
+
+      // 10:00 UTC is already the evening in Tokyo, where the parcel is picked
+      // up, and 17:00 UTC is the next morning where it is delivered.
+      expect(find.text('Dec 2, 19:00'), findsOneWidget);
+      expect(find.text('Dec 3, 02:00'), findsOneWidget);
+      expect(find.textContaining('Dec 3, 05:00'), findsOneWidget);
+    });
+
     testWidgets('accept sends accept and nothing else', (tester) async {
       final backend = await pumpAnswer(tester, _senderChange());
       backend.handle('POST', '/api/deals/7/schedule-change/accept', (_) {
@@ -777,6 +813,7 @@ void main() {
       String status = 'pending_senders',
       int waitingFor = 1,
       String withdrawnBy = '',
+      String deliveryZone = 'Africa/Algiers',
     }) => {
       'id': 3,
       'journey_id': 9,
@@ -798,6 +835,7 @@ void main() {
           'arrival_after': '2026-12-02T17:00:00Z',
           'pickup_before': '2026-12-02T10:00:00Z',
           'pickup_after': '2026-12-02T14:00:00Z',
+          'delivery_time_zone': deliveryZone,
           'consent_state': 'pending',
         },
       ],
@@ -925,7 +963,7 @@ void main() {
           FakeResponse(200, {
             'journey_id': 9,
             'legs': [_legChange(100)],
-            'parcels': change()['parcels'],
+            'parcels': change(deliveryZone: 'Asia/Tokyo')['parcels'],
             'applies_at_once': false,
             'notices': [
               {
@@ -975,6 +1013,9 @@ void main() {
       expect(find.text(l.scheduleMustAgreeTitle), findsOneWidget);
       expect(find.text(l.scheduleWaitsTitle(1)), findsOneWidget);
       expect(find.text('Your ticket will be checked again.'), findsOneWidget);
+      // The parcel's arrival is read on its delivery city's clock: 17:00 UTC
+      // is the next morning in Tokyo.
+      expect(find.text('Dec 3, 02:00'), findsOneWidget);
       expect(backend.to('POST', '/api/journeys/9/schedule-changes'), isEmpty);
 
       await tester.enterText(

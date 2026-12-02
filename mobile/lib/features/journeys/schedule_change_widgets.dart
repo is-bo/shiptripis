@@ -33,6 +33,7 @@ class TimeDiffRow extends StatelessWidget {
     required this.label,
     required this.before,
     required this.after,
+    this.zone,
     super.key,
   });
 
@@ -40,12 +41,16 @@ class TimeDiffRow extends StatelessWidget {
   final DateTime? before;
   final DateTime? after;
 
+  /// The IANA zone of the city where this time happens; null is the phone's.
+  final String? zone;
+
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context);
     final text = Theme.of(context).textTheme;
     final c = context.colors;
-    String fmt(DateTime when) => LocaleFormats.dateTime(locale, when);
+    String fmt(DateTime when) =>
+        LocaleFormats.dateTime(locale, when, zone: zone);
 
     final moved = before != null && after != null && before != after;
     final shown = after ?? before;
@@ -115,11 +120,13 @@ class LegChangeList extends StatelessWidget {
             label: l.scheduleDeparture,
             before: changed[i].departBefore,
             after: changed[i].departAfter,
+            zone: changed[i].originTimeZone,
           ),
           TimeDiffRow(
             label: l.scheduleArrival,
             before: changed[i].arriveBefore,
             after: changed[i].arriveAfter,
+            zone: changed[i].destinationTimeZone,
           ),
         ],
       ],

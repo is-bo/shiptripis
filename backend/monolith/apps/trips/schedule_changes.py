@@ -1045,6 +1045,12 @@ def _legs_view(
             "destination_name": leg.destination_place.name
             if leg.destination_place
             else "",
+            "origin_time_zone": leg.origin_place.time_zone
+            if leg.origin_place
+            else None,
+            "destination_time_zone": leg.destination_place.time_zone
+            if leg.destination_place
+            else None,
             "depart_at_before": _iso(old[leg.pk].depart_at),
             "arrive_at_before": _iso(old[leg.pk].arrive_at),
             "depart_at_after": _iso(new[leg.pk].depart_at),
@@ -1057,6 +1063,20 @@ def _legs_view(
     ]
 
 
+def _delivery_time_zones(rows: list[dict]) -> dict[int, str | None]:
+    """Each parcel's delivery-city clock, in one query for the whole list."""
+
+    from apps.deals.models import Deal
+
+    return {
+        deal.pk: deal.delivery_request.delivery_place.time_zone
+        if deal.delivery_request.delivery_place
+        else None
+        for deal in Deal.objects.filter(pk__in=[row["deal_id"] for row in rows])
+        .select_related("delivery_request__delivery_place")
+    }
+
+
 def change_view(change: Change, *, legs: list[JourneyLeg] | None = None) -> dict:
     """A change as its traveler sees it: every leg and every affected parcel."""
 
@@ -1066,6 +1086,7 @@ def change_view(change: Change, *, legs: list[JourneyLeg] | None = None) -> dict
     before = [original[leg.pk] for leg in legs if leg.pk in original]
     after = [proposed[leg.pk] for leg in legs if leg.pk in proposed]
     consents = {row.deal_id: row.state for row in change.consents.all()}
+    zones = _delivery_time_zones(change.affected or [])
     parcels = []
     for row in change.affected or []:
         parcels.append(
@@ -1079,6 +1100,7 @@ def change_view(change: Change, *, legs: list[JourneyLeg] | None = None) -> dict
                 "arrival_after": row["arrival_after"],
                 "pickup_before": row["pickup_before"],
                 "pickup_after": row["pickup_after"],
+                "delivery_time_zone": zones.get(row["deal_id"]),
                 "consent_state": consents.get(row["deal_id"], ""),
             }
         )
@@ -1160,6 +1182,8 @@ def sender_view(deal) -> dict:
     consent = Consent.objects.filter(change=change, deal=deal).first()
     state = consent.state if consent is not None else ""
     collected = deal.pickup_confirmed_at is not None
+    pickup_place = deal.delivery_request.pickup_place
+    delivery_place = deal.delivery_request.delivery_place
     return {
         "deal_id": deal.pk,
         "tracking_number": tracking.for_deal(deal),
@@ -1177,6 +1201,10 @@ def sender_view(deal) -> dict:
             "arrival_after": row["arrival_after"],
             "pickup_before": row["pickup_before"],
             "pickup_after": row["pickup_after"],
+            "pickup_time_zone": pickup_place.time_zone if pickup_place else None,
+            "delivery_time_zone": delivery_place.time_zone
+            if delivery_place
+            else None,
             "deadline_at": row["deadline_at"],
             "consent_state": state,
             "can_answer": change.status == Change.Status.PENDING_SENDERS

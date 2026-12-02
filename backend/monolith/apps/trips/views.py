@@ -799,7 +799,11 @@ def _sender_deal(request: Request, pk: int):
     from apps.deals.models import Deal
 
     return get_object_or_404(
-        Deal.objects.select_related("delivery_request"), pk=pk, sender_id=request.user.pk
+        Deal.objects.select_related(
+            "delivery_request__pickup_place", "delivery_request__delivery_place"
+        ),
+        pk=pk,
+        sender_id=request.user.pk,
     )
 
 

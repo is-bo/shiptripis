@@ -504,6 +504,11 @@ class SmallChangeTests(ScheduleWorld, TestCase):
         ).json()
         assert [notice["code"] for notice in preview["notices"]] == ["ticket_recheck"]
         assert preview["notices"][0]["text"]
+        # Algiers to Paris: each end keeps its own city's clock.
+        assert [
+            (leg["origin_time_zone"], leg["destination_time_zone"])
+            for leg in preview["legs"]
+        ] == [("Africa/Algiers", "Europe/Paris")]
         # Proposing alone changes nothing: the ticket is re-checked on apply.
         proof.refresh_from_db()
         assert proof.status == JourneyLegProof.Status.APPROVED
@@ -822,6 +827,15 @@ class ReadingTests(ScheduleWorld, TestCase):
         assert change["reasons"] == ["shift", "pickup"]
         assert change["informed"] is False and change["actions"] == []
         assert [leg["leg_id"] for leg in change["legs"]] == [self.second.pk]
+        # Times are read on the clocks of the parcel's own pickup and
+        # delivery cities, and of each leg's two ends.
+        assert change["pickup_time_zone"] == "Africa/Algiers"
+        assert change["delivery_time_zone"] == "Africa/Algiers"
+        (leg,) = change["legs"]
+        assert (leg["origin_time_zone"], leg["destination_time_zone"]) == (
+            "Africa/Algiers",
+            "Africa/Algiers",
+        )
         text = str(body)
         assert tracking.for_deal(self.deal_a) not in text
         assert "@example.com" not in text
@@ -880,6 +894,10 @@ class ReadingTests(ScheduleWorld, TestCase):
             self.deal_b.pk,
         }
         assert all(parcel["consent_state"] == "pending" for parcel in row["parcels"])
+        assert all(
+            parcel["delivery_time_zone"] == "Africa/Algiers"
+            for parcel in row["parcels"]
+        )
         assert "@example.com" not in str(row)
         stranger = self.sender_client.get(
             reverse("journey-schedule-changes", args=(self.journey.pk,))

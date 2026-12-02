@@ -1163,7 +1163,7 @@ Follow-up from HANDOFF 0.8 (addendum section 25). A parcel's pickup window is en
 the pickup city's clock and its deadline on the delivery city's, in the posting form, the request
 detail and every search card; trip cards date a departure on the first stop's clock. Places sent with
 requests and cards now carry `time_zone`. No stored value, price or match changed. A deal's legs and
-handover windows still use the phone's clock (HANDOFF 0.8). Details in the
+handover windows followed in PT-2 (deal route and schedule changes). Details in the
 [phase record](PHASE_PT_PARCEL_CITY_TIMES.md).
 
 ## Questions for Ismail

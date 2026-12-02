@@ -289,18 +289,24 @@ class _Body extends ConsumerWidget {
                 label: l.schedulePickup,
                 before: change.pickupBefore,
                 after: change.pickupAfter,
+                zone: change.pickupTimeZone,
               ),
               TimeDiffRow(
                 label: l.scheduleArrival,
                 before: change.arrivalBefore,
                 after: change.arrivalAfter,
+                zone: change.deliveryTimeZone,
               ),
               if (change.deadlineAt != null)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpace.sm),
                   child: Text(
                     l.scheduleYourDeadline(
-                      LocaleFormats.dateTime(locale, change.deadlineAt!),
+                      LocaleFormats.dateTime(
+                        locale,
+                        change.deadlineAt!,
+                        zone: change.deliveryTimeZone,
+                      ),
                     ),
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),

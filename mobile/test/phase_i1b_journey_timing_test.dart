@@ -16,6 +16,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/primitives.dart';
@@ -148,6 +149,7 @@ Map<String, dynamic> _i1bDeal({
                 'place_type': 'airport',
                 'country_code': 'FR',
                 'parent_name': 'Paris',
+                'time_zone': 'Europe/Paris',
               },
               'destination': {
                 'kind': 'journey_leg_endpoint',
@@ -158,6 +160,7 @@ Map<String, dynamic> _i1bDeal({
                 'place_type': 'airport',
                 'country_code': 'DZ',
                 'parent_name': 'Algiers',
+                'time_zone': 'Africa/Algiers',
               },
             },
             {
@@ -175,6 +178,7 @@ Map<String, dynamic> _i1bDeal({
                 'place_type': 'city',
                 'country_code': 'DZ',
                 'parent_name': 'Algiers',
+                'time_zone': 'Africa/Algiers',
               },
               'destination': {
                 'kind': 'journey_leg_endpoint',
@@ -184,6 +188,7 @@ Map<String, dynamic> _i1bDeal({
                 'place_type': 'city',
                 'country_code': 'DZ',
                 'parent_name': 'Algeria',
+                'time_zone': 'Africa/Algiers',
               },
             },
           ],
@@ -248,6 +253,8 @@ Map<String, dynamic> _i1bDeal({
 }
 
 void main() {
+  setUpAll(LocaleFormats.ensureInitialized);
+
   group('Phase I1B — Traveler Early Arrival Flow', () {
     testWidgets(
       'Traveler sees "I arrived early", opens sheet, confirms, and transitions to pending state',
@@ -552,6 +559,15 @@ void main() {
   });
 
   group('Phase I1B — Route Visibility', () {
+    test('a route endpoint keeps the clock of its own city', () {
+      final route = DealRoute.fromJson(
+        _i1bDeal()['route']! as Map<String, dynamic>,
+      );
+      expect(route.legs.first.origin?.timeZone, 'Europe/Paris');
+      expect(route.legs.first.destination?.timeZone, 'Africa/Algiers');
+      expect(route.legs.last.destination?.timeZone, 'Africa/Algiers');
+    });
+
     testWidgets(
       'Route timeline displays ordered stops, modes, and snapshot basis',
       (tester) async {
@@ -583,6 +599,11 @@ void main() {
         // Mode labels
         expect(find.textContaining('Flight'), findsOneWidget);
         expect(find.textContaining('Drive'), findsOneWidget);
+
+        // Times are read on the clock of the city they happen in: 08:00 UTC
+        // departs Paris at 10:00, and lands in Algiers at 11:30.
+        expect(find.text('Sep 6, 10:00'), findsOneWidget);
+        expect(find.text('Sep 6, 11:30'), findsOneWidget);
       },
     );
   });

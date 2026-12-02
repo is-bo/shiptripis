@@ -66,6 +66,8 @@ class LegTimeChange {
     required this.originName,
     required this.destinationName,
     required this.changed,
+    this.originTimeZone,
+    this.destinationTimeZone,
     this.departBefore,
     this.arriveBefore,
     this.departAfter,
@@ -78,6 +80,8 @@ class LegTimeChange {
     mode: TransportMode.parse(json['mode']),
     originName: readText(json['origin_name']),
     destinationName: readText(json['destination_name']),
+    originTimeZone: readString(json['origin_time_zone']),
+    destinationTimeZone: readString(json['destination_time_zone']),
     departBefore: readDate(json['depart_at_before']),
     arriveBefore: readDate(json['arrive_at_before']),
     departAfter: readDate(json['depart_at_after']),
@@ -90,6 +94,8 @@ class LegTimeChange {
   final TransportMode mode;
   final String originName;
   final String destinationName;
+  final String? originTimeZone;
+  final String? destinationTimeZone;
   final DateTime? departBefore;
   final DateTime? arriveBefore;
   final DateTime? departAfter;
@@ -108,6 +114,7 @@ class AffectedParcel {
     this.trackingNumber,
     this.arrivalBefore,
     this.arrivalAfter,
+    this.deliveryTimeZone,
   });
 
   static AffectedParcel? maybe(Map<String, dynamic> json) {
@@ -123,6 +130,7 @@ class AffectedParcel {
       ).map(ChangeReason.parse).nonNulls.toList(growable: false),
       arrivalBefore: readDate(json['arrival_before']),
       arrivalAfter: readDate(json['arrival_after']),
+      deliveryTimeZone: readString(json['delivery_time_zone']),
       consent: ConsentState.parse(json['consent_state']),
     );
   }
@@ -138,6 +146,9 @@ class AffectedParcel {
   final List<ChangeReason> reasons;
   final DateTime? arrivalBefore;
   final DateTime? arrivalAfter;
+
+  /// The clock of the city the parcel is delivered to.
+  final String? deliveryTimeZone;
   final ConsentState consent;
 }
 
@@ -263,6 +274,8 @@ class SenderScheduleChange {
     this.arrivalAfter,
     this.pickupBefore,
     this.pickupAfter,
+    this.pickupTimeZone,
+    this.deliveryTimeZone,
     this.deadlineAt,
     this.appliedAt,
   });
@@ -288,6 +301,8 @@ class SenderScheduleChange {
       arrivalAfter: readDate(json['arrival_after']),
       pickupBefore: readDate(json['pickup_before']),
       pickupAfter: readDate(json['pickup_after']),
+      pickupTimeZone: readString(json['pickup_time_zone']),
+      deliveryTimeZone: readString(json['delivery_time_zone']),
       deadlineAt: readDate(json['deadline_at']),
       appliedAt: readDate(json['applied_at']),
       legs: readObjectList(
@@ -318,6 +333,11 @@ class SenderScheduleChange {
   final DateTime? arrivalAfter;
   final DateTime? pickupBefore;
   final DateTime? pickupAfter;
+
+  /// The clocks of the parcel's pickup and delivery cities: each of these
+  /// times is read where it happens.
+  final String? pickupTimeZone;
+  final String? deliveryTimeZone;
   final DateTime? deadlineAt;
   final DateTime? appliedAt;
 

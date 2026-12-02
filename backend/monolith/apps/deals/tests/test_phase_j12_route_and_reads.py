@@ -103,6 +103,13 @@ class CanonicalFundedRouteTests(CanonicalOfferFixture, TestCase):
         assert stops[0]["kind"] == "place"
         assert stops[0]["iata_code"] == "CDG"
         assert stops[2]["iata_code"] is None
+        # Each stop carries the clock of its own city, so the app can print
+        # its time on that city's clock.
+        assert [stop["time_zone"] for stop in stops] == [
+            "Europe/Paris",
+            "Africa/Algiers",
+            "Africa/Algiers",
+        ]
 
         # Scheduled times come through on both ends of both legs.
         assert all(leg["depart_at"] and leg["arrive_at"] for leg in legs)
@@ -120,6 +127,7 @@ class CanonicalFundedRouteTests(CanonicalOfferFixture, TestCase):
             "iata_code",
             "country_code",
             "parent_name",
+            "time_zone",
         }
 
     def test_the_canonical_route_still_withholds_private_traveler_detail(self):

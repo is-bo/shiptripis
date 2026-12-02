@@ -541,6 +541,7 @@ class _ParcelGroup extends StatelessWidget {
               label: l.scheduleArrival,
               before: parcel.arrivalBefore,
               after: parcel.arrivalAfter,
+              zone: parcel.deliveryTimeZone,
             ),
           ],
         ],

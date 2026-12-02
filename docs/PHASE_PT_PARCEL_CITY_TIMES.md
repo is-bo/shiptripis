@@ -34,9 +34,20 @@ to the four place projections the phone reads for requests and cards: the reques
 
 ## Not changed
 
-Deal screens, schedule-change answers, code, payout, chat and notification times. A deal's route
-payload (`apps/deals/route.py`) carries no zone yet, so the agreed legs and handover windows on a
-deal still read on the phone's clock: a small follow-up if wanted.
+Code, payout, chat, notification and other event times stay on the phone's clock: they record when
+something happened, not a time at a place.
+
+## PT-2: a deal's times (2026-12-02, second pull request)
+
+A funded deal's legs and handover windows, and schedule changes, now read on the cities' clocks too:
+
+- Server: `time_zone` on a deal route endpoint (`apps/deals/route.py`); `origin_time_zone` and
+  `destination_time_zone` on each leg of a schedule change; `pickup_time_zone` and
+  `delivery_time_zone` on the sender's change; `delivery_time_zone` on each parcel of the traveler's
+  change, read for all parcels in one query.
+- Phone: the deal's route (departure on its origin's clock, each arrival on its destination's), the
+  handover windows (on the stop's clock), and every before/after row of a schedule change
+  (`TimeDiffRow(zone:)`), for both the sender and the traveler.
 
 ## Checks
 
