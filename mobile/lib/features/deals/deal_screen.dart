@@ -697,7 +697,11 @@ class _RouteSection extends StatelessWidget {
             ? firstOrigin!.iataCode
             : firstOrigin?.parentName,
         timeLabel: legs.first.departAt != null
-            ? LocaleFormats.dateTime(locale, legs.first.departAt!)
+            ? LocaleFormats.dateTime(
+                locale,
+                legs.first.departAt!,
+                zone: legs.first.origin?.timeZone,
+              )
             : null,
       ),
     );
@@ -723,7 +727,11 @@ class _RouteSection extends StatelessWidget {
               ? dest!.iataCode
               : dest?.parentName,
           timeLabel: leg.arriveAt != null
-              ? LocaleFormats.dateTime(locale, leg.arriveAt!)
+              ? LocaleFormats.dateTime(
+                  locale,
+                  leg.arriveAt!,
+                  zone: leg.destination?.timeZone,
+                )
               : null,
         ),
       );
@@ -819,8 +827,16 @@ class _HandoverDetails extends StatelessWidget {
                   const SizedBox(height: AppSpace.xxs),
                   Text(
                     l.journeyHandoverWindow(
-                      LocaleFormats.dateTime(locale, stop.windowStart!),
-                      LocaleFormats.dateTime(locale, stop.windowEnd!),
+                      LocaleFormats.dateTime(
+                        locale,
+                        stop.windowStart!,
+                        zone: _place(stop)?.timeZone,
+                      ),
+                      LocaleFormats.dateTime(
+                        locale,
+                        stop.windowEnd!,
+                        zone: _place(stop)?.timeZone,
+                      ),
                     ),
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),

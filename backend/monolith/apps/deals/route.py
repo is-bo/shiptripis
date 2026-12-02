@@ -180,6 +180,7 @@ def _place_summary(place) -> dict | None:
         "iata_code": place.iata_code or None,
         "country_code": place.country_id,
         "parent_name": place.parent.name if place.parent_id and place.parent else None,
+        "time_zone": place.time_zone,
     }
 
 
