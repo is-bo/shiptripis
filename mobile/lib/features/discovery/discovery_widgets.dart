@@ -565,19 +565,16 @@ class PageGutter extends StatelessWidget {
 /// one scrolls clear of the edge instead of being cut at the gutter line.
 ///
 /// The parent must be a scroll view with no horizontal padding of its own
-/// (Home). On a normally padded page pass `bleed: false`.
+/// (Home).
 class _EdgeToEdgeRow extends StatelessWidget {
-  const _EdgeToEdgeRow({required this.child, this.bleed = true});
+  const _EdgeToEdgeRow({required this.child});
 
   final Widget child;
-  final bool bleed;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    padding: EdgeInsetsDirectional.symmetric(
-      horizontal: bleed ? AppSpace.gutter : 0,
-    ),
+    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.gutter),
     child: child,
   );
 }
@@ -712,26 +709,20 @@ class PeopleSkeleton extends StatelessWidget {
 /// A horizontal run of cards, one card and a peek of the next, as tall as its
 /// tallest card.
 class HorizontalCards extends StatelessWidget {
-  const HorizontalCards({required this.children, this.bleed = true, super.key});
+  const HorizontalCards({required this.children, super.key});
 
   final List<Widget> children;
-
-  /// True when the row is a child of a scroll view without horizontal padding
-  /// (Home), so it can span the full width. False on a padded page.
-  final bool bleed;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final available =
-          constraints.maxWidth - (bleed ? 2 * AppSpace.gutter : 0);
+      final available = constraints.maxWidth - 2 * AppSpace.gutter;
       // One card plus a visible peek of the next — 48 px including its gap —
       // and a lone card takes the whole width.
       final width = children.length == 1
           ? available
           : math.min(available - 48, 340.0);
       return _EdgeToEdgeRow(
-        bleed: bleed,
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,

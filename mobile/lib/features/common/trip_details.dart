@@ -124,7 +124,7 @@ class ItineraryTimeline extends StatelessWidget {
         const SizedBox(width: AppSpace.xs),
         Flexible(
           child: Text(
-            LocaleFormats.fullDate(locale, at, zone: stop.timeZone),
+            LocaleFormats.weekdayDayMonth(locale, at, zone: stop.timeZone),
             style: text.bodySmall?.copyWith(color: c.textSecondary),
           ),
         ),
@@ -376,7 +376,10 @@ class ItineraryTimeline extends StatelessWidget {
               TextSpan(text: stop.label),
               if (showCountry)
                 TextSpan(
-                  text: ', ${countryName(l, countryCode)}',
+                  // Arabic writes its own comma.
+                  text:
+                      '${locale.languageCode == 'ar' ? '، ' : ', '}'
+                      '${countryName(l, countryCode)}',
                   style: TextStyle(
                     color: c.textSecondary,
                     fontWeight: FontWeight.w400,
