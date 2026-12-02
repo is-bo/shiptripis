@@ -6881,4 +6881,63 @@ class LEn extends L {
   @override
   String get updateParcelStale =>
       'These changes are no longer possible. Refresh the list and try again.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'Local time in $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'Leaves after arriving';
+
+  @override
+  String get routeTransferOnArrival => 'On arrival';
+
+  @override
+  String get routeJourneyTime => 'Journey time';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'Calculated from a $duration journey';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'Entered by you · $duration';
+  }
+
+  @override
+  String get routeLegBeforePreviousArrival =>
+      'This leg leaves before the previous one arrives.';
+
+  @override
+  String get routeRecalculateAction => 'Recalculate from the arrival';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Times updated on $count legs',
+      one: 'Times updated on one leg',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'Continue the trip';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'Time here: $duration';
+  }
+
+  @override
+  String get routeOther => 'Other';
+
+  @override
+  String get routeHoursLabel => 'Hours';
+
+  @override
+  String get routeMinutesLabel => 'Minutes';
 }

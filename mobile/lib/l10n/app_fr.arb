@@ -1966,5 +1966,19 @@
   "updateParcelConfirm": "Mettre à jour le colis",
   "updateParcelDone": "Colis mis à jour.",
   "updateParcelNotAllowed": "Ce colis ne peut plus être modifié.",
-  "updateParcelStale": "Ces changements ne sont plus possibles. Actualisez la liste et réessayez."
+  "updateParcelStale": "Ces changements ne sont plus possibles. Actualisez la liste et réessayez.",
+  "journeyLocalTime": "Heure locale à {city}",
+  "routeLeavesAfterArriving": "Part après l’arrivée",
+  "routeTransferOnArrival": "À l’arrivée",
+  "routeJourneyTime": "Durée du trajet",
+  "routeCalculatedFrom": "Calculé sur un trajet de {duration}",
+  "routeEnteredByYou": "Saisi par vous · {duration}",
+  "routeLegBeforePreviousArrival": "Ce trajet part avant l’arrivée du précédent.",
+  "routeRecalculateAction": "Recalculer à partir de l’arrivée",
+  "routeRecalculateDone": "{count, plural, =1{Horaires mis à jour sur un trajet} other{Horaires mis à jour sur {count} trajets}}",
+  "routeContinueTrip": "Poursuivre le voyage",
+  "routeTimeHere": "Temps sur place : {duration}",
+  "routeOther": "Autre",
+  "routeHoursLabel": "Heures",
+  "routeMinutesLabel": "Minutes"
 }

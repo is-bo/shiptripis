@@ -31,6 +31,8 @@ import 'package:flutter/services.dart';
 
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/time/place_clock.dart';
+import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
@@ -39,6 +41,7 @@ import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/transport_rules.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/formatters.dart' show formatDuration;
 import '../common/traveler_candidate_card.dart' show modeAccentColor;
 import 'journey_route_draft.dart';
 
@@ -217,6 +220,14 @@ class _StopBlock extends StatelessWidget {
     draft.insertStopAfter(index, picked);
   }
 
+  Future<void> _continueTrip(BuildContext context) async {
+    final picked = await context.pickCanonicalPlace(
+      title: L.of(context).routeContinueTrip,
+    );
+    if (picked == null) return;
+    draft.appendStop(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -348,11 +359,25 @@ class _StopBlock extends StatelessWidget {
                 showErrors: showErrors,
               ),
             ],
+            if (isIntermediate) _TimeHereLine(draft: draft, index: index),
             if (!_isLast) ...[
               const SizedBox(height: AppSpace.sm),
               _AddStopButton(
                 enabled: enabled && draft.canAddStop,
                 onPressed: () => _insertAfter(context),
+              ),
+            ],
+            if (_isLast && !_isFirst && draft.canAddStop) ...[
+              const SizedBox(height: AppSpace.sm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton(
+                  label: l.routeContinueTrip,
+                  icon: Icons.add_rounded,
+                  variant: AppButtonVariant.tertiary,
+                  expand: false,
+                  onPressed: enabled ? () => _continueTrip(context) : null,
+                ),
               ),
             ],
           ],
@@ -390,6 +415,33 @@ class _StopBlock extends StatelessWidget {
     return code == null || code.isEmpty
         ? '${stop.place.name} · ${airport.name}'
         : '${stop.place.name} · $code';
+  }
+}
+
+/// How long the traveller waits at an intermediate stop, once both legs
+/// around it have times.
+class _TimeHereLine extends StatelessWidget {
+  const _TimeHereLine({required this.draft, required this.index});
+
+  final JourneyRouteDraft draft;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final arrives = draft.segments[index - 1].arriveAt;
+    final leaves = draft.segments[index].departAt;
+    if (arrives == null || leaves == null) return const SizedBox.shrink();
+    final gap = leaves.difference(arrives);
+    if (gap.isNegative) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xs),
+      child: Text(
+        L.of(context).routeTimeHere(formatDuration(context, gap)),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: context.colors.textSecondary),
+      ),
+    );
   }
 }
 
@@ -491,8 +543,16 @@ class _HandoverRow extends StatelessWidget {
                 if (stop.hasWindow)
                   Text(
                     l.journeyHandoverWindow(
-                      LocaleFormats.preciseDateTime(locale, stop.windowStart!),
-                      LocaleFormats.preciseDateTime(locale, stop.windowEnd!),
+                      LocaleFormats.preciseDateTime(
+                        locale,
+                        stop.windowStart!,
+                        zone: stop.timeZone,
+                      ),
+                      LocaleFormats.preciseDateTime(
+                        locale,
+                        stop.windowEnd!,
+                        zone: stop.timeZone,
+                      ),
                     ),
                     style: text.bodySmall?.copyWith(color: c.textTertiary),
                   ),
@@ -540,6 +600,7 @@ class _HandoverSheet extends StatelessWidget {
     final picked = await pickJourneyDateTime(
       context,
       current ?? stop.windowStart ?? _suggestedTime(),
+      zone: stop.timeZone,
     );
     if (picked == null) return;
     draft.setStopOptions(
@@ -610,7 +671,11 @@ class _HandoverSheet extends StatelessWidget {
                 icon: Icons.schedule_rounded,
                 value: stop.windowStart == null
                     ? null
-                    : LocaleFormats.preciseDateTime(locale, stop.windowStart!),
+                    : LocaleFormats.preciseDateTime(
+                        locale,
+                        stop.windowStart!,
+                        zone: stop.timeZone,
+                      ),
                 onTap: () => _pick(context, end: false),
               ),
               AppSelectField(
@@ -619,7 +684,11 @@ class _HandoverSheet extends StatelessWidget {
                 icon: Icons.schedule_rounded,
                 value: stop.windowEnd == null
                     ? null
-                    : LocaleFormats.preciseDateTime(locale, stop.windowEnd!),
+                    : LocaleFormats.preciseDateTime(
+                        locale,
+                        stop.windowEnd!,
+                        zone: stop.timeZone,
+                      ),
                 errorText: issue,
                 onTap: () => _pick(context, end: true),
               ),
@@ -692,12 +761,40 @@ class _SegmentBlock extends StatelessWidget {
   final bool showErrors;
   final bool validateFutureDepartures;
 
+  RouteStopDraft get _departureStop => draft.stops[index];
+  RouteStopDraft get _arrivalStop => draft.stops[index + 1];
+
+  String? get _departureZone => _departureStop.timeZone;
+  String? get _arrivalZone => _arrivalStop.timeZone;
+
+  DateTime? get _previousArrival =>
+      index > 0 ? draft.segments[index - 1].arriveAt : null;
+
+  /// The gap from the previous leg's arrival to this one's departure, when
+  /// both are known.
+  Duration? get _transfer {
+    final previousArrive = _previousArrival;
+    final departAt = draft.segments[index].departAt;
+    if (previousArrive == null || departAt == null) return null;
+    return departAt.difference(previousArrive);
+  }
+
   Future<void> _pickTime(BuildContext context, {required bool arrival}) async {
     final segment = draft.segments[index];
-    final current = arrival ? segment.arriveAt : segment.departAt;
+    final DateTime? seed;
+    if (arrival) {
+      final departAt = segment.departAt;
+      // Opens where the arrival already is, else where the leg would land.
+      seed =
+          segment.arriveAt ?? departAt?.add(segment.duration ?? Duration.zero);
+    } else {
+      // An empty departure opens at the moment the previous leg lands.
+      seed = segment.departAt ?? _previousArrival;
+    }
     final picked = await pickJourneyDateTime(
       context,
-      current ?? segment.departAt,
+      seed,
+      zone: arrival ? _arrivalZone : _departureZone,
     );
     if (picked == null) return;
     if (arrival) {
@@ -707,26 +804,74 @@ class _SegmentBlock extends StatelessWidget {
     }
   }
 
+  Future<void> _pickOtherDuration(
+    BuildContext context, {
+    required bool transfer,
+  }) async {
+    final l = L.of(context);
+    final segment = draft.segments[index];
+    final picked = await showAppSheet<Duration>(
+      context,
+      builder: (_) => _OtherDurationSheet(
+        title: transfer ? l.routeLeavesAfterArriving : l.routeJourneyTime,
+        maxHours: transfer ? 48 : 72,
+        allowZero: transfer,
+        initial: transfer ? segment.transfer : segment.duration,
+      ),
+    );
+    if (picked == null) return;
+    if (transfer) {
+      draft.setSegmentTransfer(index, picked);
+    } else {
+      draft.setSegmentDuration(index, picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
     final locale = Localizations.localeOf(context);
     final segment = draft.segments[index];
-    final issues = showErrors
-        ? draft.issuesFor(
-            index,
-            routeCopyOf(context),
-            now: validateFutureDepartures ? DateTime.now() : null,
-            pastDepartureError: l.validationDateInPast,
-          )
+    final issues = draft.issuesFor(
+      index,
+      routeCopyOf(context),
+      now: validateFutureDepartures ? DateTime.now() : null,
+      pastDepartureError: l.validationDateInPast,
+    );
+    // A time that already has a value can only still be wrong for chronology
+    // or the past, so that error shows at once; a missing one waits for the
+    // first submit, like every other required field.
+    final departError = showErrors || segment.departAt != null
+        ? issues.depart
         : null;
+    final arriveError = showErrors || segment.arriveAt != null
+        ? issues.arrive
+        : null;
+    final gated = showErrors ? issues : null;
     final modes = draft.modesFor(index);
     final mustFly = draft.segmentMustFly(index);
     final isFlight = segment.mode.isFlight;
     final isSea = segment.mode.isSea;
     final seaProblem = draft.seaProblemFor(index);
     final seaOff = draft.seaSwitchedOffFor(index);
+    final duration = segment.duration;
+    final arriveAt = segment.arriveAt;
+    final departAt = segment.departAt;
+    final String? modeLine;
+    if (duration != null) {
+      modeLine = l.routeCalculatedFrom(formatDuration(context, duration));
+    } else if (departAt != null &&
+        arriveAt != null &&
+        arriveAt.isAfter(departAt)) {
+      modeLine = l.routeEnteredByYou(
+        formatDuration(context, arriveAt.difference(departAt)),
+      );
+    } else {
+      modeLine = null;
+    }
+    bool differs(RouteStopDraft stop, DateTime? value) =>
+        PlaceClock.differsFromDevice(stop.timeZone, value ?? DateTime.now());
     // A ferry joins cities, so its heading names the cities even when the same
     // stops carry airports for a flight on the other side.
     String end(int stop) => placeLabel(
@@ -742,8 +887,8 @@ class _SegmentBlock extends StatelessWidget {
         child: AppCard(
           accent:
               seaProblem != null ||
-                  (issues != null &&
-                      (issues.needsAirports || issues.stopsAreTheSamePlace))
+                  (gated != null &&
+                      (gated.needsAirports || gated.stopsAreTheSamePlace))
               ? StatusTone.bad
               : null,
           child: Column(
@@ -815,7 +960,7 @@ class _SegmentBlock extends StatelessWidget {
                 const SizedBox(height: AppSpace.lg),
               ],
 
-              if (issues?.stopsAreTheSamePlace ?? false) ...[
+              if (gated?.stopsAreTheSamePlace ?? false) ...[
                 InfoNotice(
                   message: l.routeStopSameAsPrevious,
                   tone: StatusTone.bad,
@@ -824,7 +969,7 @@ class _SegmentBlock extends StatelessWidget {
                 const SizedBox(height: AppSpace.lg),
               ],
 
-              if (issues?.needsAirports ?? false) ...[
+              if (gated?.needsAirports ?? false) ...[
                 InfoNotice(
                   message: l.routeFlightAirportsRequired,
                   tone: StatusTone.bad,
@@ -841,7 +986,7 @@ class _SegmentBlock extends StatelessWidget {
                   isRequired: true,
                   enabled: enabled,
                   textCapitalization: TextCapitalization.characters,
-                  errorText: issues?.flightNumber,
+                  errorText: gated?.flightNumber,
                   onChanged: (_) => draft.touch(),
                 )
               else ...[
@@ -856,18 +1001,68 @@ class _SegmentBlock extends StatelessWidget {
                 const SizedBox(height: AppSpace.lg),
               ],
 
+              if (index > 0 && _previousArrival != null) ...[
+                _ChipRow(
+                  label: l.routeLeavesAfterArriving,
+                  enabled: enabled,
+                  chips: [
+                    for (final gap in journeyTransferChips)
+                      _ChipChoice(
+                        label: gap == Duration.zero
+                            ? l.routeTransferOnArrival
+                            : formatDuration(context, gap),
+                        selected: _transfer == gap,
+                        onTap: () => draft.setSegmentTransfer(index, gap),
+                      ),
+                  ],
+                  otherSelected:
+                      _transfer != null &&
+                      !_transfer!.isNegative &&
+                      !journeyTransferChips.contains(_transfer),
+                  onOther: () => _pickOtherDuration(context, transfer: true),
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
+
               AppSelectField(
                 label: l.journeyDeparts,
                 placeholder: l.journeyChooseDateTime,
                 icon: Icons.schedule_rounded,
                 isRequired: true,
                 enabled: enabled,
-                value: segment.departAt == null
+                value: departAt == null
                     ? null
-                    : LocaleFormats.preciseDateTime(locale, segment.departAt!),
-                errorText: issues?.depart,
+                    : LocaleFormats.preciseDateTime(
+                        locale,
+                        departAt,
+                        zone: _departureZone,
+                      ),
+                helper: differs(_departureStop, departAt)
+                    ? l.journeyLocalTime(placeLabel(_departureStop.place))
+                    : null,
+                errorText: departError,
                 onTap: () => _pickTime(context, arrival: false),
               ),
+
+              if (departAt != null) ...[
+                _ChipRow(
+                  label: l.routeJourneyTime,
+                  enabled: enabled,
+                  chips: [
+                    for (final length in journeyDurationChips[segment.mode]!)
+                      _ChipChoice(
+                        label: formatDuration(context, length),
+                        selected: duration == length,
+                        onTap: () => draft.setSegmentDuration(index, length),
+                      ),
+                  ],
+                  otherSelected:
+                      duration != null &&
+                      !journeyDurationChips[segment.mode]!.contains(duration),
+                  onOther: () => _pickOtherDuration(context, transfer: false),
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
 
               AppSelectField(
                 label: l.journeyArrives,
@@ -875,13 +1070,56 @@ class _SegmentBlock extends StatelessWidget {
                 icon: Icons.flag_outlined,
                 isRequired: true,
                 enabled: enabled,
-                helper: l.journeyArriveHelp,
-                value: segment.arriveAt == null
+                helper: differs(_arrivalStop, arriveAt)
+                    ? l.journeyLocalTime(placeLabel(_arrivalStop.place))
+                    : l.journeyArriveHelp,
+                value: arriveAt == null
                     ? null
-                    : LocaleFormats.preciseDateTime(locale, segment.arriveAt!),
-                errorText: issues?.arrive,
+                    : LocaleFormats.preciseDateTime(
+                        locale,
+                        arriveAt,
+                        zone: _arrivalZone,
+                      ),
+                errorText: arriveError,
                 onTap: () => _pickTime(context, arrival: true),
               ),
+
+              if (modeLine != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                  child: Text(
+                    modeLine,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                ),
+
+              if (draft.departsBeforePreviousArrival(index)) ...[
+                InfoNotice(
+                  message: l.routeLegBeforePreviousArrival,
+                  tone: StatusTone.bad,
+                  icon: Icons.error_outline_rounded,
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppButton(
+                    label: l.routeRecalculateAction,
+                    variant: AppButtonVariant.tertiary,
+                    expand: false,
+                    onPressed: enabled
+                        ? () {
+                            final moved = draft.rescheduleFrom(index);
+                            AppSnack.info(
+                              context,
+                              l.routeRecalculateDone(moved),
+                            );
+                          }
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: AppSpace.md),
+              ],
 
               AppTextField(
                 label: l.journeyCapacity,
@@ -891,7 +1129,7 @@ class _SegmentBlock extends StatelessWidget {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                errorText: issues?.capacity,
+                errorText: gated?.capacity,
                 onChanged: (_) => draft.touch(),
                 unit: l.requestWeightUnit,
               ),
@@ -902,13 +1140,181 @@ class _SegmentBlock extends StatelessWidget {
                 key: ObjectKey(segment),
                 segment: segment,
                 enabled: enabled,
-                volumeError: issues?.volume,
-                parcelsError: issues?.parcels,
+                volumeError: gated?.volume,
+                parcelsError: gated?.parcels,
                 onChanged: draft.touch,
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One row of tappable durations followed by "Other", under its own small
+/// label. The chips wrap, so a 360 px phone in Arabic never overflows.
+class _ChipRow extends StatelessWidget {
+  const _ChipRow({
+    required this.label,
+    required this.chips,
+    required this.otherSelected,
+    required this.onOther,
+    required this.enabled,
+  });
+
+  final String label;
+  final List<_ChipChoice> chips;
+  final bool otherSelected;
+  final VoidCallback onOther;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.colors.textSecondary),
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Wrap(
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.xs,
+          children: [
+            for (final chip in chips)
+              ChoiceChip(
+                label: Text(chip.label),
+                selected: chip.selected,
+                onSelected: enabled ? (_) => chip.onTap() : null,
+              ),
+            ChoiceChip(
+              label: Text(l.routeOther),
+              selected: otherSelected,
+              onSelected: enabled ? (_) => onOther() : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ChipChoice {
+  const _ChipChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+}
+
+/// Hours and minutes for a duration a chip list does not offer. Minutes move
+/// in fives; a journey time of zero is not a journey, so it cannot be picked.
+class _OtherDurationSheet extends StatefulWidget {
+  const _OtherDurationSheet({
+    required this.title,
+    required this.maxHours,
+    required this.allowZero,
+    required this.initial,
+  });
+
+  final String title;
+  final int maxHours;
+  final bool allowZero;
+  final Duration? initial;
+
+  @override
+  State<_OtherDurationSheet> createState() => _OtherDurationSheetState();
+}
+
+class _OtherDurationSheetState extends State<_OtherDurationSheet> {
+  late int _hours = _bounded(widget.initial?.inHours ?? 0, widget.maxHours);
+  late int _minutes = _stepped((widget.initial?.inMinutes ?? 0) % 60);
+
+  static int _bounded(int value, int max) =>
+      value < 0 ? 0 : (value > max ? max : value);
+
+  /// The sheet offers fives; an arbitrary saved gap snaps down to one.
+  static int _stepped(int minutes) => minutes - minutes % 5;
+
+  Duration get _total => Duration(hours: _hours, minutes: _minutes);
+
+  Future<void> _pickNumber({
+    required String title,
+    required int max,
+    required int step,
+    required int selected,
+    required ValueChanged<int> onPicked,
+  }) async {
+    final picked = await showAppSheet<int>(
+      context,
+      builder: (_) => AppChoiceSheet<int>(
+        title: title,
+        selected: selected,
+        options: [
+          for (var value = 0; value <= max; value += step)
+            AppSheetOption(value: value, label: '$value'),
+        ],
+      ),
+    );
+    if (picked != null) onPicked(picked);
+  }
+
+  Future<void> _pickHours() => _pickNumber(
+    title: L.of(context).routeHoursLabel,
+    max: widget.maxHours,
+    step: 1,
+    selected: _hours,
+    onPicked: (value) => setState(() => _hours = value),
+  );
+
+  Future<void> _pickMinutes() => _pickNumber(
+    title: L.of(context).routeMinutesLabel,
+    max: 55,
+    step: 5,
+    selected: _minutes,
+    onPicked: (value) => setState(() => _minutes = value),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return AppSheet(
+      title: widget.title,
+      footer: AppButton(
+        label: l.actionDone,
+        onPressed: _total == Duration.zero && !widget.allowZero
+            ? null
+            : () => Navigator.of(context).pop(_total),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: AppSelectField(
+              label: l.routeHoursLabel,
+              placeholder: '0',
+              value: '$_hours',
+              onTap: _pickHours,
+            ),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: AppSelectField(
+              label: l.routeMinutesLabel,
+              placeholder: '00',
+              value: _minutes.toString().padLeft(2, '0'),
+              onTap: _pickMinutes,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1134,26 +1540,34 @@ class _EndpointField extends StatelessWidget {
   }
 }
 
+/// Picks a journey time on the clock of [zone], and returns the instant that
+/// wall time means there. Without a zone the phone's own clock stands in.
 Future<DateTime?> pickJourneyDateTime(
   BuildContext context,
-  DateTime? initial,
-) async {
+  DateTime? initial, {
+  String? zone,
+}) async {
   final now = DateTime.now();
   final seed = (initial == null || initial.isBefore(now)) ? now : initial;
+  final wallSeed = PlaceClock.wall(zone, seed);
+  final firstDate = PlaceClock.today(zone, now);
 
   final date = await showDatePicker(
     context: context,
-    initialDate: seed,
-    firstDate: DateTime(now.year, now.month, now.day),
-    lastDate: now.add(const Duration(days: 365)),
+    initialDate: wallSeed,
+    firstDate: firstDate,
+    lastDate: firstDate.add(const Duration(days: 365)),
   );
   if (date == null || !context.mounted) return null;
 
   final time = await showTimePicker(
     context: context,
-    initialTime: TimeOfDay.fromDateTime(seed),
+    initialTime: TimeOfDay.fromDateTime(wallSeed),
   );
   if (time == null) return null;
 
-  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  return PlaceClock.instant(
+    zone,
+    DateTime(date.year, date.month, date.day, time.hour, time.minute),
+  );
 }
