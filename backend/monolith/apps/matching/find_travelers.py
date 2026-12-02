@@ -51,7 +51,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.accounts.photos import public_photo
@@ -68,7 +68,7 @@ from .discovery import CandidateEvaluation, public_route_difference
 from .models import Match, Offer
 from .offer_deadlines import deadline_passed
 from .public_contract import public_compatibility_payload, public_pricing_payload
-from .v1_services import decline_histories
+from .v1_services import decline_history_rows
 
 
 #: Frozen route-fit vocabulary. Ordered best first. See `classify_route_fit`.
@@ -568,20 +568,25 @@ def _negotiations(
     """What the sender already did with each journey for this parcel.
 
     A waiting offer or a received counter blocks a second proposal; a decline
-    history caps the next amount. A fixed number of queries — the waiting
-    offers, then the decline histories — never one per row.
+    history caps the next amount. Two queries at most for the whole page — the
+    waiting and declined offers in one read, then the "no more offers" flags
+    only when something was declined — never one per row.
     """
 
     if not journey_ids:
         return {}
-    negotiations: dict[int, dict] = {}
-    pending_offers = Offer.objects.filter(
-        status=Offer.Status.PENDING,
+    offers = Offer.objects.filter(
+        Q(status=Offer.Status.PENDING, match__status=Match.Status.PENDING)
+        | Q(status=Offer.Status.DECLINED, proposed_by=Offer.ProposedBy.SENDER),
         match__parcel_id=delivery_request.pk,
         match__journey_id__in=journey_ids,
-        match__status=Match.Status.PENDING,
     ).select_related("match")
-    for offer in pending_offers:
+    negotiations: dict[int, dict] = {}
+    declines: list[tuple[int, int | None]] = []
+    for offer in offers:
+        if offer.status == Offer.Status.DECLINED:
+            declines.append((offer.match.journey_id, offer.traveler_reward_minor))
+            continue
         if deadline_passed(offer, at=at):
             continue
         negotiations[offer.match.journey_id] = {
@@ -594,8 +599,8 @@ def _negotiations(
             "amount_eur_cents": offer.traveler_reward_minor,
             "can_offer_again": False,
         }
-    for journey_id, history in decline_histories(
-        parcel_id=delivery_request.pk, journey_ids=journey_ids
+    for journey_id, history in decline_history_rows(
+        parcel_id=delivery_request.pk, journey_ids=journey_ids, declines=declines
     ).items():
         if journey_id in negotiations:
             continue
@@ -623,8 +628,8 @@ def candidate_payload(
     would cost the sender a second request. The privacy allowlist *is* this
     function's shape: a field not built here cannot be published here.
     `negotiation` says what the sender already did with this trip for this
-    parcel; it is the only new source of truth and comes from the page's two
-    queries, never from a per-row read.
+    parcel; it is the only new source of truth and comes from the page's
+    negotiation read, never from a per-row read.
     """
 
     journey = evaluation.journey

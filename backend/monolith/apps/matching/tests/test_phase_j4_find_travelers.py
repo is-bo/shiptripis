@@ -1220,12 +1220,12 @@ class ReadCostTests(FindTravelersFixture, TestCase):
         self.assertLessEqual(forty_queries, 10, forty_queries)
 
         # J1.2 measured the scan itself at five queries. J4 is that plus the
-        # two grouped trust aggregates, and O2 adds the two negotiation reads
-        # (waiting offers and decline history). The sum is pinned so a future
-        # field cannot quietly add a fifth read.
+        # two grouped trust aggregates, and O2 adds one negotiation read
+        # (waiting and declined offers; nothing was declined here). The sum is
+        # pinned so a future field cannot quietly add another read.
         with CaptureQueriesContext(connection) as scan:
             self.candidates()
-        self.assertEqual(forty_queries - len(scan.captured_queries), 4)
+        self.assertEqual(forty_queries - len(scan.captured_queries), 3)
 
     def test_the_two_trust_aggregates_are_the_only_addition(self):
         from apps.matching.find_travelers import TRUST_AS_TRAVELER, trust_signals

@@ -190,7 +190,8 @@ class QueryCountTests(DiscoveryWorld, TestCase):
             ],
             results=results,
             most=3,
-            pinned=11,
+            # O2's one negotiation read per request group, flat in candidates.
+            pinned=12,
             role="sender",
         )
 

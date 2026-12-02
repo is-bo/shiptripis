@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, Max, Min, Q
+from django.db.models import Min, Q
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -335,20 +335,37 @@ def decline_histories(*, parcel_id: int, journey_ids) -> dict[int, DeclineHistor
     journey_ids = list(journey_ids)
     if not journey_ids:
         return {}
-    declines = list(
-        Offer.objects.filter(
-            match__parcel_id=parcel_id,
-            match__journey_id__in=journey_ids,
-            proposed_by=Offer.ProposedBy.SENDER,
-            status=Offer.Status.DECLINED,
-        )
-        .values("match__journey_id")
-        .annotate(
-            count=Count("pk"),
-            last_reward_eur_cents=Max("traveler_reward_minor"),
-        )
+    declines = Offer.objects.filter(
+        match__parcel_id=parcel_id,
+        match__journey_id__in=journey_ids,
+        proposed_by=Offer.ProposedBy.SENDER,
+        status=Offer.Status.DECLINED,
+    ).values_list("match__journey_id", "traveler_reward_minor")
+    return decline_history_rows(
+        parcel_id=parcel_id, journey_ids=journey_ids, declines=declines
     )
-    if not declines:
+
+
+def decline_history_rows(
+    *, parcel_id: int, journey_ids, declines
+) -> dict[int, DeclineHistory]:
+    """Fold declined `(journey_id, reward)` rows into one history per journey.
+
+    One query, for the "no more offers" flags, and only when something was
+    declined. `decline_histories` reads its own rows; Find Travelers passes the
+    declined offers it already fetched, so a page never pays for a second read.
+    """
+
+    counts: dict[int, int] = {}
+    last_rewards: dict[int, int] = {}
+    for journey_id, reward in declines:
+        counts[journey_id] = counts.get(journey_id, 0) + 1
+        # As SQL `Max`: a null reward is counted but never the amount to beat.
+        if reward is not None and (
+            last_rewards.get(journey_id) is None or reward > last_rewards[journey_id]
+        ):
+            last_rewards[journey_id] = reward
+    if not counts:
         # "No more offers" is only ever recorded on a decline of a sender
         # offer, so there is nothing for the second query to find.
         return {}
@@ -360,16 +377,14 @@ def decline_histories(*, parcel_id: int, journey_ids) -> dict[int, DeclineHistor
             match__journey_id__in=journey_ids,
         ).values_list("match__journey_id", flat=True)
     )
-    histories = {}
-    for row in declines:
-        journey_id = row["match__journey_id"]
-        count = row["count"]
-        histories[journey_id] = DeclineHistory(
+    return {
+        journey_id: DeclineHistory(
             count=count,
-            last_reward_eur_cents=row["last_reward_eur_cents"],
+            last_reward_eur_cents=last_rewards.get(journey_id),
             closed=count >= MAX_TRAVELER_DECLINES or journey_id in no_more,
         )
-    return histories
+        for journey_id, count in counts.items()
+    }
 
 
 class _FrozenRouteReplayMiss(RuntimeError):
