@@ -423,6 +423,7 @@ class FindTravelersRowTests(RouteAlternativeFixture, TestCase):
         self.assertEqual(actions, {
             "view_journey": True,
             "propose_offer": True,
+            "view_offer": False,
             "update_parcel": False,
         })
 

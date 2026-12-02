@@ -791,7 +791,12 @@ class TimingTests(RouteMatchingFixture, TestCase):
         )
         self.assertEqual(
             {action["code"]: action["available"] for action in candidate["actions"]},
-            {"view_journey": True, "propose_offer": False, "update_parcel": True},
+            {
+                "view_journey": True,
+                "propose_offer": False,
+                "view_offer": False,
+                "update_parcel": True,
+            },
         )
 
     def test_a_closed_stop_window_is_a_route_time_failure(self):
