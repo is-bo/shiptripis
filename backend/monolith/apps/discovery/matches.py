@@ -58,7 +58,6 @@ def sender_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
         .filter(
             sender=user,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=3,
             status=ParcelRequest.Status.OPEN,
             deadline_at__gt=at,
         )
@@ -105,7 +104,7 @@ def traveler_matches(*, user, policy: Phase2Policy, at: datetime) -> dict:
             ),
             at=at,
         )
-        .filter(traveler=user, schema_version__gte=2)
+        .filter(traveler=user)
         .annotate(next_departure=Subquery(next_departure))
         .filter(next_departure__isnull=False)
         .order_by("next_departure", "pk")[:MAX_ITEMS]

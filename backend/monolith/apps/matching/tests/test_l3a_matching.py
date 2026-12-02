@@ -22,6 +22,8 @@ from datetime import timedelta
 from decimal import Decimal
 from threading import Barrier
 
+import pytest
+
 from django.core.cache import cache
 from django.db import close_old_connections, connection, connections
 from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
@@ -36,7 +38,7 @@ from apps.admin_panel.services import review_flight_proof
 from apps.deals.models import Deal, DealLegAllocation
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.discovery.listings import listable_journeys
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.matching.compatibility import evaluate_compatibility
 from apps.matching.discovery import compatible_journeys_for_request, phase2_policy
 from apps.matching.models import Offer
@@ -51,6 +53,9 @@ from apps.parcels.models import ParcelRequest
 from apps.trips.models import Journey, JourneyLegProof
 from apps.trips.services import pause_own_journey, resume_own_journey
 from apps.trips.tests.sea_world import DRIVE, MARSEILLE_ALGIERS_METERS, SEA, SeaWorld
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 REWARD = 3_000
 
@@ -72,6 +77,11 @@ class MatchingWorld(SeaWorld):
         self.traveler = self.person("l3a-traveler@example.com")
         self.sender = self.person("l3a-sender@example.com")
         self.policy = phase2_policy()
+        # Acceptance and the traveler's counter need a chosen payout currency
+        # while profiles are on (O-01); these tests are not about payout setup.
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
 
     def scan(self, delivery_request):
         return compatible_journeys_for_request(delivery_request=delivery_request, policy=self.policy)
@@ -242,6 +252,19 @@ class RouteForEveryoneTests(MatchingWorld, APITestCase):
         assert road_only["primary_mode"] == DRIVE
         assert "sea_proof_approved" not in [reason["code"] for reason in road_only["match_reasons"]]
 
+    def test_the_sender_quote_says_the_category_beside_the_weight(self):
+        delivery_request = self.request_over(self.sender, self.journey, 0, 0)
+        response = client_for(self.sender).post(
+            reverse("matches-quote-v1"),
+            {"parcel_id": delivery_request.pk, "journey_id": self.journey.pk},
+            format="json",
+        )
+
+        assert response.status_code == 200, response.data
+        request_row = response.data["delivery_request"]
+        assert request_row["category"] == ParcelRequest.ItemType.DOCUMENTS
+        assert request_row["actual_weight_kg"] == "2.00"
+
     def test_a_parcel_that_never_sails_takes_nothing_from_the_ferry(self):
         delivery_request = self.request_over(self.sender, self.journey, 0, 0)
         proposal = self.find_travelers(delivery_request)["proposal"]
@@ -410,6 +433,24 @@ class SeaAvailabilityTests(MatchingWorld, APITestCase):
         assert found == 4
         assert four == one
 
+    def test_a_traveler_candidate_says_the_category_beside_the_weight(self):
+        """The app shows "Documents" instead of a weight, so it needs both."""
+
+        delivery_request = self.request_over(self.sender, self.journey, 0, 0)
+        response = client_for(self.traveler).get(
+            reverse("matches-compatible-requests-v1"), {"journey_id": self.journey.pk}
+        )
+
+        assert response.status_code == 200, response.data
+        row = next(
+            row
+            for row in response.data["results"]
+            if row["delivery_request"]["id"] == delivery_request.pk
+        )
+        request_row = row["delivery_request"]
+        assert request_row["category"] == ParcelRequest.ItemType.DOCUMENTS
+        assert request_row["actual_weight_kg"] == "2.00"
+
 
 # ---------------------------------------------------------------------------
 # Stops and the traveler's item rules
@@ -506,15 +547,34 @@ class SecondaryCapacityTests(MatchingWorld, TestCase):
         # has always said "0".
         assert result.capacity_remaining_by_leg[0]["reserved_kg"] == "0"
 
-    def test_a_parcel_without_dimensions_is_matched_with_a_caveat(self):
+    def test_a_physical_parcel_without_dimensions_is_matched_with_a_caveat(self):
         result = self.evaluate(
-            self.request_over(self.sender, self.journey, 0, 0, dimensions=None), self.journey
+            self.request_over(
+                self.sender,
+                self.journey,
+                0,
+                0,
+                dimensions=None,
+                category=ParcelRequest.ItemType.SMALL_BOX,
+            ),
+            self.journey,
         )
 
         assert result.compatible, result.rejection_codes
         assert "volume_unverified" in result.limitations
         row = result.capacity_remaining_by_leg[0]
         assert (row["capacity_volume_l"], row["capacity_parcels"], row["reserved_parcels"]) == (5, 2, 0)
+
+    def test_a_documents_parcel_needs_no_volume_caveat(self):
+        """An envelope fits any declared volume, so nothing is unverified."""
+
+        result = self.evaluate(
+            self.request_over(self.sender, self.journey, 0, 0, dimensions=None),
+            self.journey,
+        )
+
+        assert result.compatible, result.rejection_codes
+        assert "volume_unverified" not in result.limitations
 
     def test_a_parcel_too_big_for_the_space_left_is_refused(self):
         too_big = self.request_over(

@@ -1,8 +1,9 @@
 """Shared fixtures for the Phase 3 financial tests.
 
 `build_scenario` produces the smallest world in which real money can move: one
-sender, one KYC-approved traveler, one active single-leg DRIVE journey and one
-V1 delivery request whose pickup and dropoff sit on that corridor. From there a
+sender, one KYC-approved traveler, one active single-leg DRIVE journey between two
+catalogue localities and one V1 delivery request between the same two places, with
+its exact pickup and dropoff pins. From there a
 test can run the genuine negotiation path — sender proposes, traveler accepts —
 and get a real Deal with real terms, rather than a hand-assembled row that no
 service would ever produce.
@@ -18,25 +19,40 @@ import hashlib
 import hmac
 import json
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
+from django.db.models import F, Value
+from django.db.models.functions import Least
 from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal
 from apps.kyc.models import KycSubmission
-from apps.locations.models import Location
+from apps.locations.models import Country, Location, Place
 from apps.matching.models import Offer
 from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Journey, JourneyLeg
 
-from apps.finance.models import PaymentAttempt, PaymentOrder
+from apps.finance.models import PaymentAttempt, PaymentOrder, ScheduledJob
 from apps.finance.policy import Phase3Policy, phase3_policy
-from apps.finance.providers.mock import MOCK_WEBHOOK_SECRET
+from apps.finance.providers.mock import MOCK_WEBHOOK_SECRET, MockGateway
+from apps.finance.sensitive_data import CCP_NUMBER_DIGITS, CCP_RIP_PREFIX
+
+
+def ccp_rip(number: str, key: str = "00") -> str:
+    """A synthetic CCP RIP that carries `number`, as Algérie Poste builds one.
+
+    The key is not computed; the server checks the RIP's shape and that it
+    carries the CCP number, not its key.
+    """
+
+    return CCP_RIP_PREFIX + number.lstrip("0").zfill(CCP_NUMBER_DIGITS) + key
 
 
 def make_user(
@@ -59,6 +75,7 @@ def make_location(
     *,
     owner: User | None = None,
     country_code: str = "DZ",
+    canonical_place: Place | None = None,
 ) -> Location:
     return Location.objects.create(
         kind=Location.Kind.MAP_POINT,
@@ -75,7 +92,54 @@ def make_location(
         provider_place_id=f"place-{label}",
         owner=owner,
         created_by=owner,
+        canonical_place=canonical_place,
     )
+
+
+def make_locality(
+    label: str, latitude: str, longitude: str, *, country_code: str = "DZ"
+) -> Place:
+    country, _ = Country.objects.get_or_create(
+        code=country_code,
+        defaults={
+            "name": country_code,
+            "source": "test-fixture",
+            "source_id": f"country-{country_code}",
+            "source_version": "fixture",
+        },
+    )
+    return Place.objects.create(
+        country=country,
+        place_type=Place.PlaceType.LOCALITY,
+        source="test-fixture",
+        source_id=f"locality-{country_code}-{label}-{Place.objects.count()}",
+        source_version="fixture",
+        name=label,
+        latitude=Decimal(latitude),
+        longitude=Decimal(longitude),
+    )
+
+
+def two_cities() -> tuple[Place, Place]:
+    """Two catalogue cities, for a journey whose route the test never reads."""
+
+    return (
+        make_locality("Algiers", "36.753800", "3.058800"),
+        make_locality("Oran", "35.697100", "-0.630800"),
+    )
+
+
+def place_for(location: Location) -> Location:
+    """Give a fixture pin the catalogue locality every route endpoint now needs."""
+
+    location.canonical_place = make_locality(
+        location.city or location.public_label,
+        str(location.latitude),
+        str(location.longitude),
+        country_code=location.country_code.upper(),
+    )
+    location.save(update_fields=["canonical_place"])
+    return location
 
 
 def approve_kyc(user: User, suffix: str) -> None:
@@ -140,7 +204,12 @@ class Scenario:
         return self.deal
 
 
-def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenario:
+def build_scenario(
+    *,
+    prefix: str = "fin",
+    open_request: bool = True,
+    places: tuple[Place, Place] | None = None,
+) -> Scenario:
     """One sender, one traveler, one corridor, one matchable request.
 
     `open_request=True` creates the request already published, which is what a
@@ -156,17 +225,29 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
     admin = make_user(f"{prefix}-admin@example.com", is_staff=True)
     approve_kyc(traveler, f"{prefix}-traveler")
 
-    origin = make_location(f"{prefix} origin", "36.700000", "4.000000")
-    destination = make_location(f"{prefix} destination", "36.800000", "4.200000")
+    start_place, end_place = places or (
+        make_locality(f"{prefix} start", "36.700000", "4.000000"),
+        make_locality(f"{prefix} end", "36.800000", "4.200000"),
+    )
+    origin = make_location(
+        f"{prefix} origin", "36.700000", "4.000000", canonical_place=start_place
+    )
+    destination = make_location(
+        f"{prefix} destination", "36.800000", "4.200000", canonical_place=end_place
+    )
     pickup = make_location(
-        f"{prefix} pickup", "36.705000", "4.010000", owner=sender
+        f"{prefix} pickup", "36.705000", "4.010000", owner=sender,
+        canonical_place=start_place,
     )
     dropoff = make_location(
-        f"{prefix} dropoff", "36.795000", "4.190000", owner=sender
+        f"{prefix} dropoff", "36.795000", "4.190000", owner=sender,
+        canonical_place=end_place,
     )
 
     journey = Journey.objects.create(
         traveler=traveler,
+        start_place=start_place,
+        destination_place=end_place,
         start_location=origin,
         destination_location=destination,
         status=Journey.Status.ACTIVE,
@@ -176,6 +257,8 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
         journey=journey,
         position=0,
         mode=JourneyLeg.Mode.DRIVE,
+        origin_place=start_place,
+        destination_place=end_place,
         origin=origin,
         destination=destination,
         depart_at=at + timedelta(hours=2),
@@ -186,12 +269,13 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
     delivery_request = DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
-        schema_version=2,
         status=(
             ParcelRequest.Status.OPEN
             if open_request
             else ParcelRequest.Status.AWAITING_DEPOSIT
         ),
+        pickup_place=start_place,
+        delivery_place=end_place,
         pickup_location=pickup,
         delivery_location=dropoff,
         ready_window_start=at,
@@ -213,6 +297,10 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
         declared_value_is_accurate=True,
         customs_responsibilities_understood=True,
     )
+    from apps.finance import providers
+
+    if providers.StripeGateway is SimulatedStripe and settings.PAYOUT_PROFILES_ENABLED:
+        ready_for_test_eur(traveler)
     return Scenario(
         sender=sender,
         traveler=traveler,
@@ -225,11 +313,177 @@ def build_scenario(*, prefix: str = "fin", open_request: bool = True) -> Scenari
     )
 
 
+REQUEST_COPIED_FIELDS = (
+    "pickup_place",
+    "delivery_place",
+    "pickup_location",
+    "delivery_location",
+    "ready_window_start",
+    "ready_window_end",
+    "deadline_at",
+    "actual_weight_kg",
+    "declared_value_eur_cents",
+    "traveler_reward_eur_cents",
+    "title",
+    "description",
+    "category",
+    "item_type",
+    "description_is_accurate",
+    "item_is_legal",
+    "no_prohibited_goods",
+    "declared_value_is_accurate",
+    "customs_responsibilities_understood",
+)
+
+
+def request_like(base: DeliveryRequest, **fields) -> DeliveryRequest:
+    """Another current-shape request on `base`'s route, for tests that need many."""
+
+    copied = {name: getattr(base, name) for name in REQUEST_COPIED_FIELDS}
+    return DeliveryRequest.objects.create(
+        sender=base.sender, kind=ParcelRequest.Kind.DELIVERY, **{**copied, **fields}
+    )
+
+
 def active_settings() -> BusinessSettingsVersion:
     return BusinessSettingsVersion.objects.get(status="active")
 
 
+def enable_test_chargily():
+    """Activate DZD consent without importing provider credentials."""
+    from copy import deepcopy
+    from apps.core.tests.business_settings_seed import seed_business_settings
+
+    version = seed_business_settings()
+    policy = deepcopy(version.policy)
+    policy["payments"]["providers"]["chargily_enabled"] = True
+    policy["payments"]["chargily"]["new_checkouts_enabled"] = True
+    BusinessSettingsVersion.objects.filter(pk=version.pk).update(policy=policy)
+    return version
+
+
+def pending_test_capture(order, *, provider, provider_mode="test", rate=260000000):
+    from apps.finance.money import convert_eur_cents
+
+    is_dzd = provider == "chargily"
+    currency = "DZD" if is_dzd else "EUR"
+    amount = order.outstanding_eur_cents
+    return PaymentAttempt.objects.create(
+        order=order, provider=provider, provider_mode=provider_mode,
+        amount_eur_cents=amount, payment_currency=currency,
+        provider_amount_minor=convert_eur_cents(amount, to_currency="DZD", rate_micros=rate) if is_dzd else amount,
+        provider_amount_exponent=0 if is_dzd else 2,
+        fx_rate_micros=rate if is_dzd else None,
+        fx_settings_version=active_settings() if is_dzd else None,
+        fx_source="test_business_settings" if is_dzd else "",
+        fx_snapshot_at=timezone.now() if is_dzd else None,
+        idempotency_key=f"capture-{order.pk}-{provider}-{PaymentAttempt.objects.count()}",
+        status=PaymentAttempt.Status.CHECKOUT_PENDING,
+    )
+
+
+def reconcile_test_capture(attempt):
+    from apps.finance.services import reconcile_attempt
+
+    return reconcile_attempt(
+        attempt_id=attempt.pk, outcome="succeeded", provider_payment_id=f"qa-{attempt.pk}",
+        provider_amount_minor=attempt.provider_amount_minor,
+        provider_currency=attempt.payment_currency,
+    )
+
+
 # --- mock provider webhook helpers -------------------------------------------
+
+
+class SimulatedStripe(MockGateway):
+    """The stateful test gateway answers on the Stripe/EUR adapter boundary."""
+
+    name = "stripe"
+
+
+@contextmanager
+def simulated_stripe_rail():
+    from unittest.mock import patch
+
+    from django.test import override_settings
+    from apps.finance import providers
+
+    with (
+        override_settings(PAYOUT_PROFILES_ENABLED=True, STRIPE_CONNECT_ALLOWED_COUNTRIES=["FR"]),
+        patch.object(providers, "StripeGateway", SimulatedStripe),
+    ):
+        yield
+
+
+def ready_for_test_eur(traveler):
+    from apps.finance.models import PayoutMethodVersion, StripePayoutAccount
+    from apps.finance.payout_profiles import set_preference
+    from .payout_execution_harness import CONTROLLER_SUMMARY, PLATFORM
+
+    method = set_preference(
+        actor=traveler, currency="EUR", enabled=True, country="FR", expected_revision=0,
+    )
+    account = StripePayoutAccount.objects.create(
+        traveler=traveler, platform_id=PLATFORM, provider_account_id=f"acct_test_{traveler.pk}",
+        provider_mode="test", declared_country="FR", verified_country="FR",
+        creation_operation_key=f"eur-test-{traveler.pk}", status="ready",
+        transfers_status="active", payouts_enabled=True, details_submitted=True,
+        eur_bank_present=True, default_currency="eur", external_account_id=f"ba_test_{traveler.pk}",
+        payout_schedule_interval="manual", controller_summary=CONTROLLER_SUMMARY,
+        readiness_checked_at=timezone.now(),
+    )
+    version = PayoutMethodVersion.objects.create(
+        method=method, sequence=2, rail="stripe_transfer", currency="EUR",
+        country="FR", stripe_account=account, policy_version="payout_profile_v1",
+        consent_at=timezone.now(), created_by=traveler,
+    )
+    method.current_version = version
+    method.status = "ready"
+    method.save(update_fields=["current_version", "status"])
+    return method
+
+
+def settle_test_eur(payout):
+    """Run the two Stripe stages against the synthetic Connect adapter."""
+    from django.test import override_settings
+    from apps.finance.models import StripePayoutAccount
+    from apps.finance.payout_execution import execute_payout
+    from apps.finance.payout_reconciliation import reconcile_payout
+    from .payout_execution_harness import FakeConnect, H3_SETTINGS, authorise_auto_stripe
+
+    authorise_auto_stripe()
+    StripePayoutAccount.objects.filter(pk=payout.stripe_account_id).update(
+        readiness_checked_at=timezone.now(),
+    )
+    gateway = FakeConnect(
+        balance_available=payout.amount_eur_cents, reference_prefix=f"qa_{payout.pk}_",
+    )
+    with override_settings(**H3_SETTINGS):
+        execute_payout(payout.pk, gateway=gateway)
+        execute_payout(payout.pk, gateway=gateway)
+        gateway.payout_status = "paid"
+        reconcile_payout(payout_id=payout.pk, gateway=gateway)
+    payout.refresh_from_db()
+    return payout
+
+
+def claim(job: ScheduledJob) -> ScheduledJob:
+    """`job` claimed now, as the worker claims it once it is due (R4).
+
+    Brought due first, so a later `run_at` does not read as a wake.
+    """
+
+    now = timezone.now()
+    claimed = ScheduledJob.objects.filter(
+        pk=job.pk, status=ScheduledJob.Status.PENDING
+    ).update(
+        status=ScheduledJob.Status.RUNNING,
+        run_at=Least(F("run_at"), Value(now)),
+        locked_at=now,
+        locked_by="test",
+    )
+    assert claimed == 1, "Only a pending job can be claimed."
+    return ScheduledJob.objects.get(pk=job.pk)
 
 
 def mock_event_body(
@@ -280,7 +534,10 @@ def succeed_attempt(
         event_id=event_id or f"evt_{attempt.pk}_paid",
         outcome="succeeded",
         session_id=attempt.provider_session_id,
-        payment_id=f"{attempt.provider_session_id}_pi",
+        payment_id=(
+            f"pi_{attempt.provider_session_id}" if attempt.provider == "stripe"
+            else f"{attempt.provider_session_id}_pi"
+        ),
         reference=str(attempt.order.public_reference),
         amount=(
             amount_minor
@@ -295,11 +552,12 @@ def succeed_attempt(
 def open_mock_checkout(order: PaymentOrder, **kwargs) -> PaymentAttempt:
     """Start a real checkout on the test rail and return the attempt."""
 
+    from apps.finance import providers
     from apps.finance.services import start_checkout
 
     session = start_checkout(
         order_id=order.pk,
-        provider="mock",
+        provider="stripe" if providers.StripeGateway is SimulatedStripe else "mock",
         actor_id=kwargs.pop("actor_id", order.owner_id),
         **kwargs,
     )
@@ -316,8 +574,10 @@ def deliver_mock_webhook(client, raw_body: bytes, *, signature: str | None = Non
 
     from django.urls import reverse
 
+    from apps.finance import providers
+
     return client.post(
-        reverse("finance-webhook-mock"),
+        reverse("finance-webhook-stripe" if providers.StripeGateway is SimulatedStripe else "finance-webhook-mock"),
         data=raw_body,
         content_type="application/json",
         HTTP_X_MOCK_SIGNATURE=(

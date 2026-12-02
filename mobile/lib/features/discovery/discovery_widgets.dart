@@ -11,6 +11,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,8 +29,8 @@ import '../../design/tokens.dart';
 import '../../domain/discovery.dart' show DiscoveryCandidate;
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/formatters.dart';
 import '../common/traveler_candidate_card.dart';
+import '../requests/request_labels.dart';
 
 // ---------------------------------------------------------------------------
 // Places and copy
@@ -308,6 +309,7 @@ class RequestListingCard extends StatelessWidget {
     final stops = placeStops([card.pickup, card.delivery]);
     final deadline = card.deadlineAt;
     final reward = card.totalOfferedReward;
+    final weight = requestWeightLabel(context, card.weightKg, card.category);
 
     return AppCard(
       onTap: onTap,
@@ -315,7 +317,7 @@ class RequestListingCard extends StatelessWidget {
       semanticLabel: _spoken([
         card.title,
         routeSemanticLabel(stops: stops, locale: locale),
-        formatWeight(context, card.weightKg),
+        weight,
         if (reward != null) reward.format(locale),
       ]),
       child: Column(
@@ -352,9 +354,9 @@ class RequestListingCard extends StatelessWidget {
                   spacing: AppSpace.md,
                   runSpacing: AppSpace.xs,
                   children: [
-                    if (card.weightKg != null)
+                    if (weight.isNotEmpty)
                       Text(
-                        formatWeight(context, card.weightKg),
+                        weight,
                         style: text.bodySmall?.copyWith(color: c.textSecondary),
                       ),
                     if (deadline != null)
@@ -413,17 +415,13 @@ class CompatibleRequestCard extends StatelessWidget {
   const CompatibleRequestCard({
     required this.candidate,
     required this.onTap,
-    this.onCarry,
-    this.carrying = false,
+    required this.action,
     super.key,
   });
 
   final DiscoveryCandidate candidate;
   final VoidCallback onTap;
-
-  /// "I can carry this". Null hides the action.
-  final VoidCallback? onCarry;
-  final bool carrying;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -435,6 +433,11 @@ class CompatibleRequestCard extends StatelessWidget {
     final request = candidate.request;
     if (request == null) return const SizedBox.shrink();
     final minimum = candidate.pricing?.minimumReward;
+    final weight = requestWeightLabel(
+      context,
+      request.actualWeightKg,
+      request.category,
+    );
     final stops = [
       for (final label in [
         request.pickup?.coarseLabel ?? '',
@@ -448,7 +451,7 @@ class CompatibleRequestCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.md),
       semanticLabel: _spoken([
         routeSemanticLabel(stops: stops, locale: locale),
-        formatWeight(context, request.actualWeightKg),
+        weight,
       ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,9 +462,9 @@ class CompatibleRequestCard extends StatelessWidget {
             spacing: AppSpace.md,
             runSpacing: AppSpace.xs,
             children: [
-              if (request.actualWeightKg != null)
+              if (weight.isNotEmpty)
                 Text(
-                  formatWeight(context, request.actualWeightKg),
+                  weight,
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
               if (request.deadlineAt != null)
@@ -480,19 +483,7 @@ class CompatibleRequestCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (onCarry != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: AppButton(
-                label: l.requestCarryAction,
-                variant: AppButtonVariant.secondary,
-                expand: false,
-                isLoading: carrying,
-                onPressed: onCarry,
-              ),
-            ),
-          ],
+          action,
         ],
       ),
     );
@@ -568,6 +559,42 @@ class ProfileTile extends StatelessWidget {
 // Sections
 // ---------------------------------------------------------------------------
 
+/// Wraps one child of Home's scroll view in the page gutter.
+///
+/// Home's page scrolls without horizontal padding so a horizontal row can run
+/// to the screen edges (see [_EdgeToEdgeRow]); every other child is wrapped in
+/// this, and nothing looks different from a normally padded page.
+class PageGutter extends StatelessWidget {
+  const PageGutter({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.gutter),
+    child: child,
+  );
+}
+
+/// A horizontal run that spans the full screen width, its content inset by the
+/// page gutter at both ends: the first card lines up with the page and the last
+/// one scrolls clear of the edge instead of being cut at the gutter line.
+///
+/// The parent must be a scroll view with no horizontal padding of its own
+/// (Home).
+class _EdgeToEdgeRow extends StatelessWidget {
+  const _EdgeToEdgeRow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsetsDirectional.symmetric(horizontal: AppSpace.gutter),
+    child: child,
+  );
+}
+
 /// The frame every Home discovery section shares.
 ///
 /// Loads on its own: a failure here is an [InlineFailure] with a retry, and
@@ -580,6 +607,7 @@ class DiscoverySection<T> extends StatelessWidget {
     required this.data,
     required this.onRetry,
     this.skeleton,
+    this.inset = false,
     super.key,
   });
 
@@ -587,6 +615,12 @@ class DiscoverySection<T> extends StatelessWidget {
   final Widget Function(T data) data;
   final VoidCallback onRetry;
   final Widget? skeleton;
+
+  /// True when the section is a child of a page scroll view without horizontal
+  /// padding (Home): the states the section draws itself — the stale note, the
+  /// failure and the default skeleton — then take the page gutter. What [data]
+  /// returns is the caller's own layout.
+  final bool inset;
 
   @override
   Widget build(BuildContext context) {
@@ -597,7 +631,7 @@ class DiscoverySection<T> extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          StaleNote(onRetry: onRetry),
+          _inset(StaleNote(onRetry: onRetry)),
           content,
         ],
       );
@@ -605,11 +639,13 @@ class DiscoverySection<T> extends StatelessWidget {
     if (current.hasError) {
       return Padding(
         padding: const EdgeInsets.only(top: AppSpace.lg),
-        child: InlineFailure(error: current.error, onRetry: onRetry),
+        child: _inset(InlineFailure(error: current.error, onRetry: onRetry)),
       );
     }
-    return skeleton ?? const SkeletonCardList(count: 2);
+    return skeleton ?? _inset(const SkeletonCardList(count: 2));
   }
+
+  Widget _inset(Widget child) => inset ? PageGutter(child: child) : child;
 }
 
 /// "Showing what we loaded earlier", with a retry.
@@ -655,66 +691,67 @@ class PeopleSkeleton extends StatelessWidget {
     return Semantics(
       label: l.a11yLoadingContent,
       liveRegion: true,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        child: Row(
-          children: [
-            for (var i = 0; i < 3; i++) ...[
-              if (i > 0) const SizedBox(width: AppSpace.md),
-              const SizedBox(
-                width: 232,
-                child: AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      child: HorizontalCards(
+        children: [
+          for (var i = 0; i < 3; i++)
+            const AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          SkeletonBox(
-                            width: 40,
-                            height: 40,
-                            radius: AppRadius.rPill,
-                          ),
-                          SizedBox(width: AppSpace.md),
-                          SkeletonBox(width: 100, height: 13),
-                        ],
+                      SkeletonBox(
+                        width: 40,
+                        height: 40,
+                        radius: AppRadius.rPill,
                       ),
-                      SizedBox(height: AppSpace.md),
-                      SkeletonBox(width: 120, height: 11),
-                      SizedBox(height: AppSpace.sm),
-                      SkeletonBox(width: 160, height: 11),
+                      SizedBox(width: AppSpace.md),
+                      SkeletonBox(width: 100, height: 13),
                     ],
                   ),
-                ),
+                  SizedBox(height: AppSpace.md),
+                  SkeletonBox(width: 120, height: 11),
+                  SizedBox(height: AppSpace.sm),
+                  SkeletonBox(width: 160, height: 11),
+                ],
               ),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
-/// A horizontal run of cards that is as tall as its tallest card.
+/// A horizontal run of cards, one card and a peek of the next, as tall as its
+/// tallest card.
 class HorizontalCards extends StatelessWidget {
   const HorizontalCards({required this.children, super.key});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(width: AppSpace.md),
-            children[i],
-          ],
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final available = constraints.maxWidth - 2 * AppSpace.gutter;
+      // One card plus a visible peek of the next — 48 px including its gap —
+      // and a lone card takes the whole width.
+      final width = children.length == 1
+          ? available
+          : math.min(available - 48, 340.0);
+      return _EdgeToEdgeRow(
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppSpace.md),
+                SizedBox(width: width, child: children[i]),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
   );
 }
 
@@ -736,15 +773,14 @@ class CorridorChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return _EdgeToEdgeRow(
       child: Row(
         children: [
           _CorridorChip(
             selected: selected == null,
             semanticLabel: l.corridorAll,
             onTap: () => onSelected(null),
-            child: Text(l.corridorAll),
+            builder: (context, _, _) => Text(l.corridorAll),
           ),
           for (final corridor in Corridor.launchCorridors) ...[
             const SizedBox(width: AppSpace.sm),
@@ -755,7 +791,9 @@ class CorridorChips extends StatelessWidget {
                 countryName(l, corridor.destinationCountry),
               ),
               onTap: () => onSelected(corridor),
-              child: InlineRoute(
+              // Painted in the chip's own foreground, so the selected chip's
+              // route is white on navy rather than dark on navy.
+              builder: (context, foreground, arrow) => InlineRoute(
                 wrap: false,
                 stops: [
                   InlineRouteStop(
@@ -765,8 +803,10 @@ class CorridorChips extends StatelessWidget {
                     label: countryName(l, corridor.destinationCountry),
                   ),
                 ],
-                style: Theme.of(context).textTheme.labelLarge,
-                arrowColor: context.colors.textTertiary,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: foreground),
+                arrowColor: arrow,
               ),
             ),
           ],
@@ -781,19 +821,23 @@ class _CorridorChip extends StatelessWidget {
     required this.selected,
     required this.semanticLabel,
     required this.onTap,
-    required this.child,
+    required this.builder,
   });
 
   final bool selected;
   final String semanticLabel;
   final VoidCallback onTap;
-  final Widget child;
+
+  /// Builds the chip's content from the chip's own text and arrow colours.
+  final Widget Function(BuildContext context, Color foreground, Color arrow)
+  builder;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final foreground = selected ? c.onBrand : c.textPrimary;
+    final arrow = selected ? c.onBrand : c.textTertiary;
 
     return Semantics(
       button: true,
@@ -820,7 +864,7 @@ class _CorridorChip extends StatelessWidget {
                 color: foreground,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
-              child: child,
+              child: builder(context, foreground, arrow),
             ),
           ),
         ),

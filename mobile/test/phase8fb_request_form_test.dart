@@ -139,16 +139,15 @@ class _FormHarness {
     container = ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
-        apiClientProvider.overrideWithValue(apiClientFor(backend, tokens)),
+        sessionCoreProvider.overrideWithValue(backend.session),
+        fakeApiClient(backend),
         if (picker != null) itemPhotoPickerProvider.overrideWithValue(picker!),
         if (imagePicker != null)
           imagePickerProvider.overrideWithValue(imagePicker!),
       ],
     );
     addTearDown(container.dispose);
-    await tester.runAsync(
-      () => container.read(sessionProvider.notifier).restore(),
-    );
+    await launchPumped(tester, container);
 
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(411, 869);
@@ -440,8 +439,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Still on the parcel step, with the photo named as the thing missing.
-      expect(find.text(l.requestTitle), findsOneWidget);
       expect(_showsError(tester, l.requestItemPhotoRequired), isTrue);
+      // The title sits below the category chips now, so it is scrolled to.
+      await _reveal(tester, find.text(l.requestTitle));
+      expect(find.text(l.requestTitle), findsOneWidget);
     });
 
     testWidgets('empty dimensions are accepted and never block', (
@@ -670,6 +671,7 @@ void main() {
       // And the requirement is still unmet, so the step still blocks.
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
+      await _reveal(tester, find.text(l.requestTitle));
       expect(find.text(l.requestTitle), findsOneWidget);
     });
 
@@ -764,11 +766,24 @@ void main() {
         isFalse,
       );
 
-      await _tapPhotoAction(
-        tester,
-        find.text(l.actionRetry),
-        until: () => _present(find.text(l.requestItemPhotoReady)),
-      );
+      // The retry notice sits under the photo, below the category chips on a
+      // phone screen; a tap has to reach it first.
+      await tester.ensureVisible(find.text(l.actionRetry));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionRetry));
+      for (
+        var frame = 0;
+        frame < 200 && backend.to('POST', _stagePath).length < 2;
+        frame++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // The status line is above the notice the tap scrolled down to.
+      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
+      await tester.pumpAndSettle();
 
       expect(find.text(l.requestItemPhotoReady), findsWidgets);
       // Both attempts carried one key, so the server has one row, not two.
@@ -935,9 +950,10 @@ void main() {
         actualWeightKg: 2.5,
         declaredValueEurCents: 12500,
         senderProposedRewardEurCents: 3000,
-        title: 'Documents',
-        description: 'A sealed folder',
-        category: ItemCategory.documents,
+        title: 'Small box',
+        description: 'A boxed grinder',
+        // A small box: documents carry no weight at all now.
+        category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
         acknowledgements: const SafetyAcknowledgements(
           descriptionIsAccurate: true,
@@ -971,9 +987,10 @@ void main() {
         heightCm: 10,
         declaredValueEurCents: 12500,
         senderProposedRewardEurCents: 3000,
-        title: 'Documents',
-        description: 'A sealed folder',
-        category: ItemCategory.documents,
+        title: 'Small box',
+        description: 'A boxed grinder',
+        // A small box: documents carry no dimensions at all now.
+        category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
         acknowledgements: const SafetyAcknowledgements(
           descriptionIsAccurate: true,
@@ -1142,6 +1159,12 @@ void main() {
           isNot('Fix the highlighted field before continuing.'),
         );
         expect(l.requestDimensionsOptionalHelp.isNotEmpty, isTrue);
+
+        // Leave the form inside the test: its requests provider schedules a
+        // disposal when the tree goes, and the test runner checks for pending
+        // timers before the tear-down that would flush it.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
       }
     });
 

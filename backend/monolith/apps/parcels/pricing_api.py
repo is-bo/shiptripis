@@ -46,6 +46,7 @@ from apps.matching.pricing import PricingError
 from apps.matching.request_economics import draft_request_terms, saved_request_terms
 
 from .models import DeliveryRequest
+from .services import effective_weight_kg
 
 PRICING_FAILURES = (
     PricingError,
@@ -96,11 +97,19 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
     delivery_place_id = serializers.PrimaryKeyRelatedField(
         queryset=Place.objects.filter(active=True)
     )
+    #: Optional so a documents draft can be priced without one; required for
+    #: every other category in `validate`.
+    category = serializers.ChoiceField(
+        choices=DeliveryRequest.ItemType.choices,
+        required=False,
+    )
     actual_weight_kg = serializers.DecimalField(
         max_digits=6,
         decimal_places=2,
         min_value=Decimal("0.01"),
         max_value=Decimal("100.00"),
+        required=False,
+        allow_null=True,
     )
     length_cm = serializers.DecimalField(
         max_digits=6,
@@ -138,6 +147,30 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs: dict) -> dict:
+        # The create contract's category rules, applied before a draft is
+        # priced: an envelope has no weight or dimensions of its own, and every
+        # other category has to declare a weight.
+        category = attrs.get("category")
+        category_errors = {}
+        if category == DeliveryRequest.ItemType.DOCUMENTS:
+            if attrs.get("actual_weight_kg") is not None:
+                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
+                    "A documents request has no weight.",
+                    code="documents_have_no_weight",
+                )
+            for field in ("length_cm", "width_cm", "height_cm"):
+                if attrs.get(field) is not None:
+                    category_errors[field] = serializers.ErrorDetail(
+                        "A documents request has no dimensions.",
+                        code="documents_have_no_dimensions",
+                    )
+        elif attrs.get("actual_weight_kg") is None:
+            category_errors["actual_weight_kg"] = serializers.ErrorDetail(
+                "This field is required.", code="required"
+            )
+        if category_errors:
+            raise serializers.ValidationError(category_errors)
+
         dimensions = [
             attrs.get(name) for name in ("length_cm", "width_cm", "height_cm")
         ]
@@ -195,18 +228,20 @@ class PricingQuoteDraftView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         chosen = data.get("chosen_reward_eur_cents")
-        draft = draft_request(
-            schema_version=3,
-            pickup_place=data["pickup_place_id"],
-            delivery_place=data["delivery_place_id"],
-            actual_weight_kg=data["actual_weight_kg"],
-            length_cm=data.get("length_cm"),
-            width_cm=data.get("width_cm"),
-            height_cm=data.get("height_cm"),
-            ready_window_end=data["ready_window_end"],
-            deadline_at=data["deadline_at"],
-        )
         try:
+            draft = draft_request(
+                pickup_place=data["pickup_place_id"],
+                delivery_place=data["delivery_place_id"],
+                actual_weight_kg=effective_weight_kg(
+                    category=data.get("category", ""),
+                    actual_weight_kg=data.get("actual_weight_kg"),
+                ),
+                length_cm=data.get("length_cm"),
+                width_cm=data.get("width_cm"),
+                height_cm=data.get("height_cm"),
+                ready_window_end=data["ready_window_end"],
+                deadline_at=data["deadline_at"],
+            )
             quote = quote_posting_price(
                 delivery_request=draft, chosen_reward_eur_cents=chosen
             )

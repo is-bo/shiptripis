@@ -3,8 +3,7 @@
 Covers:
 - either party cancels a pending match; nobody else can
 - list and detail visibility, including full names
-- chat eligibility for historical pre-V1 matches settled through the retired
-  `PaymentIntent`
+- the chat-eligibility endpoint
 
 V1 negotiation (propose, counter, accept, decline, withdraw) is covered in
 `test_v1_matching.py`.
@@ -12,16 +11,22 @@ V1 negotiation (propose, counter, accept, decline, withdraw) is covered in
 
 from __future__ import annotations
 
-from datetime import timedelta
+import pytest
 
+from django.db import IntegrityError, transaction
+from django.test import TestCase
 from django.urls import reverse
-from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
-from apps.matching.models import Match, Offer
-from apps.parcels.models import DeliveryRequest, ParcelRequest
-from apps.trips.models import Trip
+from apps.chat.tests.test_chat import _fund
+from apps.deals.models import Deal
+from apps.finance.tests.factories import build_scenario
+from apps.matching.models import Match
+from apps.trips.models import Journey, JourneyLeg
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _user(email: str, suffix: str = "1") -> User:
@@ -41,55 +46,13 @@ def _client(user: User) -> APIClient:
     return c
 
 
-def _make_delivery(sender: User, **kw) -> DeliveryRequest:
-    return DeliveryRequest.objects.create(
-        sender=sender,
-        kind=ParcelRequest.Kind.DELIVERY,
-        origin_id="ALG",
-        destination_id="CDG",
-        weight_kg=2,
-        item_type=ParcelRequest.ItemType.DOCUMENTS,
-        description="docs",
-        base_amount_dzd=4000,
-        **kw,
-    )
-
-
-def _make_trip(traveler: User, *, origin="ALG", destination="CDG", **kw) -> Trip:
-    return Trip.objects.create(
-        traveler=traveler,
-        origin_id=origin,
-        destination_id=destination,
-        departure_at=timezone.now() + timedelta(days=2),
-        capacity_kg=20,
-        status=Trip.Status.ACTIVE,
-        **kw,
-    )
-
-
 class MatchCancelTests(APITestCase):
     def setUp(self):
-        self.sender = _user("sender3@example.com", "6")
-        self.traveler = _user("traveler3@example.com", "7")
-        parcel = _make_delivery(self.sender)
-        trip = _make_trip(self.traveler)
-        self.match = Match.objects.create(
-            parcel=parcel,
-            trip=trip,
-            sender=self.sender,
-            traveler=self.traveler,
-            status=Match.Status.PENDING,
-        )
-        self.offer = Offer.objects.create(
-            match=self.match,
-            proposed_by=Offer.ProposedBy.TRAVELER,
-            proposer=self.traveler,
-            base_amount_dzd=4000,
-            commission_dzd=1000,
-            total_dzd=5000,
-            economics_version=Offer.EconomicsVersion.LEGACY_DZD,
-            currency=Offer.Currency.DZD,
-        )
+        scenario = build_scenario(prefix="match-cancel")
+        self.sender = scenario.sender
+        self.traveler = scenario.traveler
+        self.offer = scenario.propose()
+        self.match = self.offer.match
 
     def test_either_party_can_cancel_pending(self):
         c = _client(self.sender)
@@ -116,27 +79,11 @@ class MatchCancelTests(APITestCase):
 
 class MatchListAndDetailTests(APITestCase):
     def setUp(self):
-        self.sender = _user("sender4@example.com", "9")
-        self.traveler = _user("traveler4@example.com", "10")
-        parcel = _make_delivery(self.sender)
-        trip = _make_trip(self.traveler)
-        self.match = Match.objects.create(
-            parcel=parcel,
-            trip=trip,
-            sender=self.sender,
-            traveler=self.traveler,
-            status=Match.Status.PENDING,
-        )
-        Offer.objects.create(
-            match=self.match,
-            proposed_by=Offer.ProposedBy.TRAVELER,
-            proposer=self.traveler,
-            base_amount_dzd=4000,
-            commission_dzd=1000,
-            total_dzd=5000,
-            economics_version=Offer.EconomicsVersion.LEGACY_DZD,
-            currency=Offer.Currency.DZD,
-        )
+        scenario = build_scenario(prefix="match-list")
+        self.sender = scenario.sender
+        self.traveler = scenario.traveler
+        self.offer = scenario.propose()
+        self.match = self.offer.match
 
     def test_sender_sees_match_in_list(self):
         c = _client(self.sender)
@@ -162,10 +109,11 @@ class MatchListAndDetailTests(APITestCase):
         c = _client(self.sender)
         r = c.get(reverse("matches-detail", args=[self.match.id]))
         assert r.status_code == 200
-        assert r.data["latest_offer"]["total_dzd"] == 5000
+        assert r.data["latest_offer"]["id"] == self.offer.id
+        assert r.data["latest_offer"]["sender_total_minor"] == self.offer.sender_total_minor
         assert r.data["accepted_offer"] is None
 
-    def test_match_detail_includes_full_names(self):
+    def test_match_detail_names_the_viewer_whole_and_the_other_party_by_first_name(self):
         self.sender.full_name = "Amine Khelifi"
         self.sender.save(update_fields=["full_name"])
         self.traveler.full_name = "Yacine Bensalah"
@@ -174,9 +122,9 @@ class MatchListAndDetailTests(APITestCase):
         r = c.get(reverse("matches-detail", args=[self.match.id]))
         assert r.status_code == 200
         assert r.data["sender_name"] == "Amine Khelifi"
-        assert r.data["traveler_name"] == "Yacine Bensalah"
+        assert r.data["traveler_name"] == "Yacine"
 
-    def test_match_list_includes_full_names(self):
+    def test_match_list_names_the_viewer_whole_and_the_other_party_by_first_name(self):
         self.sender.full_name = "Amine Khelifi"
         self.sender.save(update_fields=["full_name"])
         self.traveler.full_name = "Yacine Bensalah"
@@ -186,56 +134,25 @@ class MatchListAndDetailTests(APITestCase):
         assert r.status_code == 200
         row = next(m for m in r.data if m["id"] == self.match.id)
         assert row["sender_name"] == "Amine Khelifi"
-        assert row["traveler_name"] == "Yacine Bensalah"
+        assert row["traveler_name"] == "Yacine"
 
 
 class ChatEligibilityTests(APITestCase):
-    """GET /api/matches/<id>/chat-eligibility — payment-gated chat."""
+    """GET /api/matches/<id>/chat-eligibility — payment-gated chat.
+
+    The answer for every Deal state is in `test_chat_eligibility.py`; these
+    cover the endpoint itself.
+    """
 
     def setUp(self):
-        self.sender = _user("sender-chat@example.com", "1")
-        self.traveler = _user("traveler-chat@example.com", "2")
-        self.outsider = _user("outsider@example.com", "3")
-        parcel = _make_delivery(self.sender)
-        trip = _make_trip(self.traveler)
-        self.match = Match.objects.create(
-            parcel=parcel,
-            trip=trip,
-            sender=self.sender,
-            traveler=self.traveler,
-            status=Match.Status.PENDING,
-        )
-        self.offer = Offer.objects.create(
-            match=self.match,
-            proposed_by=Offer.ProposedBy.TRAVELER,
-            proposer=self.traveler,
-            base_amount_dzd=4000,
-            base_fee_dzd=0,
-            commission_dzd=1000,
-            total_dzd=5000,
-            economics_version=Offer.EconomicsVersion.LEGACY_DZD,
-            currency=Offer.Currency.DZD,
-            status=Offer.Status.PENDING,
-        )
+        self.scenario = build_scenario(prefix="chat-gate")
+        self.sender = self.scenario.sender
+        self.traveler = self.scenario.traveler
+        self.outsider = self.scenario.outsider
+        self.match = self.scenario.propose().match
 
-    def _accept_offer(self):
-        self.offer.status = Offer.Status.ACCEPTED
-        self.offer.save(update_fields=["status"])
-        self.match.status = Match.Status.ACCEPTED
-        self.match.save(update_fields=["status"])
-
-    def _succeed_payment(self):
-        from apps.payments.models import PaymentIntent
-
-        return PaymentIntent.objects.create(
-            offer=self.offer,
-            payer=self.sender,
-            amount_minor=5000,
-            currency="DZD",
-            provider=PaymentIntent.Provider.MOCK,
-            provider_intent_id=f"pi_test_{self.offer.id}",
-            status=PaymentIntent.Status.SUCCEEDED,
-        )
+    def _fund(self):
+        _fund(self.client, self.scenario.accept())
 
     def test_unauth_rejected(self):
         c = APIClient()
@@ -261,34 +178,15 @@ class ChatEligibilityTests(APITestCase):
         assert r.data["reason"] == "no_accepted_offer"
 
     def test_accepted_offer_without_payment_blocked(self):
-        self._accept_offer()
+        self.scenario.accept()
         c = _client(self.sender)
         r = c.get(reverse("matches-chat-eligibility", args=[self.match.id]))
         assert r.status_code == 200
         assert r.data["eligible"] is False
         assert r.data["reason"] == "payment_pending"
 
-    def test_pending_payment_blocked(self):
-        from apps.payments.models import PaymentIntent
-
-        self._accept_offer()
-        PaymentIntent.objects.create(
-            offer=self.offer,
-            payer=self.sender,
-            amount_minor=5000,
-            currency="DZD",
-            provider=PaymentIntent.Provider.MOCK,
-            provider_intent_id=f"pi_pending_{self.offer.id}",
-            status=PaymentIntent.Status.PROCESSING,
-        )
-        c = _client(self.sender)
-        r = c.get(reverse("matches-chat-eligibility", args=[self.match.id]))
-        assert r.data["eligible"] is False
-        assert r.data["reason"] == "payment_pending"
-
-    def test_succeeded_payment_unlocks_chat_for_sender(self):
-        self._accept_offer()
-        self._succeed_payment()
+    def test_funded_deal_unlocks_chat_for_sender(self):
+        self._fund()
         c = _client(self.sender)
         r = c.get(reverse("matches-chat-eligibility", args=[self.match.id]))
         assert r.status_code == 200
@@ -299,18 +197,15 @@ class ChatEligibilityTests(APITestCase):
             "blocked_by_me": False,
         }
 
-    def test_succeeded_payment_unlocks_chat_for_traveler(self):
-        self._accept_offer()
-        self._succeed_payment()
+    def test_funded_deal_unlocks_chat_for_traveler(self):
+        self._fund()
         c = _client(self.traveler)
         r = c.get(reverse("matches-chat-eligibility", args=[self.match.id]))
         assert r.data["eligible"] is True
 
-    def test_cancelled_match_blocks_chat_even_after_payment(self):
-        self._accept_offer()
-        self._succeed_payment()
-        self.match.status = Match.Status.CANCELLED
-        self.match.save(update_fields=["status"])
+    def test_cancelled_deal_blocks_chat_even_after_payment(self):
+        self._fund()
+        Deal.objects.filter(match=self.match).update(status=Deal.Status.CANCELLED)
         c = _client(self.sender)
         r = c.get(reverse("matches-chat-eligibility", args=[self.match.id]))
         assert r.data["eligible"] is False
@@ -320,3 +215,27 @@ class ChatEligibilityTests(APITestCase):
         c = _client(self.sender)
         r = c.get(reverse("matches-chat-eligibility", args=[999999]))
         assert r.status_code == 404
+
+
+class RemovedShapeRefusalTests(TestCase):
+    """L2: the database refuses a route without its places and a trip-only match."""
+
+    def setUp(self):
+        self.scenario = build_scenario(prefix="removed-shapes")
+        self.match = self.scenario.propose().match
+
+    def test_a_journey_and_each_leg_need_both_places(self):
+        for model, pk, fields in (
+            (Journey, self.scenario.journey.pk, ("start_place", "destination_place")),
+            (JourneyLeg, self.scenario.leg.pk, ("origin_place", "destination_place")),
+        ):
+            for field in fields:
+                with self.subTest(model=model.__name__, field=field):
+                    with self.assertRaises(IntegrityError), transaction.atomic():
+                        model.objects.filter(pk=pk).update(**{field: None})
+
+    def test_a_match_needs_its_journey_and_both_legs(self):
+        for field in ("journey", "start_leg", "end_leg"):
+            with self.subTest(field=field):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    Match.objects.filter(pk=self.match.pk).update(**{field: None})

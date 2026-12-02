@@ -11,6 +11,8 @@ from __future__ import annotations
 from unittest.mock import patch
 from urllib.parse import urlparse
 
+import pytest
+
 from django.db import connection, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -24,12 +26,16 @@ from apps.core.storage import make_key, storage_for
 
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
+from apps.finance.tests.factories import ready_for_test_eur
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.tests.test_v1_matching import _approve_kyc
 from apps.matching.tests.test_v1_matching import _user as _v1_user
 from apps.matching.v1_services import accept_offer
 
-from .test_chat import _accepted_offer, _client, _make_match, _pay, _user
+from .test_chat import _client, _funded_thread, _user
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 #: The keys of a thread row before P3C.
 ROW_KEYS = {
@@ -37,7 +43,6 @@ ROW_KEYS = {
     "deal_id",
     "counterparty_id",
     "counterparty_name",
-    "route",
     "status",
     "can_send",
     "last_message",
@@ -82,10 +87,8 @@ def give_photo(user) -> ProfilePhoto:
 
 class ChatPhotoTests(TestCase):
     def setUp(self):
-        self.sender = _user("p3c-sender@example.com", "1")
-        self.traveler = _user("p3c-traveler@example.com", "2")
-        self.match = _make_match(self.sender, self.traveler)
-        _pay(_accepted_offer(self.match, self.traveler), self.sender)
+        scenario, self.match = _funded_thread(self.client, "p3c")
+        self.sender, self.traveler = scenario.sender, scenario.traveler
 
     def row(self, viewer) -> dict:
         # A fresh request loads the people and their photo rows afresh.
@@ -217,6 +220,10 @@ class ChatPhotoQueryCountTests(CanonicalOfferFixture, TestCase):
     def setUp(self):
         enable_mock_rail()
         self.build_world()
+        # Acceptance needs a chosen payout currency while profiles are on (O-01).
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
 
     def add_funded_thread(self, *, sender, traveler, index: int) -> None:
         journey, flight, drive = self._journey(traveler, origin=self.cdg)
@@ -246,6 +253,11 @@ class ChatPhotoQueryCountTests(CanonicalOfferFixture, TestCase):
     def new_member(self, role: str, index: int):
         member = _v1_user(f"p3c-flat-{role}-{index}@example.com")
         _approve_kyc(member, f"p3c-flat-{role}-{index}")
+        if role == "traveler":
+            # Acceptance needs a chosen payout currency while profiles are on (O-01).
+            member.is_email_verified = True
+            member.save(update_fields=["is_email_verified"])
+            ready_for_test_eur(member)
         give_photo(member)
         return member
 

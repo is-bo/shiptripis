@@ -23,7 +23,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/tokens.dart';
@@ -160,7 +159,8 @@ CanonicalPlace _place(int id, String name, String country) =>
     });
 
 RequestCreatePricingSeed _seed() {
-  final start = DateTime.now().add(const Duration(days: 1));
+  final now = DateTime.now();
+  final start = DateTime(now.year, now.month, now.day + 1, 9);
   return RequestCreatePricingSeed(
     pickup: _place(101, 'Paris', 'FR'),
     delivery: _place(202, 'Algiers', 'DZ'),
@@ -448,9 +448,7 @@ Future<ProviderContainer> _signedIn(
 ) async {
   final container = containerFor(backend);
   addTearDown(container.dispose);
-  await tester.runAsync(
-    () => container.read(sessionProvider.notifier).restore(),
-  );
+  await launchPumped(tester, container);
   return container;
 }
 
@@ -473,6 +471,39 @@ RequestCreatePricingSeed _postableSeed() {
 }
 
 void main() {
+  testWidgets('pickup start and end can be set on the same day', (
+    tester,
+  ) async {
+    final backend = _backend();
+    final seed = _postableSeed();
+    final l = await _pumpCreate(tester, backend, seed: seed);
+    await tester.tap(find.text(l.actionBack));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l.requestReadyWindowHelp), findsOneWidget);
+    final readyUntil = find.descendant(
+      of: find.widgetWithText(AppSelectField, l.requestReadyUntil),
+      matching: find.byType(InkWell),
+    );
+    await _scrollTo(tester, readyUntil);
+    await tester.tap(readyUntil);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    final quotes = backend.to('POST', _quotePath).length;
+    await tester.tap(find.text(l.actionNext));
+    await _tick(tester);
+    expect(find.text(l.requestPostAction), findsOneWidget);
+    final updatedQuote = backend.to('POST', _quotePath).skip(quotes).single;
+    expect(
+      updatedQuote.body['ready_window_end'],
+      seed.readyEnd.toUtc().toIso8601String(),
+    );
+  });
+
   // -------------------------------------------------------------------------
   group('Boost is not offered while the request is being written', () {
     testWidgets('no Boost control, no Boost copy, no Boost fee', (
@@ -809,6 +840,31 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('the quote refresh keeps its J6.3 guarantees', () {
+    test(
+      'the quote sends offset-aware instants for local pickup times',
+      () async {
+        final backend = _backend();
+        final container = containerFor(backend);
+        addTearDown(container.dispose);
+        final readyEnd = DateTime.utc(2027, 1, 2, 9).toLocal();
+        final deadline = DateTime.utc(2027, 1, 2, 18).toLocal();
+
+        await container
+            .read(requestRepositoryProvider)
+            .quotePricingDraft(
+              pickupPlaceId: 101,
+              deliveryPlaceId: 202,
+              actualWeightKg: 2.5,
+              readyWindowEnd: readyEnd,
+              deadlineAt: deadline,
+            );
+
+        final sent = backend.to('POST', _quotePath).single;
+        expect(sent.body['ready_window_end'], '2027-01-02T09:00:00.000Z');
+        expect(sent.body['deadline_at'], '2027-01-02T18:00:00.000Z');
+      },
+    );
+
     testWidgets('typing is debounced into one read at 350ms', (tester) async {
       final backend = _backend();
       await _pumpCreate(tester, backend);

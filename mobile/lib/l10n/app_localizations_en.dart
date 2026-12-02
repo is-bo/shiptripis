@@ -16,7 +16,7 @@ class LEn extends L {
 
   @override
   String get payoutLegalCountryBody =>
-      'Select your legal Stripe account country to consent to payout setup. If your country is not listed, use DZD payouts.';
+      'Select the country where your Stripe account is legally based.';
 
   @override
   String get appName => 'Wassla';
@@ -77,6 +77,9 @@ class LEn extends L {
 
   @override
   String get actionClear => 'Clear';
+
+  @override
+  String get actionStartOver => 'Start over';
 
   @override
   String get actionContactSupport => 'Contact support';
@@ -160,7 +163,7 @@ class LEn extends L {
 
   @override
   String get validationCcpNumberDigits =>
-      'CCP account number must contain 1 to 20 digits';
+      'CCP account number must contain 1 to 10 digits';
 
   @override
   String get validationCcpKeyDigits => 'CCP key must be exactly 2 digits';
@@ -196,7 +199,7 @@ class LEn extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'The deadline has to be after the parcel is ready';
+      'The delivery deadline must be at or after the end of the pickup window';
 
   @override
   String get stateOfflineTitle => 'You\'re offline';
@@ -253,6 +256,13 @@ class LEn extends L {
       'We couldn\'t complete that. Try again, and tell us if it keeps happening.';
 
   @override
+  String get stateSessionNotSavedTitle => 'This phone couldn\'t save that';
+
+  @override
+  String get stateSessionNotSavedBody =>
+      'Nothing changed. Try again, and restart your phone if it keeps happening.';
+
+  @override
   String get stateAppOutdatedTitle => 'This version is out of date';
 
   @override
@@ -263,7 +273,7 @@ class LEn extends L {
   String get staleTitle => 'This has changed';
 
   @override
-  String get staleRefreshAction => 'Refresh';
+  String get staleTryAgain => 'Reload this screen and try again.';
 
   @override
   String get staleRequestNotOpen => 'This request isn\'t open any more.';
@@ -328,6 +338,10 @@ class LEn extends L {
       'That payout setup could not be completed. Check the details and try again.';
 
   @override
+  String get stalePayoutSetupInProgress =>
+      'Your Stripe payout account is being created. Continue the setup first; you can change the country or turn off EUR payouts once it is done.';
+
+  @override
   String get stalePayoutEvidenceUnavailable =>
       'The uploaded document is no longer available. Please upload the crossed cheque again.';
 
@@ -362,6 +376,30 @@ class LEn extends L {
   String get moneyDepositPaid => 'Deposit already paid';
 
   @override
+  String get moneyDepositPaidFee =>
+      'Your deposit (counts toward Wassla\'s fee)';
+
+  @override
+  String moneyDepositFeeNotice(String currency) {
+    return 'Your deposit was paid in $currency, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.';
+  }
+
+  @override
+  String moneyDepositRefundNotice(String amount, String currency) {
+    return '$amount of your deposit isn\'t needed. It is refunded to you in $currency once this delivery is paid in full.';
+  }
+
+  @override
+  String get moneyDepositRefundDzdNote =>
+      'Dinar refunds are sent by Wassla\'s team.';
+
+  @override
+  String get moneyCurrencyEuros => 'euros';
+
+  @override
+  String get moneyCurrencyDinars => 'dinars';
+
+  @override
   String get moneyRemainingToPay => 'Remaining to pay';
 
   @override
@@ -386,7 +424,7 @@ class LEn extends L {
 
   @override
   String moneyExchangeRate(String rate) {
-    return 'Rate: €1 = $rate DA';
+    return 'Rate: $rate';
   }
 
   @override
@@ -413,20 +451,6 @@ class LEn extends L {
 
   @override
   String get homeNothingNeedsYou => 'Nothing needs you right now';
-
-  @override
-  String get homeEmptySenderTitle => 'Nothing on the way yet';
-
-  @override
-  String get homeEmptySenderBody =>
-      'Post what you want to send and travelers heading that way will see it.';
-
-  @override
-  String get homeEmptyTravelerTitle => 'No journeys yet';
-
-  @override
-  String get homeEmptyTravelerBody =>
-      'Add the trip you\'re taking and we\'ll show you parcels along your route.';
 
   @override
   String get deliveriesTitle => 'Deliveries';
@@ -574,7 +598,7 @@ class LEn extends L {
       'Where the parcel is handed to the recipient';
 
   @override
-  String get requestReadyFrom => 'Ready from';
+  String get requestReadyFrom => 'Available for pickup from';
 
   @override
   String get requestDeadline => 'Must arrive by';
@@ -1346,7 +1370,7 @@ class LEn extends L {
 
   @override
   String get offerProposeExplainer =>
-      'You choose what the traveler earns. They can accept, decline, or come back with a different amount.';
+      'You choose what the traveler earns. Wassla\'s fee is added on top of that amount. They can accept, decline or propose another price.';
 
   @override
   String get offerRewardLabel => 'Traveler\'s reward';
@@ -1358,10 +1382,13 @@ class LEn extends L {
   String get offerSend => 'Send offer';
 
   @override
-  String get offerSendCounter => 'Send counter-offer';
+  String get offerSendCounter => 'Send this price';
 
   @override
   String get offerCounter => 'Counter';
+
+  @override
+  String get offerProposeAnotherPrice => 'Propose another price';
 
   @override
   String get offerAccept => 'Accept';
@@ -1431,7 +1458,7 @@ class LEn extends L {
 
   @override
   String get offerCounterTravelerExplainer =>
-      'Choose how much you receive for this delivery. The sender can accept, decline, or counter again.';
+      'Choose how much you receive for this delivery. Wassla\'s fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.';
 
   @override
   String get offerYourOfferTitle => 'Your offer';
@@ -1469,6 +1496,58 @@ class LEn extends L {
   String offerBelowMinimum(String amount) {
     return 'Offer at least $amount';
   }
+
+  @override
+  String get offerPayoutCurrencyTitle => 'Choose how you\'ll be paid';
+
+  @override
+  String get offerPayoutCurrencyTraveler =>
+      'Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.';
+
+  @override
+  String get offerChoosePayoutCurrency => 'Choose payout currency';
+
+  @override
+  String get offerCannotAcceptTitle => 'This offer can\'t be accepted yet';
+
+  @override
+  String get offerPayoutCurrencySender =>
+      'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.';
+
+  @override
+  String get offerPayoutAccountTitle => 'Set up your euro payout account';
+
+  @override
+  String get offerPayoutAccountTraveler =>
+      'To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.';
+
+  @override
+  String get offerPayoutAccountSenderTitle =>
+      'The traveler isn\'t ready to be paid yet';
+
+  @override
+  String get offerPayoutAccountSender =>
+      'They need to finish setting up their euro payout account. Try again later or choose another traveler.';
+
+  @override
+  String get offerFundingUnavailableSenderTitle =>
+      'Payment isn\'t possible for this traveler right now';
+
+  @override
+  String get offerFundingUnavailableSender =>
+      'Choose another traveler, or cancel your request to get your deposit back in full.';
+
+  @override
+  String get offerDepositRouteTraveler =>
+      'Wassla can\'t pay you for this parcel with your current payout choice, so this offer can\'t be accepted yet. Check your payout methods, or look at other parcels.';
+
+  @override
+  String get offerPaymentsPaused =>
+      'Accepting offers is paused while payments are being set up. Please try again later.';
+
+  @override
+  String get offerNoLongerFits =>
+      'The parcel or the trip changed, and they no longer fit together.';
 
   @override
   String get offerEmptyTitle => 'No offers yet';
@@ -2605,6 +2684,11 @@ class LEn extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '${hours}h';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
@@ -2827,6 +2911,9 @@ class LEn extends L {
   String get paymentContinueAction => 'Continue your payment';
 
   @override
+  String get paymentPayAnotherWay => 'Or pay another way';
+
+  @override
   String get paymentCouldNotOpen =>
       'We couldn\'t open the checkout page. Check that you have a browser installed.';
 
@@ -2847,18 +2934,42 @@ class LEn extends L {
       'This payment was closed or refunded, so no new checkout can be opened.';
 
   @override
-  String get requestReadyUntil => 'Ready until';
+  String get requestReadyUntil => 'Available for pickup until';
 
   @override
-  String get requestReadyWindow => 'Ready window';
+  String get requestPickupToday => 'Today';
+
+  @override
+  String get requestPickupTomorrow => 'Tomorrow';
+
+  @override
+  String get requestPickupNext7 => 'Next 7 days';
+
+  @override
+  String get requestPickupChooseDates => 'Choose dates';
+
+  @override
+  String get requestReadyWindow => 'Pickup window';
 
   @override
   String get requestReadyWindowHelp =>
-      'The stretch of time a traveler could collect it. Give a window, not a minute.';
+      'A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.';
 
   @override
   String get requestDeadlineHelp =>
-      'The latest it can arrive. This has to be after your ready window closes.';
+      'Choose the latest delivery time, at or after the end of the pickup window.';
+
+  @override
+  String get requestDeadlineSameDay => 'Same day';
+
+  @override
+  String get requestDeadlineNextDay => 'Next day';
+
+  @override
+  String get requestDeadlineThreeDays => 'Within 3 days';
+
+  @override
+  String get requestDeadlineChoose => 'Choose';
 
   @override
   String get requestWeightHelp => 'Between 0.01 and 100 kg.';
@@ -2894,6 +3005,9 @@ class LEn extends L {
 
   @override
   String get requestAckAllRequired => 'Confirm all five before you post.';
+
+  @override
+  String get requestDraftKept => 'We kept what you entered last time.';
 
   @override
   String get requestPostAction => 'Post this request';
@@ -3027,7 +3141,7 @@ class LEn extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'The ready window has to end after it starts';
+      'The pickup window has to end after it starts';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -3555,14 +3669,26 @@ class LEn extends L {
 
   @override
   String get pushPermissionBody =>
-      'Get timely updates about offers, payments, delivery, messages and verification. Wassla asks only when you choose Enable.';
+      'Get timely updates about offers, payments, delivery, messages and verification. Wassla asks once, when you first open the app, and you can enable notifications here at any time.';
 
   @override
   String get pushPermissionEnabled => 'Notifications are enabled.';
 
   @override
+  String get pushPermissionEnabledGuest =>
+      'Notifications are allowed on this phone. Sign in and Wassla will start sending them here.';
+
+  @override
+  String get pushGuestSignInNote =>
+      'Sign in to receive notifications for your account and to choose which kinds you get.';
+
+  @override
   String get pushPermissionDeniedRequestable =>
       'Notifications are still off. Choose Enable notifications to ask Android again. Your in-app inbox keeps working either way.';
+
+  @override
+  String get pushPermissionDeniedRequestableGuest =>
+      'Notifications are still off. Choose Enable notifications to ask Android again.';
 
   @override
   String get pushPermissionDenied =>
@@ -3575,6 +3701,14 @@ class LEn extends L {
   @override
   String get pushPermissionInitializationFailed =>
       'Push could not start on this phone. Your in-app notifications still work; reopen Wassla to try again.';
+
+  @override
+  String get pushPermissionUnavailableGuest =>
+      'Push is not configured in this build.';
+
+  @override
+  String get pushPermissionInitializationFailedGuest =>
+      'Push could not start on this phone. Reopen Wassla to try again.';
 
   @override
   String get pushEnableAction => 'Enable notifications';
@@ -3652,7 +3786,7 @@ class LEn extends L {
 
   @override
   String get payoutPreferenceScopeNote =>
-      'Preferences apply to future payouts only.';
+      'Choose the currencies senders can use to pay you on future deliveries.';
 
   @override
   String get payoutEurTitle => 'EUR payouts (Stripe)';
@@ -3741,7 +3875,7 @@ class LEn extends L {
 
   @override
   String get dzdFormScopeExplainer =>
-      'This information applies to future eligible payouts. Already-funded payouts keep their historical payout destination.';
+      'Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.';
 
   @override
   String get dzdFirstNameLabel => 'First name';
@@ -3753,7 +3887,7 @@ class LEn extends L {
   String get dzdCcpNumberLabel => 'CCP account number';
 
   @override
-  String get dzdCcpNumberHint => '1 to 20 digits';
+  String get dzdCcpNumberHint => '1 to 10 digits';
 
   @override
   String get dzdCcpKeyLabel => 'CCP key';
@@ -3784,7 +3918,7 @@ class LEn extends L {
   String get dzdSubmitAction => 'Submit payout information';
 
   @override
-  String get dzdSubmitSuccess => 'Payout information submitted successfully.';
+  String get dzdSubmitSuccess => 'Cheque submitted for review.';
 
   @override
   String get payoutReasonSetupRequired => 'Payout setup required';
@@ -3813,7 +3947,7 @@ class LEn extends L {
 
   @override
   String payoutRateLabel(String rate) {
-    return 'Frozen rate: 1 EUR = $rate DZD';
+    return 'Frozen rate: $rate';
   }
 
   @override
@@ -4229,6 +4363,24 @@ class LEn extends L {
       'They opened your payment link. This updates as soon as their payment goes through.';
 
   @override
+  String get paymentInProgressTitle => 'A payment is already under way';
+
+  @override
+  String get paymentInProgressBody =>
+      'Someone, perhaps you, is already paying this. Try again in a few minutes.';
+
+  @override
+  String get paymentUnderReviewTitle => 'A payment is being checked';
+
+  @override
+  String get paymentUnderReviewBody =>
+      'A payment for this order is being checked. Please don’t pay again. Check again for an update.';
+
+  @override
+  String get paymentStatusRefreshFailed =>
+      'We couldn’t refresh the payment status. You’re seeing the last confirmed status.';
+
+  @override
   String get guestPayPurposeDeposit => 'Deposit for a delivery request';
 
   @override
@@ -4322,16 +4474,6 @@ class LEn extends L {
 
   @override
   String get findTravelersPayDeposit => 'Pay deposit';
-
-  @override
-  String findTravelersDepartureLabel(String when) {
-    return 'Departs $when';
-  }
-
-  @override
-  String findTravelersArrivalLabel(String when) {
-    return 'Arrives $when';
-  }
 
   @override
   String get findTravelersTrustTitle => 'Checks Wassla has done';
@@ -4606,6 +4748,9 @@ class LEn extends L {
   String get browseFilterDate => 'From date';
 
   @override
+  String get browseFilterPickupDate => 'Pickup on or after';
+
+  @override
   String get countryAlgeria => 'Algeria';
 
   @override
@@ -4672,6 +4817,47 @@ class LEn extends L {
       'The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.';
 
   @override
+  String get carrySentPartialBody =>
+      'We told the sender. They can change their parcel to fit your trip and then send you an offer.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'Pickup would move to $city ($km km away)';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'Delivery would move to $city ($km km away)';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'The trip doesn\'t leave from the parcel\'s pickup city';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'The trip doesn\'t arrive in the parcel\'s delivery city';
+
+  @override
+  String get partialPickupDates => 'Pickup dates would need to change';
+
+  @override
+  String get partialDeadline => 'Arrives after the delivery deadline';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'Other pickup and delivery cities';
+
+  @override
+  String get partialLabelNearbyDelivery => 'Other delivery city';
+
+  @override
+  String get partialLabelNearbyPickup => 'Other pickup city';
+
+  @override
+  String get partialLabelDates => 'Different dates';
+
+  @override
   String get carryIncompatible => 'This parcel doesn\'t fit that trip:';
 
   @override
@@ -4691,10 +4877,34 @@ class LEn extends L {
   String get rejectDeadline => 'It would arrive after the deadline.';
 
   @override
-  String get rejectTiming => 'The dates don\'t line up.';
+  String get rejectPickupWindow =>
+      'The traveler can’t collect the parcel during its pickup window.';
+
+  @override
+  String get rejectPickupStop =>
+      'This trip doesn\'t stop in the parcel\'s pickup city or country.';
+
+  @override
+  String get rejectDeliveryStop =>
+      'This trip doesn\'t stop in the parcel\'s delivery city or country.';
+
+  @override
+  String get rejectTiming =>
+      'This trip goes the other way or in the wrong order.';
+
+  @override
+  String get rejectTripTiming =>
+      'This trip has already left the pickup city, or no longer takes parcels there.';
+
+  @override
+  String get findTravelersRouteDetails => 'Route details';
 
   @override
   String get rejectRoute => 'The detour from the route is too large.';
+
+  @override
+  String get rejectPlaceUnavailable =>
+      'One of the places isn\'t available for matching right now.';
 
   @override
   String get rejectClosed => 'One of them is no longer open.';
@@ -4720,9 +4930,6 @@ class LEn extends L {
   String tripLeaves(String date) {
     return 'Leaves $date';
   }
-
-  @override
-  String get tripArrives => 'Arrives';
 
   @override
   String get tripSpace => 'Space left';
@@ -4778,19 +4985,8 @@ class LEn extends L {
   String get homeMatchesTitle => 'Matches for you';
 
   @override
-  String get homeMatchesEmptyTitle => 'No matches yet';
-
-  @override
-  String get homeMatchesSenderNone =>
-      'Post a parcel and the travelers who fit it will show up here.';
-
-  @override
   String get homeMatchesSenderWaiting =>
       'No traveler fits your open parcels yet. We\'ll show them here as soon as one does.';
-
-  @override
-  String get homeMatchesTravelerNone =>
-      'Add a journey and the parcels that fit it will show up here.';
 
   @override
   String get homeMatchesTravelerWaiting =>
@@ -4969,7 +5165,7 @@ class LEn extends L {
 
   @override
   String get notificationTravelerInterested =>
-      'A traveler can carry your parcel';
+      'A traveler is interested in carrying your parcel';
 
   @override
   String get journeyModeSea => 'Ferry';
@@ -5353,9 +5549,6 @@ class LEn extends L {
 
   @override
   String get offerUseListed => 'Use their price';
-
-  @override
-  String get tripPrice => 'Price';
 
   @override
   String get trackingNumberLabel => 'Tracking number';
@@ -6622,4 +6815,271 @@ class LEn extends L {
 
   @override
   String get notificationFerryTicketResubmit => 'We need a new ferry ticket';
+
+  @override
+  String get payoutHistoryLoadMore => 'Load more payouts';
+
+  @override
+  String get payoutSetupUnavailable => 'Payout setup is currently unavailable.';
+
+  @override
+  String get payoutSetupTravelerRequired =>
+      'Payout setup is available to travelers. Enable the traveler role in your profile to continue.';
+
+  @override
+  String get payoutSetupEmailRequired =>
+      'Confirm your email address to set up payouts.';
+
+  @override
+  String get payoutSetupVerifyEmail => 'Confirm email';
+
+  @override
+  String get payoutEurConnectOff => 'Stripe setup is currently unavailable.';
+
+  @override
+  String get payoutEurNoCountries =>
+      'Stripe setup is unavailable because no account country is open.';
+
+  @override
+  String get payoutEurCountryMismatch =>
+      'Your Stripe account is registered in a different country.';
+
+  @override
+  String get payoutEurSetupInProgress =>
+      'Your Stripe account setup has started. Continue with Stripe to finish it.';
+
+  @override
+  String get payoutDzdChoiceOff =>
+      'DZD is currently unavailable as a new payment choice.';
+
+  @override
+  String get payoutDzdEvidenceUnavailable =>
+      'Cheque upload is currently unavailable. Currency preferences are managed separately.';
+
+  @override
+  String get payoutPreferenceUnavailable =>
+      'This choice is currently unavailable.';
+
+  @override
+  String get payoutEurChooseBeforeSetup =>
+      'To start Stripe setup, first choose a payout preference that includes EUR.';
+
+  @override
+  String get payoutDzdConsentAction => 'Accept DZD for future payments';
+
+  @override
+  String get payoutDzdConsentBody =>
+      'You can accept DZD for future payments separately from your cheque review.';
+
+  @override
+  String get payoutDzdConsentKeepEur =>
+      'Your EUR choice will also apply to future payments.';
+
+  @override
+  String get payoutRevisionChanged =>
+      'Your payout settings changed. Review them before trying again.';
+
+  @override
+  String get payoutDzdRevisionChanged =>
+      'Your saved DZD information changed. Review this form before submitting it again.';
+
+  @override
+  String get payoutDzdReviewApproved => 'Cheque approved';
+
+  @override
+  String get payoutDetailSetupScope =>
+      'Any saved destination for this payout stays in place. Check its status here after setup.';
+
+  @override
+  String get paymentPayoutPreferenceRequired =>
+      'Payment can begin once the traveler chooses a payout currency.';
+
+  @override
+  String get paymentPayoutAccountRequired =>
+      'The traveler needs to finish setting up their euro payout account before you can pay. Try again later.';
+
+  @override
+  String get paymentPayoutProfilesDisabled =>
+      'Payments for this delivery are paused while payout setup is unavailable.';
+
+  @override
+  String get paymentCurrencyNotAccepted =>
+      'The available payment currencies don’t match the traveler’s payout choice.';
+
+  @override
+  String get paymentFundingRouteUnavailable =>
+      'No payment method can be used for this delivery right now.';
+
+  @override
+  String get guestShareUnavailable =>
+      'This payment link cannot be shared right now.';
+
+  @override
+  String get guestManagePaymentLink => 'Manage payment link';
+
+  @override
+  String get guestPaymentUnavailable =>
+      'No payment methods are available for this link right now.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'Other trips that could work';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'They need a change to your parcel\'s city or dates first.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trips could work',
+      one: '1 trip could work',
+    );
+    return 'No traveler matches your parcel exactly yet. $_temp0 if you change your parcel.';
+  }
+
+  @override
+  String get updateParcelTitle => 'Update your parcel for this trip';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Change delivery to $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Change pickup to $city';
+  }
+
+  @override
+  String get updateParcelDates => 'Change my parcel\'s dates';
+
+  @override
+  String get updateParcelToFit => 'Update my parcel to fit';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'A meeting point you chose in the old city is removed.';
+
+  @override
+  String get updateParcelOffersNote =>
+      'Any offer you already sent for this parcel is withdrawn.';
+
+  @override
+  String get updateParcelMoneyNote =>
+      'Your price, deposit and Boost stay the same.';
+
+  @override
+  String get updateParcelConfirm => 'Update parcel';
+
+  @override
+  String get updateParcelDone => 'Parcel updated.';
+
+  @override
+  String get updateParcelNotAllowed =>
+      'This parcel can\'t be changed any more.';
+
+  @override
+  String get updateParcelStale =>
+      'These changes are no longer possible. Refresh the list and try again.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'Local time in $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'Leaves after arriving';
+
+  @override
+  String get routeTransferOnArrival => 'On arrival';
+
+  @override
+  String get routeJourneyTime => 'Journey time';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'Calculated from a $duration journey';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'Entered by you · $duration';
+  }
+
+  @override
+  String get routeRecalculateAction => 'Recalculate from the arrival';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Times updated on $count legs',
+      one: 'Times updated on one leg',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'Continue the trip';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'Time here: $duration';
+  }
+
+  @override
+  String get routeOther => 'Other';
+
+  @override
+  String get routeHoursLabel => 'Hours';
+
+  @override
+  String get routeMinutesLabel => 'Minutes';
+
+  @override
+  String get tripDetailsTitle => 'Trip details';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'Departure at $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'Arrival at $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'Final arrival at $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'Transfer time: $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'Times are local to each city';
+
+  @override
+  String get itineraryStartsEarlier => 'The trip starts earlier';
+
+  @override
+  String get itineraryContinuesAfter => 'The trip continues after';
+
+  @override
+  String get itineraryParcelPickup => 'Your parcel boards here';
+
+  @override
+  String get itineraryParcelDropoff => 'Your parcel gets off here';
+
+  @override
+  String get tripYourParcel => 'Your parcel';
+
+  @override
+  String get homeNoDeliveriesYet => 'No active deliveries';
 }

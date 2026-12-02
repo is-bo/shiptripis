@@ -1,6 +1,8 @@
 """J1.3: real acceptance/handover plus historical and replay boundaries."""
 
 
+import pytest
+
 from django.contrib.admin import AdminSite
 from django.db import transaction
 from django.test import RequestFactory, TestCase
@@ -14,7 +16,7 @@ from apps.deals.activity import activity_state
 from apps.deals.cancellation import CancellationError, cancel_funded_deal
 from apps.deals.models import Deal, DealEvent
 from apps.deals.services import cancel_pending_deal
-from apps.finance.tests.factories import build_scenario
+from apps.finance.tests.factories import build_scenario, request_like
 from apps.parcels.lifecycle import sync_request_status, with_lifecycle
 from apps.parcels.admin import (
     DeliveryRequestAdmin,
@@ -30,6 +32,9 @@ from .phase4_factories import (
     record_recipient,
     release_delivery_code,
 )
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class ParcelLifecycleTests(TestCase):
@@ -240,9 +245,7 @@ class ParcelLifecycleTests(TestCase):
             self.assertEqual(sync_request_status(self.scenario.deal), 0)
             self.assert_status(state)
         for state in ("open", "awaiting_deposit", "expired", "cancelled"):
-            request = DeliveryRequest.objects.create(
-                sender=self.scenario.sender, kind="delivery", status=state
-            )
+            request = request_like(self.scenario.delivery_request, status=state)
             self.assertEqual(
                 with_lifecycle(ParcelRequest.objects.filter(pk=request.pk))
                 .get()

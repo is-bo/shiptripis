@@ -12,6 +12,7 @@ from rest_framework.test import APIClient, APITestCase
 
 from apps.locations.geography import normalize_search_name
 from apps.locations.models import AirportLocalityMapping, Place
+from apps.trips.models import Airport
 
 
 def _manifest(*, rename: str = "Jijel", inactive: bool = False) -> dict:
@@ -135,7 +136,10 @@ class GeographyImportTests(TestCase):
         self.assertEqual(locality.name, "Jijel Centre")
         self.assertEqual(locality.parent.name, "Jijel")
         self.assertEqual(AirportLocalityMapping.objects.count(), 1)
-        self.assertEqual(Place.objects.get(iata_code="GJL").legacy_airport.iata, "GJL")
+        # The importer keeps the IATA airport row the city names read.
+        self.assertEqual(
+            Airport.objects.get(iata="GJL").name, Place.objects.get(iata_code="GJL").name
+        )
 
     def test_deactivate_missing_is_source_scoped(self):
         _run_manifest(_manifest())
@@ -244,6 +248,21 @@ class GeographySearchApiTests(APITestCase):
         response = APIClient().get(reverse("geography-countries"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual({row["code"] for row in response.data}, {"DZ", "FR"})
+
+    def test_a_place_carries_the_clock_it_keeps(self):
+        jijel = APIClient().get(
+            reverse("geography-places"),
+            {"country": "DZ", "place_type": "locality", "q": "jijel"},
+        )
+        self.assertEqual(jijel.data["results"][0]["time_zone"], "Africa/Algiers")
+
+        # This fixture's Paris has no coordinates, so it takes its country's
+        # default rather than the clock of any other place.
+        paris = APIClient().get(
+            reverse("geography-places"),
+            {"country": "FR", "place_type": "locality", "q": "paris"},
+        )
+        self.assertEqual(paris.data["results"][0]["time_zone"], "Europe/Paris")
 
     def test_search_is_paginated_and_disambiguated(self):
         # Two bounded enrichment reads find the matching locality seeds and

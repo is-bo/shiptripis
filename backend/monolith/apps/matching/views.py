@@ -58,14 +58,6 @@ def _is_party(match: Match, user_id: int) -> bool:
     return user_id in (match.sender_id, match.traveler_id)
 
 
-def _product_retired_response() -> Response:
-    return _domain_error(
-        code="product_request_retired",
-        detail="ProductRequest/Kaba business flows are retired in Wassla V1.",
-        status_code=http.HTTP_410_GONE,
-    )
-
-
 def _domain_error(
     *,
     code: str,
@@ -110,7 +102,6 @@ def _match_read_queryset():
         "parcel__deliveryrequest__delivery_location",
         "parcel__deliveryrequest__pickup_place",
         "parcel__deliveryrequest__delivery_place",
-        "trip",
         "sender",
         "sender__profile_photo",
         "traveler",
@@ -176,11 +167,6 @@ class MatchDetailView(APIView):
             _match_read_queryset(),
             pk=pk,
         )
-        if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return Response(
-                {"detail": "ProductRequest history is admin-only in Wassla V1."},
-                status=http.HTTP_410_GONE,
-            )
         if not _is_party(match, request.user.id):
             return Response(
                 {"detail": "Not a party to this match."}, status=http.HTTP_403_FORBIDDEN
@@ -202,8 +188,6 @@ class MatchCancelView(APIView):
                 return Response(
                     {"detail": "Not a party."}, status=http.HTTP_403_FORBIDDEN
                 )
-            if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-                return _product_retired_response()
             if match.status != Match.Status.PENDING:
                 return Response(
                     {"detail": f"Cannot cancel match in status '{match.status}'."},
@@ -265,8 +249,6 @@ class OfferListView(APIView):
         )
         if not _is_party(match, request.user.id):
             return Response({"detail": "Not a party."}, status=http.HTTP_403_FORBIDDEN)
-        if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return _product_retired_response()
         offers = match.offers.select_related("deal__terms")
         return Response(
             OfferSerializer(
@@ -282,9 +264,7 @@ class OfferDeclineView(APIView):
 
     def post(self, request: Request, pk: int) -> Response:
         with transaction.atomic():
-            initial_offer = get_object_or_404(
-                Offer.objects.select_related("match__parcel"), pk=pk
-            )
+            initial_offer = get_object_or_404(Offer, pk=pk)
             match = get_object_or_404(
                 Match.objects.select_for_update(no_key=True), pk=initial_offer.match_id
             )
@@ -297,8 +277,6 @@ class OfferDeclineView(APIView):
                     detail="Only a party to this match may decline its offer.",
                     status_code=http.HTTP_403_FORBIDDEN,
                 )
-            if initial_offer.match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-                return _product_retired_response()
             if offer.proposer_id == request.user.id:
                 return _domain_error(
                     code="not_authorized",
@@ -352,8 +330,7 @@ class OfferDeclineView(APIView):
 class MatchChatEligibilityView(APIView):
     """Whether the caller may open chat for this match.
 
-    Chat is gated on funding for the match's accepted offer: V1 checks the
-    Deal's ``funded_at`` and legacy matches check a succeeded PaymentIntent.
+    Chat is gated on funding: the match's Deal must have ``funded_at``.
     No funding, no chat. This protects both parties (no pre-payment harassment
     funnel) and matches our user-privacy obligation -- counterparty PII flows
     only after both have committed money + acceptance.
@@ -379,13 +356,12 @@ class MatchChatEligibilityView(APIView):
 
     def get(self, request: Request, pk: int) -> Response:
         match = get_object_or_404(
-            Match.objects.select_related("parcel").only(
+            Match.objects.only(
                 "id",
                 "sender_id",
                 "traveler_id",
                 "status",
                 "journey_id",
-                "parcel__kind",
             ),
             pk=pk,
         )
@@ -413,9 +389,7 @@ class OfferWithdrawView(APIView):
 
     def post(self, request: Request, pk: int) -> Response:
         with transaction.atomic():
-            initial_offer = get_object_or_404(
-                Offer.objects.select_related("match__parcel"), pk=pk
-            )
+            initial_offer = get_object_or_404(Offer, pk=pk)
             match = get_object_or_404(
                 Match.objects.select_for_update(no_key=True), pk=initial_offer.match_id
             )
@@ -429,8 +403,6 @@ class OfferWithdrawView(APIView):
                     detail="Only the proposer may withdraw this offer.",
                     status_code=http.HTTP_403_FORBIDDEN,
                 )
-            if initial_offer.match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-                return _product_retired_response()
             if deadline_passed(offer, at=timezone.now()):
                 return _offer_expired_response(offer)
             if offer.status != Offer.Status.PENDING:

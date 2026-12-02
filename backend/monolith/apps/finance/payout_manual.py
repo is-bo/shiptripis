@@ -20,6 +20,7 @@ from .payout_domain import (
 from .payout_execution import _lock_payout_aggregate
 from .payout_profiles import require_capabilities
 from .payout_reconciliation import notify_payout_state
+from .payout_snapshots import SETTLEMENT_CURRENCY, payout_source_matches
 from .money import convert_eur_cents
 from .payout_setup_reconciliation import SETTLEMENT_BASES
 
@@ -36,7 +37,7 @@ def authorize(actor):
         raise PermissionDenied("Manual DZD execution is disabled.")
 
 
-def _gate(payout, balance):
+def _gate(payout, balance, sources):
     from config.settings.payments import payment_mode
     from .mode_safety import require_object_mode
     from .payout_manual_profiles import approved_profile
@@ -88,6 +89,32 @@ def _gate(payout, balance):
         payout.amount_eur_cents, to_currency="DZD", rate_micros=payout.fx_rate_micros
     ):
         raise ValidationError("Frozen settlement amount is inconsistent.")
+    funding = tuple(source for source in sources if source.status == "succeeded" and not source.is_unapplied)
+    # A posting deposit captured in another currency can pay only the platform
+    # fee; it is fee money, never this payout's source, so it alone is exempt
+    # from the source check, and only while its credit stays inside that fee.
+    terms = getattr(deal, "terms", None)
+    fee_ids = {
+        source.pk
+        for source in funding
+        if source.order_id == balance.credit_source_id
+        and SETTLEMENT_CURRENCY.get(source.provider) != payout.payout_currency
+        and balance.credited_eur_cents
+        <= (int(terms.platform_total_minor) if terms else 0)
+    }
+    fx = next((source for source in funding if source.pk == payout.fx_source_attempt_id), None)
+    if (
+        fx is None
+        or fx.fx_settings_version_id != payout.fx_settings_version_id
+        or fx.fx_source != payout.fx_source
+        or fx.fx_snapshot_at != payout.fx_snapshot_at
+        or any(
+            not payout_source_matches(payout, source)
+            for source in funding
+            if source.pk not in fee_ids
+        )
+    ):
+        raise ValidationError("Frozen Chargily funding provenance is inconsistent.")
     version = payout.active_instruction_version
     if (
         not version
@@ -167,7 +194,7 @@ def _attempt(payout, actor, sequence):
 def prepare(*, actor, payout_id, expected_state_version):
     authorize(actor)
     payout, balance, sources = _lock_payout_aggregate(payout_id)
-    _gate(payout, balance)
+    _gate(payout, balance, sources)
     if payout.state_version != expected_state_version or payout.status != "eligible":
         raise ValidationError("Instruction revision conflict.")
     require_uncommitted(payout)
@@ -189,13 +216,7 @@ def prepare(*, actor, payout_id, expected_state_version):
     needed = payout.amount_eur_cents
     credited = balance.credited_eur_cents
     for source in sources:
-        if (
-            source.status != "succeeded"
-            or not source.succeeded_at
-            or source.is_unapplied
-            or source.provider_mode != payout.provider_mode
-            or source.provider not in ("stripe", "chargily")
-        ):
+        if not payout_source_matches(payout, source):
             continue
         available = source_available_cents(source)
         if source.order_id == balance.credit_source_id:
@@ -231,14 +252,36 @@ def prepare(*, actor, payout_id, expected_state_version):
     return payout
 
 
+def _check_allocations(payout, attempt, balance, sources):
+    valid = {source.pk: source for source in sources if payout_source_matches(payout, source)}
+    total = credited = 0
+    allocations = PayoutFundingAllocation.objects.filter(
+        payout=payout, attempt=attempt, release__isnull=True,
+    )
+    for allocation in allocations:
+        source = valid.get(allocation.source_attempt_id)
+        if (
+            source is None or allocation.provider != source.provider
+            or allocation.provider_mode != source.provider_mode
+            or allocation.currency != source.payment_currency
+        ):
+            raise ValidationError("Prepared funding no longer matches this instruction.")
+        total += allocation.amount_eur_cents
+        if source.order_id == balance.credit_source_id:
+            credited += allocation.amount_eur_cents
+    if total != payout.amount_eur_cents or credited > balance.credited_eur_cents:
+        raise ValidationError("Prepared funding does not cover this instruction.")
+
+
 @transaction.atomic
 def begin(*, actor, payout_id, sequence):
     authorize(actor)
-    payout, balance, _ = _lock_payout_aggregate(payout_id)
-    _gate(payout, balance)
+    payout, balance, sources = _lock_payout_aggregate(payout_id)
+    _gate(payout, balance, sources)
     attempt = _attempt(payout, actor, sequence)
     if attempt.status != "prepared" or payout.status != "scheduled":
         raise ValidationError("Instruction is not prepared.")
+    _check_allocations(payout, attempt, balance, sources)
     attempt.status, attempt.committed_at = "dispatch_committed", timezone.now()
     attempt.save(update_fields=["status", "committed_at"])
     payout.status = "processing"
@@ -287,7 +330,7 @@ def confirm(
     authorize(actor)
     if confirmed is not True or type(settled) is not bool:
         raise ValidationError("Explicit exact-transfer attestation is required.")
-    payout, balance, _ = _lock_payout_aggregate(payout_id)
+    payout, balance, sources = _lock_payout_aggregate(payout_id)
     attempt = _attempt(payout, actor, sequence)
     if payout.status == "paid" and attempt.status == "succeeded":
         if (
@@ -298,9 +341,10 @@ def confirm(
         ):
             raise ValidationError("Settlement replay conflicts with recorded evidence.")
         return payout
-    _gate(payout, balance)
+    _gate(payout, balance, sources)
     if attempt.status not in ("dispatch_committed", "sent") or not attempt.committed_at:
         raise ValidationError("Transfer has not been committed.")
+    _check_allocations(payout, attempt, balance, sources)
     evidence = PayoutEvidence.objects.select_for_update(no_key=True).get(
         public_reference=evidence_reference,
         owner=actor,

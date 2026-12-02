@@ -278,7 +278,7 @@ class InterestView(_MemberDiscoveryView):
         body = InterestCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         try:
-            interest, created = register_interest(
+            interest, created, differences = register_interest(
                 traveler=request.user,
                 request_id=pk,
                 journey_id=body.validated_data["journey_id"],
@@ -291,6 +291,7 @@ class InterestView(_MemberDiscoveryView):
                 "journey_id": interest.journey_id,
                 "sent_at": interest.created_at.isoformat(),
                 "created": created,
+                "differences": list(differences),
             },
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )

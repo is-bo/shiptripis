@@ -1,5 +1,7 @@
 """Authoritative trust-review transitions arm one localized email obligation."""
 
+import pytest
+
 from django.test import TestCase
 
 from apps.finance.tests.factories import build_scenario, make_user
@@ -9,6 +11,9 @@ from apps.trips.models import JourneyLeg, JourneyLegProof
 
 from ..permissions import AdminRole, assign_admin_roles
 from ..services import review_flight_proof, review_kyc_submission
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class KycStatusEmailTests(TestCase):

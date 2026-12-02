@@ -37,8 +37,11 @@ from apps.trips.transport_rules import sea_crossing_active_exists, sea_legs_enab
 
 from .compatibility import (
     ACTIVE_DEAL_STATUSES,
+    ADJUSTABLE_TIMING_CODES,
+    ROUTE_STOP_CODES,
     CompatibilityResult,
     evaluate_compatibility,
+    evaluate_route_alternative,
     _matching_locality_id,
 )
 from .listed_price import ListedPrice, listed_reward
@@ -72,6 +75,9 @@ class CandidateEvaluation:
             ),
             "pickup_place": place_summary(request.pickup_place),
             "delivery_place": place_summary(request.delivery_place),
+            # The mobile card shows the category instead of a weight for
+            # documents, so the two facts always travel together.
+            "category": request.category,
             "actual_weight_kg": str(self.delivery_request.actual_weight_kg),
             "ready_window_start": self.delivery_request.ready_window_start,
             "ready_window_end": self.delivery_request.ready_window_end,
@@ -148,6 +154,7 @@ class CandidateEvaluation:
             "delivery_request": self._request_block(),
             "journey": self._journey_block(compatibility),
             "compatibility": compatibility,
+            "route_difference": public_route_difference(self.compatibility),
             "pricing": public_pricing_payload(
                 self.pricing.as_dict() if self.pricing else None,
                 include_recommendation=include_recommendation,
@@ -182,6 +189,7 @@ class CandidateEvaluation:
             "delivery_request": self._request_block(cards=True),
             "journey": self._journey_block(compatibility, cards=True),
             "compatibility": compatibility,
+            "route_difference": public_route_difference(self.compatibility),
             "pricing": public_pricing_payload(
                 self.pricing.as_dict() if self.pricing else None,
                 include_recommendation=False,
@@ -219,6 +227,50 @@ def _endpoint(location, place: Place | None, *, cards: bool) -> dict | None:
     return _place_summary(place)
 
 
+def public_route_difference(compatibility: CompatibilityResult) -> dict | None:
+    """The trip stops a route alternative asks the sender to reach for.
+
+    Each side is a card-level catalogue place and a whole-kilometre
+    straight-line gap between two cities both parties already name; the exact
+    handover points never ride here.
+    """
+
+    difference = compatibility.route_difference
+    if difference is None:
+        return None
+
+    def side(place: Place | None, metres: int | None) -> dict | None:
+        if place is None:
+            return None
+        return {"place": card_place(place), "distance_km": round((metres or 0) / 1000)}
+
+    return {
+        "pickup": side(difference.pickup_place, difference.pickup_distance_meters),
+        "delivery": side(
+            difference.delivery_place, difference.delivery_distance_meters
+        ),
+    }
+
+
+def _sort_group(compatibility: CompatibilityResult) -> tuple[int, int, bool]:
+    """Direct fit first, then an exact-route date conflict, then an alternative.
+
+    Alternatives are ordered by the straight-line gap they add, and at an equal
+    gap a date-fitting one comes before one that also needs new dates.
+    """
+
+    if compatibility.compatible:
+        return (0, 0, False)
+    difference = compatibility.route_difference
+    if difference is None:
+        return (1, 0, False)
+    return (
+        2,
+        difference.distance_meters,
+        bool(ADJUSTABLE_TIMING_CODES.intersection(compatibility.rejection_codes)),
+    )
+
+
 def phase2_policy() -> Phase2Policy:
     return Phase2Policy.from_settings(get_active_business_settings())
 
@@ -249,22 +301,20 @@ def _place_matching_prefetches(*relations: str) -> list[Prefetch]:
     ]
 
 
-def _stop_flag(field: str, *, offset: int):
-    """The stop option at this leg's origin (offset 0) or destination (offset 1).
-
-    A stop with no detail row accepts both pickup and drop-off (spec 5.1).
-    """
-
+def _stop_value(field: str, *, offset: int):
     position = OuterRef("position") + offset if offset else OuterRef("position")
+    return Subquery(
+        JourneyStopDetail.objects.filter(
+            journey_id=OuterRef("journey_id"), position=position
+        ).values(field)[:1]
+    )
+
+
+def _stop_flag(field: str, *, offset: int):
+    """A stop with no detail row accepts both pickup and drop-off."""
+
     return Coalesce(
-        Subquery(
-            JourneyStopDetail.objects.filter(
-                journey_id=OuterRef("journey_id"), position=position
-            ).values(field)[:1],
-            output_field=BooleanField(),
-        ),
-        Value(True),
-        output_field=BooleanField(),
+        _stop_value(field, offset=offset), Value(True), output_field=BooleanField()
     )
 
 
@@ -324,6 +374,8 @@ def _matching_leg_queryset(*, at):
             sea_crossing_active_value=sea_crossing_active_exists(),
             origin_accepts_pickup_value=_stop_flag("accepts_pickup", offset=0),
             destination_accepts_dropoff_value=_stop_flag("accepts_dropoff", offset=1),
+            origin_window_start_value=_stop_value("window_start", offset=0),
+            origin_window_end_value=_stop_value("window_end", offset=0),
         )
         .order_by("position", "pk")
     )
@@ -473,6 +525,7 @@ def evaluate_candidate(
     policy: Phase2Policy,
     at=None,
     route_provider: RouteProvider | None = None,
+    alternatives: bool = False,
 ) -> CandidateEvaluation:
     at = at or timezone.now()
     compatibility = evaluate_compatibility(
@@ -482,10 +535,25 @@ def evaluate_candidate(
         at=at,
         route_provider=route_provider,
     )
+    if (
+        alternatives
+        and not compatibility.discoverable
+        and compatibility.rejection_codes
+        and ROUTE_STOP_CODES.issuperset(compatibility.rejection_codes)
+    ):
+        alternative = evaluate_route_alternative(
+            delivery_request=delivery_request,
+            journey=journey,
+            policy=policy,
+            at=at,
+            route_provider=route_provider,
+        )
+        if alternative is not None:
+            compatibility = alternative
     pricing = None
     ranking = None
     listed = None
-    if compatibility.compatible:
+    if compatibility.discoverable:
         assert compatibility.matched_distance_meters is not None
         assert compatibility.delivery_at is not None
         pricing = calculate_pricing_quote(
@@ -496,12 +564,13 @@ def evaluate_candidate(
             estimated_arrival_at=compatibility.delivery_at,
             policy=policy,
         )
-        ranking = rank_compatible_candidate(
-            compatibility=compatibility,
-            delivery_request=delivery_request,
-            policy=policy,
-            at=at,
-        )
+        if compatibility.compatible:
+            ranking = rank_compatible_candidate(
+                compatibility=compatibility,
+                delivery_request=delivery_request,
+                policy=policy,
+                at=at,
+            )
         if journey.has_price:
             # The switch comes from the revision that priced this match, so a
             # listed price never mixes two revisions. Parsed, not queried.
@@ -527,91 +596,86 @@ def compatible_journeys_for_request(
     at=None,
 ) -> list[CandidateEvaluation]:
     at = at or timezone.now()
+    if (
+        delivery_request.ready_window_start is None
+        or delivery_request.ready_window_end is None
+        or delivery_request.deadline_at is None
+    ):
+        return []
     delivery_request.has_active_deal_value = delivery_request.deals.filter(
         status__in=ACTIVE_DEAL_STATUSES
     ).exists()
     route_provider = get_route_provider(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
     )
-    overlapping_leg = JourneyLeg.objects.filter(
-        journey_id=OuterRef("pk"),
-        depart_at__lte=delivery_request.ready_window_end,
-    ).filter(
-        Q(arrive_at__isnull=True)
-        | Q(arrive_at__gte=delivery_request.ready_window_start)
+    # Preserve room for potential direct fits inside the capped scan.
+    possible_timing_fit = (
+        Exists(
+            JourneyLeg.objects.filter(
+                journey_id=OuterRef("pk"),
+                depart_at__gt=at,
+                depart_at__gte=delivery_request.ready_window_start,
+                depart_at__lt=delivery_request.deadline_at,
+            )
+        )
+        if delivery_request.ready_window_end > at
+        else Value(False)
     )
-    canonical = delivery_request.schema_version >= 3
-    if canonical:
-        pickup_locality = delivery_request.pickup_place
-        delivery_locality = delivery_request.delivery_place
-        if pickup_locality.place_type == Place.PlaceType.AIRPORT:
-            mapping = pickup_locality.airport_mappings.filter(
-                active=True,
-                is_primary=True,
-                relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-                locality__active=True,
-            ).first()
-            pickup_locality = mapping.locality if mapping else None
-        if delivery_locality.place_type == Place.PlaceType.AIRPORT:
-            mapping = delivery_locality.airport_mappings.filter(
-                active=True,
-                is_primary=True,
-                relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-                locality__active=True,
-            ).first()
-            delivery_locality = mapping.locality if mapping else None
-        if pickup_locality is None or delivery_locality is None:
-            return []
-        pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            _canonical_node_mapping_q(
-                relation="origin_place", locality_id=pickup_locality.pk
-            )
-            | _canonical_node_mapping_q(
-                relation="destination_place", locality_id=pickup_locality.pk
-            )
-            | Q(origin_place_id=pickup_locality.pk)
-            | Q(destination_place_id=pickup_locality.pk)
+    pickup_locality = delivery_request.pickup_place
+    delivery_locality = delivery_request.delivery_place
+    if pickup_locality.place_type == Place.PlaceType.AIRPORT:
+        mapping = pickup_locality.airport_mappings.filter(
+            active=True,
+            is_primary=True,
+            relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+            locality__active=True,
+        ).first()
+        pickup_locality = mapping.locality if mapping else None
+    if delivery_locality.place_type == Place.PlaceType.AIRPORT:
+        mapping = delivery_locality.airport_mappings.filter(
+            active=True,
+            is_primary=True,
+            relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+            locality__active=True,
+        ).first()
+        delivery_locality = mapping.locality if mapping else None
+    if pickup_locality is None or delivery_locality is None:
+        return []
+    pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
+        _canonical_node_mapping_q(relation="origin_place", locality_id=pickup_locality.pk)
+        | _canonical_node_mapping_q(
+            relation="destination_place", locality_id=pickup_locality.pk
         )
-        delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            _canonical_node_mapping_q(
-                relation="origin_place", locality_id=delivery_locality.pk
-            )
-            | _canonical_node_mapping_q(
-                relation="destination_place", locality_id=delivery_locality.pk
-            )
-            | Q(origin_place_id=delivery_locality.pk)
-            | Q(destination_place_id=delivery_locality.pk)
+        | Q(origin_place_id=pickup_locality.pk)
+        | Q(destination_place_id=pickup_locality.pk)
+    )
+    delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
+        _canonical_node_mapping_q(
+            relation="origin_place", locality_id=delivery_locality.pk
         )
-    else:
-        pickup_location = delivery_request.pickup_location
-        delivery_location = delivery_request.delivery_location
-        pickup_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            Q(origin_id=pickup_location.pk)
-            | Q(destination_id=pickup_location.pk)
-            | Q(
-                origin__airport_id=pickup_location.airport_id,
-                origin__airport_id__isnull=False,
-            )
-            | Q(
-                destination__airport_id=pickup_location.airport_id,
-                destination__airport_id__isnull=False,
-            )
+        | _canonical_node_mapping_q(
+            relation="destination_place", locality_id=delivery_locality.pk
         )
-        delivery_node = JourneyLeg.objects.filter(journey_id=OuterRef("pk")).filter(
-            Q(origin_id=delivery_location.pk)
-            | Q(destination_id=delivery_location.pk)
-            | Q(
-                origin__airport_id=delivery_location.airport_id,
-                origin__airport_id__isnull=False,
-            )
-            | Q(
-                destination__airport_id=delivery_location.airport_id,
-                destination__airport_id__isnull=False,
-            )
-        )
+        | Q(origin_place_id=delivery_locality.pk)
+        | Q(destination_place_id=delivery_locality.pk)
+    )
+    # A direct or alternative fit boards and leaves inside the parcel's two
+    # countries, so no other journey can carry it.
+    pickup_country_leg = JourneyLeg.objects.filter(
+        journey_id=OuterRef("pk"),
+        origin_place__country_id=pickup_locality.country_id,
+    )
+    delivery_country_leg = JourneyLeg.objects.filter(
+        journey_id=OuterRef("pk"),
+        destination_place__country_id=delivery_locality.country_id,
+    )
     from apps.trips.lifecycle import discoverable
     queryset = (
         discoverable(_matching_journey_queryset(at=at), at=at)
+        .filter(
+            Exists(pickup_country_leg),
+            Exists(delivery_country_leg),
+        )
         .filter(
             traveler__is_active=True,
             traveler__is_banned=False,
@@ -619,11 +683,10 @@ def compatible_journeys_for_request(
         )
         .exclude(traveler_id=delivery_request.sender_id)
         .filter(not_blocked_with(delivery_request.sender_id, "traveler_id"))
-        .alias(has_overlapping_leg=Exists(overlapping_leg))
-        .filter(has_overlapping_leg=True)
         .annotate(
             has_exact_pickup_node=Exists(pickup_node),
             has_exact_delivery_node=Exists(delivery_node),
+            has_possible_timing_fit=possible_timing_fit,
         )
     )
     if delivery_request.target_traveler_id is not None:
@@ -631,6 +694,7 @@ def compatible_journeys_for_request(
     queryset = queryset.order_by(
         "-has_exact_pickup_node",
         "-has_exact_delivery_node",
+        "-has_possible_timing_fit",
         "-published_at",
         "pk",
     )[: policy.candidate_scan_limit]
@@ -646,19 +710,21 @@ def compatible_journeys_for_request(
             policy=policy,
             at=at,
             route_provider=route_provider,
+            alternatives=True,
         )
         for journey in journeys
     ]
-    compatible = [row for row in evaluations if row.compatibility.compatible]
-    compatible.sort(
+    discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
+    discoverable_rows.sort(
         key=lambda row: (
+            _sort_group(row.compatibility),
             -(row.ranking or {}).get("score", 0),
             row.compatibility.added_distance_meters,
-            row.compatibility.pickup_at,
+            row.compatibility.covered_legs[0].depart_at,
             row.journey.pk,
         )
     )
-    return compatible[: policy.result_limit]
+    return discoverable_rows[: policy.result_limit]
 
 
 def compatible_requests_for_journey(
@@ -673,36 +739,30 @@ def compatible_requests_for_journey(
         external_call_budget=settings.ROUTE_PROVIDER_MAX_EXTERNAL_CALLS_PER_MATCHING_REQUEST
     )
     legs = list(journey._matching_legs)
-    if not legs:
+    future_departures = [leg.depart_at for leg in legs if leg.depart_at > at]
+    if not future_departures:
         return []
     _attach_sea_switch([journey])
-    first_departure = legs[0].depart_at
-    # A pickup can occur inside the final DRIVE leg after that leg departs.
-    # Use its arrival as the route coverage end; an open-ended leg conservatively
-    # falls back to departure and is then decided by hard compatibility.
-    coverage_end = legs[-1].arrive_at or legs[-1].depart_at
-    canonical_journey = journey.schema_version >= 2
-    if canonical_journey:
-        route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
-        route_localities = {
-            locality_id
-            for locality_id in (_matching_locality_id(place) for place in route_nodes)
-            if locality_id is not None
-        }
-        node_ids = set()
-        airport_ids = set()
-    else:
-        route_nodes = [legs[0].origin, *[leg.destination for leg in legs]]
-        node_ids = {location.pk for location in route_nodes}
-        airport_ids = {
-            location.airport_id
-            for location in route_nodes
-            if location.airport_id is not None
-        }
+    route_nodes = [legs[0].origin_place, *[leg.destination_place for leg in legs]]
+    route_localities = {
+        locality_id
+        for locality_id in (_matching_locality_id(place) for place in route_nodes)
+        if locality_id is not None
+    }
     active_deal = Deal.objects.filter(
         delivery_request_id=OuterRef("pk"),
         status__in=ACTIVE_DEAL_STATUSES,
     )
+    # A direct or alternative fit boards and leaves inside this trip's own stop
+    # countries, so no other request can ride it.
+    boarding_countries = {
+        leg.origin_place.country_id for leg in legs if leg.origin_place is not None
+    }
+    arrival_countries = {
+        leg.destination_place.country_id
+        for leg in legs
+        if leg.destination_place is not None
+    }
     queryset = (
         # K7-E: the places (with parents and served mappings) are read for
         # every candidate by compatibility and by the request block.
@@ -715,18 +775,17 @@ def compatible_requests_for_journey(
         )
         .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
-            schema_version=3 if canonical_journey else 2,
             status=ParcelRequest.Status.OPEN,
             sender__is_active=True,
             sender__is_banned=False,
-            ready_window_start__lte=coverage_end,
-            ready_window_end__gte=first_departure,
-            deadline_at__gte=first_departure,
+            deadline_at__isnull=False,
             # Dimensions are optional (Phase 8F-B). Filtering on them here
             # would have made every unmeasured request invisible to every
             # traveller — a posted request nobody can find is worse than the
             # bounce the rule was meant to prevent.
             actual_weight_kg__isnull=False,
+            pickup_place__country_id__in=boarding_countries,
+            delivery_place__country_id__in=arrival_countries,
         )
         .filter(
             Q(target_traveler__isnull=True) | Q(target_traveler_id=journey.traveler_id)
@@ -736,15 +795,20 @@ def compatible_requests_for_journey(
         .annotate(has_active_deal_value=Exists(active_deal))
         .filter(has_active_deal_value=False)
         .annotate(
+            has_possible_timing_fit=Case(
+                When(
+                    ready_window_start__lte=max(future_departures),
+                    ready_window_end__gt=at,
+                    deadline_at__gt=min(future_departures),
+                    then=Value(1),
+                ),
+                default=Value(0),
+                output_field=IntegerField(),
+            ),
             has_exact_pickup_node=Case(
                 When(
                     _canonical_place_in_localities_q(
                         field="pickup_place", locality_ids=route_localities
-                    )
-                    if canonical_journey
-                    else (
-                        Q(pickup_location_id__in=node_ids)
-                        | Q(pickup_location__airport_id__in=airport_ids)
                     ),
                     then=Value(1),
                 ),
@@ -755,11 +819,6 @@ def compatible_requests_for_journey(
                 When(
                     _canonical_place_in_localities_q(
                         field="delivery_place", locality_ids=route_localities
-                    )
-                    if canonical_journey
-                    else (
-                        Q(delivery_location_id__in=node_ids)
-                        | Q(delivery_location__airport_id__in=airport_ids)
                     ),
                     then=Value(1),
                 ),
@@ -770,6 +829,7 @@ def compatible_requests_for_journey(
         .order_by(
             "-has_exact_pickup_node",
             "-has_exact_delivery_node",
+            "-has_possible_timing_fit",
             "-created_at",
             "pk",
         )[: policy.candidate_scan_limit]
@@ -781,19 +841,21 @@ def compatible_requests_for_journey(
             policy=policy,
             at=at,
             route_provider=route_provider,
+            alternatives=True,
         )
         for delivery_request in queryset
     ]
-    compatible = [row for row in evaluations if row.compatibility.compatible]
-    compatible.sort(
+    discoverable_rows = [row for row in evaluations if row.compatibility.discoverable]
+    discoverable_rows.sort(
         key=lambda row: (
+            _sort_group(row.compatibility),
             -(row.ranking or {}).get("score", 0),
             row.compatibility.added_distance_meters,
             row.delivery_request.created_at,
             row.delivery_request.pk,
         )
     )
-    return compatible[: policy.result_limit]
+    return discoverable_rows[: policy.result_limit]
 
 
 def explain_candidate(*, delivery_request_id: int, journey_id: int, at=None):
@@ -827,4 +889,5 @@ def explain_candidate(*, delivery_request_id: int, journey_id: int, at=None):
         policy=policy,
         at=at,
         route_provider=route_provider,
+        alternatives=True,
     )

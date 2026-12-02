@@ -624,7 +624,7 @@ class DeliveryRequestDraft {
     required this.readyWindowStart,
     required this.readyWindowEnd,
     required this.deadlineAt,
-    required this.actualWeightKg,
+    this.actualWeightKg,
     required this.declaredValueEurCents,
     required this.senderProposedRewardEurCents,
     required this.title,
@@ -649,7 +649,11 @@ class DeliveryRequestDraft {
   final DateTime readyWindowStart;
   final DateTime readyWindowEnd;
   final DateTime deadlineAt;
-  final double actualWeightKg;
+
+  /// Null for a category the server weighs itself (documents): omitted from
+  /// the body rather than sent as zero, which the server refuses
+  /// (`documents_have_no_weight`).
+  final double? actualWeightKg;
 
   /// Optional. All three together or none — the server accepts an empty set
   /// and refuses a partial one, because a volume needs three sides.
@@ -690,7 +694,8 @@ class DeliveryRequestDraft {
     'ready_window_start': readyWindowStart.toUtc().toIso8601String(),
     'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
     'deadline_at': deadlineAt.toUtc().toIso8601String(),
-    'actual_weight_kg': actualWeightKg.toStringAsFixed(2),
+    if (actualWeightKg != null)
+      'actual_weight_kg': actualWeightKg!.toStringAsFixed(2),
     if (lengthCm != null) 'length_cm': lengthCm!.toStringAsFixed(2),
     if (widthCm != null) 'width_cm': widthCm!.toStringAsFixed(2),
     if (heightCm != null) 'height_cm': heightCm!.toStringAsFixed(2),
@@ -701,18 +706,12 @@ class DeliveryRequestDraft {
       'posting_deposit_eur_cents': postingDepositEurCents,
     'title': title,
     'description': description,
-    'category': _categoryWire(category),
+    'category': itemCategoryWire(category),
     'handling_notes': handlingNotes,
     'fragile': fragile,
     'item_photo_media_id': itemPhotoMediaId,
     if (targetTravelerId != null) 'target_traveler_id': targetTravelerId,
     ...acknowledgements.toJson(),
-  };
-
-  static String _categoryWire(ItemCategory category) => switch (category) {
-    ItemCategory.smallBox => 'small_box',
-    ItemCategory.unknown => 'other',
-    _ => category.name,
   };
 }
 
@@ -756,7 +755,8 @@ class RequestRepository {
   Future<PostingPricingQuote> quotePricingDraft({
     required int pickupPlaceId,
     required int deliveryPlaceId,
-    required double actualWeightKg,
+    double? actualWeightKg,
+    String? category,
     double? lengthCm,
     double? widthCm,
     double? heightCm,
@@ -771,12 +771,14 @@ class RequestRepository {
       body: {
         'pickup_place_id': pickupPlaceId,
         'delivery_place_id': deliveryPlaceId,
-        'actual_weight_kg': actualWeightKg.toStringAsFixed(2),
+        if (actualWeightKg != null)
+          'actual_weight_kg': actualWeightKg.toStringAsFixed(2),
+        'category': ?category,
         if (lengthCm != null) 'length_cm': lengthCm.toStringAsFixed(2),
         if (widthCm != null) 'width_cm': widthCm.toStringAsFixed(2),
         if (heightCm != null) 'height_cm': heightCm.toStringAsFixed(2),
-        'ready_window_end': readyWindowEnd.toIso8601String(),
-        'deadline_at': deadlineAt.toIso8601String(),
+        'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
+        'deadline_at': deadlineAt.toUtc().toIso8601String(),
         'chosen_reward_eur_cents': ?chosenRewardEurCents,
         'boost_eur_cents': ?boostEurCents,
       },
@@ -812,6 +814,14 @@ class RequestRepository {
   Future<DeliveryRequest> cancel(int id) async => DeliveryRequest.fromJson(
     await _api.postObject('/api/parcels/$id/cancel'),
   );
+
+  /// The sender changes their open parcel to fit a partial match. The
+  /// body is exactly the candidate's `parcel_update` map; the server
+  /// re-validates every field against the current parcel.
+  Future<DeliveryRequest> update(int id, Map<String, dynamic> changes) async =>
+      DeliveryRequest.fromJson(
+        await _api.patchObject('/api/parcels/$id', body: changes),
+      );
 
   /// Uploads the required item photo *before* the request exists.
   ///
@@ -1452,6 +1462,7 @@ class PaymentRepository {
       '/api/payments/orders/$reference/checkout',
       body: {'provider': provider.wire},
     ),
+    includeCheckoutUrl: true,
   );
 
   /// The sender's current "someone else can pay" link for this obligation.
@@ -1459,10 +1470,15 @@ class PaymentRepository {
   /// A read: it issues nothing and changes nothing. This is what the sheet
   /// opens on, so looking at the link again can never break the one a relative
   /// is already holding.
-  Future<GuestPaymentLink> guestLink(String reference) async =>
-      GuestPaymentLink.fromJson(
-        await _api.getObject('/api/payments/orders/$reference/guest-link'),
-      );
+  Future<GuestPaymentLink> guestLink(
+    String reference, {
+    CancelToken? cancelToken,
+  }) async => GuestPaymentLink.fromJson(
+    await _api.getObject(
+      '/api/payments/orders/$reference/guest-link',
+      cancelToken: cancelToken,
+    ),
+  );
 
   /// Shares a link so somebody else can pay this obligation.
   ///
@@ -1499,11 +1515,10 @@ class PaymentRepository {
         ),
       );
 
-  /// Anonymous. Every invalid reason collapses to one `guest_link_invalid`
-  /// response so a prober learns nothing.
+  /// The same status and checkout options as the public guest payment page.
   Future<GuestPaymentView> guestView(String token) async =>
       GuestPaymentView.fromJson(
-        await _api.getObject('/api/payments/guest/$token'),
+        await _api.getObject('/pay/guest/$token', query: {'format': 'json'}),
       );
 
   /// Starts the anonymous hosted checkout. The email is a receipt destination
@@ -2019,21 +2034,27 @@ class PushRepository {
 
   final ApiClient _api;
 
-  Future<void> registerDevice({
+  /// Whether the server has the phone switched on after this registration.
+  /// An exact repeat of a registration answers the device as it stands,
+  /// which may be off.
+  Future<bool> registerDevice({
     required String token,
     required String installationId,
+    required int bindingSequence,
     required String platform,
     required String appVersion,
   }) async {
-    await _api.postObject(
+    final receipt = await _api.postObject(
       '/api/notifications/devices',
       body: {
         'token': token,
         'installation_id': installationId,
+        'binding_sequence': bindingSequence,
         'platform': platform,
         'app_version': appVersion,
       },
     );
+    return receipt['active'] == true;
   }
 
   Future<PushPreferences> preferences() async => PushPreferences.fromJson(

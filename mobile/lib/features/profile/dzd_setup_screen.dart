@@ -18,12 +18,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
-import '../../core/media/pick_guard.dart';
-import '../../core/media/pick_blocked_message.dart';
+import '../../core/api/error_codes.dart';
+import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -35,16 +36,89 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
+import '../common/status_copy.dart';
 
-class DzdSetupScreen extends ConsumerStatefulWidget {
+class DzdSetupScreen extends ConsumerWidget {
   const DzdSetupScreen({super.key});
 
   @override
-  ConsumerState<DzdSetupScreen> createState() => _DzdSetupScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final session = ref.watch(accountSessionProvider);
+    final summary = ref.watch(payoutMethodsProvider);
+    return AppScaffold(
+      topBar: AppTopBar(title: l.dzdFormTitle, showBack: true),
+      body: AsyncView(
+        value: summary,
+        onRetry: () => ref.invalidate(payoutMethodsProvider),
+        loading: () => const Padding(
+          padding: EdgeInsets.all(AppSpace.gutter),
+          child: SkeletonDetail(),
+        ),
+        data: (methods) {
+          if (session != null &&
+              methods.setupAvailable &&
+              methods.dzd?.canEditProfile == true) {
+            return _DzdForm(
+              key: ValueKey(session),
+              session: session,
+              revision: methods.revisionFor('DZD'),
+              readingAvailability: summary.isLoading || summary.hasError,
+              availabilityError: summary.error,
+            );
+          }
+          final reason =
+              methods.setupUnavailableReason ?? methods.dzd?.unavailableReason;
+          return ListView(
+            padding: AppScrollPadding.page(context),
+            children: [
+              InfoNotice(
+                message:
+                    payoutSetupReasonLabel(context, reason) ??
+                    l.payoutSetupUnavailable,
+                tone: StatusTone.waiting,
+                icon: Icons.info_outline_rounded,
+                actionLabel: reason == 'email_verification_required'
+                    ? l.payoutSetupVerifyEmail
+                    : l.actionRefresh,
+                onAction: () async {
+                  if (reason == 'email_verification_required') {
+                    if (!await openVerifyEmail(context) || !context.mounted) {
+                      return;
+                    }
+                  }
+                  ref.invalidate(payoutMethodsProvider);
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
-class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
+class _DzdForm extends ConsumerStatefulWidget {
+  const _DzdForm({
+    required super.key,
+    required this.session,
+    required this.revision,
+    required this.readingAvailability,
+    this.availabilityError,
+  });
+
+  final AccountSession session;
+  final int revision;
+  final bool readingAvailability;
+  final Object? availabilityError;
+
+  @override
+  ConsumerState<_DzdForm> createState() => _DzdFormState();
+}
+
+class _DzdFormState extends ConsumerState<_DzdForm> {
   final _formKey = GlobalKey<FormState>();
+  final _picker = ImagePicker();
 
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
@@ -56,6 +130,18 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
   String? _chequeError;
   FieldErrorMap _fieldErrors = const FieldErrorMap.empty();
   bool _isSubmitting = false;
+  bool _refreshRequired = false;
+  bool _revisionChanged = false;
+  bool _refreshingRevision = false;
+  late int _revision;
+
+  bool get _ownsSession => ref.read(accountSessionProvider) == widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    _revision = widget.revision;
+  }
 
   @override
   void dispose() {
@@ -69,35 +155,27 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
 
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final picked = await ref
-          .read(pickGuardProvider)
-          .pickImage(
-            PickPurpose.payoutCheque,
-            source: source,
-            maxWidth: 2400,
-            maxHeight: 2400,
-            imageQuality: 85,
-          );
-      if (picked != null && mounted) {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 2400,
+        maxHeight: 2400,
+        imageQuality: 85,
+      );
+      if (picked != null && mounted && _ownsSession) {
         setState(() {
           _chequeFile = picked;
           _chequeError = null;
         });
       }
-    } on PickBlockedException catch (error) {
-      if (!mounted) return;
-      AppSnack.failure(
-        context,
-        null,
-        fallback: L.of(context).pickBlocked(error),
-      );
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted || !_ownsSession) return;
       AppSnack.failure(context, e);
     }
   }
 
   void _showImageSourceDialog() {
+    if (_isSubmitting || !mounted || !_ownsSession) return;
+    FocusScope.of(context).unfocus();
     final l = L.of(context);
     showModalBottomSheet<void>(
       context: context,
@@ -113,7 +191,7 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
             children: [
               ListTile(
                 leading: const Icon(Icons.camera_alt_rounded),
-                title: Text(l.dzdChequeAddPhoto),
+                title: Text(l.requestItemPhotoTakePhoto),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _pickImage(ImageSource.camera);
@@ -121,7 +199,7 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded),
-                title: Text(l.dzdChequeAddPhoto),
+                title: Text(l.requestItemPhotoFromGallery),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   _pickImage(ImageSource.gallery);
@@ -135,7 +213,13 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting ||
+        _refreshRequired ||
+        widget.readingAvailability ||
+        !mounted ||
+        !_ownsSession) {
+      return;
+    }
 
     final l = L.of(context);
     setState(() {
@@ -150,27 +234,21 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
     }
     if (!valid) return;
 
+    FocusScope.of(context).unfocus();
+    final revision = _revision;
+    final file = _chequeFile!;
     setState(() => _isSubmitting = true);
 
     try {
       final repo = ref.read(paymentRepositoryProvider);
-
-      // 1. Upload cheque proof image to obtain server reference.
-      final fileName = _chequeFile!.name.isNotEmpty
-          ? _chequeFile!.name
-          : 'cheque_barre.jpg';
       final proofRef = await repo.uploadPayoutProof(
-        filePath: _chequeFile!.path,
-        fileName: fileName,
+        filePath: file.path,
+        fileName: file.name.isNotEmpty ? file.name : 'cheque_barre.jpg',
       );
-
-      // 2. Resolve expected revision from current profile summary if any.
-      final summary = await repo.payoutMethods();
-      final expectedRev = summary.revisionFor('DZD');
-
-      // 3. Submit profile with exactly 6 product values.
+      if (!mounted || !_ownsSession) return;
+      if (proofRef.isEmpty) throw StateError('Missing cheque proof reference');
       await repo.submitDzdProfile(
-        expectedRevision: expectedRev,
+        expectedRevision: revision,
         firstName: _firstNameController.text.trim(),
         lastName: _lastNameController.text.trim(),
         ccpNumber: _ccpNumberController.text.trim(),
@@ -179,21 +257,59 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
         proofReference: proofRef,
       );
 
-      if (!mounted) return;
+      if (!mounted || !_ownsSession) return;
       ref.invalidate(payoutMethodsProvider);
       AppSnack.success(context, l.dzdSubmitSuccess);
-      Navigator.of(context).pop();
+      context.pop(true);
     } on ApiException catch (e) {
-      if (!mounted) return;
-      if (await handleEmailVerificationRequired(context, e)) return;
-      if (!mounted) return;
+      if (!mounted || !_ownsSession) return;
+      if (e.code == ApiErrorCode.payoutProfileInvalid || e.statusCode == 409) {
+        setState(() => _refreshRequired = true);
+        await _refreshRevision();
+        if (!mounted ||
+            !_ownsSession ||
+            _refreshRequired ||
+            _revision != revision) {
+          return;
+        }
+      }
+      if (await handleEmailVerificationRequired(
+        context,
+        e,
+        onConfirmed: () => ref.invalidate(payoutMethodsProvider),
+      )) {
+        return;
+      }
+      if (!mounted || !_ownsSession) return;
       setState(() => _fieldErrors = FieldErrorMap.from(e));
       AppSnack.failure(context, e);
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted || !_ownsSession) return;
       AppSnack.failure(context, e);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  Future<void> _refreshRevision() async {
+    if (_refreshingRevision) return;
+    setState(() => _refreshingRevision = true);
+    try {
+      final methods = await ref.read(paymentRepositoryProvider).payoutMethods();
+      if (!mounted || !_ownsSession) return;
+      final rev = methods.revisionFor('DZD');
+      setState(() {
+        _revisionChanged = _revisionChanged || rev != _revision;
+        _revision = rev;
+        _refreshRequired = false;
+      });
+      if (!methods.setupAvailable || methods.dzd?.canEditProfile != true) {
+        ref.invalidate(payoutMethodsProvider);
+      }
+    } on Object catch (error) {
+      if (mounted && _ownsSession) AppSnack.failure(context, error);
+    } finally {
+      if (mounted && _ownsSession) setState(() => _refreshingRevision = false);
     }
   }
 
@@ -204,214 +320,249 @@ class _DzdSetupScreenState extends ConsumerState<DzdSetupScreen> {
     final c = context.colors;
     final validators = Validators.of(context);
 
-    return AppScaffold(
-      topBar: AppTopBar(title: l.dzdFormTitle, showBack: true),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: AppScrollPadding.page(context),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Future-scope notice: does not retroactively mutate in-flight payouts.
+    return Form(
+      key: _formKey,
+      child: SingleChildScrollView(
+        padding: AppScrollPadding.page(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InfoNotice(
+              message: l.dzdFormScopeExplainer,
+              tone: StatusTone.neutral,
+              icon: Icons.info_outline_rounded,
+            ),
+            const SizedBox(height: AppSpace.xl),
+            if (widget.availabilityError case final error?) ...[
               InfoNotice(
-                title: l.payoutPreferenceScopeNote,
-                message: l.dzdFormScopeExplainer,
+                message: describeFailure(context, error).body,
+                actionLabel: l.actionRetry,
+                onAction: () => ref.invalidate(payoutMethodsProvider),
+              ),
+              const SizedBox(height: AppSpace.lg),
+            ],
+            if (_refreshRequired || _revisionChanged) ...[
+              InfoNotice(
+                message: _refreshRequired
+                    ? l.payoutRevisionChanged
+                    : l.payoutDzdRevisionChanged,
                 tone: StatusTone.waiting,
-                icon: Icons.info_outline_rounded,
-              ),
-              const SizedBox(height: AppSpace.xl),
-
-              // Account holder identity
-              AppTextField(
-                label: l.dzdFirstNameLabel,
-                controller: _firstNameController,
-                isRequired: true,
-                errorText: _fieldErrors['first_name'],
-                textCapitalization: TextCapitalization.words,
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? l.validationRequired
+                icon: Icons.sync_problem_outlined,
+                actionLabel: _refreshRequired ? l.actionRefresh : null,
+                onAction:
+                    _refreshRequired && !_isSubmitting && !_refreshingRevision
+                    ? _refreshRevision
                     : null,
               ),
               const SizedBox(height: AppSpace.lg),
+            ],
 
-              AppTextField(
-                label: l.dzdLastNameLabel,
-                controller: _lastNameController,
-                isRequired: true,
-                errorText: _fieldErrors['last_name'],
-                textCapitalization: TextCapitalization.words,
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? l.validationRequired
-                    : null,
+            // Account holder identity
+            AppTextField(
+              label: l.dzdFirstNameLabel,
+              controller: _firstNameController,
+              enabled: !_isSubmitting,
+              isRequired: true,
+              errorText: _fieldErrors['first_name'],
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? l.validationRequired : null,
+            ),
+            const SizedBox(height: AppSpace.lg),
+
+            AppTextField(
+              label: l.dzdLastNameLabel,
+              controller: _lastNameController,
+              enabled: !_isSubmitting,
+              isRequired: true,
+              errorText: _fieldErrors['last_name'],
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? l.validationRequired : null,
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            // Postal account details
+            AppTextField(
+              label: l.dzdCcpNumberLabel,
+              controller: _ccpNumberController,
+              enabled: !_isSubmitting,
+              hint: l.dzdCcpNumberHint,
+              isRequired: true,
+              errorText: _fieldErrors['ccp_number'],
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              inputFormatters: _postalDigits,
+              validator: (v) => validators.digits(
+                v,
+                minLength: 1,
+                maxLength: 10,
+                malformedMessage: l.validationCcpNumberDigits,
               ),
-              const SizedBox(height: AppSpace.xl),
+            ),
+            const SizedBox(height: AppSpace.lg),
 
-              // Postal account details
-              AppTextField(
-                label: l.dzdCcpNumberLabel,
-                controller: _ccpNumberController,
-                hint: l.dzdCcpNumberHint,
-                isRequired: true,
-                errorText: _fieldErrors['ccp_number'],
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (v) => validators.digits(
-                  v,
-                  minLength: 1,
-                  maxLength: 20,
-                  malformedMessage: l.validationCcpNumberDigits,
-                ),
-              ),
-              const SizedBox(height: AppSpace.lg),
-
-              AppTextField(
-                label: l.dzdCcpKeyLabel,
-                controller: _ccpKeyController,
-                hint: l.dzdCcpKeyHint,
-                isRequired: true,
-                errorText: _fieldErrors['ccp_key'],
-                keyboardType: TextInputType.number,
+            AppTextField(
+              label: l.dzdCcpKeyLabel,
+              controller: _ccpKeyController,
+              enabled: !_isSubmitting,
+              hint: l.dzdCcpKeyHint,
+              isRequired: true,
+              errorText: _fieldErrors['ccp_key'],
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              maxLength: 2,
+              inputFormatters: _postalDigits,
+              validator: (v) => validators.digits(
+                v,
+                minLength: 2,
                 maxLength: 2,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(2),
-                ],
-                validator: (v) => validators.digits(
-                  v,
-                  minLength: 2,
-                  maxLength: 2,
-                  malformedMessage: l.validationCcpKeyDigits,
-                ),
+                malformedMessage: l.validationCcpKeyDigits,
               ),
-              const SizedBox(height: AppSpace.lg),
+            ),
+            const SizedBox(height: AppSpace.lg),
 
-              AppTextField(
-                label: l.dzdRipLabel,
-                controller: _ripController,
-                hint: l.dzdRipHint,
-                isRequired: true,
-                errorText: _fieldErrors['rip'],
-                keyboardType: TextInputType.number,
+            AppTextField(
+              label: l.dzdRipLabel,
+              controller: _ripController,
+              enabled: !_isSubmitting,
+              hint: l.dzdRipHint,
+              isRequired: true,
+              errorText: _fieldErrors['rip'],
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              maxLength: 20,
+              inputFormatters: _postalDigits,
+              validator: (v) => validators.digits(
+                v,
+                minLength: 20,
                 maxLength: 20,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(20),
-                ],
-                validator: (v) => validators.digits(
-                  v,
-                  minLength: 20,
-                  maxLength: 20,
-                  malformedMessage: l.validationRipDigits,
-                ),
+                malformedMessage: l.validationRipDigits,
               ),
-              const SizedBox(height: AppSpace.xl),
+            ),
+            const SizedBox(height: AppSpace.xl),
 
-              // Mandated Cheque Image Section
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.document_scanner_outlined,
-                          size: 20,
-                          color: c.brandInk,
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: Text(
-                            l.dzdChequeProofLabel,
-                            style: text.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+            // Mandated Cheque Image Section
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.document_scanner_outlined,
+                        size: 20,
+                        color: c.brandInk,
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(
+                        child: Text(
+                          l.dzdChequeProofLabel,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      l.dzdChequeProofHelper,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                    const SizedBox(height: AppSpace.md),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    l.dzdChequeProofHelper,
+                    style: text.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: AppSpace.md),
 
-                    if (_chequeFile != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        // Decoded at the preview's width; the upload still
-                        // sends the picked file itself.
-                        child: LayoutBuilder(
-                          builder: (context, constraints) => Image.file(
-                            File(_chequeFile!.path),
-                            height: 180,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            cacheWidth: decodeWidthFor(
-                              context,
-                              constraints.maxWidth,
-                            ),
-                            errorBuilder: (_, _, _) => Container(
-                              height: 120,
-                              color: c.surfaceSunken,
-                              alignment: Alignment.center,
-                              child: Icon(
-                                Icons.broken_image_rounded,
-                                color: c.textTertiary,
-                              ),
+                  if (_chequeFile != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      // Decoded at the preview's width; the upload still
+                      // sends the picked file itself.
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Image.file(
+                          File(_chequeFile!.path),
+                          height: 180,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          cacheWidth: decodeWidthFor(
+                            context,
+                            constraints.maxWidth,
+                          ),
+                          errorBuilder: (_, _, _) => Container(
+                            height: 120,
+                            color: c.surfaceSunken,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.broken_image_rounded,
+                              color: c.textTertiary,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: AppSpace.sm),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: _isSubmitting
-                              ? null
-                              : _showImageSourceDialog,
-                          icon: const Icon(Icons.edit_rounded, size: 16),
-                          label: Text(l.dzdChequeReplacePhoto),
-                        ),
-                      ),
-                    ] else ...[
-                      OutlinedButton.icon(
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
                         onPressed: _isSubmitting
                             ? null
                             : _showImageSourceDialog,
-                        icon: const Icon(Icons.add_a_photo_outlined),
-                        label: Text(l.dzdChequeAddPhoto),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 52),
-                        ),
+                        icon: const Icon(Icons.edit_rounded, size: 16),
+                        label: Text(l.dzdChequeReplacePhoto),
                       ),
-                    ],
-
-                    if (_chequeError != null) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      Text(
-                        _chequeError!,
-                        style: text.bodySmall?.copyWith(color: c.danger),
+                    ),
+                  ] else ...[
+                    OutlinedButton.icon(
+                      onPressed: _isSubmitting ? null : _showImageSourceDialog,
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: Text(l.dzdChequeAddPhoto),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 52),
                       ),
-                    ],
+                    ),
                   ],
-                ),
-              ),
-              const SizedBox(height: AppSpace.xxl),
 
-              AppButton(
-                label: l.dzdSubmitAction,
-                variant: AppButtonVariant.primary,
-                icon: Icons.check_circle_outline_rounded,
-                isLoading: _isSubmitting,
-                onPressed: _isSubmitting ? null : _submit,
+                  if (_chequeError != null) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      _chequeError!,
+                      style: text.bodySmall?.copyWith(color: c.danger),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: AppSpace.xxl),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpace.xxl),
+
+            AppButton(
+              label: l.dzdSubmitAction,
+              variant: AppButtonVariant.primary,
+              icon: Icons.check_circle_outline_rounded,
+              isLoading: _isSubmitting,
+              onPressed:
+                  _isSubmitting ||
+                      _refreshRequired ||
+                      widget.readingAvailability
+                  ? null
+                  : _submit,
+            ),
+            const SizedBox(height: AppSpace.xxl),
+          ],
         ),
       ),
     );
   }
 }
+
+final _postalDigits = [
+  FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹]')),
+  TextInputFormatter.withFunction(
+    (_, value) => value.copyWith(
+      text: value.text.replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) {
+        final code = match[0]!.codeUnitAt(0);
+        return (code - (code >= 0x06f0 ? 0x06f0 : 0x0660)).toString();
+      }),
+    ),
+  ),
+];

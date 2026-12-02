@@ -11,6 +11,7 @@ import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
+import 'partial_match.dart';
 import 'status_copy.dart';
 
 /// The initial shown in a traveler's avatar. A traveler with no name still gets
@@ -56,6 +57,17 @@ class TravelerCandidateCard extends StatelessWidget {
 
     final traveler = candidate.traveler;
     final canView = candidate.can(CandidateAction.viewJourney);
+    final partial = !candidate.isDirect;
+    final partialTitle = partial
+        ? partialMatchTitle(l, candidate.differences)
+        : null;
+    final partialLines = partial
+        ? partialMatchLines(
+            l,
+            differences: candidate.differences,
+            routeDifference: candidate.routeDifference,
+          )
+        : const <String>[];
 
     // Stops for InlineRoute
     final stops = candidate.route.stops
@@ -172,6 +184,9 @@ class TravelerCandidateCard extends StatelessWidget {
             continuesBefore: candidate.route.continuesBefore,
             continuesAfter: candidate.route.continuesAfter,
           ),
+          // The card gets the first line only; the full list is the trip
+          // sheet's job.
+          PartialMatchNotice(lines: partialLines.take(1).toList()),
 
           const SizedBox(height: AppSpace.sm),
 
@@ -209,7 +224,15 @@ class TravelerCandidateCard extends StatelessWidget {
                   ],
                 ),
               ),
-              _RouteFitBadge(routeFit: candidate.routeFit),
+              if (!partial)
+                _RouteFitBadge(routeFit: candidate.routeFit)
+              else if (partialTitle != null)
+                StatusPill(
+                  label: partialTitle,
+                  tone: StatusTone.waiting,
+                  icon: Icons.alt_route_rounded,
+                  compact: true,
+                ),
             ],
           ),
 

@@ -15,6 +15,8 @@ endpoint changes it.
 
 from __future__ import annotations
 
+import pytest
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
@@ -29,6 +31,9 @@ from apps.deals.tests.phase4_factories import (
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentOrder, Payout
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 User = get_user_model()
 
@@ -53,18 +58,7 @@ class DisputeMoneyPositionTests(TestCase):
             email="dsp-ops@example.com",
             password="Sup3rStrong!",
         )
-        # Delivery already raises the payout obligation, so this adjusts the
-        # row the services created rather than inventing a second one.
-        self.payout, _ = Payout.objects.update_or_create(
-            deal=self.deal,
-            defaults=dict(
-                traveler=self.scenario.traveler,
-                amount_eur_cents=3_000,
-                method=Payout.Method.MANUAL,
-                status=Payout.Status.NOT_ELIGIBLE,
-                reference="ADMINREF-1",
-            ),
-        )
+        self.payout = Payout.objects.get(deal=self.deal)
         self.dispute = Dispute.objects.create(
             deal=self.deal,
             opened_by=self.scenario.sender,
@@ -89,7 +83,7 @@ class DisputeMoneyPositionTests(TestCase):
         assert "Where the money is" in body
         assert f"Payment order #{order.pk}" in body
         assert f"Payout #{self.payout.pk}" in body
-        assert "€30.00" in body
+        assert "€20.00" in body
 
     def test_a_frozen_payout_is_said_in_words_before_the_table(self):
         assert "frozen" in self._body()

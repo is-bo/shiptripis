@@ -18,7 +18,6 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status as http
-from rest_framework.generics import ListAPIView
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -31,6 +30,7 @@ from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from apps.accounts.blocks import block, unblock
 from apps.accounts.models import UserBlock
 from apps.core import channels, redis_bus
+from apps.matching.find_travelers import first_name
 from apps.matching.models import Match
 from apps.matching.services import (
     REASON_BLOCKED,
@@ -57,14 +57,12 @@ class _Pagination(PageNumberPagination):
     max_page_size = 200
 
 
-class ChatMessagesView(ListAPIView, APIView):
+class ChatMessagesView(APIView):
     """GET  /api/matches/<id>/chat/messages — thread history, oldest first.
     POST /api/matches/<id>/chat/messages — send a message.
     """
 
-    serializer_class = ChatMessageSerializer
     permission_classes = (IsAuthenticated,)
-    pagination_class = _Pagination
 
     def get_throttles(self):
         if self.request.method == "POST":
@@ -74,13 +72,12 @@ class ChatMessagesView(ListAPIView, APIView):
 
     def get_queryset(self):
         match = get_object_or_404(
-            Match.objects.select_related("parcel").only(
+            Match.objects.only(
                 "id",
                 "sender_id",
                 "traveler_id",
                 "status",
                 "journey_id",
-                "parcel__kind",
             ),
             pk=self.kwargs["pk"],
         )
@@ -107,8 +104,8 @@ class ChatMessagesView(ListAPIView, APIView):
             .order_by("id")
         )
 
-    def list(self, request, *args, **kwargs):
-        """Serve the legacy page API or an additive ID-keyset read contract.
+    def get(self, request: Request, pk: int) -> Response:
+        """Read history by message-ID keyset; without a cursor, the latest window.
 
         Cursor reads deliberately avoid a generated next URL: the client
         carries the immutable message ID itself and can reconnect without
@@ -121,13 +118,6 @@ class ChatMessagesView(ListAPIView, APIView):
         cursor, page_size, error = self._read_options(request)
         if error is not None:
             return error
-
-        if cursor is None:
-            page = self.paginate_queryset(self.filter_queryset(queryset))
-            data = self.get_serializer(page, many=True).data
-            response = self.get_paginated_response(data)
-            self._mark_fetched_read(request, [row["id"] for row in data])
-            return response
 
         if cursor[0] == "latest":
             rows = list(queryset.order_by("-id")[: page_size + 1])
@@ -183,12 +173,6 @@ class ChatMessagesView(ListAPIView, APIView):
                 {"detail": "latest, after_id, and before_id are mutually exclusive."},
                 status=http.HTTP_400_BAD_REQUEST,
             )
-        if supplied and "page" in params:
-            return None, None, Response(
-                {"detail": "Cursor history cannot be combined with page."},
-                status=http.HTTP_400_BAD_REQUEST,
-            )
-
         for name in ("page_size", *cursor_names):
             if len(params.getlist(name)) > 1:
                 return None, None, Response(
@@ -205,7 +189,7 @@ class ChatMessagesView(ListAPIView, APIView):
             )
 
         if not supplied:
-            return None, page_size, None
+            return ("latest", None), page_size, None
         name = supplied[0]
         if name == "latest":
             if params.get("latest") != "1":
@@ -241,14 +225,12 @@ class ChatMessagesView(ListAPIView, APIView):
         # permanently miss N. The same lock serializes eligibility against
         # closing the Match; no financial or lifecycle rule is duplicated here.
         match = get_object_or_404(
-            Match.objects.select_for_update(no_key=True, of=("self",))
-            .select_related("parcel").only(
+            Match.objects.select_for_update(no_key=True, of=("self",)).only(
                 "id",
                 "sender_id",
                 "traveler_id",
                 "status",
                 "journey_id",
-                "parcel__kind",
             ),
             pk=pk,
         )
@@ -340,7 +322,6 @@ class ChatThreadsView(APIView):
                 "traveler",
                 "sender__profile_photo",
                 "traveler__profile_photo",
-                "parcel",
                 "deal",
             )
             .annotate(
@@ -480,7 +461,7 @@ class MyBlocksView(APIView):
                 "results": [
                     {
                         "user_id": row.blocked_id,
-                        "name": row.blocked.full_name,
+                        "name": first_name(row.blocked.full_name),
                         "deleted": row.blocked.deleted_at is not None,
                         "blocked_at": row.created_at.isoformat(),
                     }

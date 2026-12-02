@@ -84,7 +84,7 @@ One line per folder in `backend/monolith/apps`. A member never sees these names;
 | `accounts` | People: sign-up, sign-in, tokens, email codes, ban state, Google and Apple links |
 | `core` | Shared plumbing: business settings, policy defaults, scheduling of events, health, languages, locks that keep money steps in order |
 | `kyc` | ID verification records (Go `kyc` takes uploads; Django stores and reviews) |
-| `trips` | Journeys and legs, ticket proofs, leg progress, schedule changes (the old single `Trip` is history) |
+| `trips` | Journeys and legs, ticket proofs, leg progress, schedule changes |
 | `locations`, `routing` | Canonical places, countries, sea crossings; route and distance lookups |
 | `parcels` | Delivery requests, parcel details, tracking numbers |
 | `matching` | Matches, offers, counters, compatibility, listed price and recommended reward |
@@ -98,7 +98,6 @@ One line per folder in `backend/monolith/apps`. A member never sees these names;
 | `chat` | One-to-one messages between sender and traveler of a match |
 | `admin_panel` | Staff identity, the five roles, the console pages, audit log, two-step sign-in, invitations |
 | `admin_helper` | AI helper keys, call log, prepared changes, read API and this skill |
-| `payments`, `wallet`, `verification` | Old modules (mock payments, DZD wallet, match-based codes). Not routed; history only (money.md) |
 <!-- src: backend/monolith/apps/*/models.py docstrings, config/settings/base.py INSTALLED_APPS, config/urls.py -->
 ## How does one delivery go, from request to payout?
 Short answer: sender posts and offers, traveler accepts, sender pays, parcel is handed over with a code, delivered with a second code, then 48 hours of protection, then the traveler is paid. Details: deliveries.md, money.md.
@@ -183,7 +182,7 @@ stateDiagram-v2
     disputed --> refunded: full_sender_refund
     disputed --> partially_refunded: partial_split
 ```
-- Not in the app: professional transporters, courier handoff, Kaba/ProductRequest; sea legs are off by default.
+- Professional transporters, courier handoff and buying goods on behalf of a sender are outside the app's scope. Sea legs are off by default.
 - Cancelling after funding ends in `refunded` (full refund) or `partially_refunded` (late sender cancellation: the traveler keeps compensation). It ends in `cancelled` only when nothing had been collected.
 - A failed payment does not move the deal. The payment attempt is marked failed, the sender is emailed, and the deal stays `payment_required` so the sender can retry until the grace ends.
 - `payment_failed` and `offer_accepted` are in the status list, but no code moves a deal into them today.

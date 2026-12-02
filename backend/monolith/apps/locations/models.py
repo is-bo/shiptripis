@@ -8,6 +8,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 
 from .geography import normalize_search_name
+from .time_zones import time_zone_for
 
 
 latitude_validators = (
@@ -374,13 +375,6 @@ class Place(models.Model):
     icao_code = models.CharField(max_length=4, blank=True, default="")
     airport_type = models.CharField(max_length=40, blank=True, default="")
     passenger_use = models.BooleanField(default=False)
-    legacy_airport = models.OneToOneField(
-        "trips.Airport",
-        on_delete=models.PROTECT,
-        related_name="catalogue_place",
-        null=True,
-        blank=True,
-    )
     active = models.BooleanField(default=True, db_index=True)
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -483,7 +477,6 @@ class Place(models.Model):
             self.iata_code
             or self.icao_code
             or self.airport_type
-            or self.legacy_airport_id
             or self.passenger_use
         ):
             errors["place_type"] = "Airport fields are valid only for airport places."
@@ -497,6 +490,12 @@ class Place(models.Model):
         if self.parent_id and self.parent is not None:
             return f"{self.name} · {self.parent.name}"
         return self.name
+
+    @property
+    def time_zone(self) -> str | None:
+        """The clock this place keeps; derived from the catalogue, never stored."""
+
+        return time_zone_for(self.country_id, self.latitude, self.longitude)
 
     def resolve_matching_locality(self):
         """Return the canonical locality identity used by V1 compatibility.

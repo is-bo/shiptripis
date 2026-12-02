@@ -52,6 +52,16 @@ class TripsListingTests(DiscoveryWorld, TestCase):
         self.assertEqual(card["free_weight_kg"], 8)
         self.assertEqual(card["departs_at"], self.flight_leg.depart_at.isoformat())
 
+    def test_a_stop_is_a_city_with_its_clock_and_nothing_else(self):
+        stops = self.card_for(self.journey)["stops"]
+        for stop in stops:
+            self.assertEqual(set(stop), {"place_id", "label", "country_code", "time_zone"})
+        # The app shows each leg's times on the clock of the city it leaves or reaches.
+        self.assertEqual(
+            [stop["time_zone"] for stop in stops],
+            ["Europe/Paris", "Africa/Algiers", "Africa/Algiers"],
+        )
+
     def test_the_caller_never_sees_their_own_journey(self):
         self.assertEqual(self.ids(self.traveler), [])
 
@@ -208,7 +218,7 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
             {"status": ParcelRequest.Status.AWAITING_DEPOSIT},
             {"status": ParcelRequest.Status.MATCHED},
             {"status": ParcelRequest.Status.CANCELLED},
-            {"deadline_at": self.now - timedelta(hours=1)},
+            {"status": ParcelRequest.Status.EXPIRED},
             {"target_traveler": self.other},
         ):
             with self.subTest(change):
@@ -231,6 +241,26 @@ class RequestsListingTests(DiscoveryWorld, TestCase):
         self.assertEqual(self.ids(origin_place_id=self.jijel.pk), [])
         self.assertEqual(self.ids(origin_country="FR"), [self.request.pk])
         self.assertEqual(self.ids(destination_country="FR"), [])
+
+    def test_the_pickup_date_filter_is_inclusive_through_the_ready_window_end(self):
+        end = self.request.ready_window_end
+        self.assertEqual(self.ids(departing_after=end.isoformat()), [self.request.pk])
+        self.assertEqual(self.ids(departing_after=(end + timedelta(minutes=1)).isoformat()), [])
+
+    def test_an_open_request_with_a_past_pickup_window_is_still_browsed(self):
+        # The sender can update the window; only the deadline ends the listing.
+        type(self.request).objects.filter(pk=self.request.pk).update(
+            ready_window_start=self.now - timedelta(hours=3),
+            ready_window_end=self.now - timedelta(hours=2),
+        )
+        self.assertEqual(self.ids(), [self.request.pk])
+        self.assertEqual(self.ids(departing_after=self.now.isoformat()), [])
+
+    def test_an_open_request_past_its_deadline_is_not_listed(self):
+        type(self.request).objects.filter(pk=self.request.pk).update(
+            deadline_at=self.now - timedelta(hours=1)
+        )
+        self.assertEqual(self.ids(), [])
 
     def test_newest_first(self):
         newer = self._request(self.algiers, self.jijel, title="Newer")

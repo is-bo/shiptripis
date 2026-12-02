@@ -7,7 +7,17 @@ needs is in this repository. Nothing here depends on an earlier conversation.
 **Read `CLAUDE.md` first** (the rules), then this file, then the board
 (`docs/WASSLA_L_SERIES_PROGRESS.md`).
 
-## 0. Current status (2026-11-27, about 11:20 UTC) — read this before section 1
+## 0. Current status (2026-11-30, Lagos time) — read this before section 1
+
+**Paused by Ismail on 2026-11-30.** Do not retry Stripe, change the VPS, build the app or start a
+package until he says to continue. The [coordinator resume note](docs/handoff/RESUME_2026-11-30.md)
+records the exact release, what was verified, what approvals carry forward and where to resume.
+Stripe Connect TEST is waiting for Ismail to acknowledge the platform responsibilities in Stripe.
+
+**Since 2026-11-28 coordination runs in Codex on Ismail's computer. A new coordinator reads
+`docs/handoff/CODEX_COORDINATOR.md` first**: the role, the model mapping, Ismail's standing rules,
+running locally, the packages already merged at takeover, and what is deferred. The latest updates
+are in 0.0 and 0.3. P3B #66 stays open on purpose.
 
 **A coordinator on a new account reads `docs/handoff/COORDINATOR.md` first**: the workflow (the
 coordinator only coordinates, one builder per package at the plan's model and effort, Astra reviews
@@ -15,6 +25,26 @@ every package, Ismail runs Astra), the escalation and anti-loop triage rules, th
 Ismail's reply format. Sections 1 to 11 below date from 2026-11-15 and still hold for rules and
 background; this section overrides them where they differ. Server access details are never in this
 public repository: they live in Ismail's uncommitted `CLAUDE.local.md` on his PC.
+
+### 0.0 Plan revision 3 is approved (2026-11-27)
+- Ismail approved `docs/handoff/LOOP_END_PLAN.md` revision 3 (`aee12fd`) on 2026-11-27, with
+  decisions D1 to D5 as recommended (plan section 2).
+- **The package queue is plan section 9**, with one builder brief each in `docs/handoff/builders/`.
+  It replaces the order in 0.4.
+- **Reviews (D1, plan 3.4):** only a Blocker stops a merge. One Astra pass for F1, F1b, G1, N1, S1
+  and S2; a Blocker is fixed and re-checked once, the fix only.
+- **Ismail's standing rule, 2026-11-28 (overrides the Astra pass above):** no more Astra reviews.
+  Merge each package when every CI check is green, take the recommended option without asking, and
+  do not wait for his input until the VPS step (deploy, restart and server changes still need his OK).
+- **Launch order approved by Ismail on 2026-11-29:** G1-C (guest checkout gate and screens), then C1
+  (payment currencies), then F2 (payout screens), followed by end-to-end payment and payout testing.
+  Submit the tested release to Google and Apple. Profile photos, route improvements and cleanup can
+  proceed separately while the stores review it. Each server or app step still needs its own OK.
+- **Next release step:** Test the signed Android APK on a phone and rehearse payment and payout
+  with Ismail's approval for each remaining operation. New frontend work follows the Wassla design
+  language and tokens in `DESIGN.md` and `mobile/lib/design/`.
+- **Reasoning support:** Ismail authorized an Astra subagent for difficult design or diagnosis
+  questions. The assigned builder still writes the code and the coordinator reviews the pull request.
 
 ### 0.1 Where everything stopped (2026-11-27)
 Ismail ran out of usage on his account and **stopped all four builders at about 11:20 UTC**. Each
@@ -28,8 +58,8 @@ stopped before writing it: work from the last commit, the phase doc and the late
 
 | Package | Branch | Final head | State | Exact next step |
 |---|---|---|---|---|
-| P3B #66 | `claude/p3b-profile-photos-app` | `7727b19` | Round 8 **code done** (code `778da3a`, then documents only); CI on the new tip is being checked | Give Ismail the Astra prompt `docs/handoff/astra/p3b-review-round8.md` (head pinned to `7727b19`; copy at `/mnt/project-files/astra/P3B-round8.md`). Next: commit his Astra result to `docs/handoff/astra/results/p3b-astra-round8-result.md`, triage, then gate or round 9 (Opus extra high if rejected again). |
-| F1 #69 | `claude/f1-payout-availability` | `7b5a5aa` | Round 5 **done**; prompt `docs/handoff/astra/f1-review-round5.md` (commit `ef04fd3`); CI was running at the stop | Check that CI is green on `7b5a5aa`, set the head SHA in the prompt if needed, then give Ismail the prompt. |
+| P3B #66 | `claude/p3b-profile-photos-app` | `778da3a` | Round 8 **WIP**, CI has not run on it | Read `docs/handoff/status/P3B.md` on the branch and finish round 8. The round-8 Astra prompt draft was **lost** (it was never committed): rewrite it as `docs/handoff/astra/p3b-review-round8.md` from the round-7 prompt, stating the three triage rules. |
+| F1 #69 | `claude/f1-payout-availability` | `9ff1fca` | Astra round 5 on `bd74c3a`: **reject** (2026-11-27 14:46 UTC). Round 6 **in progress** (F1 builder thread) | Round 6 fixes, at the root: the blocker (a creation sent after the onboarding worker's database session died; the committed creation intent becomes the gate for EUR preference writes, the setup lock only a throughput aid), bounded lock waits with a retryable busy answer, eligibility rechecked after waiting and at the link handoff, one projection per rail per GET. Then CI green, then `docs/handoff/astra/f1-review-round6.md` to Ismail. |
 | G1 #67 | `claude/g1-guest-checkout-csrf` | `6933306` | Round 7 **WIP** | Read `docs/handoff/status/G1.md`, finish, get CI green. The round-7 Astra prompt draft is committed on `main` at `docs/handoff/astra/drafts/g1-review-r7.md` (fill `NEWHEAD`, `NEWSHORT`, `CHECKS7`, then move it into `docs/handoff/astra/g1-review.md`). The PR body draft was lost: rewrite the PR description from the phase doc's seventh-pass section. |
 | N1 #71 | `claude/n1-notification-first-open` | `d8e53f6` | Round 5 code **done**; Astra prompt not written yet | Get CI green, then write the round-5 section of `docs/handoff/astra/n1-review.md` (head SHA, triage rules) and give it to Ismail. |
 
@@ -37,8 +67,8 @@ All four were **rejected in the latest Astra round**, and their next fix round h
 
 | Package | PR | Branch | Builder (model, effort) | Last Astra verdict | Round in progress at the stop | Resume |
 |---|---|---|---|---|---|---|
-| P3B profile photos in the app | #66 | `claude/p3b-profile-photos-app` | Claude Sonnet, high | Round 7 on `a286b34`: **reject** (result on the PR comment; commit to `docs/handoff/astra/results/p3b-astra-round7-result.md` if absent) | Round 8 done at `7727b19`, awaiting Astra (last Astra-reviewed head: `a286b34`) | Wait for Astra round 8. In scope were the Dismiss press and the overtaken sign-in (root causes: a press and a failed-sign-in recovery read "who is this" from the displayed state; now bound to the member the control was drawn for and to the owner of the stored credentials). Before: finish round 8 on the in-scope findings only. The round-7 wrong-account writes outside photos (KYC, cheque, account deletion, sign-out, public profile and discovery) are **out of scope**: follow-up package, section 0.8. Escalation: one more reject moves P3B to Opus extra high. |
-| F1 payout setup availability, server | #69 | `claude/f1-payout-availability` | Claude Opus, extra high | Round 4 on `c559318`: **reject** (`docs/handoff/astra/results/f1-astra-round4-result.md` on the PR branch) | Round 5: fix `bd74c3a` and Astra prompt `ef04fd3` **already pushed** (`docs/handoff/astra/f1-review-round5.md`) | Check CI on the PR head, then give Ismail the round-5 prompt to run. |
+| P3B profile photos in the app | #66 | `claude/p3b-profile-photos-app` | Claude Sonnet, high | Round 7 on `a286b34`: **reject** (result on the PR comment; commit to `docs/handoff/astra/results/p3b-astra-round7-result.md` if absent) | Round 8 (last pushed head before it: `a286b34`) | Finish round 8 on the in-scope findings only. The round-7 wrong-account writes outside photos (KYC, cheque, account deletion, sign-out, public profile and discovery) are **out of scope**: follow-up package, section 0.8. Escalation: one more reject moves P3B to Opus extra high. |
+| F1 payout setup availability, server | #69 | `claude/f1-payout-availability` | Claude Opus, extra high (already the strongest; no escalation applies) | Round 5 on `bd74c3a`: **reject**, 1 blocker and 3 should-fixes (`docs/handoff/astra/results/f1-astra-round5-result.md` on the PR branch, commit `9ff1fca`; also the PR comment) | Round 6 | Finish round 6 (all four findings in scope; the blocker is the third round of the superseded-dispatch family, so the design changes, not the case). Then the round-6 prompt with the three triage rules. The `jobs.py` item is out of scope (section 0.8). |
 | G1 guest checkout without CSRF dependency | #67 | `claude/g1-guest-checkout-csrf` | Claude Opus, extra high | Round 6 on `4e4c0ea`: **reject** (`docs/handoff/astra/results/g1-astra-round6-result.md` on `main`) | Round 7 (last pushed head before it: `4e4c0ea`) | Finish round 7. The round-6 items about rows or URLs written by older code are **N/A** (no live data); fix the rest at the root. Then a round-7 prompt in `docs/handoff/astra/g1-review.md`. |
 | N1 notification prompt on first open | #71 | `claude/n1-notification-first-open` | **Claude Opus, extra high** (moved from Sonnet by the escalation rule) | Round 4 on `227d8aa`: **reject** (`docs/handoff/astra/results/n1-astra-round4-result.md` on the PR branch) | Round 5: first commit `0cd1330` pushed (sign-in issued under the account lock, sign-out proved by either token) | Finish round 5, which also covers the FCM queued job (revalidate owner, sign-in and token before each send) and WebSocket expiry. Then the round-5 section of `docs/handoff/astra/n1-review.md`. Testers must sign in again after deploy. |
 
@@ -58,8 +88,44 @@ branches; delete each after its package merges.
 ### 0.3 Merged already
 P1 #60, P2 #62, P4 #61, P3A #64, P3C #65, M1 #68, N2 #70 (`ec24abc`). Earlier: the whole L-series,
 EGS #53, STORE fixes #54.
+Ponytail working rules #72 (`d44345a`, 2026-11-27): documents and skill files only, no code. Every agent now works under the "Working style: ponytail" section of `CLAUDE.md`.
+H1 #73 (`37eedf1`, 2026-11-27): stale root files and tool folders removed, root docs corrected, 0 broken doc links. Seven old branches await Ismail's manual deletion.
+L1 #74 (`1e8c41c`, 2026-11-27): the old payments, wallet and handover-code tables are dropped (one migration per app; the three apps stay as empty shells so the drop runs on existing databases), their admin pages and `core/historical_admin.py` removed, chat gated on the Deal only. L4's `historical_admin.py` item is done. Follow-ups: the chat inbox `route` is always empty for V1 requests; `REASON_V1_PAYMENT_UNAVAILABLE` has no reader (DC).
+PV #75 (`f1d973c`, 2026-11-28): photos stored without metadata, first names for other members. Follow-ups: dispute videos are stored as sent and keep their metadata; payout evidence could be re-encoded later.
+
+S1-A and S1-B [#76](https://github.com/is-bo/shiptripis/pull/76)
+(`1869e927cdd646b0dc1d1896899c01f7f3711329`, 2026-11-28 Lagos): phone session record, member boundary and screens.
+S2 [#79](https://github.com/is-bo/shiptripis/pull/79)
+(`59c3f55e7105722ec9b989e9f9fbbc026a68a937`, 2026-11-29 Lagos): token refresh survives a lost answer.
+
+L2 [#80](https://github.com/is-bo/shiptripis/pull/80)
+(`42b53262cb54fb46a42a170b4b87147e5caa9fdf`, 2026-11-29 Lagos): removed old trips, product requests
+and schema versions. All 11 checks passed on the updated branch, including Schema drift.
+The [L2 phase record](docs/PHASE_L2_CATALOGUE_PLACES.md#remaining-cleanup) lists the follow-ups.
+
+G1-C [#81](https://github.com/is-bo/shiptripis/pull/81)
+(`e6403ff5936eec2b7059d77fd3737bc998e184a4`, 2026-11-29 Lagos): checkout taps and payment screens
+share one server decision, and older phone reads cannot restore a refused payment action.
+All 11 checks passed, including Schema drift. See the
+[phase record and 360 px screenshots](docs/PHASE_G1C_CHECKOUT_GATE.md).
+
+C1 [#82](https://github.com/is-bo/shiptripis/pull/82)
+(`2d6261b38b94c2120705f7127033a69a7a049766`, 2026-11-29 Lagos): traveler currency consent
+governs checkout, deposit credit, capture and settlement. All 11 checks passed, including Schema
+drift. See the [C1 phase record](docs/PHASE_C1_TRAVELER_CURRENCY.md) and
+[F2 API contract](docs/PHASE8F_H6A_MOBILE_PAYOUT_CONTRACT.md#order-payment-and-c1).
+
+F2 [#83](https://github.com/is-bo/shiptripis/pull/83)
+(`055cd9106b2c030050a91023ff186bb13b0d8581`, 2026-11-29 Lagos): payout history, method setup,
+and checkout follow the server's choices and status. All 11 checks passed, including Schema drift.
+See the [phase record and 360 px screenshots](docs/PHASE_F2_PAYOUT_SCREENS.md).
+
+O4 B2 payout evidence [#84](https://github.com/is-bo/shiptripis/pull/84)
+(`46778960c95f338a024a2280903e44ad53eb40e7`): encrypted uploads now work with Backblaze B2.
+All 11 checks passed, including Schema drift. See the [phase record](docs/PHASE_O4_B2_PAYOUT_EVIDENCE.md).
 
 ### 0.4 Next packages, in order (each planned in `docs/WASSLA_PHONE_TEST_2_PLAN.md`, each reviewed by Astra)
+Replaced by plan section 9 (see 0.0); kept for the package descriptions.
 1. **C1, pay only in the traveler's currency** (server). Starts **after G1 and F1 merge** (shared
    code in `payout_snapshots.py`). Builder: Claude Opus, extra high. The plan is
    `docs/handoff/astra/results/c1-plan.md`; Ismail's answers are recorded in its section 3 and in
@@ -71,12 +137,43 @@ EGS #53, STORE fixes #54.
 4. **A1**, route alert offer after an empty search and after posting (after P3B).
 5. **M3**, other departure cities, browse only (after A1 and M2).
 
-**Open question for Ismail:** switching payouts on (operation O4) after F1 merges was asked and
-never answered. Ask again when F1 merges; do nothing until he says yes.
+**O4 payout setup:** Ismail created the dedicated Backblaze B2 bucket
+`wassla-payout-evidence-e8880c` for crossed-cheque evidence. The VPS has payout encryption keys.
+On 2026-11-29 the VPS verified the bucket was private and a synthetic S3 upload, read and cleanup
+worked. Backblaze closed the connection on the app's conditional upload (`If-None-Match: *`), and
+the tested key also carried bucket settings permissions. No key was installed.
+
+[PR #84](https://github.com/is-bo/shiptripis/pull/84) merged as `46778960c95f338a024a2280903e44ad53eb40e7`
+after all 11 checks passed, including Schema drift. The fix uses a signed upload with an object key
+derived from the exact encrypted bytes. On the deployed release, the application storage writer
+uploaded an encrypted synthetic image and read and authenticated it. Anonymous reads were denied
+and no test object versions were left. The one-off probe stored no credentials on the VPS. Payout
+profiles were then enabled in TEST with Ismail's existing dedicated bucket key. The activation
+probe verified private encrypted upload and read, denied anonymous access, and removed its fixture.
+The existing key can manage bucket settings and should be rotated to an object-only key before
+handling real evidence. The full crossed-cheque setup rehearsal on a phone is still pending.
+Stripe Connect and payout execution require separate approval.
+
+**O5 Stripe Connect TEST:** Ismail approved France-only onboarding on 2026-11-30. The deployed
+gateway verified the Stripe test platform identity. Stripe rejected a synthetic French Express
+account until the platform acknowledges its responsibilities for losses and collecting onboarding
+information in the Stripe Connect platform profile. No test account, webhook or server switch
+changed. Once that acknowledgement is complete, repeat the hosted-link check, configure the TEST
+connected-accounts webhook, then enable France only. Payout execution remains off.
 
 ### 0.5 Live server
-Release `5ee8cd2` (deployed 2026-11-23). Nothing above is deployed. Payments in TEST mode (Chargily
-and Stripe on), Stripe Connect off, payout profiles off, FCM push off.
+Release `2100c87b54e086de2a99c3e73a36b3dd072cdca6` (O4 upload fix) is live. Public health and
+readiness passed. The deployment took a verified encrypted backup and applied zero migrations.
+An isolated database clone confirmed schema compatibility with the previous release `055cd91`.
+That previous release applied the 16 pending migrations after rehearsal. Its encrypted
+pre-migration recovery snapshot and source image are retained for recovery into a separate database.
+Payments remain in TEST mode (Chargily and Stripe on). DZD payout setup is enabled. Stripe Connect,
+DZD payout execution, automatic payouts and FCM push remain off. Testers must sign in again.
+C1 requires a compatible traveler payout preference before new deal funding.
+
+The signed ARM64 Android APK was built in GitHub Actions from `3702109`, signature-checked in CI,
+and checksum-verified after download to Ismail's PC. The O4 upload fix is server-side.
+The GitHub artifact and its build runs were deleted after delivery. Physical-device testing is pending.
 
 ### 0.6 After every package is merged (each step needs Ismail's OK)
 1. Deploy the reviewed `main` SHA to the VPS (`infra/vps/README.md`), then O2 (guest checkout check).
@@ -93,22 +190,31 @@ screen, an uptime monitor, and the older findings (parcel photo GPS metadata, fu
 detail, own-card labels).
 
 ### 0.8 Follow-up packages (out-of-scope findings, not yet planned)
-- **Wrong-account writes outside profile photos** (from P3B round 7 on `a286b34`, result file
-  `docs/handoff/astra/results/p3b-astra-round7-result.md`; detail in
-  `docs/handoff/WRONG_ACCOUNT_WRITES_FOLLOWUP.md` on the P3B branch until it merges). Three of the five
-  round-7 blockers are outside the photo package and are **not** fixed in #66:
-  1. **Public profile and discovery**: Home opt-in and the route editor can write A's choices to B
-     (`discovery_state.dart:277`, `public_profile_screen.dart:64`).
-  2. **KYC and the payout cheque form**: A's selected ID, selfie, cheque file and bank fields can be
-     submitted under B (`kyc_screen.dart:145`, upload near `:2257`, cheque upload near `:162`).
-  3. **Account deletion and sign-out**: A's dialog can delete or sign out B (`delete_account_screen.dart:69`,
-     the profile sign-out dialog).
-
-  Plan them as one package after P3B merges, reusing P3B's `MemberScope`.
+- **Request times at their places (S/T-series, 2026-12-02):** trip legs now show and take times in
+  each stop's own time zone, but a parcel's pickup window and deadline, and the discovery cards, still
+  use the phone's clock. Moving them to the pickup and delivery places' zones is a small phone package
+  using `core/time/place_clock.dart` (`docs/PHASE_ST_SERIES_POSTING_AND_TRIPS.md`).
+- **Stripe Connect (P-series, 2026-12-02):** no code needed. Ismail completes the Connect platform
+  profile in the Stripe test dashboard; then, with his OK for each step, the Connect webhook, the
+  France-only switch, a restart and one synthetic French traveler onboarding. The cross-currency
+  deposit cases the O-series left blocked are fixed in the P-series
+  (`docs/PHASE_P_SERIES_PAYMENTS.md`).
+- **Stripe onboarding (Ismail, 2026-11-29):** Prefer one **Connect Stripe** action and let Stripe
+  collect the account country during hosted onboarding. Revisit after F2. Any server design should
+  check Stripe's reported country against the rollout allowlist and verify payout readiness before
+  sending funds.
+- **Wrong-account writes outside profile photos** (from P3B round 7): KYC upload, cheque, account
+  deletion, sign-out, public profile and discovery can act for the previous account during an
+  account switch. Plan it as one package after P3B merges, reusing P3B's `MemberScope`.
+- **Scheduled readiness refresh after a platform switch** (from F1 round 5,
+  `docs/handoff/astra/results/f1-astra-round5-result.md`): the job that refreshes readiness for an
+  unpaid obligation loads the Stripe account by its id (`apps/finance/jobs.py`), so after a same-mode
+  platform switch it can send the old platform's account id to the new credential. The member
+  refresh and dashboard calls already refuse it (F1 `destination_account`). Small server package.
 
 ### 0.9 Astra history
 Every round's result is in `docs/handoff/astra/results/` (on the PR branch until merge) and as a
-comment on the pull request. Rounds so far: P3B 7, G1 6, F1 4, N1 4, all rejected; N2 approved; the
+comment on the pull request. Rounds so far: P3B 7, G1 6, F1 5, N1 4, all rejected; N2 approved; the
 C1 plan complete.
 
 ## 1. Start here
@@ -264,12 +370,15 @@ Known candidates, found during the L-series and deliberately left (verify each b
 
 ### 5.3 Repository cleanup
 
-Candidates, for Ismail to approve before anything is deleted:
+Done in H1 (PR #73, 2026-11-27): removed `TASKS.md`, `ShipTrip_Progress_Report.pdf` and
+`tools/make_progress_pdf.py`, the root `package.json` and `package-lock.json`, `.cursor/`,
+`.codegraph/`, the code-graph and editor-agent files in `backend/services/`, `docs/superpowers/` and
+two finished Astra prompts. Kept, because a live file names them: `backend/services/HANDOVER.md`
+(named by `internal/kyc/handler.go`, `pkg/config/config.go` and the admin-helper knowledge sources;
+follow-up for DC), `web/.impeccable/design.json`, `docs/k6-notes/`, `docs/k7-notes/`,
+`backend/loadtest/`, `tools/preview/`. Evidence: `docs/PHASE_H1_REPO_FILES.md`. Still open here:
+`web/README.md` says 'EU ↔ Algeria launch scope'.
 
-- Root files from earlier phases: `TASKS.md` (a two-person task list from mid-2026, stale but with
-  notes on why some behaviours are deliberate), `ShipTrip_Progress_Report.pdf`, the empty
-  `package.json` and `package-lock.json`, `backend/services/HANDOVER.md`.
-- Tool folders: `.cursor/`, `.codegraph/`.
 - `docs/`: about 120 files. The dated phase reports (`PHASE_*`, `K_SERIES_*`, `V1_*`, `V2_*`,
   `k6-notes/`, `k7-notes/`, `superpowers/`) are history; `docs/IMPLEMENTATION_STATUS.md` is close to
   9,000 lines. An archive folder or a trimmed status file would make the live documents easier to

@@ -43,7 +43,7 @@ class PlaceAdmin(admin.ModelAdmin):
         "icao_code",
         "parent__name",
     )
-    autocomplete_fields = ("country", "parent", "legacy_airport")
+    autocomplete_fields = ("country", "parent")
     list_editable = ("active",)
     readonly_fields = (
         "id",
@@ -62,7 +62,6 @@ class PlaceAdmin(admin.ModelAdmin):
         "icao_code",
         "airport_type",
         "passenger_use",
-        "legacy_airport",
         "metadata",
         "created_at",
         "updated_at",

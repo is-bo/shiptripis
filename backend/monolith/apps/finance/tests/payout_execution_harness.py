@@ -26,6 +26,7 @@ import json
 from dataclasses import replace
 from datetime import timedelta
 
+from django.test import override_settings
 from django.utils import timezone
 
 from apps.core.business_settings import (
@@ -122,7 +123,8 @@ class FakeConnect:
     executed returns the original object rather than making a second one.
     """
 
-    def __init__(self, *, balance_available=6000):
+    def __init__(self, *, balance_available=6000, reference_prefix=""):
+        self.reference_prefix = reference_prefix
         self.calls: list[RecordedCall] = []
         self.fail: dict = {}
         self.transfers: dict = {}
@@ -205,7 +207,7 @@ class FakeConnect:
             return existing
         self._transfer_seq += 1
         snapshot = TransferSnapshot(
-            transfer_id=f"tr_{self._transfer_seq}",
+            transfer_id=f"tr_{self.reference_prefix}{self._transfer_seq}",
             amount_minor=amount_minor,
             currency="EUR",
             destination=destination,
@@ -298,7 +300,7 @@ class FakeConnect:
         if existing is not None:
             return existing
         self._payout_seq += 1
-        snapshot = self._payout_snapshot(f"po_{self._payout_seq}", amount_minor)
+        snapshot = self._payout_snapshot(f"po_{self.reference_prefix}{self._payout_seq}", amount_minor)
         snapshot = replace(snapshot, metadata=dict(metadata))
         self.payouts[idempotency_key] = snapshot
         return snapshot
@@ -355,8 +357,9 @@ def build_stripe_payout(
     traveler payable it discharges would not exist.
     """
 
-    scenario = build_scenario(prefix=prefix)
-    scenario.accept(reward_eur_cents=reward_eur_cents)
+    with override_settings(PAYOUT_PROFILES_ENABLED=False):
+        scenario = build_scenario(prefix=prefix)
+    # The traveler chooses a payout currency before any acceptance (O-01).
     method = set_preference(
         actor=scenario.traveler,
         currency="EUR",
@@ -396,6 +399,7 @@ def build_stripe_payout(
     )
     method.current_version, method.status = version, "ready"
     method.save(update_fields=["current_version", "status"])
+    scenario.accept(reward_eur_cents=reward_eur_cents)
 
     order = scenario.balance_order()
     outstanding = order.outstanding_eur_cents

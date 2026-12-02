@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/guest/guest_pay_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -25,33 +26,80 @@ FakeResponse _checkoutResponse(RecordedRequest request) => FakeResponse(201, {
   'expires_at': '2026-09-01T00:00:00Z',
 });
 
-FakeBackend _guestBackend({FakeHandler? checkout}) => FakeBackend()
-  ..on(
-    'GET',
-    '/api/payments/guest/opaque',
-    FakeResponse(200, {
-      'amount_eur_cents': 4200,
-      'currency': 'EUR',
-      'description': 'Payment for a Wassla delivery',
-      'expires_at': '2026-09-01T00:00:00Z',
-      'providers': [
-        {
-          'provider': 'stripe',
-          'available': true,
-          'payment_currency': 'EUR',
-          'supports_guest_payment': true,
-          'unavailable_reason': '',
-        },
-      ],
-    }),
-  )
-  ..handle(
-    'POST',
-    '/api/payments/guest/opaque/checkout',
-    checkout ?? _checkoutResponse,
-  );
+FakeResponse _quote({String checkoutState = 'ready'}) => FakeResponse(200, {
+  'amount_eur_cents': 4200,
+  'currency': 'EUR',
+  'description': 'Payment for a Wassla delivery',
+  'expires_at': '2026-09-01T00:00:00Z',
+  'providers': [
+    {
+      'provider': 'stripe',
+      'available': true,
+      'payment_currency': 'EUR',
+      'supports_guest_payment': true,
+      'unavailable_reason': '',
+    },
+  ],
+  'checkout_state': checkoutState,
+});
+
+FakeBackend _guestBackend({FakeHandler? checkout, FakeHandler? quote}) =>
+    FakeBackend()
+      ..handle('GET', '/pay/guest/opaque', quote ?? (_) => _quote())
+      ..handle(
+        'POST',
+        '/api/payments/guest/opaque/checkout',
+        checkout ?? _checkoutResponse,
+      );
 
 void main() {
+  testWidgets('C1 guest refusal refreshes to one generic unavailable state', (
+    tester,
+  ) async {
+    var refused = false;
+    final backend = _guestBackend(
+      checkout: (_) {
+        refused = true;
+        return const FakeResponse(409, {
+          'code': 'payment_unavailable',
+          'detail': 'private fixture refusal',
+        });
+      },
+      quote: (_) => refused
+          ? const FakeResponse(200, {
+              'providers': [],
+              'checkout_state': 'ready',
+              'payment_options_reason': 'payment_unavailable',
+            })
+          : _quote(),
+    );
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
+    await tester.tap(find.text('Stripe'));
+    await tester.pump();
+    await tester.tap(find.text('Pay €42.00'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No payment methods are available for this link right now.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('private fixture refusal'), findsNothing);
+    expect(find.text('Stripe'), findsNothing);
+    expect(find.text('Pay €42.00'), findsNothing);
+    expect(backend.to('GET', '/api/payments/providers'), isEmpty);
+    expect(
+      backend.requests.where(
+        (request) => request.headers.containsKey('Authorization'),
+      ),
+      isEmpty,
+    );
+  });
+
   testWidgets('rapid Pay taps start one checkout and failure allows retry', (
     tester,
   ) async {
@@ -97,6 +145,189 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 2);
   });
+
+  testWidgets('a payment already under way is waited for, then checked again', (
+    tester,
+  ) async {
+    // The server says a payment is under way from the refused tap on, until
+    // it is over (G1).
+    var underWay = false;
+    final backend = _guestBackend(
+      quote: (_) async =>
+          _quote(checkoutState: underWay ? 'in_progress' : 'ready'),
+      checkout: (_) async {
+        underWay = true;
+        return const FakeResponse(409, {
+          'code': 'checkout_in_progress',
+          'detail': 'A payment for this order is already under way.',
+        });
+      },
+    );
+    final l = lookupL(const Locale('en'));
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
+    await tester.tap(find.text('Stripe'));
+    await tester.pump();
+
+    await tester.tap(find.text('Pay €42.00'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l.paymentInProgressTitle), findsOneWidget);
+    expect(find.text(l.paymentUnderReviewBody), findsOneWidget);
+    // Pay gives way to checking again: the server would refuse it.
+    expect(find.text('Pay €42.00'), findsNothing);
+    await tester.tap(find.text(l.paymentCheckAgain));
+    await tester.pumpAndSettle();
+    expect(find.text(l.paymentInProgressTitle), findsOneWidget);
+    expect(find.text('Pay €42.00'), findsNothing);
+
+    underWay = false;
+    await tester.tap(find.text(l.paymentCheckAgain));
+    await tester.pumpAndSettle();
+    expect(find.text(l.paymentInProgressTitle), findsNothing);
+    expect(find.text('Pay €42.00'), findsOneWidget);
+    expect(
+      backend.to('POST', '/api/payments/guest/opaque/checkout'),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('a link opened while its payment is settling offers no Pay', (
+    tester,
+  ) async {
+    final backend = _guestBackend(
+      quote: (_) async => _quote(checkoutState: 'in_progress'),
+    );
+    final l = lookupL(const Locale('en'));
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(l.paymentInProgressTitle), findsOneWidget);
+    expect(find.text('Stripe'), findsNothing);
+    expect(find.text('Pay €42.00'), findsNothing);
+    expect(find.text(l.paymentCheckAgain), findsOneWidget);
+    expect(backend.to('POST', '/api/payments/guest/opaque/checkout'), isEmpty);
+  });
+
+  testWidgets('a refused guest tap replaces the older ready read', (
+    tester,
+  ) async {
+    var refused = false;
+    final backend = _guestBackend(
+      quote: (_) => _quote(checkoutState: refused ? 'in_progress' : 'ready'),
+      checkout: (_) {
+        refused = true;
+        return const FakeResponse(409, {'code': 'checkout_in_progress'});
+      },
+    );
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
+    await tester.tap(find.text('Stripe'));
+    await tester.pump();
+    await tester.tap(find.text('Pay €42.00'));
+    await tester.pumpAndSettle();
+
+    final l = lookupL(const Locale('en'));
+    expect(find.text(l.paymentInProgressTitle), findsOneWidget);
+    expect(find.text('Pay €42.00'), findsNothing);
+    expect(backend.to('GET', '/pay/guest/opaque'), hasLength(2));
+  });
+
+  testWidgets('guest reads answered in reverse order keep the latest state', (
+    tester,
+  ) async {
+    final misplaced = Completer<FakeResponse>();
+    final current = Completer<FakeResponse>();
+    final tap = Completer<FakeResponse>();
+    var reads = 0;
+    final backend = _guestBackend(
+      checkout: (_) => tap.future,
+      quote: (request) {
+        expect(request.query, {'format': 'json'});
+        expect(request.headers, isNot(contains('Authorization')));
+        return switch (++reads) {
+          1 => _quote(),
+          2 => misplaced.future,
+          3 => current.future,
+          _ => const FakeResponse(503, {'code': 'payment_unavailable'}),
+        };
+      },
+    );
+    final container = containerFor(backend);
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: container,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
+    await tester.tap(find.text('Stripe'));
+    await tester.pump();
+    await tester.tap(find.text('Pay €42.00'));
+    await tester.pump(const Duration(milliseconds: 50));
+    container.invalidate(guestPaymentViewProvider('opaque'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(reads, 2);
+    tap.complete(const FakeResponse(409, {'code': 'payment_under_review'}));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(reads, 3);
+
+    final l = lookupL(const Locale('en'));
+    current.complete(_quote(checkoutState: 'in_progress'));
+    await tester.pumpAndSettle();
+    expect(find.text(l.paymentUnderReviewBody), findsOneWidget);
+    misplaced.complete(_quote());
+    await tester.pumpAndSettle();
+    expect(find.text(l.paymentUnderReviewBody), findsOneWidget);
+    expect(find.text('Pay €42.00'), findsNothing);
+
+    await tester.tap(find.text(l.paymentCheckAgain));
+    await tester.pumpAndSettle();
+    expect(find.text(l.paymentUnderReviewBody), findsOneWidget);
+    expect(find.text(l.paymentStatusRefreshFailed), findsOneWidget);
+    expect(find.text('Pay €42.00'), findsNothing);
+  });
+
+  for (final (state, status) in [('paid', 200), ('inactive', 404)]) {
+    testWidgets('guest $state acknowledgement has no payment action', (
+      tester,
+    ) async {
+      final backend = _guestBackend(
+        quote: (_) => FakeResponse(status, {
+          'checkout_state': state,
+          if (status == 404) 'code': 'guest_link_invalid',
+        }),
+      );
+      await pumpApp(
+        tester,
+        const GuestPayScreen(token: 'opaque'),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      final l = lookupL(const Locale('en'));
+      expect(
+        find.text(state == 'paid' ? l.guestPaidTitle : l.guestPayInvalidTitle),
+        findsOneWidget,
+      );
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.text('Stripe'), findsNothing);
+    });
+  }
 
   group('guest checkout email contract', () {
     test('sends the trimmed payer email and provider only', () async {

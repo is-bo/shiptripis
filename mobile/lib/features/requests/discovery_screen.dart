@@ -40,9 +40,10 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/status_copy.dart';
+import '../auth/email_gate.dart';
+import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart';
-import '../reviews/review_widgets.dart';
+import '../common/trip_details.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
 import 'checkout_section.dart';
 
@@ -517,23 +518,56 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     // Authoritative check: view_journey action must be available
     if (!candidate.can(CandidateAction.viewJourney)) return;
 
-    // The trip sheet closes before the propose sheet opens. It used to stay
+    // The trip sheet closes before the next sheet opens. It used to stay
     // mounted underneath, so sending an offer and returning from the negotiation
     // screen landed the sender back on a live "Make an offer" button for a
-    // Traveler they had just proposed to. It answers `true` when the sender
-    // asked to make an offer and null when they simply dismissed it.
-    final wantsToPropose = await showAppSheet<bool>(
+    // Traveler they had just proposed to. It answers which action was pressed,
+    // and null when the sender simply dismissed it.
+    final result = await showAppSheet<_TripSheetResult>(
       context,
       builder: (sheetContext) => _TripDetailSheet(
         candidate: candidate,
         requestSummary: state.requestSummary,
         requestId: requestId,
-        onPropose: () => Navigator.of(sheetContext).pop(true),
       ),
     );
 
-    if (wantsToPropose != true || !context.mounted) return;
-    await _openProposeSheet(context, ref, candidate, state.requestSummary);
+    if (result == null || !context.mounted) return;
+
+    if (result == _TripSheetResult.propose) {
+      await _openProposeSheet(context, ref, candidate, state.requestSummary);
+      return;
+    }
+
+    final updated = await showAppSheet<bool>(
+      context,
+      builder: (sheetContext) => _UpdateParcelSheet(
+        candidate: candidate,
+        requestSummary: state.requestSummary,
+        requestId: requestId,
+      ),
+    );
+    if (updated != true || !context.mounted) return;
+
+    // The server accepted the change: re-read the list before offering
+    // anything, because the trip the sheet was opened for may have moved.
+    refreshVolatileState(ref);
+    final controller = ref.read(findTravelersControllerProvider(requestId));
+    await controller.refresh();
+    if (!context.mounted) return;
+    AppSnack.success(context, L.of(context).updateParcelDone);
+
+    final updatedRow = controller.state?.candidates
+        .where((row) => row.journeyId == candidate.journeyId)
+        .firstOrNull;
+    if (updatedRow != null && updatedRow.can(CandidateAction.proposeOffer)) {
+      await _openProposeSheet(
+        context,
+        ref,
+        updatedRow,
+        controller.state?.requestSummary,
+      );
+    }
   }
 
   Future<_ProposeOutcome?> _openProposeSheet(
@@ -597,6 +631,14 @@ class _CandidateListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = L.of(context);
+
+    // The server keeps every direct row before every partial row, across
+    // pages, so the first partial row is where the section starts and stays.
+    final firstPartial = state.candidates.indexWhere((c) => !c.isDirect);
+    final showNoDirectNotice =
+        (state.page?.page.directTotal ?? 0) == 0 && state.total > 0;
+
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: NotificationListener<ScrollNotification>(
@@ -627,11 +669,29 @@ class _CandidateListView extends StatelessWidget {
               final candidate = state.candidates[candidateIndex];
               return Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: TravelerCandidateCard(
-                  candidate: candidate,
-                  onTap: candidate.can(CandidateAction.viewJourney)
-                      ? () => onCandidateTap(candidate)
-                      : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (candidateIndex == 0 && showNoDirectNotice)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.md),
+                        child: InfoNotice(
+                          message: l.findTravelersNoDirectBody(state.total),
+                          tone: StatusTone.progress,
+                          icon: Icons.alt_route_rounded,
+                        ),
+                      ),
+                    // With no direct row above it the notice already says
+                    // this; the header only separates two sections.
+                    if (candidateIndex == firstPartial && firstPartial > 0)
+                      const _PartialSectionHeader(),
+                    TravelerCandidateCard(
+                      candidate: candidate,
+                      onTap: candidate.can(CandidateAction.viewJourney)
+                          ? () => onCandidateTap(candidate)
+                          : null,
+                    ),
+                  ],
                 ),
               );
             }
@@ -646,6 +706,36 @@ class _CandidateListView extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Where the direct fits end and the trips that need a parcel change begin.
+class _PartialSectionHeader extends StatelessWidget {
+  const _PartialSectionHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l.findTravelersOtherTripsTitle,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            l.findTravelersOtherTripsBody,
+            style: text.bodySmall?.copyWith(color: c.textSecondary),
+          ),
+        ],
       ),
     );
   }
@@ -825,12 +915,14 @@ class _ListFooter extends StatelessWidget {
 // Candidate Detail / "View Trip" Sheet
 // ---------------------------------------------------------------------------
 
+/// What the trip sheet was asked to do; null when the sender just closed it.
+enum _TripSheetResult { propose, updateParcel }
+
 class _TripDetailSheet extends StatelessWidget {
   const _TripDetailSheet({
     required this.candidate,
     required this.requestSummary,
     required this.requestId,
-    required this.onPropose,
   });
 
   final TravelerCandidate candidate;
@@ -839,7 +931,6 @@ class _TripDetailSheet extends StatelessWidget {
   /// The sender's own open request: it lets the server answer this trip's
   /// reviews even when public listings are off.
   final int requestId;
-  final VoidCallback onPropose;
 
   @override
   Widget build(BuildContext context) {
@@ -849,121 +940,115 @@ class _TripDetailSheet extends StatelessWidget {
 
     final traveler = candidate.traveler;
     final canPropose = candidate.can(CandidateAction.proposeOffer);
+    // The server offers the parcel update on partial rows only, and always
+    // with the changes that make this trip fit.
+    final canUpdate =
+        candidate.can(CandidateAction.updateParcel) &&
+        candidate.parcelUpdate != null;
+    final partialLines = partialMatchLines(
+      l,
+      differences: candidate.differences,
+      routeDifference: candidate.routeDifference,
+    );
+    final route = candidate.route;
+    // The drawn route is already the parcel's part whenever it is cut short
+    // or the parcel itself needs a change: everything shown is aboard.
+    final parcelPart =
+        route.stops.length > 1 &&
+            (route.continuesBefore ||
+                route.continuesAfter ||
+                partialLines.isNotEmpty)
+        ? (first: 0, last: route.stops.length - 1)
+        : null;
+    final pickupLabel = placeLabel(requestSummary?.pickupPlace);
+    final deliveryLabel = placeLabel(requestSummary?.deliveryPlace);
 
     return AppSheet(
-      title: l.findTravelersViewTrip,
-      subtitle: traveler.displayName.isNotEmpty ? traveler.displayName : null,
-      footer: AppButton(
-        label: l.offerProposeTitle,
-        onPressed: canPropose ? onPropose : null,
-      ),
+      title: l.tripDetailsTitle,
+      footer: canPropose
+          ? AppButton(
+              label: l.offerProposeTitle,
+              onPressed: () =>
+                  Navigator.of(context).pop(_TripSheetResult.propose),
+            )
+          : canUpdate
+          ? AppButton(
+              label: updateParcelButtonLabel(l, candidate),
+              onPressed: () =>
+                  Navigator.of(context).pop(_TripSheetResult.updateParcel),
+            )
+          : AppButton(label: l.offerProposeTitle, onPressed: null),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Traveler Trust Block
-          Container(
-            padding: const EdgeInsets.all(AppSpace.md),
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: AppRadius.rMd,
-              border: Border.all(color: c.hairline),
-            ),
-            child: Row(
-              children: [
-                AppAvatar(
-                  initials: travelerInitial(traveler.displayName),
-                  name: traveler.displayName,
-                  photo: traveler.photo,
-                  size: 44,
-                  isVerified: traveler.identityVerified,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              traveler.displayName.isNotEmpty
-                                  ? traveler.displayName
-                                  : l.findTravelersViewTrip,
-                              style: text.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (traveler.identityVerified) ...[
-                            const SizedBox(width: AppSpace.xs),
-                            Icon(
-                              Icons.verified_rounded,
-                              size: 16,
-                              color: c.success,
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.xxs),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpace.xs,
-                        runSpacing: AppSpace.xxs,
-                        children: [
-                          if (traveler.rating.hasScore) ...[
-                            ReviewsLink(
-                              rating: traveler.rating,
-                              onTap: () => context.openTripReviews(
-                                candidate.journeyId,
-                                requestId: requestId,
-                              ),
-                            ),
-                          ] else
-                            Text(
-                              l.findTravelersNewTraveller,
-                              style: text.bodySmall?.copyWith(
-                                color: c.brandStrong,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          if (traveler.completedDeliveries > 0) ...[
-                            Text(
-                              '·',
-                              style: text.bodySmall?.copyWith(
-                                color: c.textTertiary,
-                              ),
-                            ),
-                            Text(
-                              l.findTravelersDeliveries(
-                                traveler.completedDeliveries,
-                              ),
-                              style: text.bodySmall?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          TravelerPanel(
+            name: traveler.displayName,
+            verified: traveler.identityVerified,
+            rating: traveler.rating,
+            completedDeliveries: traveler.completedDeliveries,
+            onReviews: () => context.openTripReviews(
+              candidate.journeyId,
+              requestId: requestId,
             ),
           ),
 
           const SizedBox(height: AppSpace.lg),
 
-          // Route Details
-          _DetailedRouteStops(candidate: candidate),
-          _TripSchedule(candidate: candidate),
+          if (partialLines.isNotEmpty &&
+              pickupLabel != null &&
+              deliveryLabel != null) ...[
+            Row(
+              children: [
+                Text(
+                  l.tripYourParcel,
+                  style: text.labelMedium?.copyWith(color: c.textSecondary),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: InlineRoute(
+                    stops: [
+                      InlineRouteStop(label: pickupLabel),
+                      InlineRouteStop(label: deliveryLabel),
+                    ],
+                    style: text.labelMedium?.copyWith(color: c.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+
+          ItineraryTimeline(
+            stops: [
+              for (final stop in route.stops)
+                ItineraryStop(
+                  label: stop.label,
+                  countryCode: stop.countryCode,
+                  airportIata: stop.airportIata,
+                  timeZone: stop.timeZone,
+                ),
+            ],
+            legs: [
+              for (final leg in route.segments)
+                ItineraryLeg(
+                  mode: leg.mode,
+                  departAt: leg.departAt,
+                  arriveAt: leg.arriveAt,
+                ),
+            ],
+            continuesBefore: route.continuesBefore,
+            continuesAfter: route.continuesAfter,
+            parcelPart: parcelPart,
+          ),
+          PartialMatchNotice(lines: partialLines),
 
           const SizedBox(height: AppSpace.lg),
 
           // Match Quality & Timing Fit
           Text(
-            l.findTravelersWhyThisFits,
+            partialLines.isEmpty
+                ? l.findTravelersWhyThisFits
+                : l.findTravelersRouteDetails,
             style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpace.sm),
@@ -975,7 +1060,9 @@ class _TripDetailSheet extends StatelessWidget {
           _TripChecks(candidate: candidate),
           _TripCaveats(candidate: candidate),
 
-          if (!canPropose) ...[
+          // Saying "refresh and try again" would contradict the update button
+          // below, which is the real answer on a partial row.
+          if (!canPropose && !canUpdate) ...[
             const SizedBox(height: AppSpace.md),
             InfoNotice(
               message: l.discoveryProposeBlocked,
@@ -989,83 +1076,228 @@ class _TripDetailSheet extends StatelessWidget {
   }
 }
 
-class _DetailedRouteStops extends StatelessWidget {
-  const _DetailedRouteStops({required this.candidate});
+/// Confirms the sender's own parcel change before it is sent.
+///
+/// Answers `true` once the server accepted it; the caller closes the loop by
+/// re-reading the list. The map sent is the candidate's `parcel_update`
+/// unchanged — the server re-validates every field.
+class _UpdateParcelSheet extends ConsumerStatefulWidget {
+  const _UpdateParcelSheet({
+    required this.candidate,
+    required this.requestSummary,
+    required this.requestId,
+  });
 
   final TravelerCandidate candidate;
+  final DiscoveryRequestSummary? requestSummary;
+  final int requestId;
+
+  @override
+  ConsumerState<_UpdateParcelSheet> createState() => _UpdateParcelSheetState();
+}
+
+class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
+  bool _busy = false;
+  String? _notice;
+
+  Map<String, dynamic> get _changes =>
+      widget.candidate.parcelUpdate ?? const <String, dynamic>{};
+
+  Future<void> _confirm() async {
+    if (_busy) return;
+    final l = L.of(context);
+    setState(() {
+      _busy = true;
+      _notice = null;
+    });
+
+    try {
+      await ref
+          .read(requestRepositoryProvider)
+          .update(widget.requestId, _changes);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (isEmailVerificationRequired(error)) {
+        await handleEmailVerificationRequired(context, error);
+        return;
+      }
+      final stale = error.statusCode == 400;
+      setState(() {
+        _notice = switch (error.code) {
+          ApiErrorCode.parcelHasDeal ||
+          ApiErrorCode.parcelNotUpdatable => l.updateParcelNotAllowed,
+          _ =>
+            stale ? l.updateParcelStale : describeFailure(context, error).body,
+        };
+      });
+      // The list is showing a world the server has moved past; re-read it
+      // behind the notice so the sender's next look is right.
+      if (stale) {
+        ref.read(findTravelersControllerProvider(widget.requestId)).refresh();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
+    final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final stops = candidate.route.stops;
+    final summary = widget.requestSummary;
+    final changes = _changes;
+    final routeDifference = widget.candidate.routeDifference;
+    final pickup = routeDifference?.pickup;
+    final delivery = routeDifference?.delivery;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: AppRadius.rMd,
-        border: Border.all(color: c.hairline),
-      ),
-      child: Column(
+    // A key not sent keeps the parcel's current value, so the new side is the
+    // changed value merged over the old one.
+    final oldWindow = _rangeText(
+      locale,
+      summary?.readyWindowStart,
+      summary?.readyWindowEnd,
+    );
+    final newWindow = _rangeText(
+      locale,
+      _dateOf(changes['ready_window_start']) ?? summary?.readyWindowStart,
+      _dateOf(changes['ready_window_end']) ?? summary?.readyWindowEnd,
+    );
+    final oldDeadline = summary?.deadlineAt;
+    final newDeadline = _dateOf(changes['deadline_at']) ?? oldDeadline;
+
+    final rows = <Widget>[
+      if (changes.containsKey('pickup_place_id') && pickup != null)
+        DetailRow(
+          label: l.requestPickupLocation,
+          value: _Change(
+            from: placeLabel(summary?.pickupPlace),
+            to: placeLabel(pickup.place),
+          ),
+        ),
+      if (changes.containsKey('delivery_place_id') && delivery != null)
+        DetailRow(
+          label: l.requestDeliveryLocation,
+          value: _Change(
+            from: placeLabel(summary?.deliveryPlace),
+            to: placeLabel(delivery.place),
+          ),
+        ),
+      if ((changes.containsKey('ready_window_start') ||
+              changes.containsKey('ready_window_end')) &&
+          newWindow != null)
+        DetailRow(
+          label: l.requestReadyWindow,
+          value: _Change(from: oldWindow, to: newWindow),
+        ),
+      if (changes.containsKey('deadline_at') && newDeadline != null)
+        DetailRow(
+          label: l.requestDeadline,
+          value: _Change(
+            from: oldDeadline == null
+                ? null
+                : LocaleFormats.dateTime(locale, oldDeadline),
+            to: LocaleFormats.dateTime(locale, newDeadline),
+          ),
+        ),
+    ];
+
+    final cityChanged =
+        changes.containsKey('pickup_place_id') ||
+        changes.containsKey('delivery_place_id');
+
+    return AppSheet(
+      title: l.updateParcelTitle,
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < stops.length; i++) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i == 0 || i == stops.length - 1
-                            ? c.brandInk
-                            : c.textTertiary,
-                      ),
-                    ),
-                    if (i < stops.length - 1)
-                      Container(width: 2, height: 32, color: c.hairlineStrong),
-                  ],
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        stops[i].airportIata != null
-                            ? '${stops[i].label} · ${stops[i].airportIata}'
-                            : stops[i].label,
-                        style: text.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                        ),
-                      ),
-                      if (stops[i].departAt != null)
-                        Text(
-                          LocaleFormats.dateTime(locale, stops[i].departAt!),
-                          style: text.bodySmall?.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        )
-                      else if (stops[i].arriveAt != null)
-                        Text(
-                          LocaleFormats.dateTime(locale, stops[i].arriveAt!),
-                          style: text.bodySmall?.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
+          AppButton(
+            label: l.updateParcelConfirm,
+            isLoading: _busy,
+            onPressed: _confirm,
+          ),
+          const SizedBox(height: AppSpace.xs),
+          AppButton(
+            label: l.actionCancel,
+            variant: AppButtonVariant.secondary,
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          ),
         ],
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_notice != null) ...[
+            InfoNotice(
+              message: _notice!,
+              tone: StatusTone.waiting,
+              icon: Icons.sync_problem_rounded,
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          ...rows,
+          const SizedBox(height: AppSpace.md),
+          InfoNotice(
+            message: [
+              if (cityChanged) l.updateParcelMeetingPointNote,
+              l.updateParcelOffersNote,
+              l.updateParcelMoneyNote,
+            ].join('\n'),
+            tone: StatusTone.waiting,
+            icon: Icons.info_outline_rounded,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+DateTime? _dateOf(Object? raw) {
+  final text = raw is String && raw.isNotEmpty ? raw : null;
+  return text == null ? null : DateTime.tryParse(text)?.toLocal();
+}
+
+/// A window rendered as one range, or as the single date it has.
+String? _rangeText(Locale locale, DateTime? start, DateTime? end) =>
+    switch ((start, end)) {
+      (final DateTime from, final DateTime to) => LocaleFormats.range(
+        locale,
+        from,
+        to,
+      ),
+      (final DateTime only, null) ||
+      (null, final DateTime only) => LocaleFormats.dateTime(locale, only),
+      _ => null,
+    };
+
+/// A before → after value. The arrow is the route glyph, mirrored by the text
+/// direction, so Arabic reads the sequence right to left like every route.
+class _Change extends StatelessWidget {
+  const _Change({required this.from, required this.to});
+
+  final String? from;
+  final String? to;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(color: context.colors.textPrimary);
+    final previous = from ?? '';
+    final next = to ?? '';
+    if (previous.isEmpty || next.isEmpty) {
+      return Text(
+        next.isNotEmpty ? next : previous,
+        style: style,
+        textAlign: TextAlign.end,
+      );
+    }
+    return InlineRoute(
+      stops: [
+        InlineRouteStop(label: previous),
+        InlineRouteStop(label: next),
+      ],
+      style: style,
     );
   }
 }
@@ -1171,60 +1403,6 @@ class _WhyThisTripFits extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// When the trip departs and arrives.
-///
-/// The card says "Flight · Sep 20" and the sheet behind it used to say nothing
-/// at all: per-stop times are optional on the wire and the envelope's own
-/// `departs_at` / `arrives_at` were never rendered. A detail sheet with less
-/// detail than the row that opened it is not a detail sheet.
-class _TripSchedule extends StatelessWidget {
-  const _TripSchedule({required this.candidate});
-
-  final TravelerCandidate candidate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-
-    final departsAt = candidate.departsAt;
-    final arrivesAt = candidate.arrivesAt;
-    if (departsAt == null && arrivesAt == null) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: Row(
-        children: [
-          Icon(
-            candidate.primaryMode.icon,
-            size: 15,
-            color: modeAccentColor(context, candidate.primaryMode),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          Expanded(
-            child: Text(
-              [
-                transportModeLabel(context, candidate.primaryMode),
-                if (departsAt != null)
-                  l.findTravelersDepartureLabel(
-                    LocaleFormats.dateTime(locale, departsAt),
-                  ),
-                if (arrivesAt != null)
-                  l.findTravelersArrivalLabel(
-                    LocaleFormats.dateTime(locale, arrivesAt),
-                  ),
-              ].join(' · '),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ),
         ],
       ),
     );
@@ -1398,6 +1576,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
       _custom ? null : widget.candidate.economics?.listed;
 
   Future<void> _send() async {
+    if (_busy) return;
     final l = L.of(context);
     final target = widget.candidate.proposal;
     final cents = _offeringListed?.reward ?? AppAmountField.centsOf(_reward);

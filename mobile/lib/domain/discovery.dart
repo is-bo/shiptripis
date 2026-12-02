@@ -13,6 +13,8 @@
 library;
 
 import '../core/money/money.dart';
+import 'delivery_request.dart' show ItemCategory;
+import 'find_travelers.dart' show RouteDifference;
 import 'json.dart';
 import 'location.dart';
 import 'transport_mode.dart';
@@ -285,6 +287,7 @@ class CandidateRequest {
   const CandidateRequest({
     required this.id,
     required this.senderId,
+    this.category = ItemCategory.unknown,
     this.pickup,
     this.delivery,
     this.actualWeightKg,
@@ -300,6 +303,11 @@ class CandidateRequest {
     return CandidateRequest(
       id: readInt(json['id']) ?? 0,
       senderId: readInt(json['sender_id']) ?? 0,
+      category: readEnum(
+        json['category'],
+        ItemCategory.values,
+        fallback: ItemCategory.unknown,
+      ),
       pickup:
           AppLocation.maybe(json['pickup']) ??
           AppLocation.maybe(json['pickup_place']),
@@ -318,6 +326,9 @@ class CandidateRequest {
 
   final int id;
   final int senderId;
+
+  /// `unknown` when an older payload carries none.
+  final ItemCategory category;
   final AppLocation? pickup;
   final AppLocation? delivery;
   final double? actualWeightKg;
@@ -388,6 +399,7 @@ class DiscoveryCandidate {
     this.request,
     this.journey,
     this.compatibility,
+    this.routeDifference,
     this.pricing,
   });
 
@@ -396,12 +408,16 @@ class DiscoveryCandidate {
         request: CandidateRequest.maybe(json['delivery_request']),
         journey: CandidateJourney.maybe(json['journey']),
         compatibility: Compatibility.maybe(json['compatibility']),
+        routeDifference: RouteDifference.maybe(json['route_difference']),
         pricing: PricingQuote.maybe(json['pricing']),
       );
 
   final CandidateRequest? request;
   final CandidateJourney? journey;
   final Compatibility? compatibility;
+
+  /// Where a partial match asks the parcel to move. Null on a direct fit.
+  final RouteDifference? routeDifference;
   final PricingQuote? pricing;
 
   /// Everything a proposal needs, or null when the server did not resolve a

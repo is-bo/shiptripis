@@ -12,10 +12,9 @@ from apps.locations.serializers import (
     PrivateLocationSerializer,
     PublicLocationSerializer,
 )
-from apps.trips.serializers import AirportSerializer
 
 from . import tracking
-from .models import DeliveryRequest, ParcelMedia, ParcelRequest, ProductRequest
+from .models import DeliveryRequest, ParcelMedia, ParcelRequest
 
 
 class ParcelMediaSerializer(serializers.ModelSerializer):
@@ -32,6 +31,45 @@ class ParcelMediaSerializer(serializers.ModelSerializer):
         model = ParcelMedia
         fields = ("id", "purpose", "content_type", "bytes", "created_at")
         read_only_fields = fields
+
+
+def validate_route_places(pickup_place: Place, delivery_place: Place) -> None:
+    """The place rules every parcel write shares: create, and the sender's update."""
+
+    for field, place in (
+        ("pickup_place_id", pickup_place),
+        ("delivery_place_id", delivery_place),
+    ):
+        if place.place_type not in {
+            Place.PlaceType.LOCALITY,
+            Place.PlaceType.AIRPORT,
+        }:
+            raise serializers.ValidationError({field: "Choose a locality or airport."})
+        if place.resolve_matching_locality() is None:
+            raise serializers.ValidationError(
+                {field: "This place is temporarily unavailable for matching."}
+            )
+    if pickup_place.pk == delivery_place.pk:
+        raise serializers.ValidationError(
+            {"delivery_place_id": "Pickup and delivery places must differ."}
+        )
+
+
+def validate_ready_window(ready_start, ready_end, deadline) -> None:
+    """The window rules every parcel write shares: create, and the sender's update."""
+
+    if ready_start >= ready_end:
+        raise serializers.ValidationError(
+            {"ready_window_end": "Ready window end must be after its start."}
+        )
+    if ready_end > deadline:
+        raise serializers.ValidationError(
+            {"deadline_at": "Deadline must be at or after the ready window end."}
+        )
+    if deadline <= timezone.now():
+        raise serializers.ValidationError(
+            {"deadline_at": "Deadline must be in the future."}
+        )
 
 
 class DeliveryV1CreateSerializer(serializers.Serializer):
@@ -70,11 +108,15 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
     ready_window_start = serializers.DateTimeField()
     ready_window_end = serializers.DateTimeField()
     deadline_at = serializers.DateTimeField()
+    #: Required for every physical parcel and refused for documents, which are
+    #: priced and stored with the policy's weight step (see `validate`).
     actual_weight_kg = serializers.DecimalField(
         max_digits=6,
         decimal_places=2,
         min_value=Decimal("0.01"),
         max_value=Decimal("100.00"),
+        required=False,
+        allow_null=True,
     )
     # Optional since Phase 8F-B. A sender who has not measured the box must
     # still be able to post; weight is the required physical fact. Supplying
@@ -134,7 +176,13 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         max_value=100_000_000,
     )
     title = serializers.CharField(max_length=160, trim_whitespace=True)
-    description = serializers.CharField(max_length=2000, trim_whitespace=True)
+    #: Required for every category but documents; see `validate`.
+    description = serializers.CharField(
+        max_length=2000,
+        trim_whitespace=True,
+        required=False,
+        allow_blank=True,
+    )
     category = serializers.ChoiceField(choices=ParcelRequest.ItemType.choices)
     handling_notes = serializers.CharField(
         max_length=2000,
@@ -145,8 +193,8 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
     fragile = serializers.BooleanField(required=False, default=False)
     #: The required photograph of the item, staged by
     #: `POST /api/parcels/media` and consumed here. Required since Phase 8F-B:
-    #: a traveller agrees to carry a physical object, and "documents" plus a
-    #: weight is not a description of one. Enforcement lives on the server, so
+    #: a traveller agrees to carry a physical object, and a category alone is
+    #: not a description of one. Enforcement lives on the server, so
     #: a stale or hostile client cannot post without it.
     #:
     #: The queryset is deliberately every staged item photo rather than only
@@ -187,25 +235,7 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         delivery_place = attrs.get("delivery_place")
         pickup = attrs.get("pickup_location")
         delivery = attrs.get("delivery_location")
-        for field, place in (
-            ("pickup_place_id", pickup_place),
-            ("delivery_place_id", delivery_place),
-        ):
-            if place.place_type not in {
-                Place.PlaceType.LOCALITY,
-                Place.PlaceType.AIRPORT,
-            }:
-                raise serializers.ValidationError(
-                    {field: "Choose a locality or airport."}
-                )
-            if place.resolve_matching_locality() is None:
-                raise serializers.ValidationError(
-                    {field: "This place is temporarily unavailable for matching."}
-                )
-        if pickup_place.pk == delivery_place.pk:
-            raise serializers.ValidationError(
-                {"delivery_place_id": "Pickup and delivery places must differ."}
-            )
+        validate_route_places(pickup_place, delivery_place)
 
         # A parcel owner receives exact nested location data. Requiring ownership
         # here prevents a sender from using a guessed Location ID to disclose
@@ -234,21 +264,45 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
                     {field: "Preferred point must belong to the selected place."}
                 )
 
-        ready_start = attrs["ready_window_start"]
-        ready_end = attrs["ready_window_end"]
-        deadline = attrs["deadline_at"]
-        if ready_start >= ready_end:
-            raise serializers.ValidationError(
-                {"ready_window_end": "Ready window end must be after its start."}
-            )
-        if ready_end > deadline:
-            raise serializers.ValidationError(
-                {"deadline_at": "Deadline must be at or after the ready window end."}
-            )
-        if deadline <= timezone.now():
-            raise serializers.ValidationError(
-                {"deadline_at": "Deadline must be in the future."}
-            )
+        validate_ready_window(
+            attrs["ready_window_start"],
+            attrs["ready_window_end"],
+            attrs["deadline_at"],
+        )
+
+        # Documents are an envelope: no weight of their own, no dimensions,
+        # and no description needed. Every other category is a physical parcel
+        # the marketplace has to weigh and describe.
+        category = attrs["category"]
+        category_errors = {}
+        if category == ParcelRequest.ItemType.DOCUMENTS:
+            if attrs.get("actual_weight_kg") is not None:
+                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
+                    "A documents request has no weight.",
+                    code="documents_have_no_weight",
+                )
+            for field in ("length_cm", "width_cm", "height_cm"):
+                if attrs.get(field) is not None:
+                    category_errors[field] = serializers.ErrorDetail(
+                        "A documents request has no dimensions.",
+                        code="documents_have_no_dimensions",
+                    )
+            attrs["description"] = attrs.get("description") or ""
+        else:
+            if attrs.get("actual_weight_kg") is None:
+                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
+                    "This field is required.", code="required"
+                )
+            if "description" not in attrs:
+                category_errors["description"] = serializers.ErrorDetail(
+                    "This field is required.", code="required"
+                )
+            elif not attrs["description"]:
+                category_errors["description"] = serializers.ErrorDetail(
+                    "This field may not be blank.", code="blank"
+                )
+        if category_errors:
+            raise serializers.ValidationError(category_errors)
 
         # Empty is always acceptable. A partial set is not: the volume the
         # marketplace prices and reserves capacity against needs three sides.
@@ -317,6 +371,45 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         return attrs
 
 
+class ParcelUpdateSerializer(serializers.Serializer):
+    """The parcel fields a sender may change while their request is open.
+
+    Every field is optional, and the values not sent keep the parcel's current
+    ones. The create contract's rules are applied to the merged result by
+    `update_delivery_request`, under the request's lock, so a lone new start is
+    still refused when it crosses the current end.
+    """
+
+    pickup_place_id = serializers.PrimaryKeyRelatedField(
+        source="pickup_place",
+        queryset=Place.objects.filter(active=True),
+        required=False,
+        allow_null=False,
+    )
+    delivery_place_id = serializers.PrimaryKeyRelatedField(
+        source="delivery_place",
+        queryset=Place.objects.filter(active=True),
+        required=False,
+        allow_null=False,
+    )
+    ready_window_start = serializers.DateTimeField(required=False)
+    ready_window_end = serializers.DateTimeField(required=False)
+    deadline_at = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs: dict) -> dict:
+        unexpected = set(self.initial_data) - set(self.fields)
+        if unexpected:
+            raise serializers.ValidationError(
+                {
+                    field: "This field is not accepted by the V1 delivery contract."
+                    for field in sorted(unexpected)
+                }
+            )
+        if not attrs:
+            raise serializers.ValidationError("Change at least one field.")
+        return attrs
+
+
 class ParcelRequestSerializer(serializers.ModelSerializer):
     """Read serializer — picks subtype-specific fields off the concrete row."""
 
@@ -324,16 +417,9 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
     tracking_number = serializers.SerializerMethodField()
     sender_id = serializers.IntegerField(source="sender.id", read_only=True)
     target_traveler_id = serializers.IntegerField(read_only=True, allow_null=True)
-    origin = AirportSerializer(read_only=True)
-    destination = AirportSerializer(read_only=True)
     media = ParcelMediaSerializer(many=True, read_only=True)
     item_photo_media_id = serializers.SerializerMethodField()
 
-    base_amount_dzd = serializers.SerializerMethodField()
-    product_url = serializers.SerializerMethodField()
-    store_name = serializers.SerializerMethodField()
-    product_price_dzd = serializers.SerializerMethodField()
-    schema_version = serializers.SerializerMethodField()
     pickup_location = serializers.SerializerMethodField()
     delivery_location = serializers.SerializerMethodField()
     pickup_place = serializers.SerializerMethodField()
@@ -366,19 +452,12 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "sender_id",
             "target_traveler_id",
             "kind",
-            "origin",
-            "destination",
-            "pickup_city",
-            "delivery_city",
-            "weight_kg",
             "item_type",
             "description",
             "deadline_at",
             "status",
             "media",
             "item_photo_media_id",
-            "base_amount_dzd",
-            "schema_version",
             "pickup_location",
             "delivery_location",
             "pickup_place",
@@ -402,9 +481,6 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "no_prohibited_goods",
             "declared_value_is_accurate",
             "customs_responsibilities_understood",
-            "product_url",
-            "store_name",
-            "product_price_dzd",
             "created_at",
             "updated_at",
         )
@@ -455,24 +531,6 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             return obj.deliveryrequest
         except DeliveryRequest.DoesNotExist:
             return None
-
-    def _product(self, obj: ParcelRequest) -> ProductRequest | None:
-        if obj.kind != ParcelRequest.Kind.PRODUCT:
-            return None
-        if isinstance(obj, ProductRequest):
-            return obj
-        try:
-            return obj.productrequest
-        except ProductRequest.DoesNotExist:
-            return None
-
-    def get_base_amount_dzd(self, obj: ParcelRequest) -> int | None:
-        d = self._delivery(obj)
-        return d.base_amount_dzd if d else None
-
-    def get_schema_version(self, obj: ParcelRequest) -> int | None:
-        d = self._delivery(obj)
-        return d.schema_version if d else None
 
     def _location(self, obj: ParcelRequest, field: str) -> dict | None:
         d = self._delivery(obj)
@@ -608,15 +666,3 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
         self, obj: ParcelRequest
     ) -> bool | None:
         return self._delivery_value(obj, "customs_responsibilities_understood")
-
-    def get_product_url(self, obj: ParcelRequest) -> str | None:
-        p = self._product(obj)
-        return p.product_url if p else None
-
-    def get_store_name(self, obj: ParcelRequest) -> str | None:
-        p = self._product(obj)
-        return p.store_name if p else None
-
-    def get_product_price_dzd(self, obj: ParcelRequest) -> int | None:
-        p = self._product(obj)
-        return p.product_price_dzd if p else None

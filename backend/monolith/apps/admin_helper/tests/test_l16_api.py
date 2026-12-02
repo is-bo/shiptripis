@@ -6,6 +6,8 @@ import json
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.apps import apps
 from django.core.cache import cache
 from django.db import connection
@@ -27,6 +29,9 @@ from .l16_support import API, REASON, post_action, sea_crossing
 from .test_l15_keys import PAGES
 from .test_l15_privacy import FORBIDDEN_KEYS, FORBIDDEN_PARTS, contains, keys_of
 from .world import bearer, build_world, change_key, make_staff, new_key
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 #: The plan's table, written out here on its own, so the registry is checked
 #: against the plan and not against itself.

@@ -147,18 +147,16 @@ Stripe customer payments remain EUR-native whenever possible.
 
 ### Traveler payouts
 
-Traveler liability/earnings remain recorded in EUR.
+Traveler liability and earnings remain recorded in EUR cents. The traveler selects EUR, DZD, or
+both for future deals. The sender pays the reward, fee and any Boost on one accepted rail.
+Stripe funds EUR payouts through Stripe Connect. Chargily funds manual DZD payouts at the same
+frozen rate used for collection. An unavailable payout destination leaves the same-currency amount
+owed. With payout profiles off or no enabled preference, new deal funding is paused.
 
-If an admin manually pays a traveler in DZD or another currency, record:
-
-- EUR obligation
-- actual payout currency
-- actual amount
-- FX rate used if applicable
-- method/provider
-- reference/receipt
-- admin actor
-- timestamp
+Apply the traveler's current choice when opening or resuming checkout and when applying confirmed
+money. Record a genuine incompatible capture once and refund it on its original rail. A funded
+payout keeps its currency, rate and source through preference edits and retries. Manual DZD
+settlement requires the frozen instruction, reviewed destination and operator receipt evidence.
 
 ---
 
@@ -729,7 +727,10 @@ Admin-configurable.
 Deposit:
 
 - required before publication in deposit mode
-- credited to final Deal payment
+- credited to the final deal only when the traveler accepts its rail
+- an incompatible deposit leaves the offer unaccepted and the deposit available for a compatible
+  traveler or cancellation and refund
+- a credited DZD deposit fixes the rate for the DZD balance and award
 - not an extra hidden fee
 - auto-refunded if request expires unmatched
 - fully refunded if sender cancels before accepted offer
@@ -828,7 +829,8 @@ Do not hard-code “all Algerian travelers are payable by Stripe.”
 
 Use payout capability abstraction and verify actual Waçla account/country capability.
 
-If unavailable, use manual payout fallback.
+An unavailable Stripe Connect destination leaves the EUR obligation pending setup. The same
+currency applies throughout collection and payout.
 
 ---
 
@@ -851,7 +853,9 @@ Admin can disable **new** Chargily checkouts without breaking:
 - reconciliation
 - refunds
 
-Chargily-funded traveler payouts enter manual payout flow unless another eligible payout method exists.
+Chargily-funded traveler payouts use manual DZD settlement with the original funding rate and
+reviewed destination. Disabling Chargily collection hides DZD as a new traveler choice. It leaves
+previously accepted captures, refunds and frozen payout instructions available for reconciliation.
 
 ---
 
@@ -1152,7 +1156,25 @@ admin display, or logs.
 Preferences have three product categories: essential lifecycle/security
 updates (always available), messages, and marketplace activity. Android uses
 four normal platform channels: Messages, Deliveries, Account, and Payments.
-Ask for OS permission contextually from Profile, never on the first frame.
+Ask for OS permission once per installation, on its own, the first time the
+app is open on a usable screen: after the first frame and Firebase's start,
+including for a guest who has not signed in. The owner chose this timing after
+the 2026-11-26 phone test; it replaces the earlier rule of asking only from
+Profile. It is never asked on the first frame, never again automatically after a
+dismissal or a denial, and Profile > Notifications stays the place to retry or to
+open system Settings, for a guest as well. Registering the phone to an account
+waits for sign-in, and the server applies a phone's registrations in the order
+the app numbered them. A registration needs the sign-in it comes from to be
+live; ending a sign-in (its sign-out, or a password change or a ban ending all
+of them) switches off every device it registered. A refresh whose answer was
+lost can be repeated: the server accepts the refresh token a rotation replaced
+until the phone first uses the new one, and an ended sign-in refuses both. A sign-out proved by a refresh token
+this server signed succeeds whatever the token's age or rotation and whether or
+not its sign-in already ended, and a proof the server cannot verify is refused
+with a stable code; the app sends one too when it lets a session go because
+renewing it failed. A sign-in whose credentials were checked before a reset is
+not issued, and a queued push or an open notification socket does not outlive
+the device, token or sign-in it was meant for.
 Foreground push reconciles the inbox without showing a duplicate OS banner.
 
 Push display/data must never contain pickup or delivery codes, exact private

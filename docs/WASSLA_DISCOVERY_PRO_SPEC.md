@@ -673,3 +673,98 @@ reversing plan decision 5.1b. Fix plan P3A (server) and P3B (app). The rule live
 - The AI helper never carries a photo, and removing one is on its "never" list.
 - There is no "report this photo" for now: the existing reports carry a chat message or a review only.
   A member can block a counterparty from the chat or write to support.
+
+## 22. Partial matches and the sender's own parcel update (Ismail, 2026-12-01)
+
+This section overrides sections 4.1 and 4.4 where they say "really compatible" and "confirms is
+compatible", and replaces package M3 of the phone test 2 plan (browse-only other departures).
+
+- **What is listed.** Find Travelers, "Matches for you" and a traveler's compatible requests list, after
+  every direct fit, the trips that would fit if the sender changed their own parcel: the same route with
+  other pickup dates or deadline, or another stop of the trip in the same country as the parcel's city
+  (direction kept, closest first). Each is labelled with what would change. Every other check (capacity,
+  verification, tickets, item, stop options, a stop whose handover time is over, pause) still hides the
+  trip, and Boost bypasses nothing.
+- **Who changes what.** The sender updates their own open parcel in one tap: the city, the ready window
+  or the deadline the row names, then proposes as usual. The parcel stays the single source of truth.
+  Payment, deposit, Boost amount, codes, tracking and payout are unchanged. The sender's pending
+  proposals on that parcel are withdrawn, because they were made on the old route or dates.
+- **What stays exact.** A proposal, a quote, an acceptance and a trip-fit alert need a direct fit.
+- **"I can carry this"** may be sent on a direct fit or a partial match; the traveler is told the
+  sender will need to change their parcel first.
+- **Dates.** A trip fits when the parcel can be handed over while the traveler is at the pickup stop and
+  inside the sender's ready window; a trip that leaves after "ready until" fits when the handover
+  happens before it leaves.
+- **The one distance shown** is the straight-line gap between the parcel's city and the trip's stop,
+  two named catalogue cities, in whole kilometres. Section 4.2's ban on distance and detour figures
+  still holds for everything else.
+
+## 23. Negotiation and the traveler's payout currency (Ismail, 2026-12-01)
+
+- **The sender still proposes first.** The traveler accepts, declines or proposes another price; a
+  counter-offer carries a price only, never a message, another city or other dates.
+- **A payout currency before a price is agreed.** While payout profiles are on, a traveler who has
+  not chosen a payout currency cannot propose another price, and no offer can be accepted for them,
+  by either side (`payout_preference_required`). Only the currency is asked for: bank details, the
+  DZD profile and a Stripe account can come later. The sender's proposals are never refused for it.
+- **Every refusal says what is wrong, who must act and how.** The traveler is sent to their payout
+  methods; the sender is told their choices (another traveler, or cancel for a full deposit refund).
+- **Left to the payments series:** separating agreement from payment readiness, Stripe Connect and
+  payouts, and the future rule that a DZD deposit is kept by Wassla against its fee while a EUR
+  traveler is paid in full, without the sender paying twice. Nothing may be added before then that
+  blocks that rule; the agreed price stays in EUR and the deposit keeps its own currency and rate.
+
+## 24. Deposits in another currency, leftovers and boosts (Ismail, 2026-12-02)
+
+- **A deposit in another currency pays Wassla's fee.** When the sender's posting deposit was paid in
+  a currency the traveler does not accept, the deal is still accepted. The deposit is credited only
+  against Wassla's fee (the platform fee plus the boost fee), never against the traveler's price;
+  the sender pays the rest on the traveler's rail and the traveler is paid in full. The original
+  payment is never changed or relabelled.
+- **The unused part of a deposit goes back to the sender**, in the currency it was paid, at the rate
+  of that payment, once the deal is paid. Card refunds are automatic; dinar refunds wait in the
+  staff refund queue (Chargily has no refund API). This also covers a same-currency deposit larger
+  than the agreed total. No credit is kept for a later parcel and the fee is not raised for it.
+- **The exchange rate stays the one staff set in the console**, frozen on each payment; a refund
+  uses the rate of the payment it returns. Wassla never converts money between currencies.
+- **Boosts stay as they are.** A boost is extra money on the traveler's price, charged only with the
+  deal balance in the traveler's currency (no separate boost payment, so no euro-only boost and no
+  manual conversion).
+- **Agreeing still means being payable.** A traveler paid in euros needs a Stripe payout account
+  before an offer can be accepted in production (`payout_account_required`); a traveler paid in
+  dinars never needs one.
+
+## 25. Documents, faster posting and trip times (Ismail, 2026-12-02)
+
+- **Documents carry no weight, size or description.** The sender of documents enters none of them;
+  the server refuses a weight (`documents_have_no_weight`) or a size (`documents_have_no_dimensions`)
+  sent with documents. Wassla stores, prices and counts documents at the policy weight step (0.5 kg),
+  the price any item up to 0.5 kg already had: no new pricing or capacity rule. The apps show
+  "Documents" instead of a weight. The photo and the five safety declarations stay required.
+- **Posting from a trip uses the searched part of the trip**, never dates taken from the trip. Quick
+  chips (trip stops, recent cities, pickup and deadline periods) only fill editable fields and add no
+  matching rule. Unfinished input is kept on the phone for the same account until it is posted or
+  cleared.
+- **Trip legs are timed at their places.** Each departure, arrival and handover window is shown and
+  entered in its own stop's time zone (per date, daylight saving included). A journey length is real
+  elapsed time, so the arrival is the departure instant plus the length, read at the arrival stop.
+  Transfer chips set the next departure after the previous arrival. A later leg that overlaps an
+  earlier one is marked and only moved when the traveler taps "Recalculate from the arrival";
+  publishing an overlapping journey stays refused.
+- **Request times are unchanged:** pickup windows and deadlines stay on the phone's own clock.
+
+## 26. Trip details and a compact Home (Ismail, 2026-12-02)
+
+- **A trip reads as an itinerary.** Both trip sheets (a listing, and a Find Travelers row) show the
+  traveler once in a compact panel, then a vertical line of stops: each city, its departure, arrival
+  and transfer time on that city's own clock (the trip card and the Find Travelers route now carry
+  each stop's `time_zone`, a city-level fact), the mode and length of each leg, and a date only where
+  the local day changes. "Post a parcel for this route" stays pinned at the bottom of the listing
+  sheet. When only part of the trip carries the parcel, that part is marked ("Your parcel boards
+  here", "Your parcel gets off here") and the rest stays visible; a partial match also names the
+  sender's own route.
+- **Home has one primary action:** the pinned "Send a parcel" (or "Add a journey") button. Empty
+  sections no longer repeat it. This replaces 4.1's "designed empty state" for **Matches for you**
+  when the member has nothing posted: the section is then absent, because the member's own section
+  already says nothing is posted. Trips (or parcels) leaving soon come before the member's own
+  section and scroll sideways, one card and a peek of the next.

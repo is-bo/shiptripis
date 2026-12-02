@@ -43,6 +43,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
@@ -61,22 +62,32 @@ import '../../l10n/app_localizations.dart';
 import '../common/payment_result.dart';
 
 class GuestPaymentSheet extends ConsumerStatefulWidget {
-  const GuestPaymentSheet({required this.order, this.onSettled, super.key});
+  const GuestPaymentSheet({
+    required this.order,
+    this.onSettled,
+    this.allowSharing = true,
+    super.key,
+  });
 
   final PaymentOrder order;
 
   /// Called once, when the server reports the obligation paid.
   final VoidCallback? onSettled;
+  final bool allowSharing;
 
   static Future<void> show(
     BuildContext context, {
     required PaymentOrder order,
     VoidCallback? onSettled,
+    bool allowSharing = true,
   }) {
     return showAppSheet<void>(
       context,
-      builder: (sheetContext) =>
-          GuestPaymentSheet(order: order, onSettled: onSettled),
+      builder: (sheetContext) => GuestPaymentSheet(
+        order: order,
+        onSettled: onSettled,
+        allowSharing: allowSharing,
+      ),
     );
   }
 
@@ -101,7 +112,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   /// both still refresh the sheet; only the timer stops.
   static const _pollBudget = Duration(minutes: 10);
 
-  late PaymentOrder _order;
   GuestPaymentLink? _link;
   _Load _load = _Load.loading;
 
@@ -128,32 +138,19 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   /// so ticking while away only spends requests nobody sees.
   bool _away = false;
   bool _settled = false;
-  bool _readingOrder = false;
-
-  /// [_leftApp] when the order read in flight was sent. A read sent before
-  /// the Sender last left the app may predate what happened while they were
-  /// away, so a return during it asks once more when it lands.
-  int _orderReadSince = 0;
-  bool _rereadOrder = false;
-
-  /// Bumped every time the app goes off screen.
-  int _leftApp = 0;
   bool _readingLink = false;
   LiveUnsubscribe? _liveUnsubscribe;
 
   PaymentRepository get _repo => ref.read(paymentRepositoryProvider);
   String get _reference => widget.order.publicReference;
 
+  bool _canShare(GuestPaymentLink link) =>
+      widget.allowSharing && link.canCreate;
+
   @override
   void initState() {
     super.initState();
-    _order = widget.order;
     WidgetsBinding.instance.addObserver(this);
-    if (_order.status.isSettled) {
-      _settled = true;
-      _load = _Load.ready;
-      return;
-    }
     _liveUnsubscribe = ref
         .read(liveUpdatesProvider)
         .register(_liveResource(), _onLiveEvent);
@@ -178,7 +175,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
         _away = true;
-        _leftApp++;
         _cancelPoll();
         return;
       case AppLifecycleState.resumed:
@@ -203,7 +199,6 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   }
 
   void _onLiveEvent() {
-    unawaited(_refreshOrder());
     unawaited(_readLink());
   }
 
@@ -219,7 +214,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
     try {
       final link = await _repo.guestLink(_reference);
       if (!mounted) return;
-      if (link.state == GuestLinkState.none && link.canCreate) {
+      if (link.state == GuestLinkState.none && _canShare(link)) {
         // Never shared before: tapping "Someone else can pay" was the request.
         await _create();
         return;
@@ -267,9 +262,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       final l = L.of(context);
       if (error.code == ApiErrorCode.guestCheckoutInProgress) {
         _showNotice(l.guestErrorBusy, StatusTone.waiting);
-      } else if (_isClosedError(error)) {
-        await _refreshOrder();
-      } else {
+      } else if (!_isClosedError(error)) {
         _showNotice(
           error.isRetryable ? l.guestErrorLoad : l.guestPaymentLinkFailed,
           StatusTone.bad,
@@ -280,7 +273,10 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       _creating = false;
       await _readLink();
     } finally {
-      if (mounted) setState(() => _creating = false);
+      if (mounted) {
+        ref.invalidate(paymentOrderProvider(_reference));
+        setState(() => _creating = false);
+      }
     }
   }
 
@@ -318,7 +314,10 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       _revoking = false;
       await _readLink();
     } finally {
-      if (mounted) setState(() => _revoking = false);
+      if (mounted) {
+        ref.invalidate(paymentOrderProvider(_reference));
+        setState(() => _revoking = false);
+      }
     }
   }
 
@@ -328,9 +327,10 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       _load = _Load.ready;
     });
     if (link.state == GuestLinkState.paid) {
-      unawaited(_refreshOrder());
-      _markSettled();
-      return;
+      final order = ref.read(paymentOrderProvider(_reference));
+      if (!order.isLoading && !(order.value?.status.isSettled ?? false)) {
+        unawaited(_refreshOrder());
+      }
     }
     _syncPolling();
   }
@@ -345,48 +345,13 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
 
   Future<void> _refreshOrder() async {
     if (!mounted) return;
-    if (_readingOrder) {
-      if (_orderReadSince != _leftApp) _rereadOrder = true;
-      return;
-    }
-    _readingOrder = true;
-    _orderReadSince = _leftApp;
-    var ended = false;
-    void end() {
-      if (ended) return;
-      ended = true;
-      _endOrderRead();
-    }
-
-    final before = _order.latestAttempt;
     try {
-      final updated = await _repo.order(_reference);
-      if (!mounted) return;
-      setState(() => _order = updated);
-      if (updated.status.isSettled) {
-        _markSettled();
-        return;
-      }
-      // A guest opening or abandoning a checkout shows up on the order as a
-      // new or finished attempt. That is the moment the link's "someone is
-      // paying" flag changes, so re-read the link then and only then.
-      final after = updated.latestAttempt;
-      if (after?.id != before?.id || after?.status != before?.status) {
-        end();
-        await _readLink();
-      }
-    } on ApiException {
-      // The next tick, event or resume asks again.
-    } finally {
-      end();
+      final provider = paymentOrderProvider(_reference);
+      ref.invalidate(provider);
+      await ref.read(provider.future);
+    } on Object {
+      // The provider keeps the last confirmed order and exposes the error.
     }
-  }
-
-  void _endOrderRead() {
-    _readingOrder = false;
-    if (!_rereadOrder) return;
-    _rereadOrder = false;
-    if (mounted && !_settled) unawaited(_refreshOrder());
   }
 
   void _markSettled() {
@@ -513,29 +478,62 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
   Widget build(BuildContext context) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
+    final provider = paymentOrderProvider(_reference);
+    final current = ref.watch(provider);
+    ref.listen(provider, (previous, next) {
+      if (next case AsyncData(:final value) when !next.isLoading) {
+        if (value.status.isSettled) {
+          _markSettled();
+          return;
+        }
+        final previousOrder = previous?.value;
+        if (previousOrder == null) return;
+        final before = previousOrder.latestAttempt;
+        final after = value.latestAttempt;
+        if (after?.id != before?.id || after?.status != before?.status) {
+          unawaited(_readLink());
+        }
+      }
+    });
+    final order = current.value;
 
-    if (_settled || _link?.state == GuestLinkState.paid) {
+    if (order != null && order.status.isSettled) {
       return AppSheet(
         title: l.guestPaymentTitle,
         // The one payment that settled it, not the running total (J7D).
-        child: _PaidView(amount: lastPaymentOf(_order)),
+        child: _PaidView(amount: lastPaymentOf(order)),
       );
     }
 
     // The server's outstanding balance: from the link read when there is one,
     // from the order the sheet was opened on until then.
-    final amount = _link?.amount ?? _order.outstanding ?? _order.amount;
+    final amount = _link?.amount ?? order?.outstanding ?? order?.amount;
     final amountText = amount?.format(locale) ?? '';
+    final link = _link;
+    final title = !widget.allowSharing || (link != null && !_canShare(link))
+        ? l.guestManagePaymentLink
+        : l.guestPaymentTitle;
 
     return AppSheet(
-      title: l.guestPaymentTitle,
+      title: title,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (amount != null)
-            _AmountHero(amount: amount, purpose: _purposeLabel(l, _order)),
+            _AmountHero(
+              amount: amount,
+              purpose: _purposeLabel(l, order ?? widget.order),
+            ),
           const SizedBox(height: AppSpace.lg),
+          if (current.hasError) ...[
+            InfoNotice(
+              message: l.paymentStatusRefreshFailed,
+              actionLabel: l.actionRefresh,
+              onAction: _refreshOrder,
+            ),
+            const SizedBox(height: AppSpace.lg),
+          ],
           if (_notice != null) ...[
             InfoNotice(
               message: _notice!,
@@ -581,7 +579,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       icon: Icons.add_link_rounded,
       variant: primary ? AppButtonVariant.primary : AppButtonVariant.secondary,
       isLoading: _creating,
-      onPressed: link.canCreate ? _create : null,
+      onPressed: _canShare(link) ? _create : null,
     );
 
     return switch (link.state) {
@@ -593,7 +591,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           body: l.guestStatusPayingBody,
         ),
       ],
-      GuestLinkState.active when link.isShareable => [
+      GuestLinkState.active when link.isShareable && _canShare(link) => [
         Text(
           l.guestShareLead,
           style: Theme.of(
@@ -625,6 +623,17 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           footer: _LinkPreview(url: link.paymentLink!),
         ),
       ],
+      GuestLinkState.active when !_canShare(link) => [
+        _StatusPanel(
+          icon: Icons.link_rounded,
+          tone: StatusTone.neutral,
+          title: l.guestShareUnavailable,
+          body: expires,
+          trailing: link.canRevoke
+              ? _MoreMenu(busy: _revoking, onRevoke: _revoke)
+              : null,
+        ),
+      ],
       // Live, but issued before links could be shown again: say so, and let
       // the Sender replace it deliberately rather than doing it for them.
       GuestLinkState.active => [
@@ -642,9 +651,9 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           icon: Icons.timer_off_outlined,
           tone: StatusTone.neutral,
           title: l.guestStatusExpired,
-          body: link.canCreate ? l.guestStatusNewLinkBody : null,
+          body: _canShare(link) ? l.guestStatusNewLinkBody : null,
         ),
-        if (link.canCreate) ...[
+        if (_canShare(link)) ...[
           const SizedBox(height: AppSpace.lg),
           createButton(l.guestCreateNewAction),
         ],
@@ -654,9 +663,9 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           icon: Icons.link_off_rounded,
           tone: StatusTone.neutral,
           title: l.guestStatusRevoked,
-          body: link.canCreate ? l.guestStatusNewLinkBody : null,
+          body: _canShare(link) ? l.guestStatusNewLinkBody : null,
         ),
-        if (link.canCreate) ...[
+        if (_canShare(link)) ...[
           const SizedBox(height: AppSpace.lg),
           createButton(l.guestCreateNewAction),
         ],
@@ -671,7 +680,10 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
       // Never shared and the automatic first issue did not go through; the
       // notice above says why.
       GuestLinkState.none => [
-        if (link.canCreate) createButton(l.guestCreateAction),
+        if (_canShare(link))
+          createButton(l.guestCreateAction)
+        else
+          InfoNotice(message: l.guestShareUnavailable),
       ],
       GuestLinkState.paid || GuestLinkState.unknown => [
         InfoNotice(

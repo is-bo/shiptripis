@@ -85,6 +85,8 @@ import '../../core/media/pick_blocked_message.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/money/money.dart';
+import '../../core/session/session.dart';
+import '../../core/time/clock.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -102,11 +104,14 @@ import '../../domain/delivery_request.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/location.dart';
 import '../../domain/pricing.dart';
+import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../location/preferred_point_field.dart';
 import '../auth/email_gate.dart';
+import 'request_draft_store.dart';
 import 'request_labels.dart';
+import 'request_quick_times.dart';
 
 /// User-facing pricing failures are selected from structured API metadata.
 /// Server prose is intentionally excluded because it is unlocalized and may
@@ -222,10 +227,19 @@ class RequestCreatePricingSeed {
 /// still reviews and can change either end; this only saves them picking the
 /// two cities again.
 class RequestRoutePrefill {
-  const RequestRoutePrefill({this.pickup, this.delivery});
+  const RequestRoutePrefill({
+    this.pickup,
+    this.delivery,
+    this.tripStops = const [],
+  });
 
   final CanonicalPlace? pickup;
   final CanonicalPlace? delivery;
+
+  /// The trip's own stops, when the form was opened from a trip. They become
+  /// one-tap chips on the route step so the sender can change the segment
+  /// without picking both cities again.
+  final List<CanonicalPlace> tripStops;
 }
 
 class RequestCreateScreen extends ConsumerStatefulWidget {
@@ -247,7 +261,8 @@ class RequestCreateScreen extends ConsumerStatefulWidget {
 typedef RequestQuoteInputs = ({
   int pickupPlaceId,
   int deliveryPlaceId,
-  double weightKg,
+  String? category,
+  double? weightKg,
   double? lengthCm,
   double? widthCm,
   double? heightCm,
@@ -324,10 +339,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       'target_traveler_id',
     ],
     1: [
+      'category',
       'item_photo_media_id',
       'title',
       'description',
-      'category',
       'actual_weight_kg',
       'dimensions',
       'length_cm',
@@ -421,6 +436,20 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   FieldErrorMap _errors = const FieldErrorMap.empty();
 
+  /// Read once in [initState] and written in [dispose], where `ref` is gone.
+  RequestDraftStore? _draftStore;
+  int? _accountId;
+
+  /// True while the restored draft is the one on screen.
+  bool _restoredDraft = false;
+
+  /// Set once the server has created the request, so its draft is not kept.
+  bool _posted = false;
+
+  /// The category name the documents shortcut typed into an empty title.
+  /// Leaving documents clears the title only while it is still that text.
+  String? _autoTitle;
+
   PostingPricingQuote? _pricingQuote;
   bool _pricingLoading = false;
   String? _pricingError;
@@ -450,10 +479,12 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         '${orphans.toList()..sort()}',
       );
     }());
-    _pickup = widget.prefill?.pickup;
-    _delivery = widget.prefill?.delivery;
+    _draftStore = ref.read(requestDraftStoreProvider);
+    _accountId = ref.read(accountProvider)?.id;
     final seed = widget.debugPricingSeed;
     if (seed != null) {
+      // A seeded open is a test's, never a sender's: it restores nothing and
+      // leaves nothing to restore.
       _pickup = seed.pickup;
       _delivery = seed.delivery;
       _weight.text = seed.weightKg;
@@ -472,11 +503,29 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _fetchPricingQuote();
       });
+    } else {
+      _pickup = widget.prefill?.pickup;
+      _delivery = widget.prefill?.delivery;
+      final store = _draftStore!;
+      final draft = store.draft;
+      // A prefilled open (from a trip) is a new intent, not a continuation,
+      // so it starts fresh and only replaces the stored draft when left.
+      if (widget.prefill == null &&
+          draft != null &&
+          store.userId == _accountId) {
+        _restoreDraft(draft);
+      }
     }
   }
 
   @override
   void dispose() {
+    // Keep what the sender typed unless the request was actually posted, and
+    // never keep an untouched form: "we kept what you entered" over an empty
+    // form is a lie.
+    if (!_posted && !_formIsUntouched) {
+      _draftStore?.save(userId: _accountId, draft: _snapshotDraft());
+    }
     _rewardDebounceTimer?.cancel();
     _quoteCancel?.cancel();
     _title.dispose();
@@ -492,6 +541,137 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       node.dispose();
     }
     super.dispose();
+  }
+
+  /// Puts a kept draft back, exactly as the sender left it.
+  void _restoreDraft(RequestFormDraft draft) {
+    _pickup = draft.pickup;
+    _delivery = draft.delivery;
+    _pickupPreferred = draft.pickupPreferred;
+    _deliveryPreferred = draft.deliveryPreferred;
+    _category = draft.category;
+    _title.text = draft.title;
+    _description.text = draft.description;
+    _weight.text = draft.weight;
+    _length.text = draft.length;
+    _width.text = draft.width;
+    _height.text = draft.height;
+    _declaredValue.text = draft.declaredValue;
+    _handlingNotes.text = draft.handlingNotes;
+    _reward.text = draft.reward;
+    _fragile = draft.fragile;
+    _readyStart = draft.readyStart;
+    _readyEnd = draft.readyEnd;
+    _deadline = draft.deadline;
+    _ackDescription = draft.ackDescription;
+    _ackLegal = draft.ackLegal;
+    _ackProhibited = draft.ackProhibited;
+    _ackValue = draft.ackValue;
+    _ackCustoms = draft.ackCustoms;
+    _step = draft.step.clamp(0, _lastStep);
+    final path = draft.photoFilePath;
+    if (path != null) {
+      _photoFile = XFile(path, mimeType: draft.photoMime);
+      _photoMime = draft.photoMime;
+      _photoIdempotencyKey = draft.photoIdempotencyKey;
+      _photoMediaId = draft.photoMediaId;
+      // A file with no media id is an upload that never finished. It is kept
+      // as a failed state so Retry sends it again under the same key.
+      _photoState = draft.photoMediaId == null
+          ? _PhotoState.failed
+          : _PhotoState.ready;
+    }
+    _restoredDraft = true;
+    if (_step == _lastStep) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fetchPricingQuote();
+      });
+    }
+  }
+
+  RequestFormDraft _snapshotDraft() => RequestFormDraft(
+    pickup: _pickup,
+    delivery: _delivery,
+    pickupPreferred: _pickupPreferred,
+    deliveryPreferred: _deliveryPreferred,
+    category: _category,
+    title: _title.text,
+    description: _description.text,
+    weight: _weight.text,
+    length: _length.text,
+    width: _width.text,
+    height: _height.text,
+    declaredValue: _declaredValue.text,
+    handlingNotes: _handlingNotes.text,
+    reward: _reward.text,
+    fragile: _fragile,
+    readyStart: _readyStart,
+    readyEnd: _readyEnd,
+    deadline: _deadline,
+    ackDescription: _ackDescription,
+    ackLegal: _ackLegal,
+    ackProhibited: _ackProhibited,
+    ackValue: _ackValue,
+    ackCustoms: _ackCustoms,
+    step: _step,
+    photoFilePath: _photoFile?.path,
+    photoMime: _photoMime,
+    photoIdempotencyKey: _photoIdempotencyKey,
+    photoMediaId: _photoMediaId,
+  );
+
+  /// "Start over": forget the kept draft and empty the form.
+  void _startOver() {
+    _draftStore?.clear();
+    _resetForm();
+  }
+
+  void _resetForm() {
+    _rewardDebounceTimer?.cancel();
+    _quoteCancel?.cancel();
+    setState(() {
+      _restoredDraft = false;
+      _autoTitle = null;
+      _pickup = null;
+      _delivery = null;
+      _pickupPreferred = null;
+      _deliveryPreferred = null;
+      _category = null;
+      _title.clear();
+      _description.clear();
+      _weight.clear();
+      _length.clear();
+      _width.clear();
+      _height.clear();
+      _declaredValue.clear();
+      _handlingNotes.clear();
+      _reward.clear();
+      _fragile = false;
+      _readyStart = null;
+      _readyEnd = null;
+      _deadline = null;
+      _ackDescription = false;
+      _ackLegal = false;
+      _ackProhibited = false;
+      _ackValue = false;
+      _ackCustoms = false;
+      _step = 0;
+      _photoFile = null;
+      _photoMime = null;
+      _photoIdempotencyKey = null;
+      _photoMediaId = null;
+      _photoState = _PhotoState.empty;
+      _photoProgress = 0;
+      _photoLocalError = null;
+      _photoFailure = null;
+      _errors = const FieldErrorMap.empty();
+      _revealed.clear();
+      _bouncedBySubmit = false;
+      _pricingQuote = null;
+      _quotedInputs = null;
+      _pricingLoading = false;
+      _pricingError = null;
+    });
   }
 
   GlobalKey _anchor(String field) => _anchors.putIfAbsent(field, GlobalKey.new);
@@ -569,6 +749,54 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     return cents <= 0 ? l.validationMustBePositive : null;
   }
 
+  /// Declared value. Documents may be declared at zero — an empty field is
+  /// read as zero — because the server accepts that for them; every other
+  /// category still has to state a positive amount.
+  String? _declaredValueProblem(L l) {
+    if (_category != ItemCategory.documents) {
+      return _amountProblem(l, _declaredValue);
+    }
+    if (_declaredValue.text.trim().isEmpty) return null;
+    final cents = AppAmountField.centsOf(_declaredValue);
+    if (cents == null) {
+      return AppAmountField.hasExcessPrecision(_declaredValue)
+          ? l.validationMoneyPrecision
+          : l.validationNumberInvalid;
+    }
+    return cents < 0 ? l.validationMustBePositive : null;
+  }
+
+  /// True when the form holds nothing worth coming back to.
+  bool get _formIsUntouched =>
+      _step == 0 &&
+      _pickup == null &&
+      _delivery == null &&
+      _pickupPreferred == null &&
+      _deliveryPreferred == null &&
+      _category == null &&
+      _photoFile == null &&
+      _photoMediaId == null &&
+      _readyStart == null &&
+      _readyEnd == null &&
+      _deadline == null &&
+      !_fragile &&
+      !_ackDescription &&
+      !_ackLegal &&
+      !_ackProhibited &&
+      !_ackValue &&
+      !_ackCustoms &&
+      [
+        _title,
+        _description,
+        _weight,
+        _length,
+        _width,
+        _height,
+        _declaredValue,
+        _handlingNotes,
+        _reward,
+      ].every((controller) => controller.text.isEmpty);
+
   /// Everything wrong with [step] right now, keyed by server field name.
   ///
   /// Pure: it reads controllers and state and nothing else. That is what
@@ -592,32 +820,37 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             _ => _photoLocalError ?? l.requestItemPhotoRequired,
           };
         }
+        if (_category == null) problems['category'] = l.validationSelectOne;
         final title = _requiredText(l, _title, _maxTitleLength);
         if (title != null) problems['title'] = title;
-        final description = _requiredText(
-          l,
-          _description,
-          _maxDescriptionLength,
-        );
-        if (description != null) problems['description'] = description;
-        if (_category == null) problems['category'] = l.validationSelectOne;
-        final weight = _weightProblem(l);
-        if (weight != null) problems['actual_weight_kg'] = weight;
+        // Documents carry no description, weight, dimensions or fragility:
+        // the server prices them by category, and whatever the sender typed
+        // earlier stays in the controllers for a switch back.
+        if (_category != ItemCategory.documents) {
+          final description = _requiredText(
+            l,
+            _description,
+            _maxDescriptionLength,
+          );
+          if (description != null) problems['description'] = description;
+          final weight = _weightProblem(l);
+          if (weight != null) problems['actual_weight_kg'] = weight;
 
-        // Dimensions are optional, so the only thing that can be wrong with
-        // them is an unusable number or a half-filled set.
-        for (final (field, controller) in <(String, TextEditingController)>[
-          ('length_cm', _length),
-          ('width_cm', _width),
-          ('height_cm', _height),
-        ]) {
-          final shape = _dimensionShape(l, controller);
-          if (shape != null) problems[field] = shape;
+          // Dimensions are optional, so the only thing that can be wrong
+          // with them is an unusable number or a half-filled set.
+          for (final (field, controller) in <(String, TextEditingController)>[
+            ('length_cm', _length),
+            ('width_cm', _width),
+            ('height_cm', _height),
+          ]) {
+            final shape = _dimensionShape(l, controller);
+            if (shape != null) problems[field] = shape;
+          }
+          if (_dimensionsPartial) {
+            problems['dimensions'] = l.requestDimensionsPartialFix;
+          }
         }
-        if (_dimensionsPartial) {
-          problems['dimensions'] = l.requestDimensionsPartialFix;
-        }
-        final declared = _amountProblem(l, _declaredValue);
+        final declared = _declaredValueProblem(l);
         if (declared != null) problems['declared_value_eur_cents'] = declared;
       case 2:
         if (_readyStart == null) {
@@ -729,7 +962,12 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       current: isPickup ? _pickup : _delivery,
     );
     if (!mounted || chosen == null) return;
+    _applyPlace(isPickup: isPickup, chosen: chosen);
+  }
 
+  /// Sets one end of the route, from the picker or from a quick chip.
+  void _applyPlace({required bool isPickup, required CanonicalPlace chosen}) {
+    final l = L.of(context);
     // A preferred point belongs to one canonical place; changing the place has
     // to drop it. Dropping it silently is the part that is not acceptable —
     // the user set that pin deliberately and would otherwise submit without it
@@ -791,28 +1029,44 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
   }
 
-  Future<void> _pickCategory() async {
-    final chosen = await showAppSheet<ItemCategory>(
-      context,
-      builder: (sheetContext) {
-        final sheetL = L.of(sheetContext);
-        return AppChoiceSheet<ItemCategory>(
-          title: sheetL.requestCategory,
-          selected: _category,
-          options: [
-            for (final category in _offeredCategories)
-              AppSheetOption(
-                value: category,
-                label: itemCategoryLabel(sheetL, category),
-              ),
-          ],
-        );
-      },
-    );
-    if (!mounted || chosen == null) return;
+  /// Picks the parcel category from the chips.
+  ///
+  /// Documents need no description, weight, dimensions or fragility, so
+  /// choosing them drops any refusal those hidden fields were carrying —
+  /// a verdict on a field that is no longer asked speaks about nothing. The
+  /// entered text stays in the controllers for a switch back.
+  void _selectCategory(ItemCategory category) {
+    final l = L.of(context);
     setState(() {
-      _category = chosen;
-      _errors = _errors.without(const ['category']);
+      _category = category;
+      var titleChanged = false;
+      if (category == ItemCategory.documents) {
+        // Typing "Documents" into an empty title saves a step; the sender
+        // can still edit it.
+        if (_title.text.trim().isEmpty) {
+          _autoTitle = itemCategoryLabel(l, category);
+          _title.text = _autoTitle!;
+          titleChanged = true;
+        }
+        _errors = _errors.without([
+          'category',
+          'description',
+          'actual_weight_kg',
+          'dimensions',
+          'length_cm',
+          'width_cm',
+          'height_cm',
+          'fragile',
+          if (titleChanged) 'title',
+        ]);
+      } else {
+        if (_autoTitle != null && _title.text == _autoTitle) {
+          _title.clear();
+          titleChanged = true;
+        }
+        _autoTitle = null;
+        _errors = _errors.without(['category', if (titleChanged) 'title']);
+      }
     });
   }
 
@@ -840,6 +1094,63 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     if (!mounted || time == null) return;
 
     onPicked(DateTime(date.year, date.month, date.day, time.hour, time.minute));
+  }
+
+  Future<void> _pickReadyStart() => _pickMoment(
+    current: _readyStart,
+    notBefore: null,
+    onPicked: (value) => setState(() {
+      _readyStart = value;
+      if (_readyEnd != null && !_readyEnd!.isAfter(value)) {
+        _readyEnd = null;
+      }
+      _errors = _errors.without(const [
+        'ready_window_start',
+        'ready_window_end',
+      ]);
+    }),
+  );
+
+  Future<void> _pickReadyEnd() => _pickMoment(
+    current: _readyEnd,
+    notBefore: _readyStart,
+    onPicked: (value) => setState(() {
+      _readyEnd = value;
+      if (_deadline != null && _deadline!.isBefore(value)) {
+        _deadline = null;
+      }
+      _errors = _errors.without(const ['ready_window_end', 'deadline_at']);
+    }),
+  );
+
+  Future<void> _pickDeadline() => _pickMoment(
+    current: _deadline,
+    notBefore: _readyEnd,
+    onPicked: _applyDeadline,
+  );
+
+  void _applyDeadline(DateTime value) {
+    setState(() {
+      _deadline = value;
+      _errors = _errors.without(const ['deadline_at']);
+    });
+  }
+
+  /// Fills both pickup fields from one chip, clearing a deadline the new
+  /// window no longer fits — exactly as picking the two times by hand does.
+  void _applyPickupWindow(PickupWindow window) {
+    setState(() {
+      _readyStart = window.start;
+      _readyEnd = window.end;
+      if (_deadline != null && _deadline!.isBefore(window.end)) {
+        _deadline = null;
+      }
+      _errors = _errors.without(const [
+        'ready_window_start',
+        'ready_window_end',
+        'deadline_at',
+      ]);
+    });
   }
 
   // ---- the item photo ------------------------------------------------------
@@ -1056,6 +1367,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             pickupPlaceId: inputs.pickupPlaceId,
             deliveryPlaceId: inputs.deliveryPlaceId,
             actualWeightKg: inputs.weightKg,
+            category: inputs.category,
             lengthCm: inputs.lengthCm,
             widthCm: inputs.widthCm,
             heightCm: inputs.heightCm,
@@ -1111,28 +1423,32 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   RequestQuoteInputs? _currentQuoteInputs() {
     final pickup = _pickup;
     final delivery = _delivery;
-    final weight = parseDecimalInput(_weight.text);
-    final length = parseDecimalInput(_length.text);
-    final width = parseDecimalInput(_width.text);
-    final height = parseDecimalInput(_height.text);
+    final category = _category;
+    final documents = category == ItemCategory.documents;
+    // Documents are weighed by the server's pricing step: the weight and
+    // dimensions fields are not asked, so nothing is sent for them.
+    final weight = documents ? null : parseDecimalInput(_weight.text);
+    final length = documents ? null : parseDecimalInput(_length.text);
+    final width = documents ? null : parseDecimalInput(_width.text);
+    final height = documents ? null : parseDecimalInput(_height.text);
     final reward = AppAmountField.centsOf(_reward);
     final readyEnd = _readyEnd;
     final deadline = _deadline;
     if (pickup == null ||
         delivery == null ||
-        weight == null ||
-        weight <= 0 ||
+        (!documents && (weight == null || weight <= 0)) ||
         readyEnd == null ||
         deadline == null ||
-        (_length.text.trim().isNotEmpty && length == null) ||
-        (_width.text.trim().isNotEmpty && width == null) ||
-        (_height.text.trim().isNotEmpty && height == null) ||
+        (!documents && _length.text.trim().isNotEmpty && length == null) ||
+        (!documents && _width.text.trim().isNotEmpty && width == null) ||
+        (!documents && _height.text.trim().isNotEmpty && height == null) ||
         (_reward.text.trim().isNotEmpty && reward == null)) {
       return null;
     }
     return (
       pickupPlaceId: pickup.id,
       deliveryPlaceId: delivery.id,
+      category: category == null ? null : itemCategoryWire(category),
       weightKg: weight,
       lengthCm: length,
       widthCm: width,
@@ -1253,6 +1569,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
 
     try {
+      final documents = _category == ItemCategory.documents;
       final draft = DeliveryRequestDraft(
         pickupPlaceId: _pickup!.id,
         deliveryPlaceId: _delivery!.id,
@@ -1261,10 +1578,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         readyWindowStart: _readyStart!,
         readyWindowEnd: _readyEnd!,
         deadlineAt: _deadline!,
-        actualWeightKg: parseDecimalInput(_weight.text)!,
-        lengthCm: parseDecimalInput(_length.text),
-        widthCm: parseDecimalInput(_width.text),
-        heightCm: parseDecimalInput(_height.text),
+        actualWeightKg: documents ? null : parseDecimalInput(_weight.text),
+        lengthCm: documents ? null : parseDecimalInput(_length.text),
+        widthCm: documents ? null : parseDecimalInput(_width.text),
+        heightCm: documents ? null : parseDecimalInput(_height.text),
         declaredValueEurCents: AppAmountField.centsOf(_declaredValue) ?? 0,
         senderProposedRewardEurCents: AppAmountField.centsOf(_reward) ?? 0,
         // No `boostEurCents`. A request is created with no Boost at all
@@ -1272,10 +1589,13 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         // and the server's creation contract defaults it to zero. Boost is a
         // decision the sender makes on a request that is already published.
         title: _title.text.trim(),
-        description: _description.text.trim(),
+        // Documents hide the description and forbid a weight the server
+        // weighs itself; nothing hidden travels, and fragile is stated false
+        // because the tile is not shown for them.
+        description: documents ? '' : _description.text.trim(),
         category: _category!,
         handlingNotes: _handlingNotes.text.trim(),
-        fragile: _fragile,
+        fragile: documents ? false : _fragile,
         itemPhotoMediaId: _photoMediaId!,
         acknowledgements: SafetyAcknowledgements(
           descriptionIsAccurate: _ackDescription,
@@ -1288,6 +1608,9 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
       final created = await ref.read(requestRepositoryProvider).create(draft);
       if (!mounted) return;
+      // Posted: there is nothing left to come back to.
+      _posted = true;
+      _draftStore?.clear();
       refreshVolatileState(ref);
       AppSnack.success(context, L.of(context).requestCreated);
 
@@ -1402,6 +1725,19 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             ),
             const SizedBox(height: AppSpace.xl),
 
+            // What the form kept from the last visit. Start over is the only
+            // way to decline it: carrying on from the restored answers is
+            // what the notice is for.
+            if (_restoredDraft) ...[
+              InfoNotice(
+                message: l.requestDraftKept,
+                icon: Icons.history_rounded,
+                actionLabel: l.actionStartOver,
+                onAction: _startOver,
+              ),
+              const SizedBox(height: AppSpace.lg),
+            ],
+
             if (unclaimed.isNotEmpty) ...[
               InfoNotice(
                 message: unclaimed.join('\n'),
@@ -1492,9 +1828,81 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   // ---- Step 1: route -------------------------------------------------------
 
+  /// The trip's stops, when the form was opened from one.
+  List<CanonicalPlace> get _tripStops =>
+      widget.prefill?.tripStops ?? const <CanonicalPlace>[];
+
+  /// One-tap pickup choices: the trip's stops except its last (a pickup there
+  /// would leave nowhere to deliver), or the sender's recent cities.
+  List<CanonicalPlace> get _pickupQuickPlaces {
+    final stops = _tripStops;
+    if (stops.isNotEmpty) {
+      return stops.length < 2 ? const [] : stops.sublist(0, stops.length - 1);
+    }
+    return _recentCities(excludeId: _pickup?.id);
+  }
+
+  /// One-tap delivery choices: only the trip stops after the chosen pickup,
+  /// or the sender's recent cities.
+  List<CanonicalPlace> get _deliveryQuickPlaces {
+    final stops = _tripStops;
+    if (stops.isNotEmpty) {
+      final index = stops.indexWhere((stop) => stop.id == _pickup?.id);
+      if (index < 0 || index + 1 >= stops.length) return const [];
+      return stops.sublist(index + 1);
+    }
+    return _recentCities(excludeId: _delivery?.id);
+  }
+
+  /// The sender's own recent cities, newest first and never repeated: the
+  /// catalogue places their past requests name, one per city. Loading and a
+  /// failure both mean no chips, never a spinner in the middle of a form.
+  List<CanonicalPlace> _recentCities({int? excludeId}) {
+    final requests = ref.watch(myRequestsProvider).value;
+    if (requests == null) return const [];
+    final seen = <int>{};
+    final cities = <CanonicalPlace>[];
+    for (final request in requests) {
+      for (final place in [request.pickupPlace, request.deliveryPlace]) {
+        if (place == null) continue;
+        // Matching speaks in cities: an airport chip stands for the city it
+        // serves, and a preferred meeting point is never a chip.
+        final city = PlaceRef.fromCanonical(place).toLocality();
+        if (city.id == excludeId || !seen.add(city.id)) continue;
+        cities.add(city);
+        if (cities.length == 4) return cities;
+      }
+    }
+    return cities;
+  }
+
+  Widget _placeChips({
+    required List<CanonicalPlace> places,
+    required CanonicalPlace? selected,
+    required ValueChanged<CanonicalPlace> onPicked,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+    child: Wrap(
+      spacing: AppSpace.sm,
+      runSpacing: AppSpace.xs,
+      children: [
+        for (final place in places)
+          ChoiceChip(
+            label: Text(placeLabel(place)),
+            selected: selected?.id == place.id,
+            onSelected: (value) {
+              if (value) onPicked(place);
+            },
+          ),
+      ],
+    ),
+  );
+
   List<Widget> _routeStep(L l) {
     final sameProblem =
         _pickup != null && _delivery != null && _pickup!.id == _delivery!.id;
+    final pickupQuick = _pickupQuickPlaces;
+    final deliveryQuick = _deliveryQuickPlaces;
 
     return [
       AppSelectField(
@@ -1510,6 +1918,12 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         icon: Icons.outbox_rounded,
         onTap: () => _pickPlace(isPickup: true),
       ),
+      if (pickupQuick.isNotEmpty)
+        _placeChips(
+          places: pickupQuick,
+          selected: _pickup,
+          onPicked: (place) => _applyPlace(isPickup: true, chosen: place),
+        ),
       if (_pickup != null)
         PreferredPointField(
           place: _pickup!,
@@ -1532,6 +1946,12 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         icon: Icons.place_outlined,
         onTap: () => _pickPlace(isPickup: false),
       ),
+      if (deliveryQuick.isNotEmpty)
+        _placeChips(
+          places: deliveryQuick,
+          selected: _delivery,
+          onPicked: (place) => _applyPlace(isPickup: false, chosen: place),
+        ),
       if (_delivery != null)
         PreferredPointField(
           place: _delivery!,
@@ -1558,15 +1978,47 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   // ---- Step 2: parcel ------------------------------------------------------
   //
-  // Order is deliberate: the photo first, because it is the thing the sender
-  // is holding and the thing a traveller will look at; then what it is called
-  // and what it is; then the physical facts; then value and handling. Required
-  // fields carry the asterisk and the screen-reader word; optional ones say
-  // "Optional" in the label rather than leaving the user to find out by
-  // pressing Next.
+  // Order is deliberate: the category first, because it decides which
+  // questions follow at all; then the photo, the thing the sender is holding
+  // and a traveller will look at; then what it is called and what it is; then
+  // the physical facts; then value and handling. Required fields carry the
+  // asterisk and the screen-reader word; optional ones say "Optional" in the
+  // label rather than leaving the user to find out by pressing Next.
+  //
+  // Documents are weighed by the server's pricing step, so description,
+  // weight, dimensions and fragility are not asked for them — and whatever
+  // was typed before a switch stays in the controllers for a switch back.
 
   List<Widget> _parcelStep(L l) {
+    final documents = _category == ItemCategory.documents;
+
     return [
+      SectionHeader(title: l.requestCategory),
+      Wrap(
+        key: _anchor('category'),
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        children: [
+          for (final category in _offeredCategories)
+            ChoiceChip(
+              label: Text(itemCategoryLabel(l, category)),
+              selected: _category == category,
+              onSelected: (value) {
+                if (value) _selectCategory(category);
+              },
+            ),
+        ],
+      ),
+      if (_errorFor(l, 'category') != null) ...[
+        const SizedBox(height: AppSpace.sm),
+        InfoNotice(
+          message: _errorFor(l, 'category')!,
+          tone: StatusTone.bad,
+          icon: Icons.error_outline_rounded,
+        ),
+      ],
+      const SizedBox(height: AppSpace.lg),
+
       _ItemPhotoSection(
         anchorKey: _anchor('item_photo_media_id'),
         state: _photoState,
@@ -1580,7 +2032,9 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         failureCopy: _photoFailure == null
             ? null
             : _photoFailureCopy(l, _photoFailure!),
-        canRetry: _photoFailure?.isRetryable ?? false,
+        // A restored file with no media id is an upload that never finished;
+        // Retry is exactly what it needs.
+        canRetry: _photoFailure?.isRetryable ?? _photoFile != null,
         busy: _busy,
         onGallery: () => _pickPhoto(ImageSource.gallery),
         onCamera: () => _pickPhoto(ImageSource.camera),
@@ -1602,126 +2056,123 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         textInputAction: TextInputAction.next,
         onChanged: _onEdit(const ['title']),
       ),
-      AppTextField(
-        key: _anchor('description'),
-        focusNode: _focus('description'),
-        label: l.requestDescription,
-        controller: _description,
-        hint: l.requestDescriptionHint,
-        isRequired: true,
-        maxLines: 4,
-        minLines: 3,
-        maxLength: _maxDescriptionLength,
-        errorText: _errorFor(l, 'description'),
-        textCapitalization: TextCapitalization.sentences,
-        onChanged: _onEdit(const ['description']),
-      ),
-      AppSelectField(
-        key: _anchor('category'),
-        label: l.requestCategory,
-        isRequired: true,
-        placeholder: l.actionSelect,
-        value: _category == null ? null : itemCategoryLabel(l, _category!),
-        errorText: _errorFor(l, 'category'),
-        icon: Icons.category_outlined,
-        onTap: _pickCategory,
-      ),
-      AppTextField(
-        key: _anchor('actual_weight_kg'),
-        focusNode: _focus('actual_weight_kg'),
-        label: l.requestWeight,
-        controller: _weight,
-        isRequired: true,
-        helper: l.requestWeightHelp,
-        errorText: _errorFor(l, 'actual_weight_kg'),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textInputAction: TextInputAction.next,
-        unit: l.requestWeightUnit,
-        onChanged: _onEdit(const ['actual_weight_kg']),
-      ),
-
-      SectionHeader(
-        title: '${l.requestDimensions} · ${l.fieldOptional}',
-        subtitle: l.requestDimensionsOptionalHelp,
-      ),
-      Row(
-        key: _anchor('dimensions'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: _DimensionField(
-              anchorKey: _anchor('length_cm'),
-              focusNode: _focus('length_cm'),
-              label: l.requestLength,
-              controller: _length,
-              unit: l.requestDimensionUnit,
-              errorText: _errorFor(l, 'length_cm'),
-              onChanged: _onEdit(const ['length_cm', 'dimensions']),
-            ),
-          ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: _DimensionField(
-              anchorKey: _anchor('width_cm'),
-              focusNode: _focus('width_cm'),
-              label: l.requestWidth,
-              controller: _width,
-              unit: l.requestDimensionUnit,
-              errorText: _errorFor(l, 'width_cm'),
-              onChanged: _onEdit(const ['width_cm', 'dimensions']),
-            ),
-          ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: _DimensionField(
-              anchorKey: _anchor('height_cm'),
-              focusNode: _focus('height_cm'),
-              label: l.requestHeight,
-              controller: _height,
-              unit: l.requestDimensionUnit,
-              errorText: _errorFor(l, 'height_cm'),
-              onChanged: _onEdit(const ['height_cm', 'dimensions']),
-            ),
-          ),
-        ],
-      ),
-      // Empty is fine and always was meant to be. What is refused is a half
-      // filled set, and the message says which way out to take.
-      if (_errorFor(l, 'dimensions') != null) ...[
-        InfoNotice(
-          message: _errorFor(l, 'dimensions')!,
-          tone: StatusTone.bad,
-          icon: Icons.error_outline_rounded,
+      if (!documents)
+        AppTextField(
+          key: _anchor('description'),
+          focusNode: _focus('description'),
+          label: l.requestDescription,
+          controller: _description,
+          hint: l.requestDescriptionHint,
+          isRequired: true,
+          maxLines: 4,
+          minLines: 3,
+          maxLength: _maxDescriptionLength,
+          errorText: _errorFor(l, 'description'),
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: _onEdit(const ['description']),
         ),
-        const SizedBox(height: AppSpace.md),
+      if (!documents)
+        AppTextField(
+          key: _anchor('actual_weight_kg'),
+          focusNode: _focus('actual_weight_kg'),
+          label: l.requestWeight,
+          controller: _weight,
+          isRequired: true,
+          helper: l.requestWeightHelp,
+          errorText: _errorFor(l, 'actual_weight_kg'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          textInputAction: TextInputAction.next,
+          unit: l.requestWeightUnit,
+          onChanged: _onEdit(const ['actual_weight_kg']),
+        ),
+
+      if (!documents) ...[
+        SectionHeader(
+          title: '${l.requestDimensions} · ${l.fieldOptional}',
+          subtitle: l.requestDimensionsOptionalHelp,
+        ),
+        Row(
+          key: _anchor('dimensions'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _DimensionField(
+                anchorKey: _anchor('length_cm'),
+                focusNode: _focus('length_cm'),
+                label: l.requestLength,
+                controller: _length,
+                unit: l.requestDimensionUnit,
+                errorText: _errorFor(l, 'length_cm'),
+                onChanged: _onEdit(const ['length_cm', 'dimensions']),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: _DimensionField(
+                anchorKey: _anchor('width_cm'),
+                focusNode: _focus('width_cm'),
+                label: l.requestWidth,
+                controller: _width,
+                unit: l.requestDimensionUnit,
+                errorText: _errorFor(l, 'width_cm'),
+                onChanged: _onEdit(const ['width_cm', 'dimensions']),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: _DimensionField(
+                anchorKey: _anchor('height_cm'),
+                focusNode: _focus('height_cm'),
+                label: l.requestHeight,
+                controller: _height,
+                unit: l.requestDimensionUnit,
+                errorText: _errorFor(l, 'height_cm'),
+                onChanged: _onEdit(const ['height_cm', 'dimensions']),
+              ),
+            ),
+          ],
+        ),
+        // Empty is fine and always was meant to be. What is refused is a half
+        // filled set, and the message says which way out to take.
+        if (_errorFor(l, 'dimensions') != null) ...[
+          InfoNotice(
+            message: _errorFor(l, 'dimensions')!,
+            tone: StatusTone.bad,
+            icon: Icons.error_outline_rounded,
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        Text(
+          l.requestSizeExplainer,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
+        ),
+        const SizedBox(height: AppSpace.xl),
       ],
-      Text(
-        l.requestSizeExplainer,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
-      ),
-      const SizedBox(height: AppSpace.xl),
 
       AppAmountField(
         key: _anchor('declared_value_eur_cents'),
         focusNode: _focus('declared_value_eur_cents'),
         label: l.requestDeclaredValue,
         controller: _declaredValue,
+        isRequired: !documents,
         helper: l.requestDeclaredValueHelp,
         errorText: _errorFor(l, 'declared_value_eur_cents'),
         onChanged: _onEdit(const ['declared_value_eur_cents']),
       ),
-      const SizedBox(height: AppSpace.sm),
-      AppCheckTile(
-        value: _fragile,
-        onChanged: (value) => setState(() {
-          _fragile = value;
-          _errors = _errors.without(const ['fragile']);
-        }),
-        title: l.requestFragile,
-        errorText: _errors['fragile'],
-      ),
+      if (!documents) ...[
+        const SizedBox(height: AppSpace.sm),
+        AppCheckTile(
+          value: _fragile,
+          onChanged: (value) => setState(() {
+            _fragile = value;
+            _errors = _errors.without(const ['fragile']);
+          }),
+          title: l.requestFragile,
+          errorText: _errors['fragile'],
+        ),
+      ],
       const SizedBox(height: AppSpace.lg),
       AppTextField(
         key: _anchor('handling_notes'),
@@ -1739,10 +2190,60 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   // ---- Step 3: timing ------------------------------------------------------
 
+  /// True when both pickup fields already hold exactly [window].
+  bool _isPickupWindow(PickupWindow window) =>
+      _readyStart == window.start && _readyEnd == window.end;
+
   List<Widget> _timingStep(L l) {
     final locale = Localizations.localeOf(context);
+    // The chips are read against the app's clock, so a test can pin "now".
+    final windows = pickupQuickWindows(ref.read(clockProvider)());
+    final until = _readyEnd;
+    final deadlineChips = until == null
+        ? const <(String, DateTime)>[]
+        : <(String, DateTime)>[
+            (l.requestDeadlineSameDay, deadlineEndOfDay(until, 0)),
+            (l.requestDeadlineNextDay, deadlineEndOfDay(until, 1)),
+            (l.requestDeadlineThreeDays, deadlineEndOfDay(until, 3)),
+          ];
 
     return [
+      Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        children: [
+          if (windows.today case final today?)
+            ChoiceChip(
+              label: Text(l.requestPickupToday),
+              selected: _isPickupWindow(today),
+              onSelected: (value) {
+                if (value) _applyPickupWindow(today);
+              },
+            ),
+          ChoiceChip(
+            label: Text(l.requestPickupTomorrow),
+            selected: _isPickupWindow(windows.tomorrow),
+            onSelected: (value) {
+              if (value) _applyPickupWindow(windows.tomorrow);
+            },
+          ),
+          ChoiceChip(
+            label: Text(l.requestPickupNext7),
+            selected: _isPickupWindow(windows.next7),
+            onSelected: (value) {
+              if (value) _applyPickupWindow(windows.next7);
+            },
+          ),
+          ChoiceChip(
+            label: Text(l.requestPickupChooseDates),
+            selected: false,
+            onSelected: (value) {
+              if (value) unawaited(_pickReadyStart());
+            },
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpace.md),
       AppSelectField(
         key: _anchor('ready_window_start'),
         label: l.requestReadyFrom,
@@ -1754,20 +2255,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         helper: l.requestReadyWindowHelp,
         errorText: _errorFor(l, 'ready_window_start'),
         icon: Icons.event_available_rounded,
-        onTap: () => _pickMoment(
-          current: _readyStart,
-          notBefore: null,
-          onPicked: (value) => setState(() {
-            _readyStart = value;
-            if (_readyEnd != null && !_readyEnd!.isAfter(value)) {
-              _readyEnd = null;
-            }
-            _errors = _errors.without(const [
-              'ready_window_start',
-              'ready_window_end',
-            ]);
-          }),
-        ),
+        onTap: _pickReadyStart,
       ),
       AppSelectField(
         key: _anchor('ready_window_end'),
@@ -1779,21 +2267,33 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             : LocaleFormats.dateTime(locale, _readyEnd!),
         errorText: _errorFor(l, 'ready_window_end'),
         icon: Icons.event_busy_rounded,
-        onTap: () => _pickMoment(
-          current: _readyEnd,
-          notBefore: _readyStart,
-          onPicked: (value) => setState(() {
-            _readyEnd = value;
-            if (_deadline != null && _deadline!.isBefore(value)) {
-              _deadline = null;
-            }
-            _errors = _errors.without(const [
-              'ready_window_end',
-              'deadline_at',
-            ]);
-          }),
-        ),
+        onTap: _pickReadyEnd,
       ),
+      // Offered only once there is an "until" to count from.
+      if (deadlineChips.isNotEmpty) ...[
+        Wrap(
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.xs,
+          children: [
+            for (final (label, value) in deadlineChips)
+              ChoiceChip(
+                label: Text(label),
+                selected: _deadline == value,
+                onSelected: (selected) {
+                  if (selected) _applyDeadline(value);
+                },
+              ),
+            ChoiceChip(
+              label: Text(l.requestDeadlineChoose),
+              selected: false,
+              onSelected: (value) {
+                if (value) unawaited(_pickDeadline());
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.md),
+      ],
       AppSelectField(
         key: _anchor('deadline_at'),
         label: l.requestDeadline,
@@ -1805,14 +2305,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         helper: l.requestDeadlineHelp,
         errorText: _errorFor(l, 'deadline_at'),
         icon: Icons.flag_outlined,
-        onTap: () => _pickMoment(
-          current: _deadline,
-          notBefore: _readyEnd,
-          onPicked: (value) => setState(() {
-            _deadline = value;
-            _errors = _errors.without(const ['deadline_at']);
-          }),
-        ),
+        onTap: _pickDeadline,
       ),
     ];
   }
@@ -1861,13 +2354,18 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
                 label: l.requestCategory,
                 value: Text(itemCategoryLabel(l, _category!)),
               ),
-            DetailRow(
-              label: l.requestWeight,
-              value: Text(
-                formatWeight(context, parseDecimalInput(_weight.text)),
+            // Documents have no weight or dimensions to review; the category
+            // row above already says what they are.
+            if (_category != ItemCategory.documents)
+              DetailRow(
+                label: l.requestWeight,
+                value: Text(
+                  formatWeight(context, parseDecimalInput(_weight.text)),
+                ),
               ),
-            ),
-            if (!_dimensionsPartial && _length.text.trim().isNotEmpty)
+            if (_category != ItemCategory.documents &&
+                !_dimensionsPartial &&
+                _length.text.trim().isNotEmpty)
               DetailRow(
                 label: l.requestDimensions,
                 value: Text(
@@ -2193,10 +2691,11 @@ class _ItemPhotoSection extends StatelessWidget {
         // carries the same idempotency key, so an attempt that actually
         // reached the server before the connection died re-attaches to that
         // row instead of creating a second one.
-        if (state == _PhotoState.failed && failureCopy != null) ...[
+        if (state == _PhotoState.failed) ...[
           const SizedBox(height: AppSpace.md),
           InfoNotice(
-            message: failureCopy!,
+            // A restored draft kept the file, not the server's last sentence.
+            message: failureCopy ?? l.requestItemPhotoUploadFailed,
             tone: canRetry ? StatusTone.waiting : StatusTone.bad,
             icon: Icons.refresh_rounded,
             actionLabel: canRetry ? l.actionRetry : null,

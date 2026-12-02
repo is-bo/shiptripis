@@ -57,9 +57,9 @@ PHONE = "+213555987654"
 STREET = "17 Rue des Secrets L15"
 LATITUDE = "36.712345"
 LONGITUDE = "4.012345"
-CCP = "00987654321"
+CCP = "9876543210"
 CCP_KEY = "73"
-RIP = "00799999000987654321"
+RIP = "00799999987654321073"
 CHAT = "Meet me behind the blue door L15"
 GUEST_EMAIL = "guest.payer-l15@example.test"
 KYC_FILE = "kyc/l15-secret/front-zyxw.jpg"
@@ -182,6 +182,9 @@ def build_world(prefix: str = "l15") -> World:
     from django.test import override_settings
 
     from apps.finance.payout_profiles import set_preference, submit_dzd_profile
+    from apps.finance.tests.factories import enable_test_chargily
+
+    enable_test_chargily()
 
     with override_settings(**PAYOUT_KEYS):
         set_preference(actor=traveler, currency="DZD", enabled=True, expected_revision=0)

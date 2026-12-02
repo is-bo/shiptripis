@@ -6,12 +6,13 @@ The three that are not are the three J4 actually decides: how route fit is
 classified, what a Traveler's card may say about them, and what a page is.
 
 The geography is the canonical CDG → ALG → Jijel world from Phase 8D-R, because
-that is the shape every deployed V1 journey has: legs described by
-`origin_place`/`destination_place` with the legacy `Location` columns null.
+that is the shape every journey has: legs described by
+`origin_place`/`destination_place`.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -24,12 +25,13 @@ from rest_framework.test import APIClient
 
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal
-from apps.locations.models import Location
 from apps.matching.discovery import compatible_journeys_for_request
 from apps.matching.find_travelers import (
     ROUTE_FIT_COMPATIBLE,
     ROUTE_FIT_EXCELLENT,
     ROUTE_FIT_GOOD,
+    SORT_BEST_MATCH,
+    SORT_LISTED_PRICE,
     SORT_SOONEST_DEPARTURE,
     STATE_NO_CANDIDATES,
     STATE_REQUEST_INELIGIBLE,
@@ -40,14 +42,13 @@ from apps.matching.find_travelers import (
     classify_timing_fit,
     find_travelers,
     first_name,
-    project_route,
 )
 from apps.matching.policy import Phase2Policy
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.v1_services import accept_offer
 from apps.parcels.models import ParcelRequest
 from apps.ratings.models import Rating
-from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
 
 
 FIND = "matches-find-travelers-v1"
@@ -105,7 +106,6 @@ class FindTravelersFixture(CanonicalOfferFixture):
         lyon = self._locality("FR", "Lyon", "45.7640", "4.8357")
         journey = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=self.jijel,
             destination_place=lyon,
             status=Journey.Status.ACTIVE,
@@ -174,7 +174,6 @@ class CompatibilityAuthorityTests(FindTravelersFixture, TestCase):
         oran = self._locality("DZ", "Oran", "35.6976", "-0.6337")
         elsewhere = Journey.objects.create(
             traveler=self.other,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=oran,
             status=Journey.Status.ACTIVE,
@@ -295,6 +294,7 @@ class RouteProjectionTests(FindTravelersFixture, TestCase):
                     "label",
                     "country_code",
                     "airport_iata",
+                    "time_zone",
                     "arrive_at",
                     "depart_at",
                 },
@@ -315,7 +315,6 @@ class RouteProjectionTests(FindTravelersFixture, TestCase):
         traveler = self._direct_traveler()
         direct = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=self.jijel,
             status=Journey.Status.ACTIVE,
@@ -847,6 +846,66 @@ class PageTests(FindTravelersFixture, TestCase):
             self.page(sort=SORT_SOONEST_DEPARTURE)["sort"], SORT_SOONEST_DEPARTURE
         )
 
+    def test_departure_breaks_best_match_ties_when_pickup_order_differs(self):
+        self._extra(1)
+        later = Journey.objects.exclude(pk=self.journey.pk).get()
+        later.legs.filter(position=0).update(depart_at=self.depart + timedelta(minutes=30))
+        JourneyStopDetail.objects.create(
+            journey=later,
+            position=0,
+            window_start=self.request.ready_window_start,
+            window_end=self.depart - timedelta(minutes=30),
+        )
+
+        expected = [self.journey.pk, later.pk]
+        self.assertEqual([row["journey_id"] for row in self.page()["results"]], expected)
+        self.assertEqual(
+            [row["journey_id"] for row in self.page(sort=SORT_SOONEST_DEPARTURE)["results"]],
+            expected,
+        )
+
+    def test_every_order_puts_fits_before_earlier_timing_alternatives(self):
+        self._extra(1)
+        earlier = Journey.objects.exclude(pk=self.journey.pk).get()
+        # The whole trip leaves before the parcel is ready, so the scan's
+        # potential-fit hint is false for it and the direct fit keeps its room.
+        for leg in earlier.legs.all():
+            leg.depart_at -= timedelta(hours=6)
+            leg.arrive_at -= timedelta(hours=6)
+            leg.save(update_fields=["depart_at", "arrive_at"])
+        for sort in (SORT_BEST_MATCH, SORT_SOONEST_DEPARTURE, SORT_LISTED_PRICE):
+            with self.subTest(sort=sort):
+                payload = self.page(sort=sort, limit=1)
+                self.assertEqual(payload["page"]["total"], 2)
+                [first] = payload["results"]
+                self.assertEqual(first["journey_id"], self.journey.pk)
+                [second] = self.page(sort=sort, limit=1, offset=1)["results"]
+                self.assertEqual(second["journey_id"], earlier.pk)
+                self.assertIsNone(second["timing_fit"])
+                self.assertEqual(second["differences"], ["pickup_within_ready_window"])
+                # Proposing is exact-only: this row needs a parcel update first.
+                self.assertIsNone(second["proposal"])
+                self.assertEqual(
+                    {
+                        action["code"]: action["available"]
+                        for action in second["actions"]
+                    },
+                    {
+                        "view_journey": True,
+                        "propose_offer": False,
+                        "update_parcel": True,
+                    },
+                )
+                self.assertNotIn(
+                    "arrives_before_deadline", {reason["code"] for reason in second["match_reasons"]}
+                )
+
+        # The newer alternative also cannot displace the fit inside a capped scan.
+        earlier.published_at = self.now + timedelta(minutes=1)
+        earlier.save(update_fields=["published_at"])
+        self.policy = replace(self.policy, candidate_scan_limit=1, result_limit=1)
+        self.assertEqual([row.journey.pk for row in self.candidates()], [self.journey.pk])
+
     def test_an_unknown_sort_is_refused_rather_than_guessed(self):
         self.assertEqual(self.get(sort="cheapest").status_code, 400)
 
@@ -874,7 +933,7 @@ class PageTests(FindTravelersFixture, TestCase):
         )
         self.assertEqual(
             {action["code"]: action["available"] for action in row["actions"]},
-            {"view_journey": True, "propose_offer": True},
+            {"view_journey": True, "propose_offer": True, "update_parcel": False},
         )
 
     def test_a_row_carries_the_four_numbers_the_propose_sheet_renders(self):
@@ -904,6 +963,12 @@ class PageTests(FindTravelersFixture, TestCase):
 
 
 class MatchExplanationTests(FindTravelersFixture, TestCase):
+    def setUp(self):
+        super().setUp()
+        # The room claim quotes a weight the sender gave; documents have none.
+        self.request.category = ParcelRequest.ItemType.SMALL_BOX
+        self.request.save(update_fields=["category"])
+
     def test_every_claim_is_a_code_the_client_localises(self):
         reasons = self.page()["results"][0]["match_reasons"]
         codes = [reason["code"] for reason in reasons]
@@ -934,6 +999,15 @@ class MatchExplanationTests(FindTravelersFixture, TestCase):
         self.assertEqual(reasons["transfers"]["count"], 1)
         self.assertEqual(reasons["has_room_for"]["weight_kg"], "2.00")
 
+    def test_documents_make_no_weight_claim(self):
+        # A documents request stores the pricing step, not a weight the
+        # sender gave, so no reason quotes it.
+        self.request.category = ParcelRequest.ItemType.DOCUMENTS
+        self.request.save(update_fields=["category"])
+        codes = [r["code"] for r in self.page()["results"][0]["match_reasons"]]
+        self.assertNotIn("has_room_for", codes)
+        self.assertIn("arrives_before_deadline", codes)
+
     def test_a_road_only_route_makes_no_flight_claim(self):
         from apps.matching.tests.test_v1_matching import _approve_kyc, _user
 
@@ -943,7 +1017,6 @@ class MatchExplanationTests(FindTravelersFixture, TestCase):
         _approve_kyc(traveler, "j4road")
         direct = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=self.algiers,
             destination_place=self.jijel,
             status=Journey.Status.ACTIVE,
@@ -1058,6 +1131,8 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "ready_window_start",
                 "ready_window_end",
                 "deadline_at",
+                "pickup_place",
+                "delivery_place",
                 "chosen_reward_eur_cents",
                 "boost_eur_cents",
                 "total_offered_reward_eur_cents",
@@ -1073,6 +1148,8 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "route",
                 "route_fit",
                 "timing_fit",
+                "differences",
+                "route_difference",
                 "departs_at",
                 "arrives_at",
                 "transfers",
@@ -1080,6 +1157,7 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "match_reasons",
                 "caveats",
                 "economics",
+                "parcel_update",
                 "proposal",
                 "actions",
             },
@@ -1178,106 +1256,6 @@ class ReadCostTests(FindTravelersFixture, TestCase):
             )
         )
         self.assertLess(new, legacy)
-
-
-class LegacyJourneyRouteTests(FindTravelersFixture, TestCase):
-    """A pre-8C journey must still name its stops.
-
-    Every V1 journey is canonical, but a legacy journey that is still active
-    carries `Location` rows and no `Place` at all. A route of unlabelled dots is
-    the exact defect J1.2 spent a phase fixing, so the projection falls back to
-    the coarse public label rather than rendering an empty stop.
-    """
-
-    def _location(self, label: str) -> Location:
-        return Location.objects.create(
-            kind=Location.Kind.MAP_POINT,
-            normalized_label=f"Exact {label}",
-            public_label=label,
-            private_label=f"Private {label}",
-            city=label,
-            country_code="DZ",
-            latitude=Decimal("36.000000"),
-            longitude=Decimal("3.000000"),
-            coarse_latitude=Decimal("36.0"),
-            coarse_longitude=Decimal("3.0"),
-        )
-
-    def test_a_legacy_leg_falls_back_to_its_coarse_public_label(self):
-        origin = self._location("Setif")
-        destination = self._location("Bejaia")
-        legacy = Journey.objects.create(
-            traveler=self.traveler,
-            schema_version=1,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.now,
-        )
-        leg = JourneyLeg.objects.create(
-            journey=legacy,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.depart,
-            arrive_at=self.depart + timedelta(hours=3),
-            capacity_kg=Decimal("8.00"),
-            distance_meters=120_000,
-            route_provider="catalogue_snapshot",
-        )
-
-        route = project_route(
-            [leg],
-            journey_leg_count=1,
-            first_covered_position=0,
-            last_covered_position=0,
-        )
-        self.assertEqual(
-            [stop["label"] for stop in route["stops"]], ["Setif", "Bejaia"]
-        )
-        # No canonical identity to publish, and no airport facet either.
-        for stop in route["stops"]:
-            self.assertIsNone(stop["place_id"])
-            self.assertIsNone(stop["airport_iata"])
-            self.assertEqual(stop["country_code"], "DZ")
-
-    def test_the_fallback_uses_the_coarse_label_and_never_the_private_one(self):
-        origin = self._location("Setif")
-        destination = self._location("Bejaia")
-        legacy = Journey.objects.create(
-            traveler=self.traveler,
-            schema_version=1,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.now,
-        )
-        leg = JourneyLeg.objects.create(
-            journey=legacy,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.depart,
-            arrive_at=self.depart + timedelta(hours=3),
-            capacity_kg=Decimal("8.00"),
-            distance_meters=120_000,
-            route_provider="catalogue_snapshot",
-        )
-
-        import json
-
-        blob = json.dumps(
-            project_route(
-                [leg],
-                journey_leg_count=1,
-                first_covered_position=0,
-                last_covered_position=0,
-            )
-        )
-        self.assertNotIn("Private", blob)
-        self.assertNotIn("Exact", blob)
 
 
 class PlaceTypeSanityTests(FindTravelersFixture, TestCase):

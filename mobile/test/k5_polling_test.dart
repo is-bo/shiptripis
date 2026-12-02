@@ -165,6 +165,7 @@ class _UnreadableOrders extends PaymentRepository {
   @override
   Future<PaymentOrder> order(String reference, {CancelToken? cancelToken}) {
     reads++;
+    if (reads <= 2) return super.order(reference, cancelToken: cancelToken);
     throw StateError('settlement is malformed');
   }
 }
@@ -235,7 +236,6 @@ Future<void> _startChecking(
       body: SingleChildScrollView(
         child: CheckoutSection(
           orderReference: _ref,
-          order: PaymentOrder.fromJson(_order()),
           onSettled: onSettled ?? () {},
         ),
       ),
@@ -247,7 +247,11 @@ Future<void> _startChecking(
   await tester.tap(_payButton);
   await _settle(tester);
   expect(find.text(_en.payResultCheckingTitle), findsOneWidget);
-  expect(server.orderReads, 0);
+  expect(
+    server.orderReads,
+    2,
+    reason: 'initial read and refresh after checkout',
+  );
 }
 
 Future<void> _pumpSheet(WidgetTester tester, _Server server) async {
@@ -278,7 +282,7 @@ void main() {
         // The first scheduled re-read leaves and is held open.
         server.gate = Completer<void>();
         await tester.pump(const Duration(seconds: 3));
-        expect(server.orderReads, 1);
+        expect(server.orderReads, 3);
 
         // Back from the browser mid-read. Asking again now would be a second
         // request for the same answer — and both would report it.
@@ -286,7 +290,7 @@ void main() {
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         await _settle(tester);
-        expect(server.orderReads, 1);
+        expect(server.orderReads, 3);
 
         server.order = _order(paid: true);
         server.release();
@@ -296,7 +300,7 @@ void main() {
 
         // A terminal answer ends the schedule.
         await _pumpFor(tester, const Duration(minutes: 3));
-        expect(server.orderReads, 1);
+        expect(server.orderReads, 3);
         expect(settled, 1);
       },
     );
@@ -310,18 +314,24 @@ void main() {
 
         server.gate = Completer<void>();
         await tester.pump(const Duration(seconds: 3));
-        expect(server.orderReads, 1);
+        expect(server.orderReads, 3);
 
+        final oldRead = server.gate!;
+        server.gate = null;
         await tester.tap(find.text(_en.payResultBackToPayment));
         await _settle(tester);
+        expect(
+          server.checkouts,
+          1,
+          reason: 'wait for the current status to pay',
+        );
         await tester.ensureVisible(_payButton);
         await tester.tap(_payButton);
         await _settle(tester);
         expect(find.text(_en.payResultCheckingTitle), findsOneWidget);
 
-        // The old read lands after the new schedule began. It must not start a
-        // loop of its own beside it.
-        server.release();
+        // The superseded read lands after the new schedule starts.
+        oldRead.complete();
         await _settle(tester);
         final afterRelease = server.orderReads;
         await _pumpFor(tester, const Duration(seconds: 4));
@@ -348,22 +358,22 @@ void main() {
         await _pumpFor(tester, const Duration(minutes: 5));
         expect(
           server.orderReads,
-          0,
+          2,
           reason: 'the budget used to run out on the provider page',
         );
 
         _return(tester);
         await _settle(tester);
-        expect(server.orderReads, 1);
+        expect(server.orderReads, 3);
         expect(find.text(_en.payResultCheckingTitle), findsOneWidget);
 
         // The schedule carries on from where it paused.
         await _pumpFor(tester, const Duration(seconds: 3));
-        expect(server.orderReads, 2);
+        expect(server.orderReads, 4);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await _pumpFor(tester, const Duration(minutes: 3));
-        expect(server.orderReads, 2);
+        expect(server.orderReads, 4);
       },
     );
 
@@ -371,8 +381,8 @@ void main() {
         'it left; one fresh read follows and settles once', (tester) async {
       var settled = 0;
       final server = _Server();
-      final replies = _holdOrderReads(server.backend, _orderPath);
       await _startChecking(tester, server, onSettled: () => settled++);
+      final replies = _holdOrderReads(server.backend, _orderPath);
 
       // A re-read leaves, then the payer goes to the bank app for 3-D Secure.
       await tester.pump(const Duration(seconds: 3));
@@ -381,17 +391,15 @@ void main() {
       await _pumpFor(tester, const Duration(seconds: 20));
       _return(tester);
       await _settle(tester);
-      expect(replies, hasLength(1), reason: 'still one read at a time');
+      expect(replies, hasLength(2), reason: 'resuming starts a fresh read');
 
       // The old read answers from before the 3-D Secure step.
+      expect(settled, 0);
+      replies[1].complete(FakeResponse(200, _order(paid: true)));
+      await _settle(tester);
       replies[0].complete(
         FakeResponse(200, _order(attempts: [_attempt('checkout_pending')])),
       );
-      await _settle(tester);
-      expect(replies, hasLength(2), reason: 'a fresh read, straight away');
-      expect(settled, 0);
-
-      replies[1].complete(FakeResponse(200, _order(paid: true)));
       await _settle(tester);
       expect(settled, 1);
       expect(find.text(_en.payResultCheckingTitle), findsNothing);
@@ -407,8 +415,11 @@ void main() {
       const pathB = '/api/payments/orders/$refB';
       var settled = 0;
       final server = _Server();
-      final repliesA = _holdOrderReads(server.backend, _orderPath);
-      final repliesB = _holdOrderReads(server.backend, pathB);
+      server.backend.on(
+        'GET',
+        pathB,
+        FakeResponse(200, {..._order(), 'public_reference': refB}),
+      );
       server.backend.handle(
         'POST',
         '$pathB/checkout',
@@ -425,10 +436,6 @@ void main() {
               valueListenable: reference,
               builder: (_, value, _) => CheckoutSection(
                 orderReference: value,
-                order: PaymentOrder.fromJson({
-                  ..._order(),
-                  'public_reference': value,
-                }),
                 onSettled: () => settled++,
               ),
             ),
@@ -440,6 +447,7 @@ void main() {
       await tester.ensureVisible(_payButton);
       await tester.tap(_payButton);
       await _settle(tester);
+      final repliesA = _holdOrderReads(server.backend, _orderPath);
       await tester.pump(const Duration(seconds: 3));
       expect(repliesA, hasLength(1));
 
@@ -450,6 +458,7 @@ void main() {
       await tester.tap(_payButton);
       await _settle(tester);
       expect(find.text(_en.payResultCheckingTitle), findsOneWidget);
+      final repliesB = _holdOrderReads(server.backend, pathB);
 
       // A's paid answer lands. It is not B's, so nothing settles.
       repliesA[0].complete(FakeResponse(200, _order(paid: true)));
@@ -479,9 +488,8 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           tokenStoreProvider.overrideWithValue(tokens),
-          apiClientProvider.overrideWithValue(
-            apiClientFor(server.backend, tokens),
-          ),
+          sessionCoreProvider.overrideWithValue(server.backend.session),
+          fakeApiClient(server.backend),
           paymentRepositoryProvider.overrideWith(
             (ref) => orders = _UnreadableOrders(ref.watch(apiClientProvider)),
           ),
@@ -492,11 +500,7 @@ void main() {
         tester,
         Scaffold(
           body: SingleChildScrollView(
-            child: CheckoutSection(
-              orderReference: _ref,
-              order: PaymentOrder.fromJson(_order()),
-              onSettled: () {},
-            ),
+            child: CheckoutSection(orderReference: _ref, onSettled: () {}),
           ),
         ),
         container: container,
@@ -508,7 +512,11 @@ void main() {
 
       await _pumpFor(tester, const Duration(minutes: 3));
       expect(tester.takeException(), isNull);
-      expect(orders!.reads, 9, reason: 'the whole nine-read schedule');
+      expect(
+        orders!.reads,
+        11,
+        reason: 'two initial reads and nine scheduled reads',
+      );
       expect(find.text(_en.paymentCheckAgain), findsOneWidget);
     });
 
@@ -518,11 +526,11 @@ void main() {
       server.order = _order(attempts: [_attempt('failed')]);
       await tester.pump(const Duration(seconds: 3));
       await _settle(tester);
-      expect(server.orderReads, 1);
+      expect(server.orderReads, 3);
       expect(find.text(_en.payResultCheckingTitle), findsNothing);
 
       await _pumpFor(tester, const Duration(minutes: 3));
-      expect(server.orderReads, 1);
+      expect(server.orderReads, 3);
     });
   });
 
@@ -535,7 +543,7 @@ void main() {
 
       server.gate = Completer<void>();
       await tester.pump(const Duration(seconds: 3));
-      expect(server.orderReads, 1);
+      expect(server.orderReads, 2);
 
       // Back from the messaging app: the fallback restarts. The held tick
       // must not keep a loop of its own going beside the new one.
@@ -559,32 +567,34 @@ void main() {
       expect(server.orderReads, atDispose);
     });
 
-    testWidgets('a return during a read sent before leaving reads once more '
-        'when it lands', (tester) async {
-      final server = _Server();
-      await _pumpSheet(tester, server);
+    testWidgets(
+      'a return during a read sent before leaving reads again immediately',
+      (tester) async {
+        final server = _Server();
+        await _pumpSheet(tester, server);
 
-      server.gate = Completer<void>();
-      await tester.pump(const Duration(seconds: 3));
-      expect(server.orderReads, 1);
+        server.gate = Completer<void>();
+        await tester.pump(const Duration(seconds: 3));
+        expect(server.orderReads, 2);
 
-      _leave(tester);
-      await _pumpFor(tester, const Duration(seconds: 20));
-      _return(tester);
-      await _settle(tester);
-      expect(server.orderReads, 1, reason: 'one read at a time');
+        _leave(tester);
+        await _pumpFor(tester, const Duration(seconds: 20));
+        _return(tester);
+        await _settle(tester);
+        expect(server.orderReads, 3, reason: 'return starts a fresh read');
 
-      server.release();
-      await _settle(tester);
-      expect(
-        server.orderReads,
-        2,
-        reason: 'the answer from before is not kept',
-      );
+        server.release();
+        await _settle(tester);
+        expect(
+          server.orderReads,
+          3,
+          reason: 'the earlier answer does not start another read',
+        );
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      await _pumpFor(tester, const Duration(minutes: 2));
-    });
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pumpFor(tester, const Duration(minutes: 2));
+      },
+    );
 
     testWidgets('no ticks while away; the return reads at once', (
       tester,
@@ -594,16 +604,16 @@ void main() {
 
       _leave(tester);
       await _pumpFor(tester, const Duration(minutes: 5));
-      expect(server.orderReads, 0);
+      expect(server.orderReads, 1);
 
       _return(tester);
       await _settle(tester);
-      expect(server.orderReads, 1);
+      expect(server.orderReads, 2);
       expect(server.backend.to('GET', _linkPath), hasLength(2));
 
       await tester.pumpWidget(const SizedBox.shrink());
       await _pumpFor(tester, const Duration(minutes: 2));
-      expect(server.orderReads, 1);
+      expect(server.orderReads, 2);
     });
   });
 }

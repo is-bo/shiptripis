@@ -339,11 +339,6 @@ class Command(BaseCommand):
                     )[:80]
                     airport.country = code
                     airport.save(update_fields=("name", "city", "country"))
-                    place.legacy_airport = airport
-                    place.save(update_fields=("legacy_airport", "updated_at"))
-                elif place_type != Place.PlaceType.AIRPORT and place.legacy_airport_id:
-                    place.legacy_airport = None
-                    place.save(update_fields=("legacy_airport", "updated_at"))
                 counts["places"] += 1
 
             for key, parent_ref in parent_refs.items():

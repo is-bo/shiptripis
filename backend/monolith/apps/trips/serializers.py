@@ -9,13 +9,13 @@ from rest_framework import serializers
 from apps.accounts.photos import public_photo
 from apps.locations.models import Location, Place, SeaCrossing
 from apps.locations.serializers import PublicLocationSerializer
+from apps.matching.find_travelers import name_seen_by
 from apps.matching.public_contract import distance_band
 from apps.parcels.models import ParcelRequest
 from apps.routing.geometry import GeoPoint
 from apps.routing.providers import RouteProviderError, get_route_provider
 
 from .models import (
-    Airport,
     Journey,
     JourneyLeg,
     JourneyLegProof,
@@ -46,13 +46,6 @@ from .transport_rules import (
     check_leg_mode,
     mode_violation_message,
 )
-
-
-class AirportSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Airport
-        fields = ("iata", "city", "name", "country")
-        read_only_fields = fields
 
 
 class JourneyLegInputSerializer(serializers.Serializer):
@@ -630,7 +623,6 @@ class JourneyCreateSerializer(JourneyRouteWriteSerializer):
         with transaction.atomic():
             journey = Journey.objects.create(
                 traveler=traveler,
-                schema_version=2,
                 status=Journey.Status.DRAFT,
                 **validated_data,
             )
@@ -826,6 +818,7 @@ class JourneyLegSerializer(serializers.ModelSerializer):
             else None,
             "matching_locality_id": locality.pk if locality else None,
             "matching_locality_name": locality.name if locality else None,
+            "time_zone": place.time_zone,
         }
 
     def get_origin_place(self, obj: JourneyLeg) -> dict | None:
@@ -877,14 +870,13 @@ class JourneySerializer(serializers.ModelSerializer):
         )
 
     traveler_id = serializers.IntegerField(read_only=True)
-    traveler_name = serializers.CharField(source="traveler.full_name", read_only=True)
+    traveler_name = serializers.SerializerMethodField()
     traveler_photo = serializers.SerializerMethodField()
     start_location = PublicLocationSerializer(read_only=True)
     destination_location = PublicLocationSerializer(read_only=True)
     start_place = serializers.SerializerMethodField()
     destination_place = serializers.SerializerMethodField()
     legs = JourneyLegSerializer(many=True, read_only=True)
-    legacy_trip_id = serializers.IntegerField(read_only=True)
     editable = serializers.SerializerMethodField()
     edit_blocked_code = serializers.SerializerMethodField()
     stops = serializers.SerializerMethodField()
@@ -902,7 +894,6 @@ class JourneySerializer(serializers.ModelSerializer):
             "destination_location",
             "start_place",
             "destination_place",
-            "legacy_trip_id",
             "status",
             "published_at",
             "notes",
@@ -918,6 +909,10 @@ class JourneySerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_traveler_name(self, obj: Journey) -> str:
+        request = self.context.get("request")
+        return name_seen_by(request.user if request else None, obj.traveler)
 
     def get_traveler_photo(self, obj: Journey) -> dict | None:
         """The traveler's public photo (spec 21), the same block every card carries."""
@@ -1027,6 +1022,7 @@ class JourneySerializer(serializers.ModelSerializer):
             else None,
             "matching_locality_id": locality.pk if locality else None,
             "matching_locality_name": locality.name if locality else None,
+            "time_zone": place.time_zone,
         }
 
     def get_start_place(self, obj: Journey) -> dict | None:

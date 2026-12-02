@@ -2,7 +2,7 @@
   "@@locale": "en",
   "payoutLegalCountryTitle": "Payout account country",
   "payoutLegalCountryLabel": "Country",
-  "payoutLegalCountryBody": "Select your legal Stripe account country to consent to payout setup. If your country is not listed, use DZD payouts.",
+  "payoutLegalCountryBody": "Select the country where your Stripe account is legally based.",
   "appName": "Wassla",
   "actionContinue": "Continue",
   "actionCancel": "Cancel",
@@ -23,6 +23,7 @@
   "actionAdd": "Add",
   "actionSelect": "Select",
   "actionClear": "Clear",
+  "actionStartOver": "Start over",
   "actionContactSupport": "Contact support",
   "navHome": "Home",
   "navDeliveries": "Deliveries",
@@ -63,7 +64,7 @@
   "authSignOutConfirmBody": "You'll need to sign in again to see your deliveries.",
   "validationRequired": "This is required",
   "validationCodeSixDigits": "Code must be 6 digits",
-  "validationCcpNumberDigits": "CCP account number must contain 1 to 20 digits",
+  "validationCcpNumberDigits": "CCP account number must contain 1 to 10 digits",
   "validationCcpKeyDigits": "CCP key must be exactly 2 digits",
   "validationRipDigits": "RIP must be exactly 20 digits",
   "validationEmailInvalid": "Enter a valid email address",
@@ -81,7 +82,7 @@
   },
   "validationSelectOne": "Choose one",
   "validationDateInPast": "Choose a date in the future",
-  "validationDeadlineBeforeReady": "The deadline has to be after the parcel is ready",
+  "validationDeadlineBeforeReady": "The delivery deadline must be at or after the end of the pickup window",
   "stateOfflineTitle": "You're offline",
   "stateOfflineBody": "Check your connection. We'll load this as soon as you're back.",
   "stateTimeoutTitle": "That took too long",
@@ -98,10 +99,12 @@
   "stateRateLimitedBody": "Wait a moment before trying again.",
   "stateUnexpectedTitle": "Something unexpected happened",
   "stateUnexpectedBody": "We couldn't complete that. Try again, and tell us if it keeps happening.",
+  "stateSessionNotSavedTitle": "This phone couldn't save that",
+  "stateSessionNotSavedBody": "Nothing changed. Try again, and restart your phone if it keeps happening.",
   "stateAppOutdatedTitle": "This version is out of date",
   "stateAppOutdatedBody": "Update Wassla to continue. This part of the app no longer works on this version.",
   "staleTitle": "This has changed",
-  "staleRefreshAction": "Refresh",
+  "staleTryAgain": "Reload this screen and try again.",
   "staleRequestNotOpen": "This request isn't open any more.",
   "staleRequestAlreadyMatched": "This request has already been matched with a traveler.",
   "staleJourneyNotActive": "This journey isn't active any more.",
@@ -119,6 +122,7 @@
   "staleStripeConnectUnavailable": "EUR payout setup is temporarily unavailable. Your details are unchanged — please try again shortly.",
   "staleStripeConnectProviderError": "Stripe could not complete the request. Nothing was changed; please try again shortly.",
   "stalePayoutSetupInvalid": "That payout setup could not be completed. Check the details and try again.",
+  "stalePayoutSetupInProgress": "Your Stripe payout account is being created. Continue the setup first; you can change the country or turn off EUR payouts once it is done.",
   "stalePayoutEvidenceUnavailable": "The uploaded document is no longer available. Please upload the crossed cheque again.",
   "staleOfferExpired": "This offer is no longer available.",
   "moneyYouPay": "You pay",
@@ -130,6 +134,29 @@
   "moneyMinimumReward": "Minimum reward",
   "moneyTotal": "Total",
   "moneyDepositPaid": "Deposit already paid",
+  "moneyDepositPaidFee": "Your deposit (counts toward Wassla's fee)",
+  "moneyDepositFeeNotice": "Your deposit was paid in {currency}, so it counts toward Wassla's service fee. Your traveler still receives their full price.",
+  "@moneyDepositFeeNotice": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyDepositRefundNotice": "{amount} of your deposit isn't needed. It is refunded to you in {currency} once this delivery is paid in full.",
+  "@moneyDepositRefundNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyDepositRefundDzdNote": "Dinar refunds are sent by Wassla's team.",
+  "moneyCurrencyEuros": "euros",
+  "moneyCurrencyDinars": "dinars",
   "moneyRemainingToPay": "Remaining to pay",
   "moneyRefundToYou": "Refund to you",
   "moneyTravelerCompensation": "Traveler compensation",
@@ -137,7 +164,7 @@
   "moneyRewardNotReduced": "The traveler receives this full amount. The Wassla fee is added on top, not taken out of it.",
   "moneyDepositNotExtra": "This is credited towards your final payment. It isn't an extra fee.",
   "moneyAmountCharged": "You'll be charged",
-  "moneyExchangeRate": "Rate: €1 = {rate} DA",
+  "moneyExchangeRate": "Rate: {rate}",
   "@moneyExchangeRate": {
     "placeholders": {
       "rate": {
@@ -153,10 +180,6 @@
   "homeNeedsYourAction": "Needs you",
   "homeInProgress": "In progress",
   "homeNothingNeedsYou": "Nothing needs you right now",
-  "homeEmptySenderTitle": "Nothing on the way yet",
-  "homeEmptySenderBody": "Post what you want to send and travelers heading that way will see it.",
-  "homeEmptyTravelerTitle": "No journeys yet",
-  "homeEmptyTravelerBody": "Add the trip you're taking and we'll show you parcels along your route.",
   "deliveriesTitle": "Deliveries",
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
@@ -204,7 +227,7 @@
   "requestDeliveryLocation": "Deliver to",
   "requestPickupHint": "Where the traveler collects the parcel",
   "requestDeliveryHint": "Where the parcel is handed to the recipient",
-  "requestReadyFrom": "Ready from",
+  "requestReadyFrom": "Available for pickup from",
   "requestDeadline": "Must arrive by",
   "requestTitle": "What are you sending?",
   "requestTitleHint": "Documents, medicine, clothes…",
@@ -553,12 +576,13 @@
   },
   "discoveryNoRatingsYet": "No ratings yet",
   "offerProposeTitle": "Make an offer",
-  "offerProposeExplainer": "You choose what the traveler earns. They can accept, decline, or come back with a different amount.",
+  "offerProposeExplainer": "You choose what the traveler earns. Wassla's fee is added on top of that amount. They can accept, decline or propose another price.",
   "offerRewardLabel": "Traveler's reward",
   "offerUseRecommended": "Use suggested",
   "offerSend": "Send offer",
-  "offerSendCounter": "Send counter-offer",
+  "offerSendCounter": "Send this price",
   "offerCounter": "Counter",
+  "offerProposeAnotherPrice": "Propose another price",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw",
@@ -599,7 +623,7 @@
       }
     }
   },
-  "offerCounterTravelerExplainer": "Choose how much you receive for this delivery. The sender can accept, decline, or counter again.",
+  "offerCounterTravelerExplainer": "Choose how much you receive for this delivery. Wassla's fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.",
   "offerYourOfferTitle": "Your offer",
   "offerTravelerCounterTitle": "Traveler's counter-offer",
   "offerYourCounterTitle": "Your counter-offer",
@@ -644,6 +668,20 @@
       }
     }
   },
+  "offerPayoutCurrencyTitle": "Choose how you'll be paid",
+  "offerPayoutCurrencyTraveler": "Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.",
+  "offerChoosePayoutCurrency": "Choose payout currency",
+  "offerCannotAcceptTitle": "This offer can't be accepted yet",
+  "offerPayoutCurrencySender": "The traveler hasn't chosen how to be paid yet, so this price can't be accepted. Try again a little later, or choose another traveler.",
+  "offerPayoutAccountTitle": "Set up your euro payout account",
+  "offerPayoutAccountTraveler": "To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.",
+  "offerPayoutAccountSenderTitle": "The traveler isn't ready to be paid yet",
+  "offerPayoutAccountSender": "They need to finish setting up their euro payout account. Try again later or choose another traveler.",
+  "offerFundingUnavailableSenderTitle": "Payment isn't possible for this traveler right now",
+  "offerFundingUnavailableSender": "Choose another traveler, or cancel your request to get your deposit back in full.",
+  "offerDepositRouteTraveler": "Wassla can't pay you for this parcel with your current payout choice, so this offer can't be accepted yet. Check your payout methods, or look at other parcels.",
+  "offerPaymentsPaused": "Accepting offers is paused while payments are being set up. Please try again later.",
+  "offerNoLongerFits": "The parcel or the trip changed, and they no longer fit together.",
   "offerEmptyTitle": "No offers yet",
   "offerEmptyBody": "When someone makes an offer, it shows up here.",
   "paymentTitle": "Payment",
@@ -1266,6 +1304,15 @@
       }
     }
   },
+  "unitDurationH": "{hours}h",
+  "@unitDurationH": {
+    "description": "A duration of whole hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "unitDurationHm": "{hours}h {minutes}m",
   "@unitDurationHm": {
     "description": "A duration in hours and minutes.",
@@ -1405,16 +1452,25 @@
   "paymentContinueTitle": "A checkout is already open",
   "paymentContinueBody": "Finish the payment you started instead of opening a second one.",
   "paymentContinueAction": "Continue your payment",
+  "paymentPayAnotherWay": "Or pay another way",
   "paymentCouldNotOpen": "We couldn't open the checkout page. Check that you have a browser installed.",
   "paymentCheckAgain": "Check again",
   "paymentNothingOutstandingTitle": "Nothing left to pay",
   "paymentNothingOutstandingBody": "This has already been settled.",
   "paymentOrderClosedTitle": "This can't be paid now",
   "paymentOrderClosedBody": "This payment was closed or refunded, so no new checkout can be opened.",
-  "requestReadyUntil": "Ready until",
-  "requestReadyWindow": "Ready window",
-  "requestReadyWindowHelp": "The stretch of time a traveler could collect it. Give a window, not a minute.",
-  "requestDeadlineHelp": "The latest it can arrive. This has to be after your ready window closes.",
+  "requestReadyUntil": "Available for pickup until",
+  "requestPickupToday": "Today",
+  "requestPickupTomorrow": "Tomorrow",
+  "requestPickupNext7": "Next 7 days",
+  "requestPickupChooseDates": "Choose dates",
+  "requestReadyWindow": "Pickup window",
+  "requestReadyWindowHelp": "A traveler can pick up during this window and leave after it ends if they can deliver by your deadline.",
+  "requestDeadlineHelp": "Choose the latest delivery time, at or after the end of the pickup window.",
+  "requestDeadlineSameDay": "Same day",
+  "requestDeadlineNextDay": "Next day",
+  "requestDeadlineThreeDays": "Within 3 days",
+  "requestDeadlineChoose": "Choose",
   "requestWeightHelp": "Between 0.01 and 100 kg.",
   "requestCategoryDocuments": "Documents",
   "requestCategorySmallBox": "Small box",
@@ -1426,6 +1482,7 @@
   "requestRewardIsIntent": "This is what you proposed. The price is settled when a traveler accepts an offer.",
   "requestReviewTitle": "Check this over",
   "requestAckAllRequired": "Confirm all five before you post.",
+  "requestDraftKept": "We kept what you entered last time.",
   "requestPostAction": "Post this request",
   "requestDetailTitle": "Your request",
   "requestParcelSection": "The parcel",
@@ -1474,7 +1531,7 @@
   "moneyBaseReward": "Base delivery reward",
   "moneyBoostBonus": "Boost bonus",
   "moneyBoostFee": "Boost fee",
-  "validationReadyWindowOrder": "The ready window has to end after it starts",
+  "validationReadyWindowOrder": "The pickup window has to end after it starts",
   "validationWeightRange": "Enter a weight between {min} and {max} kg",
   "@validationWeightRange": {
     "placeholders": {
@@ -1891,12 +1948,17 @@
   },
   "formServerRefusedOnStep": "The server refused this request. The problem is on this step, marked below.",
   "pushPermissionHeading": "On this phone",
-  "pushPermissionBody": "Get timely updates about offers, payments, delivery, messages and verification. Wassla asks only when you choose Enable.",
+  "pushPermissionBody": "Get timely updates about offers, payments, delivery, messages and verification. Wassla asks once, when you first open the app, and you can enable notifications here at any time.",
   "pushPermissionEnabled": "Notifications are enabled.",
+  "pushPermissionEnabledGuest": "Notifications are allowed on this phone. Sign in and Wassla will start sending them here.",
+  "pushGuestSignInNote": "Sign in to receive notifications for your account and to choose which kinds you get.",
   "pushPermissionDeniedRequestable": "Notifications are still off. Choose Enable notifications to ask Android again. Your in-app inbox keeps working either way.",
+  "pushPermissionDeniedRequestableGuest": "Notifications are still off. Choose Enable notifications to ask Android again.",
   "pushPermissionDenied": "Notifications are off at system level. You can enable them in Settings.",
   "pushPermissionUnavailable": "Push is not configured in this build. In-app notifications still work.",
   "pushPermissionInitializationFailed": "Push could not start on this phone. Your in-app notifications still work; reopen Wassla to try again.",
+  "pushPermissionUnavailableGuest": "Push is not configured in this build.",
+  "pushPermissionInitializationFailedGuest": "Push could not start on this phone. Reopen Wassla to try again.",
   "pushEnableAction": "Enable notifications",
   "pushOpenSettingsAction": "Open notification settings",
   "pushRegistrationPending": "System notification permission is on. Wassla is finishing notification setup for this phone.",
@@ -1920,7 +1982,7 @@
   "payoutPreferenceDzdOnly": "DZD only",
   "payoutPreferenceBoth": "Both",
   "payoutPreferenceBothExplainer": "Stripe-funded deliveries are paid in EUR; Chargily-funded deliveries are paid in DZD.",
-  "payoutPreferenceScopeNote": "Preferences apply to future payouts only.",
+  "payoutPreferenceScopeNote": "Choose the currencies senders can use to pay you on future deliveries.",
   "payoutEurTitle": "EUR payouts (Stripe)",
   "payoutEurNotConfiguredBody": "Connect your European bank account to receive payouts in EUR.",
   "payoutEurSetupRequiredBody": "Complete your account setup with Stripe to enable EUR payouts.",
@@ -1945,11 +2007,11 @@
   "payoutDzdCcpLabel": "CCP account",
   "payoutDzdRipLabel": "RIP",
   "dzdFormTitle": "Set up DZD payouts",
-  "dzdFormScopeExplainer": "This information applies to future eligible payouts. Already-funded payouts keep their historical payout destination.",
+  "dzdFormScopeExplainer": "Upload your full crossed cheque for review. You choose whether to accept DZD for future payments separately.",
   "dzdFirstNameLabel": "First name",
   "dzdLastNameLabel": "Last name",
   "dzdCcpNumberLabel": "CCP account number",
-  "dzdCcpNumberHint": "1 to 20 digits",
+  "dzdCcpNumberHint": "1 to 10 digits",
   "dzdCcpKeyLabel": "CCP key",
   "dzdCcpKeyHint": "2 digits",
   "dzdRipLabel": "RIP",
@@ -1959,7 +2021,7 @@
   "dzdChequeAddPhoto": "Upload photo",
   "dzdChequeReplacePhoto": "Replace photo",
   "dzdSubmitAction": "Submit payout information",
-  "dzdSubmitSuccess": "Payout information submitted successfully.",
+  "dzdSubmitSuccess": "Cheque submitted for review.",
   "payoutReasonSetupRequired": "Payout setup required",
   "payoutReasonUnderReview": "Profile under review",
   "payoutReasonNeedsAttention": "Profile needs attention",
@@ -1968,7 +2030,7 @@
   "payoutReasonFailed": "Payout attempt failed",
   "payoutReasonReturned": "Bank payout was returned",
   "payoutReasonCountryUnsupported": "Country not supported for Stripe EUR payouts",
-  "payoutRateLabel": "Frozen rate: 1 EUR = {rate} DZD",
+  "payoutRateLabel": "Frozen rate: {rate}",
   "@payoutRateLabel": {
     "placeholders": {
       "rate": {
@@ -2158,6 +2220,11 @@
   "guestPurposeOther": "Wassla payment",
   "guestPayingNowTitle": "Someone else is paying this now",
   "guestPayingNowBody": "They opened your payment link. This updates as soon as their payment goes through.",
+  "paymentInProgressTitle": "A payment is already under way",
+  "paymentInProgressBody": "Someone, perhaps you, is already paying this. Try again in a few minutes.",
+  "paymentUnderReviewTitle": "A payment is being checked",
+  "paymentUnderReviewBody": "A payment for this order is being checked. Please don’t pay again. Check again for an update.",
+  "paymentStatusRefreshFailed": "We couldn’t refresh the payment status. You’re seeing the last confirmed status.",
   "guestPayPurposeDeposit": "Deposit for a delivery request",
   "guestPayPurposeDelivery": "Payment for a delivery",
   "guestPayPurposeBoost": "Extra reward for a delivery",
@@ -2250,24 +2317,6 @@
   "findTravelersPayDeposit": "Pay deposit",
   "@findTravelersPayDeposit": {
     "description": "findTravelersPayDeposit"
-  },
-  "findTravelersDepartureLabel": "Departs {when}",
-  "@findTravelersDepartureLabel": {
-    "description": "findTravelersDepartureLabel",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "findTravelersArrivalLabel": "Arrives {when}",
-  "@findTravelersArrivalLabel": {
-    "description": "findTravelersArrivalLabel",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
   },
   "findTravelersTrustTitle": "Checks Wassla has done",
   "@findTravelersTrustTitle": {
@@ -2486,6 +2535,7 @@
   "browseFilterFrom": "From",
   "browseFilterTo": "To",
   "browseFilterDate": "From date",
+  "browseFilterPickupDate": "Pickup on or after",
   "countryAlgeria": "Algeria",
   "countryFrance": "France",
   "countrySpain": "Spain",
@@ -2516,14 +2566,51 @@
   "carrySentTitle": "Sender notified",
   "carryAlreadySentTitle": "Already sent",
   "carrySentBody": "The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.",
+  "carrySentPartialBody": "We told the sender. They can change their parcel to fit your trip and then send you an offer.",
+  "partialPickupMoves": "Pickup would move to {city} ({km} km away)",
+  "@partialPickupMoves": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "partialDeliveryMoves": "Delivery would move to {city} ({km} km away)",
+  "@partialDeliveryMoves": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "km": {
+        "type": "int"
+      }
+    }
+  },
+  "partialPickupCityDiffers": "The trip doesn't leave from the parcel's pickup city",
+  "partialDeliveryCityDiffers": "The trip doesn't arrive in the parcel's delivery city",
+  "partialPickupDates": "Pickup dates would need to change",
+  "partialDeadline": "Arrives after the delivery deadline",
+  "partialLabelNearbyPickupAndDelivery": "Other pickup and delivery cities",
+  "partialLabelNearbyDelivery": "Other delivery city",
+  "partialLabelNearbyPickup": "Other pickup city",
+  "partialLabelDates": "Different dates",
   "carryIncompatible": "This parcel doesn't fit that trip:",
   "carryDailyCap": "You have reached today's limit for \"I can carry this\". Try again tomorrow.",
   "carryRequestGone": "That parcel is no longer open.",
   "carryJourneyGone": "That trip is no longer available.",
   "rejectCapacity": "There isn't enough space left on every leg.",
   "rejectDeadline": "It would arrive after the deadline.",
-  "rejectTiming": "The dates don't line up.",
+  "rejectPickupWindow": "The traveler can’t collect the parcel during its pickup window.",
+  "rejectPickupStop": "This trip doesn't stop in the parcel's pickup city or country.",
+  "rejectDeliveryStop": "This trip doesn't stop in the parcel's delivery city or country.",
+  "rejectTiming": "This trip goes the other way or in the wrong order.",
+  "rejectTripTiming": "This trip has already left the pickup city, or no longer takes parcels there.",
+  "findTravelersRouteDetails": "Route details",
   "rejectRoute": "The detour from the route is too large.",
+  "rejectPlaceUnavailable": "One of the places isn't available for matching right now.",
   "rejectClosed": "One of them is no longer open.",
   "rejectVerification": "The traveler's verification isn't complete.",
   "rejectItem": "This item can't be carried on this trip.",
@@ -2538,7 +2625,6 @@
       }
     }
   },
-  "tripArrives": "Arrives",
   "tripSpace": "Space left",
   "tripSpaceLeft": "{kg} kg left",
   "@tripSpaceLeft": {
@@ -2588,10 +2674,7 @@
   },
   "profileNoUsualRoutes": "No usual routes shown",
   "homeMatchesTitle": "Matches for you",
-  "homeMatchesEmptyTitle": "No matches yet",
-  "homeMatchesSenderNone": "Post a parcel and the travelers who fit it will show up here.",
   "homeMatchesSenderWaiting": "No traveler fits your open parcels yet. We'll show them here as soon as one does.",
-  "homeMatchesTravelerNone": "Add a journey and the parcels that fit it will show up here.",
   "homeMatchesTravelerWaiting": "No parcel fits your journeys yet. We'll show them here as soon as one does.",
   "homeTripsTitle": "Trips leaving soon",
   "homeTripsEmptyBody": "Trips that are about to leave will show up here.",
@@ -2685,7 +2768,7 @@
   "publicPreviewVisible": "This is what others see right now.",
   "publicPreviewHidden": "This is what others would see if you turn it on.",
   "notificationRouteAlert": "New on a route you follow",
-  "notificationTravelerInterested": "A traveler can carry your parcel",
+  "notificationTravelerInterested": "A traveler is interested in carrying your parcel",
   "journeyModeSea": "Ferry",
   "routeSeaMode": "Ferry",
   "routeSeaSwitchedOff": "Ferry legs are switched off for now.",
@@ -2878,7 +2961,6 @@
   "offerDifferentAmount": "Offer a different amount",
   "offerBelowListedNote": "That is below their price, so they may decline or counter.",
   "offerUseListed": "Use their price",
-  "tripPrice": "Price",
   "trackingNumberLabel": "Tracking number",
   "trackingNumberCopy": "Copy tracking number",
   "trackingNumberCopied": "Tracking number copied",
@@ -3380,5 +3462,251 @@
   "notificationFlightTicketResubmit": "We need a new flight ticket",
   "notificationFerryTicketApproved": "Ferry ticket approved",
   "notificationFerryTicketRejected": "Ferry ticket needs attention",
-  "notificationFerryTicketResubmit": "We need a new ferry ticket"
+  "notificationFerryTicketResubmit": "We need a new ferry ticket",
+  "payoutHistoryLoadMore": "Load more payouts",
+  "payoutSetupUnavailable": "Payout setup is currently unavailable.",
+  "payoutSetupTravelerRequired": "Payout setup is available to travelers. Enable the traveler role in your profile to continue.",
+  "payoutSetupEmailRequired": "Confirm your email address to set up payouts.",
+  "payoutSetupVerifyEmail": "Confirm email",
+  "payoutEurConnectOff": "Stripe setup is currently unavailable.",
+  "payoutEurNoCountries": "Stripe setup is unavailable because no account country is open.",
+  "payoutEurCountryMismatch": "Your Stripe account is registered in a different country.",
+  "payoutEurSetupInProgress": "Your Stripe account setup has started. Continue with Stripe to finish it.",
+  "payoutDzdChoiceOff": "DZD is currently unavailable as a new payment choice.",
+  "payoutDzdEvidenceUnavailable": "Cheque upload is currently unavailable. Currency preferences are managed separately.",
+  "payoutPreferenceUnavailable": "This choice is currently unavailable.",
+  "payoutEurChooseBeforeSetup": "To start Stripe setup, first choose a payout preference that includes EUR.",
+  "payoutDzdConsentAction": "Accept DZD for future payments",
+  "payoutDzdConsentBody": "You can accept DZD for future payments separately from your cheque review.",
+  "payoutDzdConsentKeepEur": "Your EUR choice will also apply to future payments.",
+  "payoutRevisionChanged": "Your payout settings changed. Review them before trying again.",
+  "payoutDzdRevisionChanged": "Your saved DZD information changed. Review this form before submitting it again.",
+  "payoutDzdReviewApproved": "Cheque approved",
+  "payoutDetailSetupScope": "Any saved destination for this payout stays in place. Check its status here after setup.",
+  "paymentPayoutPreferenceRequired": "Payment can begin once the traveler chooses a payout currency.",
+  "paymentPayoutAccountRequired": "The traveler needs to finish setting up their euro payout account before you can pay. Try again later.",
+  "paymentPayoutProfilesDisabled": "Payments for this delivery are paused while payout setup is unavailable.",
+  "paymentCurrencyNotAccepted": "The available payment currencies don’t match the traveler’s payout choice.",
+  "paymentFundingRouteUnavailable": "No payment method can be used for this delivery right now.",
+  "guestShareUnavailable": "This payment link cannot be shared right now.",
+  "guestManagePaymentLink": "Manage payment link",
+  "guestPaymentUnavailable": "No payment methods are available for this link right now.",
+  "findTravelersOtherTripsTitle": "Other trips that could work",
+  "@findTravelersOtherTripsTitle": {
+    "description": "Section heading above the partial matches on Find Travelers."
+  },
+  "findTravelersOtherTripsBody": "They need a change to your parcel's city or dates first.",
+  "@findTravelersOtherTripsBody": {
+    "description": "findTravelersOtherTripsBody"
+  },
+  "findTravelersNoDirectBody": "No traveler matches your parcel exactly yet. {count, plural, =1{1 trip could work} other{{count} trips could work}} if you change your parcel.",
+  "@findTravelersNoDirectBody": {
+    "description": "Shown above the list when every candidate needs a parcel change.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "updateParcelTitle": "Update your parcel for this trip",
+  "@updateParcelTitle": {
+    "description": "updateParcelTitle"
+  },
+  "updateParcelDeliveryTo": "Change delivery to {city}",
+  "@updateParcelDeliveryTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "updateParcelPickupTo": "Change pickup to {city}",
+  "@updateParcelPickupTo": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "updateParcelDates": "Change my parcel's dates",
+  "@updateParcelDates": {
+    "description": "updateParcelDates"
+  },
+  "updateParcelToFit": "Update my parcel to fit",
+  "@updateParcelToFit": {
+    "description": "updateParcelToFit"
+  },
+  "updateParcelMeetingPointNote": "A meeting point you chose in the old city is removed.",
+  "@updateParcelMeetingPointNote": {
+    "description": "updateParcelMeetingPointNote"
+  },
+  "updateParcelOffersNote": "Any offer you already sent for this parcel is withdrawn.",
+  "@updateParcelOffersNote": {
+    "description": "updateParcelOffersNote"
+  },
+  "updateParcelMoneyNote": "Your price, deposit and Boost stay the same.",
+  "@updateParcelMoneyNote": {
+    "description": "updateParcelMoneyNote"
+  },
+  "updateParcelConfirm": "Update parcel",
+  "@updateParcelConfirm": {
+    "description": "updateParcelConfirm"
+  },
+  "updateParcelDone": "Parcel updated.",
+  "@updateParcelDone": {
+    "description": "updateParcelDone"
+  },
+  "updateParcelNotAllowed": "This parcel can't be changed any more.",
+  "@updateParcelNotAllowed": {
+    "description": "updateParcelNotAllowed"
+  },
+  "updateParcelStale": "These changes are no longer possible. Refresh the list and try again.",
+  "@updateParcelStale": {
+    "description": "updateParcelStale"
+  },
+  "journeyLocalTime": "Local time in {city}",
+  "@journeyLocalTime": {
+    "description": "Under a journey time when the phone reads another clock.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "routeLeavesAfterArriving": "Leaves after arriving",
+  "@routeLeavesAfterArriving": {
+    "description": "Label of the transfer chip row."
+  },
+  "routeTransferOnArrival": "On arrival",
+  "@routeTransferOnArrival": {
+    "description": "Transfer chip meaning no wait at all."
+  },
+  "routeJourneyTime": "Journey time",
+  "@routeJourneyTime": {
+    "description": "Label of the duration chip row."
+  },
+  "routeCalculatedFrom": "Calculated from a {duration} journey",
+  "@routeCalculatedFrom": {
+    "description": "The arrival follows from the chosen duration.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "routeEnteredByYou": "Entered by you · {duration}",
+  "@routeEnteredByYou": {
+    "description": "The arrival was entered by hand; the duration is what they add up to.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "routeRecalculateAction": "Recalculate from the arrival",
+  "@routeRecalculateAction": {
+    "description": "Moves this leg and any later overlapping one after the arrival."
+  },
+  "routeRecalculateDone": "{count, plural, =1{Times updated on one leg} other{Times updated on {count} legs}}",
+  "@routeRecalculateDone": {
+    "description": "routeRecalculateDone",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routeContinueTrip": "Continue the trip",
+  "@routeContinueTrip": {
+    "description": "Adds a stop past the current destination."
+  },
+  "routeTimeHere": "Time here: {duration}",
+  "@routeTimeHere": {
+    "description": "How long the traveller waits at an intermediate stop.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "routeOther": "Other",
+  "@routeOther": {
+    "description": "Opens a custom hours-and-minutes picker."
+  },
+  "routeHoursLabel": "Hours",
+  "@routeHoursLabel": {
+    "description": "routeHoursLabel"
+  },
+  "routeMinutesLabel": "Minutes",
+  "@routeMinutesLabel": {
+    "description": "routeMinutesLabel"
+  },
+  "tripDetailsTitle": "Trip details",
+  "@tripDetailsTitle": {
+    "description": "tripDetailsTitle"
+  },
+  "itineraryDepartureAt": "Departure at {time}",
+  "@itineraryDepartureAt": {
+    "description": "itineraryDepartureAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryArrivalAt": "Arrival at {time}",
+  "@itineraryArrivalAt": {
+    "description": "itineraryArrivalAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryFinalArrivalAt": "Final arrival at {time}",
+  "@itineraryFinalArrivalAt": {
+    "description": "itineraryFinalArrivalAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryTransferTime": "Transfer time: {duration}",
+  "@itineraryTransferTime": {
+    "description": "itineraryTransferTime",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryLocalTimes": "Times are local to each city",
+  "@itineraryLocalTimes": {
+    "description": "itineraryLocalTimes"
+  },
+  "itineraryStartsEarlier": "The trip starts earlier",
+  "@itineraryStartsEarlier": {
+    "description": "itineraryStartsEarlier"
+  },
+  "itineraryContinuesAfter": "The trip continues after",
+  "@itineraryContinuesAfter": {
+    "description": "itineraryContinuesAfter"
+  },
+  "itineraryParcelPickup": "Your parcel boards here",
+  "@itineraryParcelPickup": {
+    "description": "itineraryParcelPickup"
+  },
+  "itineraryParcelDropoff": "Your parcel gets off here",
+  "@itineraryParcelDropoff": {
+    "description": "itineraryParcelDropoff"
+  },
+  "tripYourParcel": "Your parcel",
+  "@tripYourParcel": {
+    "description": "tripYourParcel"
+  },
+  "homeNoDeliveriesYet": "No active deliveries",
+  "@homeNoDeliveriesYet": {
+    "description": "homeNoDeliveriesYet"
+  }
 }

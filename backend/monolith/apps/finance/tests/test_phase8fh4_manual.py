@@ -1,6 +1,7 @@
 """Synthetic-only DZD workflow and authorization against the financial aggregate."""
 
 from datetime import timedelta
+from hashlib import sha256
 from io import BytesIO
 from unittest.mock import patch
 
@@ -26,9 +27,17 @@ from apps.finance.payout_evidence import upload_evidence, read_evidence
 from apps.finance.payout_manual import prepare, begin, confirm, release
 from apps.finance.payout_domain import open_hold
 from apps.finance.services import reconcile_attempt
-from .factories import build_scenario
+from .factories import build_scenario, ccp_rip, enable_test_chargily
 from .test_phase8fh1_foundations import KEYS
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+#: The synthetic CCP account `build_manual` submits. Not a real account.
+CCP = "4071958263"
+CCP_KEY = "57"
+RIP = ccp_rip(CCP, "57")
+#: The same account typed with Arabic-Indic digits and a separator.
+ARABIC_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
 
 
 def image_upload():
@@ -40,13 +49,17 @@ def image_upload():
 
 
 @pytest.fixture
-def configured_h4():
+def configured_h4(db):
+    enable_test_chargily()
     import base64
     import json
 
     objects = {}
 
     class Store:
+        def require_bucket(self):
+            return "payout-test"
+
         def put(self, key, body, mime):
             assert key not in objects and mime == "application/octet-stream"
             objects[key] = body
@@ -80,9 +93,9 @@ def build_manual(prefix="h4", *, delivered=True, provider_mode="test"):
         expected_revision=1,
         first_name="QA",
         last_name="Synthetic",
-        ccp_number="0000000000",
-        ccp_key="00",
-        rip="0" * 20,
+        ccp_number=CCP,
+        ccp_key=CCP_KEY,
+        rip=RIP,
         proof_reference=proof.public_reference,
     )
     assign_admin_roles(s.outsider, ["trust_verification"])
@@ -105,7 +118,8 @@ def build_manual(prefix="h4", *, delivered=True, provider_mode="test"):
         provider_mode=provider_mode,
         amount_eur_cents=amount,
         payment_currency="DZD",
-        provider_amount_minor=amount * 260 // 100,
+        provider_amount_exponent=0,
+        provider_amount_minor=(amount * 260 + 99) // 100,
         fx_rate_micros=260000000,
         fx_settings_version=s.policy.settings_version,
         fx_source="business_settings",
@@ -117,7 +131,7 @@ def build_manual(prefix="h4", *, delivered=True, provider_mode="test"):
         attempt_id=capture.pk,
         outcome="succeeded",
         provider_payment_id=f"qa-{prefix}",
-        provider_amount_minor=amount * 260 // 100,
+        provider_amount_minor=capture.provider_amount_minor,
         provider_currency="DZD",
     )
     payout = Payout.objects.get(deal=s.deal)
@@ -254,6 +268,44 @@ def test_claim_hold_release_and_proof_authority(configured_h4):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("purpose", "prefix"),
+    [
+        ("account_document", "payout/account-documents"),
+        ("transfer_receipt", "payout/transfer-receipts"),
+    ],
+)
+def test_payout_evidence_key_identifies_encrypted_bytes(configured_h4, purpose, prefix):
+    from .factories import make_user
+
+    traveler = make_user("qa-evidence@example.invalid", is_email_verified=True)
+    traveler.role = "traveler"
+    traveler.save(update_fields=["role"])
+    finance = make_user("qa-finance@example.invalid", is_staff=True)
+    assign_admin_roles(finance, ["finance"])
+    uploader = traveler if purpose == "account_document" else finance
+
+    image = image_upload().read()
+    first, second = [
+        upload_evidence(actor=uploader, upload=image_upload(), purpose=purpose)
+        for _ in range(2)
+    ]
+    assert first.digest == second.digest == sha256(image).hexdigest()
+    assert first.object_key != second.object_key
+    for evidence in (first, second):
+        encrypted = configured_h4[evidence.object_key]
+        assert evidence.object_key == f"{prefix}/{sha256(encrypted).hexdigest()}"
+        assert read_evidence(actor=finance, reference=evidence.public_reference) == (
+            image,
+            "image/png",
+        )
+
+    configured_h4[first.object_key] = configured_h4[second.object_key]
+    with pytest.raises(ValidationError, match="could not be authenticated"):
+        read_evidence(actor=finance, reference=first.public_reference)
+
+
+@pytest.mark.django_db
 def test_invalid_image_is_not_stored(configured_h4):
     from .factories import make_user
 
@@ -300,9 +352,9 @@ def test_required_profile_fields(configured_h4, field):
         expected_revision=0,
         first_name="QA",
         last_name="Synthetic",
-        ccp_number="0000",
-        ccp_key="00",
-        rip="0" * 20,
+        ccp_number=CCP,
+        ccp_key=CCP_KEY,
+        rip=RIP,
         proof_reference="00000000-0000-0000-0000-000000000000",
         consent_policy="payout_profile_v1",
     )
@@ -321,6 +373,7 @@ def test_required_profile_fields(configured_h4, field):
 def test_console_and_profile_replacement(configured_h4):
     from django.test import Client
     from django.urls import reverse
+    from apps.finance.payout_mobile import setup_gate
     from apps.finance.payout_profile_api import method_projection
     from apps.finance.models import DzdPayoutProfileRevision
 
@@ -337,7 +390,7 @@ def test_console_and_profile_replacement(configured_h4):
         b"Claim and prepare transfer" in response.content
         and b"Mark paid" not in response.content
     )
-    assert b"0000000000" not in response.content
+    assert CCP.encode() not in response.content
     assert response["Cache-Control"] == "no-store, private"
     assert client.post(url, {"action": "reveal"}).status_code == 200
     assert client.post(url, {"action": "proof"}).status_code == 200
@@ -348,9 +401,9 @@ def test_console_and_profile_replacement(configured_h4):
         expected_revision=method.revision,
         first_name="QA",
         last_name="Synthetic",
-        ccp_number="٠٠٠٠-٠٠٠٠٠٠",
-        ccp_key="٠٠",
-        rip="٠" * 20,
+        ccp_number=f"{CCP[:4]}-{CCP[4:]}".translate(ARABIC_DIGITS),
+        ccp_key=CCP_KEY.translate(ARABIC_DIGITS),
+        rip=RIP.translate(ARABIC_DIGITS),
         proof_reference=proof.public_reference,
     )
     assert replacement.current_version.dzd_profile_revision_id != profile.pk
@@ -367,7 +420,7 @@ def test_console_and_profile_replacement(configured_h4):
         expected_revision=replacement.revision,
     )
     assert DzdPayoutProfileRevision.objects.filter(pk=profile.pk).exists()
-    assert "rip_encrypted" not in str(method_projection(replacement))
+    assert "rip_encrypted" not in str(method_projection(replacement, setup_gate(s.traveler)))
     assert (
         client.post(
             url, {"action": "prepare", "state_version": payout.state_version}
@@ -416,9 +469,9 @@ def test_api_upload_and_object_isolation(configured_h4):
             expected_revision=0,
             first_name="QA",
             last_name="Synthetic",
-            ccp_number="0000",
-            ccp_key="00",
-            rip="0" * 20,
+            ccp_number=CCP,
+            ccp_key=CCP_KEY,
+            rip=RIP,
             proof_reference=profile.evidence.public_reference,
         )
 
@@ -590,3 +643,15 @@ def test_postgres_manual_races(configured_h4, race):
                 if hold.amount_exposure_eur_cents == 0
                 else "dispatch_committed"
             )
+
+@pytest.mark.django_db
+def test_manual_commit_refuses_a_prepared_source_that_no_longer_matches(configured_h4):
+    s, payout, _ = build_manual(prefix="c1-wrong-source")
+    prepare(actor=s.admin, payout_id=payout.pk, expected_state_version=payout.state_version)
+    PaymentAttempt.objects.filter(pk=payout.funding_attempt_id).update(fx_rate_micros=280000000)
+    with pytest.raises(ValidationError, match="funding provenance"):
+        begin(actor=s.admin, payout_id=payout.pk, sequence=1)
+    payout.refresh_from_db()
+    assert payout.status == "scheduled"
+    assert payout.attempts.get().status == "prepared"
+    assert not LedgerEntry.objects.filter(payout=payout).exists()

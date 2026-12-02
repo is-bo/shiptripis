@@ -188,6 +188,11 @@ Every changed screen gets **English and Arabic screenshots at 360 px**, includin
 
 ### F2 · Make payout history and method setup usable on the phone
 
+F2 starts after C1. Read the order-scoped rail list and payment options reason from the server.
+An empty list has no payable rail. Refresh after a refused tap and resume through checkout.
+Use the order's guest-capable rails and the link's `can_create` to offer sharing. Render the
+server's settlement amount and rate without client conversion.
+
 **Builder:** Claude Opus, high. **Checks:** Mobile. **Depends on:** F1 merged. **Photo order:** land after P3B for `features/profile/profile_screen.dart`, shared app state/repository edits and localization. P3C has no direct dependency.
 
 **Goal and files.** Update `features/profile/{profile_screen,payouts_screen,payout_detail_screen,payout_methods_screen,dzd_setup_screen}.dart`, `domain/payout.dart`, `mobile/lib/app/app_state.dart`, `mobile/lib/data/repositories.dart` and ARBs as needed. Show setup-off, verified-email and role guidance from the server. Disable impossible new preference choices with an explanation and keep saved choices visible. Never open an empty country dialog. Use the actual rail actions to open setup from detail. Load subsequent owner-scoped history pages without duplicate rows. Use the existing hosted EUR links and server refresh. For DZD, clearly separate submitting a document for review from selecting DZD for future payments. Offer explicit currency consent and preserve any EUR choice. Bind edits to the revision the user saw and handle conflicts by refreshing before another submission. Keep the six approved inputs and the crossed-cheque wording.
@@ -274,3 +279,8 @@ Ismail, 25 November 2026:
 Ismail, 26 November 2026:
 
 - **Q5 · No currency conversion (new).** The traveler chooses how to be paid: euros, dinars or both. The sender may pay only in a currency the traveler accepts, and Wassla never converts money between the payment and the payout. Today the code still allows one conversion: a dinars-only traveler paid by card in euros (`apps/finance/payout_snapshots.py` `preflight`/`choose_method` convert at the admin rate). The payment options (`apps/finance/providers/__init__.py` `available_providers`) are also not filtered by the traveler's choice, so a euros-only traveler's sender is offered Chargily and refused only at checkout. A new package **C1** (planned by an Opus extra-high planner, money area) enforces this on the server, after F1 merges because both touch `payout_snapshots.py`. F2 then shows only the accepted options on the phone. EUR integer cents stay the canonical record. A dinar payment for a dinar payout uses one snapshotted rate on both sides.
+  Ismail approved pausing deal funding when profiles or preference are missing, using the choice at
+  checkout and capture, refunding incompatible collections on their original rail, refusing
+  incompatible deposits, and using the deposit rate for a credited DZD balance. With Chargily intake
+  disabled, DZD and Both leave the list of new payout choices. An existing funded instruction
+  stays frozen. See [the C1 phase record](PHASE_C1_TRAVELER_CURRENCY.md).

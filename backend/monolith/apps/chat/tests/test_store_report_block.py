@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -22,6 +24,9 @@ from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.chat.models import ChatMessage, ChatMessageReport
 from apps.core.tests.l10_world import DRIVE, AcceptanceWorld, api
 from apps.discovery.tests.support import STATIC_STORES
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 @override_settings(STORAGES=STATIC_STORES)

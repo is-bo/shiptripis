@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -30,6 +32,9 @@ from apps.finance.models import ScheduledJob
 from apps.kyc.models import KycSubmission
 from apps.notifications.models import OutboundMessage
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 User = get_user_model()
 

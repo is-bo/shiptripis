@@ -284,7 +284,9 @@ void main() {
       expect(find.text(l.moneyYouPay), findsNothing);
       expect(find.text(l.moneyPlatformFee), findsNothing);
 
-      await tester.tap(find.widgetWithText(AppButton, l.offerCounter));
+      await tester.tap(
+        find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
+      );
       await tester.pumpAndSettle();
       expect(find.text(l.moneyYouReceive), findsWidgets);
       expect(find.text(l.offerCounterTravelerExplainer), findsOneWidget);
@@ -402,7 +404,9 @@ void main() {
     );
     final l = await _pumpNegotiation(tester, backend);
 
-    await tester.tap(find.widgetWithText(AppButton, l.offerCounter));
+    await tester.tap(
+      find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
+    );
     await tester.pumpAndSettle();
     expect(find.text(l.moneyTravelerReceives), findsWidgets);
     expect(find.text(l.offerSendCounter), findsOneWidget);
@@ -423,7 +427,10 @@ void main() {
     );
     expect(find.text(l.moneyYouReceive), findsNothing);
     expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
-    expect(find.widgetWithText(AppButton, l.offerCounter), findsNothing);
+    expect(
+      find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
+      findsNothing,
+    );
   });
 
   for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {

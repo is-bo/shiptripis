@@ -1,12 +1,4 @@
-"""Plan L19 item 2: a payout carries the mode of the money that funded it.
-
-With payout profiles off (the shipped example configuration, and every test
-that does not turn them on), `ensure_payout_for_deal` created the payout with
-no mode, so it took the column's default `legacy_unknown` while its funding was
-in test mode. The finance dashboard then split one deal's traveler balance
-across two modes (release report, section 14, finding 2). The payout now takes
-its funding attempt's mode, through the same lookup the profile path uses.
-"""
+"""The funded payout, ledger and exports retain the capture environment."""
 
 from __future__ import annotations
 
@@ -17,6 +9,8 @@ import json
 from datetime import timedelta
 from decimal import Decimal
 
+import pytest
+
 from django.core.cache import cache
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
@@ -26,7 +20,7 @@ from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.core.tests.l10_world import DRIVE, AcceptanceWorld
 from apps.core.tests.test_l10_staff_and_accounts import seed_admin_roles
-from apps.deals.tests.phase4_factories import enable_mock_rail, freeze_at
+from apps.deals.tests.phase4_factories import freeze_at
 from apps.discovery.tests.support import STATIC_STORES
 from apps.finance.control_plane.filters import Scope
 from apps.finance.control_plane.snapshot import build_snapshot
@@ -37,9 +31,7 @@ from apps.finance.models import (
     Payout,
 )
 from apps.finance.payout_snapshots import deal_funding_order, funding_attempt
-from apps.finance.services import ensure_payout_for_deal
-
-from .factories import build_scenario
+from .factories import build_scenario, pending_test_capture, reconcile_test_capture
 
 KEYRING = {
     "PAYOUT_DATA_KEYRING": json.dumps({"l19": base64.b64encode(b"n" * 32).decode()}),
@@ -50,25 +42,19 @@ KEYRING = {
 
 @override_settings(PAYOUT_PROFILES_ENABLED=False)
 class UnfundedPayoutTests(TestCase):
-    def test_a_payout_with_no_capture_behind_it_stays_legacy_unknown(self):
-        enable_mock_rail()
+    def test_profiles_off_records_and_refunds_a_capture_without_a_payout(self):
         scenario = build_scenario(prefix="l19")
         scenario.accept(reward_eur_cents=3_200)
-        assert scenario.balance_order() is not None
-        assert not PaymentAttempt.objects.filter(
-            order__deal=scenario.deal, status="succeeded"
-        ).exists()
-
-        payout = ensure_payout_for_deal(
-            deal_id=scenario.deal.pk,
-            traveler_id=scenario.traveler.pk,
-            amount_eur_cents=3_200,
-        )
-
-        assert payout.provider_mode == "legacy_unknown"
+        attempt = pending_test_capture(scenario.balance_order(), provider="stripe")
+        assert reconcile_test_capture(attempt) == "unapplied_payment_refunded"
+        attempt.refresh_from_db()
+        assert attempt.is_unapplied
+        assert attempt.refunds.get().provider_mode == "test"
+        assert not Payout.objects.filter(deal=scenario.deal).exists()
 
 
-@override_settings(STORAGES=STATIC_STORES, PAYOUT_PROFILES_ENABLED=False)
+@pytest.mark.usefixtures("simulated_stripe")
+@override_settings(STORAGES=STATIC_STORES)
 class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
     """A transaction test: the dashboard reads its own standalone snapshot."""
 
@@ -97,7 +83,7 @@ class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
     def cents(text: str) -> int:
         return int(Decimal(text) * 100)
 
-    def test_a_deal_settled_by_hand_is_in_its_funding_mode_everywhere(self):
+    def test_a_settled_deal_is_in_its_funding_mode_everywhere(self):
         depart = self.now + timedelta(hours=3)
         journey = self.post_trip(
             [self.leg_payload(DRIVE, self.algiers, self.setif, depart, hours=3)]
@@ -114,12 +100,12 @@ class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
             deliver_by=leg.arrive_at + timedelta(hours=6),
         )
         self.pay_deposit(parcel)
-        # Funding, delivery, protection and the payout settled by hand.
+        # Funding, delivery, protection and the original-currency payout.
         deal = self.carry(journey, parcel, leg, leg)
 
         payout = Payout.objects.get(deal=deal)
         assert payout.status == Payout.Status.PAID
-        assert payout.snapshot_version == 0, "the path without payout profiles"
+        assert payout.routing_policy_version == "payout_routing_v2"
         source = funding_attempt(deal_funding_order(deal.pk))
         assert source is not None and source.provider_mode == "test"
         assert payout.provider_mode == source.provider_mode

@@ -15,6 +15,8 @@ import os
 from statistics import median
 from time import perf_counter
 
+import pytest
+
 from django.db import connection
 from django.test import Client, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -26,10 +28,13 @@ from apps.chat.models import ChatMessage
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.models import PaymentOrder
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.v1_services import accept_offer
 from apps.notifications.models import Notification
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _client(user) -> APIClient:
@@ -44,6 +49,9 @@ class K4ReadPathBudgets(CanonicalOfferFixture, TestCase):
     def setUp(self) -> None:
         enable_mock_rail()
         self.build_world()
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         accepted = accept_offer(
             pending_offer=self.propose(), actor=self.traveler
         )

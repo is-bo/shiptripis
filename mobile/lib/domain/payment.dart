@@ -257,7 +257,10 @@ class PaymentAttempt {
     this.createdAt,
   });
 
-  factory PaymentAttempt.fromJson(Map<String, dynamic> json) {
+  factory PaymentAttempt.fromJson(
+    Map<String, dynamic> json, {
+    bool includeCheckoutUrl = false,
+  }) {
     final currency = readText(json['payment_currency']);
     return PaymentAttempt(
       id: readInt(json['id']) ?? 0,
@@ -280,7 +283,7 @@ class PaymentAttempt {
       ),
       paymentAmountLabel: readString(json['payment_amount']),
       eurDzdRate: readString(json['eur_dzd_rate']),
-      checkoutUrl: readString(json['checkout_url']),
+      checkoutUrl: includeCheckoutUrl ? readString(json['checkout_url']) : null,
       failureCode: readText(json['failure_code']),
       isGuestPayment: readBool(json['is_guest_payment']),
       expiresAt: readDate(json['expires_at']),
@@ -308,8 +311,10 @@ class PaymentAttempt {
   /// Pre-formatted `150.000000`.
   final String? eurDzdRate;
 
-  /// Hosted checkout page. There is no client secret and no embedded form;
-  /// this URL is the whole redirect contract.
+  /// Hosted checkout page, present only on the attempt the checkout endpoint
+  /// just answered with. An order's history never carries one: the server
+  /// hands a checkout out only from that endpoint (G1). There is no client
+  /// secret and no embedded form; this URL is the whole redirect contract.
   final String? checkoutUrl;
 
   final String failureCode;
@@ -317,13 +322,39 @@ class PaymentAttempt {
   final DateTime? expiresAt;
   final DateTime? succeededAt;
   final DateTime? createdAt;
+}
 
-  bool get isExpired {
-    final at = expiresAt;
-    return at != null && at.isBefore(DateTime.now());
-  }
+/// What the owner's next tap on an order's payment meets, as the server
+/// decides it (G1). The payment section offers only what the server would
+/// accept; the tap itself is decided again on the server.
+enum CheckoutState {
+  /// Choose a rail and pay.
+  ready,
 
-  bool get canResume => status.isInFlight && checkoutUrl != null && !isExpired;
+  /// The owner's own checkout is open, and continuing hands it back.
+  resumable,
+
+  /// Someone the owner sent the link to is paying: their checkout can still
+  /// be paid, or their payment is settling.
+  guestPaying,
+
+  /// A payment is being made or a checkout opened: try again shortly.
+  inProgress,
+
+  /// A payment was made and its money is settling.
+  settling,
+
+  /// A payment has been reported and is being checked.
+  underReview;
+
+  static CheckoutState parse(Object? raw) => switch (raw) {
+    'resumable' => resumable,
+    'guest_paying' => guestPaying,
+    'in_progress' => inProgress,
+    'settling' => settling,
+    'under_review' => underReview,
+    _ => ready,
+  };
 }
 
 class PaymentRefund {
@@ -485,6 +516,9 @@ class PaymentOrder {
     required this.providers,
     this.amount,
     this.depositCredit,
+    this.depositCreditKind = '',
+    this.depositCurrency = '',
+    this.depositUnused = Money.zeroEur,
     this.paid,
     this.refunded,
     this.outstanding,
@@ -495,6 +529,9 @@ class PaymentOrder {
     this.createdAt,
     this.chargilyQuote,
     this.settlement,
+    this.checkoutState = CheckoutState.ready,
+    this.resumeProvider,
+    this.paymentOptionsReason,
     this.isReducedProjection = false,
   });
 
@@ -518,6 +555,11 @@ class PaymentOrder {
         : readText(json['currency']),
     amount: Money.eurCentsOrNull(json['amount_eur_cents']),
     depositCredit: Money.eurCentsOrNull(json['deposit_credit_eur_cents']),
+    depositCreditKind: readText(json['deposit_credit_kind']),
+    depositCurrency: readText(json['deposit_currency']),
+    depositUnused: Money.eurCents(
+      readInt(json['deposit_unused_eur_cents']) ?? 0,
+    ),
     paid: Money.eurCentsOrNull(json['paid_eur_cents']),
     refunded: Money.eurCentsOrNull(json['refunded_eur_cents']),
     outstanding: Money.eurCentsOrNull(json['outstanding_eur_cents']),
@@ -537,9 +579,18 @@ class PaymentOrder {
         .where((p) => p.provider != PaymentProviderId.mock)
         .toList(growable: false),
     chargilyQuote: ChargilyQuote.maybe(json['chargily_quote']),
+    paymentOptionsReason: readString(json['payment_options_reason']),
     settlement: readObject(json['settlement']) == null
         ? null
         : PaymentSettlement.fromJson(readObject(json['settlement'])!),
+    checkoutState: CheckoutState.parse(json['checkout_state']),
+    resumeProvider: json['resume_provider'] == null
+        ? null
+        : readEnum(
+            json['resume_provider'],
+            PaymentProviderId.values,
+            fallback: PaymentProviderId.unknown,
+          ),
     isReducedProjection: isReducedProjection,
   );
 
@@ -553,6 +604,17 @@ class PaymentOrder {
   /// A posting deposit already paid and applied to this order. Rendered as a
   /// subtraction and labelled as already paid — never as another charge.
   final Money? depositCredit;
+
+  /// What [depositCredit] pays for: `price`, `fee`, or empty when the server
+  /// did not say. A deposit paid in a foreign currency cannot go to the
+  /// traveler's euro price, so it counts toward Wassla's fee instead.
+  final String depositCreditKind;
+
+  /// The currency the deposit was paid in: `EUR`, `DZD`, or empty.
+  final String depositCurrency;
+
+  /// The part of the deposit that is not needed and is refunded to the sender.
+  final Money depositUnused;
 
   final Money? paid;
   final Money? refunded;
@@ -576,9 +638,19 @@ class PaymentOrder {
 
   /// Only present while something is still owed.
   final List<ProviderOption> providers;
+  final String? paymentOptionsReason;
 
   final ChargilyQuote? chargilyQuote;
   final PaymentSettlement? settlement;
+
+  /// What the next tap on this order's payment meets. Present while something
+  /// is still owed; [CheckoutState.ready] otherwise.
+  final CheckoutState checkoutState;
+
+  /// The rail "continue" opens again, while [checkoutState] is
+  /// [CheckoutState.resumable]. The server names it, so a summary that carries
+  /// no attempt history continues on the right rail (G1).
+  final PaymentProviderId? resumeProvider;
 
   /// True for the traveller's cut-down view of a Deal's balance order: status
   /// and outstanding only, no attempts and no payer detail.
@@ -782,6 +854,20 @@ class DealPaymentState {
 
 /// The anonymous view behind a guest payment link. Carries no counterparty
 /// information at all — by design.
+enum GuestCheckoutState {
+  ready,
+  inProgress,
+  paid,
+  inactive;
+
+  static GuestCheckoutState parse(Object? raw) => switch (raw) {
+    'in_progress' => inProgress,
+    'paid' => paid,
+    'inactive' => inactive,
+    _ => ready,
+  };
+}
+
 class GuestPaymentView {
   const GuestPaymentView({
     required this.description,
@@ -791,6 +877,8 @@ class GuestPaymentView {
     this.expiresAt,
     this.purpose = PaymentPurpose.unknown,
     this.receiptEmailRequired = true,
+    this.checkoutState = GuestCheckoutState.ready,
+    this.paymentUnavailable = false,
   });
 
   factory GuestPaymentView.fromJson(Map<String, dynamic> json) =>
@@ -813,8 +901,16 @@ class GuestPaymentView {
             : true,
         providers: readObjectList(json['providers'])
             .map(ProviderOption.fromJson)
-            .where((p) => p.provider != PaymentProviderId.mock)
+            .where(
+              (p) =>
+                  p.available &&
+                  p.provider != PaymentProviderId.mock &&
+                  p.provider != PaymentProviderId.unknown,
+            )
             .toList(growable: false),
+        checkoutState: GuestCheckoutState.parse(json['checkout_state']),
+        paymentUnavailable:
+            json['payment_options_reason'] == 'payment_unavailable',
       );
 
   final Money? amount;
@@ -832,6 +928,9 @@ class GuestPaymentView {
 
   /// Already filtered server-side to rails that are usable right now.
   final List<ProviderOption> providers;
+  final bool paymentUnavailable;
+
+  final GuestCheckoutState checkoutState;
 }
 
 /// Where the sender's "someone else can pay" link stands. Derived by the

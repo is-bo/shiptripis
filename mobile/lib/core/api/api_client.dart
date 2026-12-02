@@ -21,29 +21,27 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
 
 import '../env/app_config.dart';
-import '../session/token_store.dart';
+import '../session/session_core.dart';
 import 'api_exception.dart';
-import 'bearer_account.dart';
 import 'error_codes.dart';
-
-/// Called when refresh has definitively failed and the session is over.
-typedef OnSessionExpired = void Function();
 
 typedef Json = Map<String, dynamic>;
 
+/// The client of one sign-in, or of a guest when [sid] is null (rule R7).
+///
+/// It is built for the sign-in its container shows and asks the core for
+/// that sign-in's bearer only. Once another sign-in (or none) is current, it
+/// sends nothing more and drops the answers of what it sent: [SessionEnded].
 class ApiClient {
-  ApiClient({
-    required TokenStore tokens,
-    Dio? dio,
-    OnSessionExpired? onSessionExpired,
-  }) : _tokens = tokens,
-       _dio = dio ?? Dio() {
+  ApiClient({required SessionCore session, required String? sid, Dio? dio})
+    : _session = session,
+      _sid = sid,
+      _dio = dio ?? Dio() {
     _dio.options = _dio.options.copyWith(
       baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: AppConfig.connectTimeout,
@@ -62,15 +60,18 @@ class ApiClient {
       // failure in `_send` instead.
       validateStatus: (s) => s != null && s < 500,
     );
-    _auth = _AuthInterceptor(_dio, _tokens, onSessionExpired);
-    _dio.interceptors.add(_auth);
+    _dio.interceptors.add(_AuthInterceptor(_dio, _session, sid));
   }
 
   final Dio _dio;
-  final TokenStore _tokens;
-  late final _AuthInterceptor _auth;
+  final SessionCore _session;
+  final String? _sid;
 
-  /// Shared reads in flight, by identity, write epoch, path and query.
+  /// The bearer of this client's sign-in, while it is current: for the
+  /// sockets, which do not go through Dio.
+  String? get bearer => _sid == null ? null : _session.accessFor(_sid);
+
+  /// Shared reads in flight, by write epoch, path and query.
   final Map<String, _SharedRead> _sharedReads = {};
 
   /// Moves when any write starts and again when it ends, so a read asked for
@@ -87,7 +88,7 @@ class ApiClient {
   // ---------------------------------------------------------------------------
 
   /// [share] lets identical reads in flight at the same time go out as one
-  /// request (K5): the read joins one already in flight for the same identity,
+  /// request (K5): the read joins one already in flight for the same sign-in,
   /// or starts one later shared reads may join. [fresh] still starts a new
   /// one, for a caller whose reason to ask — a live event — may postdate the
   /// read in flight. Only for small reads several callers ask for at once.
@@ -99,11 +100,10 @@ class ApiClient {
     bool fresh = false,
   }) async {
     Future<dynamic> read(CancelToken? token) => _send(
-      (identity) => _dio.get<dynamic>(
+      () => _dio.get<dynamic>(
         path,
         queryParameters: _clean(query),
         cancelToken: token,
-        options: _requestOptions(identity),
       ),
       // Only reads are retried. Replaying a POST could double-charge a card
       // or burn one of five handover-code attempts.
@@ -126,11 +126,10 @@ class ApiClient {
     CancelToken? cancelToken,
   }) async {
     final data = await _send(
-      (identity) => _dio.get<dynamic>(
+      () => _dio.get<dynamic>(
         path,
         queryParameters: _clean(query),
         cancelToken: cancelToken,
-        options: _requestOptions(identity),
       ),
       retries: 2,
     );
@@ -154,11 +153,10 @@ class ApiClient {
     CancelToken? cancelToken,
   }) async {
     final response = await _sendResponse(
-      (identity) => _dio.get<dynamic>(
+      () => _dio.get<dynamic>(
         path,
         queryParameters: _clean(query),
         cancelToken: cancelToken,
-        options: _requestOptions(identity),
       ),
       retries: 2,
     );
@@ -227,12 +225,11 @@ class ApiClient {
     CancelToken? cancelToken,
   }) async => _expectObject(
     await _write(
-      (identity) => _dio.post<dynamic>(
+      () => _dio.post<dynamic>(
         path,
         data: body,
         queryParameters: _clean(query),
         cancelToken: cancelToken,
-        options: _requestOptions(identity),
       ),
     ),
     path,
@@ -245,38 +242,13 @@ class ApiClient {
     CancelToken? cancelToken,
   }) async {
     await _write(
-      (identity) => _dio.post<dynamic>(
-        path,
-        data: body,
-        cancelToken: cancelToken,
-        options: _requestOptions(identity),
-      ),
+      () => _dio.post<dynamic>(path, data: body, cancelToken: cancelToken),
     );
   }
 
   /// For `DELETE` endpoints, whose success is a 204.
-  ///
-  /// [expectedIdentity] is the credential generation the caller captured at
-  /// its press: if a sign-in or sign-out has happened since, nothing is sent.
-  Future<void> deleteVoid(
-    String path, {
-    int? expectedIdentity,
-    int? expectedAccount,
-    Json? query,
-    CancelToken? cancelToken,
-  }) async {
-    if (expectedIdentity != null &&
-        expectedIdentity != _tokens.identityGeneration) {
-      throw ApiException.from(_AuthInterceptor.sessionChanged());
-    }
-    await _write(
-      (identity) => _dio.delete<dynamic>(
-        path,
-        queryParameters: _clean(query),
-        cancelToken: cancelToken,
-        options: _requestOptions(identity, account: expectedAccount),
-      ),
-    );
+  Future<void> deleteVoid(String path, {CancelToken? cancelToken}) async {
+    await _write(() => _dio.delete<dynamic>(path, cancelToken: cancelToken));
   }
 
   Future<Json> patchObject(
@@ -285,12 +257,7 @@ class ApiClient {
     CancelToken? cancelToken,
   }) async => _expectObject(
     await _write(
-      (identity) => _dio.patch<dynamic>(
-        path,
-        data: body,
-        cancelToken: cancelToken,
-        options: _requestOptions(identity),
-      ),
+      () => _dio.patch<dynamic>(path, data: body, cancelToken: cancelToken),
     ),
     path,
   );
@@ -301,12 +268,7 @@ class ApiClient {
     CancelToken? cancelToken,
   }) async => _expectObject(
     await _write(
-      (identity) => _dio.put<dynamic>(
-        path,
-        data: body,
-        cancelToken: cancelToken,
-        options: _requestOptions(identity),
-      ),
+      () => _dio.put<dynamic>(path, data: body, cancelToken: cancelToken),
     ),
     path,
   );
@@ -315,119 +277,40 @@ class ApiClient {
   ///
   /// [onProgress] drives a real progress bar. A 25 MiB video on a mobile
   /// connection needs one, and a spinner for ninety seconds is not a state.
-  ///
-  /// [method] is `POST` unless the endpoint replaces a resource, as the profile
-  /// photo's `PUT` does. Like every write, it is sent once and never retried.
-  ///
-  /// **An upload is never re-sent automatically**, not even after a token
-  /// refresh: a 401 may refresh the token, but the member sends the file again
-  /// themselves (see [_AuthInterceptor]).
-  ///
-  /// The body is read as text and decoded here, after the status is known, so
-  /// that a refusal the edge proxy wrote (an HTML 413, an empty body, broken
-  /// JSON) still reaches [ApiException] with its status.
-  ///
-  /// [expectedIdentity] is the credential generation the caller captured
-  /// before it did any asynchronous work for the upload (reading the file).
-  /// If the sign-in has changed since, nothing is sent: a file picked by one
-  /// member never goes out under the next member's token.
   Future<Json> upload(
     String path, {
     required FormData form,
-    String method = 'POST',
-    int? expectedIdentity,
-    int? expectedAccount,
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
-  }) async {
-    if (expectedIdentity != null &&
-        expectedIdentity != _tokens.identityGeneration) {
-      throw ApiException.from(_AuthInterceptor.sessionChanged());
-    }
-    return _expectObject(
-      await _upload(
+  }) async => _expectObject(
+    await _write(
+      () => _dio.post<dynamic>(
         path,
-        form,
-        method,
-        onProgress,
-        cancelToken,
-        account: expectedAccount,
-      ),
-      path,
-    );
-  }
-
-  /// The credential generation a write started now would belong to.
-  int get identityGeneration => _tokens.identityGeneration;
-
-  Future<dynamic> _upload(
-    String path,
-    FormData form,
-    String method,
-    void Function(int sent, int total)? onProgress,
-    CancelToken? cancelToken, {
-    int? account,
-  }) => _write((identity) async {
-    try {
-      return _decodeAfterStatus(
-        await _dio.request<dynamic>(
-          path,
-          data: form,
-          cancelToken: cancelToken,
-          onSendProgress: onProgress,
-          options: Options(
-            method: method,
-            contentType: 'multipart/form-data',
-            responseType: ResponseType.plain,
-            extra: {
-              'st.identity_generation': identity,
-              _AuthInterceptor.boundAccount: ?account,
-              _AuthInterceptor.noReplay: true,
-            },
-            // An upload is bounded by bandwidth, not by server think-time.
-            sendTimeout: const Duration(minutes: 5),
-            receiveTimeout: const Duration(minutes: 2),
-          ),
+        data: form,
+        cancelToken: cancelToken,
+        onSendProgress: onProgress,
+        options: Options(
+          contentType: 'multipart/form-data',
+          // An upload is bounded by bandwidth, not by server think-time.
+          sendTimeout: const Duration(minutes: 5),
+          receiveTimeout: const Duration(minutes: 2),
         ),
-      );
-    } on DioException catch (error) {
-      // A 5xx is thrown rather than returned: its body is read the same way.
-      final response = error.response;
-      if (response != null) _decodeAfterStatus(response);
-      rethrow;
-    }
-  });
-
-  /// Turns a plain-text body into JSON when it is JSON, and leaves it as the
-  /// text it is when it is not. Only a success has to be JSON; a refusal is
-  /// read by its status whatever its body.
-  static Response<dynamic> _decodeAfterStatus(Response<dynamic> response) {
-    final body = response.data;
-    if (body is! String || body.trim().isEmpty) {
-      if (body is String) response.data = null;
-      return response;
-    }
-    try {
-      response.data = jsonDecode(body);
-    } on FormatException {
-      // Not JSON: a success is then malformed, a refusal keeps its status.
-    }
-    return response;
-  }
+      ),
+    ),
+    path,
+  );
 
   // ---------------------------------------------------------------------------
   // Plumbing
   // ---------------------------------------------------------------------------
 
   Future<dynamic> _send(
-    Future<Response<dynamic>> Function(int identityGeneration) call, {
+    Future<Response<dynamic>> Function() call, {
     int retries = 0,
   }) async => (await _sendResponse(call, retries: retries)).data;
 
   /// Every write goes through here, never retried and never shared.
-  Future<dynamic> _write(
-    Future<Response<dynamic>> Function(int identityGeneration) call,
-  ) async {
+  Future<dynamic> _write(Future<Response<dynamic>> Function() call) async {
     _writeEpoch++;
     try {
       return await _send(call);
@@ -442,8 +325,6 @@ class ApiClient {
   /// [caller] token without cancelling it for the others; it is cancelled
   /// only once every caller has left, and then forgotten, so the next caller
   /// starts afresh. A failure reaches every caller and is never remembered.
-  /// The key carries the identity generation, so a read begun for one sign-in
-  /// is never handed to the next.
   Future<dynamic> _shared(
     String path,
     Json? query,
@@ -451,8 +332,7 @@ class ApiClient {
     Future<dynamic> Function(CancelToken token) read, {
     required bool fresh,
   }) {
-    final key =
-        '${_tokens.identityGeneration}:$_writeEpoch $path ${_clean(query)}';
+    final key = '$_writeEpoch $path ${_clean(query)}';
     var shared = fresh ? null : _sharedReads[key];
     if (shared == null) {
       final created = shared = _SharedRead(CancelToken());
@@ -471,31 +351,30 @@ class ApiClient {
     );
   }
 
+  /// Sends [call] while this client's sign-in is current. A member's answer
+  /// that arrives after that sign-in ended is dropped: it belongs to someone
+  /// who has left. A guest's read carried no bearer and belongs to no
+  /// sign-in, so a sign-in finishing meanwhile does not void its answer.
   Future<Response<dynamic>> _sendResponse(
-    Future<Response<dynamic>> Function(int identityGeneration) call, {
+    Future<Response<dynamic>> Function() call, {
     int retries = 0,
   }) async {
-    final identityGeneration = _tokens.identityGeneration;
     final budget = Stopwatch()..start();
     var attempt = 0;
     while (true) {
       try {
-        if (identityGeneration != _tokens.identityGeneration) {
-          throw _AuthInterceptor.sessionChanged();
-        }
-        final response = await call(identityGeneration);
-        // A read sent as a guest carried no bearer and belongs to no login,
-        // so a sign-in or sign-out finishing meanwhile does not void it.
-        if (identityGeneration != _tokens.identityGeneration &&
-            !_AuthInterceptor.wasSentAsGuest(response.requestOptions)) {
-          throw _AuthInterceptor.sessionChanged(response.requestOptions);
-        }
+        if (!_current) throw SessionEnded();
+        final response = await call();
+        if (_sid != null && !_current) throw SessionEnded();
         final status = response.statusCode ?? 0;
         if (status >= 200 && status < 300) return response;
         throw ApiException.fromResponse(response);
       } on ApiException {
         rethrow;
       } catch (error, stack) {
+        // Closed with its container, or failed after the end: either way it
+        // belongs to a sign-in that has ended.
+        if (_sid != null && !_current) throw SessionEnded();
         final failure = ApiException.from(error, stack);
         final canRetry =
             attempt < retries &&
@@ -516,9 +395,7 @@ class ApiClient {
             milliseconds: ceiling ~/ 2 + _random.nextInt(ceiling ~/ 2 + 1),
           ),
         );
-        if (identityGeneration != _tokens.identityGeneration) {
-          throw ApiException.from(_AuthInterceptor.sessionChanged());
-        }
+        if (!_current) throw SessionEnded();
         attempt++;
       }
     }
@@ -532,13 +409,17 @@ class ApiClient {
     throw _malformed('an object', data, path);
   }
 
-  static ApiException _malformed(String expected, dynamic got, String path) =>
-      ApiException(
-        kind: ApiFailureKind.malformed,
-        code: ApiErrorCode.unknown,
-        serverDetail:
-            'Expected $expected from $path but received ${got.runtimeType}.',
-      );
+  static ApiException _malformed(String expected, dynamic got, String path) {
+    final route = _AuthInterceptor._isGuestEndpoint(path)
+        ? 'guest payment'
+        : path;
+    return ApiException(
+      kind: ApiFailureKind.malformed,
+      code: ApiErrorCode.unknown,
+      serverDetail:
+          'Expected $expected from $route but received ${got.runtimeType}.',
+    );
+  }
 
   /// Drops null query values so `?kg=null` never reaches the server.
   static Json? _clean(Json? query) {
@@ -550,12 +431,7 @@ class ApiClient {
     return out.isEmpty ? null : out;
   }
 
-  Options _requestOptions(int identityGeneration, {int? account}) => Options(
-    extra: {
-      'st.identity_generation': identityGeneration,
-      _AuthInterceptor.boundAccount: ?account,
-    },
-  );
+  bool get _current => _session.current?.sid == _sid;
 
   static final _random = Random();
 }
@@ -622,19 +498,18 @@ class _SharedRead {
 // ---------------------------------------------------------------------------
 
 class _AuthInterceptor extends Interceptor {
-  _AuthInterceptor(this._dio, this._tokens, this._onExpired);
+  _AuthInterceptor(this._dio, this._session, this._sid);
 
   final Dio _dio;
-  final TokenStore _tokens;
-  final OnSessionExpired? _onExpired;
+  final SessionCore _session;
+
+  /// The sign-in of the client; null for a guest's.
+  final String? _sid;
 
   /// Shared across every 401 in flight, so a burst of parallel requests
   /// rotates the refresh token once instead of racing and blacklisting it.
   Future<String?>? _refreshInFlight;
-  int? _refreshGeneration;
-
-  /// Set on a request that must never be re-sent automatically: an upload.
-  static const noReplay = 'st.no_replay';
+  String? _refreshSent;
 
   static const _authPaths = [
     '/api/auth/sign-in',
@@ -650,60 +525,24 @@ class _AuthInterceptor extends Interceptor {
   /// signed-in user's bearer token to it would attach an identity the guest
   /// flow exists specifically not to have.
   static bool _isGuestEndpoint(String path) =>
-      path.contains('/api/payments/guest/');
+      path.startsWith('/pay/guest/') || path.contains('/api/payments/guest/');
 
+  /// The bearer comes from the core, and only while the client's sign-in is
+  /// current: a request of a sign-in that ended is refused here rather than
+  /// sent with anyone else's token.
   @override
-  Future<void> onRequest(
-    RequestOptions options,
-    RequestInterceptorHandler handler,
-  ) async {
-    if (!_isAuthEndpoint(options.path) && !_isGuestEndpoint(options.path)) {
-      final existingIdentity = options.extra['st.identity_generation'];
-      final identityGeneration = existingIdentity is int
-          ? existingIdentity
-          : _tokens.identityGeneration;
-      options.extra['st.identity_generation'] = identityGeneration;
-      if (identityGeneration != _tokens.identityGeneration) {
-        return handler.reject(sessionChanged(options));
-      }
-      // Signed out, a read is a guest's. Only the sign-out call itself still
-      // speaks for the member who is leaving: the server needs to know whose
-      // refresh token it blacklists.
-      if (_tokens.bearerWithheld && !_isSignOut(options.path)) {
-        options.extra[_sentAsGuest] = true;
-        return handler.next(options);
-      }
-      final access = await _tokens.readAccess();
-      if (identityGeneration != _tokens.identityGeneration) {
-        return handler.reject(sessionChanged(options));
-      }
-      // A write that belongs to one member (a photo upload or removal) names
-      // the account it began for, and the bearer it is about to carry must be
-      // that account's. Another window of the app may have signed someone else
-      // in through the same secure storage, which this window's generation
-      // cannot see; the token itself says whose it is.
-      final bound = options.extra[boundAccount];
-      if (bound is int && access != null) {
-        final owner = bearerAccountId(access);
-        if (owner != null && owner != bound) {
-          return handler.reject(sessionChanged(options));
-        }
-      }
-      if (access != null) options.headers['Authorization'] = 'Bearer $access';
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final sid = _sid;
+    if (sid == null ||
+        _isAuthEndpoint(options.path) ||
+        _isGuestEndpoint(options.path)) {
+      return handler.next(options);
     }
+    final access = _session.accessFor(sid);
+    if (access == null) return handler.reject(_ended(options));
+    options.headers['Authorization'] = 'Bearer $access';
     handler.next(options);
   }
-
-  static const _sentAsGuest = 'st.sent_as_guest';
-
-  /// The account a write began for; see [onRequest].
-  static const boundAccount = 'st.bound_account';
-
-  /// Whether [request] went without a bearer because nobody was signed in.
-  static bool wasSentAsGuest(RequestOptions request) =>
-      request.extra[_sentAsGuest] == true;
-
-  static bool _isSignOut(String path) => path.contains('/api/auth/sign-out');
 
   @override
   Future<void> onResponse(
@@ -711,76 +550,45 @@ class _AuthInterceptor extends Interceptor {
     ResponseInterceptorHandler handler,
   ) async {
     final request = response.requestOptions;
-    final shouldRefresh =
-        response.statusCode == 401 &&
-        !_isAuthEndpoint(request.path) &&
-        !_isSignOut(request.path) &&
-        !_isGuestEndpoint(request.path) &&
-        // A guest has no session for a 401 to end, and nothing to refresh.
-        request.extra[_sentAsGuest] != true &&
-        request.extra['st.retried'] != true;
-
-    if (!shouldRefresh) return handler.next(response);
-
-    final requestIdentity = request.extra['st.identity_generation'];
-    if (requestIdentity is! int ||
-        requestIdentity != _tokens.identityGeneration) {
-      // This response belongs to the account that was logged out while the
-      // request was in flight. Replaying it with the next account's bearer
-      // could perform the old user's action as the new user.
+    final sid = _sid;
+    final signIn = _session.current;
+    if (response.statusCode != 401 ||
+        sid == null ||
+        _isAuthEndpoint(request.path) ||
+        _isGuestEndpoint(request.path) ||
+        request.extra['st.retried'] == true ||
+        // The sign-in this answer belongs to has ended. Replaying it with the
+        // next sign-in's bearer could perform the old member's action as the
+        // new one.
+        signIn == null ||
+        signIn.sid != sid) {
       return handler.next(response);
     }
 
     // Another request may have refreshed while this 401 was in flight. If the
-    // stored token is already newer than the one we sent, just replay.
-    final current = await _tokens.readAccess();
-    if (requestIdentity != _tokens.identityGeneration) {
-      return handler.next(response);
-    }
-    if (current != null &&
-        request.headers['Authorization'] != 'Bearer $current') {
-      return _resolveReplay(handler, response, current, requestIdentity);
+    // current token is already newer than the one we sent, just replay.
+    if (request.headers['Authorization'] !=
+        'Bearer ${_session.accessFor(sid)}') {
+      return _resolveReplay(handler, request, sid);
     }
 
-    final refresh = await _tokens.readRefresh();
-    if (requestIdentity != _tokens.identityGeneration) {
-      return handler.next(response);
-    }
-    if (refresh == null) {
-      await _endSession(expectedIdentityGeneration: requestIdentity);
-      return handler.next(response);
-    }
-
-    final rotated = await _refreshOnce(refresh, requestIdentity);
-    if (rotated != null && requestIdentity == _tokens.identityGeneration) {
-      return _resolveReplay(handler, response, rotated, requestIdentity);
-    }
-
-    // Do not wipe credentials that a newer sign-in wrote while this was in
-    // flight.
-    if (_tokens.identityGeneration == requestIdentity &&
-        await _tokens.readRefresh() == refresh &&
-        _tokens.identityGeneration == requestIdentity) {
-      await _endSession(
-        expectedIdentityGeneration: requestIdentity,
-        expectedRefresh: refresh,
-      );
+    if (await _refreshOnce(sid, signIn.refresh)) {
+      return _resolveReplay(handler, request, sid);
     }
     handler.next(response);
   }
 
   Future<void> _resolveReplay(
     ResponseInterceptorHandler handler,
-    Response<dynamic> response,
-    String access,
-    int identityGeneration,
+    RequestOptions request,
+    String sid,
   ) async {
-    final request = response.requestOptions;
-    // The token is fresh now, so the member's next try will work; the request
-    // that met the 401 is not sent a second time on their behalf.
-    if (request.extra[noReplay] == true) return handler.next(response);
+    final access = _session.accessFor(sid);
+    if (access == null) return handler.reject(_ended(request));
+    request.extra['st.retried'] = true;
+    request.headers['Authorization'] = 'Bearer $access';
     try {
-      handler.resolve(await _replay(request, access, identityGeneration));
+      handler.resolve(await _dio.fetch<dynamic>(request));
     } on DioException catch (error) {
       handler.reject(error);
     } catch (error, stackTrace) {
@@ -794,83 +602,63 @@ class _AuthInterceptor extends Interceptor {
     }
   }
 
-  Future<Response<dynamic>> _replay(
-    RequestOptions request,
-    String access,
-    int identityGeneration,
-  ) {
-    if (identityGeneration != _tokens.identityGeneration) {
-      return Future<Response<dynamic>>.error(sessionChanged(request));
-    }
-    request.extra['st.retried'] = true;
-    request.extra['st.identity_generation'] = identityGeneration;
-    request.headers['Authorization'] = 'Bearer $access';
-    return _dio.fetch<dynamic>(request);
-  }
-
-  static DioException sessionChanged([RequestOptions? request]) => DioException(
-    requestOptions: request ?? RequestOptions(),
+  static DioException _ended(RequestOptions request) => DioException(
+    requestOptions: request,
     type: DioExceptionType.cancel,
-    error: StateError('The authenticated session changed.'),
+    error: SessionEnded(),
   );
 
-  Future<String?> _refreshOnce(String refresh, int identityGeneration) {
+  /// One refresh at a time per refresh token sent. True when [sid] holds a
+  /// new access token.
+  Future<bool> _refreshOnce(String sid, String refresh) async {
     final active = _refreshInFlight;
-    if (active != null && _refreshGeneration == identityGeneration) {
-      return active;
+    if (active != null && _refreshSent == refresh) {
+      return await active != null;
     }
-
-    final future = _performRefresh(refresh, identityGeneration);
+    final future = _performRefresh(sid, refresh);
     _refreshInFlight = future;
-    _refreshGeneration = identityGeneration;
-    return future.whenComplete(() {
+    _refreshSent = refresh;
+    try {
+      return await future != null;
+    } finally {
       if (identical(_refreshInFlight, future)) {
         _refreshInFlight = null;
-        _refreshGeneration = null;
+        _refreshSent = null;
       }
-    });
+    }
   }
 
-  Future<String?> _performRefresh(
-    String refresh,
-    int identityGeneration,
-  ) async {
+  /// Sends [refresh] once. Only the server's refusal of it (401) ends the
+  /// sign-in, and only while it is still the current token: a refusal that
+  /// arrives after another refresh replaced it says nothing. No network, a
+  /// throttle or a server error keeps the member signed in.
+  Future<String?> _performRefresh(String sid, String refresh) async {
+    final Response<Map<String, dynamic>> response;
     try {
-      final response = await _dio.post<Map<String, dynamic>>(
+      response = await _dio.post<Map<String, dynamic>>(
         '/api/auth/refresh',
         data: {'refresh': refresh},
       );
-      if (response.statusCode != 200) return null;
-
-      final access = response.data?['access'];
-      if (access is! String) return null;
-
-      // A logout or another login happened while the network request was in
-      // flight. Never let this older refresh overwrite the new credentials.
-      final rotated = response.data?['refresh'];
-      final saved = await _tokens.saveRefreshedIfCurrent(
-        expectedIdentityGeneration: identityGeneration,
-        expectedRefresh: refresh,
+    } on Object {
+      return null;
+    }
+    if (response.statusCode == 401) {
+      await _session.end(sid, EndReason.refused, refusedRefresh: refresh);
+      return null;
+    }
+    final access = response.data?['access'];
+    if (response.statusCode != 200 || access is! String) return null;
+    final rotated = response.data?['refresh'];
+    try {
+      final replaced = await _session.replaceTokens(
+        sid,
+        sentRefresh: refresh,
         access: access,
         refresh: rotated is String ? rotated : null,
       );
-      return saved ? access : null;
-    } catch (_) {
+      return replaced ? access : null;
+    } on Object {
       return null;
-    }
-  }
-
-  Future<void> _endSession({
-    required int expectedIdentityGeneration,
-    String? expectedRefresh,
-  }) async {
-    if (_tokens.identityGeneration != expectedIdentityGeneration) return;
-    if (expectedRefresh != null &&
-        await _tokens.readRefresh() != expectedRefresh) {
-      return;
-    }
-    if (await _tokens.clearIfIdentityCurrent(expectedIdentityGeneration)) {
-      _onExpired?.call();
     }
   }
 }

@@ -36,18 +36,18 @@ import hashlib
 import json
 import logging
 import secrets
-import uuid
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import CharField, Exists, OuterRef, Q, Sum, Value
+from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 
 from apps.core import channels, redis_bus
-from apps.core.event_resources import deal_resources, payment_resources
-from apps.core.business_settings import calculate_offer_economics
+from apps.core.event_resources import payment_resources
+from apps.core.business_settings import NoActiveBusinessSettings, calculate_offer_economics
 from apps.core.financial_locks import lock_payment_order_aggregate
 from apps.deals.models import Deal
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -63,6 +63,10 @@ from .money import (
     require_positive_cents,
 )
 from .models import (
+    HELD_PAYMENT,
+    LIVE_CHECKOUT,
+    OUTSTANDING,
+    PAID_AFTER_DISPOSITION,
     GuestPaymentLink,
     LedgerAccount,
     LedgerTransaction,
@@ -72,11 +76,25 @@ from .models import (
     PaymentRefund,
     Payout,
     ScheduledJob,
-    TravelerPayoutMethod,
 )
-from .policy import Phase3Policy, phase3_policy
+from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
+from .payout_snapshots import (
+    PROVIDER_FOR_SETTLEMENT,
+    FundingRoute,
+    applied_sources,
+    choose_method,
+    create_snapshot,
+    order_methods,
+    preflight,
+    source_matches,
+)
 from .providers import (
+    CHECKOUT_CLOSED,
+    CHECKOUT_COLLECTED,
     CheckoutRequest,
+    ProviderCheckoutRejected,
+    ProviderConfigurationInvalid,
+    ProviderDisabled,
     ProviderError,
     ProviderEvent,
     ProviderNotConfigured,
@@ -98,6 +116,62 @@ GUEST_TOKEN_BYTES = 32
 #: failed ScheduledJob an operator has to think to look at.
 REFUND_MANUAL_ESCALATION_ATTEMPTS = 8
 
+#: How long the request that creates an attempt, or claims it to recover it,
+#: owns it (`PaymentAttempt.opening_until`). That request's provider call makes
+#: no retry and times out within seconds, so one that has stored nothing by
+#: then has died, and another request may recover or abandon the attempt (G1).
+CHECKOUT_OPENING_WINDOW = timedelta(minutes=2)
+
+#: Rails whose checkout create is idempotent on our key: repeating an
+#: attempt's frozen request returns the checkout a request that died before
+#: storing it had opened, not a second one (G1).
+RECOVERABLE_CHECKOUT_PROVIDERS = frozenset({"mock", "stripe"})
+
+#: How long after its creation an attempt with no checkout stored is still
+#: recovered rather than abandoned. A provider replays a failed first answer
+#: for the same key, so past this a recovery would keep failing. Abandoning is
+#: always safe: no checkout was stored, so its URL never left the server (G1).
+CHECKOUT_RECOVERY_LIMIT = timedelta(minutes=10)
+
+#: Locked looks `start_checkout` may take at the order's checkouts, with a
+#: provider call between two of them: recover one, close one, replace it (G1).
+CHECKOUT_ROUNDS = 3
+
+#: Failed runs an attempt's expiry or settle job makes before it is logged at
+#: error level for a human. With the capped backoff this spans about six days.
+#: An outstanding attempt is never left without a settle job: the job loop
+#: arms it again (`arm_outstanding_attempts`) (G1).
+CHECKOUT_JOB_ATTEMPTS = 32
+
+#: How often a payment settling at its provider (a delayed method) is read
+#: again until its outcome is known (G1).
+CHECKOUT_SETTLING_POLL = timedelta(hours=1)
+
+#: How soon a checkout its provider would not close, because a payment was
+#: being made through it, is read again (G1).
+CHECKOUT_COLLECTING_POLL = timedelta(minutes=5)
+
+#: Outcomes after which a provider takes no further payment through a
+#: checkout: it was paid, its payment failed, or it expired or was cancelled
+#: (G1).
+FINAL_CHECKOUT_OUTCOMES = frozenset({"succeeded", "failed", "expired", "cancelled"})
+
+#: What `settle_checkout` answers while a checkout may still take a payment:
+#: open and still wanted, settling a payment, or refusing to close because one
+#: is being made. Anything else it answers means the checkout is final (G1).
+LIVE_CHECKOUT_NOTES = frozenset(
+    {"checkout_open", "checkout_settling", "checkout_collecting"}
+)
+
+#: Errors after which a recovery keeps the attempt's key and is tried again:
+#: the provider may still hold the checkout it opened, so none of them proves
+#: that checkout does not exist (G1).
+RECOVERY_RETRYABLE_ERRORS = (
+    ProviderUnavailable,
+    ProviderNotConfigured,
+    ProviderConfigurationInvalid,
+)
+
 
 # --- errors ------------------------------------------------------------------
 
@@ -109,6 +183,12 @@ class FinanceError(RuntimeError):
 
     def details(self) -> dict:
         return {}
+
+
+class FundingRefused(FinanceError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
 
 
 class NotAuthorized(FinanceError):
@@ -146,6 +226,27 @@ class GuestCheckoutInProgress(FinanceError):
     """The current link already has a payer partway through a checkout."""
 
     code = "guest_checkout_in_progress"
+
+
+class CheckoutInProgress(FinanceError):
+    """A payment for this order is already under way. Retryable (G1).
+
+    Either a checkout is still being opened, or the open one could not be
+    confirmed closed at its provider. A second checkout is never opened
+    beside one that may still collect.
+    """
+
+    code = "checkout_in_progress"
+
+
+class PaymentUnderReview(FinanceError):
+    """A payment for this order is being checked: do not pay again (G1).
+
+    Its provider reported a payment that is held until it is accounted for
+    (`HELD_PAYMENT`), so the order opens and hands out no checkout meanwhile.
+    """
+
+    code = "payment_under_review"
 
 
 class RefundNotPermitted(FinanceError):
@@ -557,10 +658,6 @@ def quote_posting_deposit(
 
     policy = policy or phase3_policy()
 
-    if delivery_request.schema_version not in (2, 3):
-        raise RequestNotDepositable(
-            "Only V1 delivery requests carry a posting deposit."
-        )
     try:
         price = quote_posting_price(
             delivery_request=delivery_request,
@@ -782,10 +879,6 @@ def ensure_posting_deposit_order(
         raise DepositNotRequired(
             "The platform is in after-acceptance payment timing mode."
         )
-    if delivery_request.schema_version not in (2, 3):
-        raise RequestNotDepositable(
-            "Only V1 delivery requests carry a posting deposit."
-        )
 
     quote = quote_posting_deposit(delivery_request=delivery_request, policy=policy)
     amount = quote.amount_eur_cents
@@ -933,6 +1026,7 @@ def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None
 # --- deal balance ------------------------------------------------------------
 
 
+@transaction.atomic
 def create_deal_balance_order(
     *,
     deal: Deal,
@@ -950,6 +1044,13 @@ def create_deal_balance_order(
     Eligibility for a credit is narrow on purpose — same owner, same delivery
     request, a *paid* deposit order, nothing already refunded, and not yet
     credited anywhere.
+
+    A deposit captured in a currency the traveler accepts is credited at its
+    own value, as it always was. A deposit captured in another currency can
+    pay only the platform's fee — never the traveler's price, which is
+    collected in full on the traveler's own rail — so it credits
+    ``min(deposit paid, platform total)`` and its unused remainder is returned
+    to the sender when the Deal is funded.
     """
 
     sender_total_eur_cents = require_positive_cents(
@@ -1007,7 +1108,45 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     if deposit is None:
         return 0
 
-    credit = min(int(deposit.paid_eur_cents), int(order.amount_eur_cents))
+    sources = applied_sources(order, deposit=deposit)
+    deposit_attempt = next(
+        (attempt for attempt in sources if attempt.order_id == deposit.pk), None
+    )
+    if deposit_attempt is None:
+        raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
+
+    methods = order_methods(order, lock=True)
+    if choose_method(methods, deposit_attempt.provider) is None:
+        # P-1: the deposit was captured in a currency this traveler does not
+        # accept. It can still pay Wassla's fee -- never the traveler's price,
+        # which is collected in full on the traveler's own rail -- so the
+        # acceptance goes on and only the fee is credited. The traveler's rail
+        # is still checked as it is for any funding (profiles, currency,
+        # payout account, live DZD support): R4.
+        enabled = next((method for method in methods if method.enabled), None)
+        try:
+            preflight(
+                order=order,
+                provider=(
+                    PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
+                ),
+                mode=deposit_attempt.provider_mode,
+                methods=methods,
+                sources=(),
+            )
+        except ProviderConfigurationInvalid as exc:
+            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
+        credit = min(int(deposit.paid_eur_cents), int(deal.terms.platform_total_minor))
+        route = None
+    else:
+        try:
+            route = preflight(
+                order=order, provider=deposit_attempt.provider, mode=deposit_attempt.provider_mode,
+                methods=methods, sources=sources, deposit=deposit,
+            )
+        except ProviderConfigurationInvalid as exc:
+            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
+        credit = min(int(deposit.paid_eur_cents), int(order.amount_eur_cents))
     if credit <= 0:
         return 0
 
@@ -1033,11 +1172,11 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     )
     _recompute_order_money(order)
     if order.status == PaymentOrder.Status.PAID:
-        _fund_deal_if_covered(order)
+        _fund_deal_if_covered(order, route=route)
     return credit
 
 
-def _fund_deal_if_covered(order: PaymentOrder) -> bool:
+def _fund_deal_if_covered(order: PaymentOrder, *, route: FundingRoute | None = None) -> bool:
     """Hand a fully covered balance order to the Deal funding service."""
 
     if order.purpose != PaymentOrder.Purpose.DEAL_BALANCE or order.deal_id is None:
@@ -1072,27 +1211,70 @@ def _fund_deal_if_covered(order: PaymentOrder) -> bool:
                 traveler_boost_eur_cents=int(terms["boost_traveler_bonus_minor"]),
                 platform_boost_eur_cents=int(terms["boost_platform_fee_minor"]),
             )
-        ensure_payout_for_deal(
+        create_snapshot(
             deal_id=order.deal_id,
             traveler_id=result.traveler_id,
             amount_eur_cents=int(terms["traveler_total_minor"]),
-            funding_provider=_funding_provider(order),
-            query_provider_capability=False,
+            order=order,
+            route=route,
         )
+        _refund_unused_deposit(order)
     return result.changed
 
 
-def _funding_provider(order: PaymentOrder) -> str:
-    attempt = (
-        PaymentAttempt.objects.filter(
-            order=order,
-            status=PaymentAttempt.Status.SUCCEEDED,
-            is_unapplied=False,
-        )
-        .order_by("-succeeded_at", "-id")
-        .first()
+def _refund_unused_deposit(order: PaymentOrder) -> None:
+    """Return the part of the credited deposit this Deal did not need.
+
+    A cross-currency deposit pays only the platform's fee, and even a
+    same-currency one can exceed the total that was finally agreed. What is
+    left over is the sender's money held against nothing, so it goes back on
+    the deposit's own capture at its frozen rate. The refund key makes a
+    replayed funding event answer the refund that exists instead of raising a
+    second one; Chargily has no refund API, so its refund waits in the manual
+    queue as any Chargily refund does.
+    """
+
+    deposit_id = order.credit_source_id
+    if deposit_id is None:
+        return
+    deposit = PaymentOrder.objects.select_for_update(no_key=True).filter(
+        pk=deposit_id
+    ).first()
+    if deposit is None:
+        return
+    unused = (
+        int(deposit.paid_eur_cents)
+        - int(deposit.refunded_eur_cents)
+        - int(order.credited_eur_cents)
     )
-    return attempt.provider if attempt is not None else ""
+    if unused <= 0:
+        return
+    for source in applied_sources(deposit):
+        if unused <= 0:
+            break
+        already = int(
+            PaymentRefund.objects.filter(
+                attempt=source,
+                status__in=(
+                    PaymentRefund.Status.PENDING,
+                    PaymentRefund.Status.PROCESSING,
+                    PaymentRefund.Status.SUCCEEDED,
+                ),
+            ).aggregate(total=Sum("amount_eur_cents"))["total"]
+            or 0
+        )
+        chunk = min(unused, int(source.amount_eur_cents) - already)
+        if chunk <= 0:
+            continue
+        request_refund(
+            order_id=deposit.pk,
+            attempt_id=source.pk,
+            amount_eur_cents=chunk,
+            reason=PaymentRefund.Reason.DEPOSIT_UNUSED,
+            requested_by_id=None,
+            idempotency_key=refund_key(source.pk, "deposit_unused"),
+        )
+        unused -= chunk
 
 
 # --- checkout ----------------------------------------------------------------
@@ -1103,6 +1285,7 @@ def settlement_amounts(
     payment_currency: str,
     amount_eur_cents: int,
     policy: Phase3Policy,
+    fx_source: PaymentAttempt | None = None,
 ) -> dict:
     """What one rail would collect for a canonical EUR obligation.
 
@@ -1128,6 +1311,7 @@ def settlement_amounts(
             "fx_rate_micros": None,
             "fx_source": "",
             "fx_settings_version": None,
+            "fx_snapshot_at": None,
         }
 
     if payment_currency != "DZD":
@@ -1135,7 +1319,7 @@ def settlement_amounts(
             f"No configured FX policy for {payment_currency}.",
             provider_code="unsupported_currency",
         )
-    rate_micros = policy.chargily.eur_dzd_rate_micros
+    rate_micros = fx_source.fx_rate_micros if fx_source else policy.chargily.eur_dzd_rate_micros
     provider_amount = convert_eur_cents(
         amount_eur_cents, to_currency="DZD", rate_micros=rate_micros
     )
@@ -1150,11 +1334,12 @@ def settlement_amounts(
         "provider_amount_minor": provider_amount,
         "provider_amount_exponent": CURRENCY_EXPONENTS["DZD"],
         "fx_rate_micros": rate_micros,
-        "fx_source": (
+        "fx_source": fx_source.fx_source if fx_source else (
             f"business_settings_v{policy.settings_version.version}"
             ".payments.chargily.eur_dzd_rate_micros"
         ),
-        "fx_settings_version": policy.settings_version,
+        "fx_settings_version": fx_source.fx_settings_version if fx_source else policy.settings_version,
+        "fx_snapshot_at": fx_source.fx_snapshot_at if fx_source else None,
     }
 
 
@@ -1194,7 +1379,87 @@ def provider_options(
     return rows
 
 
-def _settlement_preview(*, item, amount_eur_cents: int, policy: Phase3Policy) -> dict:
+@dataclass(frozen=True, slots=True)
+class PaymentOptions:
+    providers: list[dict]
+    refusal: str | None = None
+    can_resume: bool = False
+
+
+def _matches_resume(attempt, *, mode, route):
+    return source_matches(
+        attempt, currency=route.method.currency, mode=mode,
+        rate=route.fx_source.fx_rate_micros if route.fx_source else None,
+    )
+
+
+def order_payment_options(order, *, guest_only=False, policy=None, lock=False, resume=None):
+    """Selectable rails for this order and a safe reason when none qualify."""
+    from .mode_safety import require_order_mode
+
+    if not order.is_collectable:
+        return PaymentOptions([], "order_not_collectable")
+    amount = order.outstanding_eur_cents
+    if amount <= 0:
+        return PaymentOptions([], "nothing_outstanding")
+    try:
+        policy = policy or phase3_policy()
+        require_order_mode(order)
+    except (NoActiveBusinessSettings, InvalidPaymentPolicy):
+        return PaymentOptions([], "payment_unavailable")
+    except ProviderConfigurationInvalid as exc:
+        return PaymentOptions([], exc.code)
+
+    deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
+    if deal_balance:
+        if not settings.PAYOUT_PROFILES_ENABLED:
+            return PaymentOptions([], "payout_profiles_disabled")
+        sources = applied_sources(order)
+        methods = order_methods(order, lock=lock)
+        if not any(method.enabled for method in methods):
+            return PaymentOptions([], "payout_preference_required")
+    rows = []
+    can_resume = False
+    refusals = set()
+    for item in available_providers(policy, guest_only=guest_only):
+        if not item.available:
+            continue
+        fx_source = None
+        resumable = resume is not None and item.provider == resume.provider and item.credential_mode == resume.provider_mode
+        if deal_balance:
+            try:
+                route = preflight(
+                    order=order, provider=item.provider, mode=item.credential_mode,
+                    methods=methods, sources=sources,
+                )
+            except (FundingRefused, ProviderConfigurationInvalid) as exc:
+                refusals.add(exc.code)
+                continue
+            fx_source = route.fx_source
+            resumable = resumable and _matches_resume(resume, mode=item.credential_mode, route=route)
+        preview = _settlement_preview(
+            item=item, amount_eur_cents=amount, policy=policy, fx_source=fx_source,
+            resume=resume if resumable else None,
+        )
+        if preview.get("available") is False:
+            refusals.add(preview["unavailable_reason"])
+            continue
+        rows.append({**item.as_dict(), **preview})
+        if resumable:
+            can_resume = True
+    reason = next(
+        (code for code in ("payout_account_required", "funding_route_unavailable",
+                           "amount_below_provider_minimum", "provider_configuration_invalid",
+                           "payment_currency_not_accepted") if code in refusals),
+        "payment_unavailable",
+    )
+    return PaymentOptions(rows, None if rows else reason, can_resume)
+
+
+def _settlement_preview(
+    *, item, amount_eur_cents: int, policy: Phase3Policy,
+    fx_source: PaymentAttempt | None = None, resume: PaymentAttempt | None = None,
+) -> dict:
     """One rail's charge for one obligation, or why it cannot take it."""
 
     preview: dict = {
@@ -1205,10 +1470,19 @@ def _settlement_preview(*, item, amount_eur_cents: int, policy: Phase3Policy) ->
     if not item.payment_currency:
         return preview
     try:
-        amounts = settlement_amounts(
-            payment_currency=item.payment_currency,
-            amount_eur_cents=amount_eur_cents,
-            policy=policy,
+        amounts = (
+            {
+                "provider_amount_minor": resume.provider_amount_minor,
+                "provider_amount_exponent": resume.provider_amount_exponent,
+                "fx_rate_micros": resume.fx_rate_micros,
+                "fx_settings_version": resume.fx_settings_version,
+            }
+            if resume else settlement_amounts(
+                payment_currency=item.payment_currency,
+                amount_eur_cents=amount_eur_cents,
+                policy=policy,
+                fx_source=fx_source,
+            )
         )
     except ProviderError as exc:
         # A rail that cannot take *this* amount — a dinar total under
@@ -1237,10 +1511,8 @@ def _settlement_preview(*, item, amount_eur_cents: int, policy: Phase3Policy) ->
             {
                 "fx_rate_micros": amounts["fx_rate_micros"],
                 "eur_dzd_rate": format_rate(amounts["fx_rate_micros"]),
-                "rate_settings_version": policy.settings_version.version,
-                # The rate on this row is today's. The binding one is frozen
-                # onto the attempt at checkout creation.
-                "rate_is_indicative": True,
+                "rate_settings_version": amounts["fx_settings_version"].version,
+                "rate_is_indicative": fx_source is None and resume is None,
             }
         )
     return preview
@@ -1251,6 +1523,7 @@ def _resolve_amounts(
     order: PaymentOrder,
     gateway,
     policy: Phase3Policy,
+    fx_source: PaymentAttempt | None = None,
 ) -> dict:
     """Decide what this attempt collects, in canonical and provider units.
 
@@ -1263,13 +1536,11 @@ def _resolve_amounts(
     it settles in. No caller passes one, and none may.
     """
 
-    outstanding = order.outstanding_eur_cents
-    if outstanding <= 0:
-        raise NothingOutstanding("This order has nothing left to collect.")
     return settlement_amounts(
         payment_currency=gateway.payment_currency,
-        amount_eur_cents=outstanding,
+        amount_eur_cents=order.outstanding_eur_cents,
         policy=policy,
+        fx_source=fx_source,
     )
 
 
@@ -1289,142 +1560,109 @@ def start_checkout(
     obligation. The attempt row is written first so its id is the stable
     idempotency key we hand the provider, which is what makes a retried
     checkout reuse the provider's own session instead of creating a second one.
+
+    A guest link is read again under the order lock (`_recheck_guest_link`),
+    so the attempt is bound to a link that is live at that moment and belongs
+    to this order.
+
+    One order has at most one checkout that can collect (G1). Only the member
+    who opened it is handed it again. Anyone else, and that member on another
+    rail or amount, replaces it. No checkout is handed out or opened while
+    another of the order's checkouts is live (`LIVE_CHECKOUT`): each is
+    settled first (`settle_checkout`), with no lock held, and only its
+    provider's confirmation lets the next look go on. Every case that cannot
+    be settled now answers `CheckoutInProgress`, and a session is returned
+    only with a URL to visit.
     """
 
     policy = policy or phase3_policy()
     gateway = resolve_gateway_for_checkout(
         policy, provider, guest=guest_link is not None
     )
-    now = timezone.now()
+    if not guest_receipt_email_required():
+        # Never kept, nor sent to the provider, when no receipt is sent to it,
+        # whichever surface supplied it.
+        guest_email = ""
+    guest_email = guest_email[:254]
 
-    with transaction.atomic():
-        order = _order_for_update(order_id)
-        from .mode_safety import require_order_mode
-
-        require_order_mode(order)
-        if not order.is_collectable:
-            raise OrderNotCollectable(
-                "This obligation is no longer collecting payment.",
-                order_status=order.status,
-            )
-        if order.outstanding_eur_cents <= 0:
-            raise NothingOutstanding("This order has nothing left to collect.")
-
-        amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy)
-        from .payout_snapshots import preflight
-
-        preflight(order=order, provider=provider, policy=policy)
-
-        open_attempt = (
-            PaymentAttempt.objects.select_for_update(no_key=True)
-            .filter(order=order, status__in=PaymentAttempt.OPEN_STATUSES)
-            .first()
-        )
-        if open_attempt is not None:
-            same_rail = open_attempt.provider == provider
-            same_amount = (
-                int(open_attempt.amount_eur_cents) == amounts["amount_eur_cents"]
-            )
-            same_payer = (
-                open_attempt.payer_id == actor_id
-                and open_attempt.guest_link_id
-                == (guest_link.pk if guest_link is not None else None)
-            )
-            still_valid = (
-                open_attempt.expires_at is None or open_attempt.expires_at > now
-            )
-            if (
-                same_rail
-                and same_amount
-                and same_payer
-                and still_valid
-                and open_attempt.checkout_url
-            ):
-                if guest_link is not None and open_attempt.guest_email != guest_email:
-                    open_attempt.guest_email = guest_email[:254]
-                    open_attempt.save(update_fields=["guest_email", "updated_at"])
-                return CheckoutSession(attempt=open_attempt, created=False)
-            # Switching rail, amount or a stale session: close the old attempt
-            # so the one-open-attempt-per-order invariant holds and two live
-            # checkouts can never race to fund the same obligation.
-            open_attempt.status = PaymentAttempt.Status.CANCELLED
-            open_attempt.failure_code = "superseded"
-            open_attempt.save(update_fields=["status", "failure_code", "updated_at"])
-
-        attempt = PaymentAttempt.objects.create(
-            order=order,
+    refused: tuple[int, datetime | None] | None = None
+    for _ in range(CHECKOUT_ROUNDS):
+        action, attempt = _checkout_step(
+            order_id=order_id,
             provider=provider,
-            provider_mode=gateway.credential_mode()
-            if gateway.credential_mode() in ("test", "live")
-            else "legacy_unknown",
-            mode_evidence="checkout_credential_mode",
-            payer_id=actor_id,
+            actor_id=actor_id,
             guest_link=guest_link,
-            guest_email=guest_email[:254],
-            amount_eur_cents=amounts["amount_eur_cents"],
-            payment_currency=amounts["payment_currency"],
-            provider_amount_minor=amounts["provider_amount_minor"],
-            provider_amount_exponent=amounts["provider_amount_exponent"],
-            fx_rate_micros=amounts["fx_rate_micros"],
-            fx_source=amounts["fx_source"],
-            fx_settings_version=amounts["fx_settings_version"],
-            fx_snapshot_at=now if amounts["fx_rate_micros"] else None,
-            idempotency_key=f"shiptrip-order-{order.pk}-{secrets.token_hex(8)}",
-            status=PaymentAttempt.Status.CREATED,
-            expires_at=now + timedelta(seconds=policy.attempt_ttl_seconds),
+            policy=policy,
+            gateway=gateway,
+            guest_email=guest_email,
+            refused=refused,
         )
-        schedule_job(
-            kind=ScheduledJob.Kind.ATTEMPT_EXPIRY,
-            key=f"attempt_expiry:{attempt.pk}",
-            run_at=attempt.expires_at or (timezone.now() + timedelta(hours=1)),
-            payload={"attempt_id": attempt.pk},
-        )
-        schedule_job(
-            kind=ScheduledJob.Kind.PROVIDER_RECONCILE,
-            key=f"provider_reconcile:{attempt.pk}",
-            run_at=(attempt.expires_at or timezone.now()) + timedelta(minutes=5),
-            payload={"attempt_id": attempt.pk},
-            max_attempts=32,
-        )
+        refused = None
+        if action == "reuse":
+            return CheckoutSession(attempt=attempt, created=False)
+        if action == "open":
+            break
+        # The order lock is released: the provider calls below never hold it.
+        if action == "settle":
+            _settle_before_checkout(attempt)
+            continue
+        try:
+            recover_checkout_attempt(attempt_id=attempt.pk)
+        except RECOVERY_RETRYABLE_ERRORS as exc:
+            # Unreachable, or this deployment's credentials refused: the
+            # checkout may still exist, so the key is kept for the next tap.
+            _release_opening_claim(attempt)
+            raise CheckoutInProgress(
+                "The open checkout could not be recovered yet."
+            ) from exc
+        except ProviderError:
+            # Refused for good. The next look abandons the attempt, but only
+            # if this claim still owns it and no checkout was stored meanwhile.
+            refused = (attempt.pk, attempt.opening_until)
+    else:
+        raise CheckoutInProgress("The open checkout changed while it was replaced.")
 
-    success_url, failure_url, webhook_url = _checkout_urls(order, provider)
-    checkout_request = CheckoutRequest(
-        reference=str(order.public_reference),
-        amount_minor=attempt.provider_amount_minor,
-        currency=attempt.payment_currency,
-        amount_exponent=attempt.provider_amount_exponent,
-        idempotency_key=attempt.idempotency_key,
-        success_url=success_url,
-        failure_url=failure_url,
-        webhook_url=webhook_url,
-        description=_checkout_description(order),
-        metadata={
-            "order_reference": str(order.public_reference),
-            "attempt_id": str(attempt.pk),
-            "purpose": order.purpose,
-        },
-        customer_email=guest_email,
-    )
-
+    order = attempt.order
     try:
-        result = gateway.create_checkout(checkout_request)
+        result = gateway.create_checkout(_checkout_request(attempt))
     except ProviderError as exc:
+        if (
+            isinstance(exc, ProviderUnavailable)
+            and attempt.provider in RECOVERABLE_CHECKOUT_PROVIDERS
+        ):
+            # The provider may have opened the checkout before its answer was
+            # lost. The attempt keeps its key, so the next tap recovers that
+            # checkout instead of opening a second one. Nobody holds its URL.
+            _release_opening_claim(attempt)
+            logger.warning(
+                "finance.checkout_create_unconfirmed order=%s provider=%s",
+                order_id,
+                provider,
+            )
+            raise
         with transaction.atomic():
             failed = PaymentAttempt.objects.select_for_update(no_key=True).get(
                 pk=attempt.pk
             )
-            failed.status = PaymentAttempt.Status.FAILED
-            failed.failure_code = exc.code
-            failed.failure_message = str(exc)[:255]
-            failed.save(
-                update_fields=[
-                    "status",
-                    "failure_code",
-                    "failure_message",
-                    "updated_at",
-                ]
-            )
-            _enqueue_payment_failed_email(attempt=failed, order=order)
+            if (
+                failed.status == PaymentAttempt.Status.CREATED
+                and not failed.provider_session_id
+            ):
+                # Only while no checkout is stored on it: one stored by a
+                # recovery may have been handed out, and only its provider
+                # ends it.
+                failed.status = PaymentAttempt.Status.FAILED
+                failed.failure_code = exc.code
+                failed.failure_message = str(exc)[:255]
+                failed.save(
+                    update_fields=[
+                        "status",
+                        "failure_code",
+                        "failure_message",
+                        "updated_at",
+                    ]
+                )
+                _enqueue_payment_failed_email(attempt=failed, order=order)
         logger.warning(
             "finance.checkout_failed order=%s provider=%s code=%s",
             order_id,
@@ -1433,63 +1671,439 @@ def start_checkout(
         )
         raise
 
+    route_refusal = None
     with transaction.atomic():
+        order = lock_payment_order_aggregate(order_id).order
         stored = PaymentAttempt.objects.select_for_update(no_key=True).get(
             pk=attempt.pk
         )
-        if stored.status == PaymentAttempt.Status.CREATED:
-            stored.provider_session_id = result.provider_session_id
-            stored.checkout_url = result.checkout_url
-            stored.status = PaymentAttempt.Status.CHECKOUT_PENDING
-            stored.save(
-                update_fields=[
-                    "provider_session_id",
-                    "checkout_url",
-                    "status",
-                    "updated_at",
-                ]
+        if (
+            stored.status == PaymentAttempt.Status.CREATED
+            and not stored.provider_session_id
+        ):
+            _store_checkout(stored, result)
+        if (
+            stored.status != PaymentAttempt.Status.CHECKOUT_PENDING
+            or stored.close_requested_at is not None
+            or stored.provider_session_id != result.provider_session_id
+            or not stored.checkout_url
+        ):
+            # Replaced, or being closed, while the provider call was out. Its
+            # hosted URL is not handed out, and the payer is told to try again
+            # (G1).
+            logger.info(
+                "finance.checkout_superseded_in_flight order=%s attempt=%s",
+                order_id,
+                stored.pk,
             )
-        schedule_job(
-            kind=ScheduledJob.Kind.ATTEMPT_EXPIRY,
-            key=f"attempt_expiry:{stored.pk}",
-            run_at=stored.expires_at or (timezone.now() + timedelta(hours=1)),
-            payload={"attempt_id": stored.pk},
-        )
-        # Safety net for a webhook that never arrives: poll the provider a
-        # little after the checkout should have resolved.
-        schedule_job(
-            kind=ScheduledJob.Kind.PROVIDER_RECONCILE,
-            key=f"provider_reconcile:{stored.pk}",
-            run_at=(stored.expires_at or timezone.now()) + timedelta(minutes=5),
-            payload={"attempt_id": stored.pk},
-            max_attempts=32,
-        )
+            raise CheckoutInProgress("This checkout was replaced while opening.")
+        if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
+            sources = applied_sources(order)
+            try:
+                preflight(
+                    order=order, provider=stored.provider, mode=stored.provider_mode,
+                    methods=order_methods(order, lock=True), sources=sources, incoming=stored,
+                )
+            except (FundingRefused, ProviderConfigurationInvalid) as exc:
+                _record_close_intent(stored, at=timezone.now())
+                route_refusal = exc
+    if route_refusal is not None:
+        raise route_refusal
     return CheckoutSession(attempt=stored, created=True)
 
 
-def recover_checkout_attempt(*, attempt_id: int) -> str:
-    """Recover a checkout created remotely before its handle committed locally.
+def _store_checkout(attempt: PaymentAttempt, result) -> None:
+    """Store the checkout a provider opened on a locked, still waiting attempt.
 
-    Repeating create with the attempt's stable provider idempotency key returns
-    the same provider-side checkout. The network call occurs before the short
-    transaction that stores the recovered handle.
+    The attempt then ends no later than its provider stops the checkout
+    collecting: a lapsed checkout is never handed back as payable, and the
+    expiry and reconciliation jobs run by the earlier deadline (G1).
     """
 
-    attempt = PaymentAttempt.objects.select_related("order").get(pk=attempt_id)
-    if attempt.provider_session_id:
-        return "checkout_handle_present"
+    attempt.provider_session_id = result.provider_session_id
+    attempt.checkout_url = result.checkout_url
+    attempt.status = PaymentAttempt.Status.CHECKOUT_PENDING
+    fields = ["provider_session_id", "checkout_url", "status", "updated_at"]
+    if result.expires_at is not None and (
+        attempt.expires_at is None or result.expires_at < attempt.expires_at
+    ):
+        attempt.expires_at = result.expires_at
+        fields.append("expires_at")
+    attempt.save(update_fields=fields)
+    if "expires_at" in fields:
+        _schedule_attempt_jobs(attempt)
+
+
+def _schedule_attempt_jobs(attempt: PaymentAttempt) -> None:
+    """Schedule, or move, an attempt's expiry and its checkout's settle job (G1)."""
+
+    expires_at = attempt.expires_at or (timezone.now() + timedelta(hours=1))
+    schedule_job(
+        kind=ScheduledJob.Kind.ATTEMPT_EXPIRY,
+        key=f"attempt_expiry:{attempt.pk}",
+        run_at=expires_at,
+        payload={"attempt_id": attempt.pk},
+        max_attempts=CHECKOUT_JOB_ATTEMPTS,
+    )
+    schedule_job(
+        kind=ScheduledJob.Kind.PROVIDER_RECONCILE,
+        key=f"provider_reconcile:{attempt.pk}",
+        run_at=expires_at + timedelta(minutes=5),
+        payload={"attempt_id": attempt.pk},
+        max_attempts=CHECKOUT_JOB_ATTEMPTS,
+    )
+
+
+def _release_opening_claim(attempt: PaymentAttempt) -> None:
+    """Let the next request recover `attempt` at once, if this one still owns it.
+
+    Called when the provider could not be reached: waiting out the claim would
+    only keep the payer waiting (G1).
+    """
+
+    PaymentAttempt.objects.filter(
+        pk=attempt.pk,
+        provider_session_id="",
+        opening_until=attempt.opening_until,
+    ).update(opening_until=timezone.now())
+
+
+def _checkout_step(
+    *,
+    order_id: int,
+    provider: str,
+    actor_id: int | None,
+    guest_link: GuestPaymentLink | None,
+    policy: Phase3Policy,
+    gateway,
+    guest_email: str,
+    refused: tuple[int, datetime | None] | None,
+) -> tuple[str, PaymentAttempt]:
+    """One look at the order's checkouts under the order lock (G1).
+
+    Answers what `start_checkout` does next: "reuse" the open attempt, "open"
+    the new one written here, or "settle" or "recover" an attempt at its
+    provider once the lock is released.
+
+    While a payment of the order is held (`HELD_PAYMENT`) nothing is opened or
+    handed out: `PaymentUnderReview`. Whether a checkout can still take a
+    payment is the provider's fact, never the attempt's status: a stored
+    checkout is live until its provider confirmed it final (`LIVE_CHECKOUT`),
+    recorded with a terminal status. So a live checkout of another
+    attempt, from whatever path or release left it, is settled before anything
+    else, and the open attempt's own checkout is handed back only to the
+    member who opened it, else settled. A checkout that is not live is
+    replaced. An attempt with no checkout stored was never handed out, since a
+    URL leaves the server only after it is stored: once the request that owns
+    it is past its window, it is recovered first where its frozen request can
+    be repeated, so the provider keeps one checkout, and abandoned once that
+    was refused under the same claim (`refused`) or cannot be tried. A
+    payment already settling is never replaced.
+    """
+
+    with transaction.atomic():
+        order = lock_payment_order_aggregate(order_id).order
+        if guest_link is not None:
+            guest_link = _recheck_guest_link(order=order, link_id=guest_link.pk)
+        elif actor_id is None or order.owner_id != actor_id:
+            raise NotAuthorized("Only the owner may pay this obligation.")
+        from .mode_safety import require_order_mode
+
+        attempts = list(
+            _checkout_candidates(order)
+            .select_for_update(no_key=True)
+            .order_by("pk")
+        )
+        facts = CheckoutFacts(
+            order, attempts, actor_id, guest_link, {provider}, timezone.now(),
+            provider=provider, refused=refused,
+        )
+        decision = checkout_gate(facts)
+        if isinstance(decision.refusal, GuestLinkInvalid):
+            raise decision.refusal
+        require_order_mode(order)
+        if decision.refusal is not None and decision.action != "wait":
+            raise decision.refusal
+
+        fx_source = None
+        mode = gateway.credential_mode()
+        resume_allowed = decision.action != "reuse" or decision.attempt.provider_mode == mode
+        if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
+            sources = applied_sources(order)
+            methods = order_methods(order, lock=True)
+            route = preflight(order=order, provider=provider, mode=mode, methods=methods, sources=sources)
+            fx_source = route.fx_source
+            if decision.action == "reuse":
+                resume_allowed = _matches_resume(decision.attempt, mode=mode, route=route)
+
+        # The preflight can take time. Check expiry at handoff and date any new claim here.
+        now = timezone.now()
+        decision = checkout_gate(replace(facts, at=now, resume_allowed=resume_allowed))
+        if decision.refusal is not None:
+            raise decision.refusal
+        if decision.action != "reuse":
+            amounts = _resolve_amounts(order=order, gateway=gateway, policy=policy, fx_source=fx_source)
+        attempt = decision.attempt
+        if attempt is not None:
+            if decision.action == "settle":
+                _record_close_intent(attempt, at=now)
+            if decision.action == "recover":
+                attempt.opening_until = now + CHECKOUT_OPENING_WINDOW
+                attempt.save(update_fields=["opening_until", "updated_at"])
+            if decision.action != "open":
+                return decision.action, attempt
+            attempt.status = PaymentAttempt.Status.CANCELLED
+            attempt.failure_code = "superseded"
+            attempt.save(update_fields=["status", "failure_code", "updated_at"])
+
+        attempt = PaymentAttempt.objects.create(
+            order=order,
+            provider=provider,
+            provider_mode=mode if mode in ("test", "live")
+            else "legacy_unknown",
+            mode_evidence="checkout_credential_mode",
+            payer_id=actor_id,
+            guest_link=guest_link,
+            guest_email=guest_email,
+            amount_eur_cents=amounts["amount_eur_cents"],
+            payment_currency=amounts["payment_currency"],
+            provider_amount_minor=amounts["provider_amount_minor"],
+            provider_amount_exponent=amounts["provider_amount_exponent"],
+            fx_rate_micros=amounts["fx_rate_micros"],
+            fx_source=amounts["fx_source"],
+            fx_settings_version=amounts["fx_settings_version"],
+            fx_snapshot_at=amounts["fx_snapshot_at"] or (now if amounts["fx_rate_micros"] else None),
+            idempotency_key=f"shiptrip-order-{order.pk}-{secrets.token_hex(8)}",
+            status=PaymentAttempt.Status.CREATED,
+            expires_at=now + timedelta(seconds=policy.attempt_ttl_seconds),
+            opening_until=now + CHECKOUT_OPENING_WINDOW,
+        )
+        attempt.checkout_request = _new_checkout_request(attempt)
+        attempt.save(update_fields=["checkout_request"])
+        _schedule_attempt_jobs(attempt)
+    return "open", attempt
+
+
+@dataclass(frozen=True, slots=True)
+class CheckoutFacts:
+    order: PaymentOrder
+    attempts: list[PaymentAttempt]
+    actor_id: int | None
+    guest_link: GuestPaymentLink | None
+    available: set[str]
+    at: datetime
+    provider: str | None = None
+    refused: tuple[int, datetime | None] | None = None
+    resume_allowed: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class CheckoutDecision:
+    state: str
+    action: str = "open"
+    attempt: PaymentAttempt | None = None
+    refusal: FinanceError | ProviderError | None = None
+
+    @property
+    def resume_provider(self) -> str | None:
+        return self.attempt.provider if self.action == "reuse" else None
+
+
+def checkout_attempt_facts(attempts):
+    return attempts.annotate(checkout_live=LIVE_CHECKOUT, checkout_held=HELD_PAYMENT)
+
+
+def _checkout_candidates(order: PaymentOrder):
+    return checkout_attempt_facts(
+        order.attempts.filter(OUTSTANDING | Q(status__in=PaymentAttempt.OPEN_STATUSES))
+    )
+
+
+def checkout_gate(facts: CheckoutFacts) -> CheckoutDecision:
+    """Decide a tap and its screen state from the same snapshot, without I/O."""
+
+    order = facts.order
+    link = facts.guest_link
+    guest = link is not None
+    closed = "paid" if order.status == PaymentOrder.Status.PAID else "inactive"
+    amount = order.outstanding_eur_cents
+    if not order.is_collectable or amount <= 0:
+        if guest:
+            refusal = GuestLinkInvalid("This payment link is not valid.")
+        elif not order.is_collectable:
+            refusal = OrderNotCollectable(
+                "This obligation is no longer collecting payment.",
+                order_status=order.status,
+            )
+        else:
+            refusal = NothingOutstanding("This order has nothing left to collect.")
+        return CheckoutDecision(closed, refusal=refusal)
+    if link is not None and (
+        link.revoked_at is not None
+        or link.consumed_at is not None
+        or link.expires_at <= facts.at
+    ):
+        return CheckoutDecision(
+            "inactive", refusal=GuestLinkInvalid("This payment link is not valid.")
+        )
+    if facts.provider is not None and facts.provider not in facts.available:
+        return CheckoutDecision(
+            "ready", refusal=ProviderDisabled("This payment method is not available.")
+        )
+    if any(attempt.checkout_held for attempt in facts.attempts):
+        return CheckoutDecision(
+            "in_progress" if guest else "under_review",
+            refusal=PaymentUnderReview("A payment for this order is being checked."),
+        )
+
+    def waiting(attempt, *, owner_state="in_progress"):
+        if guest:
+            return "in_progress"
+        return "guest_paying" if attempt.guest_link_id else owner_state
+
+    open_attempt = next(
+        (a for a in facts.attempts if a.status in PaymentAttempt.OPEN_STATUSES), None
+    )
+    if open_attempt is not None and open_attempt.status == PaymentAttempt.Status.PROCESSING:
+        return CheckoutDecision(
+            waiting(open_attempt, owner_state="settling"),
+            "wait",
+            refusal=CheckoutInProgress("A payment for this order is settling."),
+        )
+    other_live = min(
+        (a for a in facts.attempts if a is not open_attempt and a.checkout_live),
+        key=lambda a: a.pk,
+        default=None,
+    )
+    if other_live is not None:
+        # A previous checkout may still collect. Its provider has to settle it.
+        return CheckoutDecision(waiting(other_live), "settle", other_live)
+    if open_attempt is None:
+        return CheckoutDecision("ready")
+
+    if open_attempt.checkout_live:
+        unexpired = open_attempt.expires_at is None or open_attempt.expires_at > facts.at
+        if (
+            not guest
+            and facts.resume_allowed
+            and facts.actor_id is not None
+            and open_attempt.payer_id == facts.actor_id
+            and open_attempt.guest_link_id is None
+            and open_attempt.provider in facts.available
+            and facts.provider in (None, open_attempt.provider)
+            and open_attempt.amount_eur_cents == amount
+            and unexpired
+            and open_attempt.close_requested_at is None
+            and open_attempt.checkout_url
+        ):
+            return CheckoutDecision("resumable", "reuse", open_attempt)
+
+        # A guest who taps can replace a checkout once its provider closes it.
+        state = "guest_paying" if not guest and open_attempt.guest_link_id and unexpired else "ready"
+        return CheckoutDecision(state, "settle", open_attempt)
+
+    if facts.refused != (open_attempt.pk, open_attempt.opening_until):
+        if open_attempt.opening_until is not None and open_attempt.opening_until > facts.at:
+            return CheckoutDecision(
+                "in_progress", "wait",
+                refusal=CheckoutInProgress("This checkout is still being opened."),
+            )
+        if (
+            open_attempt.provider in RECOVERABLE_CHECKOUT_PROVIDERS
+            and open_attempt.checkout_request
+            and open_attempt.created_at > facts.at - CHECKOUT_RECOVERY_LIMIT
+        ):
+            return CheckoutDecision("ready", "recover", open_attempt)
+    return CheckoutDecision("ready", attempt=open_attempt)
+
+
+def next_checkout(
+    order: PaymentOrder,
+    *,
+    available: set[str],
+    guest_link: GuestPaymentLink | None = None,
+    attempts: list[PaymentAttempt] | None = None,
+) -> CheckoutDecision:
+    if attempts is None:
+        attempts = list(_checkout_candidates(order))
+    return checkout_gate(CheckoutFacts(
+        order, attempts, order.owner_id, guest_link, available, timezone.now(),
+    ))
+
+
+def checkout_projection(order, *, attempts=None):
+    if attempts is None:
+        attempts = list(_checkout_candidates(order))
+    # First find a possible same-payer resume. Its original terms only appear
+    # if the same funding check used by the tap still accepts that attempt.
+    facts = CheckoutFacts(order, attempts, order.owner_id, None,
+                          {attempt.provider for attempt in attempts}, timezone.now())
+    first = checkout_gate(facts)
+    resume = first.attempt if first.action == "reuse" else None
+    options = order_payment_options(order, resume=resume)
+    decision = checkout_gate(replace(
+        facts, available={row["provider"] for row in options.providers},
+        resume_allowed=options.can_resume,
+    ))
+    return options, decision
+
+
+def _record_close_intent(attempt: PaymentAttempt, *, at: datetime) -> None:
+    """Mark a locked attempt's checkout to be closed, before any provider is asked.
+
+    From then on it is never handed out again, and any request or job may
+    finish the close (G1). Its settle job is made due now in the caller's
+    transaction, so the intent and its wake commit together (R2). Only a new
+    intent wakes it: asked again, the job keeps its backoff, so a provider
+    outage is not read hot.
+    """
+
+    if attempt.close_requested_at is None:
+        attempt.close_requested_at = at
+        attempt.save(update_fields=["close_requested_at", "updated_at"])
+        _arm_checkout_settle(attempt.pk)
+
+
+def _settle_before_checkout(attempt: PaymentAttempt) -> None:
+    """Settle a live checkout a new checkout is waiting on, or answer in progress.
+
+    Returns once its provider confirmed it can take no further payment, its
+    outcome recorded if it took one. Anything else (an error, a payment being
+    made or settling through it) answers `CheckoutInProgress`, and its settle
+    job, armed with the close intent, follows it up (G1).
+    """
+
+    try:
+        note = settle_checkout(attempt_id=attempt.pk)
+    except ProviderError as exc:
+        logger.warning(
+            "finance.checkout_settle_unconfirmed order=%s attempt=%s code=%s",
+            attempt.order_id,
+            attempt.pk,
+            exc.code,
+        )
+        raise CheckoutInProgress("The open checkout could not be closed.") from exc
+    if note in LIVE_CHECKOUT_NOTES:
+        logger.info(
+            "finance.checkout_settle_waiting order=%s attempt=%s note=%s",
+            attempt.order_id,
+            attempt.pk,
+            note,
+        )
+        raise CheckoutInProgress("The open checkout is taking a payment.")
+
+
+def _new_checkout_request(attempt: PaymentAttempt) -> dict:
+    """The provider request for a new attempt, as it is frozen on the row (G1)."""
+
     order = attempt.order
     success_url, failure_url, webhook_url = _checkout_urls(order, attempt.provider)
-    gateway = get_gateway(attempt.provider)
-    from .mode_safety import require_object_mode
-
-    require_object_mode(attempt.provider_mode)
-    result = gateway.create_checkout(
+    return asdict(
         CheckoutRequest(
             reference=str(order.public_reference),
-            amount_minor=attempt.provider_amount_minor,
+            amount_minor=int(attempt.provider_amount_minor),
             currency=attempt.payment_currency,
-            amount_exponent=attempt.provider_amount_exponent,
+            amount_exponent=int(attempt.provider_amount_exponent),
             idempotency_key=attempt.idempotency_key,
             success_url=success_url,
             failure_url=failure_url,
@@ -1503,17 +2117,431 @@ def recover_checkout_attempt(*, attempt_id: int) -> str:
             customer_email=attempt.guest_email,
         )
     )
+
+
+def _checkout_request(attempt: PaymentAttempt) -> CheckoutRequest:
+    """The provider request for an attempt, exactly as it was first built.
+
+    Recovery repeats create under the attempt's key, and a provider replays
+    its first answer only for the same parameters. So the first call and every
+    recovery send the request frozen on the attempt, never one rebuilt from
+    settings that may have changed since (G1). An attempt that kept none that
+    fits cannot be repeated: refused like a create its provider refused, so
+    the attempt is abandoned rather than answered with a server error.
+    """
+
+    try:
+        return CheckoutRequest(**attempt.checkout_request)
+    except TypeError as exc:
+        raise ProviderCheckoutRejected(
+            "This attempt kept no request that can be repeated.",
+            provider_code="checkout_request_unusable",
+        ) from exc
+
+
+def recover_checkout_attempt(*, attempt_id: int) -> str:
+    """Store the checkout a lost request opened, by repeating its create (G1).
+
+    Repeating the attempt's frozen request under its key returns the checkout
+    the provider already opened. The network call runs outside any
+    transaction. The checkout is stored only on an attempt still waiting for
+    one. An attempt that ended meanwhile never had its checkout handed out, so
+    that checkout is closed, never stored or published.
+    """
+
+    from .mode_safety import require_object_mode
+
+    attempt = PaymentAttempt.objects.get(pk=attempt_id)
+    if attempt.provider_session_id:
+        return "checkout_handle_present"
+    require_object_mode(attempt.provider_mode)
+    gateway = get_gateway(attempt.provider)
+    result = gateway.create_checkout(_checkout_request(attempt))
     with transaction.atomic():
         row = PaymentAttempt.objects.select_for_update(no_key=True).get(pk=attempt_id)
-        if not row.provider_session_id:
-            row.provider_session_id = result.provider_session_id
-            row.checkout_url = result.checkout_url
-            update_fields = ["provider_session_id", "checkout_url", "updated_at"]
-            if row.status == PaymentAttempt.Status.CREATED:
-                row.status = PaymentAttempt.Status.CHECKOUT_PENDING
-                update_fields.append("status")
-            row.save(update_fields=update_fields)
-    return "checkout_handle_recovered"
+        if row.provider_session_id:
+            return "checkout_handle_present"
+        if row.status == PaymentAttempt.Status.CREATED:
+            _store_checkout(row, result)
+            return "checkout_handle_recovered"
+    try:
+        gateway.close_checkout(provider_session_id=result.provider_session_id)
+    except ProviderError as exc:
+        # Nobody holds its URL either way; the provider expires it in time.
+        logger.warning(
+            "finance.abandoned_checkout_close_unconfirmed attempt=%s code=%s",
+            attempt_id,
+            exc.code,
+        )
+    return "checkout_abandoned"
+
+
+def expire_checkout_attempt(*, attempt_id: int) -> str:
+    """End an attempt whose time is up, once its checkout cannot collect (G1).
+
+    Our expiry is not the provider's: a Stripe session stays payable for a day
+    unless it is expired. An attempt with no checkout stored was never handed
+    out and ends now, unless the request that owns it is still opening it. One
+    whose checkout is out is marked to be closed and settled
+    (`settle_checkout`): it ends once its provider confirms the checkout
+    final, and a payment made or settling through it is left to that
+    payment's own outcome, the order staying reserved until then. Raises
+    `ProviderError` when the provider confirms nothing.
+    """
+
+    order_id = PaymentAttempt.objects.values_list("order_id", flat=True).get(
+        pk=attempt_id
+    )
+    with transaction.atomic():
+        lock_payment_order_aggregate(order_id)
+        attempt = PaymentAttempt.objects.select_for_update(no_key=True).get(
+            pk=attempt_id
+        )
+        if attempt.status not in PaymentAttempt.OPEN_STATUSES:
+            return "attempt_already_terminal"
+        if attempt.status == PaymentAttempt.Status.PROCESSING:
+            return "attempt_settling"
+        if not attempt.provider_session_id:
+            if attempt.opening_until is not None and (
+                attempt.opening_until > timezone.now()
+            ):
+                return "attempt_opening"
+            return reconcile_attempt(attempt_id=attempt_id, outcome="expired")
+        _record_close_intent(attempt, at=timezone.now())
+    # No lock is held across the provider calls.
+    note = settle_checkout(attempt_id=attempt_id)
+    if note == "checkout_settling":
+        return "attempt_settling"
+    if note in LIVE_CHECKOUT_NOTES:
+        return "attempt_collecting"
+    if note != "checkout_final":
+        # The outcome its provider reported, recorded.
+        return note
+    return reconcile_attempt(attempt_id=attempt_id, outcome="expired")
+
+
+def settle_checkout(*, attempt_id: int) -> str:
+    """Drive one outstanding checkout to a fate its provider confirms (G1).
+
+    The one place that decides what becomes of a checkout that may have been
+    handed out, or of a payment it reported that is held, whichever path
+    asks: a checkout being replaced, the expiry and settle jobs, an order
+    that stopped collecting. No lock is held across the provider calls.
+
+    Only an attempt still `OUTSTANDING` is read. The read's answer is one of
+    six: paid and verified, or paid and not verified, both recorded through
+    `reconcile_attempt`; final with no payment; open; processing; or
+    unreadable (`ProviderError` raised). For a held payment, final with no
+    payment releases it (`_release_hold`), and open, processing and
+    unreadable change nothing. For a live checkout, a final outcome is
+    recorded, processing is recorded as settling, and an open checkout stays
+    open while its attempt may still be paid. Otherwise it is closed, and how
+    its provider says it ended is recorded: only that word makes it final,
+    with a terminal status in the same write.
+
+    Answers one of `LIVE_CHECKOUT_NOTES` while the checkout may still take a
+    payment, "payment_held" while a payment it reported is held, else
+    "checkout_final" or the note of the outcome it recorded.
+    """
+
+    from .mode_safety import event_mode_allowed, require_object_mode
+
+    if not PaymentAttempt.objects.filter(OUTSTANDING, pk=attempt_id).exists():
+        # It can take no payment, and any it reported is accounted for.
+        return "checkout_final"
+    held = _payment_held(attempt_id)
+    attempt = PaymentAttempt.objects.get(pk=attempt_id)
+    require_object_mode(attempt.provider_mode)
+    gateway = get_gateway(attempt.provider)
+    snapshot = gateway.fetch_attempt(
+        provider_session_id=attempt.provider_session_id,
+        provider_payment_id=attempt.provider_payment_id,
+    )
+    if attempt.provider in ("stripe", "chargily") and not event_mode_allowed(
+        snapshot.raw
+    ):
+        raise ProviderConfigurationInvalid(
+            "The provider answered for another or unknown payment mode."
+        )
+    if snapshot.outcome == "succeeded":
+        note = reconcile_attempt(
+            attempt_id=attempt_id,
+            outcome="succeeded",
+            provider_payment_id=snapshot.provider_payment_id,
+            provider_amount_minor=snapshot.amount_minor,
+            provider_currency=snapshot.currency,
+        )
+        return "payment_held" if _payment_held(attempt_id) else note
+    if held:
+        if snapshot.outcome in FINAL_CHECKOUT_OUTCOMES:
+            return _release_hold(attempt_id, outcome=snapshot.outcome)
+        return "payment_held"
+    if snapshot.outcome == "processing":
+        reconcile_attempt(attempt_id=attempt_id, outcome="processing")
+        return "checkout_settling"
+    ended, failure_code = snapshot.outcome, ""
+    if ended not in FINAL_CHECKOUT_OUTCOMES:
+        # Read again after the provider call: a close asked for meanwhile, by
+        # a request or an order that stopped collecting, is never deferred past.
+        attempt.refresh_from_db(fields=["status", "close_requested_at", "expires_at"])
+        time_up = (
+            attempt.expires_at is not None and attempt.expires_at <= timezone.now()
+        )
+        if (
+            attempt.status
+            in (PaymentAttempt.Status.CREATED, PaymentAttempt.Status.CHECKOUT_PENDING)
+            and attempt.close_requested_at is None
+            and not time_up
+        ):
+            return "checkout_open"
+        ended = gateway.close_checkout(provider_session_id=attempt.provider_session_id)
+        if ended == CHECKOUT_COLLECTED:
+            # Its provider says a payment is being made through it. Recorded as
+            # settling, the provider's word kept, so every path and screen
+            # waits for that payment's own outcome; read again shortly.
+            reconcile_attempt(attempt_id=attempt_id, outcome="processing")
+            return "checkout_collecting"
+        if ended == CHECKOUT_CLOSED:
+            # Closed unpaid by this call: an attempt still waiting on it ends
+            # as its time or its replacement says.
+            ended = "expired" if time_up else "cancelled"
+        if ended == "cancelled" and attempt.close_requested_at is not None:
+            failure_code = "superseded"
+    note = reconcile_attempt(
+        attempt_id=attempt_id, outcome=ended, failure_code=failure_code
+    )
+    # One that had ended already keeps its status: now its checkout is final.
+    return "checkout_final" if note == "already_terminal" else note
+
+
+def _payment_held(attempt_id: int) -> bool:
+    """Whether a payment reported through this attempt is held (G1)."""
+
+    return PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt_id).exists()
+
+
+def _unverified_reason(
+    attempt: PaymentAttempt, *, amount_minor, currency: str
+) -> tuple[str, str] | None:
+    """Why a reported payment is not verified, or None when it is (G1).
+
+    The one meaning of "verified": the provider states an amount that is a
+    whole number of minor units and equals what this attempt asked for, and a
+    currency equal to the attempt's. Anything missing, fractional or
+    different is not verified.
+    """
+
+    expected = int(attempt.provider_amount_minor)
+    whole = type(amount_minor) is int or (
+        type(amount_minor) is float and amount_minor.is_integer()
+    )
+    if not whole:
+        return (
+            "amount_unverifiable",
+            f"The provider reported no whole amount ({amount_minor!r}).",
+        )
+    if int(amount_minor) != expected:
+        return (
+            "amount_mismatch",
+            f"Provider reported {int(amount_minor)}, expected {expected}.",
+        )
+    if str(currency or "").upper() != attempt.payment_currency:
+        return (
+            "currency_mismatch",
+            f"Provider reported {currency or 'no currency'}, "
+            f"expected {attempt.payment_currency}.",
+        )
+    return None
+
+
+def _hold_payment(
+    attempt: PaymentAttempt,
+    *,
+    code: str,
+    message: str,
+    provider_payment_id: str,
+    fields: list[str],
+) -> str:
+    """Hold a locked attempt's reported payment until it is accounted for (G1).
+
+    Money may have moved, so nothing is applied and nothing is forgotten: the
+    order takes no new payment (`HELD_PAYMENT`) until a verified report
+    applies it, its provider's read releases it, or staff record what became
+    of it. No email says the payment failed, and one queued earlier is
+    withdrawn. The reported payment's id is kept for staff to name. A success
+    after a disposition clears it (the audit log keeps it) and its payment's
+    id replaces the one stored. The settle job, which reads the provider
+    meanwhile, is armed in the transaction that records the hold, whichever
+    path found it, and only on the way in: the same report twice changes
+    nothing, and the job's own later reads keep their backoff.
+    """
+
+    if _payment_held(attempt.pk):
+        return attempt.failure_code
+    attempt.status = PaymentAttempt.Status.FAILED
+    attempt.failure_code = code
+    attempt.failure_message = message[:255]
+    fields = [*fields, "status", "failure_code", "failure_message", "updated_at"]
+    if code == PAID_AFTER_DISPOSITION:
+        attempt.provider_payment_id = provider_payment_id[:255]
+        attempt.operational_resolution = ""
+        attempt.operational_resolved_at = None
+        attempt.operational_resolved_by = None
+        attempt.operational_resolution_reason = ""
+        fields += [
+            "provider_payment_id",
+            "operational_resolution",
+            "operational_resolved_at",
+            "operational_resolved_by",
+            "operational_resolution_reason",
+        ]
+    elif provider_payment_id and not attempt.provider_payment_id:
+        attempt.provider_payment_id = provider_payment_id[:255]
+        fields.append("provider_payment_id")
+    attempt.save(update_fields=fields)
+    _cancel_payment_failed_emails(attempt=attempt)
+    logger.error(
+        "finance.payment_held attempt=%s provider=%s code=%s",
+        attempt.pk,
+        attempt.provider,
+        code,
+    )
+    _arm_checkout_settle(attempt.pk)
+    return code
+
+
+@transaction.atomic
+def _release_hold(attempt_id: int, *, outcome: str) -> str:
+    """End a held payment whose provider's read says its checkout took none (G1).
+
+    Under the attempt's row lock, which staff take to record a disposition:
+    only a hold staff never closed, and never one only staff may end
+    (`paid_after_disposition`). It becomes an ordinary failed attempt.
+    """
+
+    attempt = PaymentAttempt.objects.select_for_update(no_key=True).get(pk=attempt_id)
+    if not _payment_held(attempt_id):
+        return "checkout_final"
+    if attempt.failure_code == PAID_AFTER_DISPOSITION:
+        return "payment_held"
+    attempt.failure_code = outcome
+    attempt.failure_message = "Its provider reports no payment through this checkout."
+    attempt.save(update_fields=["failure_code", "failure_message", "updated_at"])
+    logger.warning(
+        "finance.payment_hold_released attempt=%s outcome=%s", attempt.pk, outcome
+    )
+    _publish_payment_failed(attempt, attempt.order)
+    return "payment_released"
+
+
+def _arm_checkout_settle(attempt_id: int, *, run_at: datetime | None = None) -> None:
+    """Make sure a checkout's settle job is pending, due no later than `run_at`.
+
+    The settle job (`provider_reconcile`) is the one durable obligation that
+    drives a checkout to a fate its provider confirms, and it completes only
+    once that fate is known. So it is armed again here whatever an earlier
+    run left it as: finished, failed after its retries, or cancelled. A run
+    in progress is due again by `run_at` once it ends, whatever it answers
+    (G1).
+    """
+
+    run_at = run_at or timezone.now()
+    with transaction.atomic():
+        job, created = ScheduledJob.objects.get_or_create(
+            key=f"provider_reconcile:{attempt_id}",
+            defaults={
+                "kind": ScheduledJob.Kind.PROVIDER_RECONCILE,
+                "run_at": run_at,
+                "payload": {"attempt_id": attempt_id},
+                "max_attempts": CHECKOUT_JOB_ATTEMPTS,
+            },
+        )
+        if created:
+            return
+        # Read under the job's row lock, taken after any other: a run cannot
+        # end, nor the job be claimed, between this read and the write below.
+        job = ScheduledJob.objects.select_for_update(no_key=True).get(pk=job.pk)
+        now = timezone.now()
+        if job.status == ScheduledJob.Status.RUNNING:
+            # Asked again while it runs, perhaps on facts the run read before:
+            # whatever the run then answers, it is due again by then
+            # (`jobs._complete_run`). Later than its claim, so the run's end
+            # tells this request apart.
+            due = max(run_at, now)
+            if job.locked_at is not None and job.run_at > job.locked_at:
+                due = min(due, job.run_at)
+            ScheduledJob.objects.filter(pk=job.pk).update(run_at=due, updated_at=now)
+            return
+        if job.status == ScheduledJob.Status.PENDING:
+            if job.run_at > run_at:
+                ScheduledJob.objects.filter(pk=job.pk).update(
+                    run_at=run_at, updated_at=now
+                )
+            return
+        # Finished, failed after its retries, or cancelled: pending again,
+        # with its full budget.
+        ScheduledJob.objects.filter(pk=job.pk).update(
+            status=ScheduledJob.Status.PENDING,
+            run_at=run_at,
+            attempts=0,
+            max_attempts=CHECKOUT_JOB_ATTEMPTS,
+            locked_at=None,
+            locked_by="",
+            completed_at=None,
+            resolution="",
+            resolved_at=None,
+            resolved_by=None,
+            resolution_reason="",
+            updated_at=now,
+        )
+
+
+def arm_outstanding_attempts(*, limit: int = 100) -> int:
+    """Give each outstanding attempt without one a pending settle job (G1, R3).
+
+    Run by the job loop on every cycle. An outstanding attempt (`OUTSTANDING`)
+    always has a settle job that is pending or running, since that job
+    reports done only once the attempt is no longer outstanding. One with
+    none, or with one that finished, failed or was cancelled, is armed: due
+    now, or after the capped retry delay when its tries ran out, so a provider
+    that keeps failing is not read hot. A pending job is never pulled
+    forward. Taken in id order up to `limit`; an armed one leaves the unarmed
+    set, so every attempt is armed within a known number of cycles. Returns
+    how many were armed.
+    """
+
+    from .jobs import _retry_delay
+
+    settle_job = ScheduledJob.objects.filter(
+        key=Concat(
+            Value("provider_reconcile:"),
+            Cast(OuterRef("pk"), output_field=CharField()),
+        )
+    )
+    unarmed = list(
+        PaymentAttempt.objects.filter(OUTSTANDING)
+        .filter(
+            ~Exists(
+                settle_job.filter(
+                    status__in=(
+                        ScheduledJob.Status.PENDING,
+                        ScheduledJob.Status.RUNNING,
+                    )
+                )
+            )
+        )
+        .annotate(ran_out=Exists(settle_job.filter(status=ScheduledJob.Status.FAILED)))
+        .order_by("pk")
+        .values_list("pk", "ran_out")[:limit]
+    )
+    now = timezone.now()
+    for attempt_id, ran_out in unarmed:
+        _arm_checkout_settle(
+            attempt_id,
+            run_at=now + _retry_delay(CHECKOUT_JOB_ATTEMPTS) if ran_out else now,
+        )
+        logger.warning("finance.outstanding_attempt_rearmed attempt=%s", attempt_id)
+    return len(unarmed)
 
 
 def _checkout_description(order: PaymentOrder) -> str:
@@ -1581,9 +2609,17 @@ def apply_provider_event(event) -> EventOutcome:
     return EventOutcome(handled=True, duplicate=duplicate, note=note)
 
 
-def _normalized_provider_event(event) -> dict:
-    """Safe fields sufficient to replay reconciliation after a process crash."""
+def _normalized_provider_event(event, attempt: PaymentAttempt | None) -> dict:
+    """Safe fields sufficient to replay reconciliation after a process crash.
 
+    The provider's payer address is kept only for an attempt opened with a
+    guest receipt address, the one case where a receipt is owed: with
+    receipts off it is never stored at all (G1).
+    """
+
+    keeps_address = (
+        attempt is not None and attempt.guest_link_id is not None and attempt.guest_email
+    )
     return {
         "outcome": event.outcome,
         "provider_session_id": event.provider_session_id,
@@ -1591,7 +2627,7 @@ def _normalized_provider_event(event) -> dict:
         "reference": event.reference,
         "amount_minor": event.amount_minor,
         "currency": event.currency,
-        "guest_email": event.guest_email,
+        "guest_email": event.guest_email if keeps_address else "",
         "failure_code": event.failure_code,
     }
 
@@ -1622,7 +2658,7 @@ def _persist_provider_event(event) -> tuple[PaymentProviderEvent, bool, bool]:
         if type(live_flag) is bool
         else "legacy_unknown"
     )
-    normalized = _normalized_provider_event(event)
+    normalized = _normalized_provider_event(event, attempt)
     fingerprint = _provider_event_fingerprint(event, normalized)
     # Which provider object this event was about, so a payout-domain event can
     # be correlated without re-reading the payload. Opaque ids only.
@@ -1764,16 +2800,19 @@ def process_provider_event(*, event_id: int) -> str:
         return note
 
     durable_event = _provider_event_from_record(record)
-    attempt = record.attempt or _match_attempt(durable_event)
+    # Bound again on every run, by the stored ids alone: nothing written with
+    # the record decides which attempt it touches (G1).
+    attempt = _match_attempt(durable_event)
     if attempt is None:
-        if durable_event.outcome == "ignored":
-            _finish_event(
-                record.pk,
-                PaymentProviderEvent.ProcessingResult.IGNORED,
-                "no_op_event",
+        if durable_event.outcome == "succeeded":
+            # Not ours by any id we stored, yet money moved: kept, retried and
+            # finally left for a human, never applied to a guess.
+            raise FinanceError(
+                "A provider reported a payment for a checkout this server never stored."
             )
-            return "no_op_event"
-        raise FinanceError("A money-moving provider event has no matching attempt.")
+        note = "no_op_event" if durable_event.outcome == "ignored" else "unknown_checkout"
+        _finish_event(record.pk, PaymentProviderEvent.ProcessingResult.IGNORED, note)
+        return note
 
     if record.attempt_id != attempt.pk:
         PaymentProviderEvent.objects.filter(pk=record.pk).update(
@@ -1812,27 +2851,19 @@ def process_provider_event(*, event_id: int) -> str:
     return note
 
 
-def _reference_uuid(reference) -> uuid.UUID | None:
-    """Read a provider-echoed reference as an order reference, or as nothing.
+def _match_attempt(event) -> PaymentAttempt | None:
+    """The attempt that stored the provider object an event names, or none.
 
-    `client_reference_id` is free text the provider hands back verbatim, and
-    anything able to open a Checkout Session on this account chooses it. Our
-    own references are UUIDs, so a value that is not one cannot name an order.
-    Passing it to a `UUIDField` lookup raises `ValidationError` out of the
-    webhook view, which answers 500 and asks the provider to redeliver the same
-    poisoned event forever. Refusing it here keeps one malformed reference from
-    wedging the whole endpoint for every other event behind it.
+    An event is about the checkout it names, and binds only to the attempt
+    that stored that checkout's id, or the payment id recorded with its
+    success. A checkout's id is stored before its URL leaves the server, so
+    nobody can pay through a checkout this server has not stored, and an
+    event naming none it stored is about nothing of ours. Nothing else an
+    event carries (an order reference, metadata a request set, an attempt id)
+    ever binds it: anything able to open a checkout on the same account can
+    write those, and an order has many attempts (G1).
     """
 
-    if not reference:
-        return None
-    try:
-        return uuid.UUID(str(reference))
-    except (AttributeError, TypeError, ValueError):
-        return None
-
-
-def _match_attempt(event) -> PaymentAttempt | None:
     queryset = PaymentAttempt.objects.select_related("order")
     if event.provider_session_id:
         found = queryset.filter(
@@ -1841,27 +2872,9 @@ def _match_attempt(event) -> PaymentAttempt | None:
         if found is not None:
             return found
     if event.provider_payment_id:
-        found = queryset.filter(
+        return queryset.filter(
             provider=event.provider, provider_payment_id=event.provider_payment_id
         ).first()
-        if found is not None:
-            return found
-    reference = _reference_uuid(event.reference)
-    if reference is not None:
-        # The provider echoed our order reference. This fallback exists for one
-        # case only: an event that arrives before we managed to store the
-        # session id. It is therefore restricted to an attempt that has no
-        # session id yet, so a late event can never be bound to the wrong
-        # attempt on an order that has several.
-        order = PaymentOrder.objects.filter(public_reference=reference).first()
-        if order is not None:
-            return (
-                queryset.filter(
-                    order=order, provider=event.provider, provider_session_id=""
-                )
-                .order_by("-created_at")
-                .first()
-            )
     return None
 
 
@@ -1874,9 +2887,10 @@ def _finish_event(event_id: int, result: str, note: str) -> None:
         next_retry_at=None,
         processed_at=timezone.now(),
     )
+    # A running job writes its own end (R4).
     ScheduledJob.objects.filter(
         key=f"provider_event_process:{event_id}",
-        status__in=(ScheduledJob.Status.PENDING, ScheduledJob.Status.RUNNING),
+        status=ScheduledJob.Status.PENDING,
     ).update(
         status=ScheduledJob.Status.SUCCEEDED,
         last_result=note[:255],
@@ -1927,6 +2941,27 @@ def _mark_event_retryable(event_id: int, exc: Exception) -> None:
     _schedule_event_processing(event_id, run_at=retry_at)
 
 
+def _publish_payment_failed(attempt: PaymentAttempt, order: PaymentOrder) -> None:
+    """Announce an attempt that ended without money on `payment.failed`.
+
+    Announcing it on `payment.captured` would let a client render success for
+    a payment that never happened.
+    """
+
+    _publish(
+        channels.PAYMENT_FAILED,
+        {
+            **payment_resources(order),
+            "order_reference": str(order.public_reference),
+            "attempt_id": attempt.pk,
+            "status": attempt.status,
+            "failure_code": attempt.failure_code,
+            "purpose": order.purpose,
+        },
+        targets=[order.owner_id],
+    )
+
+
 @transaction.atomic
 def reconcile_attempt(
     *,
@@ -1938,13 +2973,18 @@ def reconcile_attempt(
     guest_email: str = "",
     failure_code: str = "",
 ) -> str:
-    """Move one attempt to a terminal state and reconcile its order.
+    """Record a provider's word on one attempt, and reconcile its order.
 
-    Amount and currency are verified against what the server asked for. A
-    success whose provider amount does not match the attempt is not applied:
-    that is either a tampered redirect-driven forgery or a provider-side
-    mismatch, and in both cases silently funding a Deal would be the wrong
-    answer.
+    The one writer of `checkout_final_at`: a final outcome for a stored
+    checkout is written in the same UPDATE as the terminal status it is
+    recorded with (G1).
+
+    A reported success is applied only when it is verified
+    (`_unverified_reason`); otherwise it is held (`_hold_payment`). Under the
+    attempt's row lock, which staff take too, an automatic path obeys what
+    staff recorded: a success on an attempt they closed is never applied. A
+    report of the payment a `returned` disposition names changes nothing; any
+    other holds it again as `paid_after_disposition`, which only staff end.
     """
 
     # Read only immutable foreign keys first, then acquire the complete domain
@@ -1962,8 +3002,26 @@ def reconcile_attempt(
     require_object_mode(attempt.provider_mode)
     require_order_mode(order)
 
-    if attempt.guest_link_id and guest_email and attempt.guest_email != guest_email:
-        attempt.guest_email = guest_email[:254]
+    # Every caller reports an outcome of the provider's for this stored
+    # checkout, or how its provider confirmed it ended: it takes no further
+    # payment. Saved only with the terminal status below (G1).
+    final: list[str] = []
+    if (
+        outcome in FINAL_CHECKOUT_OUTCOMES
+        and attempt.provider_session_id
+        and attempt.checkout_final_at is None
+    ):
+        attempt.checkout_final_at = timezone.now()
+        final = ["checkout_final_at"]
+
+    # The provider's address replaces only one the guest gave at checkout: an
+    # attempt opened with receipts off has none, and is never given one, so no
+    # receipt is sent for it (G1).
+    guest_email = (
+        guest_email[:254] if attempt.guest_link_id and attempt.guest_email else ""
+    )
+    if guest_email and attempt.guest_email != guest_email:
+        attempt.guest_email = guest_email
         attempt.save(update_fields=["guest_email", "updated_at"])
 
     if outcome == "processing":
@@ -1984,9 +3042,11 @@ def reconcile_attempt(
             _recompute_order_money(order)
             return "already_succeeded"
         if outcome != "succeeded":
+            if final:
+                attempt.save(update_fields=[*final, "updated_at"])
             return "already_terminal"
         # A success arriving after we locally expired or cancelled the attempt
-        # is still real money. Fall through and apply it, possibly unapplied.
+        # is still real money: held or applied below, possibly unapplied.
 
     if outcome != "succeeded":
         attempt.status = {
@@ -1995,99 +3055,80 @@ def reconcile_attempt(
             "cancelled": PaymentAttempt.Status.CANCELLED,
         }.get(outcome, PaymentAttempt.Status.FAILED)
         attempt.failure_code = (failure_code or outcome)[:64]
-        attempt.save(update_fields=["status", "failure_code", "updated_at"])
+        attempt.save(update_fields=["status", "failure_code", "updated_at", *final])
         _recompute_order_money(order)
         _enqueue_payment_failed_email(attempt=attempt, order=order)
-        # An attempt that ended without money travels on `payment.failed`.
-        # Announcing a failure on `payment.captured` would let a client render
-        # success for a payment that never happened.
-        _publish(
-            channels.PAYMENT_FAILED,
-            {
-                **payment_resources(order),
-                "order_reference": str(order.public_reference),
-                "attempt_id": attempt.pk,
-                "status": attempt.status,
-                "failure_code": attempt.failure_code,
-                "purpose": order.purpose,
-            },
-            targets=[order.owner_id],
-        )
+        _publish_payment_failed(attempt, order)
         return f"attempt_{attempt.status}"
 
-    # A success has to state what was charged. Applying an unverifiable amount
-    # would mean trusting the outcome label alone, which is exactly the
-    # tampering surface the amount check exists to close.
-    if provider_amount_minor is None:
-        attempt.status = PaymentAttempt.Status.FAILED
-        attempt.failure_code = "amount_unverifiable"
-        attempt.failure_message = "The provider reported no amount for a success."
-        attempt.save(
-            update_fields=["status", "failure_code", "failure_message", "updated_at"]
+    if attempt.operational_resolution:
+        # Staff recorded what became of this payment (R5).
+        if (
+            attempt.operational_resolution
+            == PaymentAttempt.OperationalResolution.RETURNED
+            and provider_payment_id
+            and provider_payment_id[:255] == attempt.provider_payment_id
+        ):
+            return "payment_already_returned"
+        return _hold_payment(
+            attempt,
+            code=PAID_AFTER_DISPOSITION,
+            message="A payment was reported after staff closed this item.",
+            provider_payment_id=provider_payment_id,
+            fields=final,
         )
-        _enqueue_payment_failed_email(attempt=attempt, order=order)
-        logger.error(
-            "finance.amount_unverifiable attempt=%s provider=%s",
-            attempt.pk,
-            attempt.provider,
+    if attempt.failure_code == PAID_AFTER_DISPOSITION:
+        # Held again after a disposition: only staff end it.
+        return "payment_held"
+    # A success has to state what was charged, verifiably. Applying anything
+    # less would mean trusting the outcome label alone, which is exactly the
+    # tampering surface this check exists to close.
+    unverified = _unverified_reason(
+        attempt, amount_minor=provider_amount_minor, currency=provider_currency
+    )
+    if unverified is not None:
+        code, message = unverified
+        return _hold_payment(
+            attempt,
+            code=code,
+            message=message,
+            provider_payment_id=provider_payment_id,
+            fields=final,
         )
-        return "amount_unverifiable"
-    if provider_amount_minor is not None:
-        expected = int(attempt.provider_amount_minor)
-        if int(provider_amount_minor) != expected:
-            attempt.status = PaymentAttempt.Status.FAILED
-            attempt.failure_code = "amount_mismatch"
-            attempt.failure_message = (
-                f"Provider reported {provider_amount_minor}, expected {expected}."
-            )[:255]
-            attempt.save(
-                update_fields=[
-                    "status",
-                    "failure_code",
-                    "failure_message",
-                    "updated_at",
-                ]
-            )
-            _enqueue_payment_failed_email(attempt=attempt, order=order)
-            logger.error(
-                "finance.amount_mismatch attempt=%s provider=%s",
-                attempt.pk,
-                attempt.provider,
-            )
-            return "amount_mismatch"
-    if provider_currency and provider_currency.upper() != attempt.payment_currency:
-        attempt.status = PaymentAttempt.Status.FAILED
-        attempt.failure_code = "currency_mismatch"
-        attempt.save(update_fields=["status", "failure_code", "updated_at"])
-        _enqueue_payment_failed_email(attempt=attempt, order=order)
-        logger.error(
-            "finance.currency_mismatch attempt=%s provider=%s",
-            attempt.pk,
-            attempt.provider,
-        )
-        return "currency_mismatch"
 
     now = timezone.now()
     # Money that the obligation cannot absorb is recorded honestly and refunded,
     # never quietly dropped and never allowed to fund anything twice.
-    absorbable = order.cancelled_at is None and order.outstanding_eur_cents >= int(
-        attempt.amount_eur_cents
+    deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
+    absorbable = (
+        order.cancelled_at is None
+        and order.outstanding_eur_cents >= attempt.amount_eur_cents
+        and (not deal_balance or order.is_collectable)
     )
+    route = None
+    if absorbable and deal_balance:
+        sources = applied_sources(order)
+        try:
+            route = preflight(
+                order=order, provider=attempt.provider, mode=attempt.provider_mode,
+                methods=order_methods(order, lock=True), sources=sources, incoming=attempt,
+            )
+        except (FundingRefused, ProviderConfigurationInvalid):
+            absorbable = False
+
     attempt.status = PaymentAttempt.Status.SUCCEEDED
     attempt.succeeded_at = now
     attempt.is_unapplied = not absorbable
     if provider_payment_id:
         attempt.provider_payment_id = provider_payment_id[:255]
-    if guest_email:
-        attempt.guest_email = guest_email[:254]
     attempt.save(
         update_fields=[
             "status",
             "succeeded_at",
             "is_unapplied",
             "provider_payment_id",
-            "guest_email",
             "updated_at",
+            *final,
         ]
     )
     _cancel_payment_failed_emails(attempt=attempt)
@@ -2128,7 +3169,7 @@ def reconcile_attempt(
         if order.status == PaymentOrder.Status.PAID:
             _publish_request_after_deposit(order, at=now)
     elif order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
-        _fund_deal_if_covered(order)
+        _fund_deal_if_covered(order, route=route)
 
     _publish(
         channels.PAYMENT_CAPTURED,
@@ -2599,10 +3640,11 @@ def mark_refund_succeeded(
         deal_id=order.deal_id,
     )
     _recompute_order_money(order)
+    # A running job writes its own end (R4).
     ScheduledJob.objects.filter(
         kind=ScheduledJob.Kind.REFUND_RECONCILE,
         payload__refund_id=refund.pk,
-        status__in=(ScheduledJob.Status.PENDING, ScheduledJob.Status.RUNNING),
+        status=ScheduledJob.Status.PENDING,
     ).update(
         status=ScheduledJob.Status.SUCCEEDED,
         last_result="refund_succeeded",
@@ -2760,21 +3802,8 @@ def cancel_order(*, order_id: int, reason: str) -> PaymentOrder:
     # provider success fund a Deal that no longer exists.
     order.save(update_fields=["cancelled_at", "updated_at"])
     _release_deposit_credit(order)
-    PaymentAttempt.objects.filter(
-        order=order, status__in=PaymentAttempt.OPEN_STATUSES
-    ).update(
-        status=PaymentAttempt.Status.CANCELLED,
-        failure_code=reason[:64],
-        updated_at=timezone.now(),
-    )
+    _stop_collecting_attempts(order, reason=reason)
     _recompute_order_money(order)
-    ScheduledJob.objects.filter(
-        kind=ScheduledJob.Kind.ATTEMPT_EXPIRY,
-        status=ScheduledJob.Status.PENDING,
-        payload__attempt_id__in=list(
-            PaymentAttempt.objects.filter(order=order).values_list("pk", flat=True)
-        ),
-    ).update(status=ScheduledJob.Status.CANCELLED, updated_at=timezone.now())
     return order
 
 
@@ -2798,22 +3827,42 @@ def close_order_to_collection(*, order_id: int, reason: str) -> PaymentOrder:
     if order.cancelled_at is None:
         order.cancelled_at = timezone.now()
         order.save(update_fields=["cancelled_at", "updated_at"])
-    PaymentAttempt.objects.filter(
-        order=order, status__in=PaymentAttempt.OPEN_STATUSES
-    ).update(
-        status=PaymentAttempt.Status.CANCELLED,
-        failure_code=reason[:64],
-        updated_at=timezone.now(),
+    _stop_collecting_attempts(order, reason=reason)
+    _recompute_order_money(order)
+    return order
+
+
+def _stop_collecting_attempts(order: PaymentOrder, *, reason: str) -> None:
+    """End a closed order's open attempts, and settle their checkouts (G1).
+
+    Called under the order lock, once the order no longer collects. Each
+    attempt ends now, so nothing funds the order from it. One whose checkout
+    was stored may have been handed out, so its close is asked for
+    (`_record_close_intent`) and its settle job closes the checkout a payer
+    may still hold, recording a payment made through it first, which lands as
+    unapplied and is refunded. A payment already settling is left to its own
+    outcome, which its settle job follows.
+    """
+
+    now = timezone.now()
+    ended: list[int] = []
+    attempts = (
+        PaymentAttempt.objects.select_for_update(no_key=True)
+        .filter(order=order, status__in=PaymentAttempt.OPEN_STATUSES)
+        .exclude(status=PaymentAttempt.Status.PROCESSING)
     )
+    for attempt in attempts:
+        attempt.status = PaymentAttempt.Status.CANCELLED
+        attempt.failure_code = reason[:64]
+        attempt.save(update_fields=["status", "failure_code", "updated_at"])
+        if attempt.provider_session_id:
+            _record_close_intent(attempt, at=now)
+        ended.append(attempt.pk)
     ScheduledJob.objects.filter(
         kind=ScheduledJob.Kind.ATTEMPT_EXPIRY,
         status=ScheduledJob.Status.PENDING,
-        payload__attempt_id__in=list(
-            PaymentAttempt.objects.filter(order=order).values_list("pk", flat=True)
-        ),
-    ).update(status=ScheduledJob.Status.CANCELLED, updated_at=timezone.now())
-    _recompute_order_money(order)
-    return order
+        payload__attempt_id__in=ended,
+    ).update(status=ScheduledJob.Status.CANCELLED, updated_at=now)
 
 
 def _release_deposit_credit(order: PaymentOrder) -> int:
@@ -2953,13 +4002,17 @@ class GuestLinkStatus:
 
 
 def _guest_checkout_open(*, order_id: int, link_id: int) -> bool:
-    """A payer holding this link is partway through a hosted checkout."""
+    """A payer holding this link is partway through a hosted checkout.
 
-    return PaymentAttempt.objects.filter(
-        order_id=order_id,
-        guest_link_id=link_id,
-        status__in=PaymentAttempt.OPEN_STATUSES,
-    ).exists()
+    An open attempt, or a checkout opened through the link that may still take
+    a payment whatever its attempt's status (`LIVE_CHECKOUT`, G1).
+    """
+
+    return (
+        PaymentAttempt.objects.filter(order_id=order_id, guest_link_id=link_id)
+        .filter(Q(status__in=PaymentAttempt.OPEN_STATUSES) | LIVE_CHECKOUT)
+        .exists()
+    )
 
 
 def guest_link_status(*, order_id: int, actor_id: int) -> GuestLinkStatus:
@@ -3006,7 +4059,7 @@ def guest_link_status(*, order_id: int, actor_id: int) -> GuestLinkStatus:
         link=newest,
         token=recover_guest_token(newest) if active else None,
         checkout_in_progress=in_progress,
-        can_create=payable and not in_progress,
+        can_create=payable and not in_progress and bool(order_payment_options(order, guest_only=True).providers),
         can_revoke=active and not in_progress,
     )
 
@@ -3082,6 +4135,8 @@ def create_guest_link(
             )
             .first()
         )
+        if not order_payment_options(order, policy=policy, guest_only=True, lock=True).providers:
+            raise FundingRefused("payment_unavailable", "Third-party payment is not available for this order.")
         if reuse_live and live is not None:
             shown = recover_guest_token(live)
             if shown is not None:
@@ -3131,30 +4186,46 @@ def create_guest_link(
     return IssuedGuestLink(link=link, token=token, reissued=reissued)
 
 
-def resolve_guest_link(token: str) -> GuestPaymentLink:
-    """Look a guest token up by hash, or refuse with one uniform failure.
-
-    Every rejection — unknown, expired, revoked, already used, or attached to an
-    order that has closed — raises the same `guest_link_invalid`. A guest can
-    therefore learn nothing about which orders exist by probing.
-    """
-
+def find_guest_link(token: str) -> GuestPaymentLink | None:
     if not token or len(token) > 512:
-        raise GuestLinkInvalid("This payment link is not valid.")
-    link = (
+        return None
+    return (
         GuestPaymentLink.objects.select_related("order")
         .filter(token_hash=hash_guest_token(token))
         .first()
     )
-    now = timezone.now()
-    if (
-        link is None
-        or link.revoked_at is not None
-        or link.consumed_at is not None
-        or link.expires_at <= now
-        or not link.order.is_collectable
-        or link.order.outstanding_eur_cents <= 0
-    ):
+
+
+def resolve_guest_link(token: str) -> GuestPaymentLink:
+    """Find a link eligible to start checkout. The write rechecks under the lock."""
+    link = find_guest_link(token)
+    if link is None:
+        raise GuestLinkInvalid("This payment link is not valid.")
+    eligibility = next_checkout(
+        link.order, available=set(), guest_link=link, attempts=[]
+    )
+    if isinstance(eligibility.refusal, GuestLinkInvalid):
+        raise eligibility.refusal
+    return link
+
+
+def _recheck_guest_link(*, order: PaymentOrder, link_id: int) -> GuestPaymentLink:
+    """The guest link read again, under the order lock the caller holds (G1).
+
+    `resolve_guest_link` reads without a lock, so a revocation or a replacement
+    can commit between that read and the checkout. Both take this order's lock
+    first (`revoke_guest_link`, `create_guest_link`), so with it held this read
+    is final: a link stopped before the lock is refused here, and a stop that
+    comes after it finds the open checkout and is refused itself. A link pays
+    its own order and no other. Every refusal is the same `guest_link_invalid`.
+    """
+
+    link = (
+        GuestPaymentLink.objects.select_for_update(no_key=True)
+        .filter(pk=link_id, order=order)
+        .first()
+    )
+    if link is None:
         raise GuestLinkInvalid("This payment link is not valid.")
     return link
 
@@ -3198,7 +4269,7 @@ def guest_receipt_email_required() -> bool:
     return bool(getattr(settings, "TRANSACTIONAL_EMAIL_ENABLED", False))
 
 
-def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy) -> dict:
+def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy | None = None) -> dict:
     """The entire payload a guest is entitled to see.
 
     Amount, currency, a generic description and an expiry. No sender, no
@@ -3206,7 +4277,13 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy) -> dict:
     """
 
     order = link.order
+    # A guest never resumes a checkout, so the neutral state needs no rail lookup.
+    upcoming = next_checkout(order, available=set(), guest_link=link)
+    if upcoming.state in ("paid", "inactive"):
+        return {"checkout_state": upcoming.state}
+    providers = order_payment_options(order, guest_only=True, policy=policy).providers
     return {
+        **({"payment_options_reason": "payment_unavailable"} if not providers else {}),
         "amount_eur_cents": order.outstanding_eur_cents,
         "currency": "EUR",
         "purpose": order.purpose,
@@ -3221,128 +4298,15 @@ def guest_payment_view(link: GuestPaymentLink, *, policy: Phase3Policy) -> dict:
         # Guest rails carry the same settlement preview as the signed-in
         # screen. Chargily reports `supports_guest_payment = False`, so it is
         # filtered out here rather than offered and refused at the tap.
-        "providers": [
-            row
-            for row in provider_options(
-                policy,
-                amount_eur_cents=order.outstanding_eur_cents,
-                guest_only=True,
-            )
-            if row["available"]
-        ],
+        "providers": providers,
+        # "in_progress" while a tap would be told a payment is under way, so
+        # the page offers to check again rather than a button the server
+        # would refuse (G1). Nothing about who is paying.
+        "checkout_state": upcoming.state,
     }
 
 
 # --- payouts -----------------------------------------------------------------
-
-
-def resolve_payout_method(
-    *,
-    traveler_id: int,
-    funding_provider: str,
-    policy: Phase3Policy,
-    query_provider_capability: bool = True,
-) -> tuple[str, str]:
-    """Decide how a traveler will be paid. Returns (method, reason).
-
-    No country heuristic exists here. An automatic Stripe transfer requires all
-    of: the policy allowing it, a Stripe-connected payout method on file, and
-    Stripe itself reporting that the account's payouts and transfers are live.
-    Anything else — including a Chargily-funded Deal, which does not imply a
-    Chargily payout rail — falls back to the manual queue.
-    """
-
-    if not policy.payout.auto_stripe_enabled:
-        return Payout.Method.MANUAL, "auto_payout_disabled"
-
-    method = (
-        TravelerPayoutMethod.objects.filter(
-            traveler_id=traveler_id,
-            method=TravelerPayoutMethod.Method.STRIPE_CONNECT,
-        )
-        .order_by("-is_default", "-updated_at")
-        .first()
-    )
-    if method is None or not method.provider_account_id:
-        return Payout.Method.MANUAL, "no_connected_account"
-    if not method.payouts_enabled:
-        return Payout.Method.MANUAL, "capability_not_reported"
-    if not query_provider_capability:
-        # Deal funding runs while the complete financial/domain aggregate is
-        # locked. A provider capability HTTP request does not belong there;
-        # keep the payout conservatively manual/not-eligible until a later
-        # out-of-transaction capability refresh or Phase 4 release check.
-        return Payout.Method.MANUAL, "capability_refresh_deferred"
-
-    from .providers import StripeGateway
-
-    gateway = StripeGateway()
-    if not gateway.is_configured():
-        return Payout.Method.MANUAL, "stripe_not_configured"
-    capability = gateway.payout_capability(account_id=method.provider_account_id)
-    if not capability.available:
-        return Payout.Method.MANUAL, capability.reason or "capability_unavailable"
-    return Payout.Method.STRIPE_TRANSFER, ""
-
-
-def ensure_payout_for_deal(
-    *,
-    deal_id: int,
-    traveler_id: int,
-    amount_eur_cents: int,
-    funding_provider: str = "",
-    policy: Phase3Policy | None = None,
-    query_provider_capability: bool = True,
-) -> Payout:
-    """Create the traveler's payout record for a funded Deal.
-
-    It is created `not_eligible` and Phase 3 contains no code path that
-    advances it. Release depends on delivery confirmation, the 48-hour
-    protection window and dispute state, all of which are Phase 4; the
-    `fin_payout_release_requires_eligibility` check constraint makes that
-    boundary structural rather than a convention.
-    """
-
-    if settings.PAYOUT_PROFILES_ENABLED:
-        from .payout_snapshots import create_snapshot
-
-        return create_snapshot(
-            deal_id=deal_id, traveler_id=traveler_id, amount_eur_cents=amount_eur_cents
-        )
-    from .payout_snapshots import deal_funding_order, funding_attempt
-
-    policy = policy or phase3_policy()
-    method, reason = resolve_payout_method(
-        traveler_id=traveler_id,
-        funding_provider=funding_provider,
-        policy=policy,
-        query_provider_capability=query_provider_capability,
-    )
-    # The payout is money of the environment that funded it, as on the
-    # profile path (`create_snapshot`); `legacy_unknown` only when no
-    # capture funded the Deal.
-    order = deal_funding_order(deal_id)
-    source = funding_attempt(order) if order else None
-    payout, created = Payout.objects.get_or_create(
-        deal_id=deal_id,
-        defaults={
-            "traveler_id": traveler_id,
-            "amount_eur_cents": amount_eur_cents,
-            "provider_mode": source.provider_mode if source else "legacy_unknown",
-            "method": method,
-            "status": Payout.Status.NOT_ELIGIBLE,
-            "notes": f"Payout method resolved as {method}: {reason or 'capability_available'}",
-        },
-    )
-    if created:
-        schedule_job(
-            kind=ScheduledJob.Kind.PAYOUT_RELEASE_CHECK,
-            key=f"payout_release_check:{payout.pk}",
-            run_at=timezone.now()
-            + timedelta(seconds=max(policy.payout.protection_window_seconds, 3_600)),
-            payload={"payout_id": payout.pk},
-        )
-    return payout
 
 
 @transaction.atomic
@@ -3357,85 +4321,17 @@ def complete_manual_payout(
     receipt_url: str = "",
     notes: str = "",
 ) -> Payout:
-    """Record that an operator actually sent a traveler their money.
-
-    Refuses unless Phase 4 has already made the payout eligible. That is not a
-    formality: it is the reason Phase 3 cannot pay a traveler before delivery
-    confirmation and the protection window, no matter what an admin clicks.
-
-    Every completion carries evidence — actor, reference, currency, amount and
-    the rate used — and the `fin_payout_paid_requires_evidence` constraint
-    refuses a `paid` row without it. Idempotent: a double submit returns the
-    already-settled row.
-    """
-
+    """Refuse staff-supplied payout economics at the old completion entry point."""
     payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     from .mode_safety import require_object_mode
 
     require_object_mode(payout.provider_mode)
-    if payout.snapshot_version:
-        raise PayoutNotReleasable(
-            "Versioned payouts require the future receipt/provider execution service."
-        )
-    if payout.status == Payout.Status.PAID:
+    if payout.status == Payout.Status.PAID and not payout.snapshot_version:
         return payout
-    if payout.block_reason == "legacy_instruction_required":
-        raise PayoutNotReleasable(
-            "Legacy payout instructions require reviewed remediation."
-        )
-    if payout.status not in (
-        Payout.Status.ELIGIBLE,
-        Payout.Status.SCHEDULED,
-        Payout.Status.PROCESSING,
-    ):
-        raise PayoutNotReleasable(
-            "This payout has not been released for settlement.",
-            payout_status=payout.status,
-        )
-    if not reference.strip():
-        raise PayoutNotReleasable("A manual payout requires a transfer reference.")
-    if payout_amount_minor <= 0:
-        raise PayoutNotReleasable("A manual payout amount must be positive.")
-
-    currency = payout_currency.upper()
-    if currency not in CURRENCY_EXPONENTS:
-        raise PayoutNotReleasable(f"Unsupported payout currency {currency!r}.")
-    if currency != "EUR" and not fx_rate_micros:
-        raise PayoutNotReleasable(
-            "A non-EUR payout must record the exchange rate that was used."
-        )
-
-    payout.status = Payout.Status.PAID
-    payout.method = Payout.Method.MANUAL
-    payout.payout_currency = currency
-    payout.payout_amount_minor = payout_amount_minor
-    payout.payout_amount_exponent = CURRENCY_EXPONENTS[currency]
-    payout.fx_rate_micros = fx_rate_micros
-    payout.reference = reference.strip()[:128]
-    payout.receipt_url = receipt_url[:1024]
-    payout.admin_actor_id = admin_actor_id
-    payout.notes = (notes or payout.notes)[:2000]
-    payout.paid_at = timezone.now()
-    payout.save()
-
-    ledger.record_payout(
-        payout_id=payout.pk,
-        deal_id=payout.deal_id,
-        traveler_id=payout.traveler_id,
-        amount_eur_cents=int(payout.amount_eur_cents),
+    raise PayoutNotReleasable(
+        "Settlement requires a frozen payout instruction and reviewed receipt.",
+        payout_status=payout.status,
     )
-    _publish(
-        channels.PAYOUT_STATUS_CHANGED,
-        {**deal_resources(payout.deal), "status": payout.status},
-        targets=[payout.traveler_id],
-    )
-    logger.info(
-        "finance.manual_payout_settled payout=%s actor=%s currency=%s",
-        payout.pk,
-        admin_actor_id,
-        currency,
-    )
-    return payout
 
 
 # --- durable scheduling ------------------------------------------------------

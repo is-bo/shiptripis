@@ -423,8 +423,9 @@ void main() {
       final l = _l(tester);
       await tester.tap(find.text('Priced'));
       await tester.pumpAndSettle();
-      expect(find.text(l.tripPrice), findsOneWidget);
-      // The card underneath and the preview on top.
+      // The card underneath and the preview's capacity panel on top. The
+      // preview no longer repeats a "Price" row label; the price line itself
+      // says what it is.
       expect(find.text(l.tripPriceFrom('€12.00', '€15.00')), findsNWidgets(2));
     });
   });

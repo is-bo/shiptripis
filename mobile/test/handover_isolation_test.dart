@@ -102,60 +102,55 @@ void main() {
 
     test('nothing writes a handover code to storage', () {
       final storageWriters = _grepLib(RegExp(r'\.write\(\s*key:'));
-      // Session/push storage is the only place anything is persisted at all,
-      // and it never stores handover code material.
+      // The session record and the phone's own keys are the only places
+      // anything is persisted at all, and neither stores handover code
+      // material.
       for (final file in storageWriters) {
         expect(
           file,
-          anyOf(
-            contains('token_store.dart'),
-            contains('pending_pick_store.dart'),
-          ),
+          anyOf(contains('token_store.dart'), contains('session_core.dart')),
           reason: 'unexpected secure-storage write in $file',
         );
       }
 
-      // And the keys it writes are exactly the ones it is allowed to hold.
-      // The account snapshot (K5) is the user's own presentation profile —
-      // its key set is pinned in k5_session_snapshot_test.dart.
+      // The session core writes one key: the record of the sign-in (its
+      // tokens and the account's own presentation profile, whose fields are
+      // pinned in k5_session_snapshot_test.dart) and of the ended sign-ins.
+      final core = File(
+        'lib/core/session/session_core.dart',
+      ).readAsStringSync();
+      expect(
+        RegExp(
+          r'\.write\(\s*key:\s*([A-Za-z_]+)',
+        ).allMatches(core).map((m) => m.group(1)).toSet(),
+        {'recordKey'},
+      );
+
+      // And the phone's keys are exactly the six it is allowed to hold.
       final store = File(
         'lib/core/session/token_store.dart',
       ).readAsStringSync();
       final written = RegExp(
-        r'\.write\(\s*key:\s*(_k[A-Za-z]+)',
+        // A key is written directly, or through the counter helper.
+        r'(?:\.write\(\s*key:\s*|_addToCounter\(\s*)(_k[A-Za-z]+)',
       ).allMatches(store).map((m) => m.group(1)).toSet();
       expect(
         written,
         {
-          '_kAccess',
-          '_kRefresh',
-          '_kAccountSnapshot',
           '_kRoleContext',
           '_kLocale',
           '_kInstallationId',
           '_kPendingPushToken',
+          '_kPushPermissionRequests',
+          '_kPushBindingSequence',
         },
         reason:
-            'secure storage may hold session/push tokens, the account’s '
-            'own profile snapshot, a random install ID, a role and a locale '
+            'the phone\'s keys may hold a pending push token, a random '
+            'install ID, a count of '
+            'notification permission requests, the number of the newest push '
+            'registration, a role and a locale '
             '— never code material, a guest token or recipient details',
       );
-
-      // The eighth key is not in the token store: which pick had the photo
-      // picker open (a purpose and a nonce), so the next pick knows an earlier
-      // one may still answer. It names no code, token, account or person, and
-      // lives in its own store (on Android, in preferences written with
-      // `commit()`, because secure storage's `apply()` cannot report failure).
-      final pickStore = File(
-        'lib/core/session/pending_pick_store.dart',
-      ).readAsStringSync();
-      expect(
-        RegExp(
-          r'\.write\(\s*key:\s*([A-Za-z]+)',
-        ).allMatches(pickStore).map((m) => m.group(1)).toSet(),
-        {'key'},
-      );
-      expect(pickStore, contains("static const key = 'media.pending_pick';"));
     });
 
     test('nothing logs anything', () {

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from django.contrib.auth.models import Group
 from django.db.models import Sum
 from django.test import TestCase
@@ -45,6 +47,9 @@ from apps.disputes.services import (
 from apps.finance.models import PaymentRefund, Payout
 from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.settlement import assert_deal_reconciles, read_deal_money
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def client_for(user) -> APIClient:
@@ -279,7 +284,7 @@ class DisputeVersusProtectionExpiryTests(TestCase):
         scenario = delivered_scenario(self.client, prefix="race-b")
         deadline = scenario.deal.protection_ends_at
         with freeze_at(deadline):
-            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "released"
+            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "payout_eligible"
         assert Payout.objects.get(deal_id=scenario.deal.pk).status == (
             Payout.Status.ELIGIBLE
         )
@@ -299,7 +304,7 @@ class DisputeVersusProtectionExpiryTests(TestCase):
         scenario = delivered_scenario(self.client, prefix="race-c")
         deadline = scenario.deal.protection_ends_at
         with freeze_at(deadline):
-            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "released"
+            assert evaluate_payout_release(deal_id=scenario.deal.pk) == "payout_eligible"
         with freeze_at(deadline + timedelta(minutes=5)):
             with self.assertRaises(DisputeError) as caught:
                 open_dispute(
@@ -576,10 +581,10 @@ class DisputeApiTests(TestCase):
 
     def test_the_admin_queue_requires_the_named_permission(self):
         plain = staff_client_for(self.scenario.outsider)
-        assert plain.get(reverse("disputes-admin-list")).status_code in (403, 401)
+        assert plain.get(reverse("admin-dispute-list")).status_code in (403, 401)
 
         support = grant(self.scenario.outsider, "Support")
-        allowed = staff_client_for(support).get(reverse("disputes-admin-list"))
+        allowed = staff_client_for(support).get(reverse("admin-dispute-list"))
         assert allowed.status_code == 200
 
     def test_resolving_requires_more_than_the_viewing_permission(self):

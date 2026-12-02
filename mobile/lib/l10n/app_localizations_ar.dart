@@ -16,7 +16,7 @@ class LAr extends L {
 
   @override
   String get payoutLegalCountryBody =>
-      'اختر البلد المسجّل لحسابك لدى Stripe للموافقة على إعداد تحويل الأرباح. إذا لم تجد بلدك، استخدم تحويل الأرباح بالدينار الجزائري.';
+      'اختر البلد المسجّل فيه حسابك لدى Stripe قانونيًا.';
 
   @override
   String get appName => 'Wassla';
@@ -77,6 +77,9 @@ class LAr extends L {
 
   @override
   String get actionClear => 'مسح';
+
+  @override
+  String get actionStartOver => 'البدء من جديد';
 
   @override
   String get actionContactSupport => 'التواصل مع الدعم';
@@ -160,7 +163,7 @@ class LAr extends L {
 
   @override
   String get validationCcpNumberDigits =>
-      'يجب أن يحتوي رقم حساب CCP على رقم واحد إلى 20 رقمًا';
+      'يجب أن يحتوي رقم حساب CCP على رقم واحد إلى 10 رقمًا';
 
   @override
   String get validationCcpKeyDigits => 'يجب أن يتكون مفتاح CCP من رقمين بالضبط';
@@ -196,7 +199,7 @@ class LAr extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'يجب أن يكون الموعد النهائي بعد جاهزية الطرد';
+      'يجب أن يكون آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها';
 
   @override
   String get stateOfflineTitle => 'أنت غير متصل بالإنترنت';
@@ -251,6 +254,13 @@ class LAr extends L {
       'لم نتمكن من إتمام ذلك. أعد المحاولة، وأخبرنا إذا استمر حدوث هذا.';
 
   @override
+  String get stateSessionNotSavedTitle => 'تعذّر على هذا الهاتف حفظ ذلك';
+
+  @override
+  String get stateSessionNotSavedBody =>
+      'لم يتغيّر شيء. أعد المحاولة، وأعد تشغيل هاتفك إذا استمر ذلك.';
+
+  @override
   String get stateAppOutdatedTitle => 'هذا الإصدار قديم';
 
   @override
@@ -261,7 +271,7 @@ class LAr extends L {
   String get staleTitle => 'تغيّر هذا';
 
   @override
-  String get staleRefreshAction => 'تحديث';
+  String get staleTryAgain => 'أعد تحميل هذه الشاشة ثم حاول مجددًا.';
 
   @override
   String get staleRequestNotOpen => 'لم يعد هذا الطلب مفتوحًا.';
@@ -323,6 +333,10 @@ class LAr extends L {
       'تعذّر إعداد تحويل الأرباح. تحقّق من البيانات وأعد المحاولة.';
 
   @override
+  String get stalePayoutSetupInProgress =>
+      'جارٍ إنشاء حسابك لتحويل الأرباح باليورو لدى Stripe. أكمل الإعداد أولًا، ويمكنك بعد انتهائه تغيير البلد أو إيقاف تحويل الأرباح باليورو.';
+
+  @override
   String get stalePayoutEvidenceUnavailable =>
       'المستند المُرسل لم يعد متاحًا. يرجى رفع الشيك المسطّر من جديد.';
 
@@ -357,6 +371,29 @@ class LAr extends L {
   String get moneyDepositPaid => 'العربون مدفوع بالفعل';
 
   @override
+  String get moneyDepositPaidFee => 'عربونك (يُحسب من رسوم Wassla)';
+
+  @override
+  String moneyDepositFeeNotice(String currency) {
+    return 'دُفع عربونك بـ$currency، لذا يُحسب من رسوم خدمة Wassla. لا يزال مسافرك يتلقى سعره كاملًا.';
+  }
+
+  @override
+  String moneyDepositRefundNotice(String amount, String currency) {
+    return 'لا حاجة إلى $amount من عربونك، ويُرد إليك بـ$currency بعد دفع هذا التوصيل بالكامل.';
+  }
+
+  @override
+  String get moneyDepositRefundDzdNote =>
+      'تُرسل المبالغ المستردة بالدينار من قبل فريق Wassla.';
+
+  @override
+  String get moneyCurrencyEuros => 'اليورو';
+
+  @override
+  String get moneyCurrencyDinars => 'الدينار';
+
+  @override
   String get moneyRemainingToPay => 'المتبقي للدفع';
 
   @override
@@ -381,7 +418,7 @@ class LAr extends L {
 
   @override
   String moneyExchangeRate(String rate) {
-    return 'سعر الصرف: 1€ = $rate دج';
+    return 'سعر الصرف: $rate';
   }
 
   @override
@@ -408,20 +445,6 @@ class LAr extends L {
 
   @override
   String get homeNothingNeedsYou => 'لا شيء يحتاج انتباهك الآن';
-
-  @override
-  String get homeEmptySenderTitle => 'لا شيء في الطريق بعد';
-
-  @override
-  String get homeEmptySenderBody =>
-      'انشر ما تريد إرساله وسيراه المسافرون المتجهون إلى تلك الوجهة.';
-
-  @override
-  String get homeEmptyTravelerTitle => 'لا توجد رحلات بعد';
-
-  @override
-  String get homeEmptyTravelerBody =>
-      'أضف الرحلة التي تقوم بها وسنعرض عليك الطرود الموجودة على مسارك.';
 
   @override
   String get deliveriesTitle => 'التوصيلات';
@@ -569,10 +592,10 @@ class LAr extends L {
       'المكان الذي يُسلَّم فيه الطرد إلى المستلِم';
 
   @override
-  String get requestReadyFrom => 'جاهز ابتداءً من';
+  String get requestReadyFrom => 'متاح للاستلام من';
 
   @override
-  String get requestDeadline => 'يجب أن يصل قبل';
+  String get requestDeadline => 'آخر موعد للتسليم';
 
   @override
   String get requestTitle => 'ماذا ترسل؟';
@@ -1343,7 +1366,7 @@ class LAr extends L {
 
   @override
   String get offerProposeExplainer =>
-      'أنت تحدد ما سيربحه المسافر. يمكنه القبول أو الرفض أو الرد بمبلغ مختلف.';
+      'أنت تحدد ما سيربحه المسافر، وتُضاف رسوم Wassla إلى هذا المبلغ. يمكنه القبول أو الرفض أو اقتراح سعر آخر.';
 
   @override
   String get offerRewardLabel => 'مكافأة المسافر';
@@ -1355,10 +1378,13 @@ class LAr extends L {
   String get offerSend => 'إرسال العرض';
 
   @override
-  String get offerSendCounter => 'إرسال العرض المقابل';
+  String get offerSendCounter => 'إرسال هذا السعر';
 
   @override
   String get offerCounter => 'عرض مقابل';
+
+  @override
+  String get offerProposeAnotherPrice => 'اقتراح سعر آخر';
 
   @override
   String get offerAccept => 'قبول';
@@ -1428,7 +1454,7 @@ class LAr extends L {
 
   @override
   String get offerCounterTravelerExplainer =>
-      'اختر المبلغ الذي ستحصل عليه مقابل هذا التوصيل. يمكن للمُرسِل القبول أو الرفض أو تقديم عرض مقابل آخر.';
+      'اختر المبلغ الذي ستحصل عليه مقابل هذا التوصيل. تُضاف رسوم Wassla على المُرسِل، فلا تُخصم أبدًا من مبلغك. يمكن للمُرسِل القبول أو الرفض أو اقتراح سعر آخر.';
 
   @override
   String get offerYourOfferTitle => 'عرضك';
@@ -1466,6 +1492,57 @@ class LAr extends L {
   String offerBelowMinimum(String amount) {
     return 'اعرض $amount على الأقل';
   }
+
+  @override
+  String get offerPayoutCurrencyTitle => 'اختر طريقة تحويل أرباحك';
+
+  @override
+  String get offerPayoutCurrencyTraveler =>
+      'قبل أن تقبل سعرًا أو تقترحه، اختر العملة التي تريد أن تُحوَّل بها أرباحك. يمكنك إضافة بياناتك المصرفية لاحقًا.';
+
+  @override
+  String get offerChoosePayoutCurrency => 'اختيار عملة التحويل';
+
+  @override
+  String get offerCannotAcceptTitle => 'لا يمكن قبول هذا العرض بعد';
+
+  @override
+  String get offerPayoutCurrencySender =>
+      'لم يختر المسافر بعد طريقة تحويل أرباحه، لذا لا يمكن قبول هذا السعر. حاول مجددًا بعد قليل أو اختر مسافرًا آخر.';
+
+  @override
+  String get offerPayoutAccountTitle => 'أعدّ حساب التحويل باليورو الخاص بك';
+
+  @override
+  String get offerPayoutAccountTraveler =>
+      'لقبول التوصيلات المدفوعة باليورو، أكمل إعداد حساب التحويل على Stripe. لا يستغرق الأمر سوى بضع دقائق.';
+
+  @override
+  String get offerPayoutAccountSenderTitle =>
+      'المسافر ليس جاهزًا لتلقي الدفع بعد';
+
+  @override
+  String get offerPayoutAccountSender =>
+      'يحتاج إلى إنهاء إعداد حساب التحويل باليورو. حاول مرة أخرى لاحقًا أو اختر مسافرًا آخر.';
+
+  @override
+  String get offerFundingUnavailableSenderTitle =>
+      'الدفع غير ممكن لهذا المسافر في الوقت الحالي';
+
+  @override
+  String get offerFundingUnavailableSender =>
+      'اختر مسافرًا آخر، أو ألغِ طلبك لاسترداد عربونك بالكامل.';
+
+  @override
+  String get offerDepositRouteTraveler =>
+      'لا تستطيع Wassla أن تدفع لك مقابل هذا الطرد وفق اختيارك الحالي للتحويل، لذا لا يمكن قبول هذا العرض بعد. راجع وسائل تحويل الأرباح أو تصفّح طرودًا أخرى.';
+
+  @override
+  String get offerPaymentsPaused =>
+      'قبول العروض متوقف مؤقتًا أثناء إعداد المدفوعات. حاول مجددًا لاحقًا.';
+
+  @override
+  String get offerNoLongerFits => 'تغيّر الطرد أو الرحلة، ولم يعودا متوافقين.';
 
   @override
   String get offerEmptyTitle => 'لا توجد عروض بعد';
@@ -2602,6 +2679,11 @@ class LAr extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '$hours س';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '$hours س $minutes د';
   }
@@ -2830,6 +2912,9 @@ class LAr extends L {
   String get paymentContinueAction => 'متابعة دفعتك';
 
   @override
+  String get paymentPayAnotherWay => 'أو ادفع بطريقة أخرى';
+
+  @override
   String get paymentCouldNotOpen =>
       'تعذّر علينا فتح صفحة الدفع. تأكد من وجود متصفح مثبّت لديك.';
 
@@ -2850,18 +2935,42 @@ class LAr extends L {
       'تم إغلاق هذا الدفع أو استرداده، لذا لا يمكن فتح عملية دفع جديدة.';
 
   @override
-  String get requestReadyUntil => 'جاهز حتى';
+  String get requestReadyUntil => 'متاح للاستلام حتى';
 
   @override
-  String get requestReadyWindow => 'فترة الجاهزية';
+  String get requestPickupToday => 'اليوم';
+
+  @override
+  String get requestPickupTomorrow => 'غدًا';
+
+  @override
+  String get requestPickupNext7 => 'الأيام السبعة القادمة';
+
+  @override
+  String get requestPickupChooseDates => 'اختر التواريخ';
+
+  @override
+  String get requestReadyWindow => 'فترة استلام الطرد';
 
   @override
   String get requestReadyWindowHelp =>
-      'الفترة الزمنية التي يمكن للمسافر خلالها استلامه. حدد فترة، لا لحظة واحدة.';
+      'يمكن للمسافر استلام الطرد خلال هذه الفترة والمغادرة بعد انتهائها إذا أمكنه التسليم في الموعد المحدد.';
 
   @override
   String get requestDeadlineHelp =>
-      'أقصى موعد يمكن أن يصل فيه. يجب أن يكون بعد إغلاق فترة الجاهزية.';
+      'اختر آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها.';
+
+  @override
+  String get requestDeadlineSameDay => 'في اليوم نفسه';
+
+  @override
+  String get requestDeadlineNextDay => 'في اليوم التالي';
+
+  @override
+  String get requestDeadlineThreeDays => 'خلال 3 أيام';
+
+  @override
+  String get requestDeadlineChoose => 'اختر';
 
   @override
   String get requestWeightHelp => 'بين 0.01 و100 كغ.';
@@ -2897,6 +3006,9 @@ class LAr extends L {
 
   @override
   String get requestAckAllRequired => 'أكّد جميع النقاط الخمس قبل النشر.';
+
+  @override
+  String get requestDraftKept => 'احتفظنا بما أدخلته في المرة السابقة.';
 
   @override
   String get requestPostAction => 'انشر هذا الطلب';
@@ -3035,7 +3147,7 @@ class LAr extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'يجب أن تنتهي فترة الجاهزية بعد بدايتها';
+      'يجب أن تنتهي فترة الاستلام بعد بدايتها';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -3561,14 +3673,26 @@ class LAr extends L {
 
   @override
   String get pushPermissionBody =>
-      'احصل على تحديثات في وقتها حول العروض والمدفوعات والتسليم والرسائل والتحقق. لا يطلب Wassla الإذن إلا عندما تختار التفعيل.';
+      'احصل على تحديثات في وقتها حول العروض والمدفوعات والتسليم والرسائل والتحقق. يطلب Wassla الإذن مرة واحدة عند فتح التطبيق للمرة الأولى، ويمكنك تفعيل الإشعارات من هنا في أي وقت.';
 
   @override
   String get pushPermissionEnabled => 'الإشعارات مفعّلة.';
 
   @override
+  String get pushPermissionEnabledGuest =>
+      'الإشعارات مسموحة على هذا الهاتف. سجّل الدخول وسيبدأ Wassla بإرسالها إليك هنا.';
+
+  @override
+  String get pushGuestSignInNote =>
+      'سجّل الدخول لتستلم إشعارات حسابك وتختار أنواعها.';
+
+  @override
   String get pushPermissionDeniedRequestable =>
       'لا تزال الإشعارات متوقفة. اختر تفعيل الإشعارات ليطلبها Android مرة أخرى. يبقى صندوق الإشعارات داخل التطبيق متاحًا في كل الأحوال.';
+
+  @override
+  String get pushPermissionDeniedRequestableGuest =>
+      'لا تزال الإشعارات متوقفة. اختر تفعيل الإشعارات ليطلبها Android مرة أخرى.';
 
   @override
   String get pushPermissionDenied =>
@@ -3581,6 +3705,14 @@ class LAr extends L {
   @override
   String get pushPermissionInitializationFailed =>
       'تعذّر تشغيل الإشعارات الفورية على هذا الهاتف. تبقى إشعارات التطبيق متاحة؛ أعد فتح Wassla للمحاولة مرة أخرى.';
+
+  @override
+  String get pushPermissionUnavailableGuest =>
+      'الإشعارات الفورية غير مضبوطة في هذا الإصدار.';
+
+  @override
+  String get pushPermissionInitializationFailedGuest =>
+      'تعذّر تشغيل الإشعارات الفورية على هذا الهاتف. أعد فتح Wassla للمحاولة مرة أخرى.';
 
   @override
   String get pushEnableAction => 'تفعيل الإشعارات';
@@ -3658,7 +3790,7 @@ class LAr extends L {
 
   @override
   String get payoutPreferenceScopeNote =>
-      'يسري هذا التفضيل على تحويلات الأرباح المستقبلية فقط.';
+      'اختر العملات التي يمكن للمرسلين استخدامها للدفع لك في التوصيلات القادمة.';
 
   @override
   String get payoutEurTitle => 'تحويل الأرباح باليورو (Stripe)';
@@ -3742,11 +3874,11 @@ class LAr extends L {
   String get payoutDzdRipLabel => 'RIP';
 
   @override
-  String get dzdFormTitle => 'إعداد تحويل الأرباح بالدينار الجزائري';
+  String get dzdFormTitle => 'حساب التحويل بالدينار';
 
   @override
   String get dzdFormScopeExplainer =>
-      'تُستخدم هذه البيانات في تحويلات الأرباح المستقبلية المؤهلة. تبقى وجهة التحويلات المموّلة مسبقًا كما هي.';
+      'حمّل الشيك المُسطَّر الكامل لمراجعته. يمكنك اختيار قبول الدينار للدفعات القادمة بشكل مستقل.';
 
   @override
   String get dzdFirstNameLabel => 'الاسم';
@@ -3758,7 +3890,7 @@ class LAr extends L {
   String get dzdCcpNumberLabel => 'رقم حساب CCP';
 
   @override
-  String get dzdCcpNumberHint => 'من 1 إلى 20 رقماً';
+  String get dzdCcpNumberHint => 'من 1 إلى 10 رقماً';
 
   @override
   String get dzdCcpKeyLabel => 'مفتاح CCP';
@@ -3788,7 +3920,7 @@ class LAr extends L {
   String get dzdSubmitAction => 'حفظ بيانات تحويل الأرباح';
 
   @override
-  String get dzdSubmitSuccess => 'تم حفظ بيانات تحويل الأرباح.';
+  String get dzdSubmitSuccess => 'أُرسل الشيك للمراجعة.';
 
   @override
   String get payoutReasonSetupRequired => 'يلزم إعداد وسيلة تحويل الأرباح';
@@ -3817,7 +3949,7 @@ class LAr extends L {
 
   @override
   String payoutRateLabel(String rate) {
-    return 'سعر الصرف المعتمد: 1 EUR = $rate DZD';
+    return 'سعر الصرف المعتمد: $rate';
   }
 
   @override
@@ -4230,6 +4362,24 @@ class LAr extends L {
       'فتح هذا الشخص رابط الدفع الخاص بك. ستتحدّث الصفحة فور إتمام الدفع.';
 
   @override
+  String get paymentInProgressTitle => 'هناك دفعة جارية بالفعل';
+
+  @override
+  String get paymentInProgressBody =>
+      'يقوم أحدهم بالدفع الآن، وربما كنت أنت. أعد المحاولة بعد بضع دقائق.';
+
+  @override
+  String get paymentUnderReviewTitle => 'يجري التحقق من دفعة';
+
+  @override
+  String get paymentUnderReviewBody =>
+      'يجري التحقق من دفعة لهذا الطلب. يُرجى عدم الدفع مرة أخرى. تحقّق مجددًا لمعرفة آخر المستجدات.';
+
+  @override
+  String get paymentStatusRefreshFailed =>
+      'تعذّر تحديث حالة الدفع. تُعرض آخر حالة مؤكّدة.';
+
+  @override
   String get guestPayPurposeDeposit => 'عربون لطلب توصيل';
 
   @override
@@ -4324,16 +4474,6 @@ class LAr extends L {
 
   @override
   String get findTravelersPayDeposit => 'ادفع العربون';
-
-  @override
-  String findTravelersDepartureLabel(String when) {
-    return 'المغادرة $when';
-  }
-
-  @override
-  String findTravelersArrivalLabel(String when) {
-    return 'الوصول $when';
-  }
 
   @override
   String get findTravelersTrustTitle => 'عمليات تحقق أجرتها Wassla';
@@ -4603,6 +4743,9 @@ class LAr extends L {
   String get browseFilterDate => 'ابتداءً من';
 
   @override
+  String get browseFilterPickupDate => 'الاستلام ابتداءً من';
+
+  @override
   String get countryAlgeria => 'الجزائر';
 
   @override
@@ -4669,6 +4812,47 @@ class LAr extends L {
       'أرسلنا إلى المُرسِل إشعارًا واحدًا بأنك تستطيع حمل الطرد. يمكنه الاطلاع على رحلتك وتقديم عرض للتوصيل. لم يُحجز شيء.';
 
   @override
+  String get carrySentPartialBody =>
+      'أبلغنا المُرسِل. يمكنه تعديل طرده ليتوافق مع رحلتك، ثم يرسل إليك عرضًا.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'سيصبح الاستلام من $city (على بُعد $km كم)';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'سيصبح التسليم في $city (على بُعد $km كم)';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'الرحلة لا تنطلق من مدينة استلام الطرد.';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'الرحلة لا تصل إلى مدينة تسليم الطرد.';
+
+  @override
+  String get partialPickupDates => 'ستحتاج مواعيد الاستلام إلى تغيير.';
+
+  @override
+  String get partialDeadline => 'سيصل بعد الموعد النهائي للتسليم.';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'مدينتا استلام وتسليم أخريان';
+
+  @override
+  String get partialLabelNearbyDelivery => 'مدينة تسليم أخرى';
+
+  @override
+  String get partialLabelNearbyPickup => 'مدينة استلام أخرى';
+
+  @override
+  String get partialLabelDates => 'مواعيد مختلفة';
+
+  @override
   String get carryIncompatible => 'هذا الطرد لا يناسب تلك الرحلة:';
 
   @override
@@ -4687,10 +4871,32 @@ class LAr extends L {
   String get rejectDeadline => 'سيصل بعد الموعد النهائي.';
 
   @override
-  String get rejectTiming => 'التواريخ غير متوافقة.';
+  String get rejectPickupWindow => 'يتعذّر استلام الطرد خلال الفترة المحددة.';
+
+  @override
+  String get rejectPickupStop =>
+      'هذه الرحلة لا تتوقف في مدينة أو بلد استلام الطرد.';
+
+  @override
+  String get rejectDeliveryStop =>
+      'هذه الرحلة لا تتوقف في مدينة أو بلد تسليم الطرد.';
+
+  @override
+  String get rejectTiming =>
+      'هذه الرحلة تسير في الاتجاه المعاكس أو بالترتيب الخطأ.';
+
+  @override
+  String get rejectTripTiming =>
+      'غادرت هذه الرحلة مدينة الاستلام بالفعل، أو لم تعد تقبل الطرود فيها.';
+
+  @override
+  String get findTravelersRouteDetails => 'تفاصيل المسار';
 
   @override
   String get rejectRoute => 'الالتفاف عن المسار كبير جدًا.';
+
+  @override
+  String get rejectPlaceUnavailable => 'أحد الأماكن غير متاح للمطابقة الآن.';
 
   @override
   String get rejectClosed => 'أحدهما لم يعد مفتوحًا.';
@@ -4715,9 +4921,6 @@ class LAr extends L {
   String tripLeaves(String date) {
     return 'تنطلق في $date';
   }
-
-  @override
-  String get tripArrives => 'الوصول';
 
   @override
   String get tripSpace => 'المساحة المتاحة';
@@ -4772,19 +4975,8 @@ class LAr extends L {
   String get homeMatchesTitle => 'مطابقات لك';
 
   @override
-  String get homeMatchesEmptyTitle => 'لا توجد مطابقات بعد';
-
-  @override
-  String get homeMatchesSenderNone =>
-      'انشر طردًا وسيظهر هنا المسافرون المناسبون له.';
-
-  @override
   String get homeMatchesSenderWaiting =>
       'لا يوجد مسافر مناسب لطرودك المفتوحة بعد. سيظهر هنا فور وجوده.';
-
-  @override
-  String get homeMatchesTravelerNone =>
-      'أضف رحلة وستظهر هنا الطرود المناسبة لها.';
 
   @override
   String get homeMatchesTravelerWaiting =>
@@ -4958,7 +5150,7 @@ class LAr extends L {
   String get notificationRouteAlert => 'جديد على مسار تتابعه';
 
   @override
-  String get notificationTravelerInterested => 'مسافر يستطيع حمل طردك';
+  String get notificationTravelerInterested => 'مسافر مهتم بنقل طردك';
 
   @override
   String get journeyModeSea => 'باخرة';
@@ -5336,9 +5528,6 @@ class LAr extends L {
 
   @override
   String get offerUseListed => 'استخدم سعره';
-
-  @override
-  String get tripPrice => 'السعر';
 
   @override
   String get trackingNumberLabel => 'رقم التتبع';
@@ -6597,4 +6786,272 @@ class LAr extends L {
 
   @override
   String get notificationFerryTicketResubmit => 'نحتاج إلى تذكرة عبّارة جديدة';
+
+  @override
+  String get payoutHistoryLoadMore => 'عرض المزيد من التحويلات';
+
+  @override
+  String get payoutSetupUnavailable => 'إعداد التحويلات غير متاح حاليًا.';
+
+  @override
+  String get payoutSetupTravelerRequired =>
+      'فعّل دور المسافر في ملفك الشخصي لإعداد التحويلات.';
+
+  @override
+  String get payoutSetupEmailRequired =>
+      'أكّد عنوان بريدك الإلكتروني لإعداد التحويلات.';
+
+  @override
+  String get payoutSetupVerifyEmail => 'تأكيد البريد الإلكتروني';
+
+  @override
+  String get payoutEurConnectOff => 'إعداد Stripe غير متاح حاليًا.';
+
+  @override
+  String get payoutEurNoCountries => 'إعداد Stripe غير متاح حاليًا في أي بلد.';
+
+  @override
+  String get payoutEurCountryMismatch => 'حسابك على Stripe مسجّل في بلد آخر.';
+
+  @override
+  String get payoutEurSetupInProgress =>
+      'بدأ إعداد حسابك على Stripe. تابع على Stripe لإكماله.';
+
+  @override
+  String get payoutDzdChoiceOff =>
+      'لا يمكن حاليًا اختيار الدينار الجزائري عملةً جديدة للدفع.';
+
+  @override
+  String get payoutDzdEvidenceUnavailable =>
+      'رفع الشيك غير متاح حاليًا. يمكنك إدارة تفضيل العملات بشكل مستقل.';
+
+  @override
+  String get payoutPreferenceUnavailable => 'هذا الخيار غير متاح حاليًا.';
+
+  @override
+  String get payoutEurChooseBeforeSetup =>
+      'لبدء إعداد Stripe، اختر أولًا تفضيلًا للتحويل يتضمن اليورو.';
+
+  @override
+  String get payoutDzdConsentAction => 'قبول الدينار للدفعات القادمة';
+
+  @override
+  String get payoutDzdConsentBody =>
+      'يمكنك قبول الدينار للدفعات القادمة بشكل مستقل عن مراجعة الشيك.';
+
+  @override
+  String get payoutDzdConsentKeepEur =>
+      'سيظل اختيارك لليورو ساريًا للدفعات القادمة.';
+
+  @override
+  String get payoutRevisionChanged =>
+      'تغيّرت إعدادات التحويل. راجعها قبل إعادة المحاولة.';
+
+  @override
+  String get payoutDzdRevisionChanged =>
+      'تغيّرت معلومات التحويل بالدينار المحفوظة. راجع هذا النموذج قبل إرساله مجددًا.';
+
+  @override
+  String get payoutDzdReviewApproved => 'تم اعتماد الشيك';
+
+  @override
+  String get payoutDetailSetupScope =>
+      'تبقى أي وجهة محفوظة لهذا التحويل كما هي. تحقّق من حالته هنا بعد الإعداد.';
+
+  @override
+  String get paymentPayoutPreferenceRequired =>
+      'يمكن بدء الدفع بعد أن يختار المسافر عملة التحويل.';
+
+  @override
+  String get paymentPayoutAccountRequired =>
+      'يحتاج المسافر إلى إنهاء إعداد حساب التحويل باليورو قبل أن تتمكن من الدفع. حاول مرة أخرى لاحقًا.';
+
+  @override
+  String get paymentPayoutProfilesDisabled =>
+      'توقّف الدفع لهذه التوصيلة مؤقتًا إلى أن يتاح إعداد التحويلات.';
+
+  @override
+  String get paymentCurrencyNotAccepted =>
+      'عملات الدفع المتاحة لا تتوافق مع عملة التحويل التي اختارها المسافر.';
+
+  @override
+  String get paymentFundingRouteUnavailable =>
+      'لا توجد حاليًا طريقة دفع متاحة لهذه التوصيلة.';
+
+  @override
+  String get guestShareUnavailable => 'مشاركة رابط الدفع غير متاحة حاليًا.';
+
+  @override
+  String get guestManagePaymentLink => 'إدارة رابط الدفع';
+
+  @override
+  String get guestPaymentUnavailable =>
+      'لا تتوفر حاليًا طريقة دفع لهذا الرابط.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'رحلات أخرى قد تناسبك';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'تحتاج أولًا إلى تغيير مدينة الطرد أو تواريخه.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count رحلة قد تناسبك',
+      many: '$count رحلة قد تناسبك',
+      few: '$count رحلات قد تناسبك',
+      two: 'رحلتان قد تناسبانك',
+      one: 'رحلة واحدة قد تناسبك',
+      zero: 'لا توجد رحلات',
+    );
+    return 'لا يوجد مسافر يطابق طردك تمامًا بعد. $_temp0 إذا غيّرت تفاصيل طردك.';
+  }
+
+  @override
+  String get updateParcelTitle => 'حدّث طردك لهذه الرحلة';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'تغيير التوصيل إلى $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'تغيير الاستلام إلى $city';
+  }
+
+  @override
+  String get updateParcelDates => 'تغيير تواريخ طردي';
+
+  @override
+  String get updateParcelToFit => 'تحديث طردي ليتوافق';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'تُحذف نقطة اللقاء التي اخترتها في المدينة السابقة.';
+
+  @override
+  String get updateParcelOffersNote => 'يُسحب أي عرض أرسلته لهذا الطرد.';
+
+  @override
+  String get updateParcelMoneyNote => 'يبقى سعرك وعربونك وتعزيزك كما هي.';
+
+  @override
+  String get updateParcelConfirm => 'تحديث الطرد';
+
+  @override
+  String get updateParcelDone => 'تم تحديث الطرد.';
+
+  @override
+  String get updateParcelNotAllowed => 'لم يعد من الممكن تغيير هذا الطرد.';
+
+  @override
+  String get updateParcelStale =>
+      'هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'الوقت المحلي في $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'المغادرة بعد الوصول';
+
+  @override
+  String get routeTransferOnArrival => 'عند الوصول';
+
+  @override
+  String get routeJourneyTime => 'مدة الرحلة';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'محسوبة على أساس رحلة مدتها $duration';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'أدخلتها بنفسك · $duration';
+  }
+
+  @override
+  String get routeRecalculateAction => 'أعد الحساب من وقت الوصول';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تحديث توقيت $count مرحلة',
+      many: 'تم تحديث توقيت $count مرحلة',
+      few: 'تم تحديث توقيت $count مراحل',
+      two: 'تم تحديث توقيت مرحلتين',
+      one: 'تم تحديث توقيت مرحلة واحدة',
+      zero: 'لم يتغيّر أي توقيت',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'تابع الرحلة';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'المدة هنا: $duration';
+  }
+
+  @override
+  String get routeOther => 'أخرى';
+
+  @override
+  String get routeHoursLabel => 'الساعات';
+
+  @override
+  String get routeMinutesLabel => 'الدقائق';
+
+  @override
+  String get tripDetailsTitle => 'تفاصيل الرحلة';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'المغادرة في $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'الوصول في $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'الوصول النهائي في $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'مدة التوقف: $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'الأوقات بالتوقيت المحلي لكل مدينة';
+
+  @override
+  String get itineraryStartsEarlier => 'تبدأ الرحلة قبل ذلك';
+
+  @override
+  String get itineraryContinuesAfter => 'تستمر الرحلة بعد ذلك';
+
+  @override
+  String get itineraryParcelPickup => 'يستلم المسافر طردك هنا';
+
+  @override
+  String get itineraryParcelDropoff => 'يسلّم المسافر طردك هنا';
+
+  @override
+  String get tripYourParcel => 'طردك';
+
+  @override
+  String get homeNoDeliveriesYet => 'لا توجد عمليات توصيل جارية';
 }

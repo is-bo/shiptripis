@@ -64,9 +64,14 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | N1 | Ask for notifications once on first open | Sonnet | high | in_review | `claude/n1-notification-first-open` | #71 | | `docs/PHASE_N1_NOTIFICATION_FIRST_OPEN.md` |
 | N2 | Name the ticket decision in the bell | Sonnet | medium | merged | `claude/n2-ticket-decision-bell` | #70 | `ec24abc` | `docs/PHASE_N2_TICKET_DECISION_BELL.md` |
 | F2 | Payout history and method setup on the phone (after F1, P3B) | Opus | high | not_started | | | | |
-| M2 | Route and date failures explained on the phone (after M1, P3B) | Opus | high | not_started | | | | |
+| M2 | Route and date failures explained on the phone (after M1, P3B) | Opus | high | merged | `claude/project-thread-3m2jy2` | #86 | `3eed2ac` | delivered by M4, `docs/PHASE_M4_MATCHING_FIXES.md` |
 | A1 | Offer a route alert after an empty search and after posting | Sonnet | high | not_started | | | | |
-| M3 | Other departure cities, browse only (after A1, M2) | Opus | high | not_started | | | | |
+| M3 | Other departure cities, browse only (after A1, M2) | Opus | high | parked | | | | replaced by M4 (owner decision of 2026-12-01: the sender updates their own parcel) |
+| M4 | Matching fixes: pickup dates, partial matches, "I can carry this" | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3m2jy2` | #86 | `3eed2ac` | `docs/PHASE_M4_MATCHING_FIXES.md` |
+| O | Offer acceptance and price negotiation (O-01 to O-03; O-01 partly, rest in the payments series) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-g2k67t` | #88 | `bde60b0` | `docs/PHASE_O_SERIES_OFFERS.md` |
+| P | Payments: switching method, deposits in another currency, payout account code (P-01 to P-07) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-vzmv4o` | #89 | `784136c` | `docs/PHASE_P_SERIES_PAYMENTS.md` |
+| S/T | Parcel posting and trip creation: documents, faster posting, leg durations, transfers and time zones (S-01, S-02, T-01, T-02) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ex9ycr` | #90 | `ac110c2` | `docs/PHASE_ST_SERIES_POSTING_AND_TRIPS.md` |
+| UI | Interface polish: trip details itinerary, readable selected chips, edge-to-edge carousels, compact Home (UI-01 to UI-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ph5nzq` | #91 | `4462986` | `docs/PHASE_UI_SERIES_INTERFACE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1093,6 +1098,63 @@ Phase doc: `docs/PHASE_L19_ACCEPTANCE_FINDINGS.md`.
 - The app, backend and public site use Modern Standard Arabic. Western digits, Algerian date
   formatting and left-to-right isolation of codes and tracking numbers still apply.
 - Updated Arabic test expectations for payout labels, verification notices and the email footer.
+
+### C1. Pay in the traveler's currency
+
+Server work for [PR 82](https://github.com/is-bo/shiptripis/pull/82). Checkout, deposit credit
+and verified capture share the currency rule. The payout freezes its eligible rail and source.
+F2 reads the order-scoped choices, quotes and resume state. See
+[the C1 phase record](PHASE_C1_TRAVELER_CURRENCY.md).
+
+### O4. Private payout evidence on Backblaze B2
+
+The payout writer checks the encrypted bytes against the storage key before a
+signed upload. The [phase record](PHASE_O4_B2_PAYOUT_EVIDENCE.md) covers the
+retry behavior and both evidence types. The O4 rehearsal remains pending.
+
+### M4. Matching fixes: pickup dates, partial matches, "I can carry this"
+
+Owner decision of 2026-12-01 (addendum section 22). Pickup dates follow the traveler's time at the
+pickup stop; partial matches are listed after direct fits and the sender updates their own parcel to
+fit one; "I can carry this" works on them. Delivers M2 and replaces M3. Five judgment calls and one
+finding outside the package (sender cannot cancel a request reopened after an expired deal) are in the
+[phase record](PHASE_M4_MATCHING_FIXES.md).
+
+### O-series (O-01 to O-03). Offer acceptance and price negotiation
+
+Owner decisions of 2026-12-01 (addendum section 23). Accept failed because the traveler had no payout
+currency and the phone said only "Refresh". A traveler must now choose a payout currency before
+proposing another price or being accepted; every payment refusal is a named notice for each side;
+"Counter" is "Propose another price" and a too-low price is corrected in the sheet. O-01 is partly
+fixed: four acceptance cases stay blocked until the payments series (card deposits while Stripe
+Connect is off, among them), listed in the [phase record](PHASE_O_SERIES_OFFERS.md).
+
+### P-series (P-01 to P-07). Payments: switching method, deposits in another currency
+
+Owner decisions of 2026-12-02 (addendum section 24). Chargily worked on the server; the app hid the
+other rails once a checkout was open ("Or pay another way" now). A deposit in a currency the traveler
+does not accept pays Wassla's fee instead of blocking acceptance, and any unused deposit is refunded in
+its own currency at funding. New code `payout_account_required`. Boosts unchanged (the brief's premise
+was wrong). Stripe Connect needs no code: it waits on Ismail's Stripe platform profile, then server
+steps with his OK. Details in the [phase record](PHASE_P_SERIES_PAYMENTS.md).
+
+### S/T-series (S-01, S-02, T-01, T-02). Parcel posting and trip creation
+
+Owner decisions of 2026-12-02 (addendum section 25). Documents need no weight, size or description
+(stored and priced at the 0.5 kg step, no new pricing rule). Posting from a trip pre-fills the searched
+part of it; chips for trip stops, recent cities and pickup and deadline periods; unfinished input is
+kept. Trip legs get length and transfer chips, every time is shown at its stop's time zone (places now
+carry `time_zone`), and an overlap is marked with "Recalculate from the arrival". Request times stay
+on the phone's clock. Details in the [phase record](PHASE_ST_SERIES_POSTING_AND_TRIPS.md).
+
+### UI-series (UI-01 to UI-04). Trip details, selected filters, carousels and Home
+
+Owner request of 2026-12-02 (addendum section 26). Both trip sheets are a vertical itinerary with each
+stop's times on its own city's clock (public trip stops now carry `time_zone`), the traveler shown
+once and "Post a parcel for this route" pinned. Selected chips are white on navy (corridor chip and
+the shared `ChoiceChip` theme fixed at their source). Home's sideways rows run to the screen edges,
+trips leaving soon are a carousel above the member's own section, and empty sections no longer repeat
+"Send a parcel". No business logic changed. Details in the [phase record](PHASE_UI_SERIES_INTERFACE.md).
 
 ## Questions for Ismail
 

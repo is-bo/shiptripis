@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.cache import cache
 from django.test import Client, RequestFactory, TestCase, override_settings
@@ -27,6 +29,9 @@ from .l16_support import API, REASON, change_url, confirm, post_action, reject
 from .test_l15_keys import PAGES, set_helper_policy
 from .test_l16_api import past
 from .world import bearer, build_world, change_key, make_staff, new_key
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 @override_settings(**PAGES)

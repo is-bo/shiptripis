@@ -19,14 +19,6 @@
 /// and never put in an analytics event. It reaches this screen as a route
 /// parameter and goes straight back out in the two calls that need it.
 ///
-/// ## Known gap, stated honestly (unchanged by J7D)
-///
-/// There is no anonymous *status* endpoint. After the provider redirect a
-/// guest has no way to ask the server "did it work" — the quote endpoint stops
-/// resolving once the link is consumed. So the screen sets expectations before
-/// the redirect rather than promising a confirmation it cannot deliver, and
-/// tells the payer that the sender will see the result. Reported as a backend
-/// finding.
 library;
 
 import 'package:flutter/material.dart';
@@ -34,6 +26,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -47,11 +40,21 @@ import '../../design/tokens.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
 
-final _guestViewProvider = FutureProvider.autoDispose
+final guestPaymentViewProvider = FutureProvider.autoDispose
     .family<GuestPaymentView, String>((ref, token) async {
       final repo = ref.watch(paymentRepositoryProvider);
-      return repo.guestView(token);
-    });
+      try {
+        return await repo.guestView(token);
+      } on ApiException catch (error) {
+        if (error.code != ApiErrorCode.guestLinkInvalid) rethrow;
+        return const GuestPaymentView(
+          description: '',
+          currency: 'EUR',
+          providers: [],
+          checkoutState: GuestCheckoutState.inactive,
+        );
+      }
+    }, retry: (_, _) => null);
 
 class GuestPayScreen extends ConsumerStatefulWidget {
   const GuestPayScreen({required this.token, super.key});
@@ -70,6 +73,18 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
   bool _busy = false;
   bool _handedOff = false;
 
+  void _checkAgain() => ref.invalidate(guestPaymentViewProvider(widget.token));
+
+  @override
+  void didUpdateWidget(GuestPayScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.token == oldWidget.token) return;
+    _email.clear();
+    _selected = null;
+    _busy = false;
+    _handedOff = false;
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -78,32 +93,40 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
 
   Future<void> _pay() async {
     if (_busy || _handedOff) return;
+    final current = ref.read(guestPaymentViewProvider(widget.token));
+    final view = current.value;
     final provider = _selected;
-    if (provider == null) return;
+    if (current.isLoading ||
+        current.hasError ||
+        view == null ||
+        view.checkoutState != GuestCheckoutState.ready ||
+        provider == null ||
+        !view.providers.any((option) => option.provider == provider)) {
+      return;
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _busy = true);
     final l = L.of(context);
     // Only an address that will be used is sent. With receipts off the field
     // is not shown, and nothing typed into it earlier is collected.
-    final wantsEmail =
-        ref
-            .read(_guestViewProvider(widget.token))
-            .value
-            ?.receiptEmailRequired ??
-        true;
+    final wantsEmail = view.receiptEmailRequired;
+    final token = widget.token;
 
     try {
       final checkout = await ref
           .read(paymentRepositoryProvider)
           .guestCheckout(
-            token: widget.token,
+            token: token,
             provider: provider,
             email: wantsEmail ? _email.text.trim() : '',
           );
 
+      if (!mounted || token != widget.token) return;
       final uri = Uri.tryParse(checkout.checkoutUrl);
-      if (uri == null) throw StateError('unusable checkout url');
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+        throw StateError('unusable checkout url');
+      }
 
       final opened = await launchUrl(
         uri,
@@ -111,63 +134,109 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
         // else's app is the exact thing a payer should be suspicious of.
         mode: LaunchMode.externalApplication,
       );
-      if (!mounted) return;
+      if (!mounted || token != widget.token) return;
       if (!opened) {
         AppSnack.info(context, l.paymentProviderUnavailable);
         return;
       }
       setState(() => _handedOff = true);
     } on ApiException catch (error) {
-      if (!mounted) return;
-      AppSnack.failure(context, error);
+      if (!mounted || token != widget.token) return;
+      if (error.kind != ApiFailureKind.conflict &&
+          error.code.raw != 'payment_unavailable' &&
+          error.code != ApiErrorCode.checkoutInProgress &&
+          error.code != ApiErrorCode.paymentUnderReview &&
+          error.code != ApiErrorCode.guestLinkInvalid) {
+        AppSnack.failure(context, error);
+      }
     } on StateError {
-      if (!mounted) return;
+      if (!mounted || token != widget.token) return;
       AppSnack.info(context, l.paymentProviderUnavailable);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        ref.invalidate(guestPaymentViewProvider(token));
+        if (token == widget.token) setState(() => _busy = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final view = ref.watch(_guestViewProvider(widget.token));
+    final view = ref.watch(guestPaymentViewProvider(widget.token));
+    final state = view.value?.checkoutState;
+    final picked =
+        view.value?.providers.any((p) => p.provider == _selected) ?? false;
+    final waiting = state == GuestCheckoutState.inProgress;
+    final canShowFooter =
+        waiting ||
+        (state == GuestCheckoutState.ready &&
+            (_handedOff || view.hasError || view.value!.providers.isNotEmpty));
 
     return AppScaffold(
       topBar: AppTopBar(title: l.guestPayTitle),
       body: AsyncView<GuestPaymentView>(
         value: view,
-        onRetry: () => ref.invalidate(_guestViewProvider(widget.token)),
+        onRetry: _checkAgain,
         loading: () => const Padding(
           padding: EdgeInsets.all(AppSpace.gutter),
           child: SkeletonDetail(),
         ),
-        // Every invalid reason — unknown, expired, revoked, already paid —
-        // collapses to one response on the server so a prober learns nothing.
-        // The screen mirrors that: one honest message, no speculation.
-        error: (error) => ListView(
-          padding: AppScrollPadding.page(context),
-          children: [
-            AppEmptyState(
+        data: (data) {
+          final content = switch (data.checkoutState) {
+            GuestCheckoutState.paid => _status(
+              title: l.guestPaidTitle,
+              body: l.guestPaidBodyPlain,
+              icon: Icons.check_circle_outline_rounded,
+            ),
+            GuestCheckoutState.inactive => _status(
               title: l.guestPayInvalidTitle,
               body: l.guestPayInvalidBody,
               icon: Icons.link_off_rounded,
             ),
-          ],
-        ),
-        data: (data) {
-          if (_handedOff) return _AfterHandoff(view: data);
-          return _PayForm(
-            formKey: _formKey,
-            email: _email,
-            view: data,
-            selected: _selected,
-            onSelect: (provider) => setState(() => _selected = provider),
+            GuestCheckoutState.inProgress => _status(
+              title: l.paymentInProgressTitle,
+              body: l.paymentUnderReviewBody,
+              icon: Icons.hourglass_top_rounded,
+            ),
+            GuestCheckoutState.ready =>
+              _handedOff
+                  ? _AfterHandoff(view: data)
+                  : _PayForm(
+                      formKey: _formKey,
+                      email: _email,
+                      view: data,
+                      selected: _selected,
+                      onRefresh: _checkAgain,
+                      onSelect: (provider) =>
+                          setState(() => _selected = provider),
+                    ),
+          };
+          if (!view.hasError) return content;
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.gutter),
+                child: InfoNotice(message: l.paymentStatusRefreshFailed),
+              ),
+              Expanded(child: content),
+            ],
           );
         },
       ),
-      footer: view.hasValue && !_handedOff
+      footer: !canShowFooter
+          ? null
+          : waiting || view.hasError || _handedOff
           ? AppButton(
+              // A tap would be refused while a payment is under way: the one
+              // thing to do is look again.
+              label: l.paymentCheckAgain,
+              icon: Icons.refresh_rounded,
+              variant: AppButtonVariant.secondary,
+              isLoading: view.isLoading,
+              onPressed: view.isLoading ? null : _checkAgain,
+            )
+          : AppButton(
               // The amount the *selected rail* will take, in the currency it
               // settles in — not the canonical obligation dressed up as this
               // rail's charge. Today only Stripe takes a guest payment and the
@@ -175,11 +244,19 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
               // what keeps that a coincidence rather than an assumption.
               label: _payLabel(context, l, view.value, _selected),
               isLoading: _busy,
-              onPressed: _busy || _selected == null ? null : _pay,
-            )
-          : null,
+              onPressed: _busy || view.isLoading || !picked ? null : _pay,
+            ),
     );
   }
+
+  Widget _status({
+    required String title,
+    required String body,
+    required IconData icon,
+  }) => ListView(
+    padding: AppScrollPadding.pageWithFooter(context),
+    children: [AppEmptyState(title: title, body: body, icon: icon)],
+  );
 }
 
 /// "Pay X with Y" for the chosen rail; "Pay X" before one is chosen.
@@ -215,6 +292,7 @@ class _PayForm extends StatelessWidget {
     required this.view,
     required this.selected,
     required this.onSelect,
+    required this.onRefresh,
   });
 
   final GlobalKey<FormState> formKey;
@@ -222,6 +300,7 @@ class _PayForm extends StatelessWidget {
   final GuestPaymentView view;
   final PaymentProviderId? selected;
   final ValueChanged<PaymentProviderId> onSelect;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -238,8 +317,12 @@ class _PayForm extends StatelessWidget {
         children: [
           AppEmptyState(
             title: l.paymentNoProvidersTitle,
-            body: l.paymentNoProvidersBody,
+            body: view.paymentUnavailable
+                ? l.guestPaymentUnavailable
+                : l.paymentNoProvidersBody,
             icon: Icons.credit_card_off_rounded,
+            actionLabel: l.paymentCheckAgain,
+            onAction: onRefresh,
           ),
         ],
       );

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -19,7 +21,11 @@ from ..services import (
     request_refund,
     start_checkout,
 )
+from ..providers.mock import MockGateway
 from .factories import build_scenario, open_mock_checkout, pay_order_with_mock
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class PaymentFailureEmailTests(TestCase):
@@ -149,6 +155,9 @@ class RefundStatusEmailTests(TestCase):
         )
 
 
+# A guest's address is kept only while Wassla sends email (G1), and these
+# tests are about the messages sent to it.
+@override_settings(TRANSACTIONAL_EMAIL_ENABLED=True)
 class GuestPaymentEmailTests(TestCase):
     def setUp(self):
         enable_mock_rail()
@@ -188,7 +197,7 @@ class GuestPaymentEmailTests(TestCase):
     def test_success_receipt_is_localized_and_contains_only_payment_facts(self):
         attempt = start_checkout(
             order_id=self.order.pk,
-            provider="mock",
+            provider="stripe",
             actor_id=None,
             guest_link=self.issued.link,
             guest_email="guest-payer@example.test",
@@ -227,7 +236,7 @@ class GuestPaymentEmailTests(TestCase):
 
         guest_attempt = start_checkout(
             order_id=self.order.pk,
-            provider="mock",
+            provider="stripe",
             actor_id=None,
             guest_link=self.issued.link,
             guest_email="guest-payer@example.test",
@@ -236,13 +245,14 @@ class GuestPaymentEmailTests(TestCase):
         owner_attempt.refresh_from_db()
         self.assertNotEqual(guest_attempt.pk, owner_attempt.pk)
         self.assertEqual(owner_attempt.status, PaymentAttempt.Status.CANCELLED)
+        self.assertFalse(MockGateway.is_payable(owner_attempt.provider_session_id))
         self.assertEqual(guest_attempt.guest_link_id, self.issued.link.pk)
         self.assertEqual(guest_attempt.guest_email, "guest-payer@example.test")
 
     def test_failed_guest_payment_gets_one_minimal_status_message(self):
         attempt = start_checkout(
             order_id=self.order.pk,
-            provider="mock",
+            provider="stripe",
             actor_id=None,
             guest_link=self.issued.link,
             guest_email="guest-payer@example.test",
@@ -262,7 +272,7 @@ class GuestPaymentEmailTests(TestCase):
     def test_late_guest_success_cancels_failure_and_queues_receipt(self):
         attempt = start_checkout(
             order_id=self.order.pk,
-            provider="mock",
+            provider="stripe",
             actor_id=None,
             guest_link=self.issued.link,
             guest_email="guest-payer@example.test",
@@ -290,7 +300,7 @@ class GuestPaymentEmailTests(TestCase):
     def test_enabled_guest_checkout_requires_receipt_email(self):
         response = APIClient().post(
             reverse("finance-guest-checkout", args=[self.issued.token]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
 
@@ -304,7 +314,7 @@ class GuestPaymentEmailTests(TestCase):
 
         invalid = APIClient().post(
             endpoint,
-            {"provider": "mock", "email": "not-an-email"},
+            {"provider": "stripe", "email": "not-an-email"},
             format="json",
         )
         self.assertEqual(invalid.status_code, 400)
@@ -313,7 +323,7 @@ class GuestPaymentEmailTests(TestCase):
 
         response = APIClient().post(
             endpoint,
-            {"provider": "mock", "email": "guest-payer@example.test"},
+            {"provider": "stripe", "email": "guest-payer@example.test"},
             format="json",
         )
         self.assertEqual(response.status_code, 201)

@@ -2,14 +2,17 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
+from apps.finance.tests.factories import place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import AirportLocalityMapping, Country, Location, Place
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
@@ -62,16 +65,21 @@ class JourneyServiceTests(APITestCase):
     def setUp(self):
         self.owner = _user("journey-owner@example.com")
         self.other = _user("journey-other@example.com")
-        self.paris = _location("Paris")
-        self.algiers = _location("Algiers")
-        self.jijel = _location("Jijel")
+        self.paris = place_for(_location("Paris"))
+        self.algiers = place_for(_location("Algiers"))
+        self.jijel = place_for(_location("Jijel"))
         self.depart = timezone.now() + timedelta(days=5)
 
-    def _journey(self) -> Journey:
+    def _journey(self, start: Location | None = None) -> Journey:
+        # A drive stays inside one country, so a journey starts in Algiers
+        # unless its first leg flies from Paris.
+        start = start or self.algiers
         return Journey.objects.create(
             traveler=self.owner,
-            start_location=self.paris,
+            start_location=start,
+            start_place=start.canonical_place,
             destination_location=self.jijel,
+            destination_place=self.jijel.canonical_place,
         )
 
     def _leg(
@@ -90,7 +98,9 @@ class JourneyServiceTests(APITestCase):
             position=position,
             mode=mode,
             origin=origin,
+            origin_place=origin.canonical_place,
             destination=destination,
+            destination_place=destination.canonical_place,
             depart_at=depart_at,
             arrive_at=depart_at + timedelta(hours=2),
             capacity_kg=Decimal("12.50"),
@@ -98,7 +108,7 @@ class JourneyServiceTests(APITestCase):
         )
 
     def test_legs_are_returned_in_position_order(self):
-        journey = self._journey()
+        journey = self._journey(start=self.paris)
         second = self._leg(
             journey,
             position=1,
@@ -123,7 +133,7 @@ class JourneyServiceTests(APITestCase):
             journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
-            origin=self.paris,
+            origin=self.algiers,
             destination=self.jijel,
             hours=0,
         )
@@ -142,7 +152,7 @@ class JourneyServiceTests(APITestCase):
             journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
-            origin=self.paris,
+            origin=self.algiers,
             destination=self.jijel,
             hours=0,
         )
@@ -159,7 +169,7 @@ class JourneyServiceTests(APITestCase):
             journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
-            origin=self.paris,
+            origin=self.algiers,
             destination=self.jijel,
             hours=0,
         )
@@ -171,7 +181,7 @@ class JourneyServiceTests(APITestCase):
 
     def test_flight_requires_approved_proof(self):
         _approve_kyc(self.owner)
-        journey = self._journey()
+        journey = self._journey(start=self.paris)
         leg = self._leg(
             journey,
             position=0,
@@ -204,7 +214,7 @@ class JourneyServiceTests(APITestCase):
             journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
-            origin=self.paris,
+            origin=self.algiers,
             destination=self.jijel,
             hours=0,
         )
@@ -221,7 +231,7 @@ class JourneyServiceTests(APITestCase):
             journey,
             position=1,
             mode=JourneyLeg.Mode.DRIVE,
-            origin=self.paris,
+            origin=self.algiers,
             destination=self.jijel,
             hours=0,
         )
@@ -397,7 +407,6 @@ class JourneyApiTests(APITestCase):
 
         assert response.status_code == 201, response.data
         journey = Journey.objects.get(pk=response.data["id"])
-        assert journey.schema_version == 2
         assert journey.start_place == self.cdg_place
         assert journey.start_location is None
         assert response.data["status"] == Journey.Status.DRAFT
@@ -422,13 +431,13 @@ class JourneyApiTests(APITestCase):
     def test_list_contains_only_callers_journeys(self):
         own = Journey.objects.create(
             traveler=self.owner,
-            start_location=self.paris,
-            destination_location=self.jijel,
+            start_place=self.paris_place,
+            destination_place=self.jijel_place,
         )
         Journey.objects.create(
             traveler=self.other,
-            start_location=self.algiers,
-            destination_location=self.jijel,
+            start_place=self.algiers_place,
+            destination_place=self.jijel_place,
         )
 
         response = self.client.get(reverse("journeys-list-create"))
@@ -461,11 +470,8 @@ class JourneyApiTests(APITestCase):
         assert proof_response.status_code == 403
         assert proof_response.data["code"] == "journey_not_owned"
 
-    @patch("apps.trips.views.image_bytes_match_extension", return_value=True)
     @patch("apps.trips.views.put_object")
-    def test_proof_storage_fields_are_visible_only_to_owner(
-        self, _put_object, _valid_image
-    ):
+    def test_proof_storage_fields_are_visible_only_to_owner(self, _put_object):
         create_response = self.client.post(
             reverse("journeys-list-create"),
             self._canonical_payload(),
@@ -473,9 +479,11 @@ class JourneyApiTests(APITestCase):
         )
         journey_id = create_response.data["id"]
         flight_leg_id = create_response.data["legs"][0]["id"]
+        ticket = BytesIO()
+        Image.new("RGB", (64, 32), "white").save(ticket, format="JPEG")
         upload = SimpleUploadedFile(
             "ticket.jpg",
-            b"test-jpeg-content",
+            ticket.getvalue(),
             content_type="image/jpeg",
         )
 
@@ -514,15 +522,15 @@ class JourneyApiTests(APITestCase):
     def test_drive_leg_rejects_transport_proof(self):
         journey = Journey.objects.create(
             traveler=self.owner,
-            start_location=self.paris,
-            destination_location=self.jijel,
+            start_place=self.paris_place,
+            destination_place=self.jijel_place,
         )
         drive_leg = JourneyLeg.objects.create(
             journey=journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
-            origin=self.paris,
-            destination=self.jijel,
+            origin_place=self.paris_place,
+            destination_place=self.jijel_place,
             depart_at=self.depart,
             capacity_kg=Decimal("5.00"),
         )

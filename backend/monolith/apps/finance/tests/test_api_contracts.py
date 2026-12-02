@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 
+import pytest
+
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -36,6 +38,10 @@ def _enable_mock():
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
     policy["payments"]["providers"]["mock_enabled"] = True
+    from apps.finance import providers
+    from .factories import SimulatedStripe
+    if providers.StripeGateway is SimulatedStripe:
+        policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
 
 
@@ -53,6 +59,7 @@ class FinanceApiTestCase(TestCase):
         return client
 
 
+@pytest.mark.usefixtures("simulated_stripe")
 class OrderAuthorizationTests(FinanceApiTestCase):
     def test_the_owner_sees_their_own_order_in_full(self):
         response = self.client_for(self.scenario.sender).get(
@@ -100,7 +107,7 @@ class OrderAuthorizationTests(FinanceApiTestCase):
     def test_a_stranger_cannot_open_a_checkout_on_someone_elses_order(self):
         response = self.client_for(self.scenario.outsider).post(
             reverse("finance-order-checkout", args=[self.reference]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
 
@@ -155,13 +162,14 @@ class DealPaymentVisibilityTests(FinanceApiTestCase):
         assert response.status_code == 403
 
 
+@pytest.mark.usefixtures("simulated_stripe")
 class ServerAuthorityTests(FinanceApiTestCase):
     """The client may pick a rail. It may not pick a number."""
 
     def test_a_client_supplied_amount_is_rejected_not_ignored(self):
         response = self.client_for(self.scenario.sender).post(
             reverse("finance-order-checkout", args=[self.reference]),
-            {"provider": "mock", "amount_eur_cents": 1},
+            {"provider": "stripe", "amount_eur_cents": 1},
             format="json",
         )
 
@@ -173,7 +181,7 @@ class ServerAuthorityTests(FinanceApiTestCase):
     def test_a_client_supplied_fx_rate_is_rejected(self):
         response = self.client_for(self.scenario.sender).post(
             reverse("finance-order-checkout", args=[self.reference]),
-            {"provider": "mock", "eur_dzd_rate": "1.0"},
+            {"provider": "stripe", "eur_dzd_rate": "1.0"},
             format="json",
         )
 
@@ -182,7 +190,7 @@ class ServerAuthorityTests(FinanceApiTestCase):
     def test_a_client_supplied_currency_is_rejected(self):
         response = self.client_for(self.scenario.sender).post(
             reverse("finance-order-checkout", args=[self.reference]),
-            {"provider": "mock", "currency": "USD"},
+            {"provider": "stripe", "currency": "USD"},
             format="json",
         )
 
@@ -191,7 +199,7 @@ class ServerAuthorityTests(FinanceApiTestCase):
     def test_the_checkout_charges_the_server_calculated_outstanding(self):
         response = self.client_for(self.scenario.sender).post(
             reverse("finance-order-checkout", args=[self.reference]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
 
@@ -203,8 +211,8 @@ class ServerAuthorityTests(FinanceApiTestCase):
         client = self.client_for(self.scenario.sender)
         url = reverse("finance-order-checkout", args=[self.reference])
 
-        first = client.post(url, {"provider": "mock"}, format="json")
-        second = client.post(url, {"provider": "mock"}, format="json")
+        first = client.post(url, {"provider": "stripe"}, format="json")
+        second = client.post(url, {"provider": "stripe"}, format="json")
 
         assert first.status_code == 201
         assert second.status_code == 200
@@ -216,7 +224,7 @@ class ServerAuthorityTests(FinanceApiTestCase):
 
         response = self.client_for(self.scenario.sender).post(
             reverse("finance-order-checkout", args=[self.reference]),
-            {"provider": "mock"},
+            {"provider": "stripe"},
             format="json",
         )
 
@@ -362,6 +370,7 @@ class MockProviderProductionSafetyTests(TestCase):
         assert response.status_code == 503
 
 
+@pytest.mark.usefixtures("simulated_stripe")
 class PayoutVisibilityTests(FinanceApiTestCase):
     def setUp(self):
         super().setUp()

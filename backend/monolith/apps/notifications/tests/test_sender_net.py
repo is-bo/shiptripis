@@ -32,6 +32,9 @@ from apps.notifications.sender_net import (
     SenderNetUnavailable,
 )
 
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 TOKEN = "test-only-sender-net-token-0123456789"
 RECIPIENT = "private.person@example.invalid"
 SUBJECT = "Your code 483921"

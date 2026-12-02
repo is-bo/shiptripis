@@ -55,6 +55,7 @@ class BrowseTripsScreen extends ConsumerWidget {
     final l = L.of(context);
     return _BrowseView<TripCard>(
       title: l.browseTripsTitle,
+      dateFilterLabel: l.browseFilterDate,
       corridor: corridor,
       alertId: alertId,
       focusId: focusJourneyId,
@@ -63,11 +64,14 @@ class BrowseTripsScreen extends ConsumerWidget {
           ref.read(tripFeedProvider(filter).notifier).loadMore(),
       reload: (ref, filter) => ref.invalidate(tripFeedProvider(filter)),
       idOf: (card) => card.journeyId,
-      itemBuilder: (context, card) => TripListingCard(
+      itemBuilder: (context, card, filter) => TripListingCard(
         card: card,
-        onTap: () => showTripPreview(context, card),
+        // The filter the list is showing decides the part of the trip the
+        // sender lands on when they post for this route.
+        onTap: () => showTripPreview(context, card, filter: filter),
       ),
-      openItem: showTripPreview,
+      openItem: (context, card, filter) =>
+          showTripPreview(context, card, filter: filter),
       focusGoneTitle: l.discoveryFocusGoneTripTitle,
       focusGoneBody: l.discoveryFocusGoneTripBody,
       alertWatches: AlertWatch.trips,
@@ -106,6 +110,7 @@ class BrowseRequestsScreen extends ConsumerWidget {
     final l = L.of(context);
     return _BrowseView<RequestCard>(
       title: l.browseRequestsTitle,
+      dateFilterLabel: l.browseFilterPickupDate,
       corridor: corridor,
       alertId: alertId,
       focusId: focusRequestId,
@@ -114,11 +119,11 @@ class BrowseRequestsScreen extends ConsumerWidget {
           ref.read(requestFeedProvider(filter).notifier).loadMore(),
       reload: (ref, filter) => ref.invalidate(requestFeedProvider(filter)),
       idOf: (card) => card.requestId,
-      itemBuilder: (context, card) => RequestListingCard(
+      itemBuilder: (context, card, _) => RequestListingCard(
         card: card,
         onTap: () => showRequestPreview(context, card),
       ),
-      openItem: (context, card) =>
+      openItem: (context, card, _) =>
           showRequestPreview(context, card, carryJourneyId: carryJourneyId),
       focusGoneTitle: l.discoveryFocusGoneRequestTitle,
       focusGoneBody: l.discoveryFocusGoneRequestBody,
@@ -139,6 +144,7 @@ class BrowseRequestsScreen extends ConsumerWidget {
 class _BrowseView<T> extends ConsumerStatefulWidget {
   const _BrowseView({
     required this.title,
+    required this.dateFilterLabel,
     required this.corridor,
     required this.alertId,
     required this.focusId,
@@ -159,6 +165,7 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
   });
 
   final String title;
+  final String dateFilterLabel;
   final Corridor? corridor;
   final int? alertId;
   final int? focusId;
@@ -166,8 +173,12 @@ class _BrowseView<T> extends ConsumerStatefulWidget {
   final Future<void> Function(WidgetRef, BrowseFilter) loadMore;
   final void Function(WidgetRef, BrowseFilter) reload;
   final int Function(T) idOf;
-  final Widget Function(BuildContext, T) itemBuilder;
-  final Future<void> Function(BuildContext, T) openItem;
+
+  /// [BrowseFilter] is the one the list is showing — a trip preview carries
+  /// it into the form so the sender lands on the part of the route they
+  /// searched for.
+  final Widget Function(BuildContext, T, BrowseFilter) itemBuilder;
+  final Future<void> Function(BuildContext, T, BrowseFilter) openItem;
 
   /// Said when the listing a notification pointed at is not on the list any
   /// more (taken, withdrawn, past its time).
@@ -245,7 +256,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
     }
     _focusDone = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(widget.openItem(context, item));
+      if (mounted) unawaited(widget.openItem(context, item, _filter));
     });
   }
 
@@ -307,6 +318,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
         children: [
           _FilterBar(
             filter: _filter,
+            dateLabel: widget.dateFilterLabel,
             onFrom: () => _pickPlace(origin: true),
             onTo: () => _pickPlace(origin: false),
             onDate: _pickDate,
@@ -391,7 +403,8 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
     }
     return PagedFeedList<T>(
       feed: feed,
-      itemBuilder: widget.itemBuilder,
+      itemBuilder: (context, item) =>
+          widget.itemBuilder(context, item, _filter),
       onLoadMore: () => widget.loadMore(ref, _filter),
     );
   }
@@ -404,6 +417,7 @@ class _BrowseViewState<T> extends ConsumerState<_BrowseView<T>> {
 class _FilterBar extends StatelessWidget {
   const _FilterBar({
     required this.filter,
+    required this.dateLabel,
     required this.onFrom,
     required this.onTo,
     required this.onDate,
@@ -413,6 +427,7 @@ class _FilterBar extends StatelessWidget {
   });
 
   final BrowseFilter filter;
+  final String dateLabel;
   final VoidCallback onFrom;
   final VoidCallback onTo;
   final VoidCallback onDate;
@@ -465,7 +480,7 @@ class _FilterBar extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           _FilterPill(
             icon: Icons.event_outlined,
-            label: l.browseFilterDate,
+            label: dateLabel,
             value: date == null ? null : LocaleFormats.dayMonth(locale, date),
             onTap: onDate,
             onClear: onClearDate,

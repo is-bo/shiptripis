@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
+from apps.matching.find_travelers import first_name
 
 from .models import ChatMessage, ChatMessageReport
 
@@ -78,7 +79,6 @@ class ChatThreadSerializer(serializers.Serializer):
     counterparty_id = serializers.SerializerMethodField()
     counterparty_name = serializers.SerializerMethodField()
     counterparty_photo = serializers.SerializerMethodField()
-    route = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
     can_send = serializers.SerializerMethodField()
     last_message = serializers.SerializerMethodField()
@@ -108,7 +108,7 @@ class ChatThreadSerializer(serializers.Serializer):
         return self._counterparty(obj).id
 
     def get_counterparty_name(self, obj) -> str:
-        return self._counterparty(obj).full_name
+        return first_name(self._counterparty(obj).full_name)
 
     def get_counterparty_photo(self, obj) -> dict | None:
         return public_photo(self._counterparty(obj))
@@ -123,18 +123,3 @@ class ChatThreadSerializer(serializers.Serializer):
 
     def get_last_message_removed(self, obj) -> bool:
         return bool(obj.last_removed)
-
-    def get_route(self, obj) -> str:
-        """Coarse route label.
-
-        V1 requests carry city labels and may have no airport at all, so the
-        airport codes are a fallback for legacy rows rather than the primary
-        source. Deliberately coarse in both cases: the inbox is a list, and a
-        street address has no business appearing in one.
-        """
-        parcel = obj.parcel
-        start = parcel.pickup_city or parcel.origin_id or ""
-        end = parcel.delivery_city or parcel.destination_id or ""
-        if not start and not end:
-            return ""
-        return f"{start} → {end}"

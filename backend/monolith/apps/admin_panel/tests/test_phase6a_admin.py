@@ -3,13 +3,13 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from apps.finance.tests.factories import place_for
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.accounts.models import User
 from apps.locations.models import Location
@@ -43,17 +43,12 @@ def make_user(email: str, *, staff: bool = False, superuser: bool = False) -> Us
 
 
 class AdminRoleBoundaryTests(TestCase):
-    def test_roles_are_fixed_and_legacy_privileges_are_revoked_on_downgrade(self):
+    def test_roles_are_fixed_and_privileges_are_revoked_on_downgrade(self):
         user = make_user("finance@example.test", staff=True)
-        Group.objects.create(name="Finance Admin")
-        # Assign through the real migration-seeded role, then add the legacy
-        # compatibility group as a regression fixture.
         assign_admin_roles(user, (AdminRole.FINANCE,))
-        user.groups.add(Group.objects.get(name="Finance Admin"))
         assign_admin_roles(user, (AdminRole.SUPPORT,))
         user.refresh_from_db()
         assert user_admin_roles(user) == (AdminRole.SUPPORT,)
-        assert not user.groups.filter(name="Finance Admin").exists()
         assert not has_admin_permission(user, "resolve_disputes")
         assert has_admin_permission(user, "view_users")
 
@@ -276,7 +271,7 @@ class AdminJourneyContractTests(APITestCase):
         operator = make_user("ops-journey@example.test", staff=True)
         assign_admin_roles(operator, (AdminRole.OPS,))
         traveler = make_user("traveler-journey@example.test")
-        paris = Location.objects.create(
+        paris = place_for(Location.objects.create(
             kind=Location.Kind.CITY,
             normalized_label="paris",
             public_label="Paris",
@@ -284,8 +279,8 @@ class AdminJourneyContractTests(APITestCase):
             country_code="FR",
             latitude=Decimal("48.856600"),
             longitude=Decimal("2.352200"),
-        )
-        algiers = Location.objects.create(
+        ))
+        algiers = place_for(Location.objects.create(
             kind=Location.Kind.CITY,
             normalized_label="algiers",
             public_label="Algiers",
@@ -293,11 +288,13 @@ class AdminJourneyContractTests(APITestCase):
             country_code="DZ",
             latitude=Decimal("36.753800"),
             longitude=Decimal("3.058800"),
-        )
+        ))
         journey = Journey.objects.create(
             traveler=traveler,
             start_location=paris,
+            start_place=paris.canonical_place,
             destination_location=algiers,
+            destination_place=algiers.canonical_place,
         )
         departure = timezone.now() + timedelta(days=2)
         leg = JourneyLeg.objects.create(
@@ -305,7 +302,9 @@ class AdminJourneyContractTests(APITestCase):
             position=0,
             mode=JourneyLeg.Mode.FLIGHT,
             origin=paris,
+            origin_place=paris.canonical_place,
             destination=algiers,
+            destination_place=algiers.canonical_place,
             depart_at=departure,
             arrive_at=departure + timedelta(hours=2),
             capacity_kg=Decimal("10.00"),

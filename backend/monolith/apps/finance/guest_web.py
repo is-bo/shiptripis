@@ -23,6 +23,9 @@ complete says so instead (J7D; see `_completed_link`).
 browser language when it is one of ours, falls back to the language the owner's
 link was issued in, and always offers a one-tap switch. The switch is a query
 parameter on the same path; the token never moves into a query string.
+
+**The token is the only authority (G1).** The page takes no CSRF token and
+never reads the session; see `guest_payment_page`.
 """
 
 from __future__ import annotations
@@ -33,20 +36,25 @@ from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.cache import patch_cache_control
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from apps.core.business_settings import NoActiveBusinessSettings
 
-from .models import GuestPaymentLink, PaymentOrder
-from .policy import InvalidPaymentPolicy, phase3_policy
+from .policy import InvalidPaymentPolicy
 from .providers import ProviderError
 from .services import (
+    CheckoutInProgress,
     FinanceError,
+    FundingRefused,
+    PaymentUnderReview,
+    find_guest_link,
     guest_payment_view,
-    hash_guest_token,
+    next_checkout,
     resolve_guest_link,
     start_checkout,
 )
@@ -92,12 +100,13 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "paid_title": "This payment has already been completed",
         "paid_body": "Nothing more is needed. You can close this page.",
-        "unavailable_title": "Payments are paused for a moment",
-        "unavailable_body": (
-            "Your link is fine — we just can't take a payment right now. Please "
-            "try again shortly; there's no need to ask for a new link."
+        "unavailable_title": "Payment is unavailable for this link",
+        "unavailable_body": "Your link is still valid.",
+        "in_progress_title": "A payment is already under way",
+        "in_progress_body": (
+            "A payment for this order is being checked. Please don’t pay again."
         ),
-        "try_again": "Try again",
+        "check_again": "Check again",
         "purpose_posting_deposit": "Deposit for a delivery request",
         "purpose_deal_balance": "Payment for a delivery",
         "purpose_boost": "Extra reward for a delivery",
@@ -143,13 +152,14 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "paid_title": "Ce paiement a déjà été effectué",
         "paid_body": "Vous n’avez plus rien à faire. Vous pouvez fermer cette page.",
-        "unavailable_title": "Les paiements sont momentanément indisponibles",
-        "unavailable_body": (
-            "Votre lien est valable : nous ne pouvons simplement pas encaisser "
-            "pour l’instant. Réessayez dans un moment ; inutile de demander un "
-            "nouveau lien."
+        "unavailable_title": "Le paiement n’est pas disponible via ce lien",
+        "unavailable_body": "Votre lien est toujours valide.",
+        "in_progress_title": "Un paiement est déjà en cours",
+        "in_progress_body": (
+            "Un paiement pour cette commande est en cours de vérification. "
+            "Ne payez pas une seconde fois."
         ),
-        "try_again": "Réessayer",
+        "check_again": "Vérifier à nouveau",
         "purpose_posting_deposit": "Acompte pour une demande de livraison",
         "purpose_deal_balance": "Paiement d’une livraison",
         "purpose_boost": "Bonus pour une livraison",
@@ -194,12 +204,13 @@ COPY: dict[str, dict[str, str]] = {
         ),
         "paid_title": "تم الدفع بالفعل",
         "paid_body": "لا حاجة إلى أي إجراء آخر. يمكنك إغلاق هذه الصفحة.",
-        "unavailable_title": "الدفع غير متاح مؤقتًا",
-        "unavailable_body": (
-            "رابطك صالح، لكن لا يمكننا استلام الدفع حاليًا. أعد المحاولة بعد "
-            "قليل، ولا حاجة لطلب رابط جديد."
+        "unavailable_title": "الدفع غير متاح عبر هذا الرابط",
+        "unavailable_body": "رابطك ما زال صالحًا.",
+        "in_progress_title": "هناك دفعة جارية بالفعل",
+        "in_progress_body": (
+            "يجري التحقق من دفعة لهذا الطلب. يُرجى عدم الدفع مرة أخرى."
         ),
-        "try_again": "أعد المحاولة",
+        "check_again": "تحقّق مرة أخرى",
         "purpose_posting_deposit": "عربون لطلب توصيل",
         "purpose_deal_balance": "دفع مقابل توصيل",
         "purpose_boost": "مكافأة إضافية لتوصيل",
@@ -332,19 +343,30 @@ def _unavailable(request: HttpRequest, lang: str, status: int = 404) -> HttpResp
 
 
 def _no_rail(request: HttpRequest, lang: str) -> HttpResponse:
-    """The link is fine; the platform cannot take a payment right now.
-
-    Told apart from an invalid link on purpose. "Try again shortly" and "ask
-    for a new link" are different instructions, and giving a guest the wrong one
-    sends them back to the sender for a link that was never the problem. It
-    discloses nothing: a holder of a valid token already knows it is valid.
-    """
-
+    """A valid payment link may have no usable rail."""
     return _page(
         request,
         lang,
-        {"payable": False, "temporarily_unavailable": True},
+        {"payable": False, "payment_unavailable": True},
         status=503,
+    )
+
+
+def _in_progress(
+    request: HttpRequest,
+    lang: str,
+    *,
+    status: int = 200,
+) -> HttpResponse:
+    return _page(
+        request,
+        lang,
+        {
+            "payable": False,
+            "in_progress": True,
+            "checkout_action": request.path,
+        },
+        status=status,
     )
 
 
@@ -358,18 +380,46 @@ def _completed_link(token: str):
     link, and tokens cannot be guessed, so it teaches a prober nothing.
     """
 
-    if not token or len(token) > 512:
-        return None
-    link = (
-        GuestPaymentLink.objects.select_related("order")
-        .filter(token_hash=hash_guest_token(token))
-        .first()
-    )
-    if link is None or link.order.status != PaymentOrder.Status.PAID:
+    link = find_guest_link(token)
+    if link is None or next_checkout(
+        link.order, available=set(), guest_link=link, attempts=[]
+    ).state != "paid":
         return None
     return link
 
 
+#: Where `guest_payment_page` is routed (`config/urls.py`).
+GUEST_PAGE_PREFIX = "/pay/guest/"
+
+
+class GuestPagePrivacyMiddleware:
+    """No referrer and no cache on every response under the guest page's path.
+
+    The path is the capability. `Referrer-Policy` keeps it out of whatever the
+    browser requests next, the provider's page after the redirect included,
+    and `private, no-store` keeps every cache from holding a page or a
+    redirect to a checkout under it. The shell's meta tag covers the rendered
+    document; a redirect has no document, so the header says it for both.
+
+    A middleware, first in `MIDDLEWARE`, rather than a view decorator (G1): an
+    exception in the view or in a later middleware becomes Django's 500 only
+    after a decorator has unwound, and this sees that response as well. Its
+    header replaces the `SECURE_REFERRER_POLICY` value `SecurityMiddleware`
+    has already set.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        response = self.get_response(request)
+        if request.path_info.startswith(GUEST_PAGE_PREFIX):
+            response.headers["Referrer-Policy"] = "no-referrer"
+            patch_cache_control(response, private=True, no_store=True)
+        return response
+
+
+@csrf_exempt
 @require_http_methods(["GET", "POST"])
 def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     """Show what is owed, or start a hosted checkout for it.
@@ -377,26 +427,50 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     The POST branch redirects the browser to the provider rather than returning
     JSON, and returning from that provider proves nothing: only the
     signature-verified webhook moves money, exactly as for a signed-in payer.
+
+    **Exempt from Django's CSRF check (G1).** That check binds a form to the
+    browser's cookie and to its Origin or Referer, and neither is the authority
+    here: the token in the path is. The shell's no-referrer policy makes
+    Chromium submit with `Origin: null` and no Referer, which the check refuses,
+    so under it no one could pay. A forged submission would need the token, and
+    whoever holds the token can already do all the form does: start a checkout
+    the provider still asks them to complete. Nothing here reads the session,
+    so a signed-in member who opens someone else's link pays as a guest, as a
+    stranger would. The exemption is this view's alone.
     """
 
+    as_json = request.method == "GET" and request.GET.get("format") == "json"
     if _throttled(request):
+        if as_json:
+            return JsonResponse({"code": "throttled"}, status=429)
         return _unavailable(request, _language(request), status=429)
     try:
-        link = resolve_guest_link(token)
-        policy = phase3_policy()
-    except (FinanceError, NoActiveBusinessSettings, InvalidPaymentPolicy):
-        completed = _completed_link(token)
-        if completed is not None:
-            return _page(
-                request,
-                _language(request, completed),
-                {"payable": False, "already_paid": True},
-            )
+        link = find_guest_link(token) if request.method == "GET" else resolve_guest_link(token)
+        payload = guest_payment_view(link) if link is not None else {"checkout_state": "inactive"}
+    except (NoActiveBusinessSettings, InvalidPaymentPolicy):
+        if as_json:
+            return JsonResponse({"code": "payment_unavailable"}, status=503)
         return _unavailable(request, _language(request))
+    except FinanceError:
+        completed = _completed_link(token)
+        link = completed
+        payload = {"checkout_state": "paid" if completed else "inactive"}
 
+    state = payload["checkout_state"]
+    if as_json:
+        if state == "inactive":
+            return JsonResponse(
+                {"code": "guest_link_invalid", "checkout_state": state}, status=404
+            )
+        return JsonResponse(payload)
+    if state == "inactive":
+        return _unavailable(request, _language(request))
     lang = _language(request, link)
+    if state == "paid":
+        return _page(request, lang, {"payable": False, "already_paid": True})
+    if state == "in_progress" and request.method == "GET":
+        return _in_progress(request, lang)
     t = COPY[lang]
-    payload = guest_payment_view(link, policy=policy)
     providers = [
         {
             "provider": row["provider"],
@@ -412,8 +486,8 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     email_required = payload["receipt_email_required"]
     email = ""
     email_error = ""
+    status = 200
     chosen = providers[0]["provider"]
-
     if request.method == "POST":
         chosen = request.POST.get("provider", "")
         if chosen not in {row["provider"] for row in providers}:
@@ -424,9 +498,12 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                 validate_email(email)
             except ValidationError:
                 email_error = t["email_error"]
+                status = 400
         else:
             # Never collected when nothing would be sent to it.
             email = ""
+        if email_error and state == "in_progress":
+            return _in_progress(request, lang, status=409)
         if not email_error:
             try:
                 session = start_checkout(
@@ -436,14 +513,23 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                     guest_link=link,
                     guest_email=email,
                 )
-            except (ProviderError, NoActiveBusinessSettings, InvalidPaymentPolicy):
-                # The link is fine; the rail is not. Same instruction as a rail
-                # that is switched off: try again, not "ask for a new link".
+            except (FundingRefused, ProviderError, NoActiveBusinessSettings, InvalidPaymentPolicy):
+                # A valid link can still have no usable rail.
                 logger.warning(
                     "finance.guest_page_checkout_unavailable order=%s", link.order_id
                 )
                 return _no_rail(request, lang)
+            except (CheckoutInProgress, PaymentUnderReview):
+                return _in_progress(request, lang, status=409)
             except FinanceError:
+                # Includes a link revoked, replaced or expired since it was read
+                # above: checkout reads it again under the order lock. That
+                # includes a link this very tap found paid, by recording a
+                # payment its checkout had already taken: then the page says
+                # so, as it does when the link is opened again (G1).
+                completed = _completed_link(token)
+                if completed is not None:
+                    return _page(request, lang, {"payable": False, "already_paid": True})
                 # The token is never echoed into a log line; the order is named
                 # by its own id, which is not derivable from anything the payer
                 # holds.
@@ -451,9 +537,9 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
                     "finance.guest_page_checkout_failed order=%s", link.order_id
                 )
                 return _unavailable(request, lang, status=409)
-            if not session.attempt.checkout_url:
-                return _no_rail(request, lang)
-            return HttpResponseRedirect(session.attempt.checkout_url)
+            else:
+                # `start_checkout` returns a session only with a URL to visit.
+                return HttpResponseRedirect(session.attempt.checkout_url)
 
     amount = _amount(payload["amount_eur_cents"], lang)
     # The button states an amount only when every rail on offer charges that
@@ -485,5 +571,5 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
             ),
             "checkout_action": request.path,
         },
-        status=400 if email_error else 200,
+        status=status,
     )

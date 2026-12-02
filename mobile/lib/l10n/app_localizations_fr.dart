@@ -16,7 +16,7 @@ class LFr extends L {
 
   @override
   String get payoutLegalCountryBody =>
-      'Sélectionnez le pays légal de votre compte Stripe pour consentir à la configuration. Si votre pays ne figure pas dans la liste, utilisez les versements DZD.';
+      'Sélectionnez le pays dans lequel votre compte Stripe est légalement établi.';
 
   @override
   String get appName => 'Wassla';
@@ -77,6 +77,9 @@ class LFr extends L {
 
   @override
   String get actionClear => 'Effacer';
+
+  @override
+  String get actionStartOver => 'Recommencer';
 
   @override
   String get actionContactSupport => 'Contacter le support';
@@ -160,7 +163,7 @@ class LFr extends L {
 
   @override
   String get validationCcpNumberDigits =>
-      'Le numéro de compte CCP doit contenir de 1 à 20 chiffres';
+      'Le numéro de compte CCP doit contenir de 1 à 10 chiffres';
 
   @override
   String get validationCcpKeyDigits =>
@@ -198,7 +201,7 @@ class LFr extends L {
 
   @override
   String get validationDeadlineBeforeReady =>
-      'L’échéance doit être postérieure à la date de disponibilité du colis';
+      'La date limite de livraison doit coïncider avec la fin du créneau de récupération ou la suivre';
 
   @override
   String get stateOfflineTitle => 'Vous êtes hors ligne';
@@ -256,6 +259,14 @@ class LFr extends L {
       'Nous n’avons pas pu terminer cette action. Réessayez, et signalez-le si cela persiste.';
 
   @override
+  String get stateSessionNotSavedTitle =>
+      'Ce téléphone n’a pas pu l’enregistrer';
+
+  @override
+  String get stateSessionNotSavedBody =>
+      'Rien n’a changé. Réessayez, et redémarrez votre téléphone si cela persiste.';
+
+  @override
   String get stateAppOutdatedTitle => 'Cette version n’est plus à jour';
 
   @override
@@ -266,7 +277,7 @@ class LFr extends L {
   String get staleTitle => 'Ceci a changé';
 
   @override
-  String get staleRefreshAction => 'Actualiser';
+  String get staleTryAgain => 'Rechargez cet écran et réessayez.';
 
   @override
   String get staleRequestNotOpen => 'Cette demande n’est plus ouverte.';
@@ -331,6 +342,10 @@ class LFr extends L {
       'Cette configuration de paiement n’a pas pu être finalisée. Vérifiez les informations et réessayez.';
 
   @override
+  String get stalePayoutSetupInProgress =>
+      'Votre compte Stripe pour les paiements en EUR est en cours de création. Poursuivez d’abord la configuration ; vous pourrez changer de pays ou désactiver les paiements en EUR une fois celle-ci terminée.';
+
+  @override
   String get stalePayoutEvidenceUnavailable =>
       'Le document envoyé n’est plus disponible. Veuillez téléverser de nouveau le chèque barré.';
 
@@ -365,6 +380,30 @@ class LFr extends L {
   String get moneyDepositPaid => 'Acompte déjà payé';
 
   @override
+  String get moneyDepositPaidFee =>
+      'Votre acompte (imputé sur les frais Wassla)';
+
+  @override
+  String moneyDepositFeeNotice(String currency) {
+    return 'Votre acompte a été payé en $currency, il est donc imputé sur les frais de service Wassla. Votre voyageur reçoit toujours son prix entier.';
+  }
+
+  @override
+  String moneyDepositRefundNotice(String amount, String currency) {
+    return '$amount de votre acompte ne sont pas utilisés. Ils vous sont remboursés en $currency une fois cette livraison entièrement payée.';
+  }
+
+  @override
+  String get moneyDepositRefundDzdNote =>
+      'Les remboursements en dinars sont envoyés par l’équipe Wassla.';
+
+  @override
+  String get moneyCurrencyEuros => 'euros';
+
+  @override
+  String get moneyCurrencyDinars => 'dinars';
+
+  @override
   String get moneyRemainingToPay => 'Reste à payer';
 
   @override
@@ -389,7 +428,7 @@ class LFr extends L {
 
   @override
   String moneyExchangeRate(String rate) {
-    return 'Taux : 1 € = $rate DA';
+    return 'Taux : $rate';
   }
 
   @override
@@ -418,20 +457,6 @@ class LFr extends L {
   @override
   String get homeNothingNeedsYou =>
       'Rien ne requiert votre attention pour le moment';
-
-  @override
-  String get homeEmptySenderTitle => 'Rien en cours pour le moment';
-
-  @override
-  String get homeEmptySenderBody =>
-      'Publiez ce que vous voulez envoyer et les voyageurs qui vont dans cette direction le verront.';
-
-  @override
-  String get homeEmptyTravelerTitle => 'Aucun trajet pour le moment';
-
-  @override
-  String get homeEmptyTravelerBody =>
-      'Ajoutez le trajet que vous faites et nous vous montrerons les colis sur votre route.';
 
   @override
   String get deliveriesTitle => 'Livraisons';
@@ -578,10 +603,10 @@ class LFr extends L {
   String get requestDeliveryHint => 'Où le colis est remis au destinataire';
 
   @override
-  String get requestReadyFrom => 'Disponible à partir de';
+  String get requestReadyFrom => 'Retrait possible à partir du';
 
   @override
-  String get requestDeadline => 'Doit arriver avant le';
+  String get requestDeadline => 'À livrer au plus tard le';
 
   @override
   String get requestTitle => 'Que voulez-vous envoyer ?';
@@ -1359,7 +1384,7 @@ class LFr extends L {
 
   @override
   String get offerProposeExplainer =>
-      'Vous choisissez ce que le voyageur gagne. Il peut accepter, refuser, ou revenir avec un montant différent.';
+      'Vous choisissez ce que le voyageur gagne. Les frais Wassla s’ajoutent à ce montant. Il peut accepter, refuser ou proposer un autre prix.';
 
   @override
   String get offerRewardLabel => 'Rémunération du voyageur';
@@ -1371,10 +1396,13 @@ class LFr extends L {
   String get offerSend => 'Envoyer l’offre';
 
   @override
-  String get offerSendCounter => 'Envoyer la contre-offre';
+  String get offerSendCounter => 'Envoyer ce prix';
 
   @override
   String get offerCounter => 'Contre-offre';
+
+  @override
+  String get offerProposeAnotherPrice => 'Proposer un autre prix';
 
   @override
   String get offerAccept => 'Accepter';
@@ -1444,7 +1472,7 @@ class LFr extends L {
 
   @override
   String get offerCounterTravelerExplainer =>
-      'Choisissez le montant que vous recevrez pour cette livraison. L’expéditeur peut accepter, refuser ou faire une nouvelle contre-offre.';
+      'Choisissez le montant que vous recevrez pour cette livraison. Les frais Wassla s’ajoutent pour l’expéditeur : ils ne sont jamais retirés de votre montant. L’expéditeur peut accepter, refuser ou proposer un autre prix.';
 
   @override
   String get offerYourOfferTitle => 'Votre offre';
@@ -1482,6 +1510,60 @@ class LFr extends L {
   String offerBelowMinimum(String amount) {
     return 'Offrez au moins $amount';
   }
+
+  @override
+  String get offerPayoutCurrencyTitle => 'Choisissez comment être payé';
+
+  @override
+  String get offerPayoutCurrencyTraveler =>
+      'Avant d’accepter ou de proposer un prix, choisissez la devise dans laquelle vous voulez être payé. Vos coordonnées bancaires peuvent attendre.';
+
+  @override
+  String get offerChoosePayoutCurrency => 'Choisir la devise de versement';
+
+  @override
+  String get offerCannotAcceptTitle =>
+      'Cette offre ne peut pas encore être acceptée';
+
+  @override
+  String get offerPayoutCurrencySender =>
+      'Le voyageur n’a pas encore choisi comment être payé : ce prix ne peut donc pas être accepté. Réessayez un peu plus tard ou choisissez un autre voyageur.';
+
+  @override
+  String get offerPayoutAccountTitle =>
+      'Configurez votre compte de versement en euros';
+
+  @override
+  String get offerPayoutAccountTraveler =>
+      'Pour accepter des livraisons payées en euros, terminez la configuration de votre compte de versement Stripe. Cela ne prend que quelques minutes.';
+
+  @override
+  String get offerPayoutAccountSenderTitle =>
+      'Le voyageur n’est pas encore prêt à être payé';
+
+  @override
+  String get offerPayoutAccountSender =>
+      'Il doit terminer la configuration de son compte de versement en euros. Réessayez plus tard ou choisissez un autre voyageur.';
+
+  @override
+  String get offerFundingUnavailableSenderTitle =>
+      'Le paiement n’est pas possible pour ce voyageur pour le moment';
+
+  @override
+  String get offerFundingUnavailableSender =>
+      'Choisissez un autre voyageur, ou annulez votre demande pour récupérer votre acompte en entier.';
+
+  @override
+  String get offerDepositRouteTraveler =>
+      'Wassla ne peut pas vous payer pour ce colis avec votre choix de versement actuel : cette offre ne peut donc pas encore être acceptée. Vérifiez vos moyens de versement ou regardez d’autres colis.';
+
+  @override
+  String get offerPaymentsPaused =>
+      'L’acceptation des offres est suspendue pendant la mise en place des paiements. Réessayez plus tard.';
+
+  @override
+  String get offerNoLongerFits =>
+      'Le colis ou le trajet a changé, et ils ne correspondent plus.';
 
   @override
   String get offerEmptyTitle => 'Aucune offre pour le moment';
@@ -2622,6 +2704,11 @@ class LFr extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '$hours h';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '$hours h $minutes min';
   }
@@ -2846,6 +2933,9 @@ class LFr extends L {
   String get paymentContinueAction => 'Continuer votre paiement';
 
   @override
+  String get paymentPayAnotherWay => 'Ou payez autrement';
+
+  @override
   String get paymentCouldNotOpen =>
       'Nous n’avons pas pu ouvrir la page de paiement. Vérifiez qu’un navigateur est installé.';
 
@@ -2866,18 +2956,42 @@ class LFr extends L {
       'Ce paiement a été clôturé ou remboursé, aucun nouveau paiement ne peut donc être ouvert.';
 
   @override
-  String get requestReadyUntil => 'Disponible jusqu’au';
+  String get requestReadyUntil => 'Retrait possible jusqu’au';
 
   @override
-  String get requestReadyWindow => 'Créneau de disponibilité';
+  String get requestPickupToday => 'Aujourd’hui';
+
+  @override
+  String get requestPickupTomorrow => 'Demain';
+
+  @override
+  String get requestPickupNext7 => '7 prochains jours';
+
+  @override
+  String get requestPickupChooseDates => 'Choisir les dates';
+
+  @override
+  String get requestReadyWindow => 'Créneau de récupération';
 
   @override
   String get requestReadyWindowHelp =>
-      'La période pendant laquelle un voyageur peut le récupérer. Indiquez un créneau, pas une minute précise.';
+      'Le voyageur peut récupérer le colis pendant ce créneau et partir après, s’il peut le livrer à temps.';
 
   @override
   String get requestDeadlineHelp =>
-      'La date limite d’arrivée. Elle doit être postérieure à la fin de votre créneau de disponibilité.';
+      'Choisissez une date limite de livraison à la fin du créneau de récupération ou après.';
+
+  @override
+  String get requestDeadlineSameDay => 'Le jour même';
+
+  @override
+  String get requestDeadlineNextDay => 'Le lendemain';
+
+  @override
+  String get requestDeadlineThreeDays => 'Sous 3 jours';
+
+  @override
+  String get requestDeadlineChoose => 'Choisir';
 
   @override
   String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
@@ -2914,6 +3028,10 @@ class LFr extends L {
   @override
   String get requestAckAllRequired =>
       'Confirmez les cinq points avant de publier.';
+
+  @override
+  String get requestDraftKept =>
+      'Nous avons conservé ce que vous avez saisi la dernière fois.';
 
   @override
   String get requestPostAction => 'Publier cette demande';
@@ -3050,7 +3168,7 @@ class LFr extends L {
 
   @override
   String get validationReadyWindowOrder =>
-      'Le créneau de disponibilité doit se terminer après son début';
+      'Le créneau de récupération doit se terminer après son début';
 
   @override
   String validationWeightRange(String min, String max) {
@@ -3586,14 +3704,26 @@ class LFr extends L {
 
   @override
   String get pushPermissionBody =>
-      'Recevez à temps les nouvelles concernant les offres, paiements, livraisons, messages et vérifications. Wassla ne demande l’autorisation que lorsque vous choisissez Activer.';
+      'Recevez à temps les nouvelles concernant les offres, paiements, livraisons, messages et vérifications. Wassla demande l’autorisation une seule fois, à la première ouverture de l’application, et vous pouvez activer les notifications ici à tout moment.';
 
   @override
   String get pushPermissionEnabled => 'Les notifications sont activées.';
 
   @override
+  String get pushPermissionEnabledGuest =>
+      'Les notifications sont autorisées sur ce téléphone. Connectez-vous et Wassla commencera à vous en envoyer ici.';
+
+  @override
+  String get pushGuestSignInNote =>
+      'Connectez-vous pour recevoir les notifications de votre compte et choisir lesquelles vous recevez.';
+
+  @override
   String get pushPermissionDeniedRequestable =>
       'Les notifications sont toujours désactivées. Choisissez Activer les notifications pour les redemander à Android. La boîte de réception de l’application reste disponible dans tous les cas.';
+
+  @override
+  String get pushPermissionDeniedRequestableGuest =>
+      'Les notifications sont toujours désactivées. Choisissez Activer les notifications pour les redemander à Android.';
 
   @override
   String get pushPermissionDenied =>
@@ -3606,6 +3736,14 @@ class LFr extends L {
   @override
   String get pushPermissionInitializationFailed =>
       'Les notifications push n’ont pas pu démarrer sur ce téléphone. Les notifications dans l’application restent disponibles ; rouvrez Wassla pour réessayer.';
+
+  @override
+  String get pushPermissionUnavailableGuest =>
+      'Les notifications push ne sont pas configurées dans cette version.';
+
+  @override
+  String get pushPermissionInitializationFailedGuest =>
+      'Les notifications push n’ont pas pu démarrer sur ce téléphone. Rouvrez Wassla pour réessayer.';
 
   @override
   String get pushEnableAction => 'Activer les notifications';
@@ -3684,7 +3822,7 @@ class LFr extends L {
 
   @override
   String get payoutPreferenceScopeNote =>
-      'Cette préférence s\'applique uniquement aux prochains versements.';
+      'Choisissez les devises que les expéditeurs pourront utiliser pour vos prochaines livraisons.';
 
   @override
   String get payoutEurTitle => 'Versements en EUR (Stripe)';
@@ -3769,11 +3907,11 @@ class LFr extends L {
   String get payoutDzdRipLabel => 'RIP';
 
   @override
-  String get dzdFormTitle => 'Configurer les versements en DZD';
+  String get dzdFormTitle => 'Compte de versement DZD';
 
   @override
   String get dzdFormScopeExplainer =>
-      'Ces informations s\'appliquent aux prochains versements éligibles. Les versements déjà financés conservent leur destination d\'origine.';
+      'Téléversez votre chèque barré complet pour examen. Vous choisissez séparément d’accepter le dinar pour les futurs paiements.';
 
   @override
   String get dzdFirstNameLabel => 'Prénom';
@@ -3785,7 +3923,7 @@ class LFr extends L {
   String get dzdCcpNumberLabel => 'Numéro de compte CCP';
 
   @override
-  String get dzdCcpNumberHint => '1 à 20 chiffres';
+  String get dzdCcpNumberHint => '1 à 10 chiffres';
 
   @override
   String get dzdCcpKeyLabel => 'Clé CCP';
@@ -3816,8 +3954,7 @@ class LFr extends L {
   String get dzdSubmitAction => 'Enregistrer les coordonnées';
 
   @override
-  String get dzdSubmitSuccess =>
-      'Coordonnées de versement enregistrées avec succès.';
+  String get dzdSubmitSuccess => 'Chèque envoyé pour examen.';
 
   @override
   String get payoutReasonSetupRequired => 'Configuration du versement requise';
@@ -3846,7 +3983,7 @@ class LFr extends L {
 
   @override
   String payoutRateLabel(String rate) {
-    return 'Taux figé : 1 EUR = $rate DZD';
+    return 'Taux figé : $rate';
   }
 
   @override
@@ -4264,6 +4401,25 @@ class LFr extends L {
       'Cette personne a ouvert votre lien de paiement. Cet écran se met à jour dès que le paiement aboutit.';
 
   @override
+  String get paymentInProgressTitle => 'Un paiement est déjà en cours';
+
+  @override
+  String get paymentInProgressBody =>
+      'Quelqu’un, peut-être vous, est déjà en train de payer. Réessayez dans quelques minutes.';
+
+  @override
+  String get paymentUnderReviewTitle =>
+      'Un paiement est en cours de vérification';
+
+  @override
+  String get paymentUnderReviewBody =>
+      'Un paiement pour cette commande est en cours de vérification. Ne payez pas une seconde fois. Vérifiez à nouveau pour connaître son état.';
+
+  @override
+  String get paymentStatusRefreshFailed =>
+      'Le statut du paiement n’a pas pu être actualisé. Le dernier statut confirmé reste affiché.';
+
+  @override
   String get guestPayPurposeDeposit => 'Acompte pour une demande de livraison';
 
   @override
@@ -4358,16 +4514,6 @@ class LFr extends L {
 
   @override
   String get findTravelersPayDeposit => 'Payer l\'acompte';
-
-  @override
-  String findTravelersDepartureLabel(String when) {
-    return 'Départ $when';
-  }
-
-  @override
-  String findTravelersArrivalLabel(String when) {
-    return 'Arrivée $when';
-  }
 
   @override
   String get findTravelersTrustTitle => 'Vérifications faites par Wassla';
@@ -4641,6 +4787,9 @@ class LFr extends L {
   String get browseFilterDate => 'À partir du';
 
   @override
+  String get browseFilterPickupDate => 'Récupération à partir du';
+
+  @override
   String get countryAlgeria => 'Algérie';
 
   @override
@@ -4709,6 +4858,47 @@ class LFr extends L {
       'L\'expéditeur a reçu une notification indiquant que vous pouvez le transporter. Il peut consulter votre trajet et proposer une livraison. Rien n\'est réservé.';
 
   @override
+  String get carrySentPartialBody =>
+      'L’expéditeur est prévenu. Il peut modifier son colis pour l’adapter à votre trajet, puis vous envoyer une offre.';
+
+  @override
+  String partialPickupMoves(String city, int km) {
+    return 'Le retrait se ferait à $city ($km km).';
+  }
+
+  @override
+  String partialDeliveryMoves(String city, int km) {
+    return 'La livraison se ferait à $city ($km km).';
+  }
+
+  @override
+  String get partialPickupCityDiffers =>
+      'Le trajet ne part pas de la ville de retrait du colis.';
+
+  @override
+  String get partialDeliveryCityDiffers =>
+      'Le trajet n’arrive pas dans la ville de livraison du colis.';
+
+  @override
+  String get partialPickupDates => 'Les dates de retrait devraient changer.';
+
+  @override
+  String get partialDeadline => 'Arriverait après la date limite de livraison.';
+
+  @override
+  String get partialLabelNearbyPickupAndDelivery =>
+      'Autres villes de retrait et de livraison';
+
+  @override
+  String get partialLabelNearbyDelivery => 'Autre ville de livraison';
+
+  @override
+  String get partialLabelNearbyPickup => 'Autre ville de retrait';
+
+  @override
+  String get partialLabelDates => 'Dates différentes';
+
+  @override
   String get carryIncompatible => 'Ce colis ne correspond pas à ce trajet :';
 
   @override
@@ -4729,11 +4919,35 @@ class LFr extends L {
   String get rejectDeadline => 'Il arriverait après la date limite.';
 
   @override
-  String get rejectTiming => 'Les dates ne coïncident pas.';
+  String get rejectPickupWindow =>
+      'Le colis ne peut pas être récupéré pendant le créneau prévu.';
+
+  @override
+  String get rejectPickupStop =>
+      'Ce trajet ne s’arrête pas dans la ville ou le pays de retrait du colis.';
+
+  @override
+  String get rejectDeliveryStop =>
+      'Ce trajet ne s’arrête pas dans la ville ou le pays de livraison du colis.';
+
+  @override
+  String get rejectTiming =>
+      'Ce trajet va dans l’autre sens ou dans le mauvais ordre.';
+
+  @override
+  String get rejectTripTiming =>
+      'Ce trajet a déjà quitté la ville de retrait du colis, ou n’y prend plus de colis.';
+
+  @override
+  String get findTravelersRouteDetails => 'Détails du trajet';
 
   @override
   String get rejectRoute =>
       'Le détour par rapport à l\'itinéraire est trop important.';
+
+  @override
+  String get rejectPlaceUnavailable =>
+      'Un des lieux n’est pas disponible pour la mise en relation pour le moment.';
 
   @override
   String get rejectClosed => 'L\'un des deux n\'est plus ouvert.';
@@ -4760,9 +4974,6 @@ class LFr extends L {
   String tripLeaves(String date) {
     return 'Part le $date';
   }
-
-  @override
-  String get tripArrives => 'Arrivée';
 
   @override
   String get tripSpace => 'Place disponible';
@@ -4818,19 +5029,8 @@ class LFr extends L {
   String get homeMatchesTitle => 'Correspondances pour vous';
 
   @override
-  String get homeMatchesEmptyTitle => 'Pas encore de correspondance';
-
-  @override
-  String get homeMatchesSenderNone =>
-      'Publiez un colis et les voyageurs compatibles apparaîtront ici.';
-
-  @override
   String get homeMatchesSenderWaiting =>
       'Aucun voyageur ne correspond encore à vos colis ouverts. Ils apparaîtront ici dès qu\'il y en aura un.';
-
-  @override
-  String get homeMatchesTravelerNone =>
-      'Ajoutez un trajet et les colis compatibles apparaîtront ici.';
 
   @override
   String get homeMatchesTravelerWaiting =>
@@ -5016,7 +5216,7 @@ class LFr extends L {
 
   @override
   String get notificationTravelerInterested =>
-      'Un voyageur peut transporter votre colis';
+      'Un voyageur souhaite transporter votre colis';
 
   @override
   String get journeyModeSea => 'Ferry';
@@ -5404,9 +5604,6 @@ class LFr extends L {
 
   @override
   String get offerUseListed => 'Utiliser son prix';
-
-  @override
-  String get tripPrice => 'Prix';
 
   @override
   String get trackingNumberLabel => 'Numéro de suivi';
@@ -6700,4 +6897,274 @@ class LFr extends L {
   @override
   String get notificationFerryTicketResubmit =>
       'Nous avons besoin d’un nouveau billet de ferry';
+
+  @override
+  String get payoutHistoryLoadMore => 'Afficher plus de versements';
+
+  @override
+  String get payoutSetupUnavailable =>
+      'La configuration des versements est actuellement indisponible.';
+
+  @override
+  String get payoutSetupTravelerRequired =>
+      'Pour configurer vos versements, activez le rôle de voyageur dans votre profil.';
+
+  @override
+  String get payoutSetupEmailRequired =>
+      'Confirmez votre adresse e-mail pour configurer vos versements.';
+
+  @override
+  String get payoutSetupVerifyEmail => 'Confirmer mon adresse e-mail';
+
+  @override
+  String get payoutEurConnectOff =>
+      'La configuration Stripe est actuellement indisponible.';
+
+  @override
+  String get payoutEurNoCountries =>
+      'La configuration Stripe est indisponible, car aucun pays de compte n’est ouvert.';
+
+  @override
+  String get payoutEurCountryMismatch =>
+      'Votre compte Stripe est enregistré dans un autre pays.';
+
+  @override
+  String get payoutEurSetupInProgress =>
+      'La configuration de votre compte Stripe a commencé. Poursuivez sur Stripe pour la terminer.';
+
+  @override
+  String get payoutDzdChoiceOff =>
+      'Le dinar algérien est actuellement indisponible comme nouveau choix de paiement.';
+
+  @override
+  String get payoutDzdEvidenceUnavailable =>
+      'Le téléversement du chèque est actuellement indisponible. Le choix des devises se fait séparément.';
+
+  @override
+  String get payoutPreferenceUnavailable =>
+      'Ce choix est actuellement indisponible.';
+
+  @override
+  String get payoutEurChooseBeforeSetup =>
+      'Pour configurer Stripe, choisissez d’abord une préférence de versement qui inclut l’euro.';
+
+  @override
+  String get payoutDzdConsentAction =>
+      'Accepter le dinar pour les futurs paiements';
+
+  @override
+  String get payoutDzdConsentBody =>
+      'Vous pouvez accepter le dinar pour les futurs paiements indépendamment de l’examen de votre chèque.';
+
+  @override
+  String get payoutDzdConsentKeepEur =>
+      'Votre choix de recevoir des paiements en euros reste valable.';
+
+  @override
+  String get payoutRevisionChanged =>
+      'Vos paramètres de versement ont changé. Vérifiez-les avant de réessayer.';
+
+  @override
+  String get payoutDzdRevisionChanged =>
+      'Vos informations de versement en dinars ont changé. Vérifiez ce formulaire avant de le renvoyer.';
+
+  @override
+  String get payoutDzdReviewApproved => 'Chèque approuvé';
+
+  @override
+  String get payoutDetailSetupScope =>
+      'La destination déjà enregistrée pour ce versement est conservée. Après la configuration, vérifiez son statut ici.';
+
+  @override
+  String get paymentPayoutPreferenceRequired =>
+      'Le paiement pourra commencer dès que le voyageur aura choisi une devise de versement.';
+
+  @override
+  String get paymentPayoutAccountRequired =>
+      'Le voyageur doit terminer la configuration de son compte de versement en euros avant que vous puissiez payer. Réessayez plus tard.';
+
+  @override
+  String get paymentPayoutProfilesDisabled =>
+      'Les paiements pour cette livraison sont suspendus tant que la configuration des versements est indisponible.';
+
+  @override
+  String get paymentCurrencyNotAccepted =>
+      'Les devises disponibles ne correspondent pas au choix de versement du voyageur.';
+
+  @override
+  String get paymentFundingRouteUnavailable =>
+      'Aucun moyen de paiement ne peut être utilisé pour cette livraison actuellement.';
+
+  @override
+  String get guestShareUnavailable =>
+      'Ce lien de paiement ne peut pas être partagé actuellement.';
+
+  @override
+  String get guestManagePaymentLink => 'Gérer le lien de paiement';
+
+  @override
+  String get guestPaymentUnavailable =>
+      'Aucun moyen de paiement n’est actuellement disponible pour ce lien.';
+
+  @override
+  String get findTravelersOtherTripsTitle => 'Autres trajets possibles';
+
+  @override
+  String get findTravelersOtherTripsBody =>
+      'Il faut d’abord modifier la ville ou les dates de votre colis.';
+
+  @override
+  String findTravelersNoDirectBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trajets pourraient convenir',
+      one: '1 trajet pourrait convenir',
+    );
+    return 'Aucun voyageur ne correspond encore exactement à votre colis. $_temp0 si vous modifiez votre colis.';
+  }
+
+  @override
+  String get updateParcelTitle => 'Mettre à jour votre colis pour ce trajet';
+
+  @override
+  String updateParcelDeliveryTo(String city) {
+    return 'Changer la livraison pour $city';
+  }
+
+  @override
+  String updateParcelPickupTo(String city) {
+    return 'Changer la remise pour $city';
+  }
+
+  @override
+  String get updateParcelDates => 'Changer les dates de mon colis';
+
+  @override
+  String get updateParcelToFit =>
+      'Mettre à jour mon colis pour qu’il corresponde';
+
+  @override
+  String get updateParcelMeetingPointNote =>
+      'Un point de rendez-vous choisi dans l’ancienne ville est supprimé.';
+
+  @override
+  String get updateParcelOffersNote =>
+      'Toute offre déjà envoyée pour ce colis est retirée.';
+
+  @override
+  String get updateParcelMoneyNote =>
+      'Votre prix, votre acompte et votre Boost restent inchangés.';
+
+  @override
+  String get updateParcelConfirm => 'Mettre à jour le colis';
+
+  @override
+  String get updateParcelDone => 'Colis mis à jour.';
+
+  @override
+  String get updateParcelNotAllowed => 'Ce colis ne peut plus être modifié.';
+
+  @override
+  String get updateParcelStale =>
+      'Ces changements ne sont plus possibles. Actualisez la liste et réessayez.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'Heure locale à $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'Part après l’arrivée';
+
+  @override
+  String get routeTransferOnArrival => 'À l’arrivée';
+
+  @override
+  String get routeJourneyTime => 'Durée du trajet';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'Calculé sur un trajet de $duration';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'Saisi par vous · $duration';
+  }
+
+  @override
+  String get routeRecalculateAction => 'Recalculer à partir de l’arrivée';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Horaires mis à jour sur $count trajets',
+      one: 'Horaires mis à jour sur un trajet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'Poursuivre le voyage';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'Temps sur place : $duration';
+  }
+
+  @override
+  String get routeOther => 'Autre';
+
+  @override
+  String get routeHoursLabel => 'Heures';
+
+  @override
+  String get routeMinutesLabel => 'Minutes';
+
+  @override
+  String get tripDetailsTitle => 'Détails du trajet';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'Départ à $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'Arrivée à $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'Arrivée finale à $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'Correspondance : $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'Heures locales de chaque ville';
+
+  @override
+  String get itineraryStartsEarlier => 'Le trajet commence plus tôt';
+
+  @override
+  String get itineraryContinuesAfter => 'Le trajet continue ensuite';
+
+  @override
+  String get itineraryParcelPickup => 'Votre colis monte ici';
+
+  @override
+  String get itineraryParcelDropoff => 'Votre colis descend ici';
+
+  @override
+  String get tripYourParcel => 'Votre colis';
+
+  @override
+  String get homeNoDeliveriesYet => 'Aucune livraison en cours';
 }

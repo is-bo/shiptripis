@@ -65,7 +65,7 @@ from .payout_domain import (
     append_event_locked,
     source_available_cents,
 )
-from .payout_snapshots import source_order_ids
+from .payout_snapshots import payout_source_matches, source_order_ids
 from .policy import InvalidPaymentPolicy, phase3_policy
 from .providers.base import (
     ProviderCheckoutRejected,
@@ -312,14 +312,7 @@ def plan_source_slices(payout, *, balance_order, locked_sources) -> list[SourceS
         for source in candidates:
             if needed <= 0:
                 break
-            if (
-                source.status != "succeeded"
-                or source.succeeded_at is None
-                or source.is_unapplied
-                or source.provider != "stripe"
-                or source.provider_mode != payout.provider_mode
-                or source.payment_currency != "EUR"
-            ):
+            if payout.payout_currency != "EUR" or not payout_source_matches(payout, source):
                 continue
             available = source_available_cents(source)
             if order_id == balance_order.credit_source_id:
@@ -453,6 +446,11 @@ def _lock_payout_aggregate(payout_id: int):
         .select_related("deal", "active_instruction_version__stripe_account")
         .get(pk=payout_id)
     )
+    version = payout.active_instruction_version
+    if version and version.stripe_account:
+        # Retiring changes `active` under this Payout lock; the join above may
+        # predate it, so read it again now that the lock is held.
+        version.stripe_account.refresh_from_db(fields=["active"])
     balance.refresh_from_db()
     return payout, balance, sources
 

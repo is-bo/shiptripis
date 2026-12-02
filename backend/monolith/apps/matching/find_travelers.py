@@ -1,4 +1,4 @@
-"""Phase J4 — the frozen Find Travelers contract.
+"""Find Travelers projects direct fits, date conflicts and route alternatives.
 
 The retired J3 `compatible-journeys` endpoint (removed in L1A) answered "which
 journeys pass hard compatibility, and what would each cost". It was a correct
@@ -12,23 +12,29 @@ their parcel.
 This module is the browse answer. It is a **projection**, not a second matching
 engine:
 
-* Compatibility is decided only by `apps.matching.compatibility`.
-* Order is decided only by `apps.matching.ranking`, through
-  `apps.matching.discovery.compatible_journeys_for_request`.
+* Eligibility is decided by `apps.matching.compatibility`.
+* Direct fits always come first, then exact-route date conflicts, then route
+  alternatives (`route_difference`) by the gap they add. The default order comes
+  from `apps.matching.discovery.compatible_journeys_for_request`.
+* A row the sender can reach by updating their own parcel carries
+  `parcel_update` and `differences`, and offers no proposal until they do.
 * Every field here is derived from that verdict, from the published Journey
   schedule, or from the sender's own request. Nothing is recomputed, softened
   or second-guessed.
 
 Two things it deliberately does *not* do.
 
-**It never publishes distance.** Canonical V1 compatibility is locality
+**It never publishes a detour.** Canonical V1 compatibility is locality
 identity: `_canonical_candidate_anchors` matches a request endpoint to a route
 node by immutable matching-locality ID and returns a detour of exactly zero. So
 `pickup_detour_band`, `delivery_detour_band` and `total_added_distance_band` are
 `under_5km` on every canonical candidate — a constant rendered as if it were a
 measurement. Repeating it invites the sender to read "2 km away" into a model
 that has no such concept. J4 drops the whole vocabulary; section 3 of the phase
-brief forbids reintroducing it.
+brief forbids reintroducing it. The one distance a row carries is
+`route_difference.distance_km`: a whole-kilometre straight line between two
+catalogue cities both parties already name, never a measurement of a private
+handover point.
 
 **It never publishes a score.** `ranking.factors` are documented in
 `apps.matching.public_contract` as reversible into corridor geometry and the
@@ -47,14 +53,15 @@ from django.utils import timezone
 
 from apps.accounts.photos import public_photo
 from apps.deals.models import Deal
-from apps.locations.city_names import city_name
+from apps.locations.city_names import card_place, city_name
 from apps.locations.models import AirportLocalityMapping, Place
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.ratings.public import RATING_NEW, rating_summaries
 from apps.trips.models import JourneyLeg
 from apps.trips.proofs import STATE_APPROVED, leg_proof_state
 
-from .discovery import CandidateEvaluation
+from .compatibility import ADJUSTABLE_CODES, suggested_parcel_update
+from .discovery import CandidateEvaluation, public_route_difference
 from .public_contract import public_compatibility_payload, public_pricing_payload
 
 
@@ -71,7 +78,10 @@ ROUTE_FIT_VALUES: tuple[str, ...] = (
 #: Frozen timing-fit vocabulary. Ordered best first. See `classify_timing_fit`.
 TIMING_FIT_COMFORTABLE = "comfortable"
 TIMING_FIT_FITS = "fits"
-TIMING_FIT_VALUES: tuple[str, ...] = (TIMING_FIT_COMFORTABLE, TIMING_FIT_FITS)
+TIMING_FIT_VALUES: tuple[str, ...] = (
+    TIMING_FIT_COMFORTABLE,
+    TIMING_FIT_FITS,
+)
 
 #: A full day of margin between the carrying route's published arrival and the
 #: sender's own deadline. Both numbers are already the sender's to see, so this
@@ -99,6 +109,7 @@ STATE_REQUEST_INELIGIBLE = "request_ineligible"
 #: Frozen action vocabulary.
 ACTION_VIEW_JOURNEY = "view_journey"
 ACTION_PROPOSE_OFFER = "propose_offer"
+ACTION_UPDATE_PARCEL = "update_parcel"
 
 #: A bounded first page. Four compact cards fill a 390x844 viewport (measured
 #: against the real design system in `docs/PHASE_J4_FIND_TRAVELERS_CONTRACT.md`),
@@ -115,6 +126,7 @@ class FindTravelersPage:
     limit: int
     offset: int
     total: int
+    direct_total: int
     results: tuple[dict, ...]
 
     def as_dict(self, *, request_block: dict | None) -> dict:
@@ -126,6 +138,7 @@ class FindTravelersPage:
                 "limit": self.limit,
                 "offset": self.offset,
                 "total": self.total,
+                "direct_total": self.direct_total,
                 "has_more": has_more,
                 "next_offset": (self.offset + len(self.results)) if has_more else None,
             },
@@ -212,19 +225,25 @@ def classify_timing_fit(
 
 
 def first_name(full_name: str) -> str:
-    """The Traveler's first name, and nothing after it.
+    """A member's first name, and nothing after it.
 
-    `JourneySerializer` already publishes `traveler_name` — the whole
-    `full_name` — to any authenticated viewer of a discoverable journey, so this
-    is a narrowing of an existing disclosure, not a new one. A browse row needs
-    enough to address someone, not enough to look them up.
+    Anyone but the member and staff is given only this (spec 4.2: never a last
+    name). It is enough to address someone, not enough to look them up.
 
-    A Traveler with no name on file resolves to an empty string. The local part
+    A member with no name on file resolves to an empty string. The local part
     of an email address is not a name and is never published as one.
     """
 
     cleaned = (full_name or "").strip()
     return cleaned.split()[0] if cleaned else ""
+
+
+def name_seen_by(viewer, member) -> str:
+    """``member``'s name as ``viewer`` may see it: whole to themselves and staff."""
+
+    if viewer is not None and (viewer.pk == member.pk or viewer.is_staff):
+        return member.full_name
+    return first_name(member.full_name)
 
 
 def _empty_trust() -> dict:
@@ -328,32 +347,10 @@ def _locality_of(place: Place | None) -> Place | None:
     return mapping.locality if mapping else None
 
 
-def _legacy_label(*locations) -> tuple[str, str | None]:
-    """Coarse label and country from a pre-8C `Location`, or an empty answer.
-
-    Every V1 journey is canonical, but a pre-8C journey that is still active
-    carries `origin`/`destination` `Location` rows and no `Place` at all — and a
-    route of unlabelled stops is the exact defect J1.2 spent a phase fixing. The
-    fields used here are `public_label` and `city`, both already in
-    `PUBLIC_LOCATION_SUMMARY_FIELDS`, so this is the same coarse disclosure the
-    public serializer has always made and never the private label.
-    """
-
-    for location in locations:
-        if location is None:
-            continue
-        label = (location.public_label or location.city or "").strip()
-        if label:
-            return label, location.country_code or None
-    return "", None
-
-
 def _stop(
     *,
     arriving_place: Place | None,
     departing_place: Place | None,
-    arriving_location=None,
-    departing_location=None,
     arrive_at,
     depart_at,
 ) -> dict:
@@ -370,7 +367,8 @@ def _stop(
     construction — that is the continuity rule — so this only ever chooses
     between two spellings of one place.
 
-    Catalogue identity and label only. No coordinates: a `Place` summary has
+    Catalogue identity, label and the city's time zone (so each time reads on
+    the clock of its own city) only. No coordinates: a `Place` summary has
     never carried them pre-funding, and a browse card is not the place to
     start.
     """
@@ -385,17 +383,15 @@ def _stop(
         None,
     )
     label = city_name(locality) if locality else ""
+    # A stop that names no city (an airport that lost its served mapping) stays
+    # unnamed rather than borrowing a preferred point's label.
     country_code = locality.country_id if locality else None
-    if arriving_place is None and departing_place is None:
-        # Only a stop with no catalogue place at all is a legacy stop. A
-        # catalogue stop that names no city (an airport that lost its served
-        # mapping) stays unnamed rather than borrowing a preferred point's label.
-        label, country_code = _legacy_label(arriving_location, departing_location)
     return {
         "place_id": locality.pk if locality else None,
         "label": label,
         "country_code": country_code,
         "airport_iata": (airport.iata_code or None) if airport else None,
+        "time_zone": locality.time_zone if locality else None,
         "arrive_at": _isoformat(arrive_at),
         "depart_at": _isoformat(depart_at),
     }
@@ -427,8 +423,6 @@ def project_route(
             _stop(
                 arriving_place=previous.destination_place if previous else None,
                 departing_place=leg.origin_place,
-                arriving_location=previous.destination if previous else None,
-                departing_location=leg.origin,
                 arrive_at=previous.arrive_at if previous else None,
                 depart_at=leg.depart_at,
             )
@@ -447,8 +441,6 @@ def project_route(
             _stop(
                 arriving_place=last.destination_place,
                 departing_place=None,
-                arriving_location=last.destination,
-                departing_location=None,
                 arrive_at=last.arrive_at,
                 depart_at=None,
             )
@@ -563,6 +555,7 @@ def candidate_payload(
     trust: dict,
     public_compatibility: dict,
     public_pricing: dict | None,
+    at: datetime,
 ) -> dict:
     """One browse row. Route and fit first, person second, money last.
 
@@ -594,7 +587,11 @@ def candidate_payload(
         covered_leg_positions=covered_positions,
         journey_leg_count=len(legs),
     )
-    timing_fit = classify_timing_fit(arrives_at=arrival, deadline_at=deadline_at)
+    timing_fit = (
+        classify_timing_fit(arrives_at=arrival, deadline_at=deadline_at)
+        if evaluation.compatibility.compatible
+        else None
+    )
     # A reason is stated only for a ticket that was actually approved, which
     # `apps.trips.proofs` decides; the mode only names which ticket it is.
     approved_ticket_modes = frozenset(
@@ -602,8 +599,29 @@ def candidate_payload(
     )
     start_leg_id = public_compatibility.get("start_leg_id")
     end_leg_id = public_compatibility.get("end_leg_id")
-    can_propose = start_leg_id is not None and end_leg_id is not None
-    weight_kg = evaluation.delivery_request.actual_weight_kg
+    compatible = evaluation.compatibility.compatible
+    can_propose = (
+        compatible and start_leg_id is not None and end_leg_id is not None
+    )
+    # Documents carry the pricing step, not a weight the sender gave, so "has
+    # room for" would quote a number nobody entered.
+    weight_kg = (
+        None
+        if evaluation.delivery_request.category == ParcelRequest.ItemType.DOCUMENTS
+        else evaluation.delivery_request.actual_weight_kg
+    )
+    route_difference = public_route_difference(evaluation.compatibility)
+    parcel_update = suggested_parcel_update(
+        delivery_request=evaluation.delivery_request,
+        journey=journey,
+        compatibility=evaluation.compatibility,
+        at=at,
+    )
+    differences = [
+        code
+        for code in public_compatibility.get("rejection_codes") or ()
+        if code in ADJUSTABLE_CODES
+    ]
 
     return {
         "journey_id": journey.pk,
@@ -622,6 +640,8 @@ def candidate_payload(
         "route": route,
         "route_fit": route_fit,
         "timing_fit": timing_fit,
+        "differences": differences,
+        "route_difference": route_difference,
         "departs_at": departs_at,
         "arrives_at": arrives_at,
         "transfers": max(0, len(route["segments"]) - 1),
@@ -657,8 +677,11 @@ def candidate_payload(
                 "listed": evaluation.listed.as_dict() if evaluation.listed else None,
             }
         ),
+        # The sender's own parcel fields that would make this row a direct fit.
+        "parcel_update": parcel_update,
         # Echoed back unchanged by `POST /api/matches/propose`. A recomputed
-        # range is refused with `invalid_leg_range`.
+        # range is refused with `invalid_leg_range`. Proposing is exact-only,
+        # so a row that needs a parcel update carries no proposal yet.
         "proposal": (
             {
                 "journey_id": journey.pk,
@@ -673,7 +696,20 @@ def candidate_payload(
             {
                 "code": ACTION_PROPOSE_OFFER,
                 "available": can_propose,
-                "reason": None if can_propose else "leg_range_unresolved",
+                "reason": (
+                    None
+                    if can_propose
+                    else "parcel_update_required"
+                    if not compatible
+                    else "leg_range_unresolved"
+                ),
+            },
+            {
+                "code": ACTION_UPDATE_PARCEL,
+                "available": parcel_update is not None,
+                "reason": (
+                    None if parcel_update is not None else "no_update_available"
+                ),
             },
         ],
     }
@@ -684,11 +720,13 @@ def candidate_payload(
 # ---------------------------------------------------------------------------
 
 
-def _listed_price_key(row: dict) -> tuple[bool, int]:
+def _listed_price_key(row: dict, *, direct: bool) -> tuple[bool, bool, int]:
+    """Direct fits before every non-direct row, then price, priced before unpriced."""
+
     listed = (row.get("economics") or {}).get("listed")
     if listed is None:
-        return (True, 0)
-    return (False, listed["reward_eur_cents"])
+        return (not direct, True, 0)
+    return (not direct, False, listed["reward_eur_cents"])
 
 
 def request_block(delivery_request: DeliveryRequest, *, pricing: dict | None) -> dict:
@@ -712,6 +750,9 @@ def request_block(delivery_request: DeliveryRequest, *, pricing: dict | None) ->
         "ready_window_start": _isoformat(delivery_request.ready_window_start),
         "ready_window_end": _isoformat(delivery_request.ready_window_end),
         "deadline_at": _isoformat(delivery_request.deadline_at),
+        # The cities a `parcel_update` would replace, named as the rows name theirs.
+        "pickup_place": card_place(delivery_request.pickup_place),
+        "delivery_place": card_place(delivery_request.delivery_place),
         # The Sender's own posted economics. Present for the propose sheet, not
         # for the browse row: a Sender already knows what they offered, and
         # repeating it on every card is the density the owner objected to.
@@ -773,10 +814,19 @@ def find_travelers(
                 limit=limit,
                 offset=offset,
                 total=0,
+                direct_total=0,
                 results=(),
             ),
             None,
         )
+
+    # One candidate per journey, so the direct fits are also the direct count.
+    direct_journeys = {
+        evaluation.journey.pk
+        for evaluation in candidates
+        if evaluation.compatibility.compatible
+    }
+    direct_total = len(direct_journeys)
 
     projections: list[tuple[CandidateEvaluation, dict, dict | None]] = []
     for evaluation in candidates:
@@ -809,6 +859,7 @@ def find_travelers(
             trust=signals.get(evaluation.journey.traveler_id) or _empty_trust(),
             public_compatibility=compatibility,
             public_pricing=pricing,
+            at=at,
         )
         for evaluation, compatibility, pricing in projections
     ]
@@ -817,9 +868,11 @@ def find_travelers(
         # Stable and total: `journey_id` is the same last-resort tiebreak the
         # best-match order uses, so a page boundary can never duplicate or drop
         # a row. A leg with no published departure sorts last rather than
-        # crashing the comparison.
+        # crashing the comparison. Every direct fit stays before every
+        # non-direct row.
         rows.sort(
             key=lambda row: (
+                row["journey_id"] not in direct_journeys,
                 _parse(row.get("departs_at")) is None,
                 _parse(row.get("departs_at")) or at,
                 row["journey_id"],
@@ -829,7 +882,11 @@ def find_travelers(
         # Python's sort is stable and `rows` arrive in the authoritative
         # best-match order, so equal prices, and every unpriced journey, keep
         # that order. The page is therefore as deterministic as best match.
-        rows.sort(key=_listed_price_key)
+        rows.sort(
+            key=lambda row: _listed_price_key(
+                row, direct=row["journey_id"] in direct_journeys
+            )
+        )
 
     total = len(rows)
     window = tuple(rows[offset : offset + limit])
@@ -842,6 +899,7 @@ def find_travelers(
             limit=limit,
             offset=offset,
             total=total,
+            direct_total=direct_total,
             results=window,
         ),
         block,

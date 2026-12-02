@@ -123,6 +123,11 @@ class ApiErrorCode {
   static const requestNotDepositable = ApiErrorCode('request_not_depositable');
   static const requestWeightInvalid = ApiErrorCode('request_weight_invalid');
   static const parcelNotCancellable = ApiErrorCode('parcel_not_cancellable');
+
+  /// The sender's own parcel update: a parcel with a live deal, or one no
+  /// longer open, cannot be changed any more.
+  static const parcelHasDeal = ApiErrorCode('parcel_has_deal');
+  static const parcelNotUpdatable = ApiErrorCode('parcel_not_updatable');
   static const parcelPhotoMissing = ApiErrorCode('parcel_photo_missing');
   static const parcelPhotoTooLarge = ApiErrorCode('parcel_photo_too_large');
   static const parcelPhotoMediaTypeUnsupported = ApiErrorCode(
@@ -196,6 +201,28 @@ class ApiErrorCode {
     'offer_economics_confirmation_required',
   );
   static const rewardBelowMinimum = ApiErrorCode('reward_below_minimum');
+
+  /// The traveler has not chosen a payout currency yet. Refused on their
+  /// counter and on any acceptance until they have.
+  static const payoutPreferenceRequired = ApiErrorCode(
+    'payout_preference_required',
+  );
+
+  /// The traveler is paid in euros but has not finished setting up their
+  /// Stripe euro payout account yet. Refused on their counter and on any
+  /// acceptance until they have.
+  static const payoutAccountRequired = ApiErrorCode('payout_account_required');
+
+  /// The sender's posting deposit cannot pay this traveler — a currency or
+  /// payout-rail mismatch. Acceptance only.
+  static const fundingRouteUnavailable = ApiErrorCode(
+    'funding_route_unavailable',
+  );
+
+  /// Payments are paused, so no offer can be accepted right now.
+  static const payoutProfilesDisabled = ApiErrorCode(
+    'payout_profiles_disabled',
+  );
   static const routeInputsChanged = ApiErrorCode('route_inputs_changed');
   static const routePreflightMissing = ApiErrorCode('route_preflight_missing');
   static const routeProviderUnavailable = ApiErrorCode(
@@ -314,6 +341,17 @@ class ApiErrorCode {
   static const guestCheckoutInProgress = ApiErrorCode(
     'guest_checkout_in_progress',
   );
+
+  /// A payment for this order is already under way: a checkout is still
+  /// being opened, or one cannot be confirmed closed, or a payment is
+  /// settling. The server never opens a second checkout beside it; the payer
+  /// waits a few minutes and tries again (G1).
+  static const checkoutInProgress = ApiErrorCode('checkout_in_progress');
+
+  /// A payment for this order is being checked: its provider reported one
+  /// that is held until it is accounted for. The order takes no new payment
+  /// meanwhile, so the payer must not pay again (G1).
+  static const paymentUnderReview = ApiErrorCode('payment_under_review');
   static const v1DealPaymentNotAvailable = ApiErrorCode(
     'v1_deal_payment_not_available',
   );
@@ -330,6 +368,7 @@ class ApiErrorCode {
     'stripe_connect_provider_error',
   );
   static const payoutSetupInvalid = ApiErrorCode('payout_setup_invalid');
+  static const payoutSetupInProgress = ApiErrorCode('payout_setup_in_progress');
   static const payoutEvidenceUnavailable = ApiErrorCode(
     'payout_evidence_unavailable',
   );

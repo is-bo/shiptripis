@@ -180,7 +180,6 @@ class CanonicalOfferFixture:
         return DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
-            schema_version=3,
             pickup_place=origin,
             delivery_place=destination,
             ready_window_start=self.depart - timedelta(hours=1),
@@ -201,7 +200,6 @@ class CanonicalOfferFixture:
             no_prohibited_goods=True,
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
-            base_amount_dzd=None,
         )
 
     def _journey(
@@ -210,7 +208,6 @@ class CanonicalOfferFixture:
         origin = origin or self.cdg
         journey = Journey.objects.create(
             traveler=traveler,
-            schema_version=2,
             start_place=origin,
             destination_place=self.jijel,
             status=Journey.Status.ACTIVE,

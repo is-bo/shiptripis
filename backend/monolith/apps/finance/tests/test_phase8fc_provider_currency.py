@@ -71,7 +71,7 @@ CHARGILY_MISMATCHED = {
 }
 
 
-def enable_in_active_settings(**provider_flags) -> None:
+def enable_in_active_settings(*, new_checkouts=None, **provider_flags) -> None:
     """Turn a rail on in the *stored* policy the API itself reads.
 
     `_policy` builds a detached policy object for direct service calls; a view
@@ -82,6 +82,8 @@ def enable_in_active_settings(**provider_flags) -> None:
     version = get_active_business_settings()
     policy = deepcopy(version.policy)
     policy["payments"]["providers"].update(provider_flags)
+    if new_checkouts is not None:
+        policy["payments"]["chargily"]["new_checkouts_enabled"] = new_checkouts
     BusinessSettingsVersion.objects.filter(pk=version.pk).update(policy=policy)
 
 
@@ -493,12 +495,15 @@ class ProviderAuthFailuresAreNotGenericTests(TestCase):
         assert secret not in repr(caught.exception)
 
 
-@override_settings(**STRIPE_TEST, **CHARGILY_TEST)
+@override_settings(**STRIPE_TEST, **CHARGILY_TEST, PAYOUT_PROFILES_ENABLED=True, STRIPE_CONNECT_ALLOWED_COUNTRIES=["FR"])
 class CheckoutContractRefusesAClientCurrencyTests(PolicyTestCase):
     """A stale or hostile client cannot request Stripe-in-dinars."""
 
     def setUp(self):
         self.scenario = build_scenario(prefix="p8fc-currency")
+        from .factories import ready_for_test_eur
+
+        ready_for_test_eur(self.scenario.traveler)
         self.scenario.accept()
         enable_in_active_settings(stripe_enabled=True)
         self.order = self.scenario.balance_order()
@@ -599,12 +604,18 @@ class HostedCheckoutReturnTests(PolicyTestCase):
         assert "Payment complete" not in body
 
 
-@override_settings(**STRIPE_TEST, **CHARGILY_TEST)
+@override_settings(**STRIPE_TEST, **CHARGILY_TEST, PAYOUT_PROFILES_ENABLED=True)
 class FrozenFxSnapshotTests(PolicyTestCase):
     """Changing the admin rate must not move an attempt that already exists."""
 
     def setUp(self):
+        from apps.finance.payout_profiles import set_preference
+        from .factories import enable_test_chargily
+
+        enable_test_chargily()
         self.scenario = build_scenario(prefix="p8fc-fx")
+        # The traveler chooses a payout currency before any acceptance (O-01).
+        set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
         self.scenario.accept()
         self.order = self.scenario.balance_order()
 
@@ -702,3 +713,251 @@ class GuestPayerRailsTests(PolicyTestCase):
                 resolve_gateway_for_checkout(policy, "chargily", guest=True)
 
         assert caught.exception.code == "provider_disabled"
+
+@override_settings(
+    **STRIPE_TEST, **CHARGILY_TEST, PAYOUT_PROFILES_ENABLED=True,
+    STRIPE_CONNECT_ALLOWED_COUNTRIES=["FR"],
+)
+class TravelerCurrencyTests(PolicyTestCase):
+    def setUp(self):
+        from apps.finance.payout_profiles import set_preference
+
+        enable_in_active_settings(stripe_enabled=True, chargily_enabled=True, new_checkouts=True)
+        self.world = build_scenario(prefix="c1")
+        # The traveler chooses a payout currency before any acceptance (O-01).
+        self.dzd = set_preference(
+            actor=self.world.traveler, currency="DZD", enabled=True, expected_revision=0,
+        )
+        self.world.accept(reward_eur_cents=6000)
+        self.order = self.world.balance_order()
+        self.owner = APIClient()
+        self.owner.force_authenticate(self.world.sender)
+        self.detail = reverse("finance-order-detail", args=[self.order.public_reference])
+        self.checkout = reverse("finance-order-checkout", args=[self.order.public_reference])
+
+    def test_dzd_only_screen_and_direct_checkout_agree(self):
+        with mock.patch.object(StripeGateway, "create_checkout", side_effect=AssertionError("Ineligible Stripe checkout")) as create:
+            response = self.owner.post(self.checkout, {"provider": "stripe"}, format="json")
+        assert response.status_code == 409, response.data
+        assert response.data["code"] == "payment_currency_not_accepted"
+        create.assert_not_called()
+        assert not self.order.attempts.exists()
+        detail = self.owner.get(self.detail).data
+        deal = self.owner.get(reverse("finance-deal-payment", args=[self.world.deal.pk])).data
+        for payload in (detail, deal["order"]):
+            assert [row["provider"] for row in payload["providers"]] == ["chargily"]
+            assert payload["chargily_quote"]["payment_amount_dzd"] == payload["providers"][0][
+                "settlement_amount_minor"
+            ]
+
+    @override_settings(PAYOUT_PROFILES_ENABLED=False)
+    def test_profiles_off_pauses_deal_payment(self):
+        detail = self.owner.get(self.detail).data
+        assert detail["providers"] == []
+        assert detail["payment_options_reason"] == "payout_profiles_disabled"
+        assert "chargily_quote" not in detail
+        with mock.patch.object(ChargilyGateway, "create_checkout") as create:
+            response = self.owner.post(self.checkout, {"provider": "chargily"}, format="json")
+        assert response.status_code == 409, response.data
+        assert response.data["code"] == "payout_profiles_disabled"
+        create.assert_not_called()
+
+    def test_stale_capture_is_refunded_on_its_rail_once(self):
+        from apps.deals.models import Deal
+        from apps.finance.models import PaymentAttempt, PaymentRefund, Payout
+        from apps.finance.services import reconcile_attempt
+
+        amount = self.order.outstanding_eur_cents
+        attempt = PaymentAttempt.objects.create(
+            order=self.order, provider="stripe", provider_mode="test",
+            amount_eur_cents=amount, payment_currency="EUR",
+            provider_amount_minor=amount, provider_amount_exponent=2,
+            idempotency_key="c1-old-eur", status="checkout_pending",
+        )
+        event = dict(
+            attempt_id=attempt.pk, outcome="succeeded", provider_payment_id="pi_c1",
+            provider_amount_minor=amount, provider_currency="EUR",
+        )
+        assert reconcile_attempt(**event) == "unapplied_payment_refunded"
+        assert reconcile_attempt(**event) == "already_succeeded"
+        attempt.refresh_from_db()
+        self.world.deal.refresh_from_db()
+        self.order.refresh_from_db()
+        assert attempt.is_unapplied
+        assert self.world.deal.status == Deal.Status.PAYMENT_REQUIRED
+        assert self.order.outstanding_eur_cents == amount
+        assert PaymentRefund.objects.filter(
+            attempt=attempt, amount_eur_cents=amount, reason="unapplied_payment",
+        ).count() == 1
+        assert not Payout.objects.filter(deal=self.world.deal).exists()
+
+
+    def test_dzd_is_hidden_as_a_new_preference_when_the_rail_is_off(self):
+        enable_in_active_settings(chargily_enabled=False)
+        member = APIClient()
+        member.force_authenticate(self.world.traveler)
+        url = reverse("payout-methods")
+        read = member.get(url)
+        assert read.status_code == 200
+        assert "dzd_only" not in read.data["setup"]["preference_options"]
+        assert "both" not in read.data["setup"]["preference_options"]
+        assert read.data["dzd"]["selectable"] is False
+        denied = member.post(url, {
+            "currency": "DZD", "enabled": True,
+            "expected_revision": self.dzd.revision, "consent_policy": "payout_profile_v1",
+        }, format="json")
+        assert denied.status_code == 409, denied.data
+        assert denied.data["code"] == "payout_dzd_unavailable"
+        self.dzd.refresh_from_db()
+        assert self.dzd.enabled
+
+
+    def test_existing_guest_link_hides_unaccepted_rail_and_remains_revocable(self):
+        from apps.finance.payout_profiles import set_preference
+
+        eur = set_preference(
+            actor=self.world.traveler, currency="EUR", enabled=True,
+            expected_revision=0, country="FR",
+        )
+        link_url = reverse("finance-order-guest-link", args=[self.order.public_reference])
+        issued = self.owner.post(link_url, {}, format="json")
+        assert issued.status_code == 201
+        token = issued.data["token"]
+        browser = APIClient()
+        page = f"/pay/guest/{token}"
+        assert browser.get(page).status_code == 200
+        set_preference(
+            actor=self.world.traveler, currency="EUR", enabled=False,
+            expected_revision=eur.revision,
+        )
+
+        old_api = browser.get(reverse("finance-guest-payment", args=[token]))
+        shared_json = browser.get(page + "?format=json")
+        assert old_api.json() == shared_json.json()
+        assert shared_json.json()["providers"] == []
+        assert shared_json.json()["payment_options_reason"] == "payment_unavailable"
+        assert set(shared_json.json()) == {
+            "amount_eur_cents", "currency", "purpose", "description", "expires_at",
+            "receipt_email_required", "providers", "checkout_state", "payment_options_reason",
+        }
+        for lang, title, action in (
+            ("en", "Payment is unavailable for this link", "Check again"),
+            ("fr", "Le paiement n’est pas disponible via ce lien", "Vérifier à nouveau"),
+            ("ar", "الدفع غير متاح عبر هذا الرابط", "تحقّق مرة أخرى"),
+        ):
+            unavailable = browser.get(page, {"lang": lang})
+            assert unavailable.status_code == 503
+            html = unavailable.content.decode()
+            assert title in html and action in html
+            assert 'name="provider"' not in html
+            assert unavailable["Referrer-Policy"] == "no-referrer"
+        with mock.patch.object(StripeGateway, "create_checkout") as create:
+            denied = browser.post(
+                reverse("finance-guest-checkout", args=[token]), {"provider": "stripe"},
+                format="json",
+            )
+        assert denied.status_code == 409
+        assert denied.data["code"] == "payment_currency_not_accepted"
+        create.assert_not_called()
+        assert self.owner.get(link_url).data["can_create"] is False
+        assert self.owner.post(link_url, {}, format="json").status_code == 409
+        assert self.owner.post(
+            reverse("finance-order-guest-link-revoke", args=[self.order.public_reference]),
+            {}, format="json",
+        ).data["revoked"] == 1
+        assert browser.get(page).status_code == 404
+
+    def test_bad_frozen_resume_does_not_hide_an_eligible_fresh_rail(self):
+        from .factories import pending_test_capture
+
+        attempt = pending_test_capture(self.order, provider="chargily")
+        attempt.provider_amount_exponent = 2
+        attempt.payer = self.world.sender
+        attempt.checkout_url = "https://pay.chargily.invalid/old"
+        attempt.provider_session_id = "chk_bad_frozen_resume"
+        attempt.save(update_fields=[
+            "provider_amount_exponent", "payer", "checkout_url", "provider_session_id",
+        ])
+        with mock.patch.object(ChargilyGateway, "create_checkout") as create:
+            detail = self.owner.get(self.detail).data
+        create.assert_not_called()
+        assert [row["provider"] for row in detail["providers"]] == ["chargily"]
+        assert detail["resume_provider"] is None
+        assert attempt.checkout_url not in str(detail)
+
+    def test_hosted_checkout_is_kept_for_closure_if_preference_changes_during_open(self):
+        from apps.finance.payout_profiles import set_preference
+        from apps.finance.providers import CheckoutResult
+
+        def preference_changes(request):
+            set_preference(
+                actor=self.world.traveler, currency="DZD", enabled=False,
+                expected_revision=self.dzd.revision,
+            )
+            return CheckoutResult(
+                provider_session_id="chk_c1_superseded",
+                checkout_url="https://pay.chargily.invalid/c1-superseded",
+            )
+
+        with mock.patch.object(ChargilyGateway, "create_checkout", side_effect=preference_changes) as create:
+            result = self.owner.post(self.checkout, {"provider": "chargily"}, format="json")
+        create.assert_called_once()
+        assert result.status_code == 409
+        assert result.data["code"] == "payout_preference_required"
+        attempt = self.order.attempts.get()
+        assert attempt.provider_session_id == "chk_c1_superseded"
+        assert attempt.close_requested_at is not None
+        assert self.owner.get(self.detail).data["resume_provider"] is None
+
+    def test_captured_rate_survives_dzd_intake_shutdown_and_preference_changes(self):
+        from apps.finance.models import Payout
+        from apps.finance.payout_profiles import set_preference
+        from apps.finance.payout_snapshots import create_snapshot
+        from .factories import pending_test_capture, reconcile_test_capture
+
+        attempt = pending_test_capture(self.order, provider="chargily", rate=260123456)
+        enable_in_active_settings(chargily_enabled=False, new_checkouts=False)
+        assert reconcile_test_capture(attempt) == "applied"
+        payout = Payout.objects.get(deal=self.world.deal)
+        assert payout.payout_currency == "DZD"
+        assert payout.fx_source_attempt_id == attempt.pk
+        assert payout.fx_rate_micros == 260123456
+        assert payout.payout_amount_minor == 15608
+        set_preference(
+            actor=self.world.traveler, currency="DZD", enabled=False,
+            expected_revision=self.dzd.revision,
+        )
+        assert reconcile_test_capture(attempt) == "already_succeeded"
+        assert create_snapshot(
+            deal_id=self.world.deal.pk, traveler_id=self.world.traveler.pk, amount_eur_cents=6000,
+        ).pk == payout.pk
+        payout.refresh_from_db()
+        assert payout.payout_currency == "DZD"
+        assert payout.fx_rate_micros == 260123456
+        assert payout.payout_amount_minor == 15608
+
+
+    def test_verified_capture_during_refund_is_returned_without_funding(self):
+        from apps.finance.models import PaymentRefund, Payout
+        from apps.finance.services import request_refund
+        from .factories import pending_test_capture, reconcile_test_capture
+
+        first = pending_test_capture(self.order, provider="chargily")
+        first.amount_eur_cents = 500
+        first.provider_amount_minor = 1300
+        first.save(update_fields=["amount_eur_cents", "provider_amount_minor"])
+        assert reconcile_test_capture(first) == "applied"
+        self.order.refresh_from_db()
+        later = pending_test_capture(self.order, provider="chargily")
+        request_refund(
+            order_id=self.order.pk, attempt_id=first.pk, amount_eur_cents=500,
+            reason=PaymentRefund.Reason.ADMIN, requested_by_id=self.world.admin.pk,
+        )
+
+        assert reconcile_test_capture(later) == "unapplied_payment_refunded"
+        later.refresh_from_db()
+        assert later.is_unapplied
+        refund = later.refunds.get()
+        assert refund.provider == "chargily"
+        assert refund.amount_eur_cents == later.amount_eur_cents
+        assert not Payout.objects.filter(deal=self.world.deal).exists()

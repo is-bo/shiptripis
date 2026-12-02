@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
+
 from django.test import TestCase
 
 from apps.accounts.models import User
@@ -28,6 +30,9 @@ from apps.notifications.outbox import (
     render,
     render_parts,
 )
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class LanguageSnapshotTests(TestCase):

@@ -14,7 +14,12 @@ from apps.accounts.photos import public_photo
 from apps.parcels.models import ParcelRequest
 from apps.parcels import tracking
 
-from .find_travelers import DEFAULT_PAGE_SIZE, SORT_BEST_MATCH, SORT_VALUES
+from .find_travelers import (
+    DEFAULT_PAGE_SIZE,
+    SORT_BEST_MATCH,
+    SORT_VALUES,
+    name_seen_by,
+)
 from .models import Match, Offer
 from .offer_deadlines import deadline_passed, effective_status
 from .offer_economics import OfferEconomicsReader
@@ -43,8 +48,6 @@ def allowed_offer_actions(offer: Offer, match: Match, *, user_id: int | None) ->
     """
 
     if user_id is None:
-        return []
-    if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
         return []
     if user_id not in (match.sender_id, match.traveler_id):
         return []
@@ -198,15 +201,20 @@ class _MatchParcelMini(serializers.Serializer):
 
     id = serializers.IntegerField()
     kind = serializers.CharField()
-    weight_kg = serializers.IntegerField(allow_null=True)
+    category = serializers.SerializerMethodField()
     actual_weight_kg = serializers.SerializerMethodField()
     target_traveler_id = serializers.IntegerField(allow_null=True)
     origin = serializers.SerializerMethodField()
     destination = serializers.SerializerMethodField()
 
+    def get_category(self, obj) -> str:
+        """The ItemType value; the app shows it instead of a documents weight."""
+
+        delivery = getattr(obj, "deliveryrequest", None)
+        return delivery.category if delivery is not None else ""
+
     def get_origin(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer
-        from apps.trips.serializers import AirportSerializer
 
         delivery = getattr(obj, "deliveryrequest", None)
         if delivery is not None and delivery.pickup_location_id:
@@ -221,11 +229,10 @@ class _MatchParcelMini(serializers.Serializer):
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
             }
-        return AirportSerializer(obj.origin).data if obj.origin_id else {}
+        return {}
 
     def get_destination(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer
-        from apps.trips.serializers import AirportSerializer
 
         delivery = getattr(obj, "deliveryrequest", None)
         if delivery is not None and delivery.delivery_location_id:
@@ -240,7 +247,7 @@ class _MatchParcelMini(serializers.Serializer):
                 "country_code": place.country_id,
                 "iata_code": place.iata_code or None,
             }
-        return AirportSerializer(obj.destination).data if obj.destination_id else {}
+        return {}
 
     def get_actual_weight_kg(self, obj) -> str | None:
         delivery = getattr(obj, "deliveryrequest", None)
@@ -252,7 +259,8 @@ class _MatchParcelMini(serializers.Serializer):
 class MatchSerializer(serializers.ModelSerializer):
     """A proposal as its two parties see it.
 
-    Each party appears by name and photo (spec 21). The Deal a match leads to
+    Each party appears by photo (spec 21) and by name: the whole name to
+    themselves and staff, the first name to the other party. The Deal a match leads to
     names nobody; the app reads the counterparty from here.
     """
 
@@ -263,7 +271,6 @@ class MatchSerializer(serializers.ModelSerializer):
     sender_photo = serializers.SerializerMethodField()
     traveler_photo = serializers.SerializerMethodField()
     parcel_id = serializers.IntegerField(read_only=True)
-    trip_id = serializers.IntegerField(read_only=True)
     journey_id = serializers.IntegerField(read_only=True)
     start_leg_id = serializers.IntegerField(read_only=True)
     end_leg_id = serializers.IntegerField(read_only=True)
@@ -285,7 +292,6 @@ class MatchSerializer(serializers.ModelSerializer):
             "id",
             "tracking_number",
             "parcel_id",
-            "trip_id",
             "journey_id",
             "start_leg_id",
             "end_leg_id",
@@ -320,11 +326,15 @@ class MatchSerializer(serializers.ModelSerializer):
 
         return distance_band(obj.matched_distance_meters)
 
+    def _viewer(self):
+        request = self.context.get("request")
+        return request.user if request else None
+
     def get_sender_name(self, obj: Match) -> str:
-        return obj.sender.full_name
+        return name_seen_by(self._viewer(), obj.sender)
 
     def get_traveler_name(self, obj: Match) -> str:
-        return obj.traveler.full_name
+        return name_seen_by(self._viewer(), obj.traveler)
 
     def get_sender_photo(self, obj: Match) -> dict | None:
         return public_photo(obj.sender)

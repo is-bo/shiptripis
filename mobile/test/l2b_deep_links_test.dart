@@ -200,7 +200,10 @@ void main() {
       await pumpDiscovery(tester, const NotificationsScreen(), backend);
 
       expect(find.text('New on a route you follow'), findsOneWidget);
-      expect(find.text('A traveler can carry your parcel'), findsOneWidget);
+      expect(
+        find.text('A traveler is interested in carrying your parcel'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('New on a route you follow'));
       await tester.pumpAndSettle();
@@ -221,7 +224,9 @@ void main() {
       ]);
       await pumpDiscovery(tester, const NotificationsScreen(), backend);
 
-      await tester.tap(find.text('A traveler can carry your parcel'));
+      await tester.tap(
+        find.text('A traveler is interested in carrying your parcel'),
+      );
       await tester.pumpAndSettle();
 
       expect(

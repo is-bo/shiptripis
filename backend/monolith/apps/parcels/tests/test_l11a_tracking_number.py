@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from unittest import mock
 
+import pytest
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -43,6 +45,9 @@ from apps.parcels import tracking
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
 NUMBER = re.compile(r"^WSL-[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$")
 
 
@@ -61,8 +66,9 @@ def _staff(user):
 _REQUEST_FIELDS = (
     "sender",
     "kind",
-    "schema_version",
     "status",
+    "pickup_place",
+    "delivery_place",
     "pickup_location",
     "delivery_location",
     "ready_window_start",
@@ -543,6 +549,9 @@ class EmailContextTests(TestCase):
             assert message.context["tracking_number"] == tracking.for_deal(deal)
 
     def test_the_owner_hears_the_number_and_the_guest_never_does(self):
+        from apps.deals.tests.phase4_factories import enable_mock_rail
+
+        enable_mock_rail()
         scenario = build_scenario(prefix="l11a-mail-guest")
         scenario.accept()
         order = scenario.balance_order()
@@ -572,6 +581,9 @@ class EmailContextTests(TestCase):
         assert "WSL-" not in text + html
 
     def test_a_deposit_refund_names_the_request_to_its_owner_only(self):
+        from apps.deals.tests.phase4_factories import enable_mock_rail
+
+        enable_mock_rail()
         scenario = build_scenario(prefix="l11a-mail-deposit", open_request=False)
         order = ensure_posting_deposit_order(delivery_request=scenario.delivery_request)
         issued = create_guest_link(order_id=order.pk, actor_id=scenario.sender.pk)

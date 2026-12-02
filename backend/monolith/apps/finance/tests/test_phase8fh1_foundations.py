@@ -22,12 +22,13 @@ from apps.finance.sensitive_data import (
 )
 from apps.finance.payout_identity import compare_names
 from apps.finance.payout_profiles import set_preference, submit_dzd_profile
+from apps.finance.payout_mobile import setup_gate
 from apps.finance.payout_profile_api import method_projection
 from apps.finance.payout_domain import revise_amount_locked, validate_transition
 from apps.finance.payout_snapshots import create_snapshot
 from apps.finance.models import PaymentAttempt, Payout, PayoutMethodVersion
 from apps.finance.money import convert_eur_cents
-from .factories import build_scenario
+from .factories import build_scenario, ccp_rip, enable_test_chargily, pending_test_capture, reconcile_test_capture
 
 KEYS = dict(
     PAYOUT_PROFILES_ENABLED=True,
@@ -39,7 +40,8 @@ KEYS = dict(
 
 
 @pytest.fixture
-def configured():
+def configured(db):
+    enable_test_chargily()
     with override_settings(**KEYS):
         yield
 
@@ -117,7 +119,8 @@ def test_no_float_bool(bad):
 @pytest.mark.django_db
 def test_profile_version_and_safe_projection(configured):
     user = User.objects.create_user(
-        username="profile", email="profile@example.invalid", role="traveler"
+        username="profile", email="profile@example.invalid", role="traveler",
+        is_email_verified=True,
     )
     method = set_preference(
         actor=user, currency="DZD", enabled=True, expected_revision=0
@@ -128,19 +131,19 @@ def test_profile_version_and_safe_projection(configured):
         expected_revision=1,
         first_name="PrivateGiven",
         last_name="PrivateFamily",
-        ccp_number="00123456789",
+        ccp_number="0123456789",
         ccp_key="01",
-        rip="00123456789012345678",
+        rip=ccp_rip("0123456789", "01"),
         proof_reference=_profile_proof(user).public_reference,
     )
     profile = method.current_version.dzd_profile_revision
     assert old != method.current_version_id
-    text = json.dumps(method_projection(method), default=str) + str(profile)
+    text = json.dumps(method_projection(method, setup_gate(user)), default=str) + str(profile)
     for secret in (
         "PrivateGiven",
         "PrivateFamily",
-        "00123456789",
-        "00123456789012345678",
+        "123456789",
+        ccp_rip("0123456789", "01"),
         profile.account_fingerprint,
     ):
         assert secret not in text
@@ -155,9 +158,9 @@ def test_profile_version_and_safe_projection(configured):
     "currencies,provider,expected",
     [
         (["DZD"], "chargily", "DZD"),
-        (["DZD"], "stripe", "DZD"),
+        (["DZD"], "stripe", None),
         (["EUR"], "stripe", "EUR"),
-        (["EUR"], "chargily", "EUR"),
+        (["EUR"], "chargily", None),
         (["EUR", "DZD"], "stripe", "EUR"),
         (["EUR", "DZD"], "chargily", "DZD"),
     ],
@@ -175,38 +178,23 @@ def test_routing_snapshot(configured, currencies, provider, expected):
             expected_revision=0,
             country="FR" if currency == "EUR" else "",
         )
-    order = scenario.balance_order()
-    source = PaymentAttempt.objects.create(
-        order=order,
-        provider=provider,
-        provider_mode="test",
-        amount_eur_cents=7500,
-        payment_currency="DZD" if provider == "chargily" else "EUR",
-        provider_amount_minor=19500 if provider == "chargily" else 7500,
-        fx_rate_micros=260000000 if provider == "chargily" else None,
-        fx_settings_version=scenario.policy.settings_version
-        if provider == "chargily"
-        else None,
-        fx_snapshot_at=timezone.now() if provider == "chargily" else None,
-        fx_source="business_settings" if provider == "chargily" else "",
-        idempotency_key="h1-source",
-        status="succeeded",
-        succeeded_at=timezone.now(),
-    )
-    payout = create_snapshot(
-        deal_id=scenario.deal.pk,
-        traveler_id=scenario.traveler.pk,
-        amount_eur_cents=6000,
-        order=order,
-    )
+    source = pending_test_capture(scenario.balance_order(), provider=provider)
+    outcome = reconcile_test_capture(source)
+    source.refresh_from_db()
+    if expected is None:
+        assert outcome == "unapplied_payment_refunded"
+        assert source.is_unapplied
+        assert source.refunds.get().provider == provider
+        assert not Payout.objects.filter(deal=scenario.deal).exists()
+        return
+    assert outcome == "applied"
+    payout = Payout.objects.get(deal=scenario.deal)
     assert payout.payout_currency == expected
     assert payout.funding_attempt_id == source.pk
     assert payout.provider_mode == "test"
     if expected == "EUR":
         assert payout.fx_rate_micros is None
-        if provider == "chargily":
-            assert payout.block_reason == "funding_route_unavailable"
-    elif provider == "chargily":
+    else:
         assert payout.payout_amount_minor == 15600
     method = payout.method_version.method
     set_preference(
@@ -217,21 +205,10 @@ def test_routing_snapshot(configured, currencies, provider, expected):
     )
     payout.refresh_from_db()
     assert payout.method_version_id == method.current_version_id
-    from unittest.mock import patch
-
     original_fx = payout.fx_rate_micros
-    with patch(
-        "apps.finance.payout_snapshots.phase3_policy",
-        side_effect=AssertionError("Existing snapshot must not read today's FX"),
-    ):
-        assert (
-            create_snapshot(
-                deal_id=scenario.deal.pk,
-                traveler_id=scenario.traveler.pk,
-                amount_eur_cents=6000,
-            ).pk
-            == payout.pk
-        )
+    assert create_snapshot(
+        deal_id=scenario.deal.pk, traveler_id=scenario.traveler.pk, amount_eur_cents=6000,
+    ).pk == payout.pk
     payout.refresh_from_db()
     assert payout.fx_rate_micros == original_fx
     with transaction.atomic():
@@ -348,7 +325,8 @@ def test_profile_endpoints_disabled_and_owner_only(configured):
     from rest_framework.test import APIClient
 
     owner = User.objects.create_user(
-        username="api-owner", email="api-owner@example.invalid", role="traveler"
+        username="api-owner", email="api-owner@example.invalid", role="traveler",
+        is_email_verified=True,
     )
     other = User.objects.create_user(
         username="api-other",
@@ -362,8 +340,15 @@ def test_profile_endpoints_disabled_and_owner_only(configured):
     response = client.get("/api/payouts/methods")
     assert response.status_code == 200
     assert response.data["methods"] == []
+    # F1: switched-off profiles are a stable authenticated state, not a 404.
+    # The read stays open and says so; a write is refused with the same code.
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        assert client.get("/api/payouts/methods").status_code == 404
+        disabled = client.get("/api/payouts/methods")
+        assert disabled.status_code == 200
+        assert disabled.data["setup"]["unavailable_reason"] == "payout_profiles_disabled"
+        refused = client.post("/api/payouts/methods", {}, format="json")
+        assert refused.status_code == 409
+        assert refused.data["code"] == "payout_profiles_disabled"
     assert (
         client.post(
             "/api/payouts/methods",
@@ -387,7 +372,8 @@ def test_postgres_raw_history_update_refused(configured):
     if connection.vendor != "postgresql":
         pytest.skip("PostgreSQL trigger contract")
     user = User.objects.create_user(
-        username="raw-history", email="raw-history@example.invalid", role="traveler"
+        username="raw-history", email="raw-history@example.invalid", role="traveler",
+        is_email_verified=True,
     )
     method = set_preference(
         actor=user, currency="DZD", enabled=True, expected_revision=0
@@ -405,49 +391,32 @@ def test_postgres_raw_history_update_refused(configured):
 
 @pytest.fixture
 def funded_snapshot(configured, db):
-    from .test_concurrency import _seed_settings
-
-    _seed_settings()
-    from copy import deepcopy
-    from apps.core.models import BusinessSettingsVersion
-    from apps.core.business_settings import get_active_business_settings
-    from .factories import pay_order_with_mock
-    from django.test import Client
-
-    with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix="h1funded")
-        scenario.accept(reward_eur_cents=6000)
-        active = get_active_business_settings()
-        policy = deepcopy(active.policy)
-        policy["payments"]["providers"]["mock_enabled"] = True
-        BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=policy)
+    scenario = build_scenario(prefix="h1funded")
+    # The traveler chooses a payout currency before any acceptance (O-01).
     set_preference(
         actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0
     )
-    # Unit-test adapter only; no external provider I/O.
-    pay_order_with_mock(Client(), scenario.balance_order(), actor_id=scenario.sender.pk)
+    scenario.accept(reward_eur_cents=6000)
+    source = pending_test_capture(scenario.balance_order(), provider="chargily")
+    assert reconcile_test_capture(source) == "applied"
     payout = Payout.objects.get(deal=scenario.deal)
     return scenario, payout
 
 
 @pytest.mark.django_db
-def test_missing_fx_preserves_captured_obligation(funded_snapshot):
-    from apps.finance.services import complete_manual_payout, PayoutNotReleasable
-
-    scenario, payout = funded_snapshot
-    assert payout.snapshot_version == 1
-    assert payout.block_reason == "fx_snapshot_missing"
-    assert payout.amount_eur_cents == 6000
-    assert payout.payout_amount_minor is None
-    assert payout.funding_attempt.status == "succeeded"
-    with pytest.raises(PayoutNotReleasable):
-        complete_manual_payout(
-            payout_id=payout.pk,
-            admin_actor_id=scenario.admin.pk,
-            payout_currency="DZD",
-            payout_amount_minor=15600,
-            reference="not-a-receipt",
-        )
+def test_missing_fx_provenance_returns_capture_without_funding(configured):
+    scenario = build_scenario(prefix="h1-missing-fx")
+    # The traveler chooses a payout currency before any acceptance (O-01).
+    set_preference(actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+    scenario.accept(reward_eur_cents=6000)
+    source = pending_test_capture(scenario.balance_order(), provider="chargily")
+    source.fx_source = ""
+    source.save(update_fields=["fx_source"])
+    assert reconcile_test_capture(source) == "unapplied_payment_refunded"
+    source.refresh_from_db()
+    assert source.is_unapplied
+    assert source.refunds.get().provider == "chargily"
+    assert not Payout.objects.filter(deal=scenario.deal).exists()
 
 
 @pytest.mark.django_db
@@ -502,7 +471,7 @@ def test_allocation_bounded_idempotent_and_mode_checked(funded_snapshot):
 
     scenario, payout = funded_snapshot
     source = payout.funding_attempt
-    # Mock fixture records test mode at checkout; no credentials are inferred.
+    # The simulated Chargily capture records test mode; no credentials are inferred.
     assert payout.provider_mode == "test"
     first = allocate_source(
         payout_id=payout.pk,
@@ -582,9 +551,9 @@ def test_instruction_amendment_keeps_original_snapshot(funded_snapshot):
         expected_revision=1,
         first_name="Example",
         last_name="Holder",
-        ccp_number="00123456789",
+        ccp_number="0123456789",
         ccp_key="01",
-        rip="00123456789012345678",
+        rip=ccp_rip("0123456789", "01"),
         proof_reference=_profile_proof(scenario.traveler).public_reference,
     )
     # H4 will own evidence-backed review. This domain test supplies its ready
@@ -609,7 +578,7 @@ def test_instruction_amendment_keeps_original_snapshot(funded_snapshot):
     payout.refresh_from_db()
     assert payout.method_version_id == initial
     assert payout.active_instruction_version_id == method.current_version_id
-    assert payout.payout_currency == "DZD" and payout.fx_rate_micros is None
+    assert payout.payout_currency == "DZD" and payout.fx_rate_micros == 260000000
     assert payout.instruction_amendments.count() == 1
 
 

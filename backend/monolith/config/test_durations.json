@@ -29,7 +29,6 @@
  "apps/core/tests/test_l1a_retired_surfaces.py": 1.2,
  "apps/core/tests/test_ops_snapshot.py": 0.06,
  "apps/core/tests/test_performance_logging.py": 0.05,
- "apps/core/tests/test_phase1_migrations.py": 97.92,
  "apps/core/tests/test_phase6c_migrations.py": 66.14,
  "apps/core/tests/test_phase8fc_storage_ownership.py": 0.05,
  "apps/core/tests/test_phase8ff4_events.py": 7.01,

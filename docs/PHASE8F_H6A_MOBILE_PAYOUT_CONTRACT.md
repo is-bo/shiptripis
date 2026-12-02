@@ -54,6 +54,24 @@ to EUR and Chargily funding to DZD. Examples use the same PATCH with respectivel
 rail. Preferences affect future payouts only; the client cannot select a rail
 for an already-funded Deal.
 
+## Order payment and C1
+
+`preference_required` describes payout setup. The order's server decision also pauses new deal
+funding while payout profiles are switched off. `setup.preference_options` contains the choices a
+traveler can actually select. With Chargily intake off, it omits `dzd_only` and `both`.
+
+Owner order detail, sender deal payment and posting deposit responses carry `providers` with only
+selectable rails, including the server amount, exponent and applicable rate. For an empty list, read
+`payment_options_reason` and keep the list empty. A DZD-only deal may show Chargily to its owner
+and no rail to its guest. A EUR-only deal may show Stripe to both. A credited DZD deposit restricts
+a traveler who accepts both to Chargily and fixes that balance's rate. `chargily_quote` is present
+only when the order can offer Chargily.
+
+The guest page JSON and guest payment API show a generic `payment_unavailable` reason with empty
+options. A link's `can_create` follows guest-capable rails. Existing links retain status and
+revocation. Refresh after a checkout conflict and use the checkout endpoint on the server to
+resume. A preference change can remove a prior `resume_provider` before that checkout expires.
+
 ## Method states and actions
 
 EUR states: `not_configured`, `setup_required`, `pending_verification`, `ready`,
@@ -273,8 +291,14 @@ Safe DRF field errors reject unknown fields. Existing domain codes remain:
 `payout_country_unsupported` (400 with supported countries/DZD alternative),
 `stripe_connect_unavailable` (409), `stripe_connect_provider_error` (502),
 `payout_setup_invalid` (400) or existing safe domain code,
+`payout_setup_in_progress` (409, since F1: a Stripe account is being created, so the EUR country and
+EUR on/off wait; onboarding continues it),
 `payout_evidence_unavailable` (503). No raw Stripe/DB errors.
-Auth: 401/403; unowned resource: 404; throttle: 429; disabled profiles: 404.
+Auth: 401/403; unowned resource: 404; throttle: 429. Disabled profiles and the
+other setup-availability outcomes are no longer a 404: since F1 the reads answer
+200 with a `setup` block and per-rail `selectable`/`unavailable_reason`, and
+writes refuse with stable codes. `docs/PHASE_F1_PAYOUT_AVAILABILITY.md` is the
+authority for those fields, codes and the action gates.
 
 ### What Flutter must never calculate
 

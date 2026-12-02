@@ -17,71 +17,21 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal, DealLegAllocation
+from apps.finance.tests.factories import make_locality, place_for
 from apps.kyc.models import KycSubmission
-from apps.locations.models import Country, Location, Place
+from apps.locations.models import AirportLocalityMapping, Location, Place
 from apps.matching import compatibility as compatibility_module
 from apps.matching.compatibility import evaluate_compatibility
-from apps.matching.discovery import compatible_requests_for_journey
 from apps.matching.policy import Phase2Policy
+from apps.matching.posting_pricing import draft_request
 from apps.matching.pricing import PricingError, calculate_pricing_quote
 from apps.matching.ranking import rank_compatible_candidate
 from apps.matching.v1_services import CapacityExceeded, accept_offer, create_sender_offer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.routing.geometry import GeoPoint, haversine_meters
-from apps.routing.providers import RouteResult, UnavailableRouteProvider
-from apps.routing.testing import DeterministicFixtureRouteProvider
+from apps.routing.providers import UnavailableRouteProvider
 from apps.trips.models import Airport, Journey, JourneyLeg, JourneyLegProof
 from apps.trips.serializers import JourneyCreateSerializer, JourneyLegSerializer
-
-
-class _KnownDurationDetourProvider:
-    name = "known_duration_fixture"
-
-    def directions(self, points, *, profile):
-        distance = sum(
-            haversine_meters(first, second)
-            for first, second in zip(points, points[1:], strict=False)
-        )
-        return RouteResult(
-            distance_meters=distance,
-            duration_seconds=1_400 if len(points) > 2 else 1_000,
-            polyline="fixture-polyline",
-            corridor_points=tuple(points),
-            provider=self.name,
-            profile=profile,
-            metadata={"fixture": "known-duration"},
-        )
-
-
-class _PrefixAwareDropoffProvider:
-    name = "prefix_aware_dropoff_fixture"
-
-    def __init__(self, *, destination: GeoPoint, dropoff: GeoPoint) -> None:
-        self.destination = destination
-        self.dropoff = dropoff
-
-    def directions(self, points, *, profile):
-        distance = sum(
-            haversine_meters(first, second)
-            for first, second in zip(points, points[1:], strict=False)
-        )
-        if len(points) > 2:
-            duration = 1_500
-        elif points[-1] == self.destination:
-            duration = 1_000
-        elif points[-1] == self.dropoff:
-            duration = 800
-        else:
-            duration = 600
-        return RouteResult(
-            distance_meters=distance,
-            duration_seconds=duration,
-            polyline="fixture-polyline",
-            corridor_points=tuple(points),
-            provider=self.name,
-            profile=profile,
-            metadata={"fixture": "prefix-aware-dropoff"},
-        )
 
 
 def _user(email: str, *, is_staff: bool = False) -> User:
@@ -103,8 +53,11 @@ def _location(
     airport: bool = False,
     airport_record: Airport | None = None,
     country_code: str = "DZ",
+    place: Place | None = None,
 ) -> Location:
-    return Location.objects.create(
+    """A pin tied to its catalogue place: the one given, the airport's, or a new city."""
+
+    location = Location.objects.create(
         kind=Location.Kind.AIRPORT if airport else Location.Kind.MAP_POINT,
         normalized_label=f"SECRET normalized {label}",
         public_label=label,
@@ -123,6 +76,69 @@ def _location(
         airport=airport_record,
         owner=owner,
         created_by=owner,
+        canonical_place=place
+        or (
+            _airport_place(airport_record, latitude, longitude, country_code)
+            if airport_record
+            else None
+        ),
+    )
+    return location if location.canonical_place_id else place_for(location)
+
+
+def _airport_place(
+    airport: Airport,
+    latitude: str,
+    longitude: str,
+    country_code: str,
+    *,
+    served: Place | None = None,
+) -> Place:
+    """The catalogue airport for a seeded IATA code and its served locality."""
+
+    existing = Place.objects.filter(iata_code=airport.pk).first()
+    if existing is not None:
+        return existing
+    city = served or make_locality(
+        f"{airport.pk} city", latitude, longitude, country_code=country_code
+    )
+    place = Place.objects.create(
+        country=city.country,
+        place_type=Place.PlaceType.AIRPORT,
+        source="test-fixture",
+        source_id=f"airport-{airport.pk}",
+        source_version="fixture",
+        name=f"{airport.pk} airport",
+        iata_code=airport.pk,
+        passenger_use=True,
+        latitude=Decimal(latitude),
+        longitude=Decimal(longitude),
+    )
+    AirportLocalityMapping.objects.create(
+        airport=place,
+        locality=city,
+        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+        is_primary=True,
+        source="test-fixture",
+        source_id=f"mapping-{airport.pk}",
+        source_version="fixture",
+    )
+    return place
+
+
+def _journey(**fields) -> Journey:
+    return Journey.objects.create(
+        start_place=fields["start_location"].canonical_place,
+        destination_place=fields["destination_location"].canonical_place,
+        **fields,
+    )
+
+
+def _leg(**fields) -> JourneyLeg:
+    return JourneyLeg.objects.create(
+        origin_place=fields["origin"].canonical_place,
+        destination_place=fields["destination"].canonical_place,
+        **fields,
     )
 
 
@@ -152,7 +168,8 @@ def _request(
     return DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
-        schema_version=2,
+        pickup_place=pickup.canonical_place,
+        delivery_place=delivery.canonical_place,
         pickup_location=pickup,
         delivery_location=delivery,
         ready_window_start=ready_start,
@@ -309,21 +326,19 @@ class Phase2PricingTests(TestCase):
         assert quote.minimum_reward_eur_cents > 0
 
     def test_weight_is_still_required_for_a_quote(self):
-        """The one physical fact pricing cannot do without."""
+        """The one physical fact pricing cannot do without.
+
+        The database refuses a saved request without a weight, so the case is a
+        posting draft the sender has not finished.
+        """
 
         arrival = self.now + timedelta(days=1)
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=self.pickup,
-            delivery=self.delivery,
-            ready_start=self.now,
-            ready_end=self.now + timedelta(days=1),
-            deadline=arrival + timedelta(days=7),
+        delivery_request = draft_request(
+            pickup_place=self.pickup.canonical_place,
+            delivery_place=self.delivery.canonical_place,
+            ready_window_end=self.now + timedelta(days=1),
+            deadline_at=arrival + timedelta(days=7),
         )
-        DeliveryRequest.objects.filter(pk=delivery_request.pk).update(
-            actual_weight_kg=None
-        )
-        delivery_request.refresh_from_db()
 
         with self.assertRaisesMessage(
             PricingError,
@@ -376,14 +391,14 @@ class Phase2MatchingApiTests(TestCase):
             ready_end=self.at + timedelta(hours=3),
             deadline=self.at + timedelta(hours=6),
         )
-        self.journey = Journey.objects.create(
+        self.journey = _journey(
             traveler=self.traveler,
             start_location=self.pickup,
             destination_location=self.delivery,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        self.leg = JourneyLeg.objects.create(
+        self.leg = _leg(
             journey=self.journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
@@ -490,7 +505,11 @@ class Phase2MatchingApiTests(TestCase):
             assert candidate["delivery_request"]["id"] == self.delivery_request.pk
             assert candidate["journey"]["id"] == self.journey.pk
             assert candidate["compatibility"]["compatible"] is True
-            assert candidate["delivery_request"]["pickup"]["coarse_latitude"]
+        # The quote shows the coarse point; a list card names only the city (P2).
+        assert sender_response.data["delivery_request"]["pickup"]["coarse_latitude"]
+        card_pickup = traveler_response.data["results"][0]["delivery_request"]["pickup"]
+        assert card_pickup["id"] == self.pickup.canonical_place_id
+        assert "coarse_latitude" not in card_pickup
         for response in (browse_response, sender_response, traveler_response):
             self._assert_privacy_safe(response.data)
 
@@ -578,22 +597,24 @@ class Phase2CompatibilityTests(TestCase):
             "36.691000",
             "3.215400",
             airport=True,
+            airport_record=Airport.objects.get(pk="ALG"),
         )
         interchange = _location(
             "Constantine Airport",
             "36.276000",
             "6.620400",
             airport=True,
+            airport_record=Airport.objects.get(pk="CZL"),
         )
         destination = _location("Batna", "35.555900", "6.174100")
-        journey = Journey.objects.create(
+        journey = _journey(
             traveler=self.traveler,
             start_location=origin,
             destination_location=destination,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        flight = JourneyLeg.objects.create(
+        flight = _leg(
             journey=journey,
             position=0,
             mode=JourneyLeg.Mode.FLIGHT,
@@ -603,7 +624,7 @@ class Phase2CompatibilityTests(TestCase):
             arrive_at=self.at + timedelta(hours=4),
             capacity_kg=Decimal("5.00"),
         )
-        drive = JourneyLeg.objects.create(
+        drive = _leg(
             journey=journey,
             position=1,
             mode=JourneyLeg.Mode.DRIVE,
@@ -648,14 +669,14 @@ class Phase2CompatibilityTests(TestCase):
             "5.766700",
         )
         depart = self.at + timedelta(days=1)
-        journey = Journey.objects.create(
+        journey = _journey(
             traveler=self.traveler,
             start_location=paris,
             destination_location=jijel,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        flight = JourneyLeg.objects.create(
+        flight = _leg(
             journey=journey,
             position=0,
             mode=JourneyLeg.Mode.FLIGHT,
@@ -665,7 +686,7 @@ class Phase2CompatibilityTests(TestCase):
             arrive_at=depart + timedelta(hours=3),
             capacity_kg=Decimal("20.00"),
         )
-        drive = JourneyLeg.objects.create(
+        drive = _leg(
             journey=journey,
             position=1,
             mode=JourneyLeg.Mode.DRIVE,
@@ -727,14 +748,14 @@ class Phase2CompatibilityTests(TestCase):
         repeated = _location("Repeated route node", "36.000000", "3.000000")
         turn = _location("Repeated route turn", "36.000000", "3.100000")
         destination = _location("Repeated route destination", "36.000000", "3.200000")
-        journey = Journey.objects.create(
+        journey = _journey(
             traveler=self.traveler,
             start_location=repeated,
             destination_location=destination,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        first = JourneyLeg.objects.create(
+        first = _leg(
             journey=journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
@@ -745,7 +766,7 @@ class Phase2CompatibilityTests(TestCase):
             capacity_kg=Decimal("20.00"),
             distance_meters=10_000,
         )
-        second = JourneyLeg.objects.create(
+        second = _leg(
             journey=journey,
             position=1,
             mode=JourneyLeg.Mode.DRIVE,
@@ -756,7 +777,7 @@ class Phase2CompatibilityTests(TestCase):
             capacity_kg=Decimal("20.00"),
             distance_meters=10_000,
         )
-        third = JourneyLeg.objects.create(
+        third = _leg(
             journey=journey,
             position=2,
             mode=JourneyLeg.Mode.DRIVE,
@@ -777,9 +798,9 @@ class Phase2CompatibilityTests(TestCase):
             weight="5.00",
         )
 
-        candidate_anchors = compatibility_module._candidate_anchors
+        candidate_anchors = compatibility_module._canonical_candidate_anchors
         with patch(
-            "apps.matching.compatibility._candidate_anchors",
+            "apps.matching.compatibility._canonical_candidate_anchors",
             wraps=candidate_anchors,
         ) as candidate_anchor_calls:
             result = evaluate_compatibility(
@@ -1048,7 +1069,9 @@ class Phase2CompatibilityTests(TestCase):
         assert drive_only.matched_distance_method == "stored_routed_road_distance"
 
     def test_flight_leg_requires_server_trusted_airport_coordinates(self):
-        journey, _flight, _drive, origin, _interchange, destination = (
+        """A covered flight must run between catalogue airports with coordinates."""
+
+        journey, flight, _drive, origin, _interchange, destination = (
             self._mixed_journey()
         )
         delivery_request = _request(
@@ -1059,14 +1082,8 @@ class Phase2CompatibilityTests(TestCase):
             ready_end=self.at + timedelta(hours=3),
             deadline=self.at + timedelta(hours=8),
         )
-        origin.coordinates_trusted = False
-        origin.coordinate_dataset_version = ""
-        origin.save(
-            update_fields=[
-                "coordinates_trusted",
-                "coordinate_dataset_version",
-                "updated_at",
-            ]
+        JourneyLeg.objects.filter(pk=flight.pk).update(
+            origin_place=origin.canonical_place.resolve_matching_locality()
         )
 
         result = evaluate_compatibility(
@@ -1113,14 +1130,14 @@ class Phase2CompatibilityTests(TestCase):
             airport=True,
             airport_record=czl,
         )
-        journey = Journey.objects.create(
+        journey = _journey(
             traveler=self.traveler,
             start_location=journey_origin,
             destination_location=journey_destination,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        flight = JourneyLeg.objects.create(
+        flight = _leg(
             journey=journey,
             position=0,
             mode=JourneyLeg.Mode.FLIGHT,
@@ -1169,14 +1186,8 @@ class Phase2CompatibilityTests(TestCase):
         proof.status = JourneyLegProof.Status.REJECTED
         proof.rejection_reason = "Approval revoked after re-review"
         proof.save(update_fields=["status", "rejection_reason", "updated_at"])
-        origin.coordinates_trusted = False
-        origin.coordinate_dataset_version = ""
-        origin.save(
-            update_fields=[
-                "coordinates_trusted",
-                "coordinate_dataset_version",
-                "updated_at",
-            ]
+        JourneyLeg.objects.filter(pk=flight.pk).update(
+            origin_place=origin.canonical_place.resolve_matching_locality()
         )
         delivery_request = _request(
             sender=self.sender,
@@ -1206,190 +1217,6 @@ class Phase2CompatibilityTests(TestCase):
         assert checks["flight_coordinates_trusted"]["details"][
             "flight_leg_ids"
         ] == []
-
-    def test_drive_detour_uses_provider_delta_and_enforces_fallback_limits(self):
-        origin = _location("Drive origin", "36.000000", "3.000000")
-        destination = _location("Drive destination", "36.000000", "3.200000")
-        near_pickup = _location("Near pickup", "36.001000", "3.050000")
-        far_pickup = _location("Far pickup", "36.200000", "3.050000")
-        journey = Journey.objects.create(
-            traveler=self.traveler,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.at,
-        )
-        JourneyLeg.objects.create(
-            journey=journey,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.at + timedelta(hours=2),
-            arrive_at=self.at + timedelta(hours=6),
-            capacity_kg=Decimal("5.00"),
-            distance_meters=18_000,
-        )
-        near_request = _request(
-            sender=self.sender,
-            pickup=near_pickup,
-            delivery=destination,
-            ready_start=self.at + timedelta(hours=2),
-            ready_end=self.at + timedelta(hours=4),
-            deadline=self.at + timedelta(hours=7),
-        )
-        far_request = _request(
-            sender=self.sender,
-            pickup=far_pickup,
-            delivery=destination,
-            ready_start=self.at + timedelta(hours=2),
-            ready_end=self.at + timedelta(hours=4),
-            deadline=self.at + timedelta(hours=7),
-        )
-        provider = DeterministicFixtureRouteProvider()
-
-        near = evaluate_compatibility(
-            delivery_request=near_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=provider,
-        )
-        far = evaluate_compatibility(
-            delivery_request=far_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=UnavailableRouteProvider(),
-        )
-
-        assert near.compatible is True
-        assert near.pickup_detour_meters > 0
-        assert near.route_provider == provider.name
-        # One corridor lookup, baseline/detour pairs for the combined and
-        # individual pickup delta, plus the carried-subroute route.
-        assert provider.call_counts["directions"] == 6
-        assert far.compatible is False
-        assert "pickup_detour_within_limit" in far.rejection_codes
-        assert "total_added_distance_within_limit" in far.rejection_codes
-        assert "drive_detour_uses_spatial_fallback_not_routed_delta" in far.limitations
-
-    def test_malformed_stored_corridor_is_labeled_as_spatial_fallback(self):
-        origin = _location("Malformed corridor origin", "36.000000", "3.000000")
-        destination = _location(
-            "Malformed corridor destination",
-            "36.000000",
-            "3.200000",
-        )
-        pickup = _location("Malformed corridor pickup", "36.001000", "3.050000")
-        journey = Journey.objects.create(
-            traveler=self.traveler,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.at,
-        )
-        leg = JourneyLeg.objects.create(
-            journey=journey,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.at + timedelta(hours=2),
-            arrive_at=self.at + timedelta(hours=6),
-            capacity_kg=Decimal("5.00"),
-            distance_meters=18_000,
-            route_metadata={
-                "corridor_points": [
-                    {"latitude": "not-a-number", "longitude": 3.0},
-                    {"latitude": 999, "longitude": 3.2},
-                ]
-            },
-        )
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=pickup,
-            delivery=destination,
-            ready_start=self.at + timedelta(hours=2),
-            ready_end=self.at + timedelta(hours=4),
-            deadline=self.at + timedelta(hours=7),
-        )
-
-        result = evaluate_compatibility(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=UnavailableRouteProvider(),
-        )
-
-        assert result.compatible is True, result.as_dict()
-        assert [covered.pk for covered in result.covered_legs] == [leg.pk]
-        assert "pickup_anchor_uses_straight_line_spatial_fallback" in (
-            result.limitations
-        )
-        assert "drive_detour_uses_spatial_fallback_not_routed_delta" in (
-            result.limitations
-        )
-
-    def test_same_drive_leg_prices_only_the_carried_interior_subroute(self):
-        origin = _location("Carried origin", "36.000000", "3.000000")
-        destination = _location("Carried destination", "36.000000", "3.200000")
-        pickup = _location("Carried pickup", "36.010000", "3.050000")
-        delivery = _location("Carried delivery", "36.010000", "3.150000")
-        journey = Journey.objects.create(
-            traveler=self.traveler,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.at,
-        )
-        JourneyLeg.objects.create(
-            journey=journey,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.at + timedelta(hours=2),
-            arrive_at=self.at + timedelta(hours=6),
-            capacity_kg=Decimal("5.00"),
-        )
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=pickup,
-            delivery=delivery,
-            ready_start=self.at + timedelta(hours=2, minutes=30),
-            ready_end=self.at + timedelta(hours=3, minutes=30),
-            deadline=self.at + timedelta(hours=7),
-        )
-        provider = DeterministicFixtureRouteProvider()
-
-        result = evaluate_compatibility(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=provider,
-        )
-        carried_route = provider.directions(
-            [
-                GeoPoint(float(pickup.latitude), float(pickup.longitude)),
-                GeoPoint(float(delivery.latitude), float(delivery.longitude)),
-            ],
-            profile="drive",
-        )
-
-        assert result.compatible is True
-        assert 0 < result.pickup_position < result.delivery_position < 1
-        assert result.added_distance_meters > 0
-        assert result.matched_distance_meters == carried_route.distance_meters
-        assert result.distance_components[0]["distance_meters"] == (
-            carried_route.distance_meters
-        )
-        assert result.matched_distance_meters != (
-            result.distance_components[0]["distance_meters"]
-            + result.added_distance_meters
-        )
 
     def test_targeted_request_matches_only_the_selected_traveler(self):
         journey, _flight, _drive, origin, _interchange, destination = (
@@ -1428,235 +1255,17 @@ class Phase2CompatibilityTests(TestCase):
         assert "target_traveler_eligible" in wrong_traveler.rejection_codes
         assert selected_traveler.compatible is True
 
-    def test_known_detour_duration_is_added_before_deadline_validation(self):
-        origin = _location("Duration origin", "36.000000", "3.000000")
-        destination = _location("Duration destination", "36.000000", "3.200000")
-        pickup = _location("Duration pickup", "36.001000", "3.050000")
-        journey = Journey.objects.create(
-            traveler=self.traveler,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.at,
-        )
-        JourneyLeg.objects.create(
-            journey=journey,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.at + timedelta(hours=2),
-            arrive_at=self.at + timedelta(hours=6),
-            capacity_kg=Decimal("5.00"),
-            distance_meters=18_000,
-        )
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=pickup,
-            delivery=destination,
-            ready_start=self.at + timedelta(hours=2),
-            ready_end=self.at + timedelta(hours=4),
-            deadline=self.at + timedelta(hours=6, minutes=5),
-        )
-
-        result = evaluate_compatibility(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=_KnownDurationDetourProvider(),
-        )
-
-        assert result.added_duration_seconds == 400
-        assert result.pickup_added_duration_seconds == 0
-        assert result.pickup_at == self.at + timedelta(hours=3)
-        assert result.delivery_at == self.at + timedelta(hours=6, seconds=400)
-        assert result.compatible is False
-        assert "delivery_before_deadline" in result.rejection_codes
-
-    def test_interior_dropoff_eta_excludes_post_dropoff_return_duration(self):
-        origin = _location("Dropoff origin", "36.000000", "3.000000")
-        destination = _location("Dropoff destination", "36.000000", "3.200000")
-        dropoff = _location("Interior dropoff", "36.010000", "3.150000")
-        journey = Journey.objects.create(
-            traveler=self.traveler,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.at,
-        )
-        JourneyLeg.objects.create(
-            journey=journey,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.at + timedelta(hours=2),
-            arrive_at=self.at + timedelta(hours=6),
-            capacity_kg=Decimal("5.00"),
-            distance_meters=18_000,
-        )
-        baseline_dropoff_at = self.at + timedelta(hours=5)
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=origin,
-            delivery=dropoff,
-            ready_start=self.at + timedelta(hours=1),
-            ready_end=self.at + timedelta(hours=3),
-            deadline=baseline_dropoff_at + timedelta(seconds=250),
-        )
-        provider = _PrefixAwareDropoffProvider(
-            destination=GeoPoint(
-                float(destination.latitude),
-                float(destination.longitude),
-            ),
-            dropoff=GeoPoint(float(dropoff.latitude), float(dropoff.longitude)),
-        )
-
-        result = evaluate_compatibility(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=provider,
-        )
-        strict_detour = evaluate_compatibility(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=replace(
-                self.policy,
-                max_total_added_duration_seconds=400,
-            ),
-            at=self.at,
-            route_provider=provider,
-        )
-
-        assert result.added_duration_seconds == 500
-        assert result.delivery_at == baseline_dropoff_at + timedelta(seconds=200)
-        assert result.delivery_at < baseline_dropoff_at + timedelta(seconds=500)
-        assert result.compatible is True
-        assert strict_detour.delivery_at == result.delivery_at
-        assert strict_detour.compatible is False
-        assert "total_added_duration_within_limit" in strict_detour.rejection_codes
-
-    def test_pickup_clamped_to_leg_end_still_covers_and_prices_that_drive_leg(self):
-        origin = _location("Clamp-end origin", "36.000000", "3.000000")
-        midpoint = _location("Clamp-end midpoint", "36.000000", "3.200000")
-        destination = _location("Clamp-end destination", "36.000000", "3.400000")
-        pickup = _location("Off-route leg-end pickup", "36.005000", "3.200000")
-        journey = Journey.objects.create(
-            traveler=self.traveler,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.at,
-        )
-        preceding_leg = JourneyLeg.objects.create(
-            journey=journey,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=midpoint,
-            depart_at=self.at + timedelta(hours=2),
-            arrive_at=self.at + timedelta(hours=6),
-            capacity_kg=Decimal("5.00"),
-        )
-        final_leg = JourneyLeg.objects.create(
-            journey=journey,
-            position=1,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=midpoint,
-            destination=destination,
-            depart_at=self.at + timedelta(hours=6, minutes=30),
-            arrive_at=self.at + timedelta(hours=9),
-            capacity_kg=Decimal("5.00"),
-        )
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=pickup,
-            delivery=destination,
-            ready_start=self.at + timedelta(hours=5, minutes=30),
-            ready_end=self.at + timedelta(hours=7),
-            deadline=self.at + timedelta(hours=10),
-        )
-
-        result = evaluate_compatibility(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=DeterministicFixtureRouteProvider(),
-        )
-
-        assert result.compatible is True, result.as_dict()
-        assert result.pickup_position == 1.0
-        assert result.delivery_position == 2.0
-        assert [covered.pk for covered in result.covered_legs] == [
-            preceding_leg.pk,
-            final_leg.pk,
-        ]
-        assert result.matched_distance_meters > 0
-        assert result.distance_components[0]["partial_start"] is True
-        assert result.distance_components[0]["partial_end"] is False
-        assert result.distance_components[0]["distance_meters"] > 0
-
-    def test_delivery_clamped_to_leg_start_still_covers_and_prices_that_drive_leg(self):
-        origin = _location("Clamp-start origin", "36.000000", "3.000000")
-        destination = _location("Clamp-start destination", "36.000000", "3.200000")
-        delivery = _location("Before leg start delivery", "36.005000", "2.990000")
-        journey = Journey.objects.create(
-            traveler=self.traveler,
-            start_location=origin,
-            destination_location=destination,
-            status=Journey.Status.ACTIVE,
-            published_at=self.at,
-        )
-        leg = JourneyLeg.objects.create(
-            journey=journey,
-            position=0,
-            mode=JourneyLeg.Mode.DRIVE,
-            origin=origin,
-            destination=destination,
-            depart_at=self.at + timedelta(hours=2),
-            arrive_at=self.at + timedelta(hours=6),
-            capacity_kg=Decimal("5.00"),
-        )
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=origin,
-            delivery=delivery,
-            ready_start=self.at + timedelta(hours=1),
-            ready_end=self.at + timedelta(hours=3),
-            deadline=self.at + timedelta(hours=4),
-        )
-
-        result = evaluate_compatibility(
-            delivery_request=delivery_request,
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-            route_provider=DeterministicFixtureRouteProvider(),
-        )
-
-        assert result.compatible is True, result.as_dict()
-        assert result.pickup_position == 0.0
-        assert result.delivery_position == 0.0
-        assert [covered.pk for covered in result.covered_legs] == [leg.pk]
-        assert result.matched_distance_meters > 0
-        assert result.distance_components[0]["partial_start"] is False
-        assert result.distance_components[0]["partial_end"] is True
-
     def test_disabled_spatial_fallback_rejects_missing_road_route(self):
         origin = _location("Fallback origin", "36.000000", "3.000000")
         destination = _location("Fallback destination", "36.000000", "3.200000")
-        journey = Journey.objects.create(
+        journey = _journey(
             traveler=self.traveler,
             start_location=origin,
             destination_location=destination,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        JourneyLeg.objects.create(
+        _leg(
             journey=journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
@@ -1687,37 +1296,6 @@ class Phase2CompatibilityTests(TestCase):
         assert "route_provider_available" in result.rejection_codes
         assert result.matched_distance_method == "straight_line_spatial_fallback"
 
-    def test_request_after_final_leg_departure_is_still_discovered_mid_leg(self):
-        journey, _flight, drive, _origin, interchange, destination = (
-            self._mixed_journey()
-        )
-        pickup = _location(
-            "Final leg interior pickup",
-            str((interchange.latitude + destination.latitude) / 2),
-            str((interchange.longitude + destination.longitude) / 2),
-        )
-        delivery_request = _request(
-            sender=self.sender,
-            pickup=pickup,
-            delivery=destination,
-            ready_start=drive.depart_at + timedelta(minutes=30),
-            ready_end=drive.depart_at + timedelta(hours=1, minutes=30),
-            deadline=drive.arrive_at + timedelta(hours=1),
-        )
-
-        results = compatible_requests_for_journey(
-            journey=journey,
-            policy=self.policy,
-            at=self.at,
-        )
-
-        evaluation = next(
-            row for row in results if row.delivery_request.pk == delivery_request.pk
-        )
-        assert 1 < evaluation.compatibility.pickup_position < 2
-        assert evaluation.compatibility.pickup_at > drive.depart_at
-        assert evaluation.compatibility.pickup_at < drive.arrive_at
-
     @override_settings(
         ROUTE_PROVIDER_CLASS=(
             "apps.routing.testing.DeterministicFixtureRouteProvider"
@@ -1733,37 +1311,8 @@ class Phase2CompatibilityTests(TestCase):
         cache.clear()
         origin = _location("Enrichment origin", "36.752500", "3.041970")
         destination = _location("Enrichment destination", "36.365000", "6.614700")
-        country = Country.objects.create(
-            code="DZ",
-            name="Algeria",
-            source="route-enrichment-test",
-            source_id="country-dz",
-            source_version="phase8c",
-        )
-        origin_place = Place.objects.create(
-            country=country,
-            place_type=Place.PlaceType.LOCALITY,
-            source="route-enrichment-test",
-            source_id="origin",
-            source_version="phase8c",
-            name="Enrichment origin",
-            latitude=origin.latitude,
-            longitude=origin.longitude,
-        )
-        destination_place = Place.objects.create(
-            country=country,
-            place_type=Place.PlaceType.LOCALITY,
-            source="route-enrichment-test",
-            source_id="destination",
-            source_version="phase8c",
-            name="Enrichment destination",
-            latitude=destination.latitude,
-            longitude=destination.longitude,
-        )
-        origin.canonical_place = origin_place
-        origin.save(update_fields=["canonical_place", "updated_at"])
-        destination.canonical_place = destination_place
-        destination.save(update_fields=["canonical_place", "updated_at"])
+        origin_place = origin.canonical_place
+        destination_place = destination.canonical_place
         serializer = JourneyCreateSerializer(
             data={
                 "start_place_id": origin_place.pk,

@@ -18,6 +18,8 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest import mock
 
+import pytest
+
 from django.test import TestCase
 
 from apps.deals.models import Deal
@@ -25,7 +27,6 @@ from apps.deals.tests.phase4_factories import delivered_scenario, rewind_deal
 from apps.disputes.models import Dispute
 from apps.disputes.services import DisputeError, open_dispute, resolve_dispute
 from apps.finance.models import Payout
-from apps.finance.services import complete_manual_payout
 from apps.finance.settlement import (
     LedgerAccount,
     SettlementError,
@@ -34,6 +35,9 @@ from apps.finance.settlement import (
     read_deal_money,
 )
 from apps.finance import ledger
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class SettlementBoundsTests(TestCase):
@@ -138,15 +142,15 @@ class DoublePayRegressionTests(TestCase):
             admin_actor_id=self.scenario.admin.pk,
             resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
         )
-        # 4. The operator actually sends the money.
+        # 4. The frozen EUR instruction reaches its bank payout.
+        from apps.finance.tests.factories import settle_test_eur
+        from apps.deals.tests.phase4_factories import freeze_at
+        from apps.finance.payout_release import evaluate_payout_release
+
         payout = Payout.objects.get(deal_id=self.deal.pk)
-        complete_manual_payout(
-            payout_id=payout.pk,
-            admin_actor_id=self.scenario.admin.pk,
-            payout_currency="EUR",
-            payout_amount_minor=int(payout.amount_eur_cents),
-            reference="BANK-REF-1",
-        )
+        with freeze_at(self.deal.protection_ends_at + timedelta(seconds=2)):
+            evaluate_payout_release(deal_id=self.deal.pk)
+            settle_test_eur(payout)
         self.payout = Payout.objects.get(pk=payout.pk)
         assert self.payout.status == Payout.Status.PAID
 
@@ -218,31 +222,37 @@ class DoublePayRegressionTests(TestCase):
         assert payable <= 0, payable
         assert assert_deal_reconciles(self.deal.pk)["net"] == 0
 
-    def test_a_partial_recovery_out_of_the_platform_share_still_reconciles(self):
-        """What a settlement can still do on such a Deal: refund the fee."""
+    def test_a_forced_second_settlement_cannot_reallocate_a_completed_payout(self):
+        from django.core.exceptions import ValidationError
+        from apps.finance.models import LedgerEntry, PaymentRefund
 
         money = read_deal_money(self.deal)
-        recoverable = money.settleable_eur_cents
-        assert recoverable > 0
+        assert money.paid_out_eur_cents == 2000
+        assert money.settleable_eur_cents == 500
 
         second = self.second_dispute("Partial goodwill recovery.")
-        resolve_dispute(
-            dispute_id=second.pk,
-            admin_actor_id=self.scenario.admin.pk,
-            resolution=Dispute.Resolution.PARTIAL_SPLIT,
-            sender_refund_eur_cents=recoverable,
-            traveler_payout_eur_cents=0,
-        )
-        resolved = Dispute.objects.get(pk=second.pk)
-        assert resolved.sender_refund_eur_cents == recoverable
-        # The traveler's share is what they were actually sent, not zero.
-        assert resolved.traveler_payout_eur_cents == money.paid_out_eur_cents
-        assert (
-            resolved.sender_refund_eur_cents
-            + resolved.traveler_payout_eur_cents
-            + resolved.platform_fee_eur_cents
-            == self.collected
-        )
+        before_dispute = Dispute.objects.filter(pk=second.pk).values().get()
+        before_payout = Payout.objects.filter(pk=self.payout.pk).values().get()
+        entries = LedgerEntry.objects.filter(deal=self.deal).order_by("pk")
+        before_ledger = list(entries.values())
+        refunds = PaymentRefund.objects.filter(order__deal=self.deal).order_by("pk")
+        before_refunds = list(refunds.values())
+
+        with self.assertRaisesMessage(
+            ValidationError, "Payout has committed or unrecovered external exposure.",
+        ):
+            resolve_dispute(
+                dispute_id=second.pk,
+                admin_actor_id=self.scenario.admin.pk,
+                resolution=Dispute.Resolution.PARTIAL_SPLIT,
+                sender_refund_eur_cents=money.settleable_eur_cents,
+                traveler_payout_eur_cents=0,
+            )
+
+        assert Dispute.objects.filter(pk=second.pk).values().get() == before_dispute
+        assert Payout.objects.filter(pk=self.payout.pk).values().get() == before_payout
+        assert list(refunds.values()) == before_refunds
+        assert list(entries.values()) == before_ledger
         assert assert_deal_reconciles(self.deal.pk)["net"] == 0
 
 
@@ -311,7 +321,7 @@ class ProtectionStillGatesTheOrdinaryPathTests(TestCase):
         from apps.finance.payout_release import evaluate_payout_release
 
         rewind_deal(scenario.deal, timedelta(hours=49))
-        assert evaluate_payout_release(deal_id=scenario.deal.pk) == "released"
+        assert evaluate_payout_release(deal_id=scenario.deal.pk) == "payout_eligible"
         payout = Payout.objects.get(deal_id=scenario.deal.pk)
         assert payout.status == Payout.Status.ELIGIBLE
         assert scenario.deal.status == Deal.Status.COMPLETED

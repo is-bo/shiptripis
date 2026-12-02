@@ -87,6 +87,7 @@ class PlaceRef {
     required this.placeId,
     required this.label,
     required this.countryCode,
+    this.timeZone,
   });
 
   static PlaceRef? maybe(Object? raw) {
@@ -98,6 +99,7 @@ class PlaceRef {
       placeId: id,
       label: readText(json['label']),
       countryCode: readText(json['country_code']).toUpperCase(),
+      timeZone: readString(json['time_zone']),
     );
   }
 
@@ -114,6 +116,10 @@ class PlaceRef {
   final int placeId;
   final String label;
   final String countryCode;
+
+  /// The city's IANA zone, so a trip's times read on its own clock. Null when
+  /// the server sent none; the phone's zone stands in.
+  final String? timeZone;
 
   /// This city as the catalogue place a request form takes.
   ///
@@ -645,15 +651,23 @@ class RouteAlert {
 /// The answer to "I can carry this". The signal creates no match, no offer and
 /// no reservation; [created] is false when the same signal already existed.
 class InterestResult {
-  const InterestResult({required this.created, this.sentAt});
+  const InterestResult({
+    required this.created,
+    this.sentAt,
+    this.differences = const [],
+  });
 
   factory InterestResult.fromJson(Map<String, dynamic> json) => InterestResult(
     created: readBool(json['created']),
     sentAt: readDate(json['sent_at']),
+    differences: readStringList(json['differences']),
   );
 
   final bool created;
   final DateTime? sentAt;
+
+  /// The adjustable differences on the pair, empty when it is a direct fit.
+  final List<String> differences;
 }
 
 // ---------------------------------------------------------------------------
@@ -722,6 +736,56 @@ class BrowseFilter {
     destination?.placeId,
     departingAfter,
   );
+}
+
+/// The part of a trip a sender posting from that trip starts on.
+///
+/// The filter is what the sender was looking at in Browse. When it names a
+/// city, the form opens on that city's stop; a country names the first stop
+/// there. Delivery is then a stop *after* the pickup — the filtered city when
+/// it is one, otherwise the last stop in the destination country, otherwise
+/// the last stop. A pickup already on the last stop leaves no segment to
+/// deliver to, so the whole trip is used instead. Null for a trip too short
+/// to have two ends.
+({PlaceRef pickup, PlaceRef delivery})? tripSegmentFor(
+  List<PlaceRef> stops,
+  BrowseFilter? filter,
+) {
+  if (stops.length < 2) return null;
+
+  var pickupIndex = -1;
+  final origin = filter?.origin;
+  final originCountry = filter?.originCountry;
+  if (origin != null) {
+    pickupIndex = stops.indexWhere((stop) => stop.placeId == origin.placeId);
+  }
+  if (pickupIndex < 0 && originCountry != null) {
+    pickupIndex = stops.indexWhere((stop) => stop.countryCode == originCountry);
+  }
+  if (pickupIndex < 0) pickupIndex = 0;
+
+  if (pickupIndex == stops.length - 1) {
+    return (pickup: stops.first, delivery: stops.last);
+  }
+
+  var deliveryIndex = -1;
+  final destination = filter?.destination;
+  final destinationCountry = filter?.destinationCountry;
+  if (destination != null) {
+    for (var i = pickupIndex + 1; i < stops.length; i++) {
+      if (stops[i].placeId == destination.placeId) {
+        deliveryIndex = i;
+        break;
+      }
+    }
+  }
+  if (deliveryIndex < 0 && destinationCountry != null) {
+    for (var i = pickupIndex + 1; i < stops.length; i++) {
+      if (stops[i].countryCode == destinationCountry) deliveryIndex = i;
+    }
+  }
+  if (deliveryIndex < 0) deliveryIndex = stops.length - 1;
+  return (pickup: stops[pickupIndex], delivery: stops[deliveryIndex]);
 }
 
 /// A direction between the four launch countries, for the Home corridor chips.

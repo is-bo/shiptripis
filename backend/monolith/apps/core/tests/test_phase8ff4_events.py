@@ -3,6 +3,8 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
+
 from django.db import transaction
 from django.test import TestCase
 from django.urls import reverse
@@ -24,7 +26,6 @@ from apps.disputes.services import open_dispute, resolve_dispute
 from apps.finance.models import PaymentRefund, Payout
 from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.services import (
-    complete_manual_payout,
     mark_refund_succeeded,
     reconcile_attempt,
     request_refund,
@@ -37,6 +38,9 @@ from apps.finance.tests.factories import (
 from apps.matching.v1_services import accept_offer, counter_offer, create_sender_offer
 from apps.notifications.models import Notification
 from apps.parcels.services import cancel_delivery_request
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class LivePublicationTests(TestCase):
@@ -107,7 +111,10 @@ class LivePublicationTests(TestCase):
 
     def test_losing_negotiation_gets_its_own_ids_only(self):
         winner = build_scenario(prefix="f4-winner")
-        loser = build_scenario(prefix="f4-loser")
+        loser = build_scenario(
+            prefix="f4-loser",
+            places=(winner.journey.start_place, winner.journey.destination_place),
+        )
         winner.propose()
         losing_offer = create_sender_offer(
             sender=winner.sender, delivery_request=winner.delivery_request,
@@ -187,7 +194,7 @@ class LivePublicationTests(TestCase):
         assert refunded["request_id"] == scenario.delivery_request.pk
         assert refunded["payment_order_id"] == order.pk
 
-    def test_handover_completion_and_manual_payout_are_live_without_secrets(self):
+    def test_handover_completion_and_bank_payout_are_live_without_secrets(self):
         scenario = fund_scenario(self.client, prefix="f4-handover")
         with self.captureOnCommitCallbacks(execute=True):
             record_recipient(scenario)
@@ -208,13 +215,11 @@ class LivePublicationTests(TestCase):
         assert len(rows) == 2
         self._assert_parties(rows, scenario)
         payout = Payout.objects.get(deal_id=scenario.deal.pk)
-        with self.captureOnCommitCallbacks(execute=True):
-            for _ in range(2):
-                complete_manual_payout(
-                    payout_id=payout.pk, admin_actor_id=scenario.admin.pk,
-                    payout_currency="EUR", payout_amount_minor=payout.amount_eur_cents,
-                    reference="private bank reference",
-                )
+        from apps.finance.tests.factories import settle_test_eur
+
+        with freeze_at(scenario.deal.protection_ends_at + timedelta(seconds=2)):
+            with self.captureOnCommitCallbacks(execute=True):
+                assert settle_test_eur(payout).status == "paid"
         paid = [r for r in self._rows("payout.status_changed") if r.payload["status"] == "paid"]
         assert len(paid) == 1
         assert paid[0].recipient_id == scenario.traveler.pk

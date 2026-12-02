@@ -31,14 +31,14 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart';
+import '../../domain/find_travelers.dart' show RouteDifference;
 import '../../domain/journey.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/formatters.dart';
-import '../common/status_copy.dart';
-import '../common/traveler_candidate_card.dart';
-import '../reviews/review_widgets.dart';
+import '../common/partial_match.dart';
+import '../common/trip_details.dart';
 import '../journeys/journey_labels.dart';
 import '../requests/request_labels.dart';
 import 'discovery_widgets.dart';
@@ -58,14 +58,16 @@ List<String> rejectionReasons(L l, Iterable<String> codes) {
     reasons.add(switch (code) {
       'capacity_available_on_every_leg' => l.rejectCapacity,
       'delivery_before_deadline' => l.rejectDeadline,
-      'pickup_within_ready_window' ||
-      'pickup_before_delivery' ||
-      'route_time_order_feasible' => l.rejectTiming,
+      'pickup_within_ready_window' => l.rejectPickupWindow,
+      'pickup_before_delivery' => l.rejectTiming,
+      'route_time_order_feasible' => l.rejectTripTiming,
+      'pickup_stop_on_route' => l.rejectPickupStop,
+      'delivery_stop_on_route' => l.rejectDeliveryStop,
+      'canonical_geography_complete' => l.rejectPlaceUnavailable,
       'pickup_detour_within_limit' ||
       'delivery_detour_within_limit' ||
       'total_added_distance_within_limit' ||
-      'total_added_duration_within_limit' ||
-      'canonical_geography_complete' => l.rejectRoute,
+      'total_added_duration_within_limit' => l.rejectRoute,
       'request_active' ||
       'request_has_no_active_deal' ||
       'journey_active' ||
@@ -126,10 +128,15 @@ sealed class CarryOutcome {
 }
 
 class CarrySent extends CarryOutcome {
-  const CarrySent({required this.created});
+  const CarrySent({required this.created, required this.differences});
 
   /// False when the same signal had already been sent: nothing was sent again.
   final bool created;
+
+  /// The city or date differences the pair still has, from the server.
+  final List<String> differences;
+
+  bool get isPartial => differences.isNotEmpty;
 }
 
 class CarryRefused extends CarryOutcome {
@@ -152,7 +159,7 @@ Future<CarryOutcome> sendCarrySignal(
     final result = await ref
         .read(discoveryRepositoryProvider)
         .sendInterest(requestId: requestId, journeyId: journeyId);
-    return CarrySent(created: result.created);
+    return CarrySent(created: result.created, differences: result.differences);
   } on ApiException catch (error) {
     if (!context.mounted) return CarryRefused(l.stateUnexpectedBody);
     if (error.code == ApiErrorCode.incompatibleCandidate) {
@@ -167,6 +174,114 @@ Future<CarryOutcome> sendCarrySignal(
       );
     }
     return CarryRefused(discoveryFailureMessage(context, error));
+  }
+}
+
+class CarryRequestButton extends ConsumerStatefulWidget {
+  const CarryRequestButton({
+    required this.requestId,
+    required this.journeyId,
+    this.differences = const [],
+    this.routeDifference,
+    super.key,
+  });
+
+  final int requestId;
+  final int journeyId;
+
+  /// The pair's adjustable differences: non-empty on a partial match.
+  final List<String> differences;
+  final RouteDifference? routeDifference;
+
+  @override
+  ConsumerState<CarryRequestButton> createState() => _CarryRequestButtonState();
+}
+
+class _CarryRequestButtonState extends ConsumerState<CarryRequestButton> {
+  bool _busy = false;
+  CarrySent? _sent;
+  String? _refusal;
+
+  Future<void> _carry() async {
+    if (_busy || _sent != null) return;
+    setState(() {
+      _busy = true;
+      _refusal = null;
+    });
+    final outcome = await sendCarrySignal(
+      context,
+      ref,
+      requestId: widget.requestId,
+      journeyId: widget.journeyId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      switch (outcome) {
+        case CarrySent sent:
+          _sent = sent;
+        case CarryRefused(:final message):
+          _refusal = message;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final sent = _sent;
+    final title = partialMatchTitle(l, widget.differences);
+    final lines = partialMatchLines(
+      l,
+      differences: widget.differences,
+      routeDifference: widget.routeDifference,
+    );
+
+    if (sent != null) {
+      return InfoNotice(
+        title: sent.created ? l.carrySentTitle : l.carryAlreadySentTitle,
+        message: sent.isPartial ? l.carrySentPartialBody : l.carrySentBody,
+        tone: StatusTone.good,
+        icon: Icons.check_circle_outline_rounded,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusPill(
+              label: title,
+              tone: StatusTone.waiting,
+              icon: Icons.alt_route_rounded,
+              compact: true,
+            ),
+          ),
+        PartialMatchNotice(lines: lines),
+        if (_refusal case final message?)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.sm),
+            child: InfoNotice(
+              message: message,
+              tone: StatusTone.waiting,
+              icon: Icons.info_outline_rounded,
+            ),
+          ),
+        const SizedBox(height: AppSpace.sm),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: AppButton(
+            label: l.requestCarryAction,
+            variant: AppButtonVariant.secondary,
+            expand: false,
+            isLoading: _busy,
+            onPressed: _busy ? null : _carry,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -197,34 +312,48 @@ class PostForRoute extends TripChoice {
 
 /// Opens the full trip card and, if the sender acts on it, carries on to Find
 /// Travelers or the request form.
+///
+/// [filter] is the Browse filter the sender was looking at. When it names a
+/// city or a country, the form opens on that part of the trip rather than on
+/// the whole route; Home passes none.
 Future<void> showTripPreview(
   BuildContext context,
   TripCard card, {
   bool canAct = true,
+  BrowseFilter? filter,
 }) async {
   final choice = await showAppSheet<TripChoice>(
     context,
-    builder: (_) => _TripPreviewSheet(card: card, canAct: canAct),
+    builder: (_) =>
+        _TripPreviewSheet(card: card, canAct: canAct, filter: filter),
   );
   if (choice == null || !context.mounted) return;
   switch (choice) {
     case ChooseRequest(:final requestId):
       context.openDiscovery(requestId, focusJourneyId: card.journeyId);
     case PostForRoute():
-      final first = card.stops.isEmpty ? null : card.stops.first;
-      final last = card.stops.length < 2 ? null : card.stops.last;
+      final segment = tripSegmentFor(card.stops, filter);
       await context.openRequestCreate(
-        pickup: first?.toLocality(),
-        delivery: last?.toLocality(),
+        pickup: segment?.pickup.toLocality(),
+        delivery: segment?.delivery.toLocality(),
+        tripStops: [for (final stop in card.stops) stop.toLocality()],
       );
   }
 }
 
 class _TripPreviewSheet extends ConsumerWidget {
-  const _TripPreviewSheet({required this.card, required this.canAct});
+  const _TripPreviewSheet({
+    required this.card,
+    required this.canAct,
+    this.filter,
+  });
 
   final TripCard card;
   final bool canAct;
+
+  /// The Browse filter the sender opened the trip under. Its cities are the
+  /// part of the trip a new parcel would ride; the rest is shown faded.
+  final BrowseFilter? filter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -233,88 +362,85 @@ class _TripPreviewSheet extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
 
-    final stops = placeStops(card.stops);
-    final capacity = spaceLeftValue(l, card.freeWeightKg);
+    final segment = tripSegmentFor(card.stops, filter);
+    final first = segment == null
+        ? -1
+        : card.stops.indexWhere(
+            (stop) => stop.placeId == segment.pickup.placeId,
+          );
+    final last = segment == null
+        ? -1
+        : card.stops.indexWhere(
+            (stop) => stop.placeId == segment.delivery.placeId,
+          );
+    final parcelPart =
+        first >= 0 &&
+            last > first &&
+            (first != 0 || last != card.stops.length - 1)
+        ? (first: first, last: last)
+        : null;
+
+    final price = card.price;
+    final priceLine = price == null
+        ? null
+        : l.tripPriceFrom(
+            Money.eurCents(price.perKgEurCents).format(locale),
+            Money.eurCents(price.minimumEurCents).format(locale),
+          );
+
     final requests = ref.watch(myRequestsProvider);
     final open = (requests.value ?? const <DeliveryRequest>[])
         .where((r) => r.status == RequestStatus.open)
         .toList(growable: false);
 
     return AppSheet(
-      title: card.traveler.displayName,
+      title: l.tripDetailsTitle,
       subtitle: l.tripPreviewSubtitle,
       footer: !canAct
           ? null
-          : open.isEmpty
-          ? AppButton(
+          : AppButton(
               label: l.tripPostForRoute,
-              icon: Icons.add_rounded,
+              icon: Icons.inventory_2_outlined,
+              variant: open.isEmpty
+                  ? AppButtonVariant.primary
+                  : AppButtonVariant.secondary,
               onPressed: () => Navigator.of(context).pop(const PostForRoute()),
-            )
-          : null,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PublicPersonRow(person: card.traveler, avatarSize: 40),
-          const SizedBox(height: AppSpace.md),
-          if (card.traveler.identityVerified)
-            Row(
-              children: [
-                Icon(Icons.verified_rounded, size: 16, color: c.success),
-                const SizedBox(width: AppSpace.sm),
-                Text(l.findTravelersIdentityVerified, style: text.labelMedium),
-              ],
-            ),
-          if (card.traveler.completedDeliveries > 0) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              l.findTravelersDeliveries(card.traveler.completedDeliveries),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ],
-          if (card.traveler.hasRating)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ReviewsLink(
-                rating: card.traveler.rating,
-                onTap: () => context.openTripReviews(card.journeyId),
-              ),
-            ),
+          TravelerPanel(
+            name: card.traveler.displayName,
+            verified: card.traveler.identityVerified,
+            rating: card.traveler.rating,
+            completedDeliveries: card.traveler.completedDeliveries,
+            onReviews: () => context.openTripReviews(card.journeyId),
+          ),
           const SizedBox(height: AppSpace.lg),
-          InlineRoute(stops: stops),
-          const SizedBox(height: AppSpace.md),
-          for (final (index, leg) in card.legs.indexed)
-            _LegRow(
-              leg: leg,
-              from: index < card.stops.length ? card.stops[index].label : '',
-              to: index + 1 < card.stops.length
-                  ? card.stops[index + 1].label
-                  : '',
-            ),
-          const SizedBox(height: AppSpace.sm),
-          if (card.arrivesAt != null)
-            DetailRow(
-              label: l.tripArrives,
-              icon: Icons.flag_outlined,
-              value: Text(LocaleFormats.dateTime(locale, card.arrivesAt!)),
-            ),
-          if (capacity.isNotEmpty)
-            DetailRow(
-              label: l.tripSpace,
-              icon: Icons.luggage_outlined,
-              value: Text(capacity),
-            ),
-          if (card.price case final price?)
-            DetailRow(
-              label: l.tripPrice,
-              icon: Icons.sell_outlined,
-              value: Text(
-                l.tripPriceFrom(
-                  Money.eurCents(price.perKgEurCents).format(locale),
-                  Money.eurCents(price.minimumEurCents).format(locale),
+          ItineraryTimeline(
+            stops: [
+              for (final stop in card.stops)
+                ItineraryStop(
+                  label: stop.label,
+                  countryCode: stop.countryCode,
+                  timeZone: stop.timeZone,
                 ),
-              ),
-            ),
+            ],
+            legs: [
+              for (final leg in card.legs)
+                ItineraryLeg(
+                  mode: leg.mode,
+                  departAt: leg.departAt,
+                  arriveAt: leg.arriveAt,
+                ),
+            ],
+            parcelPart: parcelPart,
+          ),
+          const SizedBox(height: AppSpace.lg),
+          CapacityPanel(
+            value: spaceLeftValue(l, card.freeWeightKg),
+            second: priceLine,
+          ),
           if (canAct && open.isNotEmpty) ...[
             SectionHeader(title: l.tripChooseParcel),
             for (final request in open) ...[
@@ -356,12 +482,6 @@ class _TripPreviewSheet extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpace.sm),
             ],
-            AppButton(
-              label: l.tripPostForRoute,
-              variant: AppButtonVariant.tertiary,
-              icon: Icons.add_rounded,
-              onPressed: () => Navigator.of(context).pop(const PostForRoute()),
-            ),
           ],
           if (canAct && requests.isLoading && !requests.hasValue)
             const Padding(
@@ -376,50 +496,6 @@ class _TripPreviewSheet extends ConsumerWidget {
                 onRetry: () => ref.invalidate(myRequestsProvider),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LegRow extends StatelessWidget {
-  const _LegRow({required this.leg, required this.from, required this.to});
-
-  final TripLeg leg;
-  final String from;
-  final String to;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context);
-    final depart = leg.departAt;
-    final arrive = leg.arriveAt;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            leg.mode.icon,
-            size: 16,
-            color: modeAccentColor(context, leg.mode),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Text(
-              [
-                transportModeLabel(context, leg.mode),
-                if (from.isNotEmpty && to.isNotEmpty) '$from → $to',
-                if (depart != null) LocaleFormats.dateTime(locale, depart),
-                if (arrive != null && depart != null)
-                  '→ ${LocaleFormats.dateTime(locale, arrive)}',
-              ].join(' · '),
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
-          ),
         ],
       ),
     );
@@ -487,7 +563,17 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
     if (!_carryOnceSignedIn) return;
     if (!myJourneys.hasValue && !myJourneys.hasError) return;
     _carryOnceSignedIn = false;
-    if (!myJourneys.hasValue || live.isEmpty) return;
+    if (myJourneys.hasError) {
+      final error = myJourneys.error!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _outcome = CarryRefused(discoveryFailureMessage(context, error));
+        });
+      });
+      return;
+    }
+    if (live.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _carry(live);
     });
@@ -574,6 +660,20 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
         icon: Icons.back_hand_outlined,
         onPressed: _carryAsGuest,
       );
+    } else if (myJourneys.hasError && !myJourneys.hasValue) {
+      // The refusal says why; this retries the trips read and carries on
+      // once they are known.
+      footer = AppButton(
+        label: l.requestCarryAction,
+        icon: Icons.back_hand_outlined,
+        onPressed: () {
+          setState(() {
+            _carryOnceSignedIn = true;
+            _outcome = null;
+          });
+          ref.invalidate(myJourneysProvider);
+        },
+      );
     } else if (journeys.isEmpty && myJourneys.hasValue) {
       footer = AppButton(
         label: l.carryPublishTrip,
@@ -648,7 +748,9 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
             icon: Icons.category_outlined,
             value: Text(itemCategoryLabel(l, card.category)),
           ),
-          if (card.weightKg != null)
+          // Documents have no weight of their own; the category row above
+          // says what they are.
+          if (card.category != ItemCategory.documents && card.weightKg != null)
             DetailRow(
               label: l.requestWeight,
               icon: Icons.scale_outlined,
@@ -684,14 +786,16 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
               ),
             ),
           const SizedBox(height: AppSpace.md),
-          if (_outcome case CarrySent(:final created))
+          if (_outcome case CarrySent(:final created, :final differences)) ...[
             InfoNotice(
               title: created ? l.carrySentTitle : l.carryAlreadySentTitle,
-              message: l.carrySentBody,
+              message: differences.isEmpty
+                  ? l.carrySentBody
+                  : l.carrySentPartialBody,
               tone: StatusTone.good,
               icon: Icons.check_circle_outline_rounded,
-            )
-          else if (_outcome case CarryRefused(:final message))
+            ),
+          ] else if (_outcome case CarryRefused(:final message))
             InfoNotice(
               message: message,
               tone: StatusTone.waiting,

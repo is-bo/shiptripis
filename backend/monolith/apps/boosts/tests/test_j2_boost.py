@@ -29,6 +29,8 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import timedelta
 
+import pytest
+
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -62,6 +64,9 @@ from apps.matching.compatibility import evaluate_compatibility
 from apps.parcels.models import ParcelRequest
 from apps.parcels.services import cancel_delivery_request
 from apps.routing.providers import UnavailableRouteProvider
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def client_for(user) -> APIClient:

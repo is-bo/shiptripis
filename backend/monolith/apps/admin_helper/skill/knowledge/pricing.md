@@ -41,6 +41,7 @@ Server-side, per parcel and per matched route:
 - Worked example: 3 kg parcel, 30x20x15 cm (volumetric 1.8 kg, so 3.0 kg chargeable), 200 km: base 6.00 + 3 x 2.50 = 13.50 EUR. Minimum = 13.50 EUR.
 - Worked example: 1 kg parcel, 50 km: 4.00 + 2.50 = 6.50, below the 7.00 floor, so minimum = 7.00 EUR.
 - Worked example: 5 kg parcel measuring 60x40x40 cm: volumetric 19.2 kg, so chargeable 19.5 kg.
+- Documents: the sender enters no weight or size; the server uses the 0.5 kg weight step, so documents cost what any item up to 0.5 kg costs. Example, 200 km: 6.00 + 0.5 x 2.50 = 7.25 EUR.
 - Limits on a parcel: weight 0.01 to 100 kg; each side 0.01 to 500 cm; dimensions are all-or-none (length, width, height together or none).
 <!-- src: backend/monolith/apps/matching/pricing.py, core/migrations/0004_seed_phase2_business_settings.py, parcels/models.py -->
 

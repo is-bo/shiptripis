@@ -61,11 +61,27 @@ class PartiesBlocked(OfferAuthorizationError):
     code = "party_blocked"
 
 
+class PayoutPreferenceRequired(V1OfferError):
+    """The traveler has not chosen a payout currency yet. Asked when the traveler
+    counters and at every acceptance, so no price is agreed that nobody can pay."""
+
+    code = "payout_preference_required"
+
+
 def _refuse_blocked(first_id: int, second_id: int) -> None:
     from apps.accounts.blocks import blocked_between
 
     if blocked_between(first_id, second_id):
         raise PartiesBlocked("One of you blocked the other.")
+
+
+def _refuse_without_payout_preference(traveler_id: int) -> None:
+    if not settings.PAYOUT_PROFILES_ENABLED:
+        return
+    from apps.finance.models import TravelerPayoutMethod  # late: matching does not import finance at load
+
+    if not TravelerPayoutMethod.objects.filter(traveler_id=traveler_id, enabled=True).exists():
+        raise PayoutPreferenceRequired("The traveler must choose a payout currency first.")
 
 
 class OfferStateError(V1OfferError):
@@ -134,20 +150,12 @@ class MatchNotPending(OfferStateError):
     code = "match_not_pending"
 
 
-class MatchLegRangeMissing(OfferStateError):
-    code = "match_leg_range_missing"
-
-
 class OfferEconomicsMissing(OfferStateError):
     code = "offer_economics_missing"
 
 
 class LegacyContractNotSupported(OfferStateError):
     code = "legacy_contract_not_supported"
-
-
-class ProductRequestRetired(OfferStateError):
-    code = "product_request_retired"
 
 
 class RequestWeightInvalid(OfferStateError):
@@ -741,10 +749,6 @@ def _create_sender_offer_locked(
         raise OfferAuthorizationError("Only the request sender may propose first.")
     if request_row.status != ParcelRequest.Status.OPEN:
         raise RequestNotOpen("The delivery request is not open.")
-    if getattr(request_row, "schema_version", 1) < 2:
-        raise LegacyContractNotSupported(
-            "Legacy delivery requests cannot enter the V1 flow."
-        )
     if journey_row.status not in (Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS):
         raise JourneyNotActive("The journey is not active.")
     if journey_row.traveler_id == sender.id:
@@ -831,8 +835,6 @@ def counter_offer(
         "match", "match__parcel", "match__journey"
     ).get(pk=pending_offer.pk)
     match = current.match
-    if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-        raise ProductRequestRetired("ProductRequest/Kaba offer mutations are retired.")
     if actor.id not in (match.sender_id, match.traveler_id):
         raise OfferAuthorizationError("Only a party may counter this offer.")
     if current.proposer_id == actor.id:
@@ -847,12 +849,6 @@ def counter_offer(
         raise LegacyContractNotSupported(
             "Use the legacy counter path for a legacy DZD offer."
         )
-    if (
-        match.journey_id is None
-        or match.start_leg_id is None
-        or match.end_leg_id is None
-    ):
-        raise MatchLegRangeMissing("The V1 match has no covered journey-leg range.")
     request_row = DeliveryRequest.objects.select_related(
         "sender", "pickup_location", "delivery_location"
     ).get(pk=match.parcel_id)
@@ -891,11 +887,9 @@ def _counter_offer_locked(
     # Every V1 negotiation write locks in request -> Match -> Offer order.
     # Locking the request first also serializes acceptance against counters and
     # against acceptance of a competing Match for the same request.
-    snapshot = Offer.objects.values(
-        "match_id", "match__parcel_id", "match__parcel__kind"
-    ).get(pk=pending_offer_id)
-    if snapshot["match__parcel__kind"] == ParcelRequest.Kind.PRODUCT:
-        raise ProductRequestRetired("ProductRequest/Kaba offer mutations are retired.")
+    snapshot = Offer.objects.values("match_id", "match__parcel_id").get(
+        pk=pending_offer_id
+    )
     DeliveryRequest.objects.select_for_update(
         no_key=True, of=("self", "parcelrequest_ptr")
     ).get(pk=snapshot["match__parcel_id"])
@@ -915,16 +909,12 @@ def _counter_offer_locked(
         raise LegacyContractNotSupported(
             "Use the legacy counter path for a legacy DZD offer."
         )
+    if actor.id == match.traveler_id:
+        _refuse_without_payout_preference(match.traveler_id)
 
     request_row = DeliveryRequest.objects.select_related(
         "sender", "pickup_location", "delivery_location"
     ).get(pk=snapshot["match__parcel_id"])
-    if (
-        match.journey_id is None
-        or match.start_leg_id is None
-        or match.end_leg_id is None
-    ):
-        raise MatchLegRangeMissing("The V1 match has no covered journey-leg range.")
     journey = (
         Journey.objects.select_for_update(no_key=True)
         .select_related("traveler")
@@ -994,8 +984,6 @@ def accept_offer(
         "match", "match__parcel", "business_settings_version"
     ).get(pk=pending_offer.pk)
     match = current.match
-    if match.parcel.kind == ParcelRequest.Kind.PRODUCT:
-        raise ProductRequestRetired("ProductRequest/Kaba offer mutations are retired.")
     if actor.id not in (match.sender_id, match.traveler_id):
         raise OfferAuthorizationError("Only a party may accept this offer.")
     if current.proposer_id == actor.id:
@@ -1017,12 +1005,6 @@ def accept_offer(
     if match.status != Match.Status.PENDING:
         raise MatchNotPending("The negotiation is no longer pending.")
     _refuse_blocked(match.sender_id, match.traveler_id)
-    if (
-        match.journey_id is None
-        or match.start_leg_id is None
-        or match.end_leg_id is None
-    ):
-        raise MatchLegRangeMissing("The V1 match has no covered journey-leg range.")
     if (
         current.traveler_reward_minor is None
         or current.business_settings_version is None
@@ -1063,11 +1045,9 @@ def _accept_offer_locked(
     replay_provider: RouteProvider | None,
     confirmation: OfferEconomicsConfirmation | None = None,
 ) -> AcceptedDeal:
-    snapshot = Offer.objects.values(
-        "match_id", "match__parcel_id", "match__parcel__kind"
-    ).get(pk=pending_offer_id)
-    if snapshot["match__parcel__kind"] == ParcelRequest.Kind.PRODUCT:
-        raise ProductRequestRetired("ProductRequest/Kaba offer mutations are retired.")
+    snapshot = Offer.objects.values("match_id", "match__parcel_id").get(
+        pk=pending_offer_id
+    )
     request_row = (
         DeliveryRequest.objects.select_for_update(
             no_key=True, of=("self", "parcelrequest_ptr")
@@ -1110,12 +1090,7 @@ def _accept_offer_locked(
     if match.status != Match.Status.PENDING:
         raise MatchNotPending("The negotiation is no longer pending.")
     _refuse_blocked(match.sender_id, match.traveler_id)
-    if (
-        match.journey_id is None
-        or match.start_leg_id is None
-        or match.end_leg_id is None
-    ):
-        raise MatchLegRangeMissing("The V1 match has no covered journey-leg range.")
+    _refuse_without_payout_preference(match.traveler_id)
 
     if request_row.status != ParcelRequest.Status.OPEN:
         raise RequestAlreadyMatched(

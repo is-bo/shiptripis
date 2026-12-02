@@ -245,7 +245,7 @@ ACCESS_DISABLED = "disabled"
 ACCESS_NOT_FOUND = "not_found"
 
 
-def _compatible_candidate(*, viewer_id: int, request_id: int, journey_id: int, at) -> bool:
+def _find_travelers_candidate(*, viewer_id: int, request_id: int, journey_id: int, at) -> bool:
     """Is this journey a Find Travelers candidate for the viewer's own open request?
 
     The verdict is the matching engine's (`explain_candidate`, the same
@@ -270,7 +270,7 @@ def _compatible_candidate(*, viewer_id: int, request_id: int, journey_id: int, a
         )
     except (DeliveryRequest.DoesNotExist, Journey.DoesNotExist):
         return False
-    return bool(evaluation.compatibility.compatible)
+    return bool(evaluation.compatibility.discoverable)
 
 
 def trip_reviews_access(
@@ -286,8 +286,8 @@ def trip_reviews_access(
 
     In order: the owner, and a viewer who shares a match with the owner,
     always may. A viewer naming their own open request (`request_id`, sent
-    from Find Travelers) may when the matching engine finds the journey a
-    compatible candidate, whatever the listings switch says; every failure of
+    from Find Travelers) may when the matching engine lists the journey there
+    (a direct fit or a labelled alternative), whatever the listings switch says; every failure of
     that path answers exactly as an unknown journey does, so it tells nothing
     about the pair or about the journey existing. Otherwise the public path:
     `disabled` while listings are off, and only a journey listed now passes.
@@ -311,7 +311,7 @@ def trip_reviews_access(
         ):
             return ACCESS_OK, owner_id
         if request_id is not None:
-            if owner_id is not None and _compatible_candidate(
+            if owner_id is not None and _find_travelers_candidate(
                 viewer_id=viewer_id, request_id=request_id, journey_id=journey_id, at=at
             ):
                 return ACCESS_OK, owner_id

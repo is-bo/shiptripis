@@ -18,12 +18,8 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false">
-        <!-- singleTask: one MainActivity (and so one Flutter engine and one
-             token-store generation) for the whole device. With singleTop and
-             an empty task affinity a second instance could open in another
-             task, sign someone else in through the same secure storage, and
-             leave this window showing the first member with the second
-             member's bearer under it. -->
+        <!-- singleTask: one activity, so one Flutter engine and one writer of
+             the stored session record (SessionCore), whichever task opens it. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

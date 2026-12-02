@@ -9,13 +9,15 @@ import 'support/harness.dart';
 RequestQuoteInputs _inputs({
   int origin = 1,
   int destination = 2,
-  double weight = 2,
+  String? category,
+  double? weight = 2,
   double? length,
   DateTime? deadline,
   int? reward = 3000,
 }) => (
   pickupPlaceId: origin,
   deliveryPlaceId: destination,
+  category: category,
   weightKg: weight,
   lengthCm: length,
   widthCm: null,
@@ -33,6 +35,19 @@ void main() {
     expect(requestQuoteIsCurrent(quoted, _inputs(origin: 4)), isFalse);
     expect(requestQuoteIsCurrent(quoted, _inputs(destination: 5)), isFalse);
     expect(requestQuoteIsCurrent(quoted, _inputs(length: 10)), isFalse);
+    // Documents are weighed by the server; a category change is a different
+    // parcel even when every other field is the same.
+    expect(
+      requestQuoteIsCurrent(quoted, _inputs(category: 'documents')),
+      isFalse,
+    );
+    expect(
+      requestQuoteIsCurrent(
+        _inputs(category: 'documents', weight: null),
+        _inputs(category: 'documents', weight: null),
+      ),
+      isTrue,
+    );
     expect(
       requestQuoteIsCurrent(
         quoted,

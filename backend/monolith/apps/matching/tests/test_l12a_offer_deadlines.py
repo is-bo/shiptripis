@@ -209,9 +209,14 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
 
     def test_the_pickup_time_wins_when_it_comes_first_on_a_proposal(self):
         self.leave_in(timedelta(hours=3))
+        departure = JourneyLeg.objects.get(pk=self.flight_leg.pk).depart_at
+        pickup_at = departure - timedelta(minutes=30)
+        DeliveryRequest.objects.filter(pk=self.request.pk).update(ready_window_end=pickup_at)
+        self.request.refresh_from_db()
 
         offer = self.propose()
 
+        self.assertEqual(self.pickup_of(offer), pickup_at)
         self.assertEqual(offer.expires_at, self.pickup_of(offer))
         self.assertLess(offer.expires_at, timezone.now() + timedelta(hours=6))
         reminder = self.jobs(offer)[ScheduledJob.Kind.OFFER_RESPONSE_REMINDER]

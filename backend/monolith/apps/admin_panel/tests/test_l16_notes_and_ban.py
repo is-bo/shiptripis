@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from django.core.exceptions import PermissionDenied
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
@@ -16,6 +18,9 @@ from apps.admin_panel.permissions import AdminRole, has_admin_permission
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.deals.models import Deal
 from apps.finance.models import PaymentAttempt
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 BODY = "Called the sender: the parcel is a laptop, packed in its original box. L16-NOTE"
 

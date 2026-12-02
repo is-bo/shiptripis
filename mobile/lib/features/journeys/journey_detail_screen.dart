@@ -10,8 +10,8 @@
 ///    worse than no button.
 /// 3. **Show what is out there**, without lying about what the traveller can
 ///    do with it. In V1 the **sender proposes first**: a traveller cannot
-///    offer on a request. So the compatible-requests list is informational,
-///    and says so, instead of rendering a dead "Apply".
+///    offer on a request. The traveler can signal interest, and the sender
+///    decides whether to make an offer.
 ///
 /// The leg projection differs by viewer: the owner gets `distance_meters`, a
 /// counterparty gets a `distance_band` in its place. `JourneyLeg.isOwnerView`
@@ -43,7 +43,9 @@ import '../common/contact_support.dart';
 import '../common/formatters.dart';
 import '../common/status_copy.dart';
 import '../common/traveler_candidate_card.dart' show modeAccentColor;
-import '../requests/request_labels.dart' show itemCategoryLabel;
+import '../discovery/discovery_actions.dart' show CarryRequestButton;
+import '../requests/request_labels.dart'
+    show itemCategoryLabel, requestWeightLabel;
 import 'journey_create_screen.dart' show journeyRouteFailure;
 import 'journey_labels.dart';
 import 'journey_price_card.dart';
@@ -491,7 +493,11 @@ class _Header extends StatelessWidget {
           if (departure != null) ...[
             const SizedBox(height: AppSpace.md),
             Text(
-              LocaleFormats.dateTime(locale, departure),
+              LocaleFormats.dateTime(
+                locale,
+                departure,
+                zone: journey.legs.first.originPlace?.timeZone,
+              ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: context.colors.textSecondary,
               ),
@@ -629,7 +635,7 @@ class _Route extends StatelessWidget {
           timeLabel: leg.departAt == null
               ? null
               : '${l.journeyDeparts} '
-                    '${LocaleFormats.dateTime(locale, leg.departAt!)}',
+                    '${LocaleFormats.dateTime(locale, leg.departAt!, zone: leg.originPlace?.timeZone)}',
         ),
       RouteStop(
         label: legDestinationLabel(legs.last),
@@ -641,7 +647,7 @@ class _Route extends StatelessWidget {
         timeLabel: legs.last.arriveAt == null
             ? null
             : '${l.journeyArrives} '
-                  '${LocaleFormats.dateTime(locale, legs.last.arriveAt!)}',
+                  '${LocaleFormats.dateTime(locale, legs.last.arriveAt!, zone: legs.last.destinationPlace?.timeZone)}',
       ),
     ];
 
@@ -756,6 +762,12 @@ class _HandoverSummary extends StatelessWidget {
         ? legOriginLabel(legs[position])
         : legDestinationLabel(legs.last);
 
+    // A stop's own clock: the place where the leg at its position starts, or
+    // the final destination for the last stop.
+    String? zoneAt(int position) => position < legs.length
+        ? legs[position].originPlace?.timeZone
+        : legs.last.destinationPlace?.timeZone;
+
     // A stop is worth listing when it is not the plain default.
     final rows = [
       for (final stop in journey.stops)
@@ -784,8 +796,16 @@ class _HandoverSummary extends StatelessWidget {
                 if (stop.windowStart != null && stop.windowEnd != null)
                   Text(
                     l.journeyHandoverWindow(
-                      LocaleFormats.dateTime(locale, stop.windowStart!),
-                      LocaleFormats.dateTime(locale, stop.windowEnd!),
+                      LocaleFormats.dateTime(
+                        locale,
+                        stop.windowStart!,
+                        zone: zoneAt(stop.position),
+                      ),
+                      LocaleFormats.dateTime(
+                        locale,
+                        stop.windowEnd!,
+                        zone: zoneAt(stop.position),
+                      ),
                     ),
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
@@ -923,7 +943,10 @@ class _CompatibleRequests extends ConsumerWidget {
               itemCount: data.candidates.length,
               itemBuilder: (context, index) => Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.md),
-                child: _CandidateCard(candidate: data.candidates[index]),
+                child: _CandidateCard(
+                  candidate: data.candidates[index],
+                  journeyId: journeyId,
+                ),
               ),
             );
           },
@@ -934,9 +957,10 @@ class _CompatibleRequests extends ConsumerWidget {
 }
 
 class _CandidateCard extends StatelessWidget {
-  const _CandidateCard({required this.candidate});
+  const _CandidateCard({required this.candidate, required this.journeyId});
 
   final DiscoveryCandidate candidate;
+  final int journeyId;
 
   @override
   Widget build(BuildContext context) {
@@ -947,6 +971,11 @@ class _CandidateCard extends StatelessWidget {
     final request = candidate.request;
     final pricing = candidate.pricing;
     if (request == null) return const SizedBox.shrink();
+    final weight = requestWeightLabel(
+      context,
+      request.actualWeightKg,
+      request.category,
+    );
 
     return AppCard(
       child: Column(
@@ -961,9 +990,9 @@ class _CandidateCard extends StatelessWidget {
             spacing: AppSpace.md,
             runSpacing: AppSpace.xs,
             children: [
-              if (request.actualWeightKg != null)
+              if (weight.isNotEmpty)
                 Text(
-                  formatWeight(context, request.actualWeightKg),
+                  weight,
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
               if (candidate.compatibility != null)
@@ -974,13 +1003,25 @@ class _CandidateCard extends StatelessWidget {
                   ),
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
-              if (request.deadlineAt != null)
-                Text(
-                  LocaleFormats.dayMonth(locale, request.deadlineAt!),
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                ),
             ],
           ),
+          if (request.readyWindowStart != null &&
+              request.readyWindowEnd != null)
+            DetailRow(
+              label: l.requestReadyWindow,
+              value: Text(
+                LocaleFormats.range(
+                  locale,
+                  request.readyWindowStart!,
+                  request.readyWindowEnd!,
+                ),
+              ),
+            ),
+          if (request.deadlineAt != null)
+            DetailRow(
+              label: l.requestDeadline,
+              value: Text(LocaleFormats.dateTime(locale, request.deadlineAt!)),
+            ),
           // The traveller sees the enforced floor. The server deliberately
           // withholds the recommendation from this endpoint, so nothing here
           // shows or implies one.
@@ -992,6 +1033,13 @@ class _CandidateCard extends StatelessWidget {
               style: text.labelMedium?.copyWith(color: c.textSecondary),
             ),
           ],
+          CarryRequestButton(
+            key: ValueKey((request.id, journeyId)),
+            requestId: request.id,
+            journeyId: journeyId,
+            differences: candidate.compatibility?.rejectionCodes ?? const [],
+            routeDifference: candidate.routeDifference,
+          ),
         ],
       ),
     );

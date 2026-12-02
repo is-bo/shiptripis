@@ -7,6 +7,8 @@ with the same admin's console page that it mirrors (200 or 403).
 
 from __future__ import annotations
 
+import pytest
+
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -18,6 +20,9 @@ from apps.admin_panel.tests.two_step_helpers import staff_login
 
 from .test_l15_keys import PAGES
 from .world import bearer, build_world, make_staff, new_key
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 API = "/api/admin/helper/v1/"
 ROLES = (

@@ -167,6 +167,9 @@ Map<String, dynamic> _payment({
     ],
     'refunds': <Object>[],
     'providers': <Object>[],
+    // The server's word on the next tap: the Sender's own payment is
+    // settling (G1).
+    if (attemptStatus == 'processing') 'checkout_state': 'settling',
   },
 };
 
@@ -337,7 +340,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(NegotiationScreen)));
-    expect(find.text(l.offerCounter), findsOneWidget);
+    expect(find.text(l.offerProposeAnotherPrice), findsOneWidget);
 
     accepted = true;
     await _emit(
@@ -349,7 +352,7 @@ void main() {
     );
 
     expect(find.text(l.offerStatusAccepted), findsWidgets);
-    expect(find.text(l.offerCounter), findsNothing);
+    expect(find.text(l.offerProposeAnotherPrice), findsNothing);
     expect(
       backend.to('GET', '/api/matches/77/offers').length,
       greaterThanOrEqualTo(2),
@@ -393,6 +396,17 @@ void main() {
           200,
           _payment(orderStatus: paymentStatus, attemptStatus: attemptStatus),
         ),
+      )
+      ..handle(
+        'GET',
+        '/api/payments/orders/ord_7',
+        (_) => FakeResponse(
+          200,
+          _payment(
+            orderStatus: paymentStatus,
+            attemptStatus: attemptStatus,
+          )['order'],
+        ),
       );
     final container = containerFor(backend);
 
@@ -403,7 +417,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DealPaymentScreen)));
-    expect(find.text(l.paymentChooseProvider), findsOneWidget);
+    // G1: the Sender's own payment is settling, so the screen waits for it
+    // instead of offering a rail the server would refuse.
+    expect(find.text(l.payResultStillCheckingTitle), findsOneWidget);
+    expect(find.text(l.paymentChooseProvider), findsNothing);
 
     paymentStatus = 'paid';
     attemptStatus = 'succeeded';
@@ -444,6 +461,17 @@ void main() {
         (_) => FakeResponse(
           200,
           _payment(orderStatus: 'pending', attemptStatus: attemptStatus),
+        ),
+      )
+      ..handle(
+        'GET',
+        '/api/payments/orders/ord_7',
+        (_) => FakeResponse(
+          200,
+          _payment(
+            orderStatus: 'pending',
+            attemptStatus: attemptStatus,
+          )['order'],
         ),
       );
     final container = containerFor(backend);

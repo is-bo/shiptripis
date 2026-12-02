@@ -28,7 +28,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.admin_panel.permissions import assign_admin_roles
@@ -37,7 +36,8 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentOrder, Payout
-from apps.finance.tests.factories import pay_order_with_mock
+from apps.finance.tests.factories import make_user, pay_order_with_mock, ready_for_test_eur
+from apps.notifications.tests.factories import signed_in
 from apps.finance.tests.test_phase8fh4_manual import (  # noqa: F401
     build_manual,
     configured_h4,
@@ -54,6 +54,7 @@ from apps.notifications.models import Notification
 from apps.kyc.models import KycSubmission
 
 pytestmark = [
+    pytest.mark.usefixtures("simulated_stripe"),
     pytest.mark.django_db(transaction=True),
     pytest.mark.skipif(
         connection.vendor != "postgresql",
@@ -70,6 +71,9 @@ class _Marketplace(CanonicalOfferFixture):
     def build(self) -> None:
         enable_mock_rail()
         self.build_world()
+        self.traveler.is_email_verified = True
+        self.traveler.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.deal = accept_offer(pending_offer=self.propose(), actor=self.traveler).deal
         self.balance_order = PaymentOrder.objects.get(
             deal=self.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
@@ -128,7 +132,7 @@ def _measure(client, path, *, method="get", body=None) -> dict:
     """K4's method: one warm read, then the median of six timed reads.
 
     ``body`` may be a callable so a single-use credential (a rotating refresh
-    token) is minted outside the timed region for each call.
+    token) is minted outside the timed and counted region for each call.
     """
 
     cache.clear()  # production throttle budgets must not leak between paths
@@ -139,8 +143,7 @@ def _measure(client, path, *, method="get", body=None) -> dict:
             return client.get(path)
         return client.post(path, payload, format="json")
 
-    def timed():
-        payload = body() if callable(body) else body
+    def timed(payload):
         started = perf_counter()
         if method == "get":
             response = client.get(path)
@@ -152,10 +155,11 @@ def _measure(client, path, *, method="get", body=None) -> dict:
     assert warm.status_code == 200, (path, warm.status_code)
     latencies = []
     for _ in range(5):
-        _response, elapsed = timed()
+        _response, elapsed = timed(body() if callable(body) else body)
         latencies.append(elapsed)
+    payload = body() if callable(body) else body
     with CaptureQueriesContext(connection) as captured:
-        response, elapsed = timed()
+        response, elapsed = timed(payload)
     latencies.append(elapsed)
     assert response.status_code == 200, (path, response.status_code)
     if hasattr(response, "render"):
@@ -197,7 +201,7 @@ def _profile(world: _Marketplace, finance) -> dict[str, dict]:
             anonymous,
             "/api/auth/refresh",
             method="post",
-            body=lambda: {"refresh": str(RefreshToken.for_user(world.sender))},
+            body=lambda: {"refresh": signed_in(world.sender)["refresh"]},
         ),
         "auth.profile": _measure(sender, "/api/me"),
         # Sender
@@ -255,7 +259,9 @@ def _profile(world: _Marketplace, finance) -> dict[str, dict]:
         "shared.deal_disputes": _measure(sender, f"/api/deals/{deal.pk}/disputes"),
         "shared.dispute_detail": _measure(sender, f"/api/disputes/{world.dispute.pk}"),
     }
+    empty_traveler = _api(make_user("k7-payout-empty@example.com", is_email_verified=True))
     with override_settings(PAYOUT_PROFILES_ENABLED=True):
+        rows["traveler.payout_methods_empty"] = _measure(empty_traveler, "/api/payouts/methods")
         rows["traveler.payout_methods"] = _measure(traveler, "/api/payouts/methods")
     # KYC evidence is HEAD-probed on the request path. There is no object
     # store here, so an unstubbed probe measures its own timeout (4 s x 2
@@ -294,7 +300,11 @@ def _profile(world: _Marketplace, finance) -> dict[str, dict]:
 # K3/K4 ceiling wherever one already exists for the same surface.
 QUERY_CEILINGS = {
     "auth.login": 12,
-    "auth.restore": 8,
+    # S2: the refresh locks its sign-in row and records the token it rotates, in
+    # one transaction: the lock, the blacklist read, the column's UPDATE, and the
+    # blacklist's two reads and its INSERT inside a savepoint. Under the test's
+    # wrapping transaction the outer one is a savepoint too.
+    "auth.restore": 10,
     "auth.profile": 8,
     "sender.home_current_deals": 8,  # K4 deal_list
     "sender.deal_list": 8,  # K4
@@ -318,7 +328,11 @@ QUERY_CEILINGS = {
     "traveler.deal_detail": 20,
     "traveler.earnings_history": 12,
     "traveler.payout_detail": 10,
-    "traveler.payout_methods": 4,
+    # F1's empty profile uses one method query in a four-statement snapshot.
+    # C1 adds the active business policy read. A saved EUR declaration also
+    # reads F1's creation and standing-account state.
+    "traveler.payout_methods_empty": 6,
+    "traveler.payout_methods": 9,
     "shared.chat_inbox": 8,  # K4
     "shared.chat_messages": 6,  # K4
     "shared.notifications": 12,  # K4
@@ -342,9 +356,7 @@ QUERY_CEILINGS = {
 
 def test_k7_representative_flows_stay_within_budgets(configured_h4):  # noqa: F811
     world = _Marketplace()
-    # As in K4's world: funding here predates the traveler's payout setup.
-    with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        world.build()
+    world.build()
     finance = build_manual(prefix="k7")
 
     profile = _profile(world, finance)

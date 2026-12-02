@@ -1,50 +1,380 @@
 # Waçla V1 Implementation Status
 
-## Wassla: P3B round eight, the press, the stored owner and the shown version (2026-11-27)
+## Wassla interface polish: trip details, filters and Home (UI-series, 2026-12-02)
 
-- Astra rejected `a286b34` (5 blockers, 5 should-fixes). The app, plus one small server change; nothing
-  deployed. In scope by Ismail's triage: a press is refused unless the control was drawn for the member who is
-  signed in now; a failed sign-in is settled against the account the stored credentials belong to (an
-  overtaken sign-in that saved owns them), for any failure, with storage failures recovered or the local session
-  ended; profile updates answer whether they were applied; the source sheet checks `mounted`; Dismiss and Remove
-  name the photo that was shown (`DELETE /api/me/photo?version=`, 409 `profile_photo_changed`). The wrong-account
-  writes of KYC, cheque, account deletion, sign-out and the public-profile forms are outside the photo package and
-  are written up in `docs/handoff/WRONG_ACCOUNT_WRITES_FOLLOWUP.md`. Detail:
-  `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md`, "Round eight".
+- Trip details (listing and Find Travelers sheets) are a vertical itinerary: each stop's times on its
+  own city's clock (new `time_zone` on public trip stops), transfer times, leg modes and lengths, the
+  traveler shown once, capacity in its own panel and "Post a parcel for this route" pinned.
+- Selected chips are white on navy everywhere: the corridor filter's route text and the app's
+  `ChoiceChip` theme were fixed at their source.
+- Home's horizontal rows run to the screen edges with the first card on the page margin; trips leaving
+  soon are a carousel placed before the member's own section; empty sections no longer repeat the
+  "Send a parcel" button. See the [phase record](PHASE_UI_SERIES_INTERFACE.md).
 
-## Wassla: P3B round seven, one identity per action (2026-11-27)
+## Wassla parcel posting and trip creation (S/T-series, 2026-12-02)
 
-- Astra rejected `ead30e2` (3 blockers, 6 should-fixes), each a new account-switch race. The app only;
-  nothing deployed. The cause is fixed instead of the instance: `SessionNotifier.beginAction()` captures one
-  `MemberScope` (account, authentication, credentials) when an action starts, the action carries it, and
-  `isCurrent` is asked once when it commits (pick, removal, photo write, profile read and update, the
-  confirmation dialog). The photo writes also name their account, and the request refuses a bearer issued to
-  another one; the activity is `singleTask`; the pick gate belongs to its activity; a refused second sign-in
-  leaves the member usable; avatar publication awaits and cleans up. Detail:
-  `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md`, "Round seven".
+- Documents need no weight, size or description: the server stores and prices them at the 0.5 kg
+  weight step and refuses a weight or size sent with them; every screen shows "Documents" instead of
+  a weight.
+- Posting is faster: category first, the searched part of a trip pre-filled, trip-stop and recent-city
+  chips, pickup and deadline chips, and unfinished input kept until it is posted.
+- Trip legs get journey length and transfer chips, the arrival worked out as elapsed time, every time
+  shown in its stop's own time zone (new `time_zone` on places), and a marked conflict with
+  "Recalculate from the arrival". See the [phase record](PHASE_ST_SERIES_POSTING_AND_TRIPS.md).
 
-## Wassla: P3B round six, a result is bound to its launch (2026-11-26)
+## Wassla payments: switching method, deposits in another currency (P-series, 2026-12-02)
 
-- Astra rejected `f4394f1` (2 blockers, 5 should-fixes). The app only; nothing deployed. A result the phone
-  restores after it ended the app is dropped in `MainActivity` before the image plugin copies it (the Dart
-  side announces each launch on `wassla/pick_launch`), and a result is judged the moment the picker answers;
-  the published session stores the credential generation with the account, so a press during a switch from A
-  to B is never paired with B's generation, and a removal is checked like an upload; an upload always takes
-  the exact photo it was made for; a refused tombstone commit no longer stops a sign-out; avatar bodies are
-  read independently and published whole; HEIF over 64 MP is refused at the bounds read; JUnit is declared for
-  Gradle, and a new CI job compiles the debug app and runs the Gradle unit tests. Detail: `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md`, "Round six".
+- A payer with a checkout open can pick another payment method ("Or pay another way"); this was why
+  Chargily seemed to fail and testers deleted parcels. The Chargily server side was working.
+- A posting deposit paid in a currency the traveler does not accept no longer blocks acceptance: it
+  pays Wassla's fee, the traveler is paid in full on their own rail, and any unused part of a deposit
+  is refunded in its own currency when the deal is funded (reason `deposit_unused`).
+- A euro traveler without a Stripe account in production is refused with its own code,
+  `payout_account_required`. Boosts are unchanged; Stripe Connect waits on Ismail's Stripe step. See
+  the [phase record](PHASE_P_SERIES_PAYMENTS.md).
 
-## Wassla: P3B round five, picker ownership and native photo fixes (2026-11-26)
+## Wassla offer acceptance and price negotiation (O-series, 2026-12-01)
 
-- Astra rejected `c8b4e68` (3 new blockers, 4 should-fixes, 8 partly-fixed round-3 findings). The app
-  only; nothing deployed. One picker at a time for the whole app, reserved before its first wait; the guard
-  returns a file only when it can prove it is that pick's, for every screen; a retry is bound to the session
-  that prepared the photo; only the operation that owns the profile photo state resets it; the pick marker is
-  written with `commit()` on Android; the Android decode retries 4, 8, 16, 32 and refuses a picture over
-  64 MP before decoding it; the encoder's ICC segment is cut out of the JPEG; avatar installs are serialized
-  per version; the iOS sweep cutoff is taken at registration. The Kotlin arithmetic and the JPEG cleaner now
-  have JUnit tests of the real code (`tools/test_android_pure.sh`, a CI step). Detail:
-  `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md`, "Round five".
+- A traveler chooses a payout currency before proposing another price or being accepted
+  (`payout_preference_required`); bank details can come later. The sender still proposes first.
+- On the negotiation screen every payment or fit refusal is a notice that says who must act; the
+  traveler gets a button to their payout methods. "Counter" is "Propose another price", and a price
+  under the minimum is corrected in the sheet. The bare "Refresh" fallback is a sentence.
+- Card deposits cannot reach a traveler until Stripe Connect is on, so O-01 is only partly fixed. See
+  the [phase record](PHASE_O_SERIES_OFFERS.md) for the cases left to the payments series.
+
+## Cancel a parcel reopened after an expired deal (2026-12-01)
+
+- A sender can now cancel a parcel that went back to `open` after an unpaid deal expired. Only a live
+  deal blocks the cancel. The deposit is refunded in full, once. See the
+  [M4 phase record](PHASE_M4_MATCHING_FIXES.md), "Found outside this package".
+
+## Wassla matching fixes (M4, 2026-12-01)
+
+- A trip that leaves after the parcel's "ready until" time fits when the handover can happen before it
+  leaves, inside the traveler's time at the pickup stop.
+- Find Travelers, Matches and the traveler's lists show partial matches after direct fits: other dates,
+  or another stop in the same country. The sender updates their own parcel in one tap
+  (`PATCH /api/parcels/<id>`), then proposes as usual; money, codes and tracking are untouched.
+- "I can carry this" works on partial matches, explains each refusal and shows its outcome on the card.
+  See the [phase record](PHASE_M4_MATCHING_FIXES.md) for the causes, judgment calls and phone test.
+
+## Wassla private payout evidence on Backblaze B2 (O4, 2026-11-29)
+
+- Payout evidence uses its encrypted bytes to name the object. The storage writer
+  permits a retry with identical bytes and refuses different bytes under that name.
+- The server still authenticates the image against its evidence reference before an
+  authorized staff read. The [phase record](PHASE_O4_B2_PAYOUT_EVIDENCE.md) gives
+  the local test evidence and the remaining O4 rehearsal.
+
+## Wassla payout screens and order payment (F2, 2026-11-29)
+
+- Payout history loads more pages and retries a failed page inside the signed-in owner's session.
+- Payout detail opens the matching setup. Methods shows current availability, and DZD cheque
+  review is separate from choosing to accept future DZD payments.
+- Checkout displays the order's payable rails and guest-link availability, and refreshes after
+  a refusal. See the [phase record](PHASE_F2_PAYOUT_SCREENS.md) for the checks and screenshots.
+
+## Wassla traveler payment currency (C1, 2026-11-29)
+
+- Order checkout, posting deposit application and capture honor the traveler's current settlement
+  preference. The payout keeps its funded currency and, for Chargily, the original DZD rate.
+- Owner and guest checkout receive the available rails and server quotes for their order. Existing
+  guest links retain their privacy, status and revocation.
+- [The phase record](PHASE_C1_TRAVELER_CURRENCY.md) gives the F2 contract and verification evidence.
+
+
+## Wassla checkout gate and payment screens (G1-C, 2026-11-29)
+
+- One checkout gate decides the next tap and the state offered by the owner and guest screens.
+  A held payment blocks further checkout and gives the payer a way to check its status.
+- Each phone order or guest link has one Riverpod read. A checkout outcome refreshes that read.
+  Out-of-order replies leave the newer state in place. A failed refresh keeps the last confirmed
+  state and shows a retry message.
+- The guest app reads the existing guest page's JSON presentation. Checkout authority and the
+  earlier payment API keep their existing invalid-link behavior.
+- See [the phase record](PHASE_G1C_CHECKOUT_GATE.md) for the test evidence and 360 px screenshots.
+
+## Wassla — Catalogue places and the removal of old listing shapes (L2, 2026-11-28)
+
+- Requests, journeys and legs require both catalogue places. Matches require a journey and both
+  carrying legs. Parcels board and leave at matching catalogue stops.
+- Four migrations remove the old trip and product-request tables, legacy links, request columns and
+  schema versions. The PostgreSQL contract and staff helper instructions reflect the current model.
+- All four differential tests passed on `dc682a5` before the temporary comparison was removed.
+  The tracking, language and payout migration regressions passed on the same tree.
+  See [the phase record](PHASE_L2_CATALOGUE_PLACES.md).
+
+## Wassla: a token refresh survives a lost answer (S2, 2026-11-28)
+
+- Follow-up of plan section 6. Server only; migration `accounts.0009` adds one column. Nothing
+  deployed. Design and evidence: `docs/PHASE_S2_REFRESH_LOST_ANSWER.md`.
+- Of one sign-in, two refresh tokens are accepted: the current one and the one it was rotated from
+  (`SignInSession.previous_refresh_jti`). A phone whose refresh answer was lost repeats it with the
+  older token and gets a fresh pair instead of being signed out; once it uses the new token, the
+  older one is refused. A refresh locks the live sign-in row and reads the blacklist under it.
+- A ban now ends every sign-in of the person (`set_account_ban` calls `end_all_sessions`): no
+  refresh works afterwards and their push devices go off. Before, a banned member's refresh still
+  answered 200.
+
+## Wassla: the member boundary (S1-B, 2026-11-28)
+
+- Loop-end plan 5.4, rule S-4, and R7. Phone only, nothing deployed. Same branch and pull request
+  as S1-A.
+- `MemberBoundary` above the app owns the provider container. When the sign-in it saw ends, it
+  builds a new container and a new app subtree under a new key, and disposes the old container
+  after that frame without telling it of the end: no route, dialog, sheet, draft, gesture, timer,
+  socket or client of the old member survives. A guest who signs in keeps the tree. The core,
+  push messaging and language and theme live outside it.
+- The API client is one sign-in's: it gets a token only for its own `sid`, sends nothing and drops
+  answers after that sign-in ended (`SessionEnded`), and closes with its container. Sockets take
+  their token through it. The sign-in controls show the core's one busy state and the translated
+  "could not be saved" error. After any end the app opens on Home. Detail and evidence:
+  `docs/PHASE_S1B_MEMBER_BOUNDARY.md`.
+
+## Wassla: the jobs that follow a checkout (G1-B, 2026-11-28)
+
+- Rule G-E of the loop-end plan: the obligation to follow a checkout cannot be lost. Server only,
+  no route, payload or app change. Migration `finance 0038` (the sweep's index). Nothing deployed.
+- The job runner writes a run's end only while the claim is still its own: one helper,
+  `jobs._complete_run`, filtered on the claim's `locked_at`, for every job kind. A run whose job
+  was requeued and claimed again writes nothing, and a wake recorded during a run is kept whatever
+  the run answers.
+- The job loop's sweep arms a settle job for every outstanding attempt (a checkout that can still
+  collect, or a held payment), after the capped retry delay when its tries ran out; the settle job
+  reports done only once the attempt is accounted for. A close intent wakes its settle job in the
+  same transaction, and only a new intent does. Detail and evidence:
+  `docs/PHASE_G1B_CHECKOUT_FOLLOW_UP.md`.
+
+## Wassla: held payments and finality (G1-A, 2026-11-27)
+
+- Rule G-D of the loop-end plan, decision D2: every reported payment is accounted for before the
+  order collects again. A payment whose amount or currency cannot be verified is held; while it is,
+  the order opens and hands out no checkout (`payment_under_review`, 409, strings in English,
+  French and Arabic) and no surface sends "payment failed". Migration `finance 0037`. Nothing
+  deployed.
+- A hold ends when a verified report applies or refunds it, when the settle read finds the checkout
+  final with no payment, or when Finance closes it from the console as "No money was taken" or
+  "Money returned" (with the provider's reference), audited as `payment.hold_closed`. A payment
+  reported after that holds the order again (`paid_after_disposition`) and only "Money returned"
+  ends it. `docs/ADMIN_OPERATIONS.md` says how Finance uses the two.
+- `checkout_final_at` is written only with a terminal status, by `reconcile_attempt`, and a check
+  constraint keeps it so; a close reports how the provider says the checkout ended. The three
+  predicates live once in `finance/models.py`. Detail and evidence:
+  `docs/PHASE_G1A_HELD_PAYMENTS.md`.
+
+## Wassla: the other compatibility code removed (L4, 2026-11-28)
+
+- Brief L4, decision D4. No migration, no switch, no app change. Nothing deployed. Detail:
+  `docs/PHASE_L4_COMPATIBILITY_CLEANUP.md`.
+- Removed: the Phase 4 staff group names, the disputes app's shadowed `GET /api/admin/disputes`
+  view and its permission class, the chat history page-number form (a read without a cursor answers
+  the latest window), and the bare `delivered:<event_id>` receipt read in the outbox sweep.
+- Kept with corrected comments: the bare-array paging the app reads, the Go dispatcher's
+  untargeted-publish branch and the email worker's missing-obligation guard. The KYC mTLS comments
+  no longer call Django's side a TODO.
+
+## Wassla: Finance can retire a Stripe payout account, and the readiness job checks its environment (F1b, 2026-11-28)
+
+- Brief F1b. Server and console only, no migration, no switch. Nothing deployed. Design:
+  `docs/PHASE_F1B_RETIRE_PAYOUT_ACCOUNT.md`.
+- **Retire Stripe account** on a traveler's Payouts tab (`retry_payouts`, reason required, audit row
+  `payout_account.retired`). Refused while a payout to the account is processing, sent or failed, and
+  when already retired. The traveler's next onboarding opens a new account for the declared country.
+- The payout-account refresh job makes no provider call for an account of another platform or mode
+  (`account_other_environment`). Execution re-reads the destination after its Payout lock.
+
+## Wassla: the phone's session record and core (S1-A, 2026-11-27)
+
+- Loop-end plan 5.4, rules S-1, S-2, S-3, S-5 and S-6. Phone only, nothing deployed. S1-B continues
+  on the same branch and pull request.
+- One record in secure storage (`session.record`): the current sign-in (`sid`, account snapshot,
+  tokens) or none, and the ended sign-ins the server has not confirmed. `SessionCore`, created in
+  `main()`, is its one writer: one queue, one write per transition, storage before memory. The
+  Android activity is `singleTask`.
+- One sign-in attempt at a time, reserved before any await; no step from one member to another.
+  One exit, `end(sid, reason)`, for a sign-out, a refused refresh token or a deleted account; a
+  429, 403, 404, 5xx, timeout or no network ends nothing. A record unreadable in the background
+  waits; unreadable in the foreground or unparseable, it is lost and the push token is deleted.
+- Every ended sign-in is posted to `POST /api/auth/sign-out` with its own refresh token until the
+  server answers 205 or 400 `sign_out_proof_invalid`. The account has one owner that reads
+  `/api/me`; the newest read wins. Detail and evidence: `docs/PHASE_S1A_SESSION_CORE.md`.
+
+## Wassla: notifications on first open, sign-in sessions and who a push belongs to (N1, 2026-11-27)
+
+- Ismail's decision of 2026-11-26: the app asks for notification permission on its own, once, the
+  first time it is opened on a usable screen, a guest included; Profile > Notifications recovers.
+  Registering the phone waits for sign-in. Nothing deployed.
+- Every sign-in is a `SignInSession` row named by the `sid` of all its tokens (migration
+  `accounts.0008`); a refresh and a push registration need it live, under the account lock. A
+  phone's registrations are numbered and ordered by the server (`PushInstallationBinding`, migration
+  `notifications.0009`); a sign-out records nothing there and switches off only its own sign-in's
+  devices.
+- `POST /api/auth/sign-out` answers 205 for any proof this server signed (live, ended, expired,
+  rotated, deleted account; a repeat writes nothing) and `400 sign_out_proof_invalid` otherwise. It
+  has its own throttle scope, `sign_out` (`DRF_SIGN_OUT_THROTTLE_RATE`, `300/min`).
+- One credential writer, `write_password`, ends every sign-in of an existing account; every save of
+  a loaded user names its fields (a test-time guard in `conftest.py` and a scan enforce both). The
+  technical admin saves only what its form changed, both its password forms go through the writer,
+  and staff rights are read only there (D5).
+- A queued push carries each device's sign-in; the Go worker checks user, device, token and sign-in
+  against the row right before each send and retry. Detail and evidence:
+  `docs/PHASE_N1_NOTIFICATION_FIRST_OPEN.md`.
+
+## Wassla: onboarding serves one declaration, and payout setup reads eligibility on the locked row (F1 round 6, 2026-11-27)
+
+- Brief F1 rules F-C, F-F and F-G, with the owner's decision D3. No migration, no switch. Nothing
+  deployed. Design: `docs/PHASE_F1_PAYOUT_AVAILABILITY.md`.
+- The session advisory lock held across Stripe is removed. While a Stripe account is being created, a
+  change of the EUR country or of EUR on/off answers 409 `payout_setup_in_progress` (new, in English,
+  French and Arabic in the app); the read offers only `resume_eur_setup`. A call whose rows changed
+  runs once more, then answers `payout_preference_changed`.
+- Past the 23-hour replay window the recovery lists every account created around the request (all
+  pages); none found ends the creation and a fresh attempt follows. `stripe_account_unresolved` is gone.
+- One eligibility function (`member_refusal`) on the locked User row, also at the hosted-link handoff.
+  A payout GET computes each rail once inside one snapshot.
+
+## Wassla: stored photos without metadata, names by audience (PV, 2026-11-27)
+
+- Older privacy findings of `HANDOFF.md` 0.7. Server only, no migration, no app change. Nothing
+  deployed.
+- Parcel item photos and attachments, ticket proofs and dispute photos are stored as a new JPEG
+  made from the pixels (`jpeg_without_metadata` in `apps/core/storage.py`, sharing the profile
+  photo's re-encoder): upright, transparency flattened, longer side at most 2560 px, no EXIF, GPS,
+  XMP, ICC or comment. An animated file is refused with each path's existing code. Dispute videos
+  and payout evidence are unchanged (payout evidence reaches only audited Finance staff).
+- Anyone but the member and staff now gets the first name only: `traveler_name` on journeys,
+  `sender_name`/`traveler_name` on proposals, `counterparty_name` in chat, the blocked list and the
+  recipient's email. "Own-card labels" closed with no case. Detail:
+  `docs/PHASE_PV_IMAGE_METADATA_AND_NAMES.md`.
+
+## Wassla: the old payments, wallet and handover-code tables are dropped (L1, 2026-11-27)
+
+- Loop-end plan 7.1, decision D4. Server only, no route, payload or app change. Nothing deployed.
+- One migration in each of `apps.payments`, `apps.wallet` and `apps.verification` drops their eight
+  tables; the apps stay as empty shells so the migration runs on existing databases. Their view-only
+  Django admin pages and `core/historical_admin.py` are gone. The chat rule loses its pre-Deal branch
+  (only a `Trip` match could reach it, and nothing creates one), proven by a rule test over every Deal
+  state that passed before and after. Chat tests now run on funded V1 deals. `schema.sql` loses only
+  the eight tables and their objects. Detail: `docs/PHASE_L1_DEAD_APP_TABLES.md`.
+
+## Wassla: stale repository files removed (H1, 2026-11-27)
+
+- Files and documents only. No product code, no behaviour change, nothing deployed.
+- Removed: `TASKS.md`, the progress report PDF and its script, the root `package.json` pair, the
+  code-graph and editor-agent configuration, `docs/superpowers/` and two finished Astra prompts.
+  `ARCHITECTURE.md` and `PRODUCT.md` were corrected in place, `README.md` replaced, three broken
+  links fixed. Each file's evidence and the files kept: `docs/PHASE_H1_REPO_FILES.md`.
+
+## Wassla: guest checkout without a browser-session dependency (G1, 2026-11-25)
+
+- Phone test 2, finding 1.1: pressing "Pay" on a shared guest link answered "CSRF verification
+  failed". The page's no-referrer policy makes Chromium submit with `Origin: null` and no Referer,
+  which Django's CSRF check refuses. Plan `WASSLA_PHONE_TEST_2_PLAN.md`, package G1. Server, proxy
+  configuration and the app's payment screens; migration `finance 0036`. Nothing deployed.
+- `guest_payment_page` alone is exempt from Django's CSRF check and its form carries no CSRF token:
+  the link token in the path is the authority, and the session is never read, so a signed-in member
+  pays as a guest. Every guest page response, redirects and Django's own 500s included, sends
+  `Referrer-Policy: no-referrer` and `Cache-Control: private, no-store`, from
+  `GuestPagePrivacyMiddleware`, first in `MIDDLEWARE` and scoped to `/pay/guest/`. No CSRF or
+  trusted-origin change anywhere else.
+- `start_checkout` reads a guest link again under the order lock that revoking and replacing take
+  (`_recheck_guest_link`), bound to its own order; a link stopped, expired, used or paired with another
+  order since the page read it starts nothing (`guest_link_invalid`). One validity rule,
+  `_guest_link_payable`, serves both reads.
+- Second and third passes (Astra 6.2, eleven findings fixed). Neither Caddy proxy logs a request URI
+  or Referer, in any encoding, and both send `no-referrer` and `private, no-store` on every error
+  they answer themselves. The guest throttle keys by client address whether or not a session is
+  signed in. An order has at most one checkout that can collect: an open checkout is replaced only
+  after its provider (Stripe or Chargily expire) confirms it closed, never while a payment settles,
+  and otherwise the caller gets the retryable `checkout_in_progress` (on the page, a translated "A
+  payment is already under way"). Only the signed-in member who opened a checkout is handed it
+  again; a guest never is, so the address a link holder sends tells them nothing. A checkout whose
+  request died is recovered under its own key with identical parameters, one request at a time.
+  With receipts off no surface keeps or sends an address.
+- Fourth pass (Astra 6.2, three blockers and six should-fix findings fixed). The expiry job ends an
+  attempt only once its provider confirms its checkout closed, and leaves a payment that is settling
+  or being taken to its own outcome. The attempt carries its frozen create request
+  (`checkout_request`), its claim (`opening_until`) and a recorded close (`close_requested_at`): a
+  recovery repeats exactly the first request, an attempt is abandoned only by the claim that owns
+  it, and a checkout being closed is never handed out. Neither the reconcile job nor staff repeat a
+  create; order history carries no checkout URL, and the app's "Continue" asks the checkout endpoint.
+  A lost create keeps its key; Stripe's "key in use" is retryable. The app shows "A payment is
+  already under way" on the owner and guest screens. Amounts, provider idempotency and webhook-only
+  settlement unchanged. Detail: `docs/PHASE_G1_GUEST_CHECKOUT_CSRF.md`.
+- Fifth pass (Astra 6.2, two blockers and eight should-fix findings fixed). A provider event is bound
+  to the attempt its checkout was opened for (the attempt id in the checkout's metadata, on Stripe,
+  Chargily and the mock), never to an order's newest attempt, and is checked against the stored
+  checkout under the lock. Cancelling an order, or closing it to collection, ends its attempts and
+  has a new `checkout_close` job close each issued checkout at its provider; a settling payment is
+  left to its outcome. Close work retries for about six days. With receipts off no stored event
+  keeps the payer's address. The technical admin lists an explicit field set without the hosted URL
+  or the frozen request. A recovery refused for credentials keeps the key; the claim is dated after
+  the locks; an attempt ends no later than its provider's own checkout expiry; a completed, unpaid
+  Stripe session is read with its payment intent; and the owner screen shows a settling payment
+  without a Pay button. Migration `0036` also adds the new job kind.
+- Sixth pass (Astra 6.2, three blockers and seven should-fix findings), fixed at their two causes. An
+  event binds only to the attempt that stored the checkout or payment id it names; every metadata and
+  reference fallback is removed. A checkout is live until its provider confirms it can take no
+  payment (new `checkout_final_at`, set only on a provider's word), whatever its attempt's status.
+  One routine settles a checkout (`settle_checkout`: read the provider, record any outcome, close if
+  not wanted) for replacement, expiry, order closure and its settle job; that job completes only when
+  the checkout is final, and the job loop re-arms one for any live checkout without it, old code's
+  included. The fifth pass's `checkout_close` job kind is gone. A Stripe card decline ends nothing;
+  Chargily states its 30-minute expiry, its string `livemode` reads as a boolean, and no hosted URL
+  is stored. The server tells each screen what its next tap meets (`checkout_state`), and the app's
+  payment section and guest screen follow it.
+- Seventh pass (Astra 6.2, one blocker and seven should-fix findings in scope). The app has never been
+  live, so the findings about rows, URLs and events left by code before G1 are declared not
+  applicable and nothing is built for them. A success whose amount or currency cannot be accepted
+  stays final for its checkout but is not accounted for (`UNVERIFIED_PAYMENT`): its settle job and the
+  staff reconciliation read the provider until a verified answer applies it or staff resolve it, and
+  whichever path records the refusal arms that job in the same transaction. A
+  close asked for while the settle job runs is never deferred past. A confirmed collecting checkout
+  is recorded as settling; Chargily's `processing` is settling and only its exact `livemode` literals
+  are read. The guest-link guard counts any payable checkout, a guest tap that finds the link paid
+  shows the paid page, and the owner's order names the rail Continue opens (`resume_provider`).
+
+## Wassla: payout setup says what is open, and offers only what the server accepts (F1, 2026-11-26)
+
+- Phone test 2 (plan 1.3): with payout profiles off, `GET /api/payouts/methods` was a bare 404 and the
+  owner saw the payout pages as broken; with them on, the read offered actions the server refused.
+  Server only, no migration, no switch, no new rail. Nothing deployed.
+- One gate, `payout_mobile.setup_gate`, read from the checks that refuse each write, decides every
+  action, choice and reason. The two member reads answer 200 with the stored setup and a new `setup`
+  block (`available`, `unavailable_reason`, `preference_options`); each rail adds `selectable` and
+  `unavailable_reason`. Writes refuse with stable codes: `payout_profiles_disabled` (409, was 404),
+  `payout_traveler_required` (403, now on the Stripe routes too), `stripe_connect_no_countries` (409)
+  beside the existing ones. History detail shows only its funded rail's usable setup actions. Funding,
+  revisions, review and execution untouched. Detail and the F2 shapes:
+  `docs/PHASE_F1_PAYOUT_AVAILABILITY.md`.
+- Round 2 (Astra review of `317b55e`): funding and preference changes take one per-traveler method-set
+  lock, so funding never reads half a change (a pre-existing race; two-connection PostgreSQL test).
+  Every write meets the read's refusal order. A CCP number has at most ten digits and its RIP must be
+  `00799999` plus that number; masks never show more than half of it. An account of another country or
+  an unresolved creation is no longer offered as a new setup; a Stripe failure after binding keeps the
+  account and the retry finishes it. The DZD read carries the common contract.
+- Round 3 (Astra review of `f3f37a3`): onboarding binds only the method version it started on, so a
+  preference committed while Stripe answers is never overwritten (409 `payout_preference_changed`; an
+  account Stripe created meanwhile is kept, unbound). The read and onboarding share one account country
+  decision. An ambiguous creation is recovered with its own key and country, per platform and mode, and a
+  refused recovery search no longer opens a second Stripe account. Refresh locks the method before the
+  account, as onboarding does. The read offers `resume_eur_setup` while Stripe still needs the traveler.
+- Round 4 (Astra review of `ee1e477`): one root cause behind three blockers. Every onboarding call now
+  serves one declaration, the method's current version and its country, and each Stripe account call is
+  tied to it: a named country is only an assertion; a creation's identity includes its declaration, so a
+  request is sent or replayed only for the declaration it was made for, while current and open, and is
+  otherwise only looked for by its own operation; answers are written back conditionally; binding and
+  the hosted link are checked under the method lock. The read decides from the configured platform and
+  mode only, and `account_country` names only an account's own closed country. The unused
+  `resume_account` path is removed.
+- Round 5 (Astra review of `c559318`): a preference change could still commit between onboarding's
+  account-creation intent and its POST. One per-traveler advisory lock now keeps an onboarding call and
+  EUR preference changes from overlapping: onboarding holds it from reading the declaration to handing
+  out the link, the preference write takes it before User, and nothing else takes it. Onboarding
+  refuses a closed rail first, as the read does; a replayed creation is dated by its first request;
+  refresh and dashboard refuse an account from another platform or mode before Stripe. Real-thread
+  PostgreSQL tests for each overlap.
 
 ## Wassla: the bell names the ticket decision (N2, 2026-11-26)
 
@@ -71,24 +401,6 @@
   alternate-pair selection, every hard gate, covered legs and price inputs are unchanged, shown by a
   before/after recording of every evaluation in nine test apps. Helper knowledge updated. Detail and
   the M2 handoff: `docs/PHASE_M1_ROUTE_STOP_REASONS.md`.
-
-## Wassla: profile photos in the app, chat included (P3B, 2026-11-25)
-
-- Ismail's phone test of 2026-11-24, fix plan P3B, on the server of P3A and P3C. The app only; no
-  migration, no Go change. Nothing deployed, and a phone needs a new build to see it.
-- Profile has a "Profile photo" section after the verification card: camera or library (resized to
-  1024 px by the phone), a centred-square preview, a confirmation before removing, and every state (empty,
-  uploading, active, removed by Wassla with the staff's reason, too large, unsupported type, inactive
-  account, storage unavailable, offline, general error, camera refused). An upload is sent once and never
-  retried by the app; any HTTP 413 reads as "too large". If the phone ends the app while a picker is open,
-  the photo is never recovered, and one a late copy of another pick might have answered is refused (a
-  photo's disk cache keeps the version and bytes only, never the signed address).
-- `AppAvatar` draws a photo through `CachedNetworkImage`, cached by the photo's version, with initials
-  while loading and on error. Photos show wherever a person is named, guests included: person rows, trip,
-  request and profile cards, Find Travelers, the person page, alerts, proposals, the chat list and a new
-  avatar slot in the chat header (a deleted counterparty shows initials). `avatar_url` is gone from the
-  app. Helper knowledge `accounts-and-verification.md` now describes the screens. Detail and the
-  screenshots (`docs/screenshots/p3b/`): `docs/PHASE_P3B_PROFILE_PHOTOS_APP.md`.
 
 ## Wassla: chat photos, server side (P3C, 2026-11-24)
 

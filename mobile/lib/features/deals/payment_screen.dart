@@ -138,6 +138,15 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
     final isTraveler = perspective == MoneyPerspective.traveler;
     final key = (dealId: dealId, isTraveler: isTraveler);
     final payment = ref.watch(_dealPaymentProvider(key));
+    final reference = isTraveler ? null : payment.value?.order?.publicReference;
+    final currentOrder = reference == null
+        ? null
+        : ref.watch(paymentOrderProvider(reference));
+
+    void refresh() {
+      if (reference != null) ref.invalidate(paymentOrderProvider(reference));
+      ref.invalidate(_dealPaymentProvider(key));
+    }
 
     return AppScaffold(
       topBar: AppTopBar(
@@ -145,16 +154,16 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
         showBack: true,
       ),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(_dealPaymentProvider(key)),
+        onRefresh: () async => refresh(),
         child: AsyncView<DealPaymentState>(
           value: payment,
-          onRetry: () => ref.invalidate(_dealPaymentProvider(key)),
+          onRetry: refresh,
           loading: () => ListView(
             padding: AppScrollPadding.page(context),
             children: const [SkeletonDetail()],
           ),
           data: (state) {
-            final order = state.order;
+            final order = isTraveler ? state.order : currentOrder?.value;
             if (!isTraveler && order != null && order.status.isSettled) {
               return _SettledResult(
                 order: order,
@@ -176,14 +185,19 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
                 else
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpace.xl),
-                    child: _Summary(state: state, isTraveler: isTraveler),
+                    child: _Summary(
+                      state: state,
+                      order: order,
+                      isTraveler: isTraveler,
+                    ),
                   ),
 
                 if (isTraveler)
                   _TravelerView(state: state)
                 else
                   _SenderView(
-                    state: state,
+                    reference: reference,
+                    order: order,
                     dealId: dealId,
                     onPhaseChanged: _onCheckoutPhase,
                     onSettled: () {
@@ -201,15 +215,21 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.state, required this.isTraveler});
+  const _Summary({
+    required this.state,
+    required this.order,
+    required this.isTraveler,
+  });
 
   final DealPaymentState state;
+  final PaymentOrder? order;
   final bool isTraveler;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final order = state.order;
+    final locale = Localizations.localeOf(context);
+    final depositOrder = order;
 
     // The traveller is told what they earn; the sender what they owe. Same
     // deal, two true sentences.
@@ -275,8 +295,13 @@ class _Summary extends StatelessWidget {
               if (order?.depositCredit != null &&
                   order!.depositCredit!.isPositive)
                 MoneyLine.credit(
-                  label: l.moneyDepositPaid,
-                  amount: order.depositCredit!,
+                  // A deposit paid in another currency cannot pay a euro
+                  // price; it counts toward Wassla's fee, and the label says
+                  // so rather than leaving the sender to wonder.
+                  label: order!.depositCreditKind == 'fee'
+                      ? l.moneyDepositPaidFee
+                      : l.moneyDepositPaid,
+                  amount: order!.depositCredit!,
                 ),
               if (order?.outstanding != null)
                 MoneyLine.total(
@@ -285,11 +310,44 @@ class _Summary extends StatelessWidget {
                 ),
             ],
           ),
+          if (depositOrder != null &&
+              depositOrder.depositCreditKind == 'fee' &&
+              depositOrder.hasCredit) ...[
+            const SizedBox(height: AppSpace.lg),
+            InfoNotice(
+              message: l.moneyDepositFeeNotice(
+                _depositCurrencyName(l, depositOrder.depositCurrency),
+              ),
+              icon: Icons.receipt_long_outlined,
+            ),
+          ],
+          if (depositOrder != null &&
+              depositOrder.depositUnused.isPositive) ...[
+            const SizedBox(height: AppSpace.lg),
+            InfoNotice(
+              message: [
+                l.moneyDepositRefundNotice(
+                  depositOrder.depositUnused.format(locale),
+                  _depositCurrencyName(l, depositOrder.depositCurrency),
+                ),
+                if (depositOrder.depositCurrency.toUpperCase() == 'DZD')
+                  l.moneyDepositRefundDzdNote,
+              ].join(' '),
+              icon: Icons.undo_rounded,
+            ),
+          ],
         ],
       ],
     );
   }
 }
+
+/// The deposit's currency in the reader's language. Only EUR and DZD are
+/// collected; an absent or unexpected code reads as euros, the canonical one.
+String _depositCurrencyName(L l, String currency) =>
+    currency.toUpperCase() == 'DZD'
+    ? l.moneyCurrencyDinars
+    : l.moneyCurrencyEuros;
 
 /// What the traveller may know: whether it is funded, and nothing else.
 class _TravelerView extends StatelessWidget {
@@ -387,13 +445,15 @@ class _SettledResult extends ConsumerWidget {
 
 class _SenderView extends StatelessWidget {
   const _SenderView({
-    required this.state,
+    required this.reference,
+    required this.order,
     required this.dealId,
     required this.onSettled,
     required this.onPhaseChanged,
   });
 
-  final DealPaymentState state;
+  final String? reference;
+  final PaymentOrder? order;
   final int dealId;
   final VoidCallback onSettled;
   final ValueChanged<CheckoutPhase> onPhaseChanged;
@@ -401,9 +461,9 @@ class _SenderView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final order = state.order;
+    final reference = this.reference;
 
-    if (order == null) {
+    if (reference == null) {
       // No balance order yet — the deal is not at a payable stage. Saying so
       // is better than an empty screen with a dead button.
       return InfoNotice(
@@ -414,14 +474,13 @@ class _SenderView extends StatelessWidget {
     }
 
     return CheckoutSection(
-      key: ValueKey(order.publicReference),
-      orderReference: order.publicReference,
-      order: order,
+      key: ValueKey(reference),
+      orderReference: reference,
       onSettled: onSettled,
       onPhaseChanged: onPhaseChanged,
       exitAction: PaymentResultAction(
         label: l.paymentSuccessViewDeliveryAction,
-        onPressed: () => context.leavePaymentForDeal(order.dealId ?? dealId),
+        onPressed: () => context.leavePaymentForDeal(order?.dealId ?? dealId),
       ),
     );
   }

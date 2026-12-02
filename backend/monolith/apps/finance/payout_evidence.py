@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import uuid
 from io import BytesIO
 from pathlib import PurePosixPath
 
@@ -10,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.views.decorators.debug import sensitive_variables
 from PIL import Image, UnidentifiedImageError
 
-from apps.core.storage import storage_for
+from apps.core.storage import StorageNotConfigured, storage_for
 from apps.admin_panel.services import record_admin_action
 from .models import PayoutEvidence
 from .payout_profiles import require_capabilities, _traveler
@@ -42,14 +41,35 @@ FORMATS = {
 }
 
 
+def require_evidence_store():
+    """Refuse unless the private store a cheque upload writes to has a key and bucket.
+
+    Configuration only, no network call: an outage of a configured store still
+    surfaces on the upload itself as `payout_evidence_unavailable`. A DZD profile
+    submission asks it too, because Finance reviews the cheque from that store.
+    """
+    storage_for("payout").require_bucket()
+
+
+def evidence_store_configured():
+    """`require_evidence_store` as the read model asks it."""
+    try:
+        require_evidence_store()
+    except StorageNotConfigured:
+        return False
+    return True
+
+
 @sensitive_variables()
 def upload_evidence(*, actor, upload, purpose="account_document"):
     if purpose == "account_document":
         _traveler(actor)
+        prefix = "payout/account-documents"
     elif purpose == "transfer_receipt":
         require_capabilities(
             actor, "view_payout_sensitive", "view_payout_evidence", "retry_payouts"
         )
+        prefix = "payout/transfer-receipts"
     else:
         raise ValidationError("Invalid evidence purpose.")
     body = upload.read(MAX_BYTES + 1)
@@ -77,7 +97,6 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
     evidence = PayoutEvidence(
         owner=actor,
         purpose=purpose,
-        object_key=f"payout/{'account-documents' if purpose == 'account_document' else 'transfer-receipts'}/{uuid.uuid4().hex}",
         digest=hashlib.sha256(body).hexdigest(),
         mime_type=expected_mime,
         size_bytes=len(body),
@@ -88,10 +107,11 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
         model="PayoutEvidence",
         record=evidence.public_reference,
         field="image",
-    )
+    ).encode()
+    evidence.object_key = f"{prefix}/{hashlib.sha256(envelope).hexdigest()}"
     evidence.encryption_key_id = json.loads(envelope)["kid"]
     storage_for("payout").put(
-        evidence.object_key, envelope.encode(), "application/octet-stream"
+        evidence.object_key, envelope, "application/octet-stream"
     )
     evidence.save()
     record_admin_action(

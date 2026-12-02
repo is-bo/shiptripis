@@ -7,6 +7,8 @@ import re
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import Client, SimpleTestCase, TestCase, override_settings
@@ -18,6 +20,9 @@ from apps.admin_panel.tests.two_step_helpers import staff_login
 
 from .test_l15_keys import PAGES
 from .world import make_staff
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 #: What every assistant must be told, as the server words it. The skill names
 #: only these few fields; `guide` carries the rest (plan L17 content rules).

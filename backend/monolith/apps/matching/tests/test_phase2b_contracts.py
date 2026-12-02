@@ -31,7 +31,7 @@ from apps.matching.models import Match, Offer
 from apps.parcels.models import ParcelRequest
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 
-from .test_phase2_matching import _approve_kyc, _location, _request, _user
+from .test_phase2_matching import _approve_kyc, _journey, _leg, _location, _request, _user
 
 
 class _AuthedRequest:
@@ -42,7 +42,7 @@ class _AuthedRequest:
 
 
 class Phase2BContractTestCase(TestCase):
-    """One DRIVE journey, one off-node request, sender-first negotiation."""
+    """One DRIVE journey, one request between its end stops, sender-first negotiation."""
 
     def setUp(self):
         # Discovery is scope-throttled; a shared cache would make these
@@ -64,22 +64,24 @@ class Phase2BContractTestCase(TestCase):
             "36.705000",
             "4.010000",
             owner=self.sender,
+            place=self.origin.canonical_place,
         )
         self.dropoff = _location(
             "Sender dropoff",
             "36.795000",
             "4.190000",
             owner=self.sender,
+            place=self.destination.canonical_place,
         )
 
-        self.journey = Journey.objects.create(
+        self.journey = _journey(
             traveler=self.traveler,
             start_location=self.origin,
             destination_location=self.destination,
             status=Journey.Status.ACTIVE,
             published_at=self.at,
         )
-        self.first_leg = JourneyLeg.objects.create(
+        self.first_leg = _leg(
             journey=self.journey,
             position=0,
             mode=JourneyLeg.Mode.DRIVE,
@@ -90,7 +92,7 @@ class Phase2BContractTestCase(TestCase):
             capacity_kg=Decimal("20.00"),
             distance_meters=120_000,
         )
-        self.second_leg = JourneyLeg.objects.create(
+        self.second_leg = _leg(
             journey=self.journey,
             position=1,
             mode=JourneyLeg.Mode.DRIVE,
@@ -164,8 +166,10 @@ class Phase2BQuoteVersusExplainTests(Phase2BContractTestCase):
             "delivery_request",
             "journey",
             "compatibility",
+            "route_difference",
             "pricing",
         }
+        assert quote.data["route_difference"] is None
         assert "ranking" not in quote.data
         for internal in ("checks", "distance_components", "capacity_remaining_by_leg"):
             assert internal not in quote.data["compatibility"]
@@ -474,7 +478,7 @@ class Phase2BOfferActionTests(Phase2BContractTestCase):
 
         second_traveler = _user("p2b-second-traveler@example.com")
         _approve_kyc(second_traveler, "p2b-second-traveler")
-        second_journey = Journey.objects.create(
+        second_journey = _journey(
             traveler=second_traveler,
             start_location=self.origin,
             destination_location=self.destination,
@@ -484,7 +488,7 @@ class Phase2BOfferActionTests(Phase2BContractTestCase):
         for position, (origin, destination) in enumerate(
             ((self.origin, self.midpoint), (self.midpoint, self.destination))
         ):
-            JourneyLeg.objects.create(
+            _leg(
                 journey=second_journey,
                 position=position,
                 mode=JourneyLeg.Mode.DRIVE,
@@ -574,7 +578,7 @@ class Phase2BDiscoveryContractTests(Phase2BContractTestCase):
         for index in range(4):
             other = _user(f"p2b-extra-traveler-{index}@example.com")
             _approve_kyc(other, f"p2b-extra-{index}")
-            journey = Journey.objects.create(
+            journey = _journey(
                 traveler=other,
                 start_location=self.origin,
                 destination_location=self.destination,
@@ -584,7 +588,7 @@ class Phase2BDiscoveryContractTests(Phase2BContractTestCase):
             for position, (origin, destination) in enumerate(
                 ((self.origin, self.midpoint), (self.midpoint, self.destination))
             ):
-                JourneyLeg.objects.create(
+                _leg(
                     journey=journey,
                     position=position,
                     mode=JourneyLeg.Mode.DRIVE,

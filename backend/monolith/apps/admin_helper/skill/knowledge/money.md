@@ -5,7 +5,7 @@ Related files: pricing.md (how the price and commission are set), deliveries.md 
 
 ## What currency is money held in?
 - EUR is the real currency. Every amount is stored as whole euro cents (1250 = 12.50 EUR).
-- DZD (dinars) only appears at the edges: Chargily charges the sender in DZD, and the DZD manual payout pays the traveler in DZD. Both are converted from EUR with the exchange rate setting.
+- The traveler accepts EUR, DZD or both for future deals. Stripe collects and pays out in EUR. Chargily collects in DZD and the traveler is paid in DZD manually. DZD collection and payout use the same frozen rate against canonical EUR cents.
 - Conversion: `EUR cents x rate / 100`, always rounded UP to a whole dinar. Example: 12.00 EUR at rate 150 DZD per EUR = 1800 DZD. 12.34 EUR = 1851 DZD (1851.00 exactly, no rounding needed here); 10.01 EUR at 150.25 = 1504.0025 so 1505 DZD.
 - The rate is a setting: Settings > "Chargily exchange rate" card, field "DZD for €1" (up to 6 decimals) with a required "Rate source or reason". Stored key `payments.chargily.eur_dzd_rate_micros`, shown read-only as "Chargily EUR→DZD rate". Seeded value 150 DZD per EUR is a placeholder; staff must set it. A rate above 100,000 DZD per EUR is refused as a typing error.
 - The rate is frozen on each payment attempt when checkout starts. Changing it later changes nothing already started. The traveler's DZD payout amount is also frozen when the deal is funded (see the DZD payout section for which rate).
@@ -38,7 +38,8 @@ Order statuses: `pending`, `partially_paid`, `paid`, `refund_pending`, `partiall
 - The recommendation is based on the straight-line pickup-to-delivery distance with no detour or urgency; Boost does not change it.
 - The sender may choose another amount: minimum 3.00 EUR (`chosen_min_eur_cents` 300), maximum the whole obligation (chosen reward + commission + any Boost with its commission). The 7 EUR cap is NOT a limit on a chosen deposit. Errors: `deposit_below_minimum` ("That deposit is below the minimum."), `deposit_above_obligation` ("A deposit cannot exceed the amount it is paid against.").
 - A chosen deposit can only be changed while its order is pending, nothing paid, no open checkout (`deposit_checkout_in_progress`: "Finish or abandon the open checkout before changing the deposit.").
-- When a traveler's offer is accepted, a paid deposit is credited 100% toward the deal balance (not an extra fee). The credit is used at most once. If the deposit equals the whole total, the deal is funded straight away.
+- A paid deposit can cover part or all of the deal when its rail matches the traveler's currency; a credited DZD deposit also fixes the balance and award rate. The credit is used at most once.
+- A deposit paid in another currency does not block acceptance. It pays only Wassla's fee (credit = the smaller of deposit paid and the deal's platform total: commission plus any Boost commission); the traveler is paid in full on their own rail, and the unused part is refunded to the sender on the deposit's own payment once the deal is funded (refund reason `deposit_unused`; a Chargily refund waits in the manual queue). A same-currency deposit larger than the agreed total has its excess refunded the same way. Acceptance or a balance checkout still needs a usable rail: in a live/production deployment a euro traveler without a payout account is refused with `payout_account_required` ("The traveler must set up their euro payout account first.").
 - App text: "If nobody takes it, or you cancel before accepting an offer, you get it back in full." When the request deadline passes unmatched, a scheduled job refunds the deposit (reason "Request expired unmatched"; extra wait `expiry_grace_seconds`, seeded 0).
 - Settings keys are in Settings, payments section. Quoted order amounts are frozen on the order, so later setting changes do not alter them.
 <!-- src: finance/policy.py, finance/services.py quote_posting_deposit/ensure_posting_deposit_order/apply_posting_deposit_credit, mobile l10n depositRefundNote -->
@@ -70,12 +71,12 @@ Unapplied payment: money captured that no order could take (for example the orde
 
 ## When is a deal "funded"?
 When the deal balance order is fully covered (cash paid plus deposit credit). Then: the deal moves to funded, the ledger records the sender's money as held (traveler part and platform commission part), a Boost's traveler/platform split is recorded, and the traveler's payout record is created (amount = traveler reward plus the whole Boost). Exact locations unlock after funding (see deliveries.md). If the grace time after acceptance runs out unpaid, the deal expires (`payment_grace_seconds`, seeded 3600 s = 1 hour, no console form; see deliveries.md).
-Rule: when payout profiles are on (deployment flag `PAYOUT_PROFILES_ENABLED`), the sender cannot start paying the deal balance until the traveler has a payout method that fits the chosen rail ("Payout preference required before funding."). An EUR payout method also needs Stripe funding ("This payout requires Stripe funding.").
+New deal funding waits for payout profiles and the traveler's explicit currency choice, including when deposit credit could cover it fully. The server offers only accepted rails and checks the current choice again when it applies a capture. A genuine incompatible capture is recorded once and refunded on its original rail. The existing initial posting deposit can still be collected before a traveler is selected; if it was paid in another currency it pays only the platform fee, and the rest is refunded once the deal is funded.
 <!-- src: finance/services.py _fund_deal_if_covered, payout_snapshots.preflight, core/policy_display -->
 
 ## Who can request a refund and for what reasons?
 - Only staff with capability `issue_refunds` (Finance and Super Admin) can request a refund by hand: Finance > Payments, open a succeeded payment, "Request refund". Form: "Refund amount (€)" (min 0.01), "Reason", plus the tick-box "I understand the provider may receive this refund request immediately." Users cannot request refunds themselves; refunds also start automatically from the platform.
-- Reasons: Request expired unmatched (`deposit_expiry`), Sender cancelled before acceptance (`sender_cancelled`), Payment could not be applied (`unapplied_payment`), Deal cancelled before funding (`deal_cancelled`), Administrative refund (`admin`), Deal cancelled after funding (`deal_cancelled_funded`), Dispute resolution (`dispute_resolution`), Verified no-show (`no_show`).
+- Reasons: Request expired unmatched (`deposit_expiry`), Sender cancelled before acceptance (`sender_cancelled`), Payment could not be applied (`unapplied_payment`), Unused part of a deposit returned (`deposit_unused`; the automatic refund of the part of a posting deposit its deal did not need), Deal cancelled before funding (`deal_cancelled`), Administrative refund (`admin`), Deal cancelled after funding (`deal_cancelled_funded`), Dispute resolution (`dispute_resolution`), Verified no-show (`no_show`).
 - Only a `succeeded` payment that an order took can be refunded ("Only a succeeded attempt can be refunded.").
 - Partial refunds are allowed. Total refunds on one payment can never exceed what it captured: "A refund cannot exceed the captured amount." Money already reserved for a traveler payout cannot also be refunded: "This capture is reserved for a Traveler payout and cannot also fund a refund of this size."
 - Asking twice for the same payment and reason returns the existing refund (no double refund).
@@ -130,7 +131,8 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - `payout_preference_required`: traveler has not chosen a payout method; nowhere to send.
 - `payout_setup_required`: method chosen but not ready (EUR account not verified, or DZD profile not approved).
 - `fx_snapshot_missing`: DZD amount cannot be fixed without a rate (rate missing at funding).
-- `funding_route_unavailable`: EUR payout but the sender paid by Chargily or mixed funding (EUR needs Stripe funding).
+- `funding_route_unavailable`: an existing payment source is incompatible with the route or its required funding setup. Every applied source that funds a payout must match its rail, currency, mode and, for DZD, frozen rate; a posting deposit credited in another currency is fee money and is never a payout source. A credit larger than the deal's platform total still refuses.
+- `payout_account_required`: an acceptance or a balance checkout was refused because the traveler's euro payout account is missing in a live/production deployment ("The traveler must set up their euro payout account first.").
 - `provider_mode_mismatch`: payout account is in a different TEST/LIVE mode.
 - `funding_mode_unknown`: old payment with unknown TEST/LIVE mode.
 - `legacy_instruction_required`: old payout from before versioned instructions; not settled by this system.
@@ -142,6 +144,7 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 
 ## How does the EUR payout (Stripe Connect) work?
 - Changing payout setup (choosing a payout method, the DZD profile and its proof, Stripe onboarding, refresh and dashboard) needs a confirmed email since L18A: otherwise `email_verification_required`, nothing saved. Reading it does not. Reason: someone who opened an account under another person's email must not leave a payout method behind for the real owner to inherit.
+- When payout setup cannot be changed, the Payout methods read still shows the saved choice and history, offers no button, and names the reason; a direct change is refused with the same code: `payout_profiles_disabled` (deployment flag off), `payout_traveler_required` (sender-only, deactivated or banned account), `email_verification_required`, `stripe_connect_unavailable` (EUR onboarding off), `stripe_connect_no_countries` (EUR on, no country enabled), `payout_country_unsupported` (that country not enabled; use DZD), `payout_evidence_unavailable` (private cheque store missing or down: no DZD form, choosing DZD still works), `payout_setup_in_progress` (a Stripe account is being created: the EUR country and EUR on/off wait, and "continue setup" finishes it). A Stripe outage is `stripe_connect_provider_error`, nothing changed.
 - Traveler sets up a Stripe connected account (Profile, Payout methods, "Set up EUR payouts"), declares the legal country of the account. Allowed countries are FR, DE, ES at most, and only those the deployment lists as enabled (empty by default). Algeria is deliberately not allowed; those travelers use DZD ("If your country is not listed, use DZD payouts.").
 - Two steps: (1) platform Transfer moves EUR into the traveler's Stripe account; (2) Stripe bank payout to their IBAN. Traveler counts as paid only when the bank payout is `paid`. A failed bank payout is retried by creating another bank payout, never a new Transfer.
 - Automatic execution needs ALL: deployment flags (payout profiles, Stripe Connect, Connect payouts on) AND the setting `payments.payout.auto_stripe_enabled` (seeded false). Otherwise payouts wait (checked every 6 h). No manual "Pay" button exists on this rail.
@@ -204,8 +207,8 @@ Roles: Ops, Support, Finance, Trust / Verification, Super Admin (all codes).
 <!-- src: finance/operations.py, admin_panel/staff_actions.py FINANCE_JOB_KINDS, console_views.py payment_detail, console_forms.py, finance_dashboard_labels.py -->
 
 ## Is there a wallet?
-No. The old wallet and withdrawal tables and the old payment intent tables are history only (view-only in the Django admin, API removed). All V1 money uses orders, attempts, refunds, ledger and payouts. Do not tell users they have a wallet balance.
-<!-- src: wallet/models.py, payments/models.py docstrings -->
+No. All money uses orders, attempts, refunds, ledger and payouts. Do not tell users they have a wallet balance.
+<!-- src: finance/models.py -->
 
 ## Not covered here
 - Live values of settings (current rate, provider switches): the code only has the shipped defaults; the live values are on the Settings page.

@@ -572,8 +572,6 @@ class AdminRequestListView(StaffAPIView):
                 "description",
                 "sender__email",
                 "sender__full_name",
-                "pickup_city",
-                "delivery_city",
             ),
             tracking_paths=tracking_search.REQUEST,
         )

@@ -106,7 +106,6 @@ Other statuses:
 - Leg progress report: `at_port`, `departed`, `arrived`, given by the traveler or staff. It moves no money and no deal status; it is copied to the deal timeline.
 - Proof (flight proof): evidence a leg is real. Status `pending`, `approved`, `rejected`; resubmitting keeps history. Reviewed in the console at Verification > flight proofs.
 - Schedule change: the traveler changes times. Statuses `pending_senders`, `applied`, `withdrawn`. Each sender answers `pending`, `accepted`, `declined`. Needed when the new arrival misses the deadline (`deadline`), moves the arrival by more than 360 minutes (`shift`), or moves the pickup (`pickup`). 360 min is a Settings value (marketplace > route change).
-- Legacy trip (`Trip`): older single-trip model with `draft`, `active`, `in_transit`, `delivered`, `completed`, `cancelled`. Journeys replace it.
 - Leg reminders: traveler nudged 30 min after planned departure, 60 min after planned arrival, repeat every 180 min, max 2 repeats (Settings: marketplace > reminders). Only for legs carrying a funded parcel.
 <!-- src: apps/trips/models.py, apps/trips/services.py, apps/trips/progress.py, apps/core/marketplace_policy.py -->
 
@@ -117,11 +116,11 @@ Other statuses:
 | Payment order | One amount to collect. Purpose: `posting_deposit`, `deal_balance` (`boost` exists but is not used). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
 | Payment attempt | One try to pay an order at a provider. `created`, `checkout_pending`, `processing`, `succeeded`, `failed`, `expired`, `cancelled`. Checkout attempt lives 3600 s (Settings: Payments > Checkout). |
 | Provider | Stripe (EUR cards), Chargily (Algerian cards / Edahabia, DZD). A mock provider exists for tests only and is forbidden in production. |
-| Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
+| Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, unused part of a deposit returned, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
 | Ledger | Append-only money journal. Entry kinds: customer payment, deposit credit, deal funding, boost allocation, refund, payout, correction. |
 | Payout | What the traveler receives. Statuses below. |
 | Payout method | How a traveler is paid: Stripe connected account or manual settlement. Status `setup_required`, `pending_review`, `ready`, `needs_attention`, `unavailable`, `disabled`. |
-| Hold | Money locked for a deal (sender's funds in escrow until release or refund). Old wallet model: `open`, `released`, `reversed`. Also "payout hold" = finance blocks a payout manually. |
+| Hold | Money locked for a deal (sender's funds in escrow until release or refund). Also "payout hold" = finance blocks a payout manually. |
 | Protection window | The 48 h after delivery confirmation before the payout can be released. |
 | Reconciliation | Checking Wassla's records match what Stripe/Chargily say, and fixing differences. Runs as background jobs (provider reconcile, refund reconcile, payout reconcile). |
 | Commission | Wassla fee charged on top of the reward (25% seeded, rounded up to a cent). |
@@ -170,9 +169,8 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 ## What is NOT in the app?
 
 - Professional transporters and courier handoff: not in the app.
-- Kaba / ProductRequest (traveler buys a product): retired in V1. The old model still sits in code but is not an active feature.
+- Buying goods on behalf of a sender is outside the app's scope.
 - Sea legs: coded but off by default.
-- Old wallet, payments and verification modules (DZD wallet, mock payment intents, match-based handover codes) are not routed in the API; the active money system is the finance module.
 - Dynamic surge pricing: none. The suggested price has only a fixed urgency add-on for tight deadlines (see the pricing file).
 - Vehicle or transport proof for drive legs: none. Only flight and ferry legs need a ticket proof.
 - Staff screen to read chat messages: none.

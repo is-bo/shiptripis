@@ -3,10 +3,9 @@
 Endpoints:
   GET  /api/parcels                         — list (mine, ?status=, ?kind=)
   POST /api/parcels/media                   — stage the required item photo
-  POST /api/parcels/delivery                — legacy airport/DZD compat write
   POST /api/parcels/delivery/v1             — create a canonical-place request
-  POST /api/parcels/product                 — retired (410 Gone)
   GET  /api/parcels/<id>                    — retrieve
+  PATCH /api/parcels/<id>                   — update (owner only, while open)
   POST /api/parcels/<id>/cancel             — cancel (owner only, while open)
   POST /api/parcels/<id>/media              — attach a further photo
   GET  /api/parcels/<id>/media/<mid>/url    — short-lived signed read
@@ -37,8 +36,10 @@ from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
 from apps.core.phase4_policy import InvalidPhase4Policy, phase4_policy
 from apps.core.storage import (
+    ImageRejected,
     ext_for_content_type,
     image_bytes_match_extension,
+    jpeg_without_metadata,
     make_key,
     put_object,
     s3_client,
@@ -67,12 +68,18 @@ from .serializers import (
     DeliveryV1CreateSerializer,
     ParcelMediaSerializer,
     ParcelRequestSerializer,
+    ParcelUpdateSerializer,
 )
 from .services import (
     ParcelCancellationForbidden,
     ParcelHasDeal,
     ParcelNotCancellable,
+    ParcelNotUpdatable,
+    ParcelUpdateForbidden,
+    ParcelUpdateHasDeal,
     cancel_delivery_request,
+    effective_weight_kg,
+    update_delivery_request,
 )
 
 logger = logging.getLogger(__name__)
@@ -94,9 +101,9 @@ class _RejectedUpload(Exception):
 
 
 def _read_image_upload(request: Request, *, field: str = "photo"):
-    """Validate one uploaded image and return ``(upload, bytes, extension)``.
+    """Validate one uploaded image and return the JPEG the server stores.
 
-    Three parcel endpoints accept an image and each has to make the same four
+    Two parcel endpoints accept an image and each has to make the same four
     judgements. Sharing them is not only less code: it is the only way the
     *bytes* check cannot be forgotten on one of them. A declared content type
     is a claim by the caller, so Pillow parses the real header and the
@@ -131,18 +138,21 @@ def _read_image_upload(request: Request, *, field: str = "photo"):
             )
         )
     body = upload.read()
-    if not image_bytes_match_extension(body, ext):
+    try:
+        if not image_bytes_match_extension(body, ext):
+            raise ImageRejected("declared type does not match")
+        return jpeg_without_metadata(body)
+    except ImageRejected:
         raise _RejectedUpload(
             _error(
                 "parcel_photo_media_type_unsupported",
                 "File content is not a valid image of the declared type.",
                 status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             )
-        )
-    return upload, body, ext
+        ) from None
 
 
-def _store_image(*, key_prefix: str, body: bytes, ext: str, content_type: str):
+def _store_image(*, key_prefix: str, body: bytes):
     """Write one image to the private parcel bucket, or refuse cleanly.
 
     The bucket is ``S3_BUCKET_PARCEL`` — Django's own credential, the same
@@ -155,9 +165,9 @@ def _store_image(*, key_prefix: str, body: bytes, ext: str, content_type: str):
     """
 
     bucket = storage_for("parcel").require_bucket()
-    key = make_key(key_prefix, ext)
+    key = make_key(key_prefix, "jpg")
     try:
-        put_object(bucket=bucket, key=key, body=body, content_type=content_type)
+        put_object(bucket=bucket, key=key, body=body, content_type="image/jpeg")
     except Exception:
         # The provider's message names buckets, keys and credentials. It goes
         # to the log with the request id and never to the phone.
@@ -180,15 +190,12 @@ def _read_queryset():
         locality__active=True,
     ).select_related("locality", "locality__parent")
     return with_lifecycle(ParcelRequest.objects.all()).select_related(
-        "origin",
-        "destination",
         "sender",
         "deliveryrequest",
         "deliveryrequest__pickup_location",
         "deliveryrequest__delivery_location",
         "deliveryrequest__pickup_place",
         "deliveryrequest__delivery_place",
-        "productrequest",
     ).prefetch_related(
         "media",
         "deliveryrequest__deals",
@@ -307,14 +314,15 @@ class DeliveryV1CreateView(APIView):
         # before a row exists -- and because a client cannot be trusted to have
         # checked it, whatever the posting screen showed them.
         try:
+            weight_kg = effective_weight_kg(
+                category=data["category"],
+                actual_weight_kg=data.get("actual_weight_kg"),
+            )
             price_quote = quote_posting_price(
                 delivery_request=posting_draft_request(
-                    schema_version=3,
                     pickup_place=pickup_place,
                     delivery_place=delivery_place,
-                    pickup_location=pickup_location,
-                    delivery_location=delivery_location,
-                    actual_weight_kg=data["actual_weight_kg"],
+                    actual_weight_kg=weight_kg,
                     length_cm=data.get("length_cm"),
                     width_cm=data.get("width_cm"),
                     height_cm=data.get("height_cm"),
@@ -391,6 +399,7 @@ class DeliveryV1CreateView(APIView):
                 initial_status=initial_status,
                 price_quote=price_quote,
                 boost_eur_cents=boost_eur_cents,
+                weight_kg=weight_kg,
             )
         except _DepositRefused as refusal:
             return _finance_refusal_response(refusal.cause)
@@ -409,6 +418,7 @@ class DeliveryV1CreateView(APIView):
         initial_status: str,
         price_quote,
         boost_eur_cents: int,
+        weight_kg,
     ) -> Response:
         with transaction.atomic():
             from apps.accounts.deletion import hold_active_member
@@ -453,22 +463,18 @@ class DeliveryV1CreateView(APIView):
                 # the same 0 -> chosen row a Boost set a minute later writes.
                 boost_eur_cents=0,
                 kind=ParcelRequest.Kind.DELIVERY,
-                schema_version=3,
                 status=initial_status,
-                origin=None,
-                destination=None,
                 pickup_place=pickup_place,
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
                 delivery_location=delivery_location,
-                weight_kg=None,
                 item_type=data["category"],
                 description=data["description"],
                 deadline_at=data["deadline_at"],
                 target_traveler=data.get("target_traveler"),
                 ready_window_start=data["ready_window_start"],
                 ready_window_end=data["ready_window_end"],
-                actual_weight_kg=data["actual_weight_kg"],
+                actual_weight_kg=weight_kg,
                 length_cm=data.get("length_cm"),
                 width_cm=data.get("width_cm"),
                 height_cm=data.get("height_cm"),
@@ -485,7 +491,6 @@ class DeliveryV1CreateView(APIView):
                 customs_responsibilities_understood=data[
                     "customs_responsibilities_understood"
                 ],
-                base_amount_dzd=None,
             )
             # The photo is attached in the same commit as the request it
             # belongs to. There is therefore no window in which a request
@@ -540,7 +545,6 @@ class DeliveryV1CreateView(APIView):
                     "parcel_id": parcel.id,
                     "kind": parcel.kind,
                     "sender_id": request.user.id,
-                    "schema_version": parcel.schema_version,
                     "currency": "EUR",
                     "status": parcel.status,
                 },
@@ -560,16 +564,18 @@ class DeliveryV1CreateView(APIView):
 class ParcelDetailView(APIView):
     permission_classes = (IsAuthenticated,)
 
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            # Updating a parcel is posting to it again, so the same email
+            # gate applies (L18A). Reads stay open.
+            return [IsAuthenticated(), EmailVerifiedToWrite()]
+        return super().get_permissions()
+
     def get(self, request: Request, pk: int) -> Response:
         parcel = get_object_or_404(
             _read_queryset(),
             pk=pk,
         )
-        if parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return Response(
-                {"detail": "ProductRequest history is admin-only in Wassla V1."},
-                status=status.HTTP_410_GONE,
-            )
         if parcel.target_traveler_id is not None and request.user.id not in {
             parcel.sender_id,
             parcel.target_traveler_id,
@@ -580,19 +586,50 @@ class ParcelDetailView(APIView):
             )
         return Response(_serialize(parcel, request).data)
 
+    def patch(self, request: Request, pk: int) -> Response:
+        parcel = get_object_or_404(DeliveryRequest, pk=pk)
+        # The sender check comes before validation so a stranger learns nothing
+        # from the error messages of a body they may not send anyway.
+        if parcel.sender_id != request.user.id:
+            return _error(
+                ParcelUpdateForbidden.code,
+                "Only the sender can update this request.",
+                status.HTTP_403_FORBIDDEN,
+            )
+        serializer = ParcelUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            result = update_delivery_request(
+                request_id=pk,
+                actor_id=request.user.id,
+                changes=serializer.validated_data,
+            )
+        except ParcelUpdateForbidden as exc:
+            return _error(exc.code, str(exc), status.HTTP_403_FORBIDDEN)
+        except ParcelUpdateHasDeal as exc:
+            return Response(
+                {"detail": str(exc), "code": exc.code},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except ParcelNotUpdatable as exc:
+            return Response(
+                {
+                    "code": exc.code,
+                    "detail": str(exc),
+                    "parcel_status": exc.parcel_status,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        payload = _serialize(_refetch(pk), request).data
+        payload["withdrawn_proposals"] = result.withdrawn_proposals
+        return Response(payload)
+
 
 class ParcelCancelView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def post(self, request: Request, pk: int) -> Response:
-        base = get_object_or_404(ParcelRequest.objects.only("kind"), pk=pk)
-        if base.kind == ParcelRequest.Kind.PRODUCT:
-            return Response(
-                {
-                    "detail": "ProductRequest is retired and preserved as read-only history."
-                },
-                status=status.HTTP_410_GONE,
-            )
+        get_object_or_404(ParcelRequest.objects.only("pk"), pk=pk)
         try:
             result = cancel_delivery_request(request_id=pk, actor_id=request.user.id)
         except ParcelCancellationForbidden as exc:
@@ -652,12 +689,9 @@ class ParcelItemPhotoStageView(APIView):
                 )
 
         try:
-            upload, body, ext = _read_image_upload(request)
+            body = _read_image_upload(request)
             bucket, object_key = _store_image(
-                key_prefix=f"parcels/staged/{request.user.pk}",
-                body=body,
-                ext=ext,
-                content_type=upload.content_type,
+                key_prefix=f"parcels/staged/{request.user.pk}", body=body
             )
         except _RejectedUpload as rejected:
             return rejected.response
@@ -670,7 +704,7 @@ class ParcelItemPhotoStageView(APIView):
                 idempotency_key=key_value,
                 bucket=bucket,
                 object_key=object_key,
-                content_type=upload.content_type,
+                content_type="image/jpeg",
                 bytes=len(body),
             )
         except IntegrityError:
@@ -704,12 +738,6 @@ class ParcelMediaUploadView(APIView):
 
     def post(self, request: Request, pk: int) -> Response:
         parcel = get_object_or_404(ParcelRequest, pk=pk)
-        if parcel.kind == ParcelRequest.Kind.PRODUCT:
-            return _error(
-                "product_request_retired",
-                "ProductRequest is retired and preserved as read-only history.",
-                status.HTTP_410_GONE,
-            )
         if parcel.sender_id != request.user.id:
             return _error(
                 "not_authorized",
@@ -717,13 +745,8 @@ class ParcelMediaUploadView(APIView):
                 status.HTTP_403_FORBIDDEN,
             )
         try:
-            upload, body, ext = _read_image_upload(request)
-            bucket, object_key = _store_image(
-                key_prefix=f"parcels/{parcel.id}",
-                body=body,
-                ext=ext,
-                content_type=upload.content_type,
-            )
+            body = _read_image_upload(request)
+            bucket, object_key = _store_image(key_prefix=f"parcels/{parcel.id}", body=body)
         except _RejectedUpload as rejected:
             return rejected.response
 
@@ -733,7 +756,7 @@ class ParcelMediaUploadView(APIView):
             purpose=ParcelMedia.Purpose.ATTACHMENT,
             bucket=bucket,
             object_key=object_key,
-            content_type=upload.content_type,
+            content_type="image/jpeg",
             bytes=len(body),
         )
         return Response(

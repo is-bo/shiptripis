@@ -86,6 +86,46 @@ String _categoryWire(ItemCategory category) => switch (category) {
   _ => category.name,
 };
 
+/// The offered journey times per mode, as the traveller thinks of them.
+const Map<LegMode, List<Duration>> journeyDurationChips = {
+  LegMode.flight: [
+    Duration(hours: 1),
+    Duration(hours: 1, minutes: 30),
+    Duration(hours: 2),
+    Duration(hours: 2, minutes: 30),
+    Duration(hours: 3),
+    Duration(hours: 4),
+  ],
+  LegMode.drive: [
+    Duration(minutes: 30),
+    Duration(hours: 1),
+    Duration(hours: 2),
+    Duration(hours: 3),
+    Duration(hours: 4),
+    Duration(hours: 6),
+    Duration(hours: 8),
+  ],
+  LegMode.sea: [
+    Duration(hours: 6),
+    Duration(hours: 8),
+    Duration(hours: 10),
+    Duration(hours: 12),
+    Duration(hours: 15),
+    Duration(hours: 20),
+  ],
+};
+
+/// The offered gaps between one leg landing and the next leaving, starting
+/// with "On arrival".
+const List<Duration> journeyTransferChips = [
+  Duration.zero,
+  Duration(minutes: 30),
+  Duration(hours: 1),
+  Duration(hours: 1, minutes: 30),
+  Duration(hours: 2),
+  Duration(hours: 3),
+];
+
 /// How a draft mode reads as the parsed [TransportMode] the design system
 /// knows how to draw.
 extension LegModeTransport on LegMode {
@@ -132,6 +172,10 @@ class RouteStopDraft {
   /// The place actually sent to the server for this stop's legs.
   CanonicalPlace get endpoint => airport ?? place;
 
+  /// The zone a clock at this stop follows. An airport and the city it serves
+  /// share one, so either endpoint answers for the stop.
+  String? get timeZone => endpoint.timeZone ?? place.timeZone;
+
   bool get resolvesToAirport => endpoint.isAirport;
 
   /// The canonical locality the server will match on. Backend-owned: a
@@ -174,6 +218,14 @@ class RouteSegmentDraft {
   LegMode mode;
   DateTime? departAt;
   DateTime? arriveAt;
+
+  /// Non-null in duration mode: the arrival is `departAt + duration`. Null
+  /// means the traveller enters the arrival themselves.
+  Duration? duration;
+
+  /// The gap between the previous leg's arrival and this departure, as last
+  /// set by a transfer chip or the picker. Leg 0 never has one.
+  Duration? transfer;
 
   final capacity = TextEditingController();
   final flightNumber = TextEditingController();
@@ -306,6 +358,16 @@ class JourneyRouteDraft extends ChangeNotifier {
           parcels: leg.capacityParcels?.toString() ?? '',
         ),
       );
+    }
+
+    // The gaps the saved times already describe, so a transfer chip opens on
+    // the one that is really there. Legs come back in manual mode.
+    for (var i = 1; i < draft._segments.length; i++) {
+      final previousArrive = draft._segments[i - 1].arriveAt;
+      final departAt = draft._segments[i].departAt;
+      if (previousArrive == null || departAt == null) continue;
+      final gap = departAt.difference(previousArrive);
+      if (!gap.isNegative) draft._segments[i].transfer = gap;
     }
 
     // What each stop accepts, as the owner set it. A stop the payload does not
@@ -501,11 +563,15 @@ class JourneyRouteDraft extends ChangeNotifier {
     // leg is never carried onto a half it may not fit.
 
     // The original segment becomes the first half: it keeps the departure the
-    // traveller already entered, because that is still when they set off.
+    // traveller already entered, because that is still when they set off. The
+    // arrival belonged to the whole span, so it moves to the second half —
+    // it is still when the traveller reaches the final stop of that span.
     final wasFlight = original.mode.isFlight;
     final carriedFlightNumber = original.flightNumber.text;
+    final originalArrive = original.arriveAt;
     original.mode = firstMode;
     original.arriveAt = null;
+    original.duration = null;
     // A leg's identity belongs to the pair of places it joins, so splitting
     // the span means *neither* half is the leg the server stored. Both are new
     // rows, and any proof on the old leg goes with it — a boarding pass for
@@ -515,6 +581,7 @@ class JourneyRouteDraft extends ChangeNotifier {
 
     final second = RouteSegmentDraft(
       mode: secondMode,
+      arriveAt: originalArrive,
       capacityKg: original.capacity.text,
       volumeLitres: original.volume.text,
       parcels: original.parcels.text,
@@ -523,6 +590,17 @@ class JourneyRouteDraft extends ChangeNotifier {
           : '',
     );
     _segments.insert(afterIndex + 1, second);
+    _reconcile();
+  }
+
+  /// Adds a stop past the destination, with a leg from the old destination to
+  /// it. Nothing is timed yet: the traveller fills the new leg in. This is
+  /// "Continue the trip".
+  void appendStop(CanonicalPlace place) {
+    if (_stops.length < 2 || !canAddStop) return;
+    final from = _stops.last.endpoint;
+    _stops.add(RouteStopDraft(place: place));
+    _segments.add(RouteSegmentDraft(mode: defaultModeFor(from, place)));
     _reconcile();
   }
 
@@ -535,6 +613,8 @@ class JourneyRouteDraft extends ChangeNotifier {
     final surviving = _segments[index - 1];
     final removed = _segments.removeAt(index);
     surviving.arriveAt = removed.arriveAt;
+    // The arrival was the removed leg's, so the merged leg is timed by hand.
+    surviving.duration = null;
     // The endpoints changed, so the id no longer identifies this leg to the
     // server; and a merged segment is not the flight the number described.
     surviving.id = null;
@@ -601,14 +681,103 @@ class JourneyRouteDraft extends ChangeNotifier {
 
   void setSegmentDeparture(int index, DateTime value) {
     if (index < 0 || index >= _segments.length) return;
-    _segments[index].departAt = value;
+    final segment = _segments[index];
+    segment.departAt = value;
+    _recordTransfer(index);
+    final duration = segment.duration;
+    if (duration != null) segment.arriveAt = value.add(duration);
     notifyListeners();
   }
 
+  /// Sets the arrival by hand, so the leg leaves duration mode.
   void setSegmentArrival(int index, DateTime? value) {
     if (index < 0 || index >= _segments.length) return;
-    _segments[index].arriveAt = value;
+    _segments[index]
+      ..arriveAt = value
+      ..duration = null;
     notifyListeners();
+  }
+
+  /// Makes leg [index] last [value], the arrival following the departure.
+  void setSegmentDuration(int index, Duration value) {
+    if (index < 0 || index >= _segments.length) return;
+    final segment = _segments[index];
+    segment.duration = value;
+    final departAt = segment.departAt;
+    if (departAt != null) segment.arriveAt = departAt.add(value);
+    notifyListeners();
+  }
+
+  /// Sets leg [index] to leave [value] after the previous leg arrives. This is
+  /// the transfer chip.
+  void setSegmentTransfer(int index, Duration value) {
+    if (index <= 0 || index >= _segments.length) return;
+    final previousArrive = _segments[index - 1].arriveAt;
+    if (previousArrive == null) return;
+    final segment = _segments[index];
+    final departAt = previousArrive.add(value);
+    segment
+      ..departAt = departAt
+      ..transfer = value;
+    final duration = segment.duration;
+    if (duration != null) segment.arriveAt = departAt.add(duration);
+    notifyListeners();
+  }
+
+  /// Whether leg [index] is timed to leave before the leg before it lands.
+  bool departsBeforePreviousArrival(int index) {
+    if (index <= 0 || index >= _segments.length) return false;
+    final previousArrive = _segments[index - 1].arriveAt;
+    final departAt = _segments[index].departAt;
+    return previousArrive != null &&
+        departAt != null &&
+        departAt.isBefore(previousArrive);
+  }
+
+  /// Moves the legs that now overlap, from [index] on, and returns how many
+  /// moved. Each keeps its length and its transfer; the walk stops at the
+  /// first later leg that no longer overlaps, because none after it can.
+  int rescheduleFrom(int index) {
+    if (index <= 0 || index >= _segments.length) return 0;
+    var moved = 0;
+    for (var j = index; j < _segments.length; j++) {
+      final previousArrive = _segments[j - 1].arriveAt;
+      if (previousArrive == null) break;
+      if (j != index && !departsBeforePreviousArrival(j)) break;
+      final segment = _segments[j];
+      final length = _segmentLength(j);
+      final departAt = previousArrive.add(segment.transfer ?? Duration.zero);
+      segment.departAt = departAt;
+      if (length != null) segment.arriveAt = departAt.add(length);
+      moved++;
+    }
+    if (moved > 0) notifyListeners();
+    return moved;
+  }
+
+  /// How long leg [index] lasts: the chosen duration in duration mode, else a
+  /// positive manual arrival minus departure.
+  Duration? _segmentLength(int index) {
+    final segment = _segments[index];
+    final duration = segment.duration;
+    if (duration != null) return duration;
+    final departAt = segment.departAt;
+    final arriveAt = segment.arriveAt;
+    if (departAt == null || arriveAt == null) return null;
+    final length = arriveAt.difference(departAt);
+    return length > Duration.zero ? length : null;
+  }
+
+  /// Records the gap to the previous leg whenever this departure is set, but
+  /// never overwrites it with a negative one: that gap is a conflict, not a
+  /// transfer the traveller chose.
+  void _recordTransfer(int index) {
+    if (index <= 0) return;
+    final previousArrive = _segments[index - 1].arriveAt;
+    final departAt = _segments[index].departAt;
+    if (previousArrive == null || departAt == null) return;
+    final gap = departAt.difference(previousArrive);
+    if (!gap.isNegative) _segments[index].transfer = gap;
   }
 
   /// The modes segment [index] may legally declare.

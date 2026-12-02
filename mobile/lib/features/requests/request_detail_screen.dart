@@ -268,10 +268,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                 label: l.requestCategory,
                 value: Text(itemCategoryLabel(l, request.category)),
               ),
-              DetailRow(
-                label: l.requestWeight,
-                value: Text(formatWeight(context, request.actualWeightKg)),
-              ),
+              // Documents have no weight of their own; the category row says
+              // what they are.
+              if (request.category != ItemCategory.documents)
+                DetailRow(
+                  label: l.requestWeight,
+                  value: Text(formatWeight(context, request.actualWeightKg)),
+                ),
               if (request.hasDimensions)
                 DetailRow(
                   label: l.requestDimensions,
