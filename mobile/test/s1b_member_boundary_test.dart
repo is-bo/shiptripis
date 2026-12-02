@@ -40,7 +40,6 @@ import 'phase8fh6b_payout_screens_test.dart'
 import 'support/fake_api.dart';
 import 'support/fake_social_sign_in.dart';
 import 'support/harness.dart';
-import 'support/photo_rig.dart' show FakePendingPickStore;
 
 final _en = LEn();
 

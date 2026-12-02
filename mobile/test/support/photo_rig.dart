@@ -60,51 +60,6 @@ Map<String, dynamic> photoRemoved({String? reason = 'Not a photo of you.'}) => {
   'reason': reason,
 };
 
-/// The pending-pick marker, in memory, as the phone's store keeps it.
-class FakePendingPickStore implements PendingPickStore {
-  FakePendingPickStore({this.marker, this.exchangeThrows = false});
-
-  /// The marker as stored. Set it to start a pick as if an earlier one never
-  /// ended; read it while a picker is open.
-  String? marker;
-
-  /// Makes every exchange refuse, as a keystore that cannot be written would.
-  bool exchangeThrows;
-
-  /// How many exchanges were asked for.
-  int exchanges = 0;
-
-  /// Holds the first exchange after the marker is written, as a disk that is
-  /// slow to commit would, until the test completes [hold] (once).
-  Completer<void>? hold;
-
-  /// Completed when [hold] is being waited on.
-  Completer<void>? reached;
-
-  @override
-  Future<String?> read() async => marker;
-
-  @override
-  Future<String?> exchange(String next) async {
-    if (exchangeThrows) throw StateError('secure storage refused');
-    exchanges++;
-    final previous = marker;
-    marker = next;
-    final gate = hold;
-    if (gate != null) {
-      hold = null;
-      reached?.complete();
-      await gate.future;
-    }
-    return previous;
-  }
-
-  @override
-  Future<void> release(String released) async {
-    if (marker == released) marker = null;
-  }
-}
-
 /// Waits (on real time) until [condition] holds.
 Future<void> untilTrue(bool Function() condition) async {
   for (var i = 0; i < 300; i++) {

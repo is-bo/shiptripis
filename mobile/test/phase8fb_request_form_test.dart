@@ -52,7 +52,6 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/fake_image_picker.dart';
-import 'support/photo_rig.dart' show FakePendingPickStore;
 
 const _stagePath = '/api/parcels/media';
 const _createPath = '/api/parcels/delivery/v1';

@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart' show WidgetTester, addTearDown;
 import 'package:shiptrip/core/api/api_client.dart';
+import 'package:shiptrip/core/session/pending_pick_store.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/core/session/token_store.dart';
@@ -395,12 +396,58 @@ ProviderContainer containerFor(
       tokenStoreProvider.overrideWithValue(store),
       sessionCoreProvider.overrideWithValue(core),
       fakeApiClient(backend),
+      pendingPickStoreProvider.overrideWithValue(FakePendingPickStore()),
       if (now != null) clockProvider.overrideWithValue(now),
     ],
   );
   _next[container] = () =>
       containerFor(backend, tokens: store, session: core, now: now);
   return container;
+}
+
+/// The pending-pick marker, in memory, as the phone's store keeps it.
+class FakePendingPickStore implements PendingPickStore {
+  FakePendingPickStore({this.marker, this.exchangeThrows = false});
+
+  /// The marker as stored. Set it to start a pick as if an earlier one never
+  /// ended; read it while a picker is open.
+  String? marker;
+
+  /// Makes every exchange refuse, as a keystore that cannot be written would.
+  bool exchangeThrows;
+
+  /// How many exchanges were asked for.
+  int exchanges = 0;
+
+  /// Holds the first exchange after the marker is written, as a disk that is
+  /// slow to commit would, until the test completes [hold] (once).
+  Completer<void>? hold;
+
+  /// Completed when [hold] is being waited on.
+  Completer<void>? reached;
+
+  @override
+  Future<String?> read() async => marker;
+
+  @override
+  Future<String?> exchange(String next) async {
+    if (exchangeThrows) throw StateError('secure storage refused');
+    exchanges++;
+    final previous = marker;
+    marker = next;
+    final gate = hold;
+    if (gate != null) {
+      hold = null;
+      reached?.complete();
+      await gate.future;
+    }
+    return previous;
+  }
+
+  @override
+  Future<void> release(String released) async {
+    if (marker == released) marker = null;
+  }
 }
 
 /// How the member boundary builds the container after an end, for a
