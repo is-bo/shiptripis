@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shiptrip/app/profile_photo_state.dart';
+import 'package:shiptrip/core/session/session.dart';
 
 import 'support/fake_api.dart';
 import 'support/fake_image_picker.dart';
@@ -83,14 +84,201 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
+  group('two commands in one frame: exactly one runs', () {
+    /// A picked photo whose upload failed with a retryable refusal, waiting for
+    /// its retry.
+    Future<PhotoRig> failedPhoto(
+      WidgetTester tester, {
+      required FakeBackend backend,
+      required List<String> outputs,
+    }) async {
+      final rig = PhotoRig(
+        backend,
+        picker: pickerReturning(sourceFile()),
+        preparer: preparerWriting(jpegBytes, outputs: outputs),
+      );
+      await rig.start(tester);
+      await tester.runAsync(
+        () => pickPhoto(rig.container, ImageSource.gallery),
+      );
+      expect(
+        rig.container.read(profilePhotoProvider).failure?.canRetry,
+        isTrue,
+      );
+      return rig;
+    }
+
+    testWidgets('retry, then discard: the discard is refused', (tester) async {
+      final held = await realCompleter<FakeResponse>(tester);
+      final outputs = <String>[];
+      var failing = true;
+      final backend = FakeBackend()
+        ..handle(
+          'PUT',
+          _put,
+          (_) => failing
+              ? const FakeResponse(503, {
+                  'code': 'profile_photo_storage_unavailable',
+                })
+              : held.future,
+        );
+      final rig = await failedPhoto(tester, backend: backend, outputs: outputs);
+
+      await tester.runAsync(() async {
+        failing = false;
+        final retry = _photo(rig).upload();
+        final discard = _photo(rig).discard();
+        await discard;
+        // The retry owns the state and its file; the discard left both alone.
+        expect(rig.container.read(profilePhotoProvider).uploading, isTrue);
+        expect(File(outputs.single).existsSync(), isTrue);
+        await untilTrue(() => backend.to('PUT', _put).length == 2);
+        held.complete(FakeResponse(200, photoActive('v1')));
+        expect(await retry, isTrue);
+      });
+
+      expect(backend.to('PUT', _put), hasLength(2));
+      expect(
+        rig.container.read(profilePhotoProvider),
+        const ProfilePhotoState(),
+      );
+    });
+
+    testWidgets('discard, then retry: the retry is refused', (tester) async {
+      final outputs = <String>[];
+      final backend = FakeBackend()
+        ..on(
+          'PUT',
+          _put,
+          const FakeResponse(503, {
+            'code': 'profile_photo_storage_unavailable',
+          }),
+        );
+      final rig = await failedPhoto(tester, backend: backend, outputs: outputs);
+
+      await tester.runAsync(() async {
+        final discard = _photo(rig).discard();
+        final retry = _photo(rig).upload();
+        expect(await retry, isFalse);
+        await discard;
+      });
+
+      // Only the failed pick's own upload reached the server.
+      expect(backend.to('PUT', _put), hasLength(1));
+      expect(rig.container.read(profilePhotoProvider).picked, isNull);
+      expect(File(outputs.single).existsSync(), isFalse);
+    });
+
+    testWidgets('pick, then remove: the remove is refused', (tester) async {
+      final held = await realCompleter<FakeResponse>(tester);
+      final backend = FakeBackend()
+        ..on('DELETE', _put, const FakeResponse(204))
+        ..handle('PUT', _put, (_) => held.future);
+      final rig = PhotoRig(
+        backend,
+        picker: pickerReturning(sourceFile()),
+        photo: photoActive('v1'),
+      );
+      await rig.start(tester);
+
+      await tester.runAsync(() async {
+        final pick = _photo(rig).pick(ImageSource.gallery, shownVersion: 'v1');
+        final removal = _photo(rig).remove(shownVersion: 'v1');
+        expect((await removal).isStale, isTrue);
+        await untilTrue(() => backend.to('PUT', _put).isNotEmpty);
+        held.complete(FakeResponse(200, photoActive('v2')));
+        expect(await pick, isTrue);
+      });
+
+      expect(backend.to('DELETE', _put), isEmpty);
+    });
+
+    testWidgets('remove, then pick: the pick is refused', (tester) async {
+      final backend = FakeBackend()
+        ..on('DELETE', _put, const FakeResponse(204));
+      final rig = PhotoRig(
+        backend,
+        picker: pickerReturning(sourceFile()),
+        photo: photoActive('v1'),
+      );
+      await rig.start(tester);
+
+      await tester.runAsync(() async {
+        final removal = _photo(rig).remove(shownVersion: 'v1');
+        final pick = _photo(rig).pick(ImageSource.gallery, shownVersion: 'v1');
+        expect(await pick, isFalse);
+        expect((await removal).isDone, isTrue);
+      });
+
+      expect(backend.to('DELETE', _put), hasLength(1));
+      expect(backend.to('PUT', _put), isEmpty);
+    });
+
+    testWidgets('remove, then dismiss: one DELETE is sent', (tester) async {
+      final held = await realCompleter<FakeResponse>(tester);
+      final backend = FakeBackend()..handle('DELETE', _put, (_) => held.future);
+      final rig = PhotoRig(backend, photo: photoRemoved());
+      await rig.start(tester);
+
+      await tester.runAsync(() async {
+        final remove = _photo(rig).remove(shownVersion: 'v0');
+        final dismiss = _photo(rig).remove(shownVersion: 'v0');
+        expect((await dismiss).isStale, isTrue);
+        await untilTrue(() => backend.to('DELETE', _put).isNotEmpty);
+        held.complete(const FakeResponse(204));
+        expect((await remove).isDone, isTrue);
+      });
+
+      expect(backend.to('DELETE', _put), hasLength(1));
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('a press held across a version change does nothing', () {
+    testWidgets('pointer down on Dismiss, the version changes, pointer up: '
+        'no DELETE', (tester) async {
+      final backend = FakeBackend()
+        ..on('DELETE', _put, const FakeResponse(204));
+      final rig = PhotoRig(backend, photo: photoRemoved());
+      await rig.pump(tester);
+      final l = rig.l(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(l.profilePhotoDismiss)),
+      );
+      await tester.pump();
+      // The account is read again and its notice carries another version.
+      backend.on(
+        'GET',
+        '/api/me',
+        FakeResponse(
+          200,
+          meFixture(photo: {...photoRemoved(), 'version': 'v9'}),
+        ),
+      );
+      await tester.runAsync(
+        () => rig.container.read(sessionProvider.notifier).refreshAccount(),
+      );
+      await tester.pumpAndSettle();
+      expect(rig.account.photo?.version, 'v9');
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(backend.to('DELETE', _put), isEmpty);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   group('only the operation that owns the state starts it over', () {
     testWidgets(
       'a step of an older press cannot reset the press that followed it',
       (tester) async {
-        // Press one is preparing its photo when the account changes and then
-        // comes back as the same member (here: the flow is discarded). Press
-        // two begins. Press one's preparation then finishes and finds itself
-        // not live: it must delete its own file and leave press two alone.
+        // Press one is preparing its photo when the member's flow ends and a
+        // fresh one starts (the provider is rebuilt, as the member's container
+        // is when the flow ends). Press two begins on the new flow. Press
+        // one's preparation then finishes and finds itself not live: it must
+        // delete its own file and leave press two alone.
         final firstGate = await realCompleter<void>(tester);
         final secondGate = await realCompleter<void>(tester);
         final outputs = <String>[];
@@ -113,8 +301,13 @@ void main() {
         await tester.runAsync(() async {
           final one = pickPhoto(rig.container, ImageSource.gallery);
           await untilTrue(() => outputs.isNotEmpty);
+          // A discard while it prepares is refused: the prepare owns the state.
           await _photo(rig).discard();
+          expect(rig.container.read(profilePhotoProvider).busy, isTrue);
+          expect(rig.container.read(profilePhotoProvider).picking, isFalse);
 
+          // The flow ends and a fresh one starts; press two begins on it.
+          rig.container.invalidate(profilePhotoProvider);
           final two = pickPhoto(rig.container, ImageSource.gallery);
           await untilTrue(() => outputs.length == 2);
 

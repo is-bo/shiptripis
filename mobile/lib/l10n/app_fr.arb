@@ -656,6 +656,7 @@
   "profilePhotoStorageUnavailable": "Le stockage des photos est indisponible. Votre photo est toujours sélectionnée. Réessayez dans un instant.",
   "profilePhotoOffline": "Vous êtes hors ligne. Votre photo est toujours sélectionnée. Réessayez une fois connecté.",
   "profilePhotoFailed": "Votre photo n'a pas été envoyée. Elle est toujours sélectionnée. Réessayez.",
+  "profilePhotoChanged": "Votre photo a changé depuis l'ouverture de cette page. Voici la photo actuelle : réessayez pour la remplacer.",
   "profilePhotoPickFailed": "Impossible d'ouvrir votre appareil photo ou vos photos. Vérifiez que Wassla y est autorisée dans les réglages de votre appareil.",
   "profilePhotoUnreadable": "Impossible de lire cette photo. Choisissez-la de nouveau.",
   "photoPickBlocked": "Impossible d'ouvrir votre appareil photo ou vos photos en toute sécurité pour le moment. Réessayez dans un instant.",

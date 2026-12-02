@@ -114,9 +114,10 @@ class UploadTests(StoreMixin, TestCase):
         self.client.force_authenticate(self.user)
         self.url = reverse("me-photo")
 
-    def put(self, body, content_type="image/jpeg"):
+    def put(self, body, content_type="image/jpeg", version=None):
+        url = f"{self.url}?version={version}" if version else self.url
         return self.client.put(
-            self.url, {"photo": upload(body, content_type)}, format="multipart"
+            url, {"photo": upload(body, content_type)}, format="multipart"
         )
 
     def test_an_upload_is_stored_re_encoded_and_shown_at_once(self):
@@ -152,9 +153,12 @@ class UploadTests(StoreMixin, TestCase):
     def test_png_and_webp_are_accepted_and_become_jpeg(self):
         webp = BytesIO()
         Image.new("RGB", (640, 480), (5, 5, 5)).save(webp, format="WEBP")
+        version = None
         for body, content_type in ((png(), "image/png"), (webp.getvalue(), "image/webp")):
             with self.subTest(content_type):
-                assert self.put(body, content_type).status_code == 200
+                response = self.put(body, content_type, version)
+                assert response.status_code == 200
+                version = response.data["version"]
                 stored = self.store.objects[ProfilePhoto.objects.get(user=self.user).object_key]
                 assert stored[:3] == b"\xff\xd8\xff"
 
@@ -194,10 +198,12 @@ class UploadTests(StoreMixin, TestCase):
 
     def test_uploads_take_the_media_upload_throttle(self):
         with mock.patch.dict(ScopedRateThrottle.THROTTLE_RATES, {"media_upload": "1/hour"}):
-            assert self.put(png(), "image/png").status_code == 200
+            first = self.put(png(), "image/png")
+            assert first.status_code == 200
             assert self.put(png(), "image/png").status_code == 429
             # Removing is never throttled: a member can always take a photo down.
-            assert self.client.delete(self.url).status_code == 204
+            response = self.client.delete(f"{self.url}?version={first.data['version']}")
+            assert response.status_code == 204
 
     def test_removing_is_never_throttled_even_over_the_member_quota(self):
         with mock.patch.dict(UserRateThrottle.THROTTLE_RATES, {"user": "1/min"}):
@@ -230,12 +236,18 @@ class UploadTests(StoreMixin, TestCase):
 
     def test_a_banned_member_cannot_upload_but_can_remove(self):
         with self.captureOnCommitCallbacks(execute=True):
-            assert self.put(png(), "image/png").status_code == 200
+            first = self.put(png(), "image/png")
+        assert first.status_code == 200
         User.objects.filter(pk=self.user.pk).update(is_banned=True)
         self.client.force_authenticate(User.objects.get(pk=self.user.pk))
-        response = self.put(png(), "image/png")
+        response = self.client.put(
+            f"{self.url}?version={first.data['version']}",
+            {"photo": upload(png(), "image/png")},
+            format="multipart",
+        )
         assert response.status_code == 403 and response.data["code"] == photos.ACCOUNT_INACTIVE
-        assert self.client.delete(self.url).status_code == 204
+        response = self.client.delete(f"{self.url}?version={first.data['version']}")
+        assert response.status_code == 204
         assert not ProfilePhoto.objects.exists()
 
     def test_a_guest_cannot_upload_or_remove(self):
@@ -252,9 +264,10 @@ class ReplaceAndRemoveTests(StoreMixin, TestCase):
         self.client.force_authenticate(self.user)
         self.url = reverse("me-photo")
 
-    def put(self):
+    def put(self, version=None):
+        url = f"{self.url}?version={version}" if version else self.url
         return self.client.put(
-            self.url, {"photo": upload(png(), "image/png")}, format="multipart"
+            url, {"photo": upload(png(), "image/png")}, format="multipart"
         )
 
     def test_a_replacement_deletes_the_old_object_after_commit(self):
@@ -262,7 +275,7 @@ class ReplaceAndRemoveTests(StoreMixin, TestCase):
             first = self.put().data
         old = ProfilePhoto.objects.get(user=self.user)
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            second = self.put().data
+            second = self.put(first["version"]).data
         new = ProfilePhoto.objects.get(user=self.user)
         assert new.object_key != old.object_key and second["version"] != first["version"]
         assert self.store.deleted == []  # nothing goes before the commit
@@ -273,10 +286,10 @@ class ReplaceAndRemoveTests(StoreMixin, TestCase):
 
     def test_removing_deletes_the_row_and_then_the_object(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.put()
+            first = self.put()
         key = ProfilePhoto.objects.get(user=self.user).object_key
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            response = self.client.delete(self.url)
+            response = self.client.delete(f"{self.url}?version={first.data['version']}")
         assert response.status_code == 204
         assert not ProfilePhoto.objects.exists()
         assert self.store.deleted == []
@@ -290,13 +303,37 @@ class ReplaceAndRemoveTests(StoreMixin, TestCase):
     def test_removing_a_version_that_is_no_longer_current_changes_nothing(self):
         with self.captureOnCommitCallbacks(execute=True):
             first = self.put().data
-            second = self.put().data
+            second = self.put(first["version"]).data
         response = self.client.delete(f"{self.url}?version={first['version']}")
         assert response.status_code == 409
         assert response.data["code"] == photos.PHOTO_CHANGED
         assert ProfilePhoto.objects.get(user=self.user).version == second["version"]
         assert self.client.delete(f"{self.url}?version={second['version']}").status_code == 204
         assert not ProfilePhoto.objects.exists()
+
+    def test_an_existing_row_refuses_a_write_that_names_no_version(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            first = self.put()
+        assert first.status_code == 200
+        replaced = self.put()
+        assert replaced.status_code == 409
+        assert replaced.data["code"] == photos.PHOTO_CHANGED
+        removed = self.client.delete(self.url)
+        assert removed.status_code == 409
+        assert removed.data["code"] == photos.PHOTO_CHANGED
+        photo = ProfilePhoto.objects.get(user=self.user)
+        assert photo.state == ProfilePhoto.State.ACTIVE
+        assert photo.version == first.data["version"]
+        # The refused upload's own object was released; the shown one stays.
+        assert set(self.store.objects) == {photo.object_key}
+        assert photo.object_key not in self.store.deleted
+
+    def test_a_first_upload_needs_no_version(self):
+        # No row yet: there is nothing the upload could overwrite unseen.
+        assert not ProfilePhoto.objects.exists()
+        response = self.put()
+        assert response.status_code == 200
+        assert ProfilePhoto.objects.get(user=self.user).version == response.data["version"]
 
     def test_a_refused_row_write_deletes_the_object_it_stored(self):
         self.user.is_active = False
@@ -318,9 +355,11 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         self.user = member("p3a-race@example.com")
         self.staff = member("p3a-race-staff@example.com", is_staff=True)
 
-    def replace(self):
+    def replace(self, version=None):
         with self.captureOnCommitCallbacks(execute=True):
-            return photos.replace_photo(self.user, upload(png(), "image/png"))
+            return photos.replace_photo(
+                self.user, upload(png(), "image/png"), version=version
+            )
 
     def remove(self, version, reason="Not a photo of a person."):
         with self.captureOnCommitCallbacks(execute=True):
@@ -330,8 +369,7 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
 
     def test_removal_hides_the_photo_and_deletes_its_object(self):
         photo = self.replace()
-        self.remove(photo.version)
-        removed = ProfilePhoto.objects.get(user=self.user)
+        removed = self.remove(photo.version)
         assert removed.state == ProfilePhoto.State.REMOVED
         assert removed.object_key == "" and removed.bucket == ""
         assert self.store.deleted == [photo.object_key]
@@ -340,9 +378,18 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         assert own["state"] == "removed" and own["url"] is None
         assert own["reason"] == "Not a photo of a person."
 
+    def test_a_staff_removal_changes_the_version_and_the_audit_row_says_so(self):
+        photo = self.replace()
+        removed = self.remove(photo.version)
+        assert removed.version != photo.version
+        assert photos.own_photo(User.objects.get(pk=self.user.pk))["version"] == removed.version
+        entry = AdminAuditLog.objects.get(action=photos.AUDIT_REMOVED)
+        assert entry.before == {"state": "active", "version": photo.version}
+        assert entry.after == {"state": "removed", "version": removed.version}
+
     def test_a_replacement_that_lands_first_is_never_removed(self):
         seen = self.replace()
-        fresh = self.replace()
+        fresh = self.replace(seen.version)
         with self.assertRaises(photos.PhotoRefused) as refused:
             self.remove(seen.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
@@ -353,10 +400,10 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
 
     def test_a_removal_that_lands_first_leaves_nothing_visible_and_a_new_upload_is_a_new_photo(self):
         seen = self.replace()
-        self.remove(seen.version)
+        notice = self.remove(seen.version)
         assert photos.public_photo(User.objects.get(pk=self.user.pk)) is None
-        fresh = self.replace()
-        assert fresh.version != seen.version
+        fresh = self.replace(notice.version)
+        assert fresh.version != notice.version != seen.version
         published = photos.public_photo(User.objects.get(pk=self.user.pk))
         assert published["version"] == fresh.version
         # The removal named the old version: it can never apply to the new one.
@@ -366,11 +413,11 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
 
     def test_a_member_removal_applies_only_to_the_version_they_were_shown(self):
         shown = self.replace()
-        self.remove(shown.version)
+        notice = self.remove(shown.version)
         # A second device uploads a replacement while the first still shows
-        # Wassla's notice for the version staff removed.
-        replacement = self.replace()
-        assert replacement.version != shown.version
+        # the Remove dialog for the photo before the staff removal.
+        replacement = self.replace(notice.version)
+        assert replacement.version not in (shown.version, notice.version)
         with self.assertRaises(photos.PhotoRefused) as refused:
             photos.remove_own_photo(self.user, version=shown.version)
         assert refused.exception.code == photos.PHOTO_CHANGED
@@ -383,18 +430,82 @@ class StaffRemovalRaceTests(StoreMixin, TestCase):
         assert not ProfilePhoto.objects.exists()
         photos.remove_own_photo(self.user, version=replacement.version)
 
-    def test_dismissing_the_notice_for_the_version_staff_removed_clears_it(self):
+    def test_a_member_removal_naming_a_version_staff_removed_is_refused_and_the_notice_stays(self):
+        photo = self.replace()
+        notice = self.remove(photo.version)
+        # The member's Remove dialog was opened before the staff removal.
+        with self.assertRaises(photos.PhotoRefused) as refused:
+            photos.remove_own_photo(self.user, version=photo.version)
+        assert refused.exception.code == photos.PHOTO_CHANGED
+        assert refused.exception.status == 409
+        kept = ProfilePhoto.objects.get(user=self.user)
+        assert kept.state == ProfilePhoto.State.REMOVED
+        assert kept.version == notice.version
+
+    def test_dismissing_the_notice_needs_the_notices_own_version(self):
         shown = self.replace()
-        self.remove(shown.version)
-        photos.remove_own_photo(self.user, version=shown.version)
+        notice = self.remove(shown.version)
+        # The first device still holds the version from before the staff
+        # removal: its Dismiss changes nothing and the notice stays.
+        with self.assertRaises(photos.PhotoRefused) as refused:
+            photos.remove_own_photo(self.user, version=shown.version)
+        assert refused.exception.code == photos.PHOTO_CHANGED
+        assert refused.exception.status == 409
+        kept = ProfilePhoto.objects.get(user=self.user)
+        assert kept.state == ProfilePhoto.State.REMOVED
+        assert kept.version == notice.version
+        # The notice the member is shown carries its own version.
+        photos.remove_own_photo(self.user, version=notice.version)
         assert not ProfilePhoto.objects.exists()
+
+    def test_dismissing_a_notice_overtaken_by_a_staff_removal_is_refused(self):
+        shown = self.replace()
+        first_notice = self.remove(shown.version)
+        # A second device replaces the photo; its version is the notice's.
+        replacement = self.replace(first_notice.version)
+        second_notice = self.remove(replacement.version)
+        with self.assertRaises(photos.PhotoRefused) as refused:
+            photos.remove_own_photo(self.user, version=first_notice.version)
+        assert refused.exception.code == photos.PHOTO_CHANGED
+        kept = ProfilePhoto.objects.get(user=self.user)
+        assert kept.state == ProfilePhoto.State.REMOVED
+        assert kept.version == second_notice.version
+
+    def test_a_replacement_naming_a_version_staff_removed_is_refused_and_its_object_released(self):
+        photo = self.replace()
+        notice = self.remove(photo.version)
+        with self.assertRaises(photos.PhotoRefused) as refused:
+            self.replace(photo.version)
+        assert refused.exception.code == photos.PHOTO_CHANGED
+        assert refused.exception.status == 409
+        kept = ProfilePhoto.objects.get(user=self.user)
+        assert kept.state == ProfilePhoto.State.REMOVED
+        assert kept.version == notice.version
+        # The object uploaded for the refused request is gone, and nothing
+        # that belongs to the notice was touched.
+        assert not self.store.objects
+        assert self.store.deleted[0] == photo.object_key
+        uploaded = self.store.deleted[1]
+        assert uploaded.startswith(f"{photos.KEY_PREFIX}/")
+        assert uploaded != photo.object_key
+
+    def test_a_replacement_against_a_replacement_from_a_second_device_is_refused(self):
+        first = self.replace()
+        second = self.replace(first.version)
+        with self.assertRaises(photos.PhotoRefused) as refused:
+            self.replace(first.version)
+        assert refused.exception.code == photos.PHOTO_CHANGED
+        kept = ProfilePhoto.objects.get(user=self.user)
+        assert kept.state == ProfilePhoto.State.ACTIVE
+        assert kept.version == second.version
+        assert set(self.store.objects) == {second.object_key}
 
     def test_removal_needs_a_reason_and_an_active_photo(self):
         photo = self.replace()
         with self.assertRaises(photos.PhotoRefused) as refused:
             self.remove(photo.version, reason="   ")
         assert refused.exception.code == photos.REASON_REQUIRED
-        photos.remove_own_photo(self.user)
+        photos.remove_own_photo(self.user, version=photo.version)
         with self.assertRaises(photos.PhotoRefused) as refused:
             self.remove(photo.version)
         assert refused.exception.code == photos.PHOTO_NOT_ACTIVE
@@ -417,7 +528,9 @@ class ConcurrentRemovalTests(StoreMixin, TransactionTestCase):
                     photos._hold_member(user.pk)
                     locked.set()
                     time.sleep(0.5)  # the removal is now waiting on the lock
-                    outcome["fresh"] = photos.replace_photo(user, upload(png(), "image/png"))
+                    outcome["fresh"] = photos.replace_photo(
+                        user, upload(png(), "image/png"), version=seen.version
+                    )
             finally:
                 connection.close()
 
@@ -510,9 +623,11 @@ class CleanupJobTests(StoreMixin, TestCase):
         super().setUp()
         self.user = member("p3a-cleanup@example.com")
 
-    def replace(self):
+    def replace(self, version=None):
         with self.captureOnCommitCallbacks(execute=True):
-            return photos.replace_photo(self.user, upload(png(), "image/png"))
+            return photos.replace_photo(
+                self.user, upload(png(), "image/png"), version=version
+            )
 
     def test_every_upload_records_its_job_before_the_object_is_written(self):
         seen: list = []
@@ -546,7 +661,9 @@ class CleanupJobTests(StoreMixin, TestCase):
         old = self.replace()
         self.store.fail_delete = RuntimeError("storage is down")
         with self.captureOnCommitCallbacks(execute=True):
-            photos.replace_photo(self.user, upload(png(), "image/png"))
+            photos.replace_photo(
+                self.user, upload(png(), "image/png"), version=old.version
+            )
         # The fast path failed: the old image is still stored, the job is due.
         assert old.object_key in self.store.objects
         job = cleanup_job(old.object_key)
@@ -565,7 +682,7 @@ class CleanupJobTests(StoreMixin, TestCase):
     def test_an_object_already_gone_counts_as_deleted(self):
         old = self.replace()
         self.store.fail_delete = ClientError({"Error": {"Code": "NoSuchKey"}}, "DeleteObject")
-        self.replace()
+        self.replace(old.version)
         run_due_jobs()
         job = cleanup_job(old.object_key)
         assert job.status == ScheduledJob.Status.SUCCEEDED and job.last_result == "deleted"

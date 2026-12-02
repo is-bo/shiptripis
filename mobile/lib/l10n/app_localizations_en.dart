@@ -2275,6 +2275,10 @@ class LEn extends L {
       'Your photo didn\'t upload. It\'s still selected. Try again.';
 
   @override
+  String get profilePhotoChanged =>
+      'Your photo changed since this page opened. This is the current one: try again to replace it.';
+
+  @override
   String get profilePhotoPickFailed =>
       'We couldn\'t open your camera or photos. Check that Wassla is allowed to use them in your device settings.';
 

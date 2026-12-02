@@ -79,13 +79,18 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
 
   Future<void> _pick(ImageSource source) async {
     final l = L.of(context);
-    final saved = await _controller.pick(source);
+    final saved = await _controller.pick(
+      source,
+      shownVersion: widget.account.photo?.version,
+    );
     if (saved && mounted) AppSnack.success(context, l.profilePhotoUpdated);
   }
 
   Future<void> _upload() async {
     final l = L.of(context);
-    final saved = await _controller.upload();
+    final saved = await _controller.upload(
+      shownVersion: widget.account.photo?.version,
+    );
     if (saved && mounted) AppSnack.success(context, l.profilePhotoUpdated);
   }
 
@@ -124,6 +129,7 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
     ProfilePhotoFailure.storageUnavailable => l.profilePhotoStorageUnavailable,
     ProfilePhotoFailure.offline => l.profilePhotoOffline,
     ProfilePhotoFailure.general => l.profilePhotoFailed,
+    ProfilePhotoFailure.photoChanged => l.profilePhotoChanged,
     ProfilePhotoFailure.unreadable => l.profilePhotoUnreadable,
     ProfilePhotoFailure.pickFailed => l.profilePhotoPickFailed,
     ProfilePhotoFailure.pickBlocked => l.photoPickBlocked,
@@ -159,121 +165,129 @@ class _ProfilePhotoSectionState extends ConsumerState<ProfilePhotoSection> {
       children: [
         SectionHeader(title: l.profilePhotoTitle),
         AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _PhotoFrame(
-                    picked: photo.picked,
-                    uploading: photo.uploading,
-                    progress: photo.progress,
-                    name: name,
-                    initials: initialsFor(name),
-                    photo: own?.photo,
-                  ),
-                  const SizedBox(width: AppSpace.lg),
-                  Expanded(
-                    child: photo.uploading
-                        ? Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              l.profilePhotoUploading,
-                              style: text.bodyMedium,
+          // The controls belong to the version they were drawn for: when the
+          // shown photo changes, a press still held ends instead of running
+          // its callback against the new state.
+          child: KeyedSubtree(
+            key: ValueKey(shown ?? 'none'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _PhotoFrame(
+                      picked: photo.picked,
+                      uploading: photo.uploading,
+                      progress: photo.progress,
+                      name: name,
+                      initials: initialsFor(name),
+                      photo: own?.photo,
+                    ),
+                    const SizedBox(width: AppSpace.lg),
+                    Expanded(
+                      child: photo.uploading
+                          ? Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                l.profilePhotoUploading,
+                                style: text.bodyMedium,
+                              ),
+                            )
+                          : Text(
+                              help,
+                              style: text.bodySmall?.copyWith(
+                                color: c.textSecondary,
+                              ),
                             ),
-                          )
-                        : Text(
-                            help,
-                            style: text.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
+                    ),
+                  ],
+                ),
+                if (removedByWassla) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  InfoNotice(
+                    title: l.profilePhotoWassla,
+                    message: _removedMessage(l, own),
+                    tone: StatusTone.bad,
+                    icon: Icons.no_photography_outlined,
+                    actionLabel: l.profilePhotoDismiss,
+                    onAction: photo.busy || shown == null
+                        ? null
+                        : () => _remove(confirm: false, shownVersion: shown),
                   ),
                 ],
-              ),
-              if (removedByWassla) ...[
+                if (failure != null) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  InfoNotice(
+                    message: _failureCopy(l, failure),
+                    tone: failure.canRetry
+                        ? StatusTone.waiting
+                        : StatusTone.bad,
+                    icon: switch (failure) {
+                      ProfilePhotoFailure.offline => Icons.wifi_off_rounded,
+                      ProfilePhotoFailure.storageUnavailable ||
+                      ProfilePhotoFailure.general => Icons.cloud_off_rounded,
+                      _ => Icons.error_outline_rounded,
+                    },
+                    actionLabel: failure.canRetry ? l.actionRetry : null,
+                    onAction: failure.canRetry && !photo.busy ? _upload : null,
+                  ),
+                ],
                 const SizedBox(height: AppSpace.lg),
-                InfoNotice(
-                  title: l.profilePhotoWassla,
-                  message: _removedMessage(l, own),
-                  tone: StatusTone.bad,
-                  icon: Icons.no_photography_outlined,
-                  actionLabel: l.profilePhotoDismiss,
-                  onAction: photo.busy || shown == null
-                      ? null
-                      : () => _remove(confirm: false, shownVersion: shown),
+                if (hasPhoto) ...[
+                  AppButton(
+                    label: l.profilePhotoChange,
+                    variant: AppButtonVariant.secondary,
+                    icon: Icons.photo_camera_outlined,
+                    onPressed: photo.busy ? null : _choose,
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  // Stays available beside a failed replacement: the photo
+                  // others see is the one on the server.
+                  AppButton(
+                    label: l.profilePhotoRemove,
+                    variant: AppButtonVariant.tertiary,
+                    icon: Icons.delete_outline_rounded,
+                    isLoading: photo.removing,
+                    onPressed: photo.busy || shown == null
+                        ? null
+                        : () => _remove(confirm: true, shownVersion: shown),
+                  ),
+                ] else ...[
+                  AppButton(
+                    label: l.profilePhotoTake,
+                    variant: AppButtonVariant.secondary,
+                    icon: Icons.photo_camera_outlined,
+                    onPressed: photo.busy
+                        ? null
+                        : () => _pick(ImageSource.camera),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  AppButton(
+                    label: l.profilePhotoChoose,
+                    variant: AppButtonVariant.secondary,
+                    icon: Icons.photo_library_outlined,
+                    onPressed: photo.busy
+                        ? null
+                        : () => _pick(ImageSource.gallery),
+                  ),
+                ],
+                if (photo.picked != null && !photo.uploading) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  AppButton(
+                    label: l.profilePhotoDiscard,
+                    variant: AppButtonVariant.tertiary,
+                    icon: Icons.close_rounded,
+                    onPressed: photo.busy ? null : _controller.discard,
+                  ),
+                ],
+                const SizedBox(height: AppSpace.md),
+                Text(
+                  l.profilePhotoFormatRule,
+                  style: text.bodySmall?.copyWith(color: c.textTertiary),
                 ),
               ],
-              if (failure != null) ...[
-                const SizedBox(height: AppSpace.lg),
-                InfoNotice(
-                  message: _failureCopy(l, failure),
-                  tone: failure.canRetry ? StatusTone.waiting : StatusTone.bad,
-                  icon: switch (failure) {
-                    ProfilePhotoFailure.offline => Icons.wifi_off_rounded,
-                    ProfilePhotoFailure.storageUnavailable ||
-                    ProfilePhotoFailure.general => Icons.cloud_off_rounded,
-                    _ => Icons.error_outline_rounded,
-                  },
-                  actionLabel: failure.canRetry ? l.actionRetry : null,
-                  onAction: failure.canRetry && !photo.busy ? _upload : null,
-                ),
-              ],
-              const SizedBox(height: AppSpace.lg),
-              if (hasPhoto) ...[
-                AppButton(
-                  label: l.profilePhotoChange,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_camera_outlined,
-                  onPressed: photo.busy ? null : _choose,
-                ),
-                const SizedBox(height: AppSpace.sm),
-                // Stays available beside a failed replacement: the photo
-                // others see is the one on the server.
-                AppButton(
-                  label: l.profilePhotoRemove,
-                  variant: AppButtonVariant.tertiary,
-                  icon: Icons.delete_outline_rounded,
-                  isLoading: photo.removing,
-                  onPressed: photo.busy || shown == null
-                      ? null
-                      : () => _remove(confirm: true, shownVersion: shown),
-                ),
-              ] else ...[
-                AppButton(
-                  label: l.profilePhotoTake,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_camera_outlined,
-                  onPressed: photo.busy
-                      ? null
-                      : () => _pick(ImageSource.camera),
-                ),
-                const SizedBox(height: AppSpace.sm),
-                AppButton(
-                  label: l.profilePhotoChoose,
-                  variant: AppButtonVariant.secondary,
-                  icon: Icons.photo_library_outlined,
-                  onPressed: photo.busy
-                      ? null
-                      : () => _pick(ImageSource.gallery),
-                ),
-              ],
-              if (photo.picked != null && !photo.uploading) ...[
-                const SizedBox(height: AppSpace.sm),
-                AppButton(
-                  label: l.profilePhotoDiscard,
-                  variant: AppButtonVariant.tertiary,
-                  icon: Icons.close_rounded,
-                  onPressed: photo.busy ? null : _controller.discard,
-                ),
-              ],
-              const SizedBox(height: AppSpace.md),
-              Text(
-                l.profilePhotoFormatRule,
-                style: text.bodySmall?.copyWith(color: c.textTertiary),
-              ),
-            ],
+            ),
           ),
         ),
       ],

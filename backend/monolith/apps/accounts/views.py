@@ -504,7 +504,11 @@ class MePhotoView(APIView):
     def put(self, request: Request) -> Response:
         request.upload_handlers = [photos.PhotoUploadHandler(request)]
         try:
-            photo = photos.replace_photo(request.user, request.FILES.get("photo"))
+            photo = photos.replace_photo(
+                request.user,
+                request.FILES.get("photo"),
+                version=request.query_params.get("version") or None,
+            )
         except photos.PhotoRefused as exc:
             return Response(exc.payload, status=exc.status)
         return Response(photos.own_view(photo))

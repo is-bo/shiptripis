@@ -830,10 +830,8 @@ void main() {
       final guard = _guard(FakePendingPickStore(), picker);
 
       await tester.runAsync(
-        () => guard.pickImage(
-          PickPurpose.itemPhoto,
-          source: ImageSource.gallery,
-        ),
+        () =>
+            guard.pickImage(PickPurpose.itemPhoto, source: ImageSource.gallery),
       );
 
       expect(picker.picks, hasLength(1));

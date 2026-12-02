@@ -129,16 +129,22 @@ class AuthRepository {
   /// never repeats this on its own: every retry is the member pressing the
   /// button again. The content type is stated rather than inferred, because a
   /// gallery can hand back a path with no extension at all.
+  ///
+  /// [shownVersion] is the photo (or removal notice) the member was looking
+  /// at, null when they have none: a row that moved on since answers
+  /// `profile_photo_changed` and stores nothing.
   Future<OwnPhoto> uploadPhoto({
     required String filePath,
     required String fileName,
     required String contentType,
+    String? shownVersion,
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
   }) async {
     final body = await _api.upload(
       '/api/me/photo',
       method: 'PUT',
+      query: {'version': ?shownVersion},
       form: FormData.fromMap({
         'photo': await MultipartFile.fromFile(
           filePath,

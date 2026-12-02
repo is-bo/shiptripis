@@ -2273,6 +2273,10 @@ class LAr extends L {
       'لم يتم رفع صورتك. ما زالت محدّدة. أعد المحاولة.';
 
   @override
+  String get profilePhotoChanged =>
+      'تغيّرت صورتك منذ فتح هذه الصفحة. هذه هي الصورة الحالية: أعد المحاولة لاستبدالها.';
+
+  @override
   String get profilePhotoPickFailed =>
       'تعذّر فتح الكاميرا أو الصور. تأكد من السماح لتطبيق Wassla باستخدامهما في إعدادات جهازك.';
 

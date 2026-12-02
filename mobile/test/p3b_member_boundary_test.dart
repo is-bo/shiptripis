@@ -14,8 +14,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'
-    show MethodChannel, PlatformException;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1072,7 +1071,11 @@ void main() {
       await tester.pump();
       await tester.tap(photoButton(_en.profilePhotoChange));
       await tester.pumpAndSettle();
-      expect(find.text(_en.profilePhotoChoose), findsOneWidget, reason: 'sheet');
+      expect(
+        find.text(_en.profilePhotoChoose),
+        findsOneWidget,
+        reason: 'sheet',
+      );
 
       await phone.endA();
       await phone.signInB();
@@ -1217,10 +1220,9 @@ void main() {
 
       // The guest signs in the way the sign-in screen does.
       unawaited(
-        shownContainer(tester).read(sessionProvider.notifier).signIn(
-          email: 'b@example.test',
-          password: 'password-b',
-        ),
+        shownContainer(tester)
+            .read(sessionProvider.notifier)
+            .signIn(email: 'b@example.test', password: 'password-b'),
       );
       await _settle(tester);
       await phone.openProfile(tester);

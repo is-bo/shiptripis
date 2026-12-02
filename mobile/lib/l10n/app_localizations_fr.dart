@@ -2295,6 +2295,10 @@ class LFr extends L {
       'Votre photo n\'a pas été envoyée. Elle est toujours sélectionnée. Réessayez.';
 
   @override
+  String get profilePhotoChanged =>
+      'Votre photo a changé depuis l\'ouverture de cette page. Voici la photo actuelle : réessayez pour la remplacer.';
+
+  @override
   String get profilePhotoPickFailed =>
       'Impossible d\'ouvrir votre appareil photo ou vos photos. Vérifiez que Wassla y est autorisée dans les réglages de votre appareil.';
 

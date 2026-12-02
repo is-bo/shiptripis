@@ -90,11 +90,20 @@ enum ProfilePhotoFailure {
 
   /// The platform could not get the photo ready (memory, a write): not the
   /// picture's fault, so a different attempt may work.
-  prepareFailed;
+  prepareFailed,
+
+  /// The photo (or removal notice) changed on the server (another device, or a
+  /// staff removal) since this screen was drawn. The account is read again to
+  /// show the current one; the prepared photo is kept, and a retry replaces
+  /// what is shown now.
+  photoChanged;
 
   /// The same file may succeed if the member presses the button again.
   bool get canRetry =>
-      this == storageUnavailable || this == offline || this == general;
+      this == storageUnavailable ||
+      this == offline ||
+      this == general ||
+      this == photoChanged;
 
   /// Reads the server's refusal. **Any 413 is "too large"**, whatever its
   /// body: the edge proxy refuses an oversized body with no JSON at all.
@@ -111,6 +120,7 @@ enum ProfilePhotoFailure {
     if (error.code == ApiErrorCode.profilePhotoStorageUnavailable) {
       return storageUnavailable;
     }
+    if (error.code == ApiErrorCode.profilePhotoChanged) return photoChanged;
     return switch (error.kind) {
       ApiFailureKind.offline || ApiFailureKind.timeout => offline,
       _ => general,
@@ -246,7 +256,10 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
 
   /// Opens the camera or library, prepares what comes back, and uploads it.
   /// Returns true when the photo was saved.
-  Future<bool> pick(ImageSource source) async {
+  ///
+  /// [shownVersion] is the photo (or removal notice) the screen was drawn
+  /// from, null when the member has none: the upload replaces exactly that.
+  Future<bool> pick(ImageSource source, {String? shownVersion}) async {
     if (state.busy) return false;
     final launch = _launch();
     // Reserved before the first await: a second tap finds it taken, and only
@@ -285,21 +298,28 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
     if (picked == null) return false;
     final prepared = await _prepare(picked.path, launch);
     if (prepared == null) return false;
-    return _upload(launch, prepared);
+    return _upload(launch, prepared, shownVersion);
   }
 
   /// Sends the prepared photo again (it failed before). Returns true when the
   /// server saved it.
-  Future<bool> upload() {
+  ///
+  /// [shownVersion] is the photo shown at this press: after a 409 the account
+  /// was read again, so a retry replaces what the member sees now.
+  Future<bool> upload({String? shownVersion}) {
     final photo = state.picked;
     if (photo == null || state.busy) return Future.value(false);
-    return _upload(_launch(), photo);
+    return _upload(_launch(), photo, shownVersion);
   }
 
   /// Sends [photo], the very photo the caller made or meant: if it is no longer
   /// the pending photo (a newer press replaced it) nothing is sent and nothing
   /// of the newer press is touched.
-  Future<bool> _upload(_Launch launch, PickedPhoto photo) async {
+  Future<bool> _upload(
+    _Launch launch,
+    PickedPhoto photo,
+    String? shownVersion,
+  ) async {
     if (!identical(state.picked, photo) || state.busy) return false;
     if (!_live(launch)) {
       await _release(photo.path);
@@ -318,6 +338,7 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
             filePath: photo.path,
             fileName: photo.fileName,
             contentType: photo.contentType,
+            shownVersion: shownVersion,
             onProgress: (sent, total) {
               if (_live(launch) && total > 0) {
                 state = state.copyWith(progress: sent / total);
@@ -326,11 +347,17 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
           );
     } on ApiException catch (error) {
       _uploadingPath = null;
+      final failure = ProfilePhotoFailure.of(error);
+      if (failure == ProfilePhotoFailure.photoChanged && ref.mounted) {
+        // The server's photo moved on: whatever this press does next, the
+        // account's one owner shows what is really there (rule P-G).
+        unawaited(ref.read(sessionProvider.notifier).refreshAccount());
+        _refreshOwnPhotoReads();
+      }
       if (!_live(launch)) {
         await _release(photo.path);
         return false;
       }
-      final failure = ProfilePhotoFailure.of(error);
       if (!failure.canRetry) {
         // A file the server will never accept is not kept, and neither is
         // one a banned account cannot send.
@@ -374,8 +401,11 @@ class ProfilePhotoController extends Notifier<ProfilePhotoState> {
     return true;
   }
 
-  /// The member gave up on the photo that is waiting.
+  /// The member gave up on the photo that is waiting. Refused while an
+  /// operation is running: a Discard in the same frame as a retry would
+  /// delete the file the upload is reading.
   Future<void> discard() async {
+    if (state.busy) return;
     _epoch++;
     final photo = state.picked;
     if (!ref.mounted) return;

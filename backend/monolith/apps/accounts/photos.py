@@ -20,12 +20,15 @@ active photo of an active, unbanned account is published. The owner reads
 
 **Races, decided by `version`.** Every write takes the member's row lock,
 whatever the account's state, so the member's own uploads and removals, a
-staff removal and account deletion run one after the other. Each upload gets a new random version. A staff removal names the
-version the operator was looking at and applies only while that version is
-still the active one: a replacement that lands first makes the removal refuse
-with `profile_photo_changed`, so a fresh photo is never marked removed unseen,
-and a removal that lands first leaves nothing visible, because the removed
-object is deleted and a later upload is a new photo.
+staff removal and account deletion run one after the other. Each upload gets a
+new random version, and so does a staff removal. A write names the version its
+author was shown and applies only while it is still the row's version: a
+replacement that lands first makes a staff removal refuse with
+`profile_photo_changed`, so a fresh photo is never marked removed unseen; a
+staff removal that lands first gives the row a new version, so a member's old
+photo or unread notice can never take the removal notice down; and a removal
+that lands first leaves nothing visible, because the removed object is deleted
+and a later upload is a new photo.
 
 **Stored objects: one cleanup rule.** "Delete object K once no photo row
 names it", run by a durable `ScheduledJob` (``profile_photo_object_delete``),
@@ -316,7 +319,7 @@ def prepare_upload(upload) -> bytes:
         ) from exc
 
 
-def replace_photo(user, upload) -> ProfilePhoto:
+def replace_photo(user, upload, *, version: str | None = None) -> ProfilePhoto:
     """Store a new photo for ``user``, replacing any photo or removal.
 
     The new object's cleanup job is recorded first, then the object is written
@@ -324,6 +327,11 @@ def replace_photo(user, upload) -> ProfilePhoto:
     member's lock. Whatever happens after the job is recorded, the object is
     deleted unless a row names it. The previous object is released in the same
     transaction as the replacement.
+
+    ``version`` is the photo (or removal notice) the member was looking at. A
+    row that has moved on since refuses with `profile_photo_changed` before it
+    is touched, and the object uploaded for this request is released. A member
+    with no row needs no version.
     """
 
     body = prepare_upload(upload)
@@ -353,6 +361,12 @@ def replace_photo(user, upload) -> ProfilePhoto:
             if photo is None:
                 photo = ProfilePhoto(user_id=user.pk)
             else:
+                if version is None or photo.version != version:
+                    raise PhotoRefused(
+                        PHOTO_CHANGED,
+                        "The photo changed since it was shown. Look at it again.",
+                        status=409,
+                    )
                 release_object(photo.bucket, photo.object_key)
             photo.state = ProfilePhoto.State.ACTIVE
             photo.bucket = bucket
@@ -379,10 +393,11 @@ def remove_own_photo(user, *, version: str | None = None) -> None:
     The row goes, and `post_delete` releases its object. Removing when there
     is no photo changes nothing. Never refused for the account's state.
 
-    ``version`` is the photo the member was looking at (the app always sends
-    it). If the member put another photo up since, on a second device say,
-    nothing changes and `profile_photo_changed` answers, so a notice or a photo
-    the member is no longer looking at never takes the new one with it.
+    ``version`` is the photo (or removal notice) the member was looking at,
+    and an existing row requires it. If the row has moved on since, on a second
+    device say or through a staff removal, nothing changes and
+    `profile_photo_changed` answers, so a notice or a photo the member is no
+    longer looking at never takes the new one with it.
     """
 
     with transaction.atomic():
@@ -390,7 +405,7 @@ def remove_own_photo(user, *, version: str | None = None) -> None:
         photo = ProfilePhoto.objects.filter(user_id=user.pk).first()
         if photo is None:
             return
-        if version is not None and photo.version != version:
+        if version is None or photo.version != version:
             raise PhotoRefused(
                 PHOTO_CHANGED,
                 "The photo changed since it was shown. Look at it again.",
@@ -410,7 +425,9 @@ def remove_by_staff(*, user, actor, version: str, reason: str) -> ProfilePhoto:
     ``version`` is the photo the operator was shown. If the member replaced
     or removed it meanwhile, nothing changes and `profile_photo_changed` (or
     `profile_photo_not_active`) answers, so the operator decides again on what
-    is really there. The member is shown ``reason``.
+    is really there. The row gets a new version, so every member write that
+    named the removed photo (a Remove dialog opened before it, say) is refused
+    and never takes the notice down. The member is shown ``reason``.
     """
 
     from apps.admin_panel.services import record_admin_action
@@ -436,6 +453,7 @@ def remove_by_staff(*, user, actor, version: str, reason: str) -> ProfilePhoto:
         photo.state = ProfilePhoto.State.REMOVED
         photo.bucket = ""
         photo.object_key = ""
+        photo.version = _new_version()
         photo.removed_at = timezone.now()
         photo.removed_by = actor
         photo.removed_reason = reason[:500]

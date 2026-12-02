@@ -4035,6 +4035,12 @@ abstract class L {
   /// **'Your photo didn\'t upload. It\'s still selected. Try again.'**
   String get profilePhotoFailed;
 
+  /// No description provided for @profilePhotoChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your photo changed since this page opened. This is the current one: try again to replace it.'**
+  String get profilePhotoChanged;
+
   /// No description provided for @profilePhotoPickFailed.
   ///
   /// In en, this message translates to:

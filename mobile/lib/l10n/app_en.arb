@@ -1015,6 +1015,7 @@
   "profilePhotoStorageUnavailable": "Photo storage is unavailable right now. Your photo is still selected. Try again in a moment.",
   "profilePhotoOffline": "You're offline. Your photo is still selected. Try again once you're connected.",
   "profilePhotoFailed": "Your photo didn't upload. It's still selected. Try again.",
+  "profilePhotoChanged": "Your photo changed since this page opened. This is the current one: try again to replace it.",
   "profilePhotoPickFailed": "We couldn't open your camera or photos. Check that Wassla is allowed to use them in your device settings.",
   "profilePhotoUnreadable": "We couldn't read that photo. Choose it again.",
   "photoPickBlocked": "We couldn't open your camera or photos safely just now. Try again in a moment.",

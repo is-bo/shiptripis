@@ -33,7 +33,10 @@ void _store(
     backend,
     storage: MemoryStorage({
       SessionCore.recordKey: signedInRecord(
-        account: {...meFixture(photo: photo), 'full_name': fullName},
+        account: {
+          ...meFixture(photo: photo),
+          'full_name': fullName,
+        },
       ),
     }),
   );
@@ -375,10 +378,7 @@ void main() {
         (_) => switch (++reads) {
           1 => FakeResponse(200, meFixture(photo: photoActive('v1'))),
           2 => held.future,
-          _ => FakeResponse(200, {
-            ...meFixture(),
-            'full_name': 'Amina (new)',
-          }),
+          _ => FakeResponse(200, {...meFixture(), 'full_name': 'Amina (new)'}),
         },
       );
 
@@ -426,6 +426,99 @@ void main() {
       });
 
       expect(rig.account.photo?.version, 'v3');
+    });
+
+    testWidgets('a 409 makes the owner read again, and an older read that '
+        'answers after it is dropped', (tester) async {
+      final older = await realCompleter<FakeResponse>(tester);
+      final backend = FakeBackend()
+        ..handle(
+          'PUT',
+          _put,
+          (_) => const FakeResponse(409, {
+            'code': 'profile_photo_changed',
+            'detail': 'The photo changed since it was shown.',
+          }),
+        );
+      var reads = 0;
+      final rig = await started(tester, backend, photoActive('v1'), (_) {
+        final read = ++reads;
+        if (read == 1) {
+          return FakeResponse(200, meFixture(photo: photoActive('v1')));
+        }
+        if (read == 2) return older.future;
+        return FakeResponse(200, meFixture(photo: photoActive('v2')));
+      }, picker: pickerReturning(sourceFile()));
+
+      await tester.runAsync(() async {
+        final olderRead = rig.container
+            .read(sessionProvider.notifier)
+            .refreshAccount();
+        await untilTrue(() => reads == 2);
+        // Another device changed it: the upload is refused.
+        expect(
+          await pickPhoto(
+            rig.container,
+            ImageSource.gallery,
+            shownVersion: 'v1',
+          ),
+          isFalse,
+        );
+        await untilTrue(() => rig.account.photo?.version == 'v2');
+        // The older read lands last and says v1.
+        older.complete(FakeResponse(200, meFixture(photo: photoActive('v1'))));
+        await olderRead;
+      });
+
+      expect(rig.account.photo?.version, 'v2');
+    });
+
+    testWidgets('a kept own-profile preview shows the new photo after a 409', (
+      tester,
+    ) async {
+      var shown = photoActive('v1');
+      final backend = FakeBackend()
+        ..emptyDiscovery()
+        ..handle(
+          'PUT',
+          _put,
+          (_) => const FakeResponse(409, {
+            'code': 'profile_photo_changed',
+            'detail': 'The photo changed since it was shown.',
+          }),
+        );
+      backend.handle(
+        'GET',
+        '/api/discovery/profile/me',
+        (_) => FakeResponse(200, _ownProfile(shown)),
+      );
+      final rig = PhotoRig(
+        backend,
+        picker: pickerReturning(sourceFile()),
+        photo: photoActive('v1'),
+      );
+      await rig.start(tester);
+
+      await tester.runAsync(() async {
+        // Listened to on real time: a provider first listened to in the test's
+        // fake-async zone would never answer an await made here.
+        final keep = rig.container.listen(ownProfileProvider, (_, _) {});
+        addTearDown(keep.close);
+        final before = await rig.container.read(ownProfileProvider.future);
+        expect(before.card.person.photo?.version, 'v1');
+        // Another device replaced the photo while this member was picking.
+        shown = photoActive('v2');
+        expect(
+          await pickPhoto(
+            rig.container,
+            ImageSource.gallery,
+            shownVersion: 'v1',
+          ),
+          isFalse,
+        );
+        final after = await rig.container.read(ownProfileProvider.future);
+        expect(after.card.person.photo?.version, 'v2');
+      });
     });
   });
 }

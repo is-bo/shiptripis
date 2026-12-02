@@ -443,9 +443,15 @@ class _IdleConnection implements NotificationSocketConnection {
 }
 
 /// The press of a pick, as a screen makes it: the controller belongs to the
-/// member's container, so it cannot outlive its member.
-Future<bool> pickPhoto(ProviderContainer container, ImageSource source) =>
-    container.read(profilePhotoProvider.notifier).pick(source);
+/// member's container, so it cannot outlive its member. [shownVersion] is the
+/// photo the screen was drawn from, as the section sends it.
+Future<bool> pickPhoto(
+  ProviderContainer container,
+  ImageSource source, {
+  String? shownVersion,
+}) => container
+    .read(profilePhotoProvider.notifier)
+    .pick(source, shownVersion: shownVersion);
 
 /// The press of a removal; see [pickPhoto].
 Future<ProfilePhotoRemoval> removeOwnPhoto(

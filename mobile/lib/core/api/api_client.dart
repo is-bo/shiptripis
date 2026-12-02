@@ -294,6 +294,7 @@ class ApiClient {
     String path, {
     required FormData form,
     String method = 'POST',
+    Json? query,
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
   }) async => _expectObject(
@@ -301,6 +302,7 @@ class ApiClient {
       () => _dio.request<dynamic>(
         path,
         data: form,
+        queryParameters: _clean(query),
         cancelToken: cancelToken,
         onSendProgress: onProgress,
         options: Options(
