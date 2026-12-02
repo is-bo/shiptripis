@@ -478,9 +478,16 @@ class DepositCreditTests(DepositTestCase):
         assert balance.outstanding_eur_cents == 3_600
 
 
-    def test_a_deposit_blocks_incompatible_acceptance_without_moving_funds(self):
+    def test_a_deposit_in_another_currency_pays_the_fee_and_acceptance_goes_on(self):
+        """P-1: a currency-mismatched deposit no longer blocks a deal.
+
+        The deposit can pay only Wassla's fee; the traveler's price is
+        collected in full on the traveler's own rail. Nothing is refunded until
+        the deal is funded.
+        """
+
         from apps.finance.payout_profiles import set_preference
-        from apps.finance.models import Payout, TravelerPayoutMethod
+        from apps.finance.models import TravelerPayoutMethod
         from apps.matching.models import Offer
         from .factories import enable_test_chargily
 
@@ -493,15 +500,22 @@ class DepositCreditTests(DepositTestCase):
         set_preference(actor=traveler, currency="DZD", enabled=True, expected_revision=0)
 
         response = self.client_for(traveler).post(reverse("offers-accept", args=[offer.pk]), {}, format="json")
-        assert response.status_code == 409, response.data
-        assert response.data["code"] == "funding_route_unavailable"
+        assert response.status_code == 201, response.data
         offer.refresh_from_db()
-        assert offer.status == Offer.Status.PENDING
-        assert not Deal.objects.filter(delivery_request=self.scenario.delivery_request).exists()
-        assert not Payout.objects.filter(deal__delivery_request=self.scenario.delivery_request).exists()
-        assert not PaymentOrder.objects.filter(credit_source=deposit).exists()
-        assert not PaymentRefund.objects.filter(order=deposit).exists()
+        assert offer.status == Offer.Status.ACCEPTED
+        deal = Deal.objects.get(delivery_request=self.scenario.delivery_request)
+        balance = PaymentOrder.objects.get(
+            deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
+        )
         deposit.refresh_from_db()
+        assert balance.credit_source_id == deposit.pk
+        assert balance.credited_eur_cents == min(
+            deposit.paid_eur_cents, deal.terms.platform_total_minor
+        )
+        assert balance.outstanding_eur_cents == (
+            int(deal.terms.sender_total_minor) - balance.credited_eur_cents
+        )
+        assert not PaymentRefund.objects.filter(order=deposit).exists()
         assert deposit.status == PaymentOrder.Status.PAID
 
     def test_profiles_off_preserve_a_paid_deposit_without_crediting_an_offer(self):
@@ -523,13 +537,18 @@ class DepositCreditTests(DepositTestCase):
         assert not Payout.objects.filter(deal__delivery_request=self.scenario.delivery_request).exists()
 
     def test_mixed_capture_is_returned_and_the_credited_deposit_stays_applied(self):
+        """A capture in a currency the traveler does not accept cannot fund.
+
+        P-1 made an accepted capture valid even beside a deposit from another
+        rail, so this test keeps the traveler on euros only: the dinar capture
+        accepts no route and is still returned, and the credit stays applied.
+        """
+
         from apps.finance.models import Payout
-        from apps.finance.payout_profiles import set_preference
         from .factories import enable_test_chargily, pending_test_capture, reconcile_test_capture
 
         deposit = self._paid_deposit()
         enable_test_chargily()
-        set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
         deal = self.scenario.accept(reward_eur_cents=3200)
         order = self.scenario.balance_order()
         remaining = order.outstanding_eur_cents
@@ -621,7 +640,12 @@ class DepositCreditTests(DepositTestCase):
         changed = replace(policy, chargily=replace(policy.chargily, eur_dzd_rate_micros=300000000))
         with override_settings(CHARGILY_SECRET_KEY="test_sk_c1_deposit", CHARGILY_API_BASE=TEST_API_BASE):
             options = order_payment_options(order, policy=changed)
-            [chargily] = options.providers
+            # The 300-cent DZD credit is below the platform fee, so P-1 also
+            # lets a euro route carry it as fee credit; the DZD row is the one
+            # this test prices, and it keeps the deposit's own rate.
+            chargily = next(
+                row for row in options.providers if row["provider"] == "chargily"
+            )
             assert chargily["provider"] == "chargily"
             assert chargily["fx_rate_micros"] == rate
             assert chargily["rate_is_indicative"] is False

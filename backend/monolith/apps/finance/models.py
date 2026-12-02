@@ -741,6 +741,7 @@ class PaymentRefund(models.Model):
         DEPOSIT_EXPIRY = "deposit_expiry", "Request expired unmatched"
         SENDER_CANCELLED = "sender_cancelled", "Sender cancelled before acceptance"
         UNAPPLIED_PAYMENT = "unapplied_payment", "Payment could not be applied"
+        DEPOSIT_UNUSED = "deposit_unused", "Unused part of a deposit returned"
         DEAL_CANCELLED = "deal_cancelled", "Deal cancelled before funding"
         ADMIN = "admin", "Administrative refund"
         # --- Phase 4 ---

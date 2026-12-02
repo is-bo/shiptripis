@@ -368,6 +368,29 @@ class LAr extends L {
   String get moneyDepositPaid => 'العربون مدفوع بالفعل';
 
   @override
+  String get moneyDepositPaidFee => 'عربونك (يُحسب من رسوم Wassla)';
+
+  @override
+  String moneyDepositFeeNotice(String currency) {
+    return 'دُفع عربونك بـ$currency، لذا يُحسب من رسوم خدمة Wassla. لا يزال مسافرك يتلقى سعره كاملًا.';
+  }
+
+  @override
+  String moneyDepositRefundNotice(String amount, String currency) {
+    return 'لا حاجة إلى $amount من عربونك، ويُرد إليك بـ$currency بعد دفع هذا التوصيل بالكامل.';
+  }
+
+  @override
+  String get moneyDepositRefundDzdNote =>
+      'تُرسل المبالغ المستردة بالدينار من قبل فريق Wassla.';
+
+  @override
+  String get moneyCurrencyEuros => 'اليورو';
+
+  @override
+  String get moneyCurrencyDinars => 'الدينار';
+
+  @override
   String get moneyRemainingToPay => 'المتبقي للدفع';
 
   @override
@@ -1499,8 +1522,27 @@ class LAr extends L {
       'لم يختر المسافر بعد طريقة تحويل أرباحه، لذا لا يمكن قبول هذا السعر. حاول مجددًا بعد قليل أو اختر مسافرًا آخر.';
 
   @override
-  String get offerDepositRouteSender =>
-      'لا يمكن استخدام عربون النشر الذي دفعته للدفع لهذا المسافر، لذا لا يمكن قبول هذا العرض. يمكنك اختيار مسافر آخر، أو إلغاء الطرد واسترداد عربونك كاملًا.';
+  String get offerPayoutAccountTitle => 'أعدّ حساب التحويل باليورو الخاص بك';
+
+  @override
+  String get offerPayoutAccountTraveler =>
+      'لقبول التوصيلات المدفوعة باليورو، أكمل إعداد حساب التحويل على Stripe. لا يستغرق الأمر سوى بضع دقائق.';
+
+  @override
+  String get offerPayoutAccountSenderTitle =>
+      'المسافر ليس جاهزًا لتلقي الدفع بعد';
+
+  @override
+  String get offerPayoutAccountSender =>
+      'يحتاج إلى إنهاء إعداد حساب التحويل باليورو. حاول مرة أخرى لاحقًا أو اختر مسافرًا آخر.';
+
+  @override
+  String get offerFundingUnavailableSenderTitle =>
+      'الدفع غير ممكن لهذا المسافر في الوقت الحالي';
+
+  @override
+  String get offerFundingUnavailableSender =>
+      'اختر مسافرًا آخر، أو ألغِ طلبك لاسترداد عربونك بالكامل.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -2766,6 +2808,9 @@ class LAr extends L {
 
   @override
   String get paymentContinueAction => 'متابعة دفعتك';
+
+  @override
+  String get paymentPayAnotherWay => 'أو ادفع بطريقة أخرى';
 
   @override
   String get paymentCouldNotOpen =>
@@ -6714,6 +6759,10 @@ class LAr extends L {
   @override
   String get paymentPayoutPreferenceRequired =>
       'يمكن بدء الدفع بعد أن يختار المسافر عملة التحويل.';
+
+  @override
+  String get paymentPayoutAccountRequired =>
+      'يحتاج المسافر إلى إنهاء إعداد حساب التحويل باليورو قبل أن تتمكن من الدفع. حاول مرة أخرى لاحقًا.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

@@ -116,7 +116,7 @@ Other statuses:
 | Payment order | One amount to collect. Purpose: `posting_deposit`, `deal_balance` (`boost` exists but is not used). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
 | Payment attempt | One try to pay an order at a provider. `created`, `checkout_pending`, `processing`, `succeeded`, `failed`, `expired`, `cancelled`. Checkout attempt lives 3600 s (Settings: Payments > Checkout). |
 | Provider | Stripe (EUR cards), Chargily (Algerian cards / Edahabia, DZD). A mock provider exists for tests only and is forbidden in production. |
-| Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
+| Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, unused part of a deposit returned, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
 | Ledger | Append-only money journal. Entry kinds: customer payment, deposit credit, deal funding, boost allocation, refund, payout, correction. |
 | Payout | What the traveler receives. Statuses below. |
 | Payout method | How a traveler is paid: Stripe connected account or manual settlement. Status `setup_required`, `pending_review`, `ready`, `needs_attention`, `unavailable`, `disabled`. |

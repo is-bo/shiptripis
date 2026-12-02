@@ -69,6 +69,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | M3 | Other departure cities, browse only (after A1, M2) | Opus | high | parked | | | | replaced by M4 (owner decision of 2026-12-01: the sender updates their own parcel) |
 | M4 | Matching fixes: pickup dates, partial matches, "I can carry this" | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3m2jy2` | #86 | `3eed2ac` | `docs/PHASE_M4_MATCHING_FIXES.md` |
 | O | Offer acceptance and price negotiation (O-01 to O-03; O-01 partly, rest in the payments series) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-g2k67t` | #88 | `bde60b0` | `docs/PHASE_O_SERIES_OFFERS.md` |
+| P | Payments: switching method, deposits in another currency, payout account code (P-01 to P-07) | Opus (lead) and DeepSeek | max | in_review | `claude/project-thread-vzmv4o` | | | `docs/PHASE_P_SERIES_PAYMENTS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1125,6 +1126,15 @@ proposing another price or being accepted; every payment refusal is a named noti
 "Counter" is "Propose another price" and a too-low price is corrected in the sheet. O-01 is partly
 fixed: four acceptance cases stay blocked until the payments series (card deposits while Stripe
 Connect is off, among them), listed in the [phase record](PHASE_O_SERIES_OFFERS.md).
+
+### P-series (P-01 to P-07). Payments: switching method, deposits in another currency
+
+Owner decisions of 2026-12-02 (addendum section 24). Chargily worked on the server; the app hid the
+other rails once a checkout was open ("Or pay another way" now). A deposit in a currency the traveler
+does not accept pays Wassla's fee instead of blocking acceptance, and any unused deposit is refunded in
+its own currency at funding. New code `payout_account_required`. Boosts unchanged (the brief's premise
+was wrong). Stripe Connect needs no code: it waits on Ismail's Stripe platform profile, then server
+steps with his OK. Details in the [phase record](PHASE_P_SERIES_PAYMENTS.md).
 
 ## Questions for Ismail
 

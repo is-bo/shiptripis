@@ -713,3 +713,23 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   payouts, and the future rule that a DZD deposit is kept by Wassla against its fee while a EUR
   traveler is paid in full, without the sender paying twice. Nothing may be added before then that
   blocks that rule; the agreed price stays in EUR and the deposit keeps its own currency and rate.
+
+## 24. Deposits in another currency, leftovers and boosts (Ismail, 2026-12-02)
+
+- **A deposit in another currency pays Wassla's fee.** When the sender's posting deposit was paid in
+  a currency the traveler does not accept, the deal is still accepted. The deposit is credited only
+  against Wassla's fee (the platform fee plus the boost fee), never against the traveler's price;
+  the sender pays the rest on the traveler's rail and the traveler is paid in full. The original
+  payment is never changed or relabelled.
+- **The unused part of a deposit goes back to the sender**, in the currency it was paid, at the rate
+  of that payment, once the deal is paid. Card refunds are automatic; dinar refunds wait in the
+  staff refund queue (Chargily has no refund API). This also covers a same-currency deposit larger
+  than the agreed total. No credit is kept for a later parcel and the fee is not raised for it.
+- **The exchange rate stays the one staff set in the console**, frozen on each payment; a refund
+  uses the rate of the payment it returns. Wassla never converts money between currencies.
+- **Boosts stay as they are.** A boost is extra money on the traveler's price, charged only with the
+  deal balance in the traveler's currency (no separate boost payment, so no euro-only boost and no
+  manual conversion).
+- **Agreeing still means being payable.** A traveler paid in euros needs a Stripe payout account
+  before an offer can be accepted in production (`payout_account_required`); a traveler paid in
+  dinars never needs one.

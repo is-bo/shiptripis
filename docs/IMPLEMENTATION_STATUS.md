@@ -1,5 +1,16 @@
 # Waçla V1 Implementation Status
 
+## Wassla payments: switching method, deposits in another currency (P-series, 2026-12-02)
+
+- A payer with a checkout open can pick another payment method ("Or pay another way"); this was why
+  Chargily seemed to fail and testers deleted parcels. The Chargily server side was working.
+- A posting deposit paid in a currency the traveler does not accept no longer blocks acceptance: it
+  pays Wassla's fee, the traveler is paid in full on their own rail, and any unused part of a deposit
+  is refunded in its own currency when the deal is funded (reason `deposit_unused`).
+- A euro traveler without a Stripe account in production is refused with its own code,
+  `payout_account_required`. Boosts are unchanged; Stripe Connect waits on Ismail's Stripe step. See
+  the [phase record](PHASE_P_SERIES_PAYMENTS.md).
+
 ## Wassla offer acceptance and price negotiation (O-series, 2026-12-01)
 
 - A traveler chooses a payout currency before proposing another price or being accepted

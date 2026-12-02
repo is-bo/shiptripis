@@ -220,19 +220,61 @@ void main() {
       expect(find.text(l.offerChoosePayoutCurrency), findsNothing);
     });
 
-    testWidgets('the sender is told the deposit cannot fund this traveler', (
+    testWidgets(
+      'the sender is told payment is not possible for this traveler',
+      (tester) async {
+        await _pump(
+          tester,
+          meIsSender: true,
+          accept: (_) => _refused('funding_route_unavailable'),
+        );
+        final l = _l(tester);
+        await _tapAccept(tester, l);
+
+        expect(find.text(l.offerFundingUnavailableSenderTitle), findsOneWidget);
+        expect(find.text(l.offerFundingUnavailableSender), findsOneWidget);
+        expect(find.text(l.offerDepositRouteTraveler), findsNothing);
+      },
+    );
+
+    testWidgets('the traveler is sent to set up their euro payout account', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        meIsSender: false,
+        accept: (_) => _refused('payout_account_required'),
+      );
+      final l = _l(tester);
+      await _tapAccept(tester, l);
+
+      expect(find.text(l.offerPayoutAccountTitle), findsOneWidget);
+      expect(find.text(l.offerPayoutAccountTraveler), findsOneWidget);
+      expect(find.text(l.payoutActionSetupEur), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tester.tap(find.text(l.payoutActionSetupEur));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('at ${Routes.profilePayoutMethods}'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the sender is told the traveler has no euro payout account', (
       tester,
     ) async {
       await _pump(
         tester,
         meIsSender: true,
-        accept: (_) => _refused('funding_route_unavailable'),
+        accept: (_) => _refused('payout_account_required'),
       );
       final l = _l(tester);
       await _tapAccept(tester, l);
 
-      expect(find.text(l.offerCannotAcceptTitle), findsOneWidget);
-      expect(find.text(l.offerDepositRouteSender), findsOneWidget);
+      expect(find.text(l.offerPayoutAccountSenderTitle), findsOneWidget);
+      expect(find.text(l.offerPayoutAccountSender), findsOneWidget);
+      expect(find.text(l.offerChoosePayoutCurrency), findsNothing);
     });
 
     testWidgets('the traveler is told their payout choice cannot receive it', (

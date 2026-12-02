@@ -137,7 +137,16 @@ def _finance_error_response(exc: Exception) -> Response:
             {"code": "internal_error", "detail": "The request could not be completed."},
             status=http.HTTP_500_INTERNAL_SERVER_ERROR,
         )
-    payload = {"code": getattr(exc, "code", "finance_error"), "detail": str(exc)}
+    code = getattr(exc, "code", "finance_error")
+    if (
+        isinstance(exc, ProviderError)
+        and exc.provider_code == "amount_below_provider_minimum"
+    ):
+        # The one provider refusal a payer can act on: the amount, once
+        # converted to dinars, is under that rail's floor. Published by name
+        # so the app can say so instead of showing "provider_error".
+        code = exc.provider_code
+    payload = {"code": code, "detail": str(exc)}
     details = getattr(exc, "details", None)
     if callable(details):
         payload.update(details())

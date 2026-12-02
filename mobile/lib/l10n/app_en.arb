@@ -133,6 +133,29 @@
   "moneyMinimumReward": "Minimum reward",
   "moneyTotal": "Total",
   "moneyDepositPaid": "Deposit already paid",
+  "moneyDepositPaidFee": "Your deposit (counts toward Wassla's fee)",
+  "moneyDepositFeeNotice": "Your deposit was paid in {currency}, so it counts toward Wassla's service fee. Your traveler still receives their full price.",
+  "@moneyDepositFeeNotice": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyDepositRefundNotice": "{amount} of your deposit isn't needed. It is refunded to you in {currency} once this delivery is paid in full.",
+  "@moneyDepositRefundNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyDepositRefundDzdNote": "Dinar refunds are sent by Wassla's team.",
+  "moneyCurrencyEuros": "euros",
+  "moneyCurrencyDinars": "dinars",
   "moneyRemainingToPay": "Remaining to pay",
   "moneyRefundToYou": "Refund to you",
   "moneyTravelerCompensation": "Traveler compensation",
@@ -653,7 +676,12 @@
   "offerChoosePayoutCurrency": "Choose payout currency",
   "offerCannotAcceptTitle": "This offer can't be accepted yet",
   "offerPayoutCurrencySender": "The traveler hasn't chosen how to be paid yet, so this price can't be accepted. Try again a little later, or choose another traveler.",
-  "offerDepositRouteSender": "Your posting deposit can't be used to pay this traveler, so this offer can't be accepted. You can choose another traveler, or cancel the parcel and get your deposit back in full.",
+  "offerPayoutAccountTitle": "Set up your euro payout account",
+  "offerPayoutAccountTraveler": "To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.",
+  "offerPayoutAccountSenderTitle": "The traveler isn't ready to be paid yet",
+  "offerPayoutAccountSender": "They need to finish setting up their euro payout account. Try again later or choose another traveler.",
+  "offerFundingUnavailableSenderTitle": "Payment isn't possible for this traveler right now",
+  "offerFundingUnavailableSender": "Choose another traveler, or cancel your request to get your deposit back in full.",
   "offerDepositRouteTraveler": "Wassla can't pay you for this parcel with your current payout choice, so this offer can't be accepted yet. Check your payout methods, or look at other parcels.",
   "offerPaymentsPaused": "Accepting offers is paused while payments are being set up. Please try again later.",
   "offerNoLongerFits": "The parcel or the trip changed, and they no longer fit together.",
@@ -1380,6 +1408,7 @@
   "paymentContinueTitle": "A checkout is already open",
   "paymentContinueBody": "Finish the payment you started instead of opening a second one.",
   "paymentContinueAction": "Continue your payment",
+  "paymentPayAnotherWay": "Or pay another way",
   "paymentCouldNotOpen": "We couldn't open the checkout page. Check that you have a browser installed.",
   "paymentCheckAgain": "Check again",
   "paymentNothingOutstandingTitle": "Nothing left to pay",
@@ -3425,6 +3454,7 @@
   "payoutDzdReviewApproved": "Cheque approved",
   "payoutDetailSetupScope": "Any saved destination for this payout stays in place. Check its status here after setup.",
   "paymentPayoutPreferenceRequired": "Payment can begin once the traveler chooses a payout currency.",
+  "paymentPayoutAccountRequired": "The traveler needs to finish setting up their euro payout account before you can pay. Try again later.",
   "paymentPayoutProfilesDisabled": "Payments for this delivery are paused while payout setup is unavailable.",
   "paymentCurrencyNotAccepted": "The available payment currencies don’t match the traveler’s payout choice.",
   "paymentFundingRouteUnavailable": "No payment method can be used for this delivery right now.",

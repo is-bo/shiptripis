@@ -26,6 +26,7 @@ from .models import (
     PaymentProvider,
     PaymentRefund,
     Payout,
+    TravelerPayoutMethod,
 )
 from .money import format_minor, format_rate
 
@@ -176,7 +177,87 @@ def payment_settlement_payload(order: PaymentOrder) -> dict:
     }
 
 
-class PaymentOrderSerializer(serializers.ModelSerializer):
+def deposit_credit_payload(order: PaymentOrder) -> dict:
+    """What the credited deposit was, and how much of it this order needed.
+
+    ``deposit_credit_kind`` is ``fee`` when the credited capture settles in a
+    currency the Deal's traveler does not accept: that money paid Wassla's
+    commission, not the traveler's price. It is ``price`` when it funds the
+    price itself, and empty when this order carries no credit.
+
+    ``deposit_unused_eur_cents`` is the paid deposit that neither this credit
+    nor a refund has accounted for — the sum returned to the sender once the
+    Deal is funded.
+    """
+
+    empty = {
+        "deposit_credit_kind": "",
+        "deposit_currency": "",
+        "deposit_unused_eur_cents": 0,
+    }
+    if (
+        order.purpose != PaymentOrder.Purpose.DEAL_BALANCE
+        or order.credit_source_id is None
+        or int(order.credited_eur_cents) <= 0
+    ):
+        return empty
+    deposit = order.credit_source
+    capture = (
+        PaymentAttempt.objects.filter(
+            order_id=deposit.pk,
+            status=PaymentAttempt.Status.SUCCEEDED,
+            is_unapplied=False,
+        )
+        .order_by("succeeded_at", "pk")
+        .first()
+    )
+    if capture is None:
+        return empty
+    currencies = set(
+        TravelerPayoutMethod.objects.filter(
+            traveler_id=order.deal.traveler_id, enabled=True
+        ).values_list("currency", flat=True)
+    )
+    return {
+        "deposit_credit_kind": (
+            "price" if capture.payment_currency in currencies else "fee"
+        ),
+        "deposit_currency": capture.payment_currency,
+        "deposit_unused_eur_cents": max(
+            0,
+            int(deposit.paid_eur_cents)
+            - int(deposit.refunded_eur_cents)
+            - int(order.credited_eur_cents),
+        ),
+    }
+
+
+class DepositCreditFieldsMixin:
+    """The three deposit-credit questions the phone asks of a balance order.
+
+    The fields themselves are declared on each serializer that uses this
+    mixin: a plain class's declared fields are not collected by DRF. The
+    payload costs two queries, so it is computed once per object even when a
+    list serializer renders all three fields.
+    """
+
+    def _deposit_credit(self, obj: PaymentOrder) -> dict:
+        cache = self.__dict__.setdefault("_deposit_credit_cache", {})
+        if obj.pk not in cache:
+            cache[obj.pk] = deposit_credit_payload(obj)
+        return cache[obj.pk]
+
+    def get_deposit_credit_kind(self, obj: PaymentOrder) -> str:
+        return self._deposit_credit(obj)["deposit_credit_kind"]
+
+    def get_deposit_currency(self, obj: PaymentOrder) -> str:
+        return self._deposit_credit(obj)["deposit_currency"]
+
+    def get_deposit_unused_eur_cents(self, obj: PaymentOrder) -> int:
+        return self._deposit_credit(obj)["deposit_unused_eur_cents"]
+
+
+class PaymentOrderSerializer(DepositCreditFieldsMixin, serializers.ModelSerializer):
     """The owner's view of one obligation.
 
     `outstanding_eur_cents` is the number a checkout will charge, already net of
@@ -187,6 +268,9 @@ class PaymentOrderSerializer(serializers.ModelSerializer):
     deposit_credit_eur_cents = serializers.IntegerField(
         source="credited_eur_cents", read_only=True
     )
+    deposit_credit_kind = serializers.SerializerMethodField()
+    deposit_currency = serializers.SerializerMethodField()
+    deposit_unused_eur_cents = serializers.SerializerMethodField()
     attempts = PaymentAttemptSerializer(many=True, read_only=True)
     refunds = PaymentRefundSerializer(many=True, read_only=True)
     deal_id = serializers.IntegerField(read_only=True)
@@ -203,6 +287,9 @@ class PaymentOrderSerializer(serializers.ModelSerializer):
             "currency",
             "amount_eur_cents",
             "deposit_credit_eur_cents",
+            "deposit_credit_kind",
+            "deposit_currency",
+            "deposit_unused_eur_cents",
             "paid_eur_cents",
             "refunded_eur_cents",
             "outstanding_eur_cents",
@@ -221,13 +308,18 @@ class PaymentOrderSerializer(serializers.ModelSerializer):
         return payment_settlement_payload(obj)
 
 
-class PaymentOrderSummarySerializer(serializers.ModelSerializer):
+class PaymentOrderSummarySerializer(
+    DepositCreditFieldsMixin, serializers.ModelSerializer
+):
     """The list form: state and money, without the attempt/refund history."""
 
     outstanding_eur_cents = serializers.IntegerField(read_only=True)
     deposit_credit_eur_cents = serializers.IntegerField(
         source="credited_eur_cents", read_only=True
     )
+    deposit_credit_kind = serializers.SerializerMethodField()
+    deposit_currency = serializers.SerializerMethodField()
+    deposit_unused_eur_cents = serializers.SerializerMethodField()
     deal_id = serializers.IntegerField(read_only=True)
     delivery_request_id = serializers.IntegerField(read_only=True)
     tracking_number = serializers.CharField(read_only=True)
@@ -241,6 +333,9 @@ class PaymentOrderSummarySerializer(serializers.ModelSerializer):
             "currency",
             "amount_eur_cents",
             "deposit_credit_eur_cents",
+            "deposit_credit_kind",
+            "deposit_currency",
+            "deposit_unused_eur_cents",
             "paid_eur_cents",
             "refunded_eur_cents",
             "outstanding_eur_cents",

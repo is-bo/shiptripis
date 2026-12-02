@@ -79,8 +79,10 @@ from .models import (
 )
 from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
 from .payout_snapshots import (
+    PROVIDER_FOR_SETTLEMENT,
     FundingRoute,
     applied_sources,
+    choose_method,
     create_snapshot,
     order_methods,
     preflight,
@@ -1042,6 +1044,13 @@ def create_deal_balance_order(
     Eligibility for a credit is narrow on purpose — same owner, same delivery
     request, a *paid* deposit order, nothing already refunded, and not yet
     credited anywhere.
+
+    A deposit captured in a currency the traveler accepts is credited at its
+    own value, as it always was. A deposit captured in another currency can
+    pay only the platform's fee — never the traveler's price, which is
+    collected in full on the traveler's own rail — so it credits
+    ``min(deposit paid, platform total)`` and its unused remainder is returned
+    to the sender when the Deal is funded.
     """
 
     sender_total_eur_cents = require_positive_cents(
@@ -1099,28 +1108,47 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     if deposit is None:
         return 0
 
-    credit = min(int(deposit.paid_eur_cents), int(order.amount_eur_cents))
+    sources = applied_sources(order, deposit=deposit)
+    deposit_attempt = next(
+        (attempt for attempt in sources if attempt.order_id == deposit.pk), None
+    )
+    if deposit_attempt is None:
+        raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
+
+    methods = order_methods(order, lock=True)
+    if choose_method(methods, deposit_attempt.provider) is None:
+        # P-1: the deposit was captured in a currency this traveler does not
+        # accept. It can still pay Wassla's fee -- never the traveler's price,
+        # which is collected in full on the traveler's own rail -- so the
+        # acceptance goes on and only the fee is credited. The traveler's rail
+        # is still checked as it is for any funding (profiles, currency,
+        # payout account, live DZD support): R4.
+        enabled = next((method for method in methods if method.enabled), None)
+        try:
+            preflight(
+                order=order,
+                provider=(
+                    PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
+                ),
+                mode=deposit_attempt.provider_mode,
+                methods=methods,
+                sources=(),
+            )
+        except ProviderConfigurationInvalid as exc:
+            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
+        credit = min(int(deposit.paid_eur_cents), int(deal.terms.platform_total_minor))
+        route = None
+    else:
+        try:
+            route = preflight(
+                order=order, provider=deposit_attempt.provider, mode=deposit_attempt.provider_mode,
+                methods=methods, sources=sources, deposit=deposit,
+            )
+        except ProviderConfigurationInvalid as exc:
+            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
+        credit = min(int(deposit.paid_eur_cents), int(order.amount_eur_cents))
     if credit <= 0:
         return 0
-
-    sources = applied_sources(order, deposit=deposit)
-    source = next((attempt for attempt in sources if attempt.order_id == deposit.pk), None)
-    if source is None:
-        raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
-    try:
-        route = preflight(
-            order=order, provider=source.provider, mode=source.provider_mode,
-            methods=order_methods(order, lock=True), sources=sources, deposit=deposit,
-        )
-    except FundingRefused as exc:
-        if exc.code != "payment_currency_not_accepted":
-            raise
-        raise FundingRefused(
-            "funding_route_unavailable",
-            "This deposit cannot fund the chosen traveler. Choose a compatible traveler or cancel the request for a refund.",
-        ) from exc
-    except ProviderConfigurationInvalid as exc:
-        raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
 
     try:
         with transaction.atomic():
@@ -1190,7 +1218,63 @@ def _fund_deal_if_covered(order: PaymentOrder, *, route: FundingRoute | None = N
             order=order,
             route=route,
         )
+        _refund_unused_deposit(order)
     return result.changed
+
+
+def _refund_unused_deposit(order: PaymentOrder) -> None:
+    """Return the part of the credited deposit this Deal did not need.
+
+    A cross-currency deposit pays only the platform's fee, and even a
+    same-currency one can exceed the total that was finally agreed. What is
+    left over is the sender's money held against nothing, so it goes back on
+    the deposit's own capture at its frozen rate. The refund key makes a
+    replayed funding event answer the refund that exists instead of raising a
+    second one; Chargily has no refund API, so its refund waits in the manual
+    queue as any Chargily refund does.
+    """
+
+    deposit_id = order.credit_source_id
+    if deposit_id is None:
+        return
+    deposit = PaymentOrder.objects.select_for_update(no_key=True).filter(
+        pk=deposit_id
+    ).first()
+    if deposit is None:
+        return
+    unused = (
+        int(deposit.paid_eur_cents)
+        - int(deposit.refunded_eur_cents)
+        - int(order.credited_eur_cents)
+    )
+    if unused <= 0:
+        return
+    for source in applied_sources(deposit):
+        if unused <= 0:
+            break
+        already = int(
+            PaymentRefund.objects.filter(
+                attempt=source,
+                status__in=(
+                    PaymentRefund.Status.PENDING,
+                    PaymentRefund.Status.PROCESSING,
+                    PaymentRefund.Status.SUCCEEDED,
+                ),
+            ).aggregate(total=Sum("amount_eur_cents"))["total"]
+            or 0
+        )
+        chunk = min(unused, int(source.amount_eur_cents) - already)
+        if chunk <= 0:
+            continue
+        request_refund(
+            order_id=deposit.pk,
+            attempt_id=source.pk,
+            amount_eur_cents=chunk,
+            reason=PaymentRefund.Reason.DEPOSIT_UNUSED,
+            requested_by_id=None,
+            idempotency_key=refund_key(source.pk, "deposit_unused"),
+        )
+        unused -= chunk
 
 
 # --- checkout ----------------------------------------------------------------
@@ -1364,8 +1448,9 @@ def order_payment_options(order, *, guest_only=False, policy=None, lock=False, r
         if resumable:
             can_resume = True
     reason = next(
-        (code for code in ("funding_route_unavailable", "amount_below_provider_minimum",
-                           "provider_configuration_invalid", "payment_currency_not_accepted") if code in refusals),
+        (code for code in ("payout_account_required", "funding_route_unavailable",
+                           "amount_below_provider_minimum", "provider_configuration_invalid",
+                           "payment_currency_not_accepted") if code in refusals),
         "payment_unavailable",
     )
     return PaymentOptions(rows, None if rows else reason, can_resume)

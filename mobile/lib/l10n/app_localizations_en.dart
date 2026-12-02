@@ -373,6 +373,30 @@ class LEn extends L {
   String get moneyDepositPaid => 'Deposit already paid';
 
   @override
+  String get moneyDepositPaidFee =>
+      'Your deposit (counts toward Wassla\'s fee)';
+
+  @override
+  String moneyDepositFeeNotice(String currency) {
+    return 'Your deposit was paid in $currency, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.';
+  }
+
+  @override
+  String moneyDepositRefundNotice(String amount, String currency) {
+    return '$amount of your deposit isn\'t needed. It is refunded to you in $currency once this delivery is paid in full.';
+  }
+
+  @override
+  String get moneyDepositRefundDzdNote =>
+      'Dinar refunds are sent by Wassla\'s team.';
+
+  @override
+  String get moneyCurrencyEuros => 'euros';
+
+  @override
+  String get moneyCurrencyDinars => 'dinars';
+
+  @override
   String get moneyRemainingToPay => 'Remaining to pay';
 
   @override
@@ -1502,8 +1526,27 @@ class LEn extends L {
       'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.';
 
   @override
-  String get offerDepositRouteSender =>
-      'Your posting deposit can\'t be used to pay this traveler, so this offer can\'t be accepted. You can choose another traveler, or cancel the parcel and get your deposit back in full.';
+  String get offerPayoutAccountTitle => 'Set up your euro payout account';
+
+  @override
+  String get offerPayoutAccountTraveler =>
+      'To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.';
+
+  @override
+  String get offerPayoutAccountSenderTitle =>
+      'The traveler isn\'t ready to be paid yet';
+
+  @override
+  String get offerPayoutAccountSender =>
+      'They need to finish setting up their euro payout account. Try again later or choose another traveler.';
+
+  @override
+  String get offerFundingUnavailableSenderTitle =>
+      'Payment isn\'t possible for this traveler right now';
+
+  @override
+  String get offerFundingUnavailableSender =>
+      'Choose another traveler, or cancel your request to get your deposit back in full.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -2764,6 +2807,9 @@ class LEn extends L {
 
   @override
   String get paymentContinueAction => 'Continue your payment';
+
+  @override
+  String get paymentPayAnotherWay => 'Or pay another way';
 
   @override
   String get paymentCouldNotOpen =>
@@ -6745,6 +6791,10 @@ class LEn extends L {
   @override
   String get paymentPayoutPreferenceRequired =>
       'Payment can begin once the traveler chooses a payout currency.';
+
+  @override
+  String get paymentPayoutAccountRequired =>
+      'The traveler needs to finish setting up their euro payout account before you can pay. Try again later.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

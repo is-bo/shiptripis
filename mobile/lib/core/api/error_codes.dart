@@ -193,6 +193,11 @@ class ApiErrorCode {
     'payout_preference_required',
   );
 
+  /// The traveler is paid in euros but has not finished setting up their
+  /// Stripe euro payout account yet. Refused on their counter and on any
+  /// acceptance until they have.
+  static const payoutAccountRequired = ApiErrorCode('payout_account_required');
+
   /// The sender's posting deposit cannot pay this traveler — a currency or
   /// payout-rail mismatch. Acceptance only.
   static const fundingRouteUnavailable = ApiErrorCode(

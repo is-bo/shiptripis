@@ -279,25 +279,30 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.dzd = set_preference(actor=self.traveler, currency="DZD", enabled=True, expected_revision=0)
         return world, deposit_capture
 
-    def test_full_deposit_waits_for_preference_switch_and_does_not_credit(self):
+    def test_full_deposit_in_another_currency_waits_for_the_switch_and_pays_the_fee(self):
+        """P-1: the switched-to EUR traveler still accepts; the DZD deposit is fee credit."""
+
         from apps.deals.models import Deal
-        from apps.finance.services import FundingRefused
+        from apps.finance.models import PaymentOrder
 
         world, capture = self._full_deposit("c1-deposit-after")
 
-        def accept():
-            try:
-                world.accept()
-            except FundingRefused as exc:
-                return exc.code
-            return "accepted"
-
-        response, outcome = self.race(
-            self.change_to_eur_only, accept, pause=(PayoutMethodsView, "get"), on_method_set=False,
+        response, deal = self.race(
+            self.change_to_eur_only, world.accept, pause=(PayoutMethodsView, "get"),
+            on_method_set=False,
         )
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(outcome, "funding_route_unavailable")
-        self.assertFalse(Deal.objects.filter(delivery_request=world.delivery_request).exists())
+        deal.refresh_from_db()
+        self.assertEqual(deal.status, Deal.Status.PAYMENT_REQUIRED)
+        balance = PaymentOrder.objects.get(deal=deal, purpose="deal_balance")
+        self.assertEqual(balance.credit_source_id, capture.order_id)
+        self.assertEqual(balance.credited_eur_cents, deal.terms.platform_total_minor)
+        self.assertEqual(
+            balance.outstanding_eur_cents,
+            int(deal.terms.sender_total_minor) - balance.credited_eur_cents,
+        )
+        # Nothing is refunded until the deal is funded; the unused part then
+        # goes back on its own Chargily capture.
         self.assertFalse(capture.refunds.exists())
 
     def test_full_deposit_funds_once_before_the_waiting_preference_switch(self):

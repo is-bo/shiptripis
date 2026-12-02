@@ -377,6 +377,30 @@ class LFr extends L {
   String get moneyDepositPaid => 'Acompte déjà payé';
 
   @override
+  String get moneyDepositPaidFee =>
+      'Votre acompte (imputé sur les frais Wassla)';
+
+  @override
+  String moneyDepositFeeNotice(String currency) {
+    return 'Votre acompte a été payé en $currency, il est donc imputé sur les frais de service Wassla. Votre voyageur reçoit toujours son prix entier.';
+  }
+
+  @override
+  String moneyDepositRefundNotice(String amount, String currency) {
+    return '$amount de votre acompte ne sont pas utilisés. Ils vous sont remboursés en $currency une fois cette livraison entièrement payée.';
+  }
+
+  @override
+  String get moneyDepositRefundDzdNote =>
+      'Les remboursements en dinars sont envoyés par l’équipe Wassla.';
+
+  @override
+  String get moneyCurrencyEuros => 'euros';
+
+  @override
+  String get moneyCurrencyDinars => 'dinars';
+
+  @override
   String get moneyRemainingToPay => 'Reste à payer';
 
   @override
@@ -1517,8 +1541,28 @@ class LFr extends L {
       'Le voyageur n’a pas encore choisi comment être payé : ce prix ne peut donc pas être accepté. Réessayez un peu plus tard ou choisissez un autre voyageur.';
 
   @override
-  String get offerDepositRouteSender =>
-      'Votre dépôt de publication ne peut pas servir à payer ce voyageur : cette offre ne peut donc pas être acceptée. Vous pouvez choisir un autre voyageur, ou annuler le colis et récupérer votre dépôt en totalité.';
+  String get offerPayoutAccountTitle =>
+      'Configurez votre compte de versement en euros';
+
+  @override
+  String get offerPayoutAccountTraveler =>
+      'Pour accepter des livraisons payées en euros, terminez la configuration de votre compte de versement Stripe. Cela ne prend que quelques minutes.';
+
+  @override
+  String get offerPayoutAccountSenderTitle =>
+      'Le voyageur n’est pas encore prêt à être payé';
+
+  @override
+  String get offerPayoutAccountSender =>
+      'Il doit terminer la configuration de son compte de versement en euros. Réessayez plus tard ou choisissez un autre voyageur.';
+
+  @override
+  String get offerFundingUnavailableSenderTitle =>
+      'Le paiement n’est pas possible pour ce voyageur pour le moment';
+
+  @override
+  String get offerFundingUnavailableSender =>
+      'Choisissez un autre voyageur, ou annulez votre demande pour récupérer votre acompte en entier.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -2785,6 +2829,9 @@ class LFr extends L {
 
   @override
   String get paymentContinueAction => 'Continuer votre paiement';
+
+  @override
+  String get paymentPayAnotherWay => 'Ou payez autrement';
 
   @override
   String get paymentCouldNotOpen =>
@@ -6828,6 +6875,10 @@ class LFr extends L {
   @override
   String get paymentPayoutPreferenceRequired =>
       'Le paiement pourra commencer dès que le voyageur aura choisi une devise de versement.';
+
+  @override
+  String get paymentPayoutAccountRequired =>
+      'Le voyageur doit terminer la configuration de son compte de versement en euros avant que vous puissiez payer. Réessayez plus tard.';
 
   @override
   String get paymentPayoutProfilesDisabled =>
