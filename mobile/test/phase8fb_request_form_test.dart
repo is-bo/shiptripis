@@ -278,6 +278,10 @@ List<String> _visibleErrors(WidgetTester tester) => [
     if (field.errorText != null) field.errorText!,
   for (final tile in tester.widgetList<AppCheckTile>(find.byType(AppCheckTile)))
     if (tile.errorText != null) tile.errorText!,
+  for (final choice in tester.widgetList<AppSegmentedChoice>(
+    find.byWidgetPredicate((w) => w is AppSegmentedChoice),
+  ))
+    if (choice.errorText != null) choice.errorText!,
   for (final notice in tester.widgetList<InfoNotice>(find.byType(InfoNotice)))
     // Tone is what separates a complaint from a fact. The route step carries
     // a privacy notice that is neither wrong nor the user's to fix.
@@ -454,31 +458,62 @@ void main() {
       expect(find.text(l.requestTitle), findsOneWidget);
     });
 
-    testWidgets('empty dimensions are accepted and never block', (
-      tester,
-    ) async {
+    testWidgets('a box without a size cannot leave the parcel step, and says '
+        'which size to choose', (tester) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
 
-      // The three boxes are empty, and nothing complains about them. What is
-      // complained about is the photo, the title, the weight — the things the
-      // sender genuinely has to supply.
+      // Still on the parcel step, and the size says what is missing. The
+      // photo, title and weight are missing too — the point is that the size
+      // is now one of them.
+      await _reveal(tester, find.text(l.requestSizeSmall));
+      expect(_showsError(tester, l.requestSizeRequired), isTrue);
       expect(_showsError(tester, l.requestDimensionsPartialFix), isFalse);
-      expect(_showsError(tester, l.requestItemPhotoRequired), isTrue);
     });
 
-    testWidgets('a half-filled set is explained, both ways out named', (
+    testWidgets('electronics without a size cannot leave the parcel step, '
+        'like a box', (tester) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester);
+      await _completeRouteStep(tester, harness);
+      final l = harness.l(tester);
+
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, l.requestCategoryElectronics),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_button(l.actionNext));
+      await tester.pumpAndSettle();
+
+      await _reveal(tester, find.text(l.requestSizeSmall));
+      expect(_showsError(tester, l.requestSizeRequired), isTrue);
+      expect(_showsError(tester, l.requestDimensionsPartialFix), isFalse);
+    });
+
+    testWidgets('a half-filled exact set is explained, both ways out named', (
       tester,
     ) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
+
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
+      );
+      await tester.pumpAndSettle();
+      await _reveal(tester, find.text(l.requestSizeExact));
+      await tester.tap(find.text(l.requestSizeExact));
+      await tester.pumpAndSettle();
 
       await _reveal(tester, find.text(l.requestLength));
       await tester.enterText(_input(l.requestLength), '30');
@@ -486,29 +521,115 @@ void main() {
       await tester.tap(_button(l.actionNext));
       await tester.pumpAndSettle();
 
+      // Pressing Next moved the view back to the first missing field, so the
+      // size section has to be scrolled to before it can be read.
+      await _reveal(tester, find.text(l.requestSizeSmall));
       expect(_showsError(tester, l.requestDimensionsPartialFix), isTrue);
 
-      // Clearing it is one of the two ways out, and it works.
+      // Clearing it is one of the two ways out, and it works — leaving no
+      // size at all, which is asked for by name.
       await _reveal(tester, find.text(l.requestLength));
       await tester.enterText(_input(l.requestLength), '');
       await tester.pumpAndSettle();
+      await _reveal(tester, find.text(l.requestSizeSmall));
       expect(_showsError(tester, l.requestDimensionsPartialFix), isFalse);
+      expect(_showsError(tester, l.requestSizeRequired), isTrue);
     });
 
-    testWidgets('optional fields say so in their own label', (tester) async {
+    testWidgets('choosing a preset fills the sides and hides the fields', (
+      tester,
+    ) async {
       final harness = _FormHarness(FakeBackend());
       await harness.pump(tester);
       await _completeRouteStep(tester, harness);
       final l = harness.l(tester);
 
-      // Optionality is stated, not discovered by pressing Next and seeing what
-      // happens.
-      final dimensions = find.text(
-        '${l.requestDimensions} · ${l.fieldOptional}',
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, l.requestCategorySmallBox),
       );
-      await _reveal(tester, dimensions);
-      expect(dimensions, findsOneWidget);
+      await tester.pumpAndSettle();
 
+      // Nothing chosen: no measurement is asked for yet.
+      expect(find.text(l.requestLength), findsNothing);
+
+      await _reveal(tester, find.text(l.requestSizeSmall));
+      await tester.tap(find.text(l.requestSizeSmall));
+      await tester.pumpAndSettle();
+
+      // The preset states its own dimensions, and the three fields are gone:
+      // the numbers are already what the preset means.
+      expect(find.text(l.requestSizeSmallHelp), findsOneWidget);
+      expect(find.text(l.requestLength), findsNothing);
+
+      await tester.tap(find.text(l.requestSizeMedium));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestSizeMediumHelp), findsOneWidget);
+      expect(find.text(l.requestSizeSmallHelp), findsNothing);
+
+      // The preset wrote its three sides into the ordinary fields: switching
+      // to the exact answer shows the numbers it stood for.
+      await tester.tap(find.text(l.requestSizeExact));
+      await tester.pumpAndSettle();
+      await _reveal(tester, find.text(l.requestLength));
+      String value(String label) =>
+          tester.widget<TextField>(_input(label)).controller!.text;
+      expect(value(l.requestLength), '40');
+      expect(value(l.requestWidth), '30');
+      expect(value(l.requestHeight), '20');
+    });
+
+    testWidgets('clothing and "something else" ask for a size only when the '
+        'box tick says so', (tester) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester);
+      await _completeRouteStep(tester, harness);
+      final l = harness.l(tester);
+
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, l.requestCategoryClothing),
+      );
+      await tester.pumpAndSettle();
+
+      await _reveal(tester, find.text(l.requestPackedInBox));
+      expect(find.text(l.requestDimensions), findsNothing);
+
+      await tester.tap(find.text(l.requestPackedInBox));
+      await tester.pumpAndSettle();
+      await _reveal(tester, find.text(l.requestDimensions));
+      expect(find.text(l.requestDimensions), findsOneWidget);
+
+      await tester.tap(_button(l.actionNext));
+      await tester.pumpAndSettle();
+      await _reveal(tester, find.text(l.requestSizeSmall));
+      expect(_showsError(tester, l.requestSizeRequired), isTrue);
+    });
+
+    testWidgets('documents are asked for no size at all', (tester) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester);
+      await _completeRouteStep(tester, harness);
+      final l = harness.l(tester);
+
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, l.requestCategoryDocuments),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.requestDimensions), findsNothing);
+      expect(find.text(l.requestPackedInBox), findsNothing);
+      expect(find.text(l.requestWeight), findsNothing);
+    });
+
+    testWidgets('the title asks what is inside and there is no description '
+        'field', (tester) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester);
+      await _completeRouteStep(tester, harness);
+      final l = harness.l(tester);
+
+      await _reveal(tester, find.text(l.requestTitle));
+      expect(find.text("What's inside?"), findsOneWidget);
+      expect(find.text('Description'), findsNothing);
       final notes = find.text('${l.requestHandlingNotes} · ${l.fieldOptional}');
       await _reveal(tester, notes);
       expect(notes, findsOneWidget);
@@ -960,7 +1081,6 @@ void main() {
         declaredValueEurCents: 12500,
         senderProposedRewardEurCents: 3000,
         title: 'Small box',
-        description: 'A boxed grinder',
         // A small box: documents carry no weight at all now.
         category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
@@ -975,6 +1095,8 @@ void main() {
 
       final json = draft.toJson();
       expect(json['item_photo_media_id'], 501);
+      // The form no longer asks for a description, so none is sent.
+      expect(json.containsKey('description'), isFalse);
       // Absent, not null: the server accepts an omitted set, and the client has
       // no business inventing a measurement nobody took.
       expect(json.containsKey('length_cm'), isFalse);
@@ -997,7 +1119,6 @@ void main() {
         declaredValueEurCents: 12500,
         senderProposedRewardEurCents: 3000,
         title: 'Small box',
-        description: 'A boxed grinder',
         // A small box: documents carry no dimensions at all now.
         category: ItemCategory.smallBox,
         itemPhotoMediaId: 501,
@@ -1167,7 +1288,8 @@ void main() {
           l.formFixBeforeContinuing,
           isNot('Fix the highlighted field before continuing.'),
         );
-        expect(l.requestDimensionsOptionalHelp.isNotEmpty, isTrue);
+        expect(l.requestSizeRequired, isNot('Choose a size'));
+        expect(l.requestTitle, isNot("What's inside?"));
 
         // Leave the form inside the test: its requests provider schedules a
         // disposal when the tree goes, and the test runner checks for pending

@@ -37,6 +37,7 @@ SEED_MIGRATIONS = (
     ),
     ("apps.core.migrations.0009_seed_boost_economics", "seed_boost_economics"),
     ("apps.core.migrations.0010_seed_j2_boost_commission", "seed_j2"),
+    ("apps.core.migrations.0011_seed_volumetric_divisor_6000", "seed_divisor"),
 )
 
 #: The last seeded revision stamps this, so it is the honest "the chain is

@@ -324,6 +324,12 @@ class MatchParcel {
     required this.kind,
     this.category = ItemCategory.unknown,
     this.actualWeightKg,
+    this.title = '',
+    this.fragile = false,
+    this.handlingNotes = '',
+    this.lengthCm,
+    this.widthCm,
+    this.heightCm,
     this.targetTravelerId,
     this.origin,
     this.destination,
@@ -341,6 +347,12 @@ class MatchParcel {
         fallback: ItemCategory.unknown,
       ),
       actualWeightKg: readDouble(json['actual_weight_kg']),
+      title: readText(json['title']),
+      fragile: readBool(json['fragile']),
+      handlingNotes: readText(json['handling_notes']),
+      lengthCm: readDouble(json['length_cm']),
+      widthCm: readDouble(json['width_cm']),
+      heightCm: readDouble(json['height_cm']),
       targetTravelerId: readInt(json['target_traveler_id']),
       // Either a coarse Location or, for a legacy row, an airport. Both are
       // handled by AppLocation.maybe.
@@ -355,6 +367,14 @@ class MatchParcel {
   /// `unknown` when an older payload carries none.
   final ItemCategory category;
   final double? actualWeightKg;
+
+  /// The sender's answer to "What's inside?".
+  final String title;
+  final bool fragile;
+  final String handlingNotes;
+  final double? lengthCm;
+  final double? widthCm;
+  final double? heightCm;
   final int? targetTravelerId;
   final AppLocation? origin;
   final AppLocation? destination;

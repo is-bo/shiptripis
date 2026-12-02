@@ -3510,6 +3510,9 @@ def _settings_initial(active):
             "weight_rate_eur": decimal_eur(
                 _dig(active.policy, "pricing.weight_rate_cents_per_kg")
             ),
+            "volumetric_divisor": int(
+                _dig(active.policy, "pricing.volumetric_divisor")
+            ),
             "recommendation_multiplier_percent": percent_from_bps(
                 _dig(active.policy, "pricing.recommendation_multiplier_bps")
             ),
@@ -3630,6 +3633,7 @@ def business_settings(request):
                         "pricing.weight_rate_cents_per_kg": values[
                             "weight_rate_cents_per_kg"
                         ],
+                        "pricing.volumetric_divisor": values["volumetric_divisor"],
                         "pricing.recommendation_multiplier_bps": values[
                             "recommendation_multiplier_bps"
                         ],

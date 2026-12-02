@@ -15,6 +15,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
+import 'package:shiptrip/domain/pricing.dart' show pricedBySize;
 import 'package:shiptrip/domain/transport_mode.dart';
 
 /// One candidate exactly as the server sends it.
@@ -180,7 +181,14 @@ void main() {
       expect(page.request, isNotNull);
       expect(page.request!.id, 1);
       expect(page.request!.totalOfferedRewardEurCents, 3000);
-      expect(page.request!.isVolumetric, isFalse);
+      expect(
+        pricedBySize(
+          actualKg: page.request!.actualWeightKg,
+          volumetricKg: page.request!.volumetricWeightKg,
+          chargeableKg: page.request!.chargeableWeightKg,
+        ),
+        isFalse,
+      );
     });
 
     test('an empty result set is a state, not an error', () {

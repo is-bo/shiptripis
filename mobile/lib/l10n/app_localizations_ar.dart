@@ -598,17 +598,10 @@ class LAr extends L {
   String get requestDeadline => 'آخر موعد للتسليم';
 
   @override
-  String get requestTitle => 'ماذا ترسل؟';
+  String get requestTitle => 'ماذا يحتوي الطرد؟';
 
   @override
-  String get requestTitleHint => 'وثائق، أدوية، ملابس…';
-
-  @override
-  String get requestDescription => 'الوصف';
-
-  @override
-  String get requestDescriptionHint =>
-      'صِفه بدقة. هذا ما يوافق المسافر على حمله.';
+  String get requestTitleHint => 'مثلًا: سروالا جينز وسترة';
 
   @override
   String get requestCategory => 'الفئة';
@@ -635,6 +628,28 @@ class LAr extends L {
   String get requestDimensionUnit => 'سم';
 
   @override
+  String get requestSizeSmall => 'صغير';
+
+  @override
+  String get requestSizeMedium => 'متوسط';
+
+  @override
+  String get requestSizeExact => 'مقاس دقيق';
+
+  @override
+  String get requestSizeSmallHelp => 'بحجم علبة أحذية تقريبًا: 30 × 20 × 15 سم';
+
+  @override
+  String get requestSizeMediumHelp => 'حوالي 40 × 30 × 20 سم';
+
+  @override
+  String get requestSizeExactHelp =>
+      'لأي طرد أكبر، أدخل الطول والعرض والارتفاع.';
+
+  @override
+  String get requestPackedInBox => 'مغلّف في صندوق';
+
+  @override
   String get requestDeclaredValue => 'القيمة المصرح بها';
 
   @override
@@ -645,10 +660,13 @@ class LAr extends L {
   String get requestPhotos => 'الصور';
 
   @override
-  String get requestHandlingNotes => 'ملاحظات التعامل';
+  String get requestHandlingNotes => 'هل هناك ما يجب أن يعرفه المسافر؟';
 
   @override
-  String get requestHandlingNotesHint => 'أي شيء يجب أن يعرفه المسافر';
+  String get requestHandlingNotesHint => 'مثلًا: يُحمل في وضع عمودي';
+
+  @override
+  String get requestNoteLabel => 'ملاحظة';
 
   @override
   String get requestFragile => 'قابل للكسر';
@@ -677,7 +695,15 @@ class LAr extends L {
 
   @override
   String get requestSizeExplainer =>
-      'الحجم لا يقل أهمية عن الوزن. نحتسب الرسوم على أساس الأكبر منهما.';
+      'الطرود الكبيرة تشغل مساحة أكبر في الأمتعة، لذا يُحسب السعر على الأكبر بين الوزن الفعلي والحجم.';
+
+  @override
+  String sizePricingCountsAs(String chargeable, String actual) {
+    return 'يُحتسب $chargeable بسبب حجمه (الوزن الفعلي $actual)';
+  }
+
+  @override
+  String get sizePricingWhy => 'الطرود الأكبر تشغل مساحة أكبر في الأمتعة.';
 
   @override
   String get requestCreated => 'تم النشر';
@@ -3010,7 +3036,7 @@ class LAr extends L {
   String get requestCategoryDocuments => 'وثائق';
 
   @override
-  String get requestCategorySmallBox => 'صندوق صغير';
+  String get requestCategorySmallBox => 'صندوق';
 
   @override
   String get requestCategoryElectronics => 'إلكترونيات';
@@ -3700,8 +3726,7 @@ class LAr extends L {
   String get fieldOptional => 'اختياري';
 
   @override
-  String get requestDimensionsOptionalHelp =>
-      'اختياري. اتركه فارغاً إن لم تقس الطرد — أو أدخل الأبعاد الثلاثة.';
+  String get requestSizeRequired => 'اختر المقاس';
 
   @override
   String get requestDimensionsPartialFix =>

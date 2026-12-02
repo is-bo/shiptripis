@@ -46,6 +46,7 @@ from apps.matching.pricing import PricingError
 from apps.matching.request_economics import draft_request_terms, saved_request_terms
 
 from .models import DeliveryRequest
+from .serializers import validate_category_facts
 from .services import effective_weight_kg
 
 PRICING_FAILURES = (
@@ -148,43 +149,9 @@ class PricingQuoteDraftSerializer(serializers.Serializer):
 
     def validate(self, attrs: dict) -> dict:
         # The create contract's category rules, applied before a draft is
-        # priced: an envelope has no weight or dimensions of its own, and every
-        # other category has to declare a weight.
-        category = attrs.get("category")
-        category_errors = {}
-        if category == DeliveryRequest.ItemType.DOCUMENTS:
-            if attrs.get("actual_weight_kg") is not None:
-                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
-                    "A documents request has no weight.",
-                    code="documents_have_no_weight",
-                )
-            for field in ("length_cm", "width_cm", "height_cm"):
-                if attrs.get(field) is not None:
-                    category_errors[field] = serializers.ErrorDetail(
-                        "A documents request has no dimensions.",
-                        code="documents_have_no_dimensions",
-                    )
-        elif attrs.get("actual_weight_kg") is None:
-            category_errors["actual_weight_kg"] = serializers.ErrorDetail(
-                "This field is required.", code="required"
-            )
-        if category_errors:
-            raise serializers.ValidationError(category_errors)
-
-        dimensions = [
-            attrs.get(name) for name in ("length_cm", "width_cm", "height_cm")
-        ]
-        if any(value is not None for value in dimensions) and any(
-            value is None for value in dimensions
-        ):
-            raise serializers.ValidationError(
-                {
-                    "dimensions": (
-                        "Enter length, width and height together, or leave all "
-                        "three empty."
-                    )
-                }
-            )
+        # priced. `category` may be absent here: documents can be priced
+        # without one, and any other draft is still held to the weight rule.
+        validate_category_facts(attrs.get("category"), attrs)
         if attrs["ready_window_end"] > attrs["deadline_at"]:
             raise serializers.ValidationError(
                 {"deadline_at": "Deadline must be at or after the ready window end."}

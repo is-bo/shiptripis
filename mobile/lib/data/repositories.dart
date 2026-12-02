@@ -628,7 +628,6 @@ class DeliveryRequestDraft {
     required this.declaredValueEurCents,
     required this.senderProposedRewardEurCents,
     required this.title,
-    required this.description,
     required this.category,
     required this.acknowledgements,
     required this.itemPhotoMediaId,
@@ -654,8 +653,10 @@ class DeliveryRequestDraft {
   /// (`documents_have_no_weight`).
   final double? actualWeightKg;
 
-  /// Optional. All three together or none — the server accepts an empty set
-  /// and refuses a partial one, because a volume needs three sides.
+  /// All three together or none — the server refuses a partial set, because a
+  /// volume needs three sides. The screen sends them only for the categories
+  /// that ask for a size, and the server requires them for a box and for
+  /// electronics.
   final double? lengthCm;
   final double? widthCm;
   final double? heightCm;
@@ -669,7 +670,6 @@ class DeliveryRequestDraft {
   final int? postingDepositEurCents;
 
   final String title;
-  final String description;
   final ItemCategory category;
   final String handlingNotes;
   final bool fragile;
@@ -700,7 +700,6 @@ class DeliveryRequestDraft {
     if (postingDepositEurCents != null)
       'posting_deposit_eur_cents': postingDepositEurCents,
     'title': title,
-    'description': description,
     'category': itemCategoryWire(category),
     'handling_notes': handlingNotes,
     'fragile': fragile,

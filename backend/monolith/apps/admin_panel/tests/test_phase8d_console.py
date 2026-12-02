@@ -511,6 +511,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         self.assertIn("Wassla commission", body)
         self.assertIn("DZD for €1", body)
         self.assertIn("Payout protection window", body)
+        self.assertIn("Volumetric divisor", body)
         self.assertIn("Traveler receives", body)
         # J2 renamed the boost panel: it prices a commission on extra reward,
         # not a package with a minimum sender purchase.
@@ -528,6 +529,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
                 "deposit_max_eur": "3",
                 "global_floor_eur": "20",
                 "weight_rate_eur": "2",
+                "volumetric_divisor": "6000",
                 "recommendation_multiplier_percent": "100",
                 "reason": "test",
                 "confirm": "on",
@@ -650,6 +652,30 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         audit = AdminAuditLog.objects.get(action="settings.version_created")
         self.assertEqual(audit.before["commission_rate_bps"], before_rate)
         self.assertEqual(audit.after["commission_rate_bps"], 2750)
+
+    def test_volumetric_divisor_update_is_versioned_and_audited(self):
+        response = self.dispatch("/admin/settings/")
+        initial = response.context["pricing_form"].initial
+        self.assertEqual(initial["volumetric_divisor"], 6000)
+        previous = BusinessSettingsVersion.objects.get(status="active")
+        response = self.dispatch(
+            "/admin/settings/",
+            "post",
+            {
+                **initial,
+                "action": "pricing",
+                "volumetric_divisor": "7000",
+                "reason": "Luggage space is tighter on night flights",
+                "confirm": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        active = BusinessSettingsVersion.objects.get(status="active")
+        self.assertNotEqual(active.pk, previous.pk)
+        self.assertEqual(active.policy["pricing"]["volumetric_divisor"], 7000)
+        audit = AdminAuditLog.objects.get(action="settings.version_created")
+        self.assertEqual(audit.before["pricing.volumetric_divisor"], 6000)
+        self.assertEqual(audit.after["pricing.volumetric_divisor"], 7000)
 
     @patch("apps.notifications.outbox.enqueue_secret_message")
     def test_staff_pending_role_access_and_revocation_require_confirmation(

@@ -31,7 +31,9 @@ class RemovedDisputePathsTests(SimpleTestCase):
             for path in (root / folder).rglob(pattern):
                 if path.resolve() == THIS_FILE:
                     continue
-                for number, line in enumerate(path.read_text().splitlines(), 1):
+                for number, line in enumerate(
+                    path.read_text(encoding="utf-8").splitlines(), 1
+                ):
                     if PATTERN.search(line):
                         hits.append(f"{path.relative_to(root)}:{number}: {line.strip()}")
         self.assertEqual(hits, [])

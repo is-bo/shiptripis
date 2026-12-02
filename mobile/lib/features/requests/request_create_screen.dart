@@ -17,7 +17,9 @@
 ///
 /// 1. **The client and the server disagreed about what was required.** Parcel
 ///    dimensions were optional here and mandatory there, so a sender who left
-///    them blank was waved through three steps and refused at the end.
+///    them blank was waved through three steps and refused at the end. Which
+///    parcels need a size is the server's rule; the two presets below only
+///    fill the three sides (see [_SizePreset]).
 /// 2. **The refusal was invisible.** The server answers a missing set with
 ///    `length_cm`/`width_cm`/`height_cm`, and no input on this screen was
 ///    bound to those keys. The form jumped back to the parcel step and said
@@ -108,6 +110,7 @@ import '../../domain/pricing.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/size_pricing_note.dart';
 import '../location/preferred_point_field.dart';
 import '../auth/email_gate.dart';
 import 'request_draft_store.dart';
@@ -136,7 +139,24 @@ const _minWeightKg = 0.01;
 const _maxWeightKg = 100.0;
 
 const _maxTitleLength = 160;
-const _maxDescriptionLength = 2000;
+
+/// The two sizes a sender can pick off the shelf, and the exact answer.
+///
+/// The presets exist because most people know their parcel is "about a
+/// shoebox" and will not reach for a tape measure. They are not a different
+/// kind of measurement: choosing one writes its three sides into the ordinary
+/// controllers, so the quote and the create call need no new field.
+enum _SizePreset {
+  small('30', '20', '15'),
+  medium('40', '30', '20'),
+  exact(null, null, null);
+
+  const _SizePreset(this.lengthCm, this.widthCm, this.heightCm);
+
+  final String? lengthCm;
+  final String? widthCm;
+  final String? heightCm;
+}
 
 /// One press of `−` or `+` on the offer, in cents.
 ///
@@ -197,10 +217,12 @@ class RequestCreatePricingSeed {
     required this.readyEnd,
     required this.deadline,
     this.title,
-    this.description,
     this.category,
     this.declaredValue,
     this.itemPhotoMediaId,
+    this.lengthCm,
+    this.widthCm,
+    this.heightCm,
   });
 
   final CanonicalPlace pickup;
@@ -215,12 +237,17 @@ class RequestCreatePricingSeed {
   /// form *postable* — every earlier step complete — which is the only way to
   /// see what the body of a real create call would carry (J7A).
   final String? title;
-  final String? description;
   final ItemCategory? category;
   final String? declaredValue;
 
   /// A staged photo id, as a successful upload would have produced.
   final int? itemPhotoMediaId;
+
+  /// The three sides of the parcel, if the test wants one already measured.
+  /// Restored through the same preset rule a kept draft is.
+  final String? lengthCm;
+  final String? widthCm;
+  final String? heightCm;
 }
 
 /// A route chosen before the form opened — a trip found in Browse. The sender
@@ -335,7 +362,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     'declared_value_eur_cents',
     'sender_proposed_reward_eur_cents',
     'title',
-    'description',
     'category',
     'handling_notes',
     'fragile',
@@ -365,7 +391,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       'category',
       'item_photo_media_id',
       'title',
-      'description',
       'actual_weight_kg',
       'dimensions',
       'length_cm',
@@ -389,7 +414,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   static const _lastStep = 3;
 
   final _title = TextEditingController();
-  final _description = TextEditingController();
   final _weight = TextEditingController();
   final _length = TextEditingController();
   final _width = TextEditingController();
@@ -409,6 +433,15 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   AppLocation? _deliveryPreferred;
   ItemCategory? _category;
   bool _fragile = false;
+
+  /// Which size the sender chose, if any. Presets keep their numbers in the
+  /// ordinary dimension controllers; [exact] is the three fields.
+  _SizePreset? _sizePreset;
+
+  /// Clothing and "something else" may or may not be in a box; the tick is
+  /// what asks for a size at all. Not a draft field: a kept draft restores it
+  /// from the presence of a size, which is the same fact.
+  bool _packedInBox = false;
 
   DateTime? _readyStart;
   DateTime? _readyEnd;
@@ -515,9 +548,12 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _readyEnd = seed.readyEnd;
       _deadline = seed.deadline;
       if (seed.title != null) _title.text = seed.title!;
-      if (seed.description != null) _description.text = seed.description!;
       if (seed.declaredValue != null) _declaredValue.text = seed.declaredValue!;
       _category = seed.category;
+      if (seed.lengthCm != null) _length.text = seed.lengthCm!;
+      if (seed.widthCm != null) _width.text = seed.widthCm!;
+      if (seed.heightCm != null) _height.text = seed.heightCm!;
+      _restoreSizeChoice();
       if (seed.itemPhotoMediaId != null) {
         _photoMediaId = seed.itemPhotoMediaId;
         _photoState = _PhotoState.ready;
@@ -552,7 +588,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _rewardDebounceTimer?.cancel();
     _quoteCancel?.cancel();
     _title.dispose();
-    _description.dispose();
     _weight.dispose();
     _length.dispose();
     _width.dispose();
@@ -574,7 +609,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _deliveryPreferred = draft.deliveryPreferred;
     _category = draft.category;
     _title.text = draft.title;
-    _description.text = draft.description;
     _weight.text = draft.weight;
     _length.text = draft.length;
     _width.text = draft.width;
@@ -583,6 +617,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _handlingNotes.text = draft.handlingNotes;
     _reward.text = draft.reward;
     _fragile = draft.fragile;
+    _restoreSizeChoice();
     _readyStart = draft.readyStart;
     _readyEnd = draft.readyEnd;
     _deadline = draft.deadline;
@@ -619,7 +654,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     deliveryPreferred: _deliveryPreferred,
     category: _category,
     title: _title.text,
-    description: _description.text,
     weight: _weight.text,
     length: _length.text,
     width: _width.text,
@@ -661,7 +695,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _deliveryPreferred = null;
       _category = null;
       _title.clear();
-      _description.clear();
       _weight.clear();
       _length.clear();
       _width.clear();
@@ -670,6 +703,8 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _handlingNotes.clear();
       _reward.clear();
       _fragile = false;
+      _sizePreset = null;
+      _packedInBox = false;
       _readyStart = null;
       _readyEnd = null;
       _deadline = null;
@@ -718,6 +753,50 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _height,
     ].where((c) => c.text.trim().isNotEmpty).length;
     return filled != 0 && filled != 3;
+  }
+
+  bool get _dimensionsEmpty =>
+      _length.text.trim().isEmpty &&
+      _width.text.trim().isEmpty &&
+      _height.text.trim().isEmpty;
+
+  /// Clothing and "something else" are only in a box when the sender says so.
+  bool get _categoryCarriesBoxSize =>
+      _category == ItemCategory.clothing || _category == ItemCategory.other;
+
+  /// The parcels whose size the server asks for: a box or electronics always,
+  /// clothing and "something else" only once the box tick says they have one.
+  bool get _sizeIsAsked =>
+      _category == ItemCategory.smallBox ||
+      _category == ItemCategory.electronics ||
+      (_categoryCarriesBoxSize && _packedInBox);
+
+  /// The size choice the three typed values express.
+  _SizePreset? _presetOfSize() {
+    final length = _length.text.trim();
+    final width = _width.text.trim();
+    final height = _height.text.trim();
+    if (length == _SizePreset.small.lengthCm &&
+        width == _SizePreset.small.widthCm &&
+        height == _SizePreset.small.heightCm) {
+      return _SizePreset.small;
+    }
+    if (length == _SizePreset.medium.lengthCm &&
+        width == _SizePreset.medium.widthCm &&
+        height == _SizePreset.medium.heightCm) {
+      return _SizePreset.medium;
+    }
+    return length.isEmpty && width.isEmpty && height.isEmpty
+        ? null
+        : _SizePreset.exact;
+  }
+
+  /// A kept draft carries numbers, not a choice; this is where they become
+  /// one. A clothing parcel holding a size was therefore boxed when it was
+  /// left, which is what the tick means.
+  void _restoreSizeChoice() {
+    _sizePreset = _presetOfSize();
+    _packedInBox = _categoryCarriesBoxSize && _sizePreset != null;
   }
 
   bool get _allAcknowledged =>
@@ -803,6 +882,8 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _readyEnd == null &&
       _deadline == null &&
       !_fragile &&
+      _sizePreset == null &&
+      !_packedInBox &&
       !_ackDescription &&
       !_ackLegal &&
       !_ackProhibited &&
@@ -810,7 +891,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       !_ackCustoms &&
       [
         _title,
-        _description,
         _weight,
         _length,
         _width,
@@ -846,31 +926,30 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         if (_category == null) problems['category'] = l.validationSelectOne;
         final title = _requiredText(l, _title, _maxTitleLength);
         if (title != null) problems['title'] = title;
-        // Documents carry no description, weight, dimensions or fragility:
-        // the server prices them by category, and whatever the sender typed
-        // earlier stays in the controllers for a switch back.
+        // Documents carry no weight, size or fragility: the server prices
+        // them by category, and whatever the sender typed earlier stays in
+        // the controllers for a switch back.
         if (_category != ItemCategory.documents) {
-          final description = _requiredText(
-            l,
-            _description,
-            _maxDescriptionLength,
-          );
-          if (description != null) problems['description'] = description;
           final weight = _weightProblem(l);
           if (weight != null) problems['actual_weight_kg'] = weight;
 
-          // Dimensions are optional, so the only thing that can be wrong
-          // with them is an unusable number or a half-filled set.
-          for (final (field, controller) in <(String, TextEditingController)>[
-            ('length_cm', _length),
-            ('width_cm', _width),
-            ('height_cm', _height),
-          ]) {
-            final shape = _dimensionShape(l, controller);
-            if (shape != null) problems[field] = shape;
-          }
-          if (_dimensionsPartial) {
-            problems['dimensions'] = l.requestDimensionsPartialFix;
+          // A size the server requires has to be chosen, and a half-typed
+          // exact set says which way out to take. Where no size is asked for,
+          // leftover numbers are not a problem at all.
+          if (_sizeIsAsked) {
+            for (final (field, controller) in <(String, TextEditingController)>[
+              ('length_cm', _length),
+              ('width_cm', _width),
+              ('height_cm', _height),
+            ]) {
+              final shape = _dimensionShape(l, controller);
+              if (shape != null) problems[field] = shape;
+            }
+            if (_dimensionsEmpty) {
+              problems['dimensions'] = l.requestSizeRequired;
+            } else if (_dimensionsPartial) {
+              problems['dimensions'] = l.requestDimensionsPartialFix;
+            }
           }
         }
         final declared = _declaredValueProblem(l);
@@ -1054,10 +1133,11 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   /// Picks the parcel category from the chips.
   ///
-  /// Documents need no description, weight, dimensions or fragility, so
-  /// choosing them drops any refusal those hidden fields were carrying —
-  /// a verdict on a field that is no longer asked speaks about nothing. The
-  /// entered text stays in the controllers for a switch back.
+  /// Documents need no weight, size or fragility, and a clothing parcel not in
+  /// a box is asked for none either — choosing such a category drops any
+  /// refusal those hidden fields were carrying, because a verdict on a field
+  /// that is no longer asked speaks about nothing. The entered text stays in
+  /// the controllers for a switch back.
   void _selectCategory(ItemCategory category) {
     final l = L.of(context);
     setState(() {
@@ -1073,7 +1153,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         }
         _errors = _errors.without([
           'category',
-          'description',
           'actual_weight_kg',
           'dimensions',
           'length_cm',
@@ -1089,6 +1168,53 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         }
         _autoTitle = null;
         _errors = _errors.without(['category', if (titleChanged) 'title']);
+        if (!_sizeIsAsked) {
+          _errors = _errors.without(const [
+            'dimensions',
+            'length_cm',
+            'width_cm',
+            'height_cm',
+          ]);
+        }
+      }
+    });
+  }
+
+  /// Picks a size from the segmented control.
+  ///
+  /// A preset writes its three sides into the ordinary controllers, so the
+  /// quote and the create call cannot tell a preset from a measured parcel.
+  /// The choice is a new answer to whatever the server refused, so the size's
+  /// errors go with it.
+  void _selectSize(_SizePreset preset) {
+    setState(() {
+      _sizePreset = preset;
+      if (preset.lengthCm != null) {
+        _length.text = preset.lengthCm!;
+        _width.text = preset.widthCm!;
+        _height.text = preset.heightCm!;
+      }
+      _errors = _errors.without(const [
+        'dimensions',
+        'length_cm',
+        'width_cm',
+        'height_cm',
+      ]);
+    });
+  }
+
+  void _togglePackedInBox(bool value) {
+    setState(() {
+      _packedInBox = value;
+      // Unticking hides the size section and stops sending it, so a refusal on
+      // it is about a question that is no longer being asked.
+      if (!value) {
+        _errors = _errors.without(const [
+          'dimensions',
+          'length_cm',
+          'width_cm',
+          'height_cm',
+        ]);
       }
     });
   }
@@ -1460,12 +1586,15 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     final delivery = _delivery;
     final category = _category;
     final documents = category == ItemCategory.documents;
-    // Documents are weighed by the server's pricing step: the weight and
-    // dimensions fields are not asked, so nothing is sent for them.
+    // Documents are weighed by the server's pricing step, and a size is sent
+    // only for the parcels that are asked for one — a clothing parcel not in
+    // a box keeps whatever numbers an earlier choice left in the fields, and
+    // sends none of them.
     final weight = documents ? null : parseDecimalInput(_weight.text);
-    final length = documents ? null : parseDecimalInput(_length.text);
-    final width = documents ? null : parseDecimalInput(_width.text);
-    final height = documents ? null : parseDecimalInput(_height.text);
+    final sized = _sizeIsAsked;
+    final length = sized ? parseDecimalInput(_length.text) : null;
+    final width = sized ? parseDecimalInput(_width.text) : null;
+    final height = sized ? parseDecimalInput(_height.text) : null;
     final reward = AppAmountField.centsOf(_reward);
     final readyEnd = _readyEnd;
     final deadline = _deadline;
@@ -1474,9 +1603,9 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         (!documents && (weight == null || weight <= 0)) ||
         readyEnd == null ||
         deadline == null ||
-        (!documents && _length.text.trim().isNotEmpty && length == null) ||
-        (!documents && _width.text.trim().isNotEmpty && width == null) ||
-        (!documents && _height.text.trim().isNotEmpty && height == null) ||
+        (sized && _length.text.trim().isNotEmpty && length == null) ||
+        (sized && _width.text.trim().isNotEmpty && width == null) ||
+        (sized && _height.text.trim().isNotEmpty && height == null) ||
         (_reward.text.trim().isNotEmpty && reward == null)) {
       return null;
     }
@@ -1619,16 +1748,15 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         readyWindowEnd: _readyEnd!,
         deadlineAt: _deadline!,
         actualWeightKg: documents ? null : parseDecimalInput(_weight.text),
-        lengthCm: documents ? null : parseDecimalInput(_length.text),
-        widthCm: documents ? null : parseDecimalInput(_width.text),
-        heightCm: documents ? null : parseDecimalInput(_height.text),
+        lengthCm: _sizeIsAsked ? parseDecimalInput(_length.text) : null,
+        widthCm: _sizeIsAsked ? parseDecimalInput(_width.text) : null,
+        heightCm: _sizeIsAsked ? parseDecimalInput(_height.text) : null,
         declaredValueEurCents: AppAmountField.centsOf(_declaredValue) ?? 0,
         senderProposedRewardEurCents: AppAmountField.centsOf(_reward) ?? 0,
         title: _title.text.trim(),
-        // Documents hide the description and forbid a weight the server
-        // weighs itself; nothing hidden travels, and fragile is stated false
-        // because the tile is not shown for them.
-        description: documents ? '' : _description.text.trim(),
+        // Documents forbid a weight the server weighs itself; nothing hidden
+        // travels, and fragile is stated false because the tile is not shown
+        // for them.
         category: _category!,
         handlingNotes: _handlingNotes.text.trim(),
         fragile: documents ? false : _fragile,
@@ -2021,9 +2149,9 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   // asterisk and the screen-reader word; optional ones say "Optional" in the
   // label rather than leaving the user to find out by pressing Next.
   //
-  // Documents are weighed by the server's pricing step, so description,
-  // weight, dimensions and fragility are not asked for them — and whatever
-  // was typed before a switch stays in the controllers for a switch back.
+  // Documents are weighed by the server's pricing step, so weight, size and
+  // fragility are not asked for them — and whatever was typed before a switch
+  // stays in the controllers for a switch back.
 
   List<Widget> _parcelStep(L l) {
     final documents = _category == ItemCategory.documents;
@@ -2094,21 +2222,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       ),
       if (!documents)
         AppTextField(
-          key: _anchor('description'),
-          focusNode: _focus('description'),
-          label: l.requestDescription,
-          controller: _description,
-          hint: l.requestDescriptionHint,
-          isRequired: true,
-          maxLines: 4,
-          minLines: 3,
-          maxLength: _maxDescriptionLength,
-          errorText: _errorFor(l, 'description'),
-          textCapitalization: TextCapitalization.sentences,
-          onChanged: _onEdit(const ['description']),
-        ),
-      if (!documents)
-        AppTextField(
           key: _anchor('actual_weight_kg'),
           focusNode: _focus('actual_weight_kg'),
           label: l.requestWeight,
@@ -2123,68 +2236,86 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         ),
 
       if (!documents) ...[
-        SectionHeader(
-          title: '${l.requestDimensions} · ${l.fieldOptional}',
-          subtitle: l.requestDimensionsOptionalHelp,
-        ),
-        Row(
-          key: _anchor('dimensions'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _DimensionField(
-                anchorKey: _anchor('length_cm'),
-                focusNode: _focus('length_cm'),
-                label: l.requestLength,
-                controller: _length,
-                unit: l.requestDimensionUnit,
-                errorText: _errorFor(l, 'length_cm'),
-                onChanged: _onEdit(const ['length_cm', 'dimensions']),
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: _DimensionField(
-                anchorKey: _anchor('width_cm'),
-                focusNode: _focus('width_cm'),
-                label: l.requestWidth,
-                controller: _width,
-                unit: l.requestDimensionUnit,
-                errorText: _errorFor(l, 'width_cm'),
-                onChanged: _onEdit(const ['width_cm', 'dimensions']),
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: _DimensionField(
-                anchorKey: _anchor('height_cm'),
-                focusNode: _focus('height_cm'),
-                label: l.requestHeight,
-                controller: _height,
-                unit: l.requestDimensionUnit,
-                errorText: _errorFor(l, 'height_cm'),
-                onChanged: _onEdit(const ['height_cm', 'dimensions']),
-              ),
-            ),
-          ],
-        ),
-        // Empty is fine and always was meant to be. What is refused is a half
-        // filled set, and the message says which way out to take.
-        if (_errorFor(l, 'dimensions') != null) ...[
-          InfoNotice(
-            message: _errorFor(l, 'dimensions')!,
-            tone: StatusTone.bad,
-            icon: Icons.error_outline_rounded,
+        // Clothing and "something else" are in a box only when the sender
+        // says so, and only then is a size asked for.
+        if (_categoryCarriesBoxSize)
+          AppCheckTile(
+            value: _packedInBox,
+            onChanged: _togglePackedInBox,
+            title: l.requestPackedInBox,
           ),
-          const SizedBox(height: AppSpace.md),
+        if (_sizeIsAsked) ...[
+          AppSegmentedChoice<_SizePreset>(
+            key: _anchor('dimensions'),
+            label: l.requestDimensions,
+            isRequired: true,
+            options: [
+              AppChoice(value: _SizePreset.small, label: l.requestSizeSmall),
+              AppChoice(value: _SizePreset.medium, label: l.requestSizeMedium),
+              AppChoice(value: _SizePreset.exact, label: l.requestSizeExact),
+            ],
+            selected: _sizePreset,
+            onSelect: _selectSize,
+            helper: switch (_sizePreset) {
+              _SizePreset.small => l.requestSizeSmallHelp,
+              _SizePreset.medium => l.requestSizeMediumHelp,
+              _SizePreset.exact => l.requestSizeExactHelp,
+              null => null,
+            },
+            // The group's own refusal — "Choose a size", or the server's
+            // dimensions error — sits with the choice it is about.
+            errorText: _errorFor(l, 'dimensions'),
+          ),
+          if (_sizePreset == _SizePreset.exact)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _DimensionField(
+                    anchorKey: _anchor('length_cm'),
+                    focusNode: _focus('length_cm'),
+                    label: l.requestLength,
+                    controller: _length,
+                    unit: l.requestDimensionUnit,
+                    errorText: _errorFor(l, 'length_cm'),
+                    onChanged: _onEdit(const ['length_cm', 'dimensions']),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: _DimensionField(
+                    anchorKey: _anchor('width_cm'),
+                    focusNode: _focus('width_cm'),
+                    label: l.requestWidth,
+                    controller: _width,
+                    unit: l.requestDimensionUnit,
+                    errorText: _errorFor(l, 'width_cm'),
+                    onChanged: _onEdit(const ['width_cm', 'dimensions']),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: _DimensionField(
+                    anchorKey: _anchor('height_cm'),
+                    focusNode: _focus('height_cm'),
+                    label: l.requestHeight,
+                    controller: _height,
+                    unit: l.requestDimensionUnit,
+                    errorText: _errorFor(l, 'height_cm'),
+                    onChanged: _onEdit(const ['height_cm', 'dimensions']),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            l.requestSizeExplainer,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
+          ),
+          const SizedBox(height: AppSpace.xl),
         ],
-        Text(
-          l.requestSizeExplainer,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
-        ),
-        const SizedBox(height: AppSpace.xl),
       ],
 
       AppAmountField(
@@ -2422,7 +2553,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
                   formatWeight(context, parseDecimalInput(_weight.text)),
                 ),
               ),
-            if (_category != ItemCategory.documents &&
+            if (_sizeIsAsked &&
                 !_dimensionsPartial &&
                 _length.text.trim().isNotEmpty)
               DetailRow(
@@ -2563,6 +2694,15 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             minimum: _pricingQuote!.minimumReward,
             recommended: _pricingQuote!.recommendedReward,
           ),
+          // The price band is priced from the parcel, not from the reward, so
+          // this note belongs with it and survives a reward change.
+          if (_pricingQuote!.isPricedBySize) ...[
+            const SizedBox(height: AppSpace.sm),
+            SizePricingNote(
+              chargeableKg: _pricingQuote!.chargeableWeightKg,
+              actualKg: _pricingQuote!.actualWeightKg,
+            ),
+          ],
           const SizedBox(height: AppSpace.md),
         ],
 

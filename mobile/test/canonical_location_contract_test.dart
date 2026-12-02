@@ -43,8 +43,7 @@ void main() {
       actualWeightKg: 2,
       declaredValueEurCents: 10000,
       senderProposedRewardEurCents: 2000,
-      title: 'A small box',
-      description: 'A sealed box',
+      title: 'A sealed box',
       // Documents carry no weight; this draft is about the route fields.
       category: ItemCategory.smallBox,
       itemPhotoMediaId: 7001,
@@ -68,7 +67,6 @@ void main() {
       declaredValueEurCents: base.declaredValueEurCents,
       senderProposedRewardEurCents: base.senderProposedRewardEurCents,
       title: base.title,
-      description: base.description,
       category: base.category,
       itemPhotoMediaId: base.itemPhotoMediaId,
       acknowledgements: base.acknowledgements,

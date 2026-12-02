@@ -24,13 +24,14 @@ Every request needs all of these (the server refuses otherwise):
 - Weight: 0.01 to 100 kg, except for documents (see below).
 - Declared value: 0 to 100,000,000 EUR cents.
 - Sender's proposed reward for the traveler: 1 to 100,000,000 EUR cents. It is only the sender's intent, not a price; the agreed price is on the offer.
-- Title (max 160 characters), description (max 2000), category (documents, small_box, electronics, clothing, other).
+- Title (max 160 characters), category (documents, box (`small_box`), electronics, clothing, other). The title is the app's "What's inside?" line.
 - Documents (category `documents`) need no weight, no size and no description. The server refuses a weight (`documents_have_no_weight`) or any size (`documents_have_no_dimensions`) sent with documents, and stores the 0.5 kg pricing step itself as the weight. That stored 0.5 kg prices the request and counts against the traveler's space; the apps show "Documents" instead of a weight.
+- A box (`small_box`) or electronics must state its size: without length, width and height the create call is refused with `dimensions_required` ("A box or electronics needs its size: length, width and height."). Clothing and other may leave the size empty. The description is optional for every category (owner decision, 2026-12-02).
 - One photo of the item (required). It is uploaded first, then used by the create call. JPEG, PNG or WebP only, max 10 MiB. The server never keeps the uploaded file: it stores a new JPEG made from the pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date). An animated image is refused.
 - Five declarations, all must be ticked: description accurate, item legal, no prohibited goods, declared value accurate, customs responsibilities understood. Refusal: "This safety declaration must be confirmed."
-Optional:
-- Length, width, height: 0.01 to 500 cm each, all three or none. Refusal: "Enter length, width and height together, or leave all three empty."
-- Handling notes (max 2000), fragile flag.
+Size and other options:
+- Length, width, height: 0.01 to 500 cm each, all three or none. Required for a box and electronics, optional for clothing and other. Partial set refusal: "Enter length, width and height together, or leave all three empty."
+- Description (max 2000, optional), handling notes (max 2000), fragile flag.
 - Preferred pickup/drop-off point (a saved location of the sender, inside the chosen place).
 - Boost (extra reward, see pricing.md).
 - Target traveler: makes the request private to one traveler (a sender cannot target themselves). A private request is not listed, and only the sender and that traveler can open it ("This targeted request is private.").

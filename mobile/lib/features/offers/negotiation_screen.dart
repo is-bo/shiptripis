@@ -61,6 +61,7 @@ import '../../domain/offer.dart';
 import '../../domain/money_perspective.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/size_pricing_note.dart';
 import '../common/status_copy.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
 import '../requests/request_labels.dart' show requestWeightLabel;
@@ -490,12 +491,29 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final parcel = match.parcel;
     final weight = parcel == null
         ? ''
         : requestWeightLabel(context, parcel.actualWeightKg, parcel.category);
+    final dimensions = parcel == null
+        ? ''
+        : formatDimensions(
+            context,
+            parcel.lengthCm,
+            parcel.widthCm,
+            parcel.heightCm,
+          );
+    // One line for what is being carried: the weight label it always showed,
+    // plus the size when the parcel has one. Documents keep saying
+    // "Documents" and carry no size.
+    final sizeLine = [
+      if (weight.isNotEmpty) weight,
+      if (dimensions.isNotEmpty) dimensions,
+    ].join(' · ');
+    final termsPricing = match.latestOffer?.termsPricing;
 
     return AppCard(
       child: Column(
@@ -532,11 +550,42 @@ class _Header extends StatelessWidget {
               to: parcel.destination!.coarseLabel,
             ),
           ],
-          if (weight.isNotEmpty) ...[
+          if (parcel != null && parcel.title.isNotEmpty) ...[
             const SizedBox(height: AppSpace.md),
+            Text(parcel.title, style: text.titleSmall),
+          ],
+          if (sizeLine.isNotEmpty) ...[
+            SizedBox(
+              height: parcel != null && parcel.title.isNotEmpty
+                  ? AppSpace.xs
+                  : AppSpace.md,
+            ),
             Text(
-              weight,
+              sizeLine,
               style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ],
+          if (parcel != null && parcel.fragile) ...[
+            const SizedBox(height: AppSpace.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StatusPill(
+                label: l.requestFragile,
+                tone: StatusTone.waiting,
+                icon: Icons.warning_amber_rounded,
+              ),
+            ),
+          ],
+          if (parcel != null && parcel.handlingNotes.isNotEmpty)
+            DetailRow(
+              label: l.requestNoteLabel,
+              value: Text(parcel.handlingNotes),
+            ),
+          if (termsPricing != null && termsPricing.isPricedBySize) ...[
+            const SizedBox(height: AppSpace.sm),
+            SizePricingNote(
+              chargeableKg: termsPricing.chargeableWeightKg,
+              actualKg: termsPricing.actualWeightKg,
             ),
           ],
           if (match.matchedDistanceBand != null) ...[

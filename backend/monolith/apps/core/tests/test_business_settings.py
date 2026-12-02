@@ -25,8 +25,10 @@ class BusinessSettingsTests(TestCase):
     def test_seeded_revision_and_minor_unit_rounding(self):
         active = get_active_business_settings()
 
-        assert active.version == 7
-        assert active.pricing_version == "v1-j2-boost-reward-1"
+        assert active.version == 8
+        # S2 prices a parcel's size at 6,000 cm³ per kg.
+        assert active.pricing_version == "v1-s2-size-pricing-1"
+        assert active.policy["pricing"]["volumetric_divisor"] == 6_000
         # J2 adds its own commercial inputs without rewriting the seeded keys
         # of the removed paid boost, which stay until the approved cleanup.
         assert active.policy["boost"]["commission_rate_bps"] == 2_500
@@ -95,10 +97,15 @@ class BusinessSettingsTests(TestCase):
         """
 
         j2 = import_module("apps.core.migrations.0010_seed_j2_boost_commission")
+        s2 = import_module(
+            "apps.core.migrations.0011_seed_volumetric_divisor_6000"
+        )
+        s2.unseed_divisor(django_apps, None)
         seeded = get_active_business_settings()
         assert seeded.pricing_version == "v1-j2-boost-reward-1"
+        latest = BusinessSettingsVersion.objects.order_by("-version").first()
         later = BusinessSettingsVersion.objects.create(
-            version=seeded.version + 1,
+            version=latest.version + 1,
             commission_rate_bps=seeded.commission_rate_bps,
             pricing_version="operator-j2-adjustment",
             policy=seeded.policy,
@@ -124,6 +131,9 @@ class BusinessSettingsTests(TestCase):
         )
         economics = import_module("apps.core.migrations.0009_seed_boost_economics")
         j2 = import_module("apps.core.migrations.0010_seed_j2_boost_commission")
+        s2 = import_module(
+            "apps.core.migrations.0011_seed_volumetric_divisor_6000"
+        )
         phase4 = import_module(
             "apps.core.migrations.0006_seed_phase4_business_settings"
         )
@@ -132,8 +142,9 @@ class BusinessSettingsTests(TestCase):
             "apps.core.migrations.0004_seed_phase2_business_settings"
         )
 
-        # Migrations unwind newest first: J2, Boost economics, pre-launch,
+        # Migrations unwind newest first: S2, J2, Boost economics, pre-launch,
         # Phase 4, then Phase 3.
+        s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
         prelaunch.unseed_prelaunch_provider_settings(django_apps, None)
@@ -164,10 +175,11 @@ class BusinessSettingsTests(TestCase):
         prelaunch.seed_prelaunch_provider_settings(django_apps, None)
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics and J2 each
-        # add a revision on the way back up, so the chain lands past where it
-        # started. Nothing was rewritten, which is the point.
-        assert get_active_business_settings().version == 9
+        s2.seed_divisor(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2 and S2
+        # each add a revision on the way back up, so the chain lands past
+        # where it started. Nothing was rewritten, which is the point.
+        assert get_active_business_settings().version == 11
 
     def test_phase3_seed_reverse_forward_roundtrip_is_non_destructive(self):
         """Rolling the payment revision back hands activation to Phase 2."""
@@ -177,11 +189,15 @@ class BusinessSettingsTests(TestCase):
         )
         economics = import_module("apps.core.migrations.0009_seed_boost_economics")
         j2 = import_module("apps.core.migrations.0010_seed_j2_boost_commission")
+        s2 = import_module(
+            "apps.core.migrations.0011_seed_volumetric_divisor_6000"
+        )
         phase4 = import_module(
             "apps.core.migrations.0006_seed_phase4_business_settings"
         )
         phase3 = import_module("apps.core.migrations.0005_seed_phase3_payment_settings")
 
+        s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
         prelaunch.unseed_prelaunch_provider_settings(django_apps, None)
@@ -206,10 +222,11 @@ class BusinessSettingsTests(TestCase):
         prelaunch.seed_prelaunch_provider_settings(django_apps, None)
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics and J2 each
-        # add a revision on the way back up, so the chain lands past where it
-        # started. Nothing was rewritten, which is the point.
-        assert get_active_business_settings().version == 9
+        s2.seed_divisor(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2 and S2
+        # each add a revision on the way back up, so the chain lands past
+        # where it started. Nothing was rewritten, which is the point.
+        assert get_active_business_settings().version == 11
 
     def test_phase3_seed_rejects_a_conflicting_existing_version_three(self):
         phase3 = import_module("apps.core.migrations.0005_seed_phase3_payment_settings")
@@ -250,10 +267,14 @@ class BusinessSettingsTests(TestCase):
         )
         economics = import_module("apps.core.migrations.0009_seed_boost_economics")
         j2 = import_module("apps.core.migrations.0010_seed_j2_boost_commission")
+        s2 = import_module(
+            "apps.core.migrations.0011_seed_volumetric_divisor_6000"
+        )
         phase4 = import_module(
             "apps.core.migrations.0006_seed_phase4_business_settings"
         )
 
+        s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
         prelaunch.unseed_prelaunch_provider_settings(django_apps, None)
@@ -270,8 +291,9 @@ class BusinessSettingsTests(TestCase):
         prelaunch.seed_prelaunch_provider_settings(django_apps, None)
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
+        s2.seed_divisor(django_apps, None)
 
-        assert get_active_business_settings().version == 9
+        assert get_active_business_settings().version == 11
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
 
     def test_phase4_seed_rejects_a_conflicting_existing_version_four(self):
@@ -294,7 +316,11 @@ class BusinessSettingsTests(TestCase):
         )
         economics = import_module("apps.core.migrations.0009_seed_boost_economics")
         j2 = import_module("apps.core.migrations.0010_seed_j2_boost_commission")
+        s2 = import_module(
+            "apps.core.migrations.0011_seed_volumetric_divisor_6000"
+        )
 
+        s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
         prelaunch.unseed_prelaunch_provider_settings(django_apps, None)
@@ -306,10 +332,11 @@ class BusinessSettingsTests(TestCase):
         prelaunch.seed_prelaunch_provider_settings(django_apps, None)
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics and J2 each
-        # add a revision on the way back up, so the chain lands past where it
-        # started. Nothing was rewritten, which is the point.
-        assert get_active_business_settings().version == 9
+        s2.seed_divisor(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2 and S2
+        # each add a revision on the way back up, so the chain lands past
+        # where it started. Nothing was rewritten, which is the point.
+        assert get_active_business_settings().version == 11
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
 
     def test_prelaunch_seed_rejects_a_conflicting_existing_version_five(self):

@@ -800,3 +800,21 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   then shown as "Declined" with no button. When declining a sender's offer the traveler may tick "No
   more offers for this parcel", which closes it at once. Another trip or another parcel starts fresh.
   Counter-offers are unchanged ("Answer counter-offer").
+
+## 29. "What's inside?", sizes and the price explanation (Ismail, 2026-12-02)
+
+- **The description is optional for every category.** The sender states "What's inside?" (the title,
+  required) and may add a note for the traveler. The five safety declarations and the prohibited-items
+  rule are unchanged.
+- **A box or electronics must state its size** (length, width and height, or a Small 30 × 20 × 15 cm /
+  Medium 40 × 30 × 20 cm preset); the server refuses it without one (`dimensions_required`). Clothing and
+  other give a size only when packed in a box; documents never do. This replaces the V1 rule that
+  dimensions are optional for every parcel.
+- **Volumetric divisor 6,000** (replacing the V1 specification's 5,000), a console setting. Pricing
+  weight is the larger of the real weight and length × width × height ÷ divisor, rounded up to the
+  weight step; it feeds Wassla's minimum and a traveler's per-kg price. **It never reduces a trip's
+  capacity**, which counts the real weight only.
+- **The price says why.** When the size decides the price, the sender and the traveler are told
+  "Counts as 5 kg because of its size (actual weight 2 kg)". Before accepting, the traveler sees what is
+  inside, the weight, the size, the fragile flag and the sender's note on the offer. Public cards are
+  unchanged (section 4.2).

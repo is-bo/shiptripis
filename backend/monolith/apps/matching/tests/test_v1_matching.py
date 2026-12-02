@@ -244,6 +244,25 @@ class V1OfferDealTests(APITestCase):
         )
         assert len(queries) <= 4
 
+    def test_a_match_shows_the_traveler_what_is_inside(self):
+        """S2: the traveler sees the title, size and handling note before accepting."""
+
+        response = self._propose()
+        match_id = response.data["match"]
+
+        detail = _client(self.traveler).get(
+            reverse("matches-detail", args=[match_id])
+        )
+
+        assert detail.status_code == 200
+        parcel = detail.data["parcel"]
+        assert parcel["title"] == "Documents"
+        assert parcel["fragile"] is False
+        assert parcel["handling_notes"] == ""
+        assert parcel["length_cm"] == "20.00"
+        assert parcel["width_cm"] == "15.00"
+        assert parcel["height_cm"] == "10.00"
+
     def test_offer_economics_version_has_no_legacy_creation_default(self):
         """A new Offer has to state its economics; there is no legacy fallback.
 

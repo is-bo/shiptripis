@@ -353,6 +353,15 @@ class PricingSettingsForm(ConsoleForm):
         decimal_places=2,
         label="Weight rate per kg (€)",
     )
+    volumetric_divisor = forms.IntegerField(
+        min_value=1000,
+        max_value=10000,
+        label="Volumetric divisor (cm³ per kg)",
+        help_text=(
+            "Pricing weight is length × width × height ÷ this number when that "
+            "is more than the real weight. It never reduces a trip's kg capacity."
+        ),
+    )
     recommendation_multiplier_percent = forms.DecimalField(
         min_value=Decimal("100"),
         max_value=Decimal("500"),
@@ -399,6 +408,7 @@ class PricingSettingsForm(ConsoleForm):
             "weight_rate_cents_per_kg": decimal_to_scaled_integer(
                 self.cleaned_data["weight_rate_eur"], 100, label="Weight rate"
             ),
+            "volumetric_divisor": self.cleaned_data["volumetric_divisor"],
             "recommendation_multiplier_bps": decimal_to_scaled_integer(
                 self.cleaned_data["recommendation_multiplier_percent"],
                 100,

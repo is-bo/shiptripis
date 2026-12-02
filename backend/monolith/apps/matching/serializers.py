@@ -203,15 +203,52 @@ class OfferListSerializer(OfferSerializer):
 
 class _MatchParcelMini(serializers.Serializer):
     """Compact parcel snapshot embedded in MatchSerializer so list/detail
-    consumers don't need a second fetch to render route + weight + kind."""
+    consumers don't need a second fetch.
+
+    The traveler must see what is inside, its size and the sender's handling
+    note before accepting. Every field reads the parcel row the queryset
+    already loaded, so none of them adds a query.
+    """
 
     id = serializers.IntegerField()
     kind = serializers.CharField()
+    title = serializers.SerializerMethodField()
     category = serializers.SerializerMethodField()
+    fragile = serializers.SerializerMethodField()
+    handling_notes = serializers.SerializerMethodField()
     actual_weight_kg = serializers.SerializerMethodField()
+    length_cm = serializers.SerializerMethodField()
+    width_cm = serializers.SerializerMethodField()
+    height_cm = serializers.SerializerMethodField()
     target_traveler_id = serializers.IntegerField(allow_null=True)
     origin = serializers.SerializerMethodField()
     destination = serializers.SerializerMethodField()
+
+    def _value(self, obj, field):
+        delivery = getattr(obj, "deliveryrequest", None)
+        return getattr(delivery, field, None) if delivery is not None else None
+
+    def get_title(self, obj) -> str:
+        return self._value(obj, "title") or ""
+
+    def get_fragile(self, obj) -> bool:
+        return bool(self._value(obj, "fragile"))
+
+    def get_handling_notes(self, obj) -> str:
+        return self._value(obj, "handling_notes") or ""
+
+    def _side(self, obj, field) -> str | None:
+        value = self._value(obj, field)
+        return str(value) if value is not None else None
+
+    def get_length_cm(self, obj) -> str | None:
+        return self._side(obj, "length_cm")
+
+    def get_width_cm(self, obj) -> str | None:
+        return self._side(obj, "width_cm")
+
+    def get_height_cm(self, obj) -> str | None:
+        return self._side(obj, "height_cm")
 
     def get_category(self, obj) -> str:
         """The ItemType value; the app shows it instead of a documents weight."""

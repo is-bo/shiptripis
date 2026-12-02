@@ -1196,6 +1196,15 @@ notification). After a decline only a higher offer; two declines, or the travele
 for this parcel", close the trip to that parcel. No database change. Details in the
 [phase record](PHASE_O2_OFFER_PRICE_AND_REPEAT_OFFERS.md).
 
+### S2 (N-03, N-04). "What's inside?", sizes and the price explanation
+
+Second-round findings of 2026-12-02 (addendum section 29). Posting asks "What's inside?" and no
+description. A box or electronics must give its size (Small, Medium or exact); clothing and other only
+when packed in a box. The volumetric divisor moves to 6,000 and is on the console; capacity still
+counts the real weight. The posting step and the offer screen explain a size-based price, and the offer
+shows the traveler what is inside, the size and the note. No schema change. Details in the
+[phase record](PHASE_S2_SIZES_AND_PRICING.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

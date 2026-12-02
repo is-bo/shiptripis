@@ -31,7 +31,7 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 ## Which forms does the Settings page have?
 | Form (section on the page) | What it saves |
 |---|---|
-| Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, recommendation multiplier |
+| Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, volumetric divisor, recommendation multiplier |
 | Chargily exchange rate | DZD for 1 EUR |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
 | Discovery, routes, prices and proposals | The marketplace switches (below) |
@@ -51,6 +51,7 @@ Percent fields are stored in basis points (1% = 100). Money is stored in euro ce
 | Maximum posting deposit | Upper clamp of the recommendation | 7.00 EUR | not below min; at most 1,000.00 EUR |
 | Minimum traveler reward (global floor) | No reward below this | 7.00 EUR | at least 0.01 |
 | Weight rate per kg | Price per kg in the recommendation | 2.50 EUR | at least 0 |
+| Volumetric divisor | Length × width × height (cm) ÷ this number gives the pricing weight when that is more than the real weight. Never reduces a trip's kg capacity | 6,000 cm³ per kg | 1,000 to 10,000 |
 | Recommendation multiplier | Scales the recommended price | 120% (12000 bps) | 100% to 500% on the form (engine allows 10000 to 100000 bps) |
 Worked example (console shows this): traveler reward 30.00 EUR, commission 25% = fee 7.50 EUR, sender pays 37.50 EUR. The fee is rounded UP to the next cent (3.01 EUR reward at 25% gives fee 0.76 EUR).
 - The chosen deposit floor (`chosen_min_eur_cents`, default 3.00 EUR) is the minimum a sender may choose for their own deposit. It has no ceiling except the amount owed. Not on a console form.
@@ -60,7 +61,7 @@ Worked example (console shows this): traveler reward 30.00 EUR, commission 25% =
 ## Matching, pricing engine and ranking settings (full-version only)
 Defaults (migration 0004 and later). All change only through a full new version.
 - Matching: max pickup detour 15,000 m (limit 200,000); max drop-off detour 15,000 m (200,000); max total added distance 30,000 m (500,000); max total added time 3,600 s (86,400); candidates scanned 200 (max 1,000); results returned 50 (max 100, and not above candidates scanned); spatial fallback on.
-- Pricing: volumetric divisor 5,000; weight step 0.5 kg; weight rate 250 cents/kg; global floor 700 cents; recommendation multiplier 12,000 bps; reward rounding step 50 cents (max 10,000); detour adjustment 25 cents per km.
+- Pricing: volumetric divisor 6,000 (editable on the console, 1,000 to 10,000); weight step 0.5 kg; weight rate 250 cents/kg; global floor 700 cents; recommendation multiplier 12,000 bps; reward rounding step 50 cents (max 10,000); detour adjustment 25 cents per km.
 - Distance bands (base reward by carried distance): up to 100 km 4.00 EUR; to 300 km 6.00; to 750 km 9.00; to 1,500 km 12.00; to 3,000 km 16.00; to 5,000 km 20.00; beyond 24.00 EUR. Maxima must strictly increase, only the last band is open, and each maximum must be on the privacy ladder.
 - Urgency adjustments: slack up to 1,440 minutes adds 3.00 EUR; up to 4,320 minutes adds 1.50 EUR.
 - Ranking weights (must be exactly these six, none negative, sum above 0): route fit 30, detour 25, time fit 20, verification 10, freshness 5, neutral reputation 10. Boost points per weight 25, max boost points 200.

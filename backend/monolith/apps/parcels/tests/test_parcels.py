@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -481,7 +482,7 @@ class DeliveryV1CreateTests(APITestCase):
         assert response.data["length_cm"][0].code == "documents_have_no_dimensions"
         assert DeliveryRequest.objects.count() == 0
 
-    def test_a_physical_parcel_still_needs_a_weight_and_a_description(self):
+    def test_a_physical_parcel_still_needs_a_weight_but_no_description(self):
         missing_weight = self._canonical_payload()
         missing_weight.pop("actual_weight_kg")
         response = self.client.post(
@@ -490,32 +491,101 @@ class DeliveryV1CreateTests(APITestCase):
         assert response.status_code == 400
         assert response.data["actual_weight_kg"][0].code == "required"
 
-        missing_description = self._canonical_payload()
-        missing_description.pop("description")
-        response = self.client.post(
-            reverse("parcels-delivery-v1-create"), missing_description, format="json"
-        )
-        assert response.status_code == 400
-        assert response.data["description"][0].code == "required"
-
-        response = self.client.post(
-            reverse("parcels-delivery-v1-create"),
+    @patch("apps.parcels.views.redis_bus.publish_after_commit")
+    def test_the_description_is_optional_for_every_category(self, _publish):
+        # Owner decision 2026-12-02: the title is the "What's inside?" line.
+        for payload in (
+            self._without(self._canonical_payload(), "description"),
             self._canonical_payload(description=""),
+        ):
+            response = self.client.post(
+                reverse("parcels-delivery-v1-create"), payload, format="json"
+            )
+            assert response.status_code == 201, response.data
+        assert list(DeliveryRequest.objects.values_list("description", flat=True)) == [
+            "",
+            "",
+        ]
+
+    def test_a_box_and_electronics_need_their_size(self):
+        for category in ("small_box", "electronics"):
+            with self.subTest(category=category):
+                response = self.client.post(
+                    reverse("parcels-delivery-v1-create"),
+                    self._without(
+                        self._canonical_payload(category=category),
+                        "length_cm",
+                        "width_cm",
+                        "height_cm",
+                    ),
+                    format="json",
+                )
+                assert response.status_code == 400
+                assert response.data["dimensions"][0].code == "dimensions_required"
+                assert response.data["dimensions"][0] == (
+                    "A box or electronics needs its size: length, width and height."
+                )
+        assert DeliveryRequest.objects.count() == 0
+
+    @patch("apps.parcels.views.redis_bus.publish_after_commit")
+    def test_a_box_and_electronics_with_their_size_are_accepted(self, _publish):
+        for category in ("small_box", "electronics"):
+            with self.subTest(category=category):
+                response = self.client.post(
+                    reverse("parcels-delivery-v1-create"),
+                    self._canonical_payload(category=category),
+                    format="json",
+                )
+                assert response.status_code == 201, response.data
+
+    @patch("apps.parcels.views.redis_bus.publish_after_commit")
+    def test_clothing_and_other_keep_their_size_optional(self, _publish):
+        for category in ("clothing", "other"):
+            with self.subTest(category=category):
+                response = self.client.post(
+                    reverse("parcels-delivery-v1-create"),
+                    self._without(
+                        self._canonical_payload(category=category),
+                        "length_cm",
+                        "width_cm",
+                        "height_cm",
+                    ),
+                    format="json",
+                )
+                assert response.status_code == 201, response.data
+
+        partial = self.client.post(
+            reverse("parcels-delivery-v1-create"),
+            self._without(
+                self._canonical_payload(category="clothing"), "length_cm", "height_cm"
+            ),
             format="json",
         )
-        assert response.status_code == 400
-        assert response.data["description"][0].code == "blank"
-        assert DeliveryRequest.objects.count() == 0
+        assert partial.status_code == 400
+        assert "dimensions" in partial.data
+
+    @staticmethod
+    def _without(payload: dict, *fields: str) -> dict:
+        for field in fields:
+            payload.pop(field)
+        return payload
 
     def test_a_documents_draft_quote_prices_at_the_policy_step(self):
         documents = self._draft_quote(category="documents")
         weighted = self._draft_quote(
-            category="small_box", actual_weight_kg=str(self._policy_weight_step())
+            category="other", actual_weight_kg=str(self._policy_weight_step())
         )
 
         assert documents.status_code == 200, documents.data
         assert weighted.status_code == 200, weighted.data
-        assert documents.data == weighted.data
+        # Same price; the weight strings differ only in trailing zeros
+        # (the policy step is 0.5, a posted "0.50" keeps two decimals).
+        documents_data = dict(documents.data)
+        weighted_data = dict(weighted.data)
+        assert Decimal(documents_data.pop("actual_weight_kg")) == Decimal(
+            weighted_data.pop("actual_weight_kg")
+        ) == self._policy_weight_step()
+        assert documents_data == weighted_data
 
     def test_a_documents_draft_quote_refuses_a_weight(self):
         response = self._draft_quote(category="documents", actual_weight_kg="2.50")
@@ -524,10 +594,40 @@ class DeliveryV1CreateTests(APITestCase):
         assert response.data["actual_weight_kg"][0].code == "documents_have_no_weight"
 
     def test_a_physical_draft_quote_still_needs_a_weight(self):
-        response = self._draft_quote(category="small_box")
+        response = self._draft_quote(category="other")
 
         assert response.status_code == 400
         assert response.data["actual_weight_kg"][0].code == "required"
+
+    def test_a_box_draft_quote_needs_its_size(self):
+        for category in ("small_box", "electronics"):
+            with self.subTest(category=category):
+                response = self._draft_quote(
+                    category=category, actual_weight_kg="2.00"
+                )
+                assert response.status_code == 400
+                assert response.data["dimensions"][0].code == "dimensions_required"
+
+    def test_a_clothing_draft_quote_without_size_is_priced(self):
+        response = self._draft_quote(category="clothing", actual_weight_kg="2.00")
+
+        assert response.status_code == 200, response.data
+
+    def test_a_draft_quote_carries_the_weight_story(self):
+        """S2: 2 kg measuring 40x30x25 cm prices as 5 kg at the 6,000 divisor."""
+
+        response = self._draft_quote(
+            category="small_box",
+            actual_weight_kg="2.00",
+            length_cm="40.00",
+            width_cm="30.00",
+            height_cm="25.00",
+        )
+
+        assert response.status_code == 200, response.data
+        assert response.data["actual_weight_kg"] == "2.00"
+        assert response.data["volumetric_weight_kg"] == "5.000"
+        assert response.data["chargeable_weight_kg"] == "5.000"
 
     def test_model_and_database_refuse_a_request_without_its_places(self):
         with self.assertRaises(ValidationError):

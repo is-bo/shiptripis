@@ -604,17 +604,10 @@ class LEn extends L {
   String get requestDeadline => 'Must arrive by';
 
   @override
-  String get requestTitle => 'What are you sending?';
+  String get requestTitle => 'What\'s inside?';
 
   @override
-  String get requestTitleHint => 'Documents, medicine, clothes…';
-
-  @override
-  String get requestDescription => 'Description';
-
-  @override
-  String get requestDescriptionHint =>
-      'Describe it accurately. This is what the traveler agrees to carry.';
+  String get requestTitleHint => 'For example: 2 jeans and a jacket';
 
   @override
   String get requestCategory => 'Category';
@@ -641,6 +634,28 @@ class LEn extends L {
   String get requestDimensionUnit => 'cm';
 
   @override
+  String get requestSizeSmall => 'Small';
+
+  @override
+  String get requestSizeMedium => 'Medium';
+
+  @override
+  String get requestSizeExact => 'Exact size';
+
+  @override
+  String get requestSizeSmallHelp => 'About a shoebox: 30 × 20 × 15 cm';
+
+  @override
+  String get requestSizeMediumHelp => 'About 40 × 30 × 20 cm';
+
+  @override
+  String get requestSizeExactHelp =>
+      'For anything bigger, enter the length, width and height.';
+
+  @override
+  String get requestPackedInBox => 'It\'s packed in a box';
+
+  @override
   String get requestDeclaredValue => 'Declared value';
 
   @override
@@ -651,10 +666,13 @@ class LEn extends L {
   String get requestPhotos => 'Photos';
 
   @override
-  String get requestHandlingNotes => 'Handling notes';
+  String get requestHandlingNotes => 'Anything the traveler should know?';
 
   @override
-  String get requestHandlingNotesHint => 'Anything the traveler should know';
+  String get requestHandlingNotesHint => 'For example: keep it upright';
+
+  @override
+  String get requestNoteLabel => 'Note';
 
   @override
   String get requestFragile => 'Fragile';
@@ -684,7 +702,15 @@ class LEn extends L {
 
   @override
   String get requestSizeExplainer =>
-      'Size matters as much as weight. We charge on whichever is greater.';
+      'Larger parcels take more luggage space, so the price uses the bigger of the real weight and the size.';
+
+  @override
+  String sizePricingCountsAs(String chargeable, String actual) {
+    return 'Counts as $chargeable because of its size (actual weight $actual)';
+  }
+
+  @override
+  String get sizePricingWhy => 'Larger parcels take more luggage space.';
 
   @override
   String get requestCreated => 'Posted';
@@ -3009,7 +3035,7 @@ class LEn extends L {
   String get requestCategoryDocuments => 'Documents';
 
   @override
-  String get requestCategorySmallBox => 'Small box';
+  String get requestCategorySmallBox => 'Box';
 
   @override
   String get requestCategoryElectronics => 'Electronics';
@@ -3695,8 +3721,7 @@ class LEn extends L {
   String get fieldOptional => 'Optional';
 
   @override
-  String get requestDimensionsOptionalHelp =>
-      'Optional. Leave empty if you haven\'t measured it — or enter all three.';
+  String get requestSizeRequired => 'Choose a size';
 
   @override
   String get requestDimensionsPartialFix =>
