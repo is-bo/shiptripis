@@ -1014,13 +1014,20 @@ class _CandidateCard extends StatelessWidget {
                   locale,
                   request.readyWindowStart!,
                   request.readyWindowEnd!,
+                  zone: request.pickupTimeZone,
                 ),
               ),
             ),
           if (request.deadlineAt != null)
             DetailRow(
               label: l.requestDeadline,
-              value: Text(LocaleFormats.dateTime(locale, request.deadlineAt!)),
+              value: Text(
+                LocaleFormats.dateTime(
+                  locale,
+                  request.deadlineAt!,
+                  zone: request.deliveryTimeZone,
+                ),
+              ),
             ),
           // The traveller sees the enforced floor. The server deliberately
           // withholds the recommendation from this endpoint, so nothing here

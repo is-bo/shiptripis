@@ -32,6 +32,7 @@ import 'package:shiptrip/features/requests/request_draft_store.dart';
 import 'package:shiptrip/features/requests/request_quick_times.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
+import 'package:shiptrip/core/time/place_clock.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -47,7 +48,7 @@ const _tall = DeviceProfile(name: 'tall (411x2400)', size: Size(411, 2400));
 // Fixtures
 // ---------------------------------------------------------------------------
 
-CanonicalPlace _place(int id, String name, String country) =>
+CanonicalPlace _place(int id, String name, String country, {String? zone}) =>
     CanonicalPlace.fromJson({
       'id': id,
       'country_code': country,
@@ -55,6 +56,7 @@ CanonicalPlace _place(int id, String name, String country) =>
       'name': name,
       'display_label': name,
       'parent_name': '',
+      'time_zone': zone,
       'matching_locality': {'id': id, 'name': name},
     });
 
@@ -70,6 +72,7 @@ Map<String, dynamic> _placeJson(CanonicalPlace place) => {
   'name': place.name,
   'display_label': place.displayLabel,
   'parent_name': '',
+  'time_zone': place.timeZone,
   'matching_locality': {'id': place.id, 'name': place.name},
 };
 
@@ -959,6 +962,59 @@ void main() {
       expect(deadlineEndOfDay(until, 3), DateTime(2026, 3, 31, 23, 59));
     });
 
+    test('the pickup chips read on the pickup city clock', () {
+      // 10:07 UTC is 11:07 in Algiers, whatever zone the phone is in.
+      final windows = pickupQuickWindowsIn(
+        'Africa/Algiers',
+        DateTime.utc(2026, 12, 2, 10, 7),
+      );
+      expect(
+        PlaceClock.wall('Africa/Algiers', windows.tomorrow.start),
+        DateTime.utc(2026, 12, 3, 8),
+      );
+      expect(
+        PlaceClock.wall('Africa/Algiers', windows.tomorrow.end),
+        DateTime.utc(2026, 12, 3, 20),
+      );
+      expect(windows.tomorrow.start, DateTime.utc(2026, 12, 3, 7));
+      expect(windows.tomorrow.end, DateTime.utc(2026, 12, 3, 19));
+    });
+
+    test('a deadline chip ends the day in the delivery city clock', () {
+      final readyEnd = PlaceClock.instant(
+        'Africa/Algiers',
+        DateTime(2026, 12, 3, 20),
+      );
+      final deadline = deadlineEndOfDayIn('Europe/Paris', readyEnd, 1);
+      expect(
+        PlaceClock.wall('Europe/Paris', deadline),
+        DateTime.utc(2026, 12, 4, 23, 59),
+      );
+      expect(deadline, DateTime.utc(2026, 12, 4, 22, 59));
+    });
+
+    test('without a zone the phone clock stands in, as before', () {
+      final now = DateTime(2026, 12, 2, 10, 7);
+      final zoned = pickupQuickWindowsIn(null, now);
+      final plain = pickupQuickWindows(now);
+      // The instants are the same moments, whichever way they are written.
+      expect(
+        zoned.today!.start.isAtSameMomentAs(plain.today!.start),
+        isTrue,
+      );
+      expect(
+        zoned.tomorrow.end.isAtSameMomentAs(plain.tomorrow.end),
+        isTrue,
+      );
+      expect(zoned.next7.start.isAtSameMomentAs(plain.next7.start), isTrue);
+      expect(
+        deadlineEndOfDayIn(null, now, 0).isAtSameMomentAs(
+          deadlineEndOfDay(now, 0),
+        ),
+        isTrue,
+      );
+    });
+
     testWidgets('each pickup chip fills both fields', (tester) async {
       final backend = _postingBackend();
       final container = containerFor(
@@ -1254,6 +1310,73 @@ void main() {
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
       expect(find.text(l.requestDraftKept), findsNothing);
       expect(_selectValue(tester, l.requestPickupLocation), isNull);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group("a request's times read on the city clock", () {
+    testWidgets('the deadline reads on the delivery city clock', (
+      tester,
+    ) async {
+      final tokyo = _place(303, 'Tokyo', 'JP', zone: 'Asia/Tokyo');
+      // 15:30 UTC is the next calendar day in Tokyo and not on this phone.
+      final deadline = DateTime.utc(2026, 12, 2, 15, 30);
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..handle(
+          'GET',
+          '/api/parcels/42',
+          (_) async => FakeResponse(200, {
+            ..._createdRequest(),
+            'pickup_place': _placeJson(_paris),
+            'delivery_place': _placeJson(tokyo),
+            'deadline_at': deadline.toIso8601String(),
+          }),
+        )
+        ..handle(
+          'GET',
+          '/api/parcels/42/pricing',
+          (_) async => FakeResponse(200, {
+            ..._quote(const {}),
+            'delivery_request_id': 42,
+            'request_status': 'open',
+            'actions': {
+              'can_edit_boost': false,
+              'can_choose_deposit': false,
+              'can_cancel': false,
+            },
+          }),
+        )
+        ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
+      final container = await _signedIn(tester, backend);
+      await pumpApp(
+        tester,
+        const RequestDetailScreen(requestId: 42),
+        container: container,
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(RequestDetailScreen)));
+      final locale = Localizations.localeOf(
+        tester.element(find.byType(RequestDetailScreen)),
+      );
+
+      final cityClock = LocaleFormats.dateTime(
+        locale,
+        deadline,
+        zone: 'Asia/Tokyo',
+      );
+      final phoneClock = LocaleFormats.dateTime(locale, deadline);
+      await _scrollTo(tester, find.text(l.requestDeadline));
+      expect(find.text(cityClock), findsOneWidget);
+      // The two readings differ, and it is the city's that is on screen.
+      expect(cityClock, isNot(phoneClock));
+      expect(find.text(phoneClock), findsNothing);
+      // The screen says whose clock it is showing.
+      expect(find.text(l.journeyLocalTime('Tokyo')), findsOneWidget);
+
+      // Flush the detail screen's disposal before the test ends.
+      await tester.pump();
+      await tester.pump();
     });
   });
 }

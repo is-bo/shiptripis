@@ -204,7 +204,12 @@ class PublicCityNameTests(DiscoveryWorld, TestCase):
         page = self._get(None, "discovery-person", self.traveler.public_profile.public_id)
         self.assertEqual(
             page["profile"]["usual_routes"][0]["origin"],
-            {"place_id": self.algiers.pk, "label": "Alger", "country_code": "DZ"},
+            {
+                "place_id": self.algiers.pk,
+                "label": "Alger",
+                "country_code": "DZ",
+                "time_zone": "Africa/Algiers",
+            },
         )
 
     def test_the_own_profile_preview(self):
@@ -268,6 +273,7 @@ class PublicCityNameTests(DiscoveryWorld, TestCase):
                 "place_type": "locality",
                 "country_code": "FR",
                 "iata_code": None,
+                "time_zone": "Europe/Paris",
                 "matching_locality_id": self.paris.pk,
             },
         )

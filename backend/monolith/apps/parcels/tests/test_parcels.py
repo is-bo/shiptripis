@@ -260,6 +260,9 @@ class DeliveryV1CreateTests(APITestCase):
         assert parcel.pickup_location is None
         assert parcel.delivery_location is None
         assert response.data["pickup_place"]["id"] == self.pickup_place.pk
+        # The app shows the window on the clock of the city it happens in.
+        assert response.data["pickup_place"]["time_zone"] == "Europe/Paris"
+        assert response.data["delivery_place"]["time_zone"] == "Africa/Algiers"
         assert response.data["pickup_location"] is None
         publish.assert_called_once()
 

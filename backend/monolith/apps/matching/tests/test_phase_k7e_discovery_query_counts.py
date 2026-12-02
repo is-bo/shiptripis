@@ -206,8 +206,14 @@ class DiscoveryQueryCountTests(RegionalCanonicalFixture, TestCase):
         for row in two_n_payload:
             start = row["journey"]["start_place"]
             origin = row["journey"]["covered_legs"][0]["origin_place"]
-            self.assertEqual(start, origin)
+            # The detail summary carries the city's clock for the app; the
+            # covered-leg allowlist does not, as nothing there shows a time.
+            self.assertEqual(
+                {key: value for key, value in start.items() if key != "time_zone"},
+                origin,
+            )
             self.assertEqual(start["display_label"], f"{start['name']} · Region FR")
+            self.assertEqual(start["time_zone"], "Europe/Paris")
             self.assertEqual(start["matching_locality_id"], self.paris.pk)
 
     def test_compatible_journeys_cost_is_flat_with_a_header_airport_no_leg_uses(self):

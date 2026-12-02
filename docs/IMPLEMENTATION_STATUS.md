@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Wassla parcel times on their cities' clocks (PT, 2026-12-02)
+
+- A parcel's pickup window is entered and shown on the pickup city's clock and its deadline on the
+  delivery city's, in the posting form, the request detail and every search card (trip cards' dates
+  use the first stop's clock). Places sent with requests and cards now carry `time_zone`. See the
+  [phase record](PHASE_PT_PARCEL_CITY_TIMES.md).
+
 ## Wassla interface polish: trip details, filters and Home (UI-series, 2026-12-02)
 
 - Trip details (listing and Find Travelers sheets) are a vertical itinerary: each stop's times on its

@@ -67,11 +67,17 @@ class OwnProfileTests(DiscoveryWorld, TestCase):
             payload["usual_routes"],
             [
                 {
-                    "origin": {"place_id": self.paris.pk, "label": "Paris", "country_code": "FR"},
+                    "origin": {
+                        "place_id": self.paris.pk,
+                        "label": "Paris",
+                        "country_code": "FR",
+                        "time_zone": "Europe/Paris",
+                    },
                     "destination": {
                         "place_id": self.jijel.pk,
                         "label": "Jijel",
                         "country_code": "DZ",
+                        "time_zone": "Africa/Algiers",
                     },
                 }
             ],

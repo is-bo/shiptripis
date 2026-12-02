@@ -295,6 +295,8 @@ class CandidateRequest {
     this.readyWindowEnd,
     this.deadlineAt,
     this.senderProposedReward,
+    this.pickupTimeZone,
+    this.deliveryTimeZone,
   });
 
   static CandidateRequest? maybe(Object? raw) {
@@ -314,6 +316,12 @@ class CandidateRequest {
       delivery:
           AppLocation.maybe(json['delivery']) ??
           AppLocation.maybe(json['delivery_place']),
+      pickupTimeZone: readString(
+        readObject(json['pickup_place'])?['time_zone'],
+      ),
+      deliveryTimeZone: readString(
+        readObject(json['delivery_place'])?['time_zone'],
+      ),
       actualWeightKg: readDouble(json['actual_weight_kg']),
       readyWindowStart: readDate(json['ready_window_start']),
       readyWindowEnd: readDate(json['ready_window_end']),
@@ -331,6 +339,11 @@ class CandidateRequest {
   final ItemCategory category;
   final AppLocation? pickup;
   final AppLocation? delivery;
+
+  /// The IANA zone of each endpoint's city, so the window and deadline read on
+  /// the clock they happen on. Null when the server sent none.
+  final String? pickupTimeZone;
+  final String? deliveryTimeZone;
   final double? actualWeightKg;
   final DateTime? readyWindowStart;
   final DateTime? readyWindowEnd;

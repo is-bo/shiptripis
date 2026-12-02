@@ -68,4 +68,5 @@ def locality_block(place: Place | None) -> dict | None:
         "place_id": locality.pk,
         "label": city_name(locality),
         "country_code": locality.country_id,
+        "time_zone": locality.time_zone,
     }

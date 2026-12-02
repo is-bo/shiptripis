@@ -570,6 +570,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "place_type": place.place_type,
             "iata_code": place.iata_code or None,
             "country_code": place.country_id,
+            "time_zone": place.time_zone,
             "parent_name": place.parent.name
             if place.parent_id and place.parent
             else None,

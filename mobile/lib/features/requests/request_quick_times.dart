@@ -6,6 +6,8 @@
 /// hour off across a daylight-saving change.
 library;
 
+import '../../core/time/place_clock.dart';
+
 /// A pickup window a chip fills in: from [start] until [end].
 typedef PickupWindow = ({DateTime start, DateTime end});
 
@@ -61,3 +63,27 @@ PickupQuickWindows pickupQuickWindows(DateTime now) {
 /// 23:59 on the day [daysAfter] days after [until]'s own calendar date.
 DateTime deadlineEndOfDay(DateTime until, int daysAfter) =>
     DateTime(until.year, until.month, until.day + daysAfter, 23, 59);
+
+/// The quick windows as instants, read on the clock of [zone]. Without a zone
+/// the phone's own clock stands in; see [PlaceClock].
+PickupQuickWindows pickupQuickWindowsIn(String? zone, DateTime now) {
+  final windows = pickupQuickWindows(PlaceClock.wall(zone, now));
+  PickupWindow convert(PickupWindow window) => (
+    start: PlaceClock.instant(zone, window.start),
+    end: PlaceClock.instant(zone, window.end),
+  );
+  final today = windows.today;
+  return PickupQuickWindows(
+    today: today == null ? null : convert(today),
+    tomorrow: convert(windows.tomorrow),
+    next7: convert(windows.next7),
+  );
+}
+
+/// 23:59 on the day [daysAfter] days after [until]'s date in [zone], as an
+/// instant. Only [until]'s calendar date in [zone] counts.
+DateTime deadlineEndOfDayIn(String? zone, DateTime until, int daysAfter) =>
+    PlaceClock.instant(
+      zone,
+      deadlineEndOfDay(PlaceClock.wall(zone, until), daysAfter),
+    );
