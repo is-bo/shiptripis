@@ -11816,6 +11816,90 @@ abstract class L {
   /// In en, this message translates to:
   /// **'These changes are no longer possible. Refresh the list and try again.'**
   String get updateParcelStale;
+
+  /// Under a journey time when the phone reads another clock.
+  ///
+  /// In en, this message translates to:
+  /// **'Local time in {city}'**
+  String journeyLocalTime(String city);
+
+  /// Label of the transfer chip row.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves after arriving'**
+  String get routeLeavesAfterArriving;
+
+  /// Transfer chip meaning no wait at all.
+  ///
+  /// In en, this message translates to:
+  /// **'On arrival'**
+  String get routeTransferOnArrival;
+
+  /// Label of the duration chip row.
+  ///
+  /// In en, this message translates to:
+  /// **'Journey time'**
+  String get routeJourneyTime;
+
+  /// The arrival follows from the chosen duration.
+  ///
+  /// In en, this message translates to:
+  /// **'Calculated from a {duration} journey'**
+  String routeCalculatedFrom(String duration);
+
+  /// The arrival was entered by hand; the duration is what they add up to.
+  ///
+  /// In en, this message translates to:
+  /// **'Entered by you · {duration}'**
+  String routeEnteredByYou(String duration);
+
+  /// routeLegBeforePreviousArrival
+  ///
+  /// In en, this message translates to:
+  /// **'This leg leaves before the previous one arrives.'**
+  String get routeLegBeforePreviousArrival;
+
+  /// Moves this leg and any later overlapping one after the arrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Recalculate from the arrival'**
+  String get routeRecalculateAction;
+
+  /// routeRecalculateDone
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Times updated on one leg} other{Times updated on {count} legs}}'**
+  String routeRecalculateDone(int count);
+
+  /// Adds a stop past the current destination.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue the trip'**
+  String get routeContinueTrip;
+
+  /// How long the traveller waits at an intermediate stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Time here: {duration}'**
+  String routeTimeHere(String duration);
+
+  /// Opens a custom hours-and-minutes picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get routeOther;
+
+  /// routeHoursLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get routeHoursLabel;
+
+  /// routeMinutesLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get routeMinutesLabel;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

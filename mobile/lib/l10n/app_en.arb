@@ -3533,5 +3533,86 @@
   "updateParcelStale": "These changes are no longer possible. Refresh the list and try again.",
   "@updateParcelStale": {
     "description": "updateParcelStale"
+  },
+  "journeyLocalTime": "Local time in {city}",
+  "@journeyLocalTime": {
+    "description": "Under a journey time when the phone reads another clock.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "routeLeavesAfterArriving": "Leaves after arriving",
+  "@routeLeavesAfterArriving": {
+    "description": "Label of the transfer chip row."
+  },
+  "routeTransferOnArrival": "On arrival",
+  "@routeTransferOnArrival": {
+    "description": "Transfer chip meaning no wait at all."
+  },
+  "routeJourneyTime": "Journey time",
+  "@routeJourneyTime": {
+    "description": "Label of the duration chip row."
+  },
+  "routeCalculatedFrom": "Calculated from a {duration} journey",
+  "@routeCalculatedFrom": {
+    "description": "The arrival follows from the chosen duration.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "routeEnteredByYou": "Entered by you · {duration}",
+  "@routeEnteredByYou": {
+    "description": "The arrival was entered by hand; the duration is what they add up to.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "routeLegBeforePreviousArrival": "This leg leaves before the previous one arrives.",
+  "@routeLegBeforePreviousArrival": {
+    "description": "routeLegBeforePreviousArrival"
+  },
+  "routeRecalculateAction": "Recalculate from the arrival",
+  "@routeRecalculateAction": {
+    "description": "Moves this leg and any later overlapping one after the arrival."
+  },
+  "routeRecalculateDone": "{count, plural, =1{Times updated on one leg} other{Times updated on {count} legs}}",
+  "@routeRecalculateDone": {
+    "description": "routeRecalculateDone",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routeContinueTrip": "Continue the trip",
+  "@routeContinueTrip": {
+    "description": "Adds a stop past the current destination."
+  },
+  "routeTimeHere": "Time here: {duration}",
+  "@routeTimeHere": {
+    "description": "How long the traveller waits at an intermediate stop.",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "routeOther": "Other",
+  "@routeOther": {
+    "description": "Opens a custom hours-and-minutes picker."
+  },
+  "routeHoursLabel": "Hours",
+  "@routeHoursLabel": {
+    "description": "routeHoursLabel"
+  },
+  "routeMinutesLabel": "Minutes",
+  "@routeMinutesLabel": {
+    "description": "routeMinutesLabel"
   }
 }

@@ -1966,5 +1966,19 @@
   "updateParcelConfirm": "تحديث الطرد",
   "updateParcelDone": "تم تحديث الطرد.",
   "updateParcelNotAllowed": "لم يعد من الممكن تغيير هذا الطرد.",
-  "updateParcelStale": "هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى."
+  "updateParcelStale": "هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى.",
+  "journeyLocalTime": "الوقت المحلي في {city}",
+  "routeLeavesAfterArriving": "المغادرة بعد الوصول",
+  "routeTransferOnArrival": "عند الوصول",
+  "routeJourneyTime": "مدة الرحلة",
+  "routeCalculatedFrom": "محسوبة على أساس رحلة مدتها {duration}",
+  "routeEnteredByYou": "أدخلتها بنفسك · {duration}",
+  "routeLegBeforePreviousArrival": "تنطلق هذه المرحلة قبل وصول المرحلة السابقة.",
+  "routeRecalculateAction": "أعد الحساب من وقت الوصول",
+  "routeRecalculateDone": "{count, plural, zero{لم يتغيّر أي توقيت} one{تم تحديث توقيت مرحلة واحدة} two{تم تحديث توقيت مرحلتين} few{تم تحديث توقيت {count} مراحل} many{تم تحديث توقيت {count} مرحلة} other{تم تحديث توقيت {count} مرحلة}}",
+  "routeContinueTrip": "تابع الرحلة",
+  "routeTimeHere": "المدة هنا: {duration}",
+  "routeOther": "أخرى",
+  "routeHoursLabel": "الساعات",
+  "routeMinutesLabel": "الدقائق"
 }

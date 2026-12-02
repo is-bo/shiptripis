@@ -6965,4 +6965,63 @@ class LFr extends L {
   @override
   String get updateParcelStale =>
       'Ces changements ne sont plus possibles. Actualisez la liste et réessayez.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'Heure locale à $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'Part après l’arrivée';
+
+  @override
+  String get routeTransferOnArrival => 'À l’arrivée';
+
+  @override
+  String get routeJourneyTime => 'Durée du trajet';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'Calculé sur un trajet de $duration';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'Saisi par vous · $duration';
+  }
+
+  @override
+  String get routeLegBeforePreviousArrival =>
+      'Ce trajet part avant l’arrivée du précédent.';
+
+  @override
+  String get routeRecalculateAction => 'Recalculer à partir de l’arrivée';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Horaires mis à jour sur $count trajets',
+      one: 'Horaires mis à jour sur un trajet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'Poursuivre le voyage';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'Temps sur place : $duration';
+  }
+
+  @override
+  String get routeOther => 'Autre';
+
+  @override
+  String get routeHoursLabel => 'Heures';
+
+  @override
+  String get routeMinutesLabel => 'Minutes';
 }

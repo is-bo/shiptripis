@@ -6849,4 +6849,67 @@ class LAr extends L {
   @override
   String get updateParcelStale =>
       'هذه التغييرات لم تعد ممكنة. حدّث القائمة وحاول مرة أخرى.';
+
+  @override
+  String journeyLocalTime(String city) {
+    return 'الوقت المحلي في $city';
+  }
+
+  @override
+  String get routeLeavesAfterArriving => 'المغادرة بعد الوصول';
+
+  @override
+  String get routeTransferOnArrival => 'عند الوصول';
+
+  @override
+  String get routeJourneyTime => 'مدة الرحلة';
+
+  @override
+  String routeCalculatedFrom(String duration) {
+    return 'محسوبة على أساس رحلة مدتها $duration';
+  }
+
+  @override
+  String routeEnteredByYou(String duration) {
+    return 'أدخلتها بنفسك · $duration';
+  }
+
+  @override
+  String get routeLegBeforePreviousArrival =>
+      'تنطلق هذه المرحلة قبل وصول المرحلة السابقة.';
+
+  @override
+  String get routeRecalculateAction => 'أعد الحساب من وقت الوصول';
+
+  @override
+  String routeRecalculateDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تحديث توقيت $count مرحلة',
+      many: 'تم تحديث توقيت $count مرحلة',
+      few: 'تم تحديث توقيت $count مراحل',
+      two: 'تم تحديث توقيت مرحلتين',
+      one: 'تم تحديث توقيت مرحلة واحدة',
+      zero: 'لم يتغيّر أي توقيت',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routeContinueTrip => 'تابع الرحلة';
+
+  @override
+  String routeTimeHere(String duration) {
+    return 'المدة هنا: $duration';
+  }
+
+  @override
+  String get routeOther => 'أخرى';
+
+  @override
+  String get routeHoursLabel => 'الساعات';
+
+  @override
+  String get routeMinutesLabel => 'الدقائق';
 }

@@ -84,12 +84,18 @@ class _ChangeTimesScreenState extends ConsumerState<ChangeTimesScreen> {
     ];
   }
 
-  Future<void> _pick(int legId, {required bool departure}) async {
+  Future<void> _pick(JourneyLeg leg, {required bool departure}) async {
     final map = departure ? _depart : _arrive;
-    final picked = await pickJourneyDateTime(context, map[legId]);
+    final picked = await pickJourneyDateTime(
+      context,
+      map[leg.id],
+      zone: departure
+          ? leg.originPlace?.timeZone
+          : leg.destinationPlace?.timeZone,
+    );
     if (picked == null || !mounted) return;
     setState(() {
-      map[legId] = picked;
+      map[leg.id] = picked;
       _error = null;
     });
   }
@@ -256,7 +262,7 @@ class _Edit extends StatelessWidget {
   final Map<int, DateTime> arrive;
   final Set<int> changedLegIds;
   final String? error;
-  final Future<void> Function(int legId, {required bool departure}) onPick;
+  final Future<void> Function(JourneyLeg leg, {required bool departure}) onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -282,8 +288,8 @@ class _Edit extends StatelessWidget {
             depart: depart[leg.id],
             arrive: arrive[leg.id],
             changed: changedLegIds.contains(leg.id),
-            onPickDepart: () => onPick(leg.id, departure: true),
-            onPickArrive: () => onPick(leg.id, departure: false),
+            onPickDepart: () => onPick(leg, departure: true),
+            onPickArrive: () => onPick(leg, departure: false),
           ),
           const SizedBox(height: AppSpace.md),
         ],
@@ -321,8 +327,15 @@ class _LegEditor extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final c = context.colors;
 
-    Widget row(String label, DateTime? value, VoidCallback onTap) {
-      final shown = value == null ? '—' : LocaleFormats.dateTime(locale, value);
+    Widget row(
+      String label,
+      DateTime? value,
+      VoidCallback onTap, {
+      String? zone,
+    }) {
+      final shown = value == null
+          ? '—'
+          : LocaleFormats.dateTime(locale, value, zone: zone);
       return Semantics(
         button: true,
         label: '$label, $shown',
@@ -369,9 +382,19 @@ class _LegEditor extends StatelessWidget {
             style: text.titleSmall,
           ),
           const SizedBox(height: AppSpace.xs),
-          row(l.scheduleDeparture, depart, onPickDepart),
+          row(
+            l.scheduleDeparture,
+            depart,
+            onPickDepart,
+            zone: leg.originPlace?.timeZone,
+          ),
           Divider(height: 1, color: c.hairline),
-          row(l.scheduleArrival, arrive, onPickArrive),
+          row(
+            l.scheduleArrival,
+            arrive,
+            onPickArrive,
+            zone: leg.destinationPlace?.timeZone,
+          ),
         ],
       ),
     );

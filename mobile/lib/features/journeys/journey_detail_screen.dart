@@ -492,7 +492,11 @@ class _Header extends StatelessWidget {
           if (departure != null) ...[
             const SizedBox(height: AppSpace.md),
             Text(
-              LocaleFormats.dateTime(locale, departure),
+              LocaleFormats.dateTime(
+                locale,
+                departure,
+                zone: journey.legs.first.originPlace?.timeZone,
+              ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: context.colors.textSecondary,
               ),
@@ -630,7 +634,7 @@ class _Route extends StatelessWidget {
           timeLabel: leg.departAt == null
               ? null
               : '${l.journeyDeparts} '
-                    '${LocaleFormats.dateTime(locale, leg.departAt!)}',
+                    '${LocaleFormats.dateTime(locale, leg.departAt!, zone: leg.originPlace?.timeZone)}',
         ),
       RouteStop(
         label: legDestinationLabel(legs.last),
@@ -642,7 +646,7 @@ class _Route extends StatelessWidget {
         timeLabel: legs.last.arriveAt == null
             ? null
             : '${l.journeyArrives} '
-                  '${LocaleFormats.dateTime(locale, legs.last.arriveAt!)}',
+                  '${LocaleFormats.dateTime(locale, legs.last.arriveAt!, zone: legs.last.destinationPlace?.timeZone)}',
       ),
     ];
 
@@ -757,6 +761,12 @@ class _HandoverSummary extends StatelessWidget {
         ? legOriginLabel(legs[position])
         : legDestinationLabel(legs.last);
 
+    // A stop's own clock: the place where the leg at its position starts, or
+    // the final destination for the last stop.
+    String? zoneAt(int position) => position < legs.length
+        ? legs[position].originPlace?.timeZone
+        : legs.last.destinationPlace?.timeZone;
+
     // A stop is worth listing when it is not the plain default.
     final rows = [
       for (final stop in journey.stops)
@@ -785,8 +795,16 @@ class _HandoverSummary extends StatelessWidget {
                 if (stop.windowStart != null && stop.windowEnd != null)
                   Text(
                     l.journeyHandoverWindow(
-                      LocaleFormats.dateTime(locale, stop.windowStart!),
-                      LocaleFormats.dateTime(locale, stop.windowEnd!),
+                      LocaleFormats.dateTime(
+                        locale,
+                        stop.windowStart!,
+                        zone: zoneAt(stop.position),
+                      ),
+                      LocaleFormats.dateTime(
+                        locale,
+                        stop.windowEnd!,
+                        zone: zoneAt(stop.position),
+                      ),
                     ),
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
