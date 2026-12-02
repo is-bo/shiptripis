@@ -28,8 +28,9 @@ import 'package:shiptrip/features/shell/app_shell.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
-/// Cold start to a settled Home. Measured at 6 after K5; the headroom is for
-/// one legitimate new Home read, not for a per-row fan-out.
+/// Cold start to a settled Home. Measured at 8 with Home's matches and
+/// listings above the member's own content; it is a budget, not a per-row
+/// fan-out allowance.
 const _coldStartBudget = 8;
 
 /// A resume after a real absence. Measured at 5 after K5.
@@ -183,6 +184,16 @@ class _Server {
         [..._dealsOfA(), ..._dealsOfB()].firstWhere((d) => d['id'] == id),
       );
     }
+    if (r.path == '/api/discovery/matches') {
+      return const FakeResponse(200, {
+        'state': 'no_active_items',
+        'groups': <Object>[],
+      });
+    }
+    if (r.path == '/api/discovery/profile/me') {
+      return FakeResponse(200, ownProfileFixture());
+    }
+    if (r.path.startsWith('/api/discovery/')) return discoveryPage(const []);
     if (r.path.contains('count')) {
       return const FakeResponse(200, {'count': 0});
     }
@@ -300,16 +311,15 @@ void main() {
       lessThanOrEqualTo(_coldStartBudget),
       reason: 'cold start sent ${cold.map((r) => r.path).toList()}',
     );
-    // L2B: Home's discovery sections are lazy list children below the member's
-    // own content. A member with live deliveries has pushed them off the
-    // first screen, so only the section that sits above that content (the
-    // matches, which is the one read whose answer changes what the top shows)
-    // may have been asked for; the trips, people and opt-in reads wait until
-    // the member scrolls to them.
+    // L2B/UI: Home's discovery sections are lazy list children. Matches and
+    // the listings sit above the member's own content, so a member with live
+    // deliveries has both on the first screen and both are read; people and
+    // the opt-in card wait until the member scrolls to them.
     final discovery = cold.where((r) => r.path.startsWith('/api/discovery'));
     expect(
       discovery.map((r) => r.path).toSet().difference({
         '/api/discovery/matches',
+        '/api/discovery/trips',
       }),
       isEmpty,
       reason: 'cold start read ${discovery.map((r) => r.path).toList()}',

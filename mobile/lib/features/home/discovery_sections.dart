@@ -59,11 +59,7 @@ class _SenderMatches extends ConsumerWidget {
     return _MatchesFrame<SenderMatchGroup>(
       value: ref.watch(senderMatchesProvider),
       onRetry: () => ref.invalidate(senderMatchesProvider),
-      emptyBody: (state) => state == MatchesState.noActiveItems
-          ? l.homeMatchesSenderNone
-          : l.homeMatchesSenderWaiting,
-      emptyAction: l.homeCreateRequest,
-      onEmptyAction: () => context.openRequestCreate(),
+      waitingBody: l.homeMatchesSenderWaiting,
       groupBuilder: (context, group) => _MatchGroup(
         route: placeStops([group.pickup, group.delivery]),
         deadline: group.deadlineAt,
@@ -94,11 +90,7 @@ class _TravelerMatches extends ConsumerWidget {
     return _MatchesFrame<TravelerMatchGroup>(
       value: ref.watch(travelerMatchesProvider),
       onRetry: () => ref.invalidate(travelerMatchesProvider),
-      emptyBody: (state) => state == MatchesState.noActiveItems
-          ? l.homeMatchesTravelerNone
-          : l.homeMatchesTravelerWaiting,
-      emptyAction: l.homeCreateJourney,
-      onEmptyAction: () => context.openJourneyCreate(),
+      waitingBody: l.homeMatchesTravelerWaiting,
       groupBuilder: (context, group) => _MatchGroup(
         route: placeStops([group.origin, group.destination]),
         deadline: null,
@@ -119,22 +111,28 @@ class _MatchesFrame<G extends MatchGroup> extends StatelessWidget {
   const _MatchesFrame({
     required this.value,
     required this.onRetry,
-    required this.emptyBody,
-    required this.emptyAction,
-    required this.onEmptyAction,
+    required this.waitingBody,
     required this.groupBuilder,
   });
 
   final AsyncValue<MatchesForYou<G>> value;
   final VoidCallback onRetry;
-  final String Function(MatchesState state) emptyBody;
-  final String emptyAction;
-  final VoidCallback onEmptyAction;
+
+  /// Said when the member has items posted but nothing fits them yet.
+  final String waitingBody;
   final Widget Function(BuildContext context, G group) groupBuilder;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+
+    // With nothing posted there is nothing to match, and the row above already
+    // says so: a header over it would be noise.
+    if (value.ofCurrentAccount.value?.state == MatchesState.noActiveItems) {
+      return const SizedBox.shrink();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,19 +144,18 @@ class _MatchesFrame<G extends MatchGroup> extends StatelessWidget {
           data: (data) {
             final groups = data.withResults.take(_maxMatchGroups).toList();
             if (groups.isEmpty) {
-              return AppEmptyState(
-                title: l.homeMatchesEmptyTitle,
-                body: emptyBody(data.state),
-                icon: Icons.handshake_outlined,
-                compact: true,
-                // Waiting is not a problem to fix: only "nothing to match"
-                // has a next step.
-                actionLabel: data.state == MatchesState.noActiveItems
-                    ? emptyAction
-                    : null,
-                onAction: data.state == MatchesState.noActiveItems
-                    ? onEmptyAction
-                    : null,
+              return AppInsetGroup(
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.handshake_outlined,
+                      size: 19,
+                      color: c.textTertiary,
+                    ),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(child: Text(waitingBody, style: text.bodyMedium)),
+                  ],
+                ),
               );
             }
             return Column(
@@ -296,8 +293,6 @@ class _ListingsSectionState extends ConsumerState<ListingsSection> {
               onTap: () => showTripPreview(context, card),
             ),
             emptyBody: l.homeTripsEmptyBody,
-            emptyAction: l.homeCreateRequest,
-            onEmptyAction: () => context.openRequestCreate(),
             emptyIcon: Icons.flight_takeoff_rounded,
           )
         : _frame<RequestCard>(
@@ -311,8 +306,6 @@ class _ListingsSectionState extends ConsumerState<ListingsSection> {
               onTap: () => showRequestPreview(context, card),
             ),
             emptyBody: l.homeRequestsEmptyBody,
-            emptyAction: l.homeCreateJourney,
-            onEmptyAction: () => context.openJourneyCreate(),
             emptyIcon: Icons.inventory_2_outlined,
           );
   }
@@ -325,8 +318,6 @@ class _ListingsSectionState extends ConsumerState<ListingsSection> {
     required VoidCallback browse,
     required Widget Function(T card) card,
     required String emptyBody,
-    required String emptyAction,
-    required VoidCallback onEmptyAction,
     required IconData emptyIcon,
   }) {
     final l = L.of(context);
@@ -339,10 +330,12 @@ class _ListingsSectionState extends ConsumerState<ListingsSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          title: title,
-          actionLabel: l.actionSeeAll,
-          onAction: browse,
+        PageGutter(
+          child: SectionHeader(
+            title: title,
+            actionLabel: l.actionSeeAll,
+            onAction: browse,
+          ),
         ),
         CorridorChips(
           selected: _corridor,
@@ -352,30 +345,26 @@ class _ListingsSectionState extends ConsumerState<ListingsSection> {
         DiscoverySection<DiscoveryPage<T>>(
           value: value,
           onRetry: retry,
+          inset: true,
           data: (page) {
             if (page.results.isEmpty) {
-              return AppEmptyState(
-                title: _corridor == null
-                    ? l.homeListingsEmptyTitle
-                    : l.homeListingsEmptyRouteTitle,
-                body: emptyBody,
-                icon: emptyIcon,
-                compact: true,
-                actionLabel: emptyAction,
-                onAction: onEmptyAction,
-                secondaryLabel: _corridor == null ? null : l.corridorAll,
-                onSecondary: _corridor == null
-                    ? null
-                    : () => setState(() => _corridor = null),
+              return PageGutter(
+                child: AppEmptyState(
+                  title: _corridor == null
+                      ? l.homeListingsEmptyTitle
+                      : l.homeListingsEmptyRouteTitle,
+                  body: emptyBody,
+                  icon: emptyIcon,
+                  compact: true,
+                  secondaryLabel: _corridor == null ? null : l.corridorAll,
+                  onSecondary: _corridor == null
+                      ? null
+                      : () => setState(() => _corridor = null),
+                ),
               );
             }
-            return Column(
-              children: [
-                for (final item in page.results) ...[
-                  card(item),
-                  const SizedBox(height: AppSpace.md),
-                ],
-              ],
+            return HorizontalCards(
+              children: [for (final item in page.results) card(item)],
             );
           },
         ),
@@ -406,27 +395,35 @@ class PeopleSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(
-          title: isSender ? l.homePeopleSenderTitle : l.homePeopleTravelerTitle,
-          actionLabel: l.actionSeeAll,
-          onAction: () => context.openBrowsePeople(),
+        PageGutter(
+          child: SectionHeader(
+            title: isSender
+                ? l.homePeopleSenderTitle
+                : l.homePeopleTravelerTitle,
+            actionLabel: l.actionSeeAll,
+            onAction: () => context.openBrowsePeople(),
+          ),
         ),
         DiscoverySection<DiscoveryPage<ProfileCard>>(
           value: value,
           onRetry: () => ref.invalidate(previewPeopleProvider(isSender)),
+          inset: true,
           skeleton: const PeopleSkeleton(),
           data: (page) => page.results.isEmpty
-              ? AppEmptyState(
-                  title: l.homePeopleEmptyTitle,
-                  body: l.homePeopleEmptyBody,
-                  icon: Icons.groups_2_outlined,
-                  compact: true,
+              ? PageGutter(
+                  child: AppEmptyState(
+                    title: l.homePeopleEmptyTitle,
+                    body: l.homePeopleEmptyBody,
+                    icon: Icons.groups_2_outlined,
+                    compact: true,
+                  ),
                 )
               : HorizontalCards(
                   children: [
                     for (final card in page.results)
                       ProfileTile(
                         card: card,
+                        width: null,
                         onTap: card.id == null
                             ? null
                             : () => context.openPerson(card.id!),

@@ -253,13 +253,34 @@ ThemeData buildAppTheme({
 
     iconTheme: IconThemeData(color: c.textSecondary, size: 22),
 
+    // A selected chip is the brand fill with ink text, not the faint tint it
+    // used to be: a choice has to read as chosen at a glance. The states are
+    // resolved here rather than at each ChoiceChip, so every chip in the app
+    // answers the same way.
     chipTheme: ChipThemeData(
-      backgroundColor: c.surfaceSunken,
-      selectedColor: c.brandSoft,
-      disabledColor: c.neutralSoft,
-      side: BorderSide(color: c.hairline),
-      labelStyle: text.labelMedium!,
-      secondaryLabelStyle: text.labelMedium!,
+      color: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return c.neutralSoft;
+        return states.contains(WidgetState.selected)
+            ? c.brand
+            : c.surfaceSunken;
+      }),
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => BorderSide(
+          color:
+              states.contains(WidgetState.selected) &&
+                  !states.contains(WidgetState.disabled)
+              ? c.brandInk
+              : c.hairline,
+        ),
+      ),
+      labelStyle: text.labelMedium!.copyWith(
+        color: WidgetStateColor.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return c.textTertiary;
+          return states.contains(WidgetState.selected)
+              ? c.onBrand
+              : c.textPrimary;
+        }),
+      ),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.md,
         vertical: AppSpace.sm,
