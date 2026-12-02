@@ -1646,19 +1646,17 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     // ever being told. Their own number is the default; "Use suggested" is
     // still one tap away.
     final listed = widget.candidate.economics?.listed;
-    var opening =
+    final opening =
         listed?.reward ??
         widget.requestSummary?.chosenRewardEurCents ??
         widget.candidate.economics?.recommendedReward ??
         widget.candidate.economics?.minimumReward;
-    // After a decline the next offer must be strictly higher, so the field
-    // opens above the declined amount rather than below it.
+    // After a decline the next offer must be strictly higher: an amount the
+    // server would refuse is not a default, so the field opens empty instead.
     final mustBeat = _mustBeat;
-    if (mustBeat != null) {
-      final floor = mustBeat + 100;
-      opening = opening == null || opening < floor ? floor : opening;
-    }
-    if (opening != null && opening > 0) {
+    if (opening != null &&
+        opening > 0 &&
+        (mustBeat == null || opening > mustBeat)) {
       _reward.text = amountFieldText(Money.eurCents(opening));
     }
   }
@@ -2073,7 +2071,9 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
               ),
             ],
 
-            if (recommendedReward != null) ...[
+            if (recommendedReward != null &&
+                (mustBeat == null ||
+                    recommendedReward.minorUnits > mustBeat)) ...[
               const SizedBox(height: AppSpace.xs),
               AppButton(
                 label: l.offerUseRecommended,

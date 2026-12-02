@@ -102,8 +102,7 @@ Map<String, dynamic> _quote(int? chosen) {
   };
 }
 
-int? _rewardOf(RecordedRequest r) =>
-    r.body['chosen_reward_eur_cents'] as int?;
+int? _rewardOf(RecordedRequest r) => r.body['chosen_reward_eur_cents'] as int?;
 
 FakeBackend _backend({Completer<void>? hold, int? holdReward}) =>
     FakeBackend()..handle('POST', _quotePath, (request) async {

@@ -412,13 +412,22 @@ void main() {
   });
 
   group('proposing again after a decline', () {
-    testWidgets('the sheet opens above the declined amount', (tester) async {
+    testWidgets('the sheet opens empty when nothing beats the decline', (
+      tester,
+    ) async {
       final backend = _discoveryBackend(_declinedRow());
       await _openProposeSheet(tester, backend);
 
       final l = _l(tester);
       expect(find.text(l.offerMoreThan(_amount(2500))), findsOneWidget);
-      expect(find.text('26.00'), findsOneWidget);
+      // Nothing on the row beats €25.00, so there is no amount to prefill.
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        isEmpty,
+      );
     });
 
     testWidgets('a listed price at or below the decline is not offered in '
@@ -444,8 +453,70 @@ void main() {
       expect(find.text(l.offerUseListed), findsNothing);
       expect(find.text(l.offerListedLabel), findsNothing);
       expect(find.text('Offer €24.00'), findsNothing);
-      // The field took over, opened above the declined amount.
-      expect(find.text('26.00'), findsOneWidget);
+      // The field takes over, empty: €24.00 does not beat the decline either.
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        isEmpty,
+      );
+    });
+
+    testWidgets('the suggested amount is offered only above the decline', (
+      tester,
+    ) async {
+      Future<void> openWithRecommended(int cents) async {
+        final backend = _discoveryBackend(
+          j5.candidateFixture(
+            negotiation: _negotiation(state: 'declined', canOfferAgain: true),
+            actions: _rowActions(propose: true),
+            economics: {
+              'currency': 'EUR',
+              'minimum_reward_eur_cents': 2000,
+              'recommended_reward_eur_cents': cents,
+            },
+          ),
+        );
+        await _openProposeSheet(tester, backend);
+      }
+
+      // The suggestion is at the declined amount: it cannot be sent.
+      await openWithRecommended(2500);
+      expect(find.text(_l(tester).offerUseRecommended), findsNothing);
+
+      // Above it, the one-tap suggestion stays.
+      await openWithRecommended(3000);
+      expect(find.text(_l(tester).offerUseRecommended), findsOneWidget);
+    });
+
+    testWidgets('an amount above the decline opens in the field', (
+      tester,
+    ) async {
+      final backend = _discoveryBackend(
+        j5.candidateFixture(
+          negotiation: _negotiation(state: 'declined', canOfferAgain: true),
+          actions: _rowActions(propose: true),
+          economics: {
+            'currency': 'EUR',
+            'minimum_reward_eur_cents': 2000,
+            'listed': {
+              'reward_eur_cents': 2700,
+              'economics': {'currency': 'EUR'},
+              'basis': 'traveler_minimum',
+            },
+          },
+        ),
+      );
+      await _openProposeSheet(tester, backend);
+      final l = _l(tester);
+
+      // €27.00 beats the decline, so it can be sent in one tap...
+      expect(find.text(l.offerSendListed('€27.00')), findsOneWidget);
+      // ...and it is the amount the field opens with for a different one.
+      await tester.tap(find.text(l.offerDifferentAmount));
+      await tester.pumpAndSettle();
+      expect(find.text('27.00'), findsOneWidget);
     });
 
     testWidgets('an amount at or below the decline is refused locally', (
@@ -565,7 +636,7 @@ void main() {
   });
 
   group('raising a waiting offer', () {
-    testWidgets('the sender raises it with the smallest step, and a higher '
+    testWidgets('the sheet opens empty, names the waiting offer, and a higher '
         'amount is sent', (tester) async {
       Map<String, dynamic>? sentBody;
       final backend = _negotiationBackend(
@@ -593,7 +664,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l.offerRaiseTitle), findsOneWidget);
-      expect(find.text('26.00'), findsOneWidget);
+      expect(find.text(l.offerRaiseExplainer(_amount(2500))), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        isEmpty,
+      );
 
       // Not above the waiting offer: refused here, nothing sent.
       await tester.enterText(find.byType(TextFormField), '25.00');

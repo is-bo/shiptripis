@@ -65,10 +65,12 @@ Now (`features/requests/request_create_screen.dart`, `design/components/forms.da
   traveler countered (both open the negotiation), "Make an offer" with a notice ("Karim declined €25.
   You can offer more.") after a decline, and no button with "This traveler declined this parcel. Choose
   another traveler." once closed.
-- **The offer sheet after a decline** opens €1 above the declined amount, says "Offer more than €25",
-  and hides "Use their price" when the listed price is not higher.
-- **Negotiation screen:** the sender's waiting offer has **Raise offer**, which opens the price sheet at
-  €1 above it ("Raise your offer", "Send higher offer"); a too-low amount is corrected in the field.
+- **The offer sheet after a decline** opens on the listed price, the chosen reward or the recommended
+  one only when that amount beats the declined amount, and opens empty otherwise; it says "Offer more
+  than €25", and hides "Use their price" when the listed price is not higher.
+- **Negotiation screen:** the sender's waiting offer has **Raise offer**, which opens the price sheet
+  empty with the waiting offer named above the field ("Raise your offer", "Send higher offer"); a
+  too-low amount is corrected in the field.
   A raised offer shows as "Raised" in the history. When the traveler declines the sender's offer, the
   confirmation has the "No more offers for this parcel" box.
 - If the server says an offer already waits (an old list), the app opens that negotiation and says
@@ -76,8 +78,8 @@ Now (`features/requests/request_create_screen.dart`, `design/components/forms.da
 
 ## Judgment calls (the review's recommendation was followed; Ismail was not asked)
 
-- A raise must be strictly higher, with no minimum step: €1 is the app's step, the server only refuses
-  equal or lower.
+- A raise must be strictly higher, with no minimum step: the server only refuses equal or lower, and
+  the app suggests no amount of its own.
 - The "amount to beat" after two different declined amounts is the highest one.
 - A raise needs no payout currency from the traveler (only accepting does, section 23).
 - Returning from a negotiation does not reload the Find Travelers list by itself; pulling to refresh

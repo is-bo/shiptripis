@@ -1163,10 +1163,7 @@ class _StepControlState extends State<_StepControl> {
     _hold = Timer(_holdDelay, () {
       _repeated = true;
       widget.onPressed?.call();
-      _repeat = Timer.periodic(
-        _repeatEvery,
-        (_) => widget.onPressed?.call(),
-      );
+      _repeat = Timer.periodic(_repeatEvery, (_) => widget.onPressed?.call());
     });
   }
 

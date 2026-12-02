@@ -1132,13 +1132,9 @@ class _CounterSheet extends StatefulWidget {
 
 class _CounterSheetState extends State<_CounterSheet> {
   late final TextEditingController _amount = TextEditingController(
-    // A raise opens one euro above the waiting offer: the smallest legal step,
-    // not a price the app pretends to recommend.
-    text: widget.raising
-        ? (widget.current == null
-              ? ''
-              : Money.eurCents(widget.current!.minorUnits + 100).editableString)
-        : widget.current?.editableString ?? '',
+    // A raise opens empty: the sheet names the waiting offer and the sender
+    // types the price. A counter starts from the current amount.
+    text: widget.raising ? '' : widget.current?.editableString ?? '',
   );
 
   String? _error;
