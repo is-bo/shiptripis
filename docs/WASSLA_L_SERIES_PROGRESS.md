@@ -73,6 +73,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | S/T | Parcel posting and trip creation: documents, faster posting, leg durations, transfers and time zones (S-01, S-02, T-01, T-02) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ex9ycr` | #90 | `ac110c2` | `docs/PHASE_ST_SERIES_POSTING_AND_TRIPS.md` |
 | UI | Interface polish: trip details itinerary, readable selected chips, edge-to-edge carousels, compact Home (UI-01 to UI-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ph5nzq` | #91 | `4462986` | `docs/PHASE_UI_SERIES_INTERFACE.md` |
 | PT | A parcel's times on its cities' clocks: pickup window, deadline and search cards | Opus (lead) and DeepSeek | max | merged | `claude/parcel-city-times` | #93 | `404808f` | `docs/PHASE_PT_PARCEL_CITY_TIMES.md` |
+| PT-2 | A deal's times on its cities' clocks: deal route, handover windows, schedule changes | Opus (lead) and DeepSeek | max | merged | `claude/deal-city-times` | #94 | `78b91b9` | `docs/PHASE_PT_PARCEL_CITY_TIMES.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
