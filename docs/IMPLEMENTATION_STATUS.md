@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Wassla profile photos in the app (P3B, 2026-12-02)
+
+- Members add, change and remove a profile photo on Profile; photos show wherever a person appears by
+  first name, chat included, for guests too. Staff removals show "removed by Wassla" with the reason.
+- Finished on the session core of S1: P3B's own account-switch code is gone, and the tests are grouped
+  by rule. A staff removal now changes the photo's `version`, and every member write on an existing photo
+  carries the version it saw (`?version=`, 409 `profile_photo_changed`); no migration. One photo action
+  runs at a time, and after any photo change the app reads the account again. Nothing deployed. See the
+  [phase record](PHASE_P3B_PROFILE_PHOTOS_APP.md).
+
 ## Wassla parcel times on their cities' clocks (PT, 2026-12-02)
 
 - A parcel's pickup window is entered and shown on the pickup city's clock and its deadline on the
