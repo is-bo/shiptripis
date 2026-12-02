@@ -1044,6 +1044,26 @@ class _SegmentBlock extends StatelessWidget {
                 onTap: () => _pickTime(context, arrival: false),
               ),
 
+              // The red departure error says what is wrong; this is the fix.
+              if (draft.departsBeforePreviousArrival(index))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppButton(
+                    label: l.routeRecalculateAction,
+                    variant: AppButtonVariant.tertiary,
+                    expand: false,
+                    onPressed: enabled
+                        ? () {
+                            final moved = draft.rescheduleFrom(index);
+                            AppSnack.info(
+                              context,
+                              l.routeRecalculateDone(moved),
+                            );
+                          }
+                        : null,
+                  ),
+                ),
+
               if (departAt != null) ...[
                 _ChipRow(
                   label: l.routeJourneyTime,
@@ -1094,32 +1114,6 @@ class _SegmentBlock extends StatelessWidget {
                     ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                 ),
-
-              if (draft.departsBeforePreviousArrival(index)) ...[
-                InfoNotice(
-                  message: l.routeLegBeforePreviousArrival,
-                  tone: StatusTone.bad,
-                  icon: Icons.error_outline_rounded,
-                ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: AppButton(
-                    label: l.routeRecalculateAction,
-                    variant: AppButtonVariant.tertiary,
-                    expand: false,
-                    onPressed: enabled
-                        ? () {
-                            final moved = draft.rescheduleFrom(index);
-                            AppSnack.info(
-                              context,
-                              l.routeRecalculateDone(moved),
-                            );
-                          }
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.md),
-              ],
 
               AppTextField(
                 label: l.journeyCapacity,

@@ -193,8 +193,8 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
     fragile = serializers.BooleanField(required=False, default=False)
     #: The required photograph of the item, staged by
     #: `POST /api/parcels/media` and consumed here. Required since Phase 8F-B:
-    #: a traveller agrees to carry a physical object, and "documents" plus a
-    #: weight is not a description of one. Enforcement lives on the server, so
+    #: a traveller agrees to carry a physical object, and a category alone is
+    #: not a description of one. Enforcement lives on the server, so
     #: a stale or hostile client cannot post without it.
     #:
     #: The queryset is deliberately every staged item photo rather than only

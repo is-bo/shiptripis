@@ -2610,6 +2610,11 @@ class LFr extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '$hours h';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '$hours h $minutes min';
   }
@@ -7020,10 +7025,6 @@ class LFr extends L {
   String routeEnteredByYou(String duration) {
     return 'Saisi par vous · $duration';
   }
-
-  @override
-  String get routeLegBeforePreviousArrival =>
-      'Ce trajet part avant l’arrivée du précédent.';
 
   @override
   String get routeRecalculateAction => 'Recalculer à partir de l’arrivée';

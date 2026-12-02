@@ -1270,6 +1270,15 @@
       }
     }
   },
+  "unitDurationH": "{hours}h",
+  "@unitDurationH": {
+    "description": "A duration of whole hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "unitDurationHm": "{hours}h {minutes}m",
   "@unitDurationHm": {
     "description": "A duration in hours and minutes.",
@@ -3582,10 +3591,6 @@
         "type": "String"
       }
     }
-  },
-  "routeLegBeforePreviousArrival": "This leg leaves before the previous one arrives.",
-  "@routeLegBeforePreviousArrival": {
-    "description": "routeLegBeforePreviousArrival"
   },
   "routeRecalculateAction": "Recalculate from the arrival",
   "@routeRecalculateAction": {

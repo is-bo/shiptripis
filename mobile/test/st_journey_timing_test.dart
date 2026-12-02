@@ -165,7 +165,7 @@ void main() {
     expect(find.text('Lyon'), findsWidgets);
 
     // A one-hour transfer leaves Marseille at 12:10.
-    await tester.tap(_chip('1h 0m', leg: 1));
+    await tester.tap(_chip('1h', leg: 1));
     await tester.pumpAndSettle();
 
     final leaves = draft.segments[1].departAt!;
@@ -258,7 +258,7 @@ void main() {
     final l = _l(tester);
     final context = tester.element(find.byType(JourneyRouteEditor));
 
-    await tester.tap(_chip('2h 0m', leg: 0));
+    await tester.tap(_chip('2h', leg: 0));
     await tester.pumpAndSettle();
 
     expect(draft.segments[0].duration, const Duration(hours: 2));
@@ -302,7 +302,7 @@ void main() {
     draft.setSegmentArrival(0, late);
     await tester.pumpAndSettle();
 
-    expect(find.text(l.routeLegBeforePreviousArrival), findsOneWidget);
+    expect(find.text(l.journeyLegDepartBeforePreviousArrival), findsOneWidget);
     expect(draft.departsBeforePreviousArrival(1), isTrue);
     expect(
       draft.segments[1].departAt,
@@ -325,7 +325,7 @@ void main() {
       late.add(const Duration(hours: 4, minutes: 20)),
     );
     expect(find.text(l.routeRecalculateDone(1)), findsOneWidget);
-    expect(find.text(l.routeLegBeforePreviousArrival), findsNothing);
+    expect(find.text(l.journeyLegDepartBeforePreviousArrival), findsNothing);
   });
 
   // -------------------------------------------------------------------------

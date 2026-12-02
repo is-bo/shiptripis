@@ -1,5 +1,16 @@
 # Waçla V1 Implementation Status
 
+## Wassla parcel posting and trip creation (S/T-series, 2026-12-02)
+
+- Documents need no weight, size or description: the server stores and prices them at the 0.5 kg
+  weight step and refuses a weight or size sent with them; every screen shows "Documents" instead of
+  a weight.
+- Posting is faster: category first, the searched part of a trip pre-filled, trip-stop and recent-city
+  chips, pickup and deadline chips, and unfinished input kept until it is posted.
+- Trip legs get journey length and transfer chips, the arrival worked out as elapsed time, every time
+  shown in its stop's own time zone (new `time_zone` on places), and a marked conflict with
+  "Recalculate from the arrival". See the [phase record](PHASE_ST_SERIES_POSTING_AND_TRIPS.md).
+
 ## Wassla payments: switching method, deposits in another currency (P-series, 2026-12-02)
 
 - A payer with a checkout open can pick another payment method ("Or pay another way"); this was why

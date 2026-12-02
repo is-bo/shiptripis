@@ -4569,6 +4569,12 @@ abstract class L {
   /// **'{value} kg free'**
   String unitCapacityKg(String value);
 
+  /// A duration of whole hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String unitDurationH(int hours);
+
   /// A duration in hours and minutes.
   ///
   /// In en, this message translates to:
@@ -11912,12 +11918,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Entered by you · {duration}'**
   String routeEnteredByYou(String duration);
-
-  /// routeLegBeforePreviousArrival
-  ///
-  /// In en, this message translates to:
-  /// **'This leg leaves before the previous one arrives.'**
-  String get routeLegBeforePreviousArrival;
 
   /// Moves this leg and any later overlapping one after the arrival.
   ///

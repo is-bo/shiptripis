@@ -2585,6 +2585,11 @@ class LAr extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '$hours س';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '$hours س $minutes د';
   }
@@ -6903,10 +6908,6 @@ class LAr extends L {
   String routeEnteredByYou(String duration) {
     return 'أدخلتها بنفسك · $duration';
   }
-
-  @override
-  String get routeLegBeforePreviousArrival =>
-      'تنطلق هذه المرحلة قبل وصول المرحلة السابقة.';
 
   @override
   String get routeRecalculateAction => 'أعد الحساب من وقت الوصول';

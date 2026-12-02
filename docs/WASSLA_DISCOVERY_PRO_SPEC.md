@@ -733,3 +733,22 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
 - **Agreeing still means being payable.** A traveler paid in euros needs a Stripe payout account
   before an offer can be accepted in production (`payout_account_required`); a traveler paid in
   dinars never needs one.
+
+## 25. Documents, faster posting and trip times (Ismail, 2026-12-02)
+
+- **Documents carry no weight, size or description.** The sender of documents enters none of them;
+  the server refuses a weight (`documents_have_no_weight`) or a size (`documents_have_no_dimensions`)
+  sent with documents. Wassla stores, prices and counts documents at the policy weight step (0.5 kg),
+  the price any item up to 0.5 kg already had: no new pricing or capacity rule. The apps show
+  "Documents" instead of a weight. The photo and the five safety declarations stay required.
+- **Posting from a trip uses the searched part of the trip**, never dates taken from the trip. Quick
+  chips (trip stops, recent cities, pickup and deadline periods) only fill editable fields and add no
+  matching rule. Unfinished input is kept on the phone for the same account until it is posted or
+  cleared.
+- **Trip legs are timed at their places.** Each departure, arrival and handover window is shown and
+  entered in its own stop's time zone (per date, daylight saving included). A journey length is real
+  elapsed time, so the arrival is the departure instant plus the length, read at the arrival stop.
+  Transfer chips set the next departure after the previous arrival. A later leg that overlaps an
+  earlier one is marked and only moved when the traveler taps "Recalculate from the arrival";
+  publishing an overlapping journey stays refused.
+- **Request times are unchanged:** pickup windows and deadlines stay on the phone's own clock.

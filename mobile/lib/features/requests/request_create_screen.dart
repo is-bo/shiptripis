@@ -1870,7 +1870,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     required CanonicalPlace? selected,
     required ValueChanged<CanonicalPlace> onPicked,
   }) => Padding(
-    padding: const EdgeInsets.only(top: AppSpace.sm),
+    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
     child: Wrap(
       spacing: AppSpace.sm,
       runSpacing: AppSpace.xs,
@@ -2145,6 +2145,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         focusNode: _focus('declared_value_eur_cents'),
         label: l.requestDeclaredValue,
         controller: _declaredValue,
+        isRequired: !documents,
         helper: l.requestDeclaredValueHelp,
         errorText: _errorFor(l, 'declared_value_eur_cents'),
         onChanged: _onEdit(const ['declared_value_eur_cents']),

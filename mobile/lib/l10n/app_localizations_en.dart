@@ -2590,6 +2590,11 @@ class LEn extends L {
   }
 
   @override
+  String unitDurationH(int hours) {
+    return '${hours}h';
+  }
+
+  @override
   String unitDurationHm(int hours, int minutes) {
     return '${hours}h ${minutes}m';
   }
@@ -6935,10 +6940,6 @@ class LEn extends L {
   String routeEnteredByYou(String duration) {
     return 'Entered by you · $duration';
   }
-
-  @override
-  String get routeLegBeforePreviousArrival =>
-      'This leg leaves before the previous one arrives.';
 
   @override
   String get routeRecalculateAction => 'Recalculate from the arrival';

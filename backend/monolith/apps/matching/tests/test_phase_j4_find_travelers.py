@@ -962,6 +962,12 @@ class PageTests(FindTravelersFixture, TestCase):
 
 
 class MatchExplanationTests(FindTravelersFixture, TestCase):
+    def setUp(self):
+        super().setUp()
+        # The room claim quotes a weight the sender gave; documents have none.
+        self.request.category = ParcelRequest.ItemType.SMALL_BOX
+        self.request.save(update_fields=["category"])
+
     def test_every_claim_is_a_code_the_client_localises(self):
         reasons = self.page()["results"][0]["match_reasons"]
         codes = [reason["code"] for reason in reasons]
