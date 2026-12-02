@@ -78,6 +78,7 @@ from .services import (
     ParcelUpdateForbidden,
     ParcelUpdateHasDeal,
     cancel_delivery_request,
+    effective_weight_kg,
     update_delivery_request,
 )
 
@@ -313,11 +314,15 @@ class DeliveryV1CreateView(APIView):
         # before a row exists -- and because a client cannot be trusted to have
         # checked it, whatever the posting screen showed them.
         try:
+            weight_kg = effective_weight_kg(
+                category=data["category"],
+                actual_weight_kg=data.get("actual_weight_kg"),
+            )
             price_quote = quote_posting_price(
                 delivery_request=posting_draft_request(
                     pickup_place=pickup_place,
                     delivery_place=delivery_place,
-                    actual_weight_kg=data["actual_weight_kg"],
+                    actual_weight_kg=weight_kg,
                     length_cm=data.get("length_cm"),
                     width_cm=data.get("width_cm"),
                     height_cm=data.get("height_cm"),
@@ -394,6 +399,7 @@ class DeliveryV1CreateView(APIView):
                 initial_status=initial_status,
                 price_quote=price_quote,
                 boost_eur_cents=boost_eur_cents,
+                weight_kg=weight_kg,
             )
         except _DepositRefused as refusal:
             return _finance_refusal_response(refusal.cause)
@@ -412,6 +418,7 @@ class DeliveryV1CreateView(APIView):
         initial_status: str,
         price_quote,
         boost_eur_cents: int,
+        weight_kg,
     ) -> Response:
         with transaction.atomic():
             from apps.accounts.deletion import hold_active_member
@@ -467,7 +474,7 @@ class DeliveryV1CreateView(APIView):
                 target_traveler=data.get("target_traveler"),
                 ready_window_start=data["ready_window_start"],
                 ready_window_end=data["ready_window_end"],
-                actual_weight_kg=data["actual_weight_kg"],
+                actual_weight_kg=weight_kg,
                 length_cm=data.get("length_cm"),
                 width_cm=data.get("width_cm"),
                 height_cm=data.get("height_cm"),

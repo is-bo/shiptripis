@@ -15,6 +15,7 @@ class GeographyCountrySerializer(serializers.ModelSerializer):
 class GeographyPlaceSerializer(serializers.ModelSerializer):
     country_code = serializers.CharField(source="country.code", read_only=True)
     display_label = serializers.CharField(read_only=True)
+    time_zone = serializers.CharField(read_only=True)
     place_type_label = serializers.CharField(
         source="get_place_type_display", read_only=True
     )
@@ -52,6 +53,7 @@ class GeographyPlaceSerializer(serializers.ModelSerializer):
             "admin_level",
             "latitude",
             "longitude",
+            "time_zone",
             "iata_code",
             "icao_code",
             "airport_type",

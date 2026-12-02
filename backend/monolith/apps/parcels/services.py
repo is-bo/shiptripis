@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core import channels, redis_bus
+from apps.core.business_settings import get_active_business_settings
 from apps.core.event_resources import match_resources
 from apps.core.financial_locks import lock_request_graph
 from apps.finance.models import PaymentOrder, PaymentRefund
 from apps.finance.services import cancel_order, refund_order_in_full
 from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.models import Match, MatchEvent, Offer
+from apps.matching.policy import Phase2Policy
 
 from .models import ParcelRequest
 from .serializers import validate_ready_window, validate_route_places
@@ -22,6 +25,24 @@ from .serializers import validate_ready_window, validate_route_places
 CANCELLABLE_STATUSES = frozenset(
     {ParcelRequest.Status.OPEN, ParcelRequest.Status.AWAITING_DEPOSIT}
 )
+
+
+def effective_weight_kg(
+    *, category: str, actual_weight_kg: Decimal | None
+) -> Decimal | None:
+    """The weight a request is priced and stored with.
+
+    A documents envelope has no weight of its own: it prices and stores with
+    the marketplace's weight step, so the row still carries the physical number
+    pricing, capacity and the V1 constraint read. Every other category keeps
+    the weight its sender declared.
+    """
+
+    if category != ParcelRequest.ItemType.DOCUMENTS:
+        return actual_weight_kg
+    return Phase2Policy.from_settings(
+        get_active_business_settings()
+    ).weight_increment_kg
 
 
 class ParcelCancellationError(RuntimeError):

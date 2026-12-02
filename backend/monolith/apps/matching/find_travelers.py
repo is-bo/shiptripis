@@ -601,7 +601,13 @@ def candidate_payload(
     can_propose = (
         compatible and start_leg_id is not None and end_leg_id is not None
     )
-    weight_kg = evaluation.delivery_request.actual_weight_kg
+    # Documents carry the pricing step, not a weight the sender gave, so "has
+    # room for" would quote a number nobody entered.
+    weight_kg = (
+        None
+        if evaluation.delivery_request.category == ParcelRequest.ItemType.DOCUMENTS
+        else evaluation.delivery_request.actual_weight_kg
+    )
     route_difference = public_route_difference(evaluation.compatibility)
     parcel_update = suggested_parcel_update(
         delivery_request=evaluation.delivery_request,

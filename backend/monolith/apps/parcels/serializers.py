@@ -108,11 +108,15 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
     ready_window_start = serializers.DateTimeField()
     ready_window_end = serializers.DateTimeField()
     deadline_at = serializers.DateTimeField()
+    #: Required for every physical parcel and refused for documents, which are
+    #: priced and stored with the policy's weight step (see `validate`).
     actual_weight_kg = serializers.DecimalField(
         max_digits=6,
         decimal_places=2,
         min_value=Decimal("0.01"),
         max_value=Decimal("100.00"),
+        required=False,
+        allow_null=True,
     )
     # Optional since Phase 8F-B. A sender who has not measured the box must
     # still be able to post; weight is the required physical fact. Supplying
@@ -172,7 +176,13 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         max_value=100_000_000,
     )
     title = serializers.CharField(max_length=160, trim_whitespace=True)
-    description = serializers.CharField(max_length=2000, trim_whitespace=True)
+    #: Required for every category but documents; see `validate`.
+    description = serializers.CharField(
+        max_length=2000,
+        trim_whitespace=True,
+        required=False,
+        allow_blank=True,
+    )
     category = serializers.ChoiceField(choices=ParcelRequest.ItemType.choices)
     handling_notes = serializers.CharField(
         max_length=2000,
@@ -259,6 +269,40 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
             attrs["ready_window_end"],
             attrs["deadline_at"],
         )
+
+        # Documents are an envelope: no weight of their own, no dimensions,
+        # and no description needed. Every other category is a physical parcel
+        # the marketplace has to weigh and describe.
+        category = attrs["category"]
+        category_errors = {}
+        if category == ParcelRequest.ItemType.DOCUMENTS:
+            if attrs.get("actual_weight_kg") is not None:
+                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
+                    "A documents request has no weight.",
+                    code="documents_have_no_weight",
+                )
+            for field in ("length_cm", "width_cm", "height_cm"):
+                if attrs.get(field) is not None:
+                    category_errors[field] = serializers.ErrorDetail(
+                        "A documents request has no dimensions.",
+                        code="documents_have_no_dimensions",
+                    )
+            attrs["description"] = attrs.get("description") or ""
+        else:
+            if attrs.get("actual_weight_kg") is None:
+                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
+                    "This field is required.", code="required"
+                )
+            if "description" not in attrs:
+                category_errors["description"] = serializers.ErrorDetail(
+                    "This field is required.", code="required"
+                )
+            elif not attrs["description"]:
+                category_errors["description"] = serializers.ErrorDetail(
+                    "This field may not be blank.", code="blank"
+                )
+        if category_errors:
+            raise serializers.ValidationError(category_errors)
 
         # Empty is always acceptable. A partial set is not: the volume the
         # marketplace prices and reserves capacity against needs three sides.
@@ -487,7 +531,6 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             return obj.deliveryrequest
         except DeliveryRequest.DoesNotExist:
             return None
-
 
     def _location(self, obj: ParcelRequest, field: str) -> dict | None:
         d = self._delivery(obj)

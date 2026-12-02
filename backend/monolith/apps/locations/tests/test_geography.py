@@ -249,6 +249,21 @@ class GeographySearchApiTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual({row["code"] for row in response.data}, {"DZ", "FR"})
 
+    def test_a_place_carries_the_clock_it_keeps(self):
+        jijel = APIClient().get(
+            reverse("geography-places"),
+            {"country": "DZ", "place_type": "locality", "q": "jijel"},
+        )
+        self.assertEqual(jijel.data["results"][0]["time_zone"], "Africa/Algiers")
+
+        # This fixture's Paris has no coordinates, so it takes its country's
+        # default rather than the clock of any other place.
+        paris = APIClient().get(
+            reverse("geography-places"),
+            {"country": "FR", "place_type": "locality", "q": "paris"},
+        )
+        self.assertEqual(paris.data["results"][0]["time_zone"], "Europe/Paris")
+
     def test_search_is_paginated_and_disambiguated(self):
         # Two bounded enrichment reads find the matching locality seeds and
         # their explicit airport mappings; pagination and serialization remain

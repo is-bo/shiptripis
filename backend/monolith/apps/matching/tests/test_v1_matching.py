@@ -233,6 +233,11 @@ class V1OfferDealTests(APITestCase):
             match_list = _client(self.sender).get(reverse("matches-list"))
         assert match_list.status_code == 200
         assert match_list.data[0]["parcel"]["actual_weight_kg"] == "3.00"
+        # The app shows the category instead of a weight for documents, so the
+        # nested parcel carries both.
+        assert (
+            match_list.data[0]["parcel"]["category"] == ParcelRequest.ItemType.DOCUMENTS
+        )
         assert len(queries) <= 4
 
     def test_offer_economics_version_has_no_legacy_creation_default(self):

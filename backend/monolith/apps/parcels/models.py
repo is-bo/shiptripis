@@ -399,7 +399,11 @@ class DeliveryRequest(ParcelRequest):
                 errors[field] = (
                     "Preferred point must belong to its selected canonical place."
                 )
-        for field in ("deadline_at", "title", "description", "category"):
+        # A documents envelope needs no description; every other category does.
+        required_fields = ["deadline_at", "title", "description", "category"]
+        if self.category == ParcelRequest.ItemType.DOCUMENTS:
+            required_fields.remove("description")
+        for field in required_fields:
             if not getattr(self, field):
                 errors[field] = "This field is required for V1 delivery requests."
         # Dimensions are OPTIONAL in V1 (Phase 8F-B). A sender who does not

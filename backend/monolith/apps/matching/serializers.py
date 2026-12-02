@@ -201,10 +201,17 @@ class _MatchParcelMini(serializers.Serializer):
 
     id = serializers.IntegerField()
     kind = serializers.CharField()
+    category = serializers.SerializerMethodField()
     actual_weight_kg = serializers.SerializerMethodField()
     target_traveler_id = serializers.IntegerField(allow_null=True)
     origin = serializers.SerializerMethodField()
     destination = serializers.SerializerMethodField()
+
+    def get_category(self, obj) -> str:
+        """The ItemType value; the app shows it instead of a documents weight."""
+
+        delivery = getattr(obj, "deliveryrequest", None)
+        return delivery.category if delivery is not None else ""
 
     def get_origin(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer
