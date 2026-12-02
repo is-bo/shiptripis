@@ -19,6 +19,9 @@ git; this file is the final design. Nothing is deployed by this change.
 
 ## The profile section
 
+Since U2 (2026-12-02) these states are reached from the picture at the top of Profile, not from a
+separate section: see `docs/PHASE_U2_PROFILE_PHOTO_AND_PUSH.md`.
+
 | State | What the member sees |
 | --- | --- |
 | Empty | initials, "Take a photo", "Choose from library" |

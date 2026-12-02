@@ -238,7 +238,7 @@ void main() {
 
         // The member now picks a profile photo, and the ID file's late copy
         // is what answers: it is refused and deleted, never kept or sent.
-        await tester.tap(photoButton(third.l(tester).profilePhotoChoose));
+        await choosePhotoAction(tester, third.l(tester).profilePhotoChoose);
         await untilReached(
           tester,
           () => find

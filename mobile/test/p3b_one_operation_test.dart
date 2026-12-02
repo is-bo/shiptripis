@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shiptrip/app/profile_photo_state.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/features/profile/profile_photo_section.dart';
 
 import 'support/fake_api.dart';
 import 'support/fake_image_picker.dart';
@@ -64,7 +65,7 @@ void main() {
       },
     );
 
-    testWidgets('while the picker is open the buttons are not pressable', (
+    testWidgets('while the picker is open the avatar is not pressable', (
       tester,
     ) async {
       final picker = FakeImagePicker();
@@ -74,12 +75,19 @@ void main() {
       final open = await realCompleter<XFile?>(tester);
       picker.onPick = (_) => open.future;
 
-      await tester.tap(photoButton(l.profilePhotoChoose));
-      await tester.pump();
+      await choosePhotoAction(tester, l.profilePhotoChoose);
+      await untilReached(
+        tester,
+        () => picker.picks.isNotEmpty && photoSheet.evaluate().isEmpty,
+      );
 
-      expect(photoButtonEnabled(tester, l.profilePhotoTake), isFalse);
-      expect(photoButtonEnabled(tester, l.profilePhotoChoose), isFalse);
+      expect(photoAvatarEnabled(tester), isFalse);
       expect(picker.picks, hasLength(1));
+
+      // A press on the busy avatar opens nothing.
+      await tester.tap(find.byType(ProfilePhotoAvatar));
+      await tester.pump();
+      expect(photoSheet, findsNothing);
     });
   });
 

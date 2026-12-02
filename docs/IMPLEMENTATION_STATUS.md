@@ -1,5 +1,16 @@
 # Waçla V1 Implementation Status
 
+## Wassla profile photo on the Profile card, and push diagnosis (U2, 2026-12-02)
+
+- The picture at the top of Profile is the photo control: a camera badge, and a tap opens a sheet with
+  Take a photo, Choose from library, and, with a photo, View photo and Remove photo. The separate photo
+  block is gone; its notices (removed by Wassla, a failed upload) show under the card only when needed.
+  The photo controller and its rules are unchanged.
+- Push did not arrive because sending is switched off on the server (`FCM_ENABLED=false`); the key,
+  the app's Firebase settings and phone registrations are in place. No code change; Ismail switches it
+  on with the final round-2 deploy. Nothing deployed. See the
+  [phase record](PHASE_U2_PROFILE_PHOTO_AND_PUSH.md).
+
 ## Wassla payment recovery and unpaid parcels (P2, 2026-12-02)
 
 - Chargily checkouts open again: the test API's `http` link is upgraded to `https` on the server, and

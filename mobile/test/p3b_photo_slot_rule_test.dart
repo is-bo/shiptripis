@@ -31,9 +31,7 @@ void main() {
       await rig.pump(tester);
       final l = rig.l(tester);
 
-      await tester.tap(photoButton(l.profilePhotoChange));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.profilePhotoTake));
+      await choosePhotoAction(tester, l.profilePhotoTake);
       await untilReached(tester, () => backend.to('PUT', _put).isNotEmpty);
 
       expect(backend.lastTo('PUT', _put)!.query, {'version': 'v7'});
@@ -49,7 +47,7 @@ void main() {
       await rig.pump(tester);
       final l = rig.l(tester);
 
-      await tester.tap(photoButton(l.profilePhotoTake));
+      await choosePhotoAction(tester, l.profilePhotoTake);
       await untilReached(tester, () => backend.to('PUT', _put).isNotEmpty);
 
       expect(backend.lastTo('PUT', _put)!.query, isEmpty);
@@ -85,9 +83,7 @@ void main() {
         // Another device replaced the photo while this member was picking.
         shown = photoActive('v2');
 
-        await tester.tap(photoButton(l.profilePhotoChange));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l.profilePhotoTake));
+        await choosePhotoAction(tester, l.profilePhotoTake);
         await untilReached(
           tester,
           () => find.text(l.profilePhotoChanged).evaluate().isNotEmpty,
@@ -103,9 +99,9 @@ void main() {
           reason: 'the prepared photo stays for a retry',
         );
         expect(
-          find.byType(Image),
+          photoButton(l.profilePhotoDiscard),
           findsOneWidget,
-          reason: 'the preview still shows the pick',
+          reason: 'the pick is still there to discard',
         );
         expect(
           backend.to('GET', '/api/me').length,
@@ -148,7 +144,7 @@ void main() {
       await rig.pump(tester);
       final l = rig.l(tester);
 
-      await tester.tap(photoButton(l.profilePhotoRemove));
+      await choosePhotoAction(tester, l.profilePhotoRemove);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -191,7 +187,14 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(find.text(l.profilePhotoWassla), findsNothing);
       expect(rig.account.photo?.isActive, isTrue, reason: 'the new photo');
-      expect(photoButton(l.profilePhotoRemove), findsOneWidget);
+      await openPhotoSheet(tester);
+      expect(
+        find.descendant(
+          of: photoSheet,
+          matching: find.widgetWithText(ListTile, l.profilePhotoRemove),
+        ),
+        findsOneWidget,
+      );
     });
 
     test('a removed photo without a version is no photo at all', () {

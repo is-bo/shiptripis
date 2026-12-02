@@ -2221,23 +2221,16 @@ class LFr extends L {
       'Toute personne qui voit votre prénom voit aussi cette photo, les visiteurs compris.';
 
   @override
-  String get profilePhotoFormatRule =>
-      'JPEG, PNG ou WebP, jusqu\'à 10 Mo. Elle est recadrée en carré centré.';
-
-  @override
   String get profilePhotoTake => 'Prendre une photo';
 
   @override
   String get profilePhotoChoose => 'Choisir dans la photothèque';
 
   @override
-  String get profilePhotoChange => 'Changer de photo';
-
-  @override
   String get profilePhotoRemove => 'Retirer la photo';
 
   @override
-  String get profilePhotoPreview => 'Votre nouvelle photo';
+  String get profilePhotoView => 'Voir la photo';
 
   @override
   String get profilePhotoUploading => 'Envoi de votre photo…';

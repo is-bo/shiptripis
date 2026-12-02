@@ -37,23 +37,31 @@ const _put = photoPut;
 
 Finder get _notice => find.byType(InfoNotice);
 
+/// An option row of the open photo sheet.
+Finder _option(String label) => find.descendant(
+  of: photoSheet,
+  matching: find.widgetWithText(ListTile, label),
+);
+
 Future<void> _untilNotice(WidgetTester tester) =>
     untilReached(tester, () => _notice.evaluate().isNotEmpty);
 
-/// Taps "Choose from library" and waits for the server to be asked.
+/// Presses "Choose from library" in the photo sheet and waits for the server
+/// to be asked.
 Future<void> _chooseAndSend(
   WidgetTester tester,
   PhotoRig rig,
   FakeBackend backend,
 ) async {
-  await tester.tap(photoButton(rig.l(tester).profilePhotoChoose));
+  await choosePhotoAction(tester, rig.l(tester).profilePhotoChoose);
   await untilReached(tester, () => backend.to('PUT', _put).isNotEmpty);
 }
 
-/// The path of the picture the preview draws, or null when none is drawn.
+/// The path of the picture the avatar previews while uploading, or null when
+/// none is drawn (an upload's preview is the only picture of a pick).
 String? _previewPath(WidgetTester tester) {
   final images = find.descendant(
-    of: find.byType(ProfilePhotoSection),
+    of: find.byType(ProfilePhotoAvatar),
     matching: find.byType(Image),
   );
   if (images.evaluate().isEmpty) return null;
@@ -78,10 +86,15 @@ void main() {
 
       expect(find.text('AB'), findsOneWidget);
       expect(find.byType(RawImage), findsNothing, reason: 'nothing to draw');
-      expect(photoButton(l.profilePhotoChange), findsOneWidget);
-      expect(photoButton(l.profilePhotoRemove), findsOneWidget);
-      expect(photoButton(l.profilePhotoTake), findsNothing);
-      expect(find.text(l.profilePhotoHelpActive), findsOneWidget);
+      await openPhotoSheet(tester);
+      expect(find.textContaining(l.profilePhotoHelpActive), findsOneWidget);
+      expect(_option(l.profilePhotoTake), findsOneWidget);
+      expect(_option(l.profilePhotoRemove), findsOneWidget);
+      expect(
+        _option(l.profilePhotoView),
+        findsNothing,
+        reason: 'no address to show',
+      );
     });
 
     testWidgets('a PUT answered with no address is a success', (tester) async {
@@ -102,7 +115,8 @@ void main() {
       expect(rig.account.photo?.version, 'v7');
       expect(rig.account.photo?.photo, isNull);
       expect(_notice, findsNothing, reason: 'not a malformed answer');
-      expect(photoButton(l.profilePhotoChange), findsOneWidget);
+      await openPhotoSheet(tester);
+      expect(_option(l.profilePhotoRemove), findsOneWidget);
     });
   });
 
@@ -327,18 +341,19 @@ void main() {
     Future<void> scrollAway(WidgetTester tester) async {
       await tester.drag(find.byType(ListView), const Offset(0, -2500));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(ProfilePhotoSection), findsNothing);
+      expect(find.byType(ProfilePhotoAvatar), findsNothing);
     }
 
     Future<void> scrollBack(WidgetTester tester) async {
       await tester.drag(find.byType(ListView), const Offset(0, 2500));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(ProfilePhotoSection), findsOneWidget);
+      expect(find.byType(ProfilePhotoAvatar), findsOneWidget);
     }
 
     testWidgets('scrolling away and back does not offer a second upload', (
       tester,
     ) async {
+      final semantics = tester.ensureSemantics();
       final gate = Completer<FakeResponse>();
       final backend = FakeBackend()..handle('PUT', _put, (_) => gate.future);
       final rig = PhotoRig(backend, picker: pickerReturning(sourceFile()));
@@ -349,14 +364,17 @@ void main() {
       await scrollAway(tester);
       await scrollBack(tester);
 
-      expect(find.text(l.profilePhotoUploading), findsOneWidget);
-      expect(photoButtonEnabled(tester, l.profilePhotoTake), isFalse);
-      expect(photoButtonEnabled(tester, l.profilePhotoChoose), isFalse);
+      expect(
+        tester.getSemantics(find.byType(ProfilePhotoAvatar)).label,
+        l.profilePhotoUploading,
+      );
+      expect(photoAvatarEnabled(tester), isFalse);
       expect(backend.to('PUT', _put), hasLength(1));
 
       gate.complete(FakeResponse(200, photoActive()));
       await untilReached(tester, () => rig.account.photo != null);
       expect(backend.to('PUT', _put), hasLength(1));
+      semantics.dispose();
     });
 
     testWidgets('a failure that happens while scrolled away is still shown', (
@@ -387,8 +405,12 @@ void main() {
 
       expect(find.text(l.profilePhotoStorageUnavailable), findsOneWidget);
       expect(find.text(l.actionRetry), findsOneWidget);
-      expect(_previewPath(tester), isNotNull, reason: 'the pick is kept');
-      expect(photoButtonEnabled(tester, l.profilePhotoChoose), isTrue);
+      expect(
+        photoButton(l.profilePhotoDiscard),
+        findsOneWidget,
+        reason: 'the pick is kept',
+      );
+      expect(photoAvatarEnabled(tester), isTrue);
     });
   });
 
@@ -407,12 +429,11 @@ void main() {
       await rig.pump(tester);
       final l = rig.l(tester);
 
-      await tester.tap(photoButton(l.profilePhotoChoose));
+      await choosePhotoAction(tester, l.profilePhotoChoose);
       await _untilNotice(tester);
 
       expect(find.text(l.profilePhotoUnreadable), findsOneWidget);
-      expect(photoButtonEnabled(tester, l.profilePhotoTake), isTrue);
-      expect(photoButtonEnabled(tester, l.profilePhotoChoose), isTrue);
+      expect(photoAvatarEnabled(tester), isTrue);
       expect(find.text(l.actionRetry), findsNothing, reason: 'pick again');
       expect(rig.container.read(profilePhotoProvider).picked, isNull);
       expect(backend.to('PUT', _put), isEmpty);
@@ -472,7 +493,7 @@ void main() {
       );
       await rig.pump(tester);
 
-      await tester.tap(photoButton(rig.l(tester).profilePhotoTake));
+      await choosePhotoAction(tester, rig.l(tester).profilePhotoTake);
       await _untilNotice(tester);
 
       expect(find.text(rig.l(tester).profilePhotoUnreadable), findsOneWidget);
@@ -484,14 +505,17 @@ void main() {
     testWidgets('two picks of the same name draw their own files', (
       tester,
     ) async {
+      const storageDown = FakeResponse(503, {
+        'code': 'profile_photo_storage_unavailable',
+      });
+      // Each upload is held while it is in flight: the preview is drawn then.
+      final gates = <Completer<FakeResponse>>[];
       final backend = FakeBackend()
-        ..on(
-          'PUT',
-          _put,
-          const FakeResponse(503, {
-            'code': 'profile_photo_storage_unavailable',
-          }),
-        );
+        ..handle('PUT', _put, (_) {
+          final gate = Completer<FakeResponse>();
+          gates.add(gate);
+          return gate.future;
+        });
       // The same source path both times, as a camera that reuses its name does.
       final source = sourceFile(name: 'IMG_0001.jpg');
       final rig = PhotoRig(
@@ -503,21 +527,27 @@ void main() {
       final l = rig.l(tester);
 
       await _chooseAndSend(tester, rig, backend);
-      await _untilNotice(tester);
+      await untilReached(tester, () => gates.isNotEmpty);
+      await untilReached(tester, () => _previewPath(tester) != null);
       final first = rig.container.read(profilePhotoProvider).picked!.path;
       expect(_previewPath(tester), first);
 
-      await tester.tap(photoButton(l.profilePhotoChoose));
-      await untilReached(tester, () => backend.to('PUT', _put).length == 2);
+      gates.first.complete(storageDown);
+      await _untilNotice(tester);
+
+      await choosePhotoAction(tester, l.profilePhotoChoose);
+      await untilReached(tester, () => gates.length == 2);
       await untilReached(
         tester,
         () => rig.container.read(profilePhotoProvider).picked?.path != first,
       );
-      await untilReached(tester, () => _notice.evaluate().isNotEmpty);
       final second = rig.container.read(profilePhotoProvider).picked!.path;
+      await untilReached(tester, () => _previewPath(tester) == second);
 
       expect(second, isNot(first));
       expect(_previewPath(tester), second, reason: 'not the first photo');
+      gates.last.complete(storageDown);
+      await _untilNotice(tester);
     });
   });
 
@@ -530,10 +560,7 @@ void main() {
     );
 
     Future<void> failOnce(WidgetTester tester, PhotoRig rig) async {
-      final l = rig.l(tester);
-      await tester.tap(photoButton(l.profilePhotoChange));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.profilePhotoChoose));
+      await choosePhotoAction(tester, rig.l(tester).profilePhotoChoose);
       await _untilNotice(tester);
     }
 
@@ -555,8 +582,7 @@ void main() {
       await failOnce(tester, rig);
 
       expect(find.text(l.profilePhotoStorageUnavailable), findsOneWidget);
-      expect(photoButtonEnabled(tester, l.profilePhotoRemove), isTrue);
-      expect(photoButtonEnabled(tester, l.profilePhotoChange), isTrue);
+      expect(photoAvatarEnabled(tester), isTrue);
       expect(photoButton(l.profilePhotoDiscard), findsOneWidget);
 
       await tester.tap(photoButton(l.profilePhotoDiscard));
@@ -564,13 +590,14 @@ void main() {
 
       expect(_previewPath(tester), isNull);
       expect(photoButton(l.profilePhotoDiscard), findsNothing);
-      expect(photoButton(l.profilePhotoRemove), findsOneWidget);
       expect(
         rig.account.photo?.version,
         'v1',
         reason: 'the photo is untouched',
       );
       expect(backend.to('DELETE', _put), isEmpty);
+      await openPhotoSheet(tester);
+      expect(_option(l.profilePhotoRemove), findsOneWidget);
     });
 
     testWidgets('removing the photo clears the obsolete error', (tester) async {
@@ -588,7 +615,7 @@ void main() {
       final l = rig.l(tester);
 
       await failOnce(tester, rig);
-      await tester.tap(photoButton(l.profilePhotoRemove));
+      await choosePhotoAction(tester, l.profilePhotoRemove);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -605,7 +632,7 @@ void main() {
       expect(backend.to('DELETE', _put), hasLength(1));
       expect(_previewPath(tester), isNull);
       expect(find.text(l.actionRetry), findsNothing);
-      expect(photoButton(l.profilePhotoTake), findsOneWidget);
+      expect(find.byType(ProfilePhotoAvatar), findsOneWidget);
       expect(rig.container.read(profilePhotoProvider).picked, isNull);
     });
 
@@ -626,7 +653,7 @@ void main() {
       final l = rig.l(tester);
 
       await failOnce(tester, rig);
-      await tester.tap(photoButton(l.profilePhotoRemove));
+      await choosePhotoAction(tester, l.profilePhotoRemove);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -640,8 +667,9 @@ void main() {
       );
 
       expect(rig.account.photo?.version, 'v1');
-      expect(photoButtonEnabled(tester, l.profilePhotoRemove), isTrue);
       expect(find.text(l.profilePhotoStorageUnavailable), findsOneWidget);
+      await openPhotoSheet(tester);
+      expect(_option(l.profilePhotoRemove), findsOneWidget);
     });
   });
 
@@ -732,7 +760,7 @@ void main() {
       expect(_previewPath(tester), isNull);
       expect(backend.to('PUT', _put), isEmpty);
       expect(picker.lostReads, 0, reason: 'nothing here asks for it');
-      expect(photoButton(rig.l(tester).profilePhotoTake), findsOneWidget);
+      expect(find.byType(ProfilePhotoAvatar), findsOneWidget);
     });
 
     testWidgets(
@@ -751,7 +779,7 @@ void main() {
         await rig.pump(tester);
         final l = rig.l(tester);
 
-        await tester.tap(photoButton(l.profilePhotoChoose));
+        await choosePhotoAction(tester, l.profilePhotoChoose);
         await _untilNotice(tester);
 
         expect(find.text(l.profilePhotoUncertain), findsOneWidget);
@@ -774,7 +802,7 @@ void main() {
       await rig.pump(tester);
       final l = rig.l(tester);
 
-      await tester.tap(photoButton(l.profilePhotoChoose));
+      await choosePhotoAction(tester, l.profilePhotoChoose);
       await _untilNotice(tester);
 
       expect(picker.lostReads, 1);
@@ -804,7 +832,7 @@ void main() {
       final l = rig.l(tester);
 
       Future<void> pickAndSettle() async {
-        await tester.tap(photoButton(l.profilePhotoChoose));
+        await choosePhotoAction(tester, l.profilePhotoChoose);
         await untilReached(
           tester,
           () =>
@@ -840,13 +868,13 @@ void main() {
       await rig.pump(tester);
       final l = rig.l(tester);
 
-      await tester.tap(photoButton(l.profilePhotoChoose));
+      await choosePhotoAction(tester, l.profilePhotoChoose);
       await _untilNotice(tester);
 
       expect(picker.picks, isEmpty, reason: 'no marker, no picker');
       expect(picker.lostReads, 0);
       expect(find.text(l.photoPickBlocked), findsOneWidget);
-      expect(photoButtonEnabled(tester, l.profilePhotoChoose), isTrue);
+      expect(photoAvatarEnabled(tester), isTrue);
     });
 
     testWidgets(
@@ -866,7 +894,7 @@ void main() {
         );
         await rig.pump(tester);
 
-        await tester.tap(photoButton(rig.l(tester).profilePhotoChoose));
+        await choosePhotoAction(tester, rig.l(tester).profilePhotoChoose);
         await untilReached(tester, () => rig.account.photo != null);
 
         expect(whileOpen, startsWith('profilePhoto:'));
@@ -884,7 +912,7 @@ void main() {
       );
       await rig.pump(tester);
 
-      await tester.tap(photoButton(rig.l(tester).profilePhotoTake));
+      await choosePhotoAction(tester, rig.l(tester).profilePhotoTake);
       await _untilNotice(tester);
 
       expect(pendingPicks.marker, isNull);
