@@ -110,6 +110,7 @@ class PlaceRef {
         ? (place.matchingLocalityName ?? place.name)
         : place.name,
     countryCode: place.countryCode.toUpperCase(),
+    timeZone: place.timeZone,
   );
 
   final int placeId;
@@ -134,6 +135,7 @@ class PlaceRef {
     parentName: '',
     parentAdminLevel: '',
     matchingLocalityId: placeId,
+    timeZone: timeZone,
   );
 }
 

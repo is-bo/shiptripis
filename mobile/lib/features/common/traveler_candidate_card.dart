@@ -74,10 +74,18 @@ class TravelerCandidateCard extends StatelessWidget {
         .map((s) => InlineRouteStop(label: s.label, airportIata: s.airportIata))
         .toList(growable: false);
 
-    // Travel meta: Mode · Date
+    // Travel meta: Mode · Date. A departure reads on the clock of where the
+    // carrying route starts.
     final modeLabel = _modeSummary(context, candidate);
+    final departureZone = candidate.route.stops.isEmpty
+        ? null
+        : candidate.route.stops.first.timeZone;
     final departureText = candidate.departsAt != null
-        ? LocaleFormats.dayMonth(locale, candidate.departsAt!)
+        ? LocaleFormats.dayMonth(
+            locale,
+            candidate.departsAt!,
+            zone: departureZone,
+          )
         : null;
     final travelMeta = departureText != null
         ? '$modeLabel · $departureText'

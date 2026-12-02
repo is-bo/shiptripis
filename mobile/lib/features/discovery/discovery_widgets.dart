@@ -198,6 +198,8 @@ class TripListingCard extends StatelessWidget {
 
     final stops = placeStops(card.stops);
     final when = card.nextDepartureAt ?? card.departsAt;
+    // A departure reads on the clock of the trip's first stop.
+    final departureZone = card.stops.isEmpty ? null : card.stops.first.timeZone;
     final capacity = spaceLeftLabel(l, card.freeWeightKg);
     final modes = card.modes;
     final price = card.price;
@@ -214,7 +216,10 @@ class TripListingCard extends StatelessWidget {
       semanticLabel: _spoken([
         card.traveler.displayName,
         routeSemanticLabel(stops: stops, locale: locale),
-        if (when != null) l.tripLeaves(LocaleFormats.dayMonth(locale, when)),
+        if (when != null)
+          l.tripLeaves(
+            LocaleFormats.dayMonth(locale, when, zone: departureZone),
+          ),
         capacity,
         if (price != null) priceLine,
       ]),
@@ -245,7 +250,13 @@ class TripListingCard extends StatelessWidget {
                   if (when != null)
                     Flexible(
                       child: Text(
-                        l.tripLeaves(LocaleFormats.dayMonth(locale, when)),
+                        l.tripLeaves(
+                          LocaleFormats.dayMonth(
+                            locale,
+                            when,
+                            zone: departureZone,
+                          ),
+                        ),
                         style: text.bodySmall?.copyWith(
                           color: c.textSecondary,
                           fontWeight: FontWeight.w500,
@@ -361,7 +372,11 @@ class RequestListingCard extends StatelessWidget {
                     if (deadline != null)
                       Text(
                         l.requestCardDeadline(
-                          LocaleFormats.dayMonth(locale, deadline),
+                          LocaleFormats.dayMonth(
+                            locale,
+                            deadline,
+                            zone: card.delivery?.timeZone,
+                          ),
                         ),
                         style: text.bodySmall?.copyWith(color: c.textSecondary),
                       ),
@@ -454,7 +469,11 @@ class CompatibleRequestCard extends StatelessWidget {
               if (request.deadlineAt != null)
                 Text(
                   l.requestCardDeadline(
-                    LocaleFormats.dayMonth(locale, request.deadlineAt!),
+                    LocaleFormats.dayMonth(
+                      locale,
+                      request.deadlineAt!,
+                      zone: request.deliveryTimeZone,
+                    ),
                   ),
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),

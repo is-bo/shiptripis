@@ -85,6 +85,7 @@ import '../../core/format/locale_formats.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../core/time/clock.dart';
+import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -1067,20 +1068,24 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
   }
 
+  /// Picks a moment on the clock of [zone], and returns the instant that wall
+  /// time means there. Without a zone the phone's own clock stands in.
   Future<void> _pickMoment({
     required DateTime? current,
     required DateTime? notBefore,
+    required String? zone,
     required ValueChanged<DateTime> onPicked,
   }) async {
     final now = DateTime.now();
-    final floor = notBefore ?? now;
-    final initial = current ?? floor;
+    final floor = notBefore != null && notBefore.isAfter(now) ? notBefore : now;
+    final seed = current != null && current.isAfter(now) ? current : floor;
+    final initial = PlaceClock.wall(zone, seed.isBefore(floor) ? floor : seed);
 
     final date = await showDatePicker(
       context: context,
-      initialDate: initial.isBefore(floor) ? floor : initial,
-      firstDate: DateTime(floor.year, floor.month, floor.day),
-      lastDate: now.add(const Duration(days: 365)),
+      initialDate: initial,
+      firstDate: PlaceClock.today(zone, floor),
+      lastDate: PlaceClock.today(zone, now.add(const Duration(days: 365))),
     );
     if (!mounted || date == null) return;
 
@@ -1090,12 +1095,18 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     );
     if (!mounted || time == null) return;
 
-    onPicked(DateTime(date.year, date.month, date.day, time.hour, time.minute));
+    onPicked(
+      PlaceClock.instant(
+        zone,
+        DateTime(date.year, date.month, date.day, time.hour, time.minute),
+      ),
+    );
   }
 
   Future<void> _pickReadyStart() => _pickMoment(
     current: _readyStart,
     notBefore: null,
+    zone: _pickup?.timeZone,
     onPicked: (value) => setState(() {
       _readyStart = value;
       if (_readyEnd != null && !_readyEnd!.isAfter(value)) {
@@ -1111,6 +1122,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   Future<void> _pickReadyEnd() => _pickMoment(
     current: _readyEnd,
     notBefore: _readyStart,
+    zone: _pickup?.timeZone,
     onPicked: (value) => setState(() {
       _readyEnd = value;
       if (_deadline != null && _deadline!.isBefore(value)) {
@@ -1123,6 +1135,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   Future<void> _pickDeadline() => _pickMoment(
     current: _deadline,
     notBefore: _readyEnd,
+    zone: _delivery?.timeZone,
     onPicked: _applyDeadline,
   );
 
@@ -2185,16 +2198,36 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   List<Widget> _timingStep(L l) {
     final locale = Localizations.localeOf(context);
-    // The chips are read against the app's clock, so a test can pin "now".
-    final windows = pickupQuickWindows(ref.read(clockProvider)());
+    final pickupZone = _pickup?.timeZone;
+    final deliveryZone = _delivery?.timeZone;
+    // The chips are read against the app's clock, so a test can pin "now", and
+    // on the clock of the city each moment happens in.
+    final windows = pickupQuickWindowsIn(pickupZone, ref.read(clockProvider)());
     final until = _readyEnd;
     final deadlineChips = until == null
         ? const <(String, DateTime)>[]
         : <(String, DateTime)>[
-            (l.requestDeadlineSameDay, deadlineEndOfDay(until, 0)),
-            (l.requestDeadlineNextDay, deadlineEndOfDay(until, 1)),
-            (l.requestDeadlineThreeDays, deadlineEndOfDay(until, 3)),
+            (
+              l.requestDeadlineSameDay,
+              deadlineEndOfDayIn(deliveryZone, until, 0),
+            ),
+            (
+              l.requestDeadlineNextDay,
+              deadlineEndOfDayIn(deliveryZone, until, 1),
+            ),
+            (
+              l.requestDeadlineThreeDays,
+              deadlineEndOfDayIn(deliveryZone, until, 3),
+            ),
           ];
+    final pickupDiffers =
+        pickupZone != null &&
+        PlaceClock.differsFromDevice(pickupZone, _readyStart ?? DateTime.now());
+    final deliveryDiffers =
+        deliveryZone != null &&
+        PlaceClock.differsFromDevice(deliveryZone, _deadline ?? DateTime.now());
+    final pickupCity = _pickup == null ? '' : placeLabel(_pickup!);
+    final deliveryCity = _delivery == null ? '' : placeLabel(_delivery!);
 
     return [
       Wrap(
@@ -2240,7 +2273,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         placeholder: l.actionSelect,
         value: _readyStart == null
             ? null
-            : LocaleFormats.dateTime(locale, _readyStart!),
+            : LocaleFormats.dateTime(locale, _readyStart!, zone: pickupZone),
         helper: l.requestReadyWindowHelp,
         errorText: _errorFor(l, 'ready_window_start'),
         icon: Icons.event_available_rounded,
@@ -2253,7 +2286,8 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         placeholder: l.actionSelect,
         value: _readyEnd == null
             ? null
-            : LocaleFormats.dateTime(locale, _readyEnd!),
+            : LocaleFormats.dateTime(locale, _readyEnd!, zone: pickupZone),
+        helper: pickupDiffers ? l.journeyLocalTime(pickupCity) : null,
         errorText: _errorFor(l, 'ready_window_end'),
         icon: Icons.event_busy_rounded,
         onTap: _pickReadyEnd,
@@ -2290,8 +2324,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         placeholder: l.actionSelect,
         value: _deadline == null
             ? null
-            : LocaleFormats.dateTime(locale, _deadline!),
-        helper: l.requestDeadlineHelp,
+            : LocaleFormats.dateTime(locale, _deadline!, zone: deliveryZone),
+        helper: deliveryDiffers
+            ? l.journeyLocalTime(deliveryCity)
+            : l.requestDeadlineHelp,
         errorText: _errorFor(l, 'deadline_at'),
         icon: Icons.flag_outlined,
         onTap: _pickDeadline,
@@ -2379,13 +2415,24 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
               DetailRow(
                 label: l.requestReadyWindow,
                 value: Text(
-                  LocaleFormats.range(locale, _readyStart!, _readyEnd!),
+                  LocaleFormats.range(
+                    locale,
+                    _readyStart!,
+                    _readyEnd!,
+                    zone: pickup?.timeZone,
+                  ),
                 ),
               ),
             if (_deadline != null)
               DetailRow(
                 label: l.requestDeadline,
-                value: Text(LocaleFormats.dateTime(locale, _deadline!)),
+                value: Text(
+                  LocaleFormats.dateTime(
+                    locale,
+                    _deadline!,
+                    zone: delivery?.timeZone,
+                  ),
+                ),
               ),
           ],
         ),

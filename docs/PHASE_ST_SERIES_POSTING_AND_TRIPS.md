@@ -142,6 +142,7 @@ it).
   new zone.
 - **Request times stay on the phone's clock.** Pickup windows and deadlines, and the discovery cards,
   are still entered and shown in the phone's own zone, as before. Only trip legs use place zones.
+  (Since moved to the cities' clocks: `PHASE_PT_PARCEL_CITY_TIMES.md`.)
 - **Recalculation does not move handover windows**; a window outside its leg is reported by the
   existing checks.
 - **The phone's zone database** covers the years the `timezone` package ships (to 2037); a newer

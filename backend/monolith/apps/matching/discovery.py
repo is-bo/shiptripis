@@ -209,6 +209,7 @@ def _place_summary(place: Place | None) -> dict | None:
         "place_type": place.place_type,
         "country_code": place.country_id,
         "iata_code": place.iata_code or None,
+        "time_zone": place.time_zone,
         "matching_locality_id": _matching_locality_id(place),
     }
 

@@ -63,6 +63,7 @@ class _SenderMatches extends ConsumerWidget {
       groupBuilder: (context, group) => _MatchGroup(
         route: placeStops([group.pickup, group.delivery]),
         deadline: group.deadlineAt,
+        deadlineZone: group.delivery?.timeZone,
         onSeeAll: group.moreAvailable
             ? () => context.openDiscovery(group.requestId)
             : null,
@@ -94,6 +95,7 @@ class _TravelerMatches extends ConsumerWidget {
       groupBuilder: (context, group) => _MatchGroup(
         route: placeStops([group.origin, group.destination]),
         deadline: null,
+        deadlineZone: null,
         onSeeAll: group.moreAvailable
             ? () => context.openJourney(group.journeyId)
             : null,
@@ -176,12 +178,16 @@ class _MatchGroup extends StatelessWidget {
   const _MatchGroup({
     required this.route,
     required this.deadline,
+    required this.deadlineZone,
     required this.onSeeAll,
     required this.children,
   });
 
   final List<InlineRouteStop> route;
   final DateTime? deadline;
+
+  /// The deadline's delivery city's clock, so it reads where it happens.
+  final String? deadlineZone;
   final VoidCallback? onSeeAll;
   final List<Widget> children;
 
@@ -212,7 +218,11 @@ class _MatchGroup extends StatelessWidget {
                     if (deadline != null)
                       Text(
                         l.requestCardDeadline(
-                          LocaleFormats.dayMonth(locale, deadline!),
+                          LocaleFormats.dayMonth(
+                            locale,
+                            deadline!,
+                            zone: deadlineZone,
+                          ),
                         ),
                         style: text.bodySmall?.copyWith(color: c.textTertiary),
                       ),
