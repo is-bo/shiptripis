@@ -765,6 +765,42 @@ abstract class L {
   /// **'Deposit already paid'**
   String get moneyDepositPaid;
 
+  /// No description provided for @moneyDepositPaidFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Your deposit (counts toward Wassla\'s fee)'**
+  String get moneyDepositPaidFee;
+
+  /// No description provided for @moneyDepositFeeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your deposit was paid in {currency}, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.'**
+  String moneyDepositFeeNotice(String currency);
+
+  /// No description provided for @moneyDepositRefundNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} of your deposit isn\'t needed. It is refunded to you in {currency} once this delivery is paid in full.'**
+  String moneyDepositRefundNotice(String amount, String currency);
+
+  /// No description provided for @moneyDepositRefundDzdNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Dinar refunds are sent by Wassla\'s team.'**
+  String get moneyDepositRefundDzdNote;
+
+  /// No description provided for @moneyCurrencyEuros.
+  ///
+  /// In en, this message translates to:
+  /// **'euros'**
+  String get moneyCurrencyEuros;
+
+  /// No description provided for @moneyCurrencyDinars.
+  ///
+  /// In en, this message translates to:
+  /// **'dinars'**
+  String get moneyCurrencyDinars;
+
   /// No description provided for @moneyRemainingToPay.
   ///
   /// In en, this message translates to:
@@ -2721,11 +2757,41 @@ abstract class L {
   /// **'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.'**
   String get offerPayoutCurrencySender;
 
-  /// No description provided for @offerDepositRouteSender.
+  /// No description provided for @offerPayoutAccountTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your posting deposit can\'t be used to pay this traveler, so this offer can\'t be accepted. You can choose another traveler, or cancel the parcel and get your deposit back in full.'**
-  String get offerDepositRouteSender;
+  /// **'Set up your euro payout account'**
+  String get offerPayoutAccountTitle;
+
+  /// No description provided for @offerPayoutAccountTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.'**
+  String get offerPayoutAccountTraveler;
+
+  /// No description provided for @offerPayoutAccountSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler isn\'t ready to be paid yet'**
+  String get offerPayoutAccountSenderTitle;
+
+  /// No description provided for @offerPayoutAccountSender.
+  ///
+  /// In en, this message translates to:
+  /// **'They need to finish setting up their euro payout account. Try again later or choose another traveler.'**
+  String get offerPayoutAccountSender;
+
+  /// No description provided for @offerFundingUnavailableSenderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment isn\'t possible for this traveler right now'**
+  String get offerFundingUnavailableSenderTitle;
+
+  /// No description provided for @offerFundingUnavailableSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another traveler, or cancel your request to get your deposit back in full.'**
+  String get offerFundingUnavailableSender;
 
   /// No description provided for @offerDepositRouteTraveler.
   ///
@@ -4856,6 +4922,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Continue your payment'**
   String get paymentContinueAction;
+
+  /// No description provided for @paymentPayAnotherWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Or pay another way'**
+  String get paymentPayAnotherWay;
 
   /// No description provided for @paymentCouldNotOpen.
   ///
@@ -11612,6 +11684,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Payment can begin once the traveler chooses a payout currency.'**
   String get paymentPayoutPreferenceRequired;
+
+  /// No description provided for @paymentPayoutAccountRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler needs to finish setting up their euro payout account before you can pay. Try again later.'**
+  String get paymentPayoutAccountRequired;
 
   /// No description provided for @paymentPayoutProfilesDisabled.
   ///

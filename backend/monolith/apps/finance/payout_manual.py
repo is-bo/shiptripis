@@ -20,7 +20,7 @@ from .payout_domain import (
 from .payout_execution import _lock_payout_aggregate
 from .payout_profiles import require_capabilities
 from .payout_reconciliation import notify_payout_state
-from .payout_snapshots import payout_source_matches
+from .payout_snapshots import SETTLEMENT_CURRENCY, payout_source_matches
 from .money import convert_eur_cents
 from .payout_setup_reconciliation import SETTLEMENT_BASES
 
@@ -90,13 +90,29 @@ def _gate(payout, balance, sources):
     ):
         raise ValidationError("Frozen settlement amount is inconsistent.")
     funding = tuple(source for source in sources if source.status == "succeeded" and not source.is_unapplied)
+    # A posting deposit captured in another currency can pay only the platform
+    # fee; it is fee money, never this payout's source, so it alone is exempt
+    # from the source check, and only while its credit stays inside that fee.
+    terms = getattr(deal, "terms", None)
+    fee_ids = {
+        source.pk
+        for source in funding
+        if source.order_id == balance.credit_source_id
+        and SETTLEMENT_CURRENCY.get(source.provider) != payout.payout_currency
+        and balance.credited_eur_cents
+        <= (int(terms.platform_total_minor) if terms else 0)
+    }
     fx = next((source for source in funding if source.pk == payout.fx_source_attempt_id), None)
     if (
         fx is None
         or fx.fx_settings_version_id != payout.fx_settings_version_id
         or fx.fx_source != payout.fx_source
         or fx.fx_snapshot_at != payout.fx_snapshot_at
-        or any(not payout_source_matches(payout, source) for source in funding)
+        or any(
+            not payout_source_matches(payout, source)
+            for source in funding
+            if source.pk not in fee_ids
+        )
     ):
         raise ValidationError("Frozen Chargily funding provenance is inconsistent.")
     version = payout.active_instruction_version

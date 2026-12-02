@@ -60,6 +60,9 @@ def funding_attempt(order):
 
 
 SETTLEMENT_CURRENCY = {"stripe": "EUR", "chargily": "DZD"}
+PROVIDER_FOR_SETTLEMENT = {
+    currency: provider for provider, currency in SETTLEMENT_CURRENCY.items()
+}
 
 
 def choose_method(methods, provider):
@@ -149,7 +152,33 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
     credit = min(deposit.paid_eur_cents, order.amount_eur_cents) if deposit else order.credited_eur_cents
     credit_sources = [attempt for attempt in sources if attempt.order_id == deposit_id]
     balance_sources = [attempt for attempt in sources if attempt.order_id == order.pk]
-    fx_source = (credit_sources or balance_sources or [incoming])[0] if method.currency == "DZD" else None
+
+    # P-1: a posting deposit captured in a currency this route does not settle
+    # may pay Wassla's fee and nothing more. Its capture still backs that
+    # credit in canonical cents, but it is not this route's funding: it is
+    # never checked against the route and never chosen as its FX source (a
+    # DZD route must not inherit a EUR deposit's rate). Credit past the fee --
+    # a same-currency full credit after the traveler switched currency -- is a
+    # route this balance cannot fund.
+    fee_ids = {
+        attempt.pk
+        for attempt in credit_sources
+        if SETTLEMENT_CURRENCY.get(attempt.provider) != method.currency
+    }
+    if fee_ids:
+        deal = getattr(order, "deal", None)
+        terms = getattr(deal, "terms", None) if deal is not None else None
+        if credit > (int(terms.platform_total_minor) if terms else 0):
+            raise FundingRefused(
+                "funding_route_unavailable",
+                "The existing payment cannot fund this route. Choose a compatible traveler or cancel and request a refund.",
+            )
+    matching_credit = [attempt for attempt in credit_sources if attempt.pk not in fee_ids]
+    fx_source = (
+        (matching_credit or balance_sources or [incoming])[0]
+        if method.currency == "DZD"
+        else None
+    )
     rate = fx_source.fx_rate_micros if fx_source else None
     if (
         sum(attempt.amount_eur_cents for attempt in credit_sources) < credit
@@ -158,6 +187,7 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
             not attempt.succeeded_at
             or not source_matches(attempt, currency=method.currency, mode=mode, rate=rate)
             for attempt in sources
+            if attempt.pk not in fee_ids
         )
         or incoming is not None and not source_matches(incoming, currency=method.currency, mode=mode, rate=rate)
     ):
@@ -169,11 +199,14 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
     if enforced() and method.currency == "EUR":
         version = method.current_version
         if not version or not version.stripe_account:
-            raise FundingRefused("funding_route_unavailable", "A payout account for this payment environment is required.")
+            raise FundingRefused(
+                "payout_account_required",
+                "The traveler must set up their euro payout account first.",
+            )
         require_object_mode(version.stripe_account.provider_mode)
     if mode == "live" and method.currency == "DZD" and not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         raise FundingRefused("funding_route_unavailable", "Manual DZD settlement is disabled for live funding.")
-    funding_source = incoming or (balance_sources or credit_sources or [None])[-1]
+    funding_source = incoming or (balance_sources or matching_credit or [None])[-1]
     return FundingRoute(method, funding_source, fx_source)
 
 

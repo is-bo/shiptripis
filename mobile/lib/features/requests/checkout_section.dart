@@ -707,6 +707,18 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
         order.providers.any(
           (option) => option.provider == resumable && option.available,
         )) {
+      // The open session is the one to finish, but it must not be a trap: a
+      // payer who cannot complete it on its rail switches to another one the
+      // server offers, and the server closes the open checkout when it opens
+      // the new one.
+      final others = order.providers
+          .where(
+            (option) =>
+                option.available &&
+                option.provider != PaymentProviderId.unknown &&
+                option.provider != resumable,
+          )
+          .toList(growable: false);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -734,6 +746,18 @@ class _CheckoutSectionState extends ConsumerState<CheckoutSection>
             isLoading: _checkingManually,
             onPressed: _checkNow,
           ),
+          if (others.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            SectionHeader(title: l.paymentPayAnotherWay),
+            for (final option in others) ...[
+              _ProviderTile(
+                option: option,
+                isSelected: false,
+                onSelect: () => _checkout(option.provider),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+          ],
         ],
       );
     }
@@ -923,6 +947,7 @@ class _GuestLinkAction extends ConsumerWidget {
 
 String? _paymentOptionsReason(L l, String? code) => switch (code) {
   'payout_preference_required' => l.paymentPayoutPreferenceRequired,
+  'payout_account_required' => l.paymentPayoutAccountRequired,
   'payout_profiles_disabled' => l.paymentPayoutProfilesDisabled,
   'payment_currency_not_accepted' => l.paymentCurrencyNotAccepted,
   'funding_route_unavailable' => l.paymentFundingRouteUnavailable,

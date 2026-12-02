@@ -41,6 +41,18 @@ Map<String, dynamic> _order({required bool deposit, required String state}) => {
       'settlement_amount_exponent': 2,
       'supports_guest_payment': true,
     },
+    // The rail the payer can switch to while their Stripe checkout is open.
+    if (state == 'resumable')
+      {
+        'provider': 'chargily',
+        'available': true,
+        'payment_currency': 'DZD',
+        'settlement_amount_minor': 6300,
+        'settlement_amount_exponent': 0,
+        'canonical_amount_eur_cents': 4200,
+        'eur_dzd_rate': '150.000000',
+        'supports_guest_payment': false,
+      },
   ],
 };
 
@@ -49,6 +61,16 @@ FakeBackend _backend({required bool deposit, required String state}) {
   return FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
     ..on('GET', '/api/deals/7', FakeResponse(200, dealFixture(id: 7)))
+    // Opening a checkout for any rail is answered as already under way: the
+    // request is what these tests assert on, not the browser.
+    ..on(
+      'POST',
+      '/api/payments/orders/$_reference/checkout',
+      const FakeResponse(409, {
+        'code': 'checkout_in_progress',
+        'detail': 'A payment for this order is already under way.',
+      }),
+    )
     ..on(
       'GET',
       '/api/deals/7/payment',
@@ -73,6 +95,26 @@ FakeBackend _backend({required bool deposit, required String state}) {
       }),
     )
     ..on('GET', '/api/payments/orders/$_reference', FakeResponse(200, order));
+}
+
+/// url_launcher's default channel, answering "opened" to every launch — the
+/// payer is now on the provider's page as far as the app can tell.
+void _stubBrowser(WidgetTester tester, List<String> opened) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('plugins.flutter.io/url_launcher'),
+    (call) async {
+      if (call.method == 'launch') {
+        opened.add((call.arguments as Map)['url'] as String);
+      }
+      return true;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/url_launcher'),
+      null,
+    ),
+  );
 }
 
 Future<void> _screenshot(
@@ -149,6 +191,108 @@ void main() {
       });
     }
   }
+
+  // The old behaviour hid every other rail while a checkout was open, so a
+  // payer who could not finish on that rail had to abandon the obligation.
+  for (final deposit in [false, true]) {
+    for (final language in ['en', 'ar']) {
+      testWidgets(
+        '${deposit ? 'deposit' : 'owner detail'} resumable offers the other rail under "Or pay another way" and switches on tap ($language)',
+        (tester) async {
+          final locale = Locale(language);
+          final backend = _backend(deposit: deposit, state: 'resumable');
+          await pumpApp(
+            tester,
+            deposit
+                ? const DepositScreen(requestId: 77)
+                : const DealPaymentScreen(dealId: 7),
+            container: containerFor(backend),
+            device: _phone,
+            locale: locale,
+          );
+          await tester.pumpAndSettle();
+          final l = lookupL(locale);
+
+          expect(find.text(l.paymentContinueTitle), findsOneWidget);
+          expect(find.text(l.paymentContinueAction), findsOneWidget);
+          expect(find.text(l.paymentCheckAgain), findsOneWidget);
+
+          await tester.ensureVisible(find.text(l.paymentProviderChargily));
+          await tester.pumpAndSettle();
+          final heading = find.text(l.paymentPayAnotherWay);
+          expect(heading, findsOneWidget);
+          expect(
+            Directionality.of(tester.element(heading)),
+            language == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+          );
+          expect(find.text(l.paymentProviderChargily), findsOneWidget);
+          // The open rail is resumed by "Continue", not listed a second time.
+          expect(find.text(l.paymentProviderStripe), findsNothing);
+
+          await tester.tap(find.text(l.paymentProviderChargily));
+          await tester.pumpAndSettle();
+
+          final sent = backend.to(
+            'POST',
+            '/api/payments/orders/$_reference/checkout',
+          );
+          expect(sent, hasLength(1));
+          expect(sent.single.body['provider'], 'chargily');
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
+  testWidgets('the switch is reachable from the checking screen', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    _stubBrowser(tester, opened);
+    final backend = _backend(deposit: false, state: 'resumable')
+      ..on(
+        'POST',
+        '/api/payments/orders/$_reference/checkout',
+        const FakeResponse(201, {
+          'id': 5,
+          'provider': 'stripe',
+          'status': 'checkout_pending',
+          'amount_eur_cents': 4200,
+          'payment_currency': 'EUR',
+          'is_guest_payment': false,
+          'failure_code': '',
+          'checkout_url': 'https://checkout.stripe.test/c/pay_1',
+          'expires_at': '2099-01-01T00:00:00Z',
+        }),
+      );
+    await pumpApp(
+      tester,
+      const DealPaymentScreen(dealId: 7),
+      container: containerFor(backend),
+      device: _phone,
+    );
+    await tester.pumpAndSettle();
+    final l = lookupL(const Locale('en'));
+
+    await tester.ensureVisible(find.text(l.paymentContinueAction));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.paymentContinueAction));
+    // The checking view animates, so settle by hand rather than letting
+    // pumpAndSettle run the whole backup poll schedule out.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(opened, ['https://checkout.stripe.test/c/pay_1']);
+    expect(find.text(l.payResultCheckingTitle), findsOneWidget);
+
+    await tester.tap(find.text(l.payResultBackToPayment));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l.paymentContinueTitle), findsOneWidget);
+    expect(find.text(l.paymentPayAnotherWay), findsOneWidget);
+    expect(find.text(l.paymentProviderChargily), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   for (final language in ['en', 'ar']) {
     for (final guest in [false, true]) {
