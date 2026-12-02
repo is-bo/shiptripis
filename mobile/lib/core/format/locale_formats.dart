@@ -75,6 +75,11 @@ abstract final class LocaleFormats {
   static String dayMonth(Locale locale, DateTime when, {String? zone}) =>
       DateFormat.MMMd(intlTag(locale)).format(PlaceClock.wall(zone, when));
 
+  /// `Sat, Dec 6` / `sam. 6 déc.` — a day on an itinerary, where the weekday
+  /// helps and the year is noise.
+  static String weekdayDayMonth(Locale locale, DateTime when, {String? zone}) =>
+      DateFormat.MMMEd(intlTag(locale)).format(PlaceClock.wall(zone, when));
+
   /// `November 2026` / `novembre 2026` — for "member since", where the day is
   /// deliberately not shown.
   static String monthYear(Locale locale, DateTime when) =>

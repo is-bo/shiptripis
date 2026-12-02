@@ -46,6 +46,7 @@ import '../auth/account_name_screen.dart';
 import '../auth/guest_states.dart';
 import '../common/delivery_card.dart';
 import '../common/status_copy.dart';
+import '../discovery/discovery_widgets.dart';
 import '../journeys/progress_widgets.dart';
 import '../requests/request_labels.dart';
 import '../shell/app_shell.dart';
@@ -86,34 +87,39 @@ class HomeScreen extends ConsumerWidget {
             // Short on a quiet day, and still pull-to-refresh: the refresh also
             // re-reads every discovery section.
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: AppScrollPadding.pageWithFooter(context),
+            // No side gutter here: a horizontal row spans the whole width (its
+            // own content still keeps the gutter), so the page can never clip
+            // it at the gutter line. Every other child is wrapped in
+            // [PageGutter].
+            padding: AppScrollPadding.pageWithFooter(
+              context,
+            ).copyWith(left: 0, right: 0),
             children: [
               if (canSwitch) ...[
-                _RoleSwitcher(role: role),
+                PageGutter(child: _RoleSwitcher(role: role)),
                 const SizedBox(height: AppSpace.xl),
               ],
 
               if (!isSender && !account.isKycVerified) ...[
-                _VerifyIdentityNotice(account: account),
+                PageGutter(child: _VerifyIdentityNotice(account: account)),
                 const SizedBox(height: AppSpace.xl),
               ],
 
-              const _AttentionSection(),
-              const SizedBox(height: AppSpace.xl),
-              const _InProgressSection(),
-              const SizedBox(height: AppSpace.xl),
+              const PageGutter(child: _AttentionSection()),
+              const PageGutter(child: _InProgressSection()),
 
-              if (isSender)
-                const _MyRequestsSection()
-              else
-                const _MyJourneysSection(),
-
-              // Discovery sits below what is the member's own. Each section is
-              // its own list child, so one scrolled far below the fold is not
-              // read until it is near the screen.
-              MatchesSection(isSender: isSender),
-              const ProfileOptInCard(),
+              // Discovery first, then the member's own standing context. Each
+              // section is its own list child, so one scrolled far below the
+              // fold is not read until it is near the screen. Section headers
+              // carry their own top gap, so the sections add no SizedBox.
+              PageGutter(child: MatchesSection(isSender: isSender)),
               ListingsSection(isSender: isSender),
+              PageGutter(
+                child: isSender
+                    ? const _MyRequestsSection()
+                    : const _MyJourneysSection(),
+              ),
+              const PageGutter(child: ProfileOptInCard()),
               PeopleSection(isSender: isSender),
             ],
           ),
@@ -181,13 +187,16 @@ class _GuestHome extends ConsumerWidget {
         onRefresh: () async => refreshDiscovery(ref),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: AppScrollPadding.pageWithFooter(context),
+          // As on the member's Home: rows span the full width, everything else
+          // takes the page gutter.
+          padding: AppScrollPadding.pageWithFooter(
+            context,
+          ).copyWith(left: 0, right: 0),
           children: [
-            const SignedOutNotice(),
-            const _GuestWelcome(),
+            const PageGutter(child: SignedOutNotice()),
+            const PageGutter(child: _GuestWelcome()),
             const SizedBox(height: AppSpace.xl),
-            _RoleSwitcher(role: role),
-            const SizedBox(height: AppSpace.xl),
+            PageGutter(child: _RoleSwitcher(role: role)),
             ListingsSection(isSender: isSender),
             PeopleSection(isSender: isSender),
           ],
@@ -211,17 +220,19 @@ class _GuestWelcome extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l.guestWelcomeTitle, style: text.titleMedium),
-          const SizedBox(height: AppSpace.sm),
+          Text(
+            l.guestWelcomeTitle,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpace.xs),
           Text(
             l.guestWelcomeBody,
-            style: text.bodyMedium?.copyWith(color: c.textSecondary),
+            style: text.bodySmall?.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: AppSpace.md),
+          const SizedBox(height: AppSpace.xs),
           AppButton(
             label: l.guestHowItWorks,
-            variant: AppButtonVariant.secondary,
-            icon: Icons.auto_stories_outlined,
+            variant: AppButtonVariant.tertiary,
             expand: false,
             onPressed: () => context.openHowItWorks(),
           ),
@@ -579,11 +590,9 @@ class _MyRequestsSection extends ConsumerWidget {
             .toList(growable: false);
 
         if (live.isEmpty) {
-          return AppEmptyState(
-            title: l.homeEmptySenderTitle,
-            body: l.homeEmptySenderBody,
+          return _NothingPosted(
             icon: Icons.outbox_rounded,
-            compact: true,
+            title: l.deliveriesSenderSection,
           );
         }
 
@@ -608,6 +617,42 @@ class _MyRequestsSection extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The member's own section with nothing live under it: the header, then one
+/// quiet row saying so. The footer button is the way forward.
+class _NothingPosted extends StatelessWidget {
+  const _NothingPosted({required this.icon, required this.title});
+
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(title: title),
+        AppInsetGroup(
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: c.textTertiary),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Text(
+                  l.homeNoDeliveriesYet,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -692,11 +737,9 @@ class _MyJourneysSection extends ConsumerWidget {
             .toList(growable: false);
 
         if (live.isEmpty) {
-          return AppEmptyState(
-            title: l.homeEmptyTravelerTitle,
-            body: l.homeEmptyTravelerBody,
+          return _NothingPosted(
             icon: Icons.luggage_rounded,
-            compact: true,
+            title: l.deliveriesJourneysSection,
           );
         }
 

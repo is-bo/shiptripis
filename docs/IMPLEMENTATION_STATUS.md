@@ -1,5 +1,16 @@
 # Waçla V1 Implementation Status
 
+## Wassla interface polish: trip details, filters and Home (UI-series, 2026-12-02)
+
+- Trip details (listing and Find Travelers sheets) are a vertical itinerary: each stop's times on its
+  own city's clock (new `time_zone` on public trip stops), transfer times, leg modes and lengths, the
+  traveler shown once, capacity in its own panel and "Post a parcel for this route" pinned.
+- Selected chips are white on navy everywhere: the corridor filter's route text and the app's
+  `ChoiceChip` theme were fixed at their source.
+- Home's horizontal rows run to the screen edges with the first card on the page margin; trips leaving
+  soon are a carousel placed before the member's own section; empty sections no longer repeat the
+  "Send a parcel" button. See the [phase record](PHASE_UI_SERIES_INTERFACE.md).
+
 ## Wassla parcel posting and trip creation (S/T-series, 2026-12-02)
 
 - Documents need no weight, size or description: the server stores and prices them at the 0.5 kg

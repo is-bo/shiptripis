@@ -903,30 +903,6 @@ abstract class L {
   /// **'Nothing needs you right now'**
   String get homeNothingNeedsYou;
 
-  /// No description provided for @homeEmptySenderTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing on the way yet'**
-  String get homeEmptySenderTitle;
-
-  /// No description provided for @homeEmptySenderBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Post what you want to send and travelers heading that way will see it.'**
-  String get homeEmptySenderBody;
-
-  /// No description provided for @homeEmptyTravelerTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No journeys yet'**
-  String get homeEmptyTravelerTitle;
-
-  /// No description provided for @homeEmptyTravelerBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Add the trip you\'re taking and we\'ll show you parcels along your route.'**
-  String get homeEmptyTravelerBody;
-
   /// No description provided for @deliveriesTitle.
   ///
   /// In en, this message translates to:
@@ -7653,18 +7629,6 @@ abstract class L {
   /// **'Pay deposit'**
   String get findTravelersPayDeposit;
 
-  /// findTravelersDepartureLabel
-  ///
-  /// In en, this message translates to:
-  /// **'Departs {when}'**
-  String findTravelersDepartureLabel(String when);
-
-  /// findTravelersArrivalLabel
-  ///
-  /// In en, this message translates to:
-  /// **'Arrives {when}'**
-  String findTravelersArrivalLabel(String when);
-
   /// findTravelersTrustTitle
   ///
   /// In en, this message translates to:
@@ -8433,12 +8397,6 @@ abstract class L {
   /// **'Leaves {date}'**
   String tripLeaves(String date);
 
-  /// No description provided for @tripArrives.
-  ///
-  /// In en, this message translates to:
-  /// **'Arrives'**
-  String get tripArrives;
-
   /// No description provided for @tripSpace.
   ///
   /// In en, this message translates to:
@@ -8523,29 +8481,11 @@ abstract class L {
   /// **'Matches for you'**
   String get homeMatchesTitle;
 
-  /// No description provided for @homeMatchesEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No matches yet'**
-  String get homeMatchesEmptyTitle;
-
-  /// No description provided for @homeMatchesSenderNone.
-  ///
-  /// In en, this message translates to:
-  /// **'Post a parcel and the travelers who fit it will show up here.'**
-  String get homeMatchesSenderNone;
-
   /// No description provided for @homeMatchesSenderWaiting.
   ///
   /// In en, this message translates to:
   /// **'No traveler fits your open parcels yet. We\'ll show them here as soon as one does.'**
   String get homeMatchesSenderWaiting;
-
-  /// No description provided for @homeMatchesTravelerNone.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a journey and the parcels that fit it will show up here.'**
-  String get homeMatchesTravelerNone;
 
   /// No description provided for @homeMatchesTravelerWaiting.
   ///
@@ -9488,12 +9428,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Use their price'**
   String get offerUseListed;
-
-  /// No description provided for @tripPrice.
-  ///
-  /// In en, this message translates to:
-  /// **'Price'**
-  String get tripPrice;
 
   /// No description provided for @trackingNumberLabel.
   ///
@@ -11960,6 +11894,78 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Minutes'**
   String get routeMinutesLabel;
+
+  /// tripDetailsTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Trip details'**
+  String get tripDetailsTitle;
+
+  /// itineraryDepartureAt
+  ///
+  /// In en, this message translates to:
+  /// **'Departure at {time}'**
+  String itineraryDepartureAt(String time);
+
+  /// itineraryArrivalAt
+  ///
+  /// In en, this message translates to:
+  /// **'Arrival at {time}'**
+  String itineraryArrivalAt(String time);
+
+  /// itineraryFinalArrivalAt
+  ///
+  /// In en, this message translates to:
+  /// **'Final arrival at {time}'**
+  String itineraryFinalArrivalAt(String time);
+
+  /// itineraryTransferTime
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer time: {duration}'**
+  String itineraryTransferTime(String duration);
+
+  /// itineraryLocalTimes
+  ///
+  /// In en, this message translates to:
+  /// **'Times are local to each city'**
+  String get itineraryLocalTimes;
+
+  /// itineraryStartsEarlier
+  ///
+  /// In en, this message translates to:
+  /// **'The trip starts earlier'**
+  String get itineraryStartsEarlier;
+
+  /// itineraryContinuesAfter
+  ///
+  /// In en, this message translates to:
+  /// **'The trip continues after'**
+  String get itineraryContinuesAfter;
+
+  /// itineraryParcelPickup
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel boards here'**
+  String get itineraryParcelPickup;
+
+  /// itineraryParcelDropoff
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel gets off here'**
+  String get itineraryParcelDropoff;
+
+  /// tripYourParcel
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel'**
+  String get tripYourParcel;
+
+  /// homeNoDeliveriesYet
+  ///
+  /// In en, this message translates to:
+  /// **'No active deliveries'**
+  String get homeNoDeliveriesYet;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

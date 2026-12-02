@@ -459,20 +459,6 @@ class LFr extends L {
       'Rien ne requiert votre attention pour le moment';
 
   @override
-  String get homeEmptySenderTitle => 'Rien en cours pour le moment';
-
-  @override
-  String get homeEmptySenderBody =>
-      'Publiez ce que vous voulez envoyer et les voyageurs qui vont dans cette direction le verront.';
-
-  @override
-  String get homeEmptyTravelerTitle => 'Aucun trajet pour le moment';
-
-  @override
-  String get homeEmptyTravelerBody =>
-      'Ajoutez le trajet que vous faites et nous vous montrerons les colis sur votre route.';
-
-  @override
   String get deliveriesTitle => 'Livraisons';
 
   @override
@@ -4422,16 +4408,6 @@ class LFr extends L {
   String get findTravelersPayDeposit => 'Payer l\'acompte';
 
   @override
-  String findTravelersDepartureLabel(String when) {
-    return 'Départ $when';
-  }
-
-  @override
-  String findTravelersArrivalLabel(String when) {
-    return 'Arrivée $when';
-  }
-
-  @override
   String get findTravelersTrustTitle => 'Vérifications faites par Wassla';
 
   @override
@@ -4892,9 +4868,6 @@ class LFr extends L {
   }
 
   @override
-  String get tripArrives => 'Arrivée';
-
-  @override
   String get tripSpace => 'Place disponible';
 
   @override
@@ -4948,19 +4921,8 @@ class LFr extends L {
   String get homeMatchesTitle => 'Correspondances pour vous';
 
   @override
-  String get homeMatchesEmptyTitle => 'Pas encore de correspondance';
-
-  @override
-  String get homeMatchesSenderNone =>
-      'Publiez un colis et les voyageurs compatibles apparaîtront ici.';
-
-  @override
   String get homeMatchesSenderWaiting =>
       'Aucun voyageur ne correspond encore à vos colis ouverts. Ils apparaîtront ici dès qu\'il y en aura un.';
-
-  @override
-  String get homeMatchesTravelerNone =>
-      'Ajoutez un trajet et les colis compatibles apparaîtront ici.';
 
   @override
   String get homeMatchesTravelerWaiting =>
@@ -5534,9 +5496,6 @@ class LFr extends L {
 
   @override
   String get offerUseListed => 'Utiliser son prix';
-
-  @override
-  String get tripPrice => 'Prix';
 
   @override
   String get trackingNumberLabel => 'Numéro de suivi';
@@ -7056,4 +7015,48 @@ class LFr extends L {
 
   @override
   String get routeMinutesLabel => 'Minutes';
+
+  @override
+  String get tripDetailsTitle => 'Détails du trajet';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'Départ à $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'Arrivée à $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'Arrivée finale à $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'Correspondance : $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'Heures locales de chaque ville';
+
+  @override
+  String get itineraryStartsEarlier => 'Le trajet commence plus tôt';
+
+  @override
+  String get itineraryContinuesAfter => 'Le trajet continue ensuite';
+
+  @override
+  String get itineraryParcelPickup => 'Votre colis monte ici';
+
+  @override
+  String get itineraryParcelDropoff => 'Votre colis descend ici';
+
+  @override
+  String get tripYourParcel => 'Votre colis';
+
+  @override
+  String get homeNoDeliveriesYet => 'Aucune livraison en cours';
 }

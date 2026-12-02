@@ -183,19 +183,16 @@ void main() {
       );
     });
 
-    testWidgets('with nothing to match, Matches gives the next step', (
+    testWidgets('with nothing posted, Matches is absent rather than empty', (
       tester,
     ) async {
       final backend = discoveryBackend();
       await _pumpHome(tester, backend);
 
-      expect(find.text('No matches yet'), findsOneWidget);
-      expect(
-        find.text(
-          'Post a parcel and the travelers who fit it will show up here.',
-        ),
-        findsOneWidget,
-      );
+      // The member's own section says there is nothing posted; a second
+      // "No matches yet" over it would only repeat that.
+      expect(find.text('Matches for you'), findsNothing);
+      expect(find.text('No matches yet'), findsNothing);
     });
 
     testWidgets(
@@ -463,6 +460,11 @@ void main() {
       tester,
     ) async {
       final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/matches',
+          const FakeResponse(200, {'state': 'none', 'groups': <Object>[]}),
+        )
         ..on(
           'GET',
           '/api/discovery/trips',

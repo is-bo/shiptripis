@@ -270,6 +270,7 @@ def trip_card(
                 "place_id": stop["place_id"],
                 "label": stop["label"],
                 "country_code": stop["country_code"],
+                "time_zone": stop["time_zone"],
             }
             for stop in route["stops"]
         ],

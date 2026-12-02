@@ -752,3 +752,19 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   earlier one is marked and only moved when the traveler taps "Recalculate from the arrival";
   publishing an overlapping journey stays refused.
 - **Request times are unchanged:** pickup windows and deadlines stay on the phone's own clock.
+
+## 26. Trip details and a compact Home (Ismail, 2026-12-02)
+
+- **A trip reads as an itinerary.** Both trip sheets (a listing, and a Find Travelers row) show the
+  traveler once in a compact panel, then a vertical line of stops: each city, its departure, arrival
+  and transfer time on that city's own clock (the trip card and the Find Travelers route now carry
+  each stop's `time_zone`, a city-level fact), the mode and length of each leg, and a date only where
+  the local day changes. "Post a parcel for this route" stays pinned at the bottom of the listing
+  sheet. When only part of the trip carries the parcel, that part is marked ("Your parcel boards
+  here", "Your parcel gets off here") and the rest stays visible; a partial match also names the
+  sender's own route.
+- **Home has one primary action:** the pinned "Send a parcel" (or "Add a journey") button. Empty
+  sections no longer repeat it. This replaces 4.1's "designed empty state" for **Matches for you**
+  when the member has nothing posted: the section is then absent, because the member's own section
+  already says nothing is posted. Trips (or parcels) leaving soon come before the member's own
+  section and scroll sideways, one card and a peek of the next.

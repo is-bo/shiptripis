@@ -71,6 +71,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | O | Offer acceptance and price negotiation (O-01 to O-03; O-01 partly, rest in the payments series) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-g2k67t` | #88 | `bde60b0` | `docs/PHASE_O_SERIES_OFFERS.md` |
 | P | Payments: switching method, deposits in another currency, payout account code (P-01 to P-07) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-vzmv4o` | #89 | `784136c` | `docs/PHASE_P_SERIES_PAYMENTS.md` |
 | S/T | Parcel posting and trip creation: documents, faster posting, leg durations, transfers and time zones (S-01, S-02, T-01, T-02) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ex9ycr` | #90 | `ac110c2` | `docs/PHASE_ST_SERIES_POSTING_AND_TRIPS.md` |
+| UI | Interface polish: trip details itinerary, readable selected chips, edge-to-edge carousels, compact Home (UI-01 to UI-04) | Opus (lead) and DeepSeek | max | in review | `claude/project-thread-ph5nzq` | | | `docs/PHASE_UI_SERIES_INTERFACE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1145,6 +1146,15 @@ part of it; chips for trip stops, recent cities and pickup and deadline periods;
 kept. Trip legs get length and transfer chips, every time is shown at its stop's time zone (places now
 carry `time_zone`), and an overlap is marked with "Recalculate from the arrival". Request times stay
 on the phone's clock. Details in the [phase record](PHASE_ST_SERIES_POSTING_AND_TRIPS.md).
+
+### UI-series (UI-01 to UI-04). Trip details, selected filters, carousels and Home
+
+Owner request of 2026-12-02 (addendum section 26). Both trip sheets are a vertical itinerary with each
+stop's times on its own city's clock (public trip stops now carry `time_zone`), the traveler shown
+once and "Post a parcel for this route" pinned. Selected chips are white on navy (corridor chip and
+the shared `ChoiceChip` theme fixed at their source). Home's sideways rows run to the screen edges,
+trips leaving soon are a carousel above the member's own section, and empty sections no longer repeat
+"Send a parcel". No business logic changed. Details in the [phase record](PHASE_UI_SERIES_INTERFACE.md).
 
 ## Questions for Ismail
 

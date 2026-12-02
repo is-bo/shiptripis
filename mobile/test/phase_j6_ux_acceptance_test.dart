@@ -354,7 +354,9 @@ void main() {
 
       expect(find.text(l.findTravelersWhyThisFits), findsOneWidget);
       expect(find.text(l.findTravelersTrustTitle), findsOneWidget);
-      expect(find.text(l.findTravelersIdentityVerified), findsOneWidget);
+      // The traveler panel carries the verified badge, and the checks list
+      // names it again among what ShipTrip checked.
+      expect(find.text(l.findTravelersIdentityVerified), findsNWidgets(2));
 
       // "Identity verified" used to sit in the ticked list under "Why this
       // trip fits", where it read as a reason the route suited the parcel.
@@ -362,7 +364,7 @@ void main() {
           .getTopLeft(find.text(l.findTravelersTrustTitle))
           .dy;
       final verifiedY = tester
-          .getTopLeft(find.text(l.findTravelersIdentityVerified))
+          .getTopLeft(find.text(l.findTravelersIdentityVerified).last)
           .dy;
       expect(verifiedY, greaterThan(checksY));
     });
@@ -370,14 +372,49 @@ void main() {
     testWidgets('the trip sheet keeps the schedule the card showed', (
       tester,
     ) async {
-      await pumpDiscovery(tester);
+      await pumpDiscovery(
+        tester,
+        page: j5.pageFixture(
+          candidates: [
+            j5.candidateFixture(
+              stops: const [
+                {
+                  'place_id': 1,
+                  'label': 'Paris',
+                  'country_code': 'FR',
+                  'airport_iata': 'CDG',
+                  'time_zone': 'Europe/Paris',
+                },
+                {
+                  'place_id': 2,
+                  'label': 'Algiers',
+                  'country_code': 'DZ',
+                  'airport_iata': 'ALG',
+                  'time_zone': 'Africa/Algiers',
+                },
+              ],
+              segments: const [
+                {
+                  'journey_leg_id': 1,
+                  'mode': 'FLIGHT',
+                  'depart_at': '2026-09-20T10:00:00Z',
+                  'arrive_at': '2026-09-20T14:00:00Z',
+                },
+              ],
+            ),
+          ],
+        ),
+      );
       await tester.tap(find.text('View trip').first);
       await tester.pumpAndSettle();
 
       // The sheet used to render no departure at all when the stops carried no
-      // per-stop times, so opening a row lost information.
-      expect(find.textContaining('Departs'), findsOneWidget);
-      expect(find.textContaining('Arrives Sep'), findsOneWidget);
+      // per-stop times, so opening a row lost information. Each time is read
+      // on the clock of the city it belongs to: Paris is two hours ahead of
+      // UTC in September, Algiers one.
+      expect(find.text('Departure at 12:00'), findsOneWidget);
+      expect(find.text('Final arrival at 15:00'), findsOneWidget);
+      expect(find.text('Times are local to each city'), findsOneWidget);
     });
 
     testWidgets('proposing closes the sheet it was launched from', (

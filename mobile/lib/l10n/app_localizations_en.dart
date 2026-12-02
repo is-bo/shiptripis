@@ -453,20 +453,6 @@ class LEn extends L {
   String get homeNothingNeedsYou => 'Nothing needs you right now';
 
   @override
-  String get homeEmptySenderTitle => 'Nothing on the way yet';
-
-  @override
-  String get homeEmptySenderBody =>
-      'Post what you want to send and travelers heading that way will see it.';
-
-  @override
-  String get homeEmptyTravelerTitle => 'No journeys yet';
-
-  @override
-  String get homeEmptyTravelerBody =>
-      'Add the trip you\'re taking and we\'ll show you parcels along your route.';
-
-  @override
   String get deliveriesTitle => 'Deliveries';
 
   @override
@@ -4382,16 +4368,6 @@ class LEn extends L {
   String get findTravelersPayDeposit => 'Pay deposit';
 
   @override
-  String findTravelersDepartureLabel(String when) {
-    return 'Departs $when';
-  }
-
-  @override
-  String findTravelersArrivalLabel(String when) {
-    return 'Arrives $when';
-  }
-
-  @override
   String get findTravelersTrustTitle => 'Checks Wassla has done';
 
   @override
@@ -4848,9 +4824,6 @@ class LEn extends L {
   }
 
   @override
-  String get tripArrives => 'Arrives';
-
-  @override
   String get tripSpace => 'Space left';
 
   @override
@@ -4904,19 +4877,8 @@ class LEn extends L {
   String get homeMatchesTitle => 'Matches for you';
 
   @override
-  String get homeMatchesEmptyTitle => 'No matches yet';
-
-  @override
-  String get homeMatchesSenderNone =>
-      'Post a parcel and the travelers who fit it will show up here.';
-
-  @override
   String get homeMatchesSenderWaiting =>
       'No traveler fits your open parcels yet. We\'ll show them here as soon as one does.';
-
-  @override
-  String get homeMatchesTravelerNone =>
-      'Add a journey and the parcels that fit it will show up here.';
 
   @override
   String get homeMatchesTravelerWaiting =>
@@ -5479,9 +5441,6 @@ class LEn extends L {
 
   @override
   String get offerUseListed => 'Use their price';
-
-  @override
-  String get tripPrice => 'Price';
 
   @override
   String get trackingNumberLabel => 'Tracking number';
@@ -6971,4 +6930,48 @@ class LEn extends L {
 
   @override
   String get routeMinutesLabel => 'Minutes';
+
+  @override
+  String get tripDetailsTitle => 'Trip details';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'Departure at $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'Arrival at $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'Final arrival at $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'Transfer time: $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'Times are local to each city';
+
+  @override
+  String get itineraryStartsEarlier => 'The trip starts earlier';
+
+  @override
+  String get itineraryContinuesAfter => 'The trip continues after';
+
+  @override
+  String get itineraryParcelPickup => 'Your parcel boards here';
+
+  @override
+  String get itineraryParcelDropoff => 'Your parcel gets off here';
+
+  @override
+  String get tripYourParcel => 'Your parcel';
+
+  @override
+  String get homeNoDeliveriesYet => 'No active deliveries';
 }

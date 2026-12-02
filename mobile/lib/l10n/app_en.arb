@@ -180,10 +180,6 @@
   "homeNeedsYourAction": "Needs you",
   "homeInProgress": "In progress",
   "homeNothingNeedsYou": "Nothing needs you right now",
-  "homeEmptySenderTitle": "Nothing on the way yet",
-  "homeEmptySenderBody": "Post what you want to send and travelers heading that way will see it.",
-  "homeEmptyTravelerTitle": "No journeys yet",
-  "homeEmptyTravelerBody": "Add the trip you're taking and we'll show you parcels along your route.",
   "deliveriesTitle": "Deliveries",
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
@@ -2284,24 +2280,6 @@
   "@findTravelersPayDeposit": {
     "description": "findTravelersPayDeposit"
   },
-  "findTravelersDepartureLabel": "Departs {when}",
-  "@findTravelersDepartureLabel": {
-    "description": "findTravelersDepartureLabel",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
-  "findTravelersArrivalLabel": "Arrives {when}",
-  "@findTravelersArrivalLabel": {
-    "description": "findTravelersArrivalLabel",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      }
-    }
-  },
   "findTravelersTrustTitle": "Checks Wassla has done",
   "@findTravelersTrustTitle": {
     "description": "findTravelersTrustTitle"
@@ -2609,7 +2587,6 @@
       }
     }
   },
-  "tripArrives": "Arrives",
   "tripSpace": "Space left",
   "tripSpaceLeft": "{kg} kg left",
   "@tripSpaceLeft": {
@@ -2659,10 +2636,7 @@
   },
   "profileNoUsualRoutes": "No usual routes shown",
   "homeMatchesTitle": "Matches for you",
-  "homeMatchesEmptyTitle": "No matches yet",
-  "homeMatchesSenderNone": "Post a parcel and the travelers who fit it will show up here.",
   "homeMatchesSenderWaiting": "No traveler fits your open parcels yet. We'll show them here as soon as one does.",
-  "homeMatchesTravelerNone": "Add a journey and the parcels that fit it will show up here.",
   "homeMatchesTravelerWaiting": "No parcel fits your journeys yet. We'll show them here as soon as one does.",
   "homeTripsTitle": "Trips leaving soon",
   "homeTripsEmptyBody": "Trips that are about to leave will show up here.",
@@ -2949,7 +2923,6 @@
   "offerDifferentAmount": "Offer a different amount",
   "offerBelowListedNote": "That is below their price, so they may decline or counter.",
   "offerUseListed": "Use their price",
-  "tripPrice": "Price",
   "trackingNumberLabel": "Tracking number",
   "trackingNumberCopy": "Copy tracking number",
   "trackingNumberCopied": "Tracking number copied",
@@ -3629,5 +3602,73 @@
   "routeMinutesLabel": "Minutes",
   "@routeMinutesLabel": {
     "description": "routeMinutesLabel"
+  },
+  "tripDetailsTitle": "Trip details",
+  "@tripDetailsTitle": {
+    "description": "tripDetailsTitle"
+  },
+  "itineraryDepartureAt": "Departure at {time}",
+  "@itineraryDepartureAt": {
+    "description": "itineraryDepartureAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryArrivalAt": "Arrival at {time}",
+  "@itineraryArrivalAt": {
+    "description": "itineraryArrivalAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryFinalArrivalAt": "Final arrival at {time}",
+  "@itineraryFinalArrivalAt": {
+    "description": "itineraryFinalArrivalAt",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryTransferTime": "Transfer time: {duration}",
+  "@itineraryTransferTime": {
+    "description": "itineraryTransferTime",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "itineraryLocalTimes": "Times are local to each city",
+  "@itineraryLocalTimes": {
+    "description": "itineraryLocalTimes"
+  },
+  "itineraryStartsEarlier": "The trip starts earlier",
+  "@itineraryStartsEarlier": {
+    "description": "itineraryStartsEarlier"
+  },
+  "itineraryContinuesAfter": "The trip continues after",
+  "@itineraryContinuesAfter": {
+    "description": "itineraryContinuesAfter"
+  },
+  "itineraryParcelPickup": "Your parcel boards here",
+  "@itineraryParcelPickup": {
+    "description": "itineraryParcelPickup"
+  },
+  "itineraryParcelDropoff": "Your parcel gets off here",
+  "@itineraryParcelDropoff": {
+    "description": "itineraryParcelDropoff"
+  },
+  "tripYourParcel": "Your parcel",
+  "@tripYourParcel": {
+    "description": "tripYourParcel"
+  },
+  "homeNoDeliveriesYet": "No active deliveries",
+  "@homeNoDeliveriesYet": {
+    "description": "homeNoDeliveriesYet"
   }
 }

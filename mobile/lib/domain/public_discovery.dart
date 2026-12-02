@@ -86,6 +86,7 @@ class PlaceRef {
     required this.placeId,
     required this.label,
     required this.countryCode,
+    this.timeZone,
   });
 
   static PlaceRef? maybe(Object? raw) {
@@ -97,6 +98,7 @@ class PlaceRef {
       placeId: id,
       label: readText(json['label']),
       countryCode: readText(json['country_code']).toUpperCase(),
+      timeZone: readString(json['time_zone']),
     );
   }
 
@@ -113,6 +115,10 @@ class PlaceRef {
   final int placeId;
   final String label;
   final String countryCode;
+
+  /// The city's IANA zone, so a trip's times read on its own clock. Null when
+  /// the server sent none; the phone's zone stands in.
+  final String? timeZone;
 
   /// This city as the catalogue place a request form takes.
   ///

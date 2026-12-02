@@ -447,20 +447,6 @@ class LAr extends L {
   String get homeNothingNeedsYou => 'لا شيء يحتاج انتباهك الآن';
 
   @override
-  String get homeEmptySenderTitle => 'لا شيء في الطريق بعد';
-
-  @override
-  String get homeEmptySenderBody =>
-      'انشر ما تريد إرساله وسيراه المسافرون المتجهون إلى تلك الوجهة.';
-
-  @override
-  String get homeEmptyTravelerTitle => 'لا توجد رحلات بعد';
-
-  @override
-  String get homeEmptyTravelerBody =>
-      'أضف الرحلة التي تقوم بها وسنعرض عليك الطرود الموجودة على مسارك.';
-
-  @override
   String get deliveriesTitle => 'التوصيلات';
 
   @override
@@ -4382,16 +4368,6 @@ class LAr extends L {
   String get findTravelersPayDeposit => 'ادفع العربون';
 
   @override
-  String findTravelersDepartureLabel(String when) {
-    return 'المغادرة $when';
-  }
-
-  @override
-  String findTravelersArrivalLabel(String when) {
-    return 'الوصول $when';
-  }
-
-  @override
   String get findTravelersTrustTitle => 'عمليات تحقق أجرتها Wassla';
 
   @override
@@ -4839,9 +4815,6 @@ class LAr extends L {
   }
 
   @override
-  String get tripArrives => 'الوصول';
-
-  @override
   String get tripSpace => 'المساحة المتاحة';
 
   @override
@@ -4894,19 +4867,8 @@ class LAr extends L {
   String get homeMatchesTitle => 'مطابقات لك';
 
   @override
-  String get homeMatchesEmptyTitle => 'لا توجد مطابقات بعد';
-
-  @override
-  String get homeMatchesSenderNone =>
-      'انشر طردًا وسيظهر هنا المسافرون المناسبون له.';
-
-  @override
   String get homeMatchesSenderWaiting =>
       'لا يوجد مسافر مناسب لطرودك المفتوحة بعد. سيظهر هنا فور وجوده.';
-
-  @override
-  String get homeMatchesTravelerNone =>
-      'أضف رحلة وستظهر هنا الطرود المناسبة لها.';
 
   @override
   String get homeMatchesTravelerWaiting =>
@@ -5458,9 +5420,6 @@ class LAr extends L {
 
   @override
   String get offerUseListed => 'استخدم سعره';
-
-  @override
-  String get tripPrice => 'السعر';
 
   @override
   String get trackingNumberLabel => 'رقم التتبع';
@@ -6943,4 +6902,48 @@ class LAr extends L {
 
   @override
   String get routeMinutesLabel => 'الدقائق';
+
+  @override
+  String get tripDetailsTitle => 'تفاصيل الرحلة';
+
+  @override
+  String itineraryDepartureAt(String time) {
+    return 'المغادرة في $time';
+  }
+
+  @override
+  String itineraryArrivalAt(String time) {
+    return 'الوصول في $time';
+  }
+
+  @override
+  String itineraryFinalArrivalAt(String time) {
+    return 'الوصول النهائي في $time';
+  }
+
+  @override
+  String itineraryTransferTime(String duration) {
+    return 'مدة التوقف: $duration';
+  }
+
+  @override
+  String get itineraryLocalTimes => 'الأوقات بالتوقيت المحلي لكل مدينة';
+
+  @override
+  String get itineraryStartsEarlier => 'تبدأ الرحلة قبل ذلك';
+
+  @override
+  String get itineraryContinuesAfter => 'تستمر الرحلة بعد ذلك';
+
+  @override
+  String get itineraryParcelPickup => 'يستلم المسافر طردك هنا';
+
+  @override
+  String get itineraryParcelDropoff => 'يسلّم المسافر طردك هنا';
+
+  @override
+  String get tripYourParcel => 'طردك';
+
+  @override
+  String get homeNoDeliveriesYet => 'لا توجد عمليات توصيل جارية';
 }
