@@ -79,6 +79,9 @@ class LFr extends L {
   String get actionClear => 'Effacer';
 
   @override
+  String get actionStartOver => 'Recommencer';
+
+  @override
   String get actionContactSupport => 'Contacter le support';
 
   @override
@@ -2857,6 +2860,18 @@ class LFr extends L {
   String get requestReadyUntil => 'Retrait possible jusqu’au';
 
   @override
+  String get requestPickupToday => 'Aujourd’hui';
+
+  @override
+  String get requestPickupTomorrow => 'Demain';
+
+  @override
+  String get requestPickupNext7 => '7 prochains jours';
+
+  @override
+  String get requestPickupChooseDates => 'Choisir les dates';
+
+  @override
   String get requestReadyWindow => 'Créneau de récupération';
 
   @override
@@ -2866,6 +2881,18 @@ class LFr extends L {
   @override
   String get requestDeadlineHelp =>
       'Choisissez une date limite de livraison à la fin du créneau de récupération ou après.';
+
+  @override
+  String get requestDeadlineSameDay => 'Le jour même';
+
+  @override
+  String get requestDeadlineNextDay => 'Le lendemain';
+
+  @override
+  String get requestDeadlineThreeDays => 'Sous 3 jours';
+
+  @override
+  String get requestDeadlineChoose => 'Choisir';
 
   @override
   String get requestWeightHelp => 'Entre 0,01 et 100 kg.';
@@ -2902,6 +2929,10 @@ class LFr extends L {
   @override
   String get requestAckAllRequired =>
       'Confirmez les cinq points avant de publier.';
+
+  @override
+  String get requestDraftKept =>
+      'Nous avons conservé ce que vous avez saisi la dernière fois.';
 
   @override
   String get requestPostAction => 'Publier cette demande';

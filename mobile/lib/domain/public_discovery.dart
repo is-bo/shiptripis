@@ -720,6 +720,56 @@ class BrowseFilter {
   );
 }
 
+/// The part of a trip a sender posting from that trip starts on.
+///
+/// The filter is what the sender was looking at in Browse. When it names a
+/// city, the form opens on that city's stop; a country names the first stop
+/// there. Delivery is then a stop *after* the pickup — the filtered city when
+/// it is one, otherwise the last stop in the destination country, otherwise
+/// the last stop. A pickup already on the last stop leaves no segment to
+/// deliver to, so the whole trip is used instead. Null for a trip too short
+/// to have two ends.
+({PlaceRef pickup, PlaceRef delivery})? tripSegmentFor(
+  List<PlaceRef> stops,
+  BrowseFilter? filter,
+) {
+  if (stops.length < 2) return null;
+
+  var pickupIndex = -1;
+  final origin = filter?.origin;
+  final originCountry = filter?.originCountry;
+  if (origin != null) {
+    pickupIndex = stops.indexWhere((stop) => stop.placeId == origin.placeId);
+  }
+  if (pickupIndex < 0 && originCountry != null) {
+    pickupIndex = stops.indexWhere((stop) => stop.countryCode == originCountry);
+  }
+  if (pickupIndex < 0) pickupIndex = 0;
+
+  if (pickupIndex == stops.length - 1) {
+    return (pickup: stops.first, delivery: stops.last);
+  }
+
+  var deliveryIndex = -1;
+  final destination = filter?.destination;
+  final destinationCountry = filter?.destinationCountry;
+  if (destination != null) {
+    for (var i = pickupIndex + 1; i < stops.length; i++) {
+      if (stops[i].placeId == destination.placeId) {
+        deliveryIndex = i;
+        break;
+      }
+    }
+  }
+  if (deliveryIndex < 0 && destinationCountry != null) {
+    for (var i = pickupIndex + 1; i < stops.length; i++) {
+      if (stops[i].countryCode == destinationCountry) deliveryIndex = i;
+    }
+  }
+  if (deliveryIndex < 0) deliveryIndex = stops.length - 1;
+  return (pickup: stops[pickupIndex], delivery: stops[deliveryIndex]);
+}
+
 /// A direction between the four launch countries, for the Home corridor chips.
 ///
 /// Launch scope (spec 3) is Algeria, France, Spain and Germany, and the

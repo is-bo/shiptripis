@@ -624,7 +624,7 @@ class DeliveryRequestDraft {
     required this.readyWindowStart,
     required this.readyWindowEnd,
     required this.deadlineAt,
-    required this.actualWeightKg,
+    this.actualWeightKg,
     required this.declaredValueEurCents,
     required this.senderProposedRewardEurCents,
     required this.title,
@@ -649,7 +649,11 @@ class DeliveryRequestDraft {
   final DateTime readyWindowStart;
   final DateTime readyWindowEnd;
   final DateTime deadlineAt;
-  final double actualWeightKg;
+
+  /// Null for a category the server weighs itself (documents): omitted from
+  /// the body rather than sent as zero, which the server refuses
+  /// (`documents_have_no_weight`).
+  final double? actualWeightKg;
 
   /// Optional. All three together or none — the server accepts an empty set
   /// and refuses a partial one, because a volume needs three sides.
@@ -690,7 +694,8 @@ class DeliveryRequestDraft {
     'ready_window_start': readyWindowStart.toUtc().toIso8601String(),
     'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
     'deadline_at': deadlineAt.toUtc().toIso8601String(),
-    'actual_weight_kg': actualWeightKg.toStringAsFixed(2),
+    if (actualWeightKg != null)
+      'actual_weight_kg': actualWeightKg!.toStringAsFixed(2),
     if (lengthCm != null) 'length_cm': lengthCm!.toStringAsFixed(2),
     if (widthCm != null) 'width_cm': widthCm!.toStringAsFixed(2),
     if (heightCm != null) 'height_cm': heightCm!.toStringAsFixed(2),
@@ -701,18 +706,12 @@ class DeliveryRequestDraft {
       'posting_deposit_eur_cents': postingDepositEurCents,
     'title': title,
     'description': description,
-    'category': _categoryWire(category),
+    'category': itemCategoryWire(category),
     'handling_notes': handlingNotes,
     'fragile': fragile,
     'item_photo_media_id': itemPhotoMediaId,
     if (targetTravelerId != null) 'target_traveler_id': targetTravelerId,
     ...acknowledgements.toJson(),
-  };
-
-  static String _categoryWire(ItemCategory category) => switch (category) {
-    ItemCategory.smallBox => 'small_box',
-    ItemCategory.unknown => 'other',
-    _ => category.name,
   };
 }
 
@@ -756,7 +755,8 @@ class RequestRepository {
   Future<PostingPricingQuote> quotePricingDraft({
     required int pickupPlaceId,
     required int deliveryPlaceId,
-    required double actualWeightKg,
+    double? actualWeightKg,
+    String? category,
     double? lengthCm,
     double? widthCm,
     double? heightCm,
@@ -771,7 +771,9 @@ class RequestRepository {
       body: {
         'pickup_place_id': pickupPlaceId,
         'delivery_place_id': deliveryPlaceId,
-        'actual_weight_kg': actualWeightKg.toStringAsFixed(2),
+        if (actualWeightKg != null)
+          'actual_weight_kg': actualWeightKg.toStringAsFixed(2),
+        'category': ?category,
         if (lengthCm != null) 'length_cm': lengthCm.toStringAsFixed(2),
         if (widthCm != null) 'width_cm': widthCm.toStringAsFixed(2),
         if (heightCm != null) 'height_cm': heightCm.toStringAsFixed(2),

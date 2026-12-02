@@ -43,9 +43,10 @@ void main() {
       actualWeightKg: 2,
       declaredValueEurCents: 10000,
       senderProposedRewardEurCents: 2000,
-      title: 'Documents',
-      description: 'Sealed documents',
-      category: ItemCategory.documents,
+      title: 'A small box',
+      description: 'A sealed box',
+      // Documents carry no weight; this draft is about the route fields.
+      category: ItemCategory.smallBox,
       itemPhotoMediaId: 7001,
       acknowledgements: const SafetyAcknowledgements(
         descriptionIsAccurate: true,

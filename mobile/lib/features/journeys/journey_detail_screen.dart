@@ -44,7 +44,8 @@ import '../common/formatters.dart';
 import '../common/status_copy.dart';
 import '../common/traveler_candidate_card.dart' show modeAccentColor;
 import '../discovery/discovery_actions.dart' show CarryRequestButton;
-import '../requests/request_labels.dart' show itemCategoryLabel;
+import '../requests/request_labels.dart'
+    show itemCategoryLabel, requestWeightLabel;
 import 'journey_create_screen.dart' show journeyRouteFailure;
 import 'journey_labels.dart';
 import 'journey_price_card.dart';
@@ -952,6 +953,11 @@ class _CandidateCard extends StatelessWidget {
     final request = candidate.request;
     final pricing = candidate.pricing;
     if (request == null) return const SizedBox.shrink();
+    final weight = requestWeightLabel(
+      context,
+      request.actualWeightKg,
+      request.category,
+    );
 
     return AppCard(
       child: Column(
@@ -966,9 +972,9 @@ class _CandidateCard extends StatelessWidget {
             spacing: AppSpace.md,
             runSpacing: AppSpace.xs,
             children: [
-              if (request.actualWeightKg != null)
+              if (weight.isNotEmpty)
                 Text(
-                  formatWeight(context, request.actualWeightKg),
+                  weight,
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
               if (candidate.compatibility != null)

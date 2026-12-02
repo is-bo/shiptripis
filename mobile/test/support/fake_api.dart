@@ -79,6 +79,10 @@ class FakeBackend {
     'GET /api/support': (_) => const FakeResponse(200, {'email': null}),
     'GET /api/users/me/ratings/summary': (_) =>
         const FakeResponse(200, {'state': 'new', 'average': null, 'count': 0}),
+    // The posting form reads the sender's own requests for its recent-city
+    // chips. A form-only test need not route it, and an unrouted failure
+    // would leave Riverpod retrying past the end of the test.
+    'GET /api/parcels': (_) => const FakeResponse(200, <Object>[]),
   };
 
   /// The phone's session core, posting its sign-outs here. [meFixture] is

@@ -79,6 +79,9 @@ class LAr extends L {
   String get actionClear => 'مسح';
 
   @override
+  String get actionStartOver => 'البدء من جديد';
+
+  @override
   String get actionContactSupport => 'التواصل مع الدعم';
 
   @override
@@ -2836,6 +2839,18 @@ class LAr extends L {
   String get requestReadyUntil => 'متاح للاستلام حتى';
 
   @override
+  String get requestPickupToday => 'اليوم';
+
+  @override
+  String get requestPickupTomorrow => 'غدًا';
+
+  @override
+  String get requestPickupNext7 => 'الأيام السبعة القادمة';
+
+  @override
+  String get requestPickupChooseDates => 'اختر التواريخ';
+
+  @override
   String get requestReadyWindow => 'فترة استلام الطرد';
 
   @override
@@ -2845,6 +2860,18 @@ class LAr extends L {
   @override
   String get requestDeadlineHelp =>
       'اختر آخر موعد للتسليم عند نهاية فترة الاستلام أو بعدها.';
+
+  @override
+  String get requestDeadlineSameDay => 'في اليوم نفسه';
+
+  @override
+  String get requestDeadlineNextDay => 'في اليوم التالي';
+
+  @override
+  String get requestDeadlineThreeDays => 'خلال 3 أيام';
+
+  @override
+  String get requestDeadlineChoose => 'اختر';
 
   @override
   String get requestWeightHelp => 'بين 0.01 و100 كغ.';
@@ -2880,6 +2907,9 @@ class LAr extends L {
 
   @override
   String get requestAckAllRequired => 'أكّد جميع النقاط الخمس قبل النشر.';
+
+  @override
+  String get requestDraftKept => 'احتفظنا بما أدخلته في المرة السابقة.';
 
   @override
   String get requestPostAction => 'انشر هذا الطلب';
