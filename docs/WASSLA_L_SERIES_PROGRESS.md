@@ -74,6 +74,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | UI | Interface polish: trip details itinerary, readable selected chips, edge-to-edge carousels, compact Home (UI-01 to UI-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-ph5nzq` | #91 | `4462986` | `docs/PHASE_UI_SERIES_INTERFACE.md` |
 | PT | A parcel's times on its cities' clocks: pickup window, deadline and search cards | Opus (lead) and DeepSeek | max | merged | `claude/parcel-city-times` | #93 | `404808f` | `docs/PHASE_PT_PARCEL_CITY_TIMES.md` |
 | PT-2 | A deal's times on its cities' clocks: deal route, handover windows, schedule changes | Opus (lead) and DeepSeek | max | merged | `claude/deal-city-times` | #94 | `78b91b9` | `docs/PHASE_PT_PARCEL_CITY_TIMES.md` |
+| P2 | Payment recovery and unpaid parcels: Chargily checkout, Start over, Boost only once published (N-02, N-06) | Opus (lead) and DeepSeek | max | in_review | `claude/project-thread-eqb2s0` | | | `docs/PHASE_P2_PAYMENT_RECOVERY.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1166,6 +1167,15 @@ detail and every search card; trip cards date a departure on the first stop's cl
 requests and cards now carry `time_zone`. No stored value, price or match changed. A deal's legs and
 handover windows followed in PT-2 (deal route and schedule changes). Details in the
 [phase record](PHASE_PT_PARCEL_CITY_TIMES.md).
+
+### P2 (N-02, N-06). Payment recovery and unpaid parcels
+
+Second-round findings of 2026-12-02 (addendum section 27). The Chargily failure came from the test
+API's `http` checkout link, which the phone refused; Continue then handed back the same link until it
+expired. The server now upgrades it to `https`, and a payer can Start over (`restart: true`, the old
+checkout closed at its provider first). Boost is accepted only once a request is open, and an unpaid
+request says so. A real Chargily payment on a phone waits on Ismail's deploy and build. Details in the
+[phase record](PHASE_P2_PAYMENT_RECOVERY.md).
 
 ## Questions for Ismail
 

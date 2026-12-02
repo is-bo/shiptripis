@@ -38,6 +38,7 @@ from apps.finance.models import (
     ScheduledJob,
 )
 from apps.finance import views as finance_views
+from apps.finance.serializers import GuestCheckoutCreateSerializer
 from apps.finance.operations import (
     FinanceOperationsError,
     payment_attention_queryset,
@@ -265,6 +266,8 @@ class GuestTokenValidationTests(GuestPaymentTestCase):
 
 class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_can_open_a_checkout_and_see_only_the_amount(self):
+        # The guest contract stays exactly as it was: no restart to ignore.
+        assert "restart" not in GuestCheckoutCreateSerializer().fields
         response = self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
             {"provider": "stripe"},

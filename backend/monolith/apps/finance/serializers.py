@@ -424,6 +424,7 @@ class CheckoutCreateSerializer(serializers.Serializer):
     """
 
     provider = serializers.ChoiceField(choices=PaymentProvider.choices)
+    restart = serializers.BooleanField(required=False, default=False)
 
     _FORBIDDEN = (
         "amount",
@@ -490,6 +491,8 @@ class GuestCheckoutCreateSerializer(CheckoutCreateSerializer):
     or Deal authority and is never included in a guest read response.
     """
 
+    # A guest never restarts: the open checkout is the member owner's.
+    restart = None
     email = serializers.EmailField(
         max_length=254,
         required=False,

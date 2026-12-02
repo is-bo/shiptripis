@@ -770,3 +770,16 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   when the member has nothing posted: the section is then absent, because the member's own section
   already says nothing is posted. Trips (or parcels) leaving soon come before the member's own
   section and scroll sideways, one card and a peek of the next.
+
+## 27. Payment recovery and unpaid parcels (Ismail, 2026-12-02)
+
+- **A payer is never trapped on an open checkout.** A checkout link is always `https` (Chargily's
+  `http` test link is upgraded on the server). The phone opens it in the browser app, then in an
+  in-app browser tab, still the provider's own page. An open checkout is one card, "Your payment is
+  waiting", with Continue payment, Start over and the other rails; after a failed open it says so
+  and also offers "Copy payment link". **Start over** closes the old checkout at its provider first
+  and opens a new one; a payment taken or settling through the old checkout is never replaced.
+- **Boost is offered only once a request is published** (`open`), as decided in J7E: not at
+  creation and not while the deposit is unpaid. An unpaid request shows "Not published yet" and
+  "Deposit unpaid", with Pay deposit (or Continue payment) and Cancel, and no Boost or approached
+  travelers.

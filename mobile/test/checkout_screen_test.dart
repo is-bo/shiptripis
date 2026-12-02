@@ -174,7 +174,7 @@ void main() {
         final l = lookupL(const Locale('en'));
         final title = switch (state) {
           'ready' => l.paymentChooseProvider,
-          'resumable' => l.paymentContinueTitle,
+          'resumable' => l.paymentWaitingTitle,
           'guest_paying' => l.guestPayingNowTitle,
           'settling' => l.payResultStillCheckingTitle,
           'in_progress' => l.paymentInProgressTitle,
@@ -213,7 +213,7 @@ void main() {
           await tester.pumpAndSettle();
           final l = lookupL(locale);
 
-          expect(find.text(l.paymentContinueTitle), findsOneWidget);
+          expect(find.text(l.paymentWaitingTitle), findsOneWidget);
           expect(find.text(l.paymentContinueAction), findsOneWidget);
           expect(find.text(l.paymentCheckAgain), findsOneWidget);
 
@@ -288,7 +288,7 @@ void main() {
     await tester.tap(find.text(l.payResultBackToPayment));
     await tester.pumpAndSettle();
 
-    expect(find.text(l.paymentContinueTitle), findsOneWidget);
+    expect(find.text(l.paymentWaitingTitle), findsOneWidget);
     expect(find.text(l.paymentPayAnotherWay), findsOneWidget);
     expect(find.text(l.paymentProviderChargily), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

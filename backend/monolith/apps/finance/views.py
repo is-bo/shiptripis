@@ -297,6 +297,7 @@ class PaymentCheckoutView(APIView):
                 order_id=order.pk,
                 provider=serializer.validated_data["provider"],
                 actor_id=request.user.id,
+                restart=serializer.validated_data["restart"],
             )
         except (
             FinanceError,

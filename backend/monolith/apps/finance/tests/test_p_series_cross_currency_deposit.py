@@ -545,13 +545,15 @@ class BoostedDealTests(CrossCurrencyCase):
 
     def test_the_boost_fee_is_inside_the_platform_total_and_the_bonus_in_the_payout(self):
         enable_test_chargily()
+        # Paying the deposit publishes the request; Boost follows publication.
+        self.pay_chargily_deposit(amount=1000)
+        self.scenario.delivery_request.refresh_from_db()
         set_boost_intent(
             delivery_request_id=self.scenario.delivery_request.pk,
             actor_id=self.scenario.sender.pk,
             amount_eur_cents=1000,
         )
         self.scenario.delivery_request.refresh_from_db()
-        self.pay_chargily_deposit(amount=1000)
         deal = self.scenario.accept(reward_eur_cents=3200)
         terms = deal.terms
 

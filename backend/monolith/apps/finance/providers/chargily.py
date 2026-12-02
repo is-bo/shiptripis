@@ -32,6 +32,7 @@ import json
 import logging
 import time
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit
 
 import requests
 from django.conf import settings
@@ -351,6 +352,15 @@ class ChargilyGateway:
         checkout_id = str(body.get("id") or "")
         checkout_url = str(body.get("checkout_url") or "")
         if not checkout_id or not checkout_url:
+            raise ProviderError("Chargily did not return a usable checkout.")
+        if checkout_url.startswith("http://"):
+            # The phone opens only https, and Chargily's test rail answers http.
+            checkout_url = "https://" + checkout_url[len("http://"):]
+        try:
+            host = urlsplit(checkout_url).hostname
+        except ValueError:
+            host = None
+        if not checkout_url.startswith("https://") or not host:
             raise ProviderError("Chargily did not return a usable checkout.")
         created_at = body.get("created_at")
         if type(created_at) is int and created_at > 0:

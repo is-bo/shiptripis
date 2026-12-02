@@ -158,16 +158,6 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         min_value=1,
         max_value=100_000_000,
     )
-    #: J2. Extra reward the sender attaches to this request. Optional, defaults
-    #: to none, editable afterwards while the request stays unmatched. The band
-    #: is enforced by `apps.boosts.services` against the active settings
-    #: revision, not by a constant here.
-    boost_eur_cents = serializers.IntegerField(
-        required=False,
-        min_value=0,
-        max_value=100_000_000,
-        default=0,
-    )
     #: J2. The posting deposit the sender chose, if they chose one. Omitting it
     #: takes the server's recommendation. Bounds are the server's.
     posting_deposit_eur_cents = serializers.IntegerField(

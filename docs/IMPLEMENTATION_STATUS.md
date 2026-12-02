@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Wassla payment recovery and unpaid parcels (P2, 2026-12-02)
+
+- Chargily checkouts open again: the test API's `http` link is upgraded to `https` on the server, and
+  the phone falls back to an in-app browser tab. A payer can "Start over" (`restart: true`), which
+  closes the old checkout at its provider before opening a new one; the open checkout is one card,
+  never an error on top of "already open", with "Copy payment link" after a failed open.
+- An unpaid request reads "Not published yet" / "Deposit unpaid", with no Boost and no approached
+  travelers; Boost is accepted only once the request is open, never at creation. No migration, nothing
+  deployed. See the [phase record](PHASE_P2_PAYMENT_RECOVERY.md).
+
 ## Wassla profile photos in the app (P3B, 2026-12-02)
 
 - Members add, change and remove a profile photo on Profile; photos show wherever a person appears by

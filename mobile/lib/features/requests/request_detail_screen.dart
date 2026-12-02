@@ -44,6 +44,7 @@ import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/location.dart';
 import '../../domain/offer.dart';
+import '../../domain/payment.dart';
 import '../../domain/pricing.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
@@ -199,6 +200,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
 
         if (request.status == RequestStatus.awaitingDeposit) ...[
           InfoNotice(
+            title: l.requestNotPublishedTitle,
             message: l.requestAwaitingDepositNotice,
             tone: StatusTone.action,
             icon: Icons.visibility_off_outlined,
@@ -408,114 +410,118 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           const SizedBox(height: AppSpace.xl),
         ],
 
-        Builder(
-          builder: (context) {
-            final pricing = ref
-                .watch(_requestPricingProvider(request.id))
-                .asData
-                ?.value;
-            final boostAmount = pricing?.boost.amount ?? request.boostEur;
-            final isBoosted = boostAmount != null && boostAmount.isPositive;
-            final canEditBoost = pricing?.actions.canEditBoost ?? false;
+        // Unpaid, the request is invisible to travellers: Boost is bought for
+        // a live request, so it waits for the deposit.
+        if (request.status != RequestStatus.awaitingDeposit)
+          Builder(
+            builder: (context) {
+              final pricing = ref
+                  .watch(_requestPricingProvider(request.id))
+                  .asData
+                  ?.value;
+              final boostAmount = pricing?.boost.amount ?? request.boostEur;
+              final isBoosted = boostAmount != null && boostAmount.isPositive;
+              final canEditBoost = pricing?.actions.canEditBoost ?? false;
 
-            if (!isBoosted && !canEditBoost) return const SizedBox.shrink();
+              if (!isBoosted && !canEditBoost) return const SizedBox.shrink();
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionHeader(title: l.boostSectionTitle),
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (isBoosted) ...[
-                        // "Active Boost: €5.00" and a pill that repeats the
-                        // section title do not fit side by side in any of the
-                        // three languages — this row overflowed by 211 points
-                        // in English at 411 wide. The amount is the sentence
-                        // worth reading, so it takes the room and wraps; the
-                        // pill keeps its natural width.
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l.boostCurrentActive(
-                                  boostAmount.format(locale),
-                                ),
-                                style: text.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: c.brandInk,
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionHeader(title: l.boostSectionTitle),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (isBoosted) ...[
+                          // "Active Boost: €5.00" and a pill that repeats the
+                          // section title do not fit side by side in any of the
+                          // three languages — this row overflowed by 211 points
+                          // in English at 411 wide. The amount is the sentence
+                          // worth reading, so it takes the room and wraps; the
+                          // pill keeps its natural width.
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l.boostCurrentActive(
+                                    boostAmount.format(locale),
+                                  ),
+                                  style: text.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: c.brandInk,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: AppSpace.sm),
-                            StatusPill(
-                              label: l.boostSectionTitle,
-                              tone: StatusTone.good,
-                              icon: Icons.rocket_launch_rounded,
-                              compact: true,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpace.xs),
-                        Text(
-                          l.boostExplainer,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
+                              const SizedBox(width: AppSpace.sm),
+                              StatusPill(
+                                label: l.boostSectionTitle,
+                                tone: StatusTone.good,
+                                icon: Icons.rocket_launch_rounded,
+                                compact: true,
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: AppSpace.md),
-                      ] else ...[
-                        // Boost is no longer offered while the request is
-                        // being written (J7A), so this card is the first time
-                        // the sender meets it. It says why it is appearing
-                        // now — the request is live — rather than assuming
-                        // they turned it down earlier.
-                        Text(
-                          l.boostPostPublicationOnly,
-                          style: text.bodyMedium,
-                        ),
-                        const SizedBox(height: AppSpace.xs),
-                        Text(
-                          l.boostExplainer,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            l.boostExplainer,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpace.md),
+                          const SizedBox(height: AppSpace.md),
+                        ] else ...[
+                          // Boost is no longer offered while the request is
+                          // being written (J7A), so this card is the first time
+                          // the sender meets it. It says why it is appearing
+                          // now — the request is live — rather than assuming
+                          // they turned it down earlier.
+                          Text(
+                            l.boostPostPublicationOnly,
+                            style: text.bodyMedium,
+                          ),
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            l.boostExplainer,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.md),
+                        ],
+                        if (canEditBoost)
+                          AppButton(
+                            label: isBoosted
+                                ? l.boostEditAction
+                                : l.boostAddAction,
+                            variant: isBoosted
+                                ? AppButtonVariant.secondary
+                                : AppButtonVariant.primary,
+                            icon: Icons.rocket_launch_outlined,
+                            onPressed: () => context.pushNamed(
+                              Routes.requestBoost,
+                              pathParameters: {'id': '${request.id}'},
+                            ),
+                          )
+                        else if (isBoosted)
+                          Text(
+                            l.boostNotEditable,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textTertiary,
+                            ),
+                          ),
                       ],
-                      if (canEditBoost)
-                        AppButton(
-                          label: isBoosted
-                              ? l.boostEditAction
-                              : l.boostAddAction,
-                          variant: isBoosted
-                              ? AppButtonVariant.secondary
-                              : AppButtonVariant.primary,
-                          icon: Icons.rocket_launch_outlined,
-                          onPressed: () => context.pushNamed(
-                            Routes.requestBoost,
-                            pathParameters: {'id': '${request.id}'},
-                          ),
-                        )
-                      else if (isBoosted)
-                        Text(
-                          l.boostNotEditable,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textTertiary,
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpace.xl),
-              ],
-            );
-          },
-        ),
+                  const SizedBox(height: AppSpace.xl),
+                ],
+              );
+            },
+          ),
 
-        _MatchesSection(requestId: request.id),
+        if (request.status != RequestStatus.awaitingDeposit)
+          _MatchesSection(requestId: request.id),
 
         if (request.status.isCancellableAsRequest) ...[
           const SizedBox(height: AppSpace.xxl),
@@ -533,11 +539,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
 
   Widget? _footer(BuildContext context, L l, DeliveryRequest request) =>
       switch (request.status) {
-        RequestStatus.awaitingDeposit => AppButton(
-          label: l.requestPayDepositAction,
-          icon: Icons.account_balance_wallet_rounded,
-          onPressed: () => context.openDeposit(request.id),
-        ),
+        RequestStatus.awaitingDeposit => _depositFooter(context, l, request),
         RequestStatus.open => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -564,6 +566,22 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         _ => null,
       };
 
+  /// Unpaid requests only: a sender who already started paying is told to
+  /// continue that payment rather than start one.
+  Widget _depositFooter(BuildContext context, L l, DeliveryRequest request) {
+    final order = ref
+        .watch(postingDepositProvider(request.id))
+        .asData
+        ?.value
+        .order;
+    final resumable = order?.checkoutState == CheckoutState.resumable;
+    return AppButton(
+      label: resumable ? l.paymentContinueAction : l.requestPayDepositAction,
+      icon: Icons.account_balance_wallet_rounded,
+      onPressed: () => context.openDeposit(request.id),
+    );
+  }
+
   String _placeLabel(AppLocation place) =>
       place.isExact ? place.displayLabel : place.coarseLabel;
 }
@@ -574,9 +592,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
 
 /// Travellers this request has been proposed to.
 ///
-/// Shown at every status, including finished ones: "who did I approach and
-/// what came of it" is exactly the question a sender asks about a request that
-/// went nowhere.
+/// Shown once the request is published, including finished ones: "who did I
+/// approach and what came of it" is exactly the question a sender asks about a
+/// request that went nowhere. Unpaid, the request is invisible to travellers,
+/// so there is nobody to list.
 class _MatchesSection extends ConsumerWidget {
   const _MatchesSection({required this.requestId});
 

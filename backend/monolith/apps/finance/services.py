@@ -1552,6 +1552,7 @@ def start_checkout(
     guest_link: GuestPaymentLink | None = None,
     policy: Phase3Policy | None = None,
     guest_email: str = "",
+    restart: bool = False,
 ) -> CheckoutSession:
     """Open a hosted checkout for an order.
 
@@ -1572,7 +1573,8 @@ def start_checkout(
     settled first (`settle_checkout`), with no lock held, and only its
     provider's confirmation lets the next look go on. Every case that cannot
     be settled now answers `CheckoutInProgress`, and a session is returned
-    only with a URL to visit.
+    only with a URL to visit. A `restart` never hands the owner's own open
+    checkout back: it is closed and replaced, the same path another rail takes.
     """
 
     policy = policy or phase3_policy()
@@ -1596,6 +1598,7 @@ def start_checkout(
             gateway=gateway,
             guest_email=guest_email,
             refused=refused,
+            restart=restart,
         )
         refused = None
         if action == "reuse":
@@ -1778,6 +1781,7 @@ def _checkout_step(
     gateway,
     guest_email: str,
     refused: tuple[int, datetime | None] | None,
+    restart: bool,
 ) -> tuple[str, PaymentAttempt]:
     """One look at the order's checkouts under the order lock (G1).
 
@@ -1816,7 +1820,7 @@ def _checkout_step(
         )
         facts = CheckoutFacts(
             order, attempts, actor_id, guest_link, {provider}, timezone.now(),
-            provider=provider, refused=refused,
+            provider=provider, refused=refused, resume_allowed=not restart,
         )
         decision = checkout_gate(facts)
         if isinstance(decision.refusal, GuestLinkInvalid):
@@ -1838,7 +1842,9 @@ def _checkout_step(
 
         # The preflight can take time. Check expiry at handoff and date any new claim here.
         now = timezone.now()
-        decision = checkout_gate(replace(facts, at=now, resume_allowed=resume_allowed))
+        decision = checkout_gate(replace(
+            facts, at=now, resume_allowed=not restart and resume_allowed
+        ))
         if decision.refusal is not None:
             raise decision.refusal
         if decision.action != "reuse":

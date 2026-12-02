@@ -1597,10 +1597,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         heightCm: documents ? null : parseDecimalInput(_height.text),
         declaredValueEurCents: AppAmountField.centsOf(_declaredValue) ?? 0,
         senderProposedRewardEurCents: AppAmountField.centsOf(_reward) ?? 0,
-        // No `boostEurCents`. A request is created with no Boost at all
-        // (J7A): the draft's default keeps `boost_eur_cents` out of the body,
-        // and the server's creation contract defaults it to zero. Boost is a
-        // decision the sender makes on a request that is already published.
         title: _title.text.trim(),
         // Documents hide the description and forbid a weight the server
         // weighs itself; nothing hidden travels, and fragile is stated false

@@ -23,9 +23,10 @@ ranking pair's expiry is the request's own `deadline_at`, which is the instant
 the request stops being matchable anyway.
 
 *Editable until it is committed, immutable after.* `set_boost_intent` refuses
-on any status but `open` or `awaiting_deposit`, so the moment an offer is
-accepted the amount the Traveler was shown is the amount that binds. A sender
-cannot reduce Traveler compensation after commitment.
+on any status but `open`, so a Boost is offered only once the request is
+published and until an offer is accepted. The moment one is accepted, the
+amount the Traveler was shown is the amount that binds; a sender cannot reduce
+Traveler compensation after commitment.
 
 *Frozen once, consumed once.* Acceptance copies the amount and the rate into
 `DealTermsSnapshot`; funding clears `boost_eur_cents` on the request. An unfunded
@@ -93,11 +94,11 @@ BOOST_FIELDS = ("boost_eur_cents", "ranking_boost_weight", "ranking_boost_expire
 #: The two ranking columns alone, under the name earlier phases used.
 RANKING_FIELDS = ("ranking_boost_weight", "ranking_boost_expires_at")
 
-#: The request statuses in which a sender may still change their Boost. Both
-#: are pre-commitment: `awaiting_deposit` is the sender's own unpublished
-#: request, `open` is published and unmatched. Everything else is either
-#: committed to a Traveler or terminal.
-EDITABLE_STATUSES = (
+#: The request statuses before any Traveler is committed: the sender's own
+#: unpublished request and the published unmatched one. Boost editing uses
+#: `open` alone; these decide when the request is still the sender's to cancel
+#: and its terms are still provisional.
+PRE_COMMITMENT_STATUSES = (
     ParcelRequest.Status.AWAITING_DEPOSIT,
     ParcelRequest.Status.OPEN,
 )
@@ -228,10 +229,10 @@ def _assert_editable(request, *, actor_id: int) -> None:
 
     if request.sender_id != actor_id:
         raise NotAuthorized("Only the sender may change their own request's boost.")
-    if request.status not in EDITABLE_STATUSES:
-        # Includes every committed state. Once an offer is accepted the amount
-        # the Traveler was shown is the amount that binds, so no path here can
-        # reduce Traveler compensation after commitment.
+    if request.status != ParcelRequest.Status.OPEN:
+        # Boost is offered only once the request is published, and every
+        # committed state is refused: the amount the Traveler was shown when
+        # they accepted is the amount that binds.
         raise BoostError(
             "This request's boost is no longer editable.",
             code="boost_request_not_active",
@@ -624,7 +625,7 @@ def boost_state(*, delivery_request: DeliveryRequest, viewer_id: int) -> dict:
     at = timezone.now()
     amount = int(delivery_request.boost_eur_cents or 0)
     is_owner = delivery_request.sender_id == viewer_id
-    editable_status = delivery_request.status in EDITABLE_STATUSES
+    editable_status = delivery_request.status == ParcelRequest.Status.OPEN
     deadline = delivery_request.deadline_at
 
     economics: dict | None = None

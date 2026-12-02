@@ -504,7 +504,7 @@ class LFr extends L {
   String get deliveriesEmptyAwaitingBody => 'Rien n’attend votre action.';
 
   @override
-  String get requestStatusAwaitingDeposit => 'Acompte requis';
+  String get requestStatusAwaitingDeposit => 'Acompte non payé';
 
   @override
   String get requestStatusOpen => 'Recherche d’un voyageur';
@@ -2927,21 +2927,31 @@ class LFr extends L {
       'Essayez un autre moyen de paiement.';
 
   @override
-  String get paymentContinueTitle => 'Un paiement est déjà en cours';
+  String get paymentContinueAction => 'Continuer le paiement';
 
   @override
-  String get paymentContinueBody =>
-      'Terminez le paiement déjà démarré plutôt que d’en ouvrir un second.';
+  String get paymentWaitingTitle => 'Votre paiement est en attente';
 
   @override
-  String get paymentContinueAction => 'Continuer votre paiement';
+  String get paymentWaitingBody =>
+      'Vous avez commencé ce paiement sans le terminer. Reprenez là où vous en étiez, ou recommencez.';
+
+  @override
+  String get paymentOpenFailedTitle =>
+      'Nous n’avons pas pu ouvrir la page de paiement';
+
+  @override
+  String get paymentOpenFailedBody =>
+      'Votre paiement n’a pas été confirmé. Réessayez, ou recommencez avec une nouvelle page de paiement.';
+
+  @override
+  String get paymentStartOver => 'Recommencer';
+
+  @override
+  String get paymentCopyLink => 'Copier le lien de paiement';
 
   @override
   String get paymentPayAnotherWay => 'Ou payez autrement';
-
-  @override
-  String get paymentCouldNotOpen =>
-      'Nous n’avons pas pu ouvrir la page de paiement. Vérifiez qu’un navigateur est installé.';
 
   @override
   String get paymentCheckAgain => 'Vérifier à nouveau';
@@ -3061,6 +3071,9 @@ class LFr extends L {
   @override
   String get requestNoMatchesYet =>
       'Vous n’avez encore fait de proposition à personne.';
+
+  @override
+  String get requestNotPublishedTitle => 'Pas encore en ligne';
 
   @override
   String get requestAwaitingDepositNotice =>

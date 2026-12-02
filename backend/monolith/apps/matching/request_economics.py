@@ -138,9 +138,9 @@ def saved_request_terms(delivery_request, *, chosen_economics: dict | None) -> d
     terms are the only truth; the request's own Boost column is not.
     """
 
-    from apps.boosts.services import EDITABLE_STATUSES  # noqa: WPS433
+    from apps.boosts.services import PRE_COMMITMENT_STATUSES  # noqa: WPS433
 
-    if delivery_request.status in EDITABLE_STATUSES:
+    if delivery_request.status in PRE_COMMITMENT_STATUSES:
         if chosen_economics is None:
             return unavailable_request_terms()
         terms = project_request_terms(

@@ -34,7 +34,6 @@ from apps.accounts.permissions import EmailVerifiedToWrite
 from apps.core import channels, redis_bus
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
-from apps.core.phase4_policy import InvalidPhase4Policy, phase4_policy
 from apps.core.storage import (
     ImageRejected,
     ext_for_content_type,
@@ -358,34 +357,6 @@ class DeliveryV1CreateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # A Boost posted with the request is bounded by the same policy band as
-        # one set afterwards. The serializer's range is only the representation
-        # guard; the band is an operator decision that changes without a deploy,
-        # so it is enforced against the active revision here.
-        boost_eur_cents = int(data.get("boost_eur_cents") or 0)
-        if boost_eur_cents:
-            from apps.boosts.services import (  # noqa: WPS433 (one-way app deps)
-                BoostError,
-                validate_boost_amount,
-            )
-
-            try:
-                validate_boost_amount(
-                    amount_eur_cents=boost_eur_cents, policy=phase4_policy()
-                )
-            except BoostError as exc:
-                payload = {"code": exc.code, "detail": str(exc)}
-                payload.update(exc.details())
-                return Response(payload, status=status.HTTP_400_BAD_REQUEST)
-            except (NoActiveBusinessSettings, InvalidPhase4Policy) as exc:
-                return Response(
-                    {
-                        "code": getattr(exc, "code", "boost_policy_unavailable"),
-                        "detail": str(exc),
-                    },
-                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
-                )
-
         try:
             return self._create(
                 request=request,
@@ -398,7 +369,6 @@ class DeliveryV1CreateView(APIView):
                 deposit_required=deposit_required,
                 initial_status=initial_status,
                 price_quote=price_quote,
-                boost_eur_cents=boost_eur_cents,
                 weight_kg=weight_kg,
             )
         except _DepositRefused as refusal:
@@ -417,7 +387,6 @@ class DeliveryV1CreateView(APIView):
         deposit_required: bool,
         initial_status: str,
         price_quote,
-        boost_eur_cents: int,
         weight_kg,
     ) -> Response:
         with transaction.atomic():
@@ -458,9 +427,7 @@ class DeliveryV1CreateView(APIView):
                 )
             parcel = DeliveryRequest.objects.create(
                 sender=request.user,
-                # Deliberately zero here even when the sender posted a Boost:
-                # the transition below moves it, so the audit trail opens on
-                # the same 0 -> chosen row a Boost set a minute later writes.
+                # A Boost is offered only once the request is published.
                 boost_eur_cents=0,
                 kind=ParcelRequest.Kind.DELIVERY,
                 status=initial_status,
@@ -499,23 +466,6 @@ class DeliveryV1CreateView(APIView):
             # that never stored never produced an id to send here.
             photo.parcel_id = parcel.parcelrequest_ptr_id
             photo.save(update_fields=["parcel"])
-
-            if boost_eur_cents:
-                from apps.boosts.models import BoostIntentEvent  # noqa: WPS433
-                from apps.boosts.services import (  # noqa: WPS433
-                    record_boost_transition,
-                )
-
-                # Derives the ranking columns and appends the first audit row,
-                # so a Boost posted with the request behaves in every way like
-                # one set a minute later -- including actually ranking once the
-                # deposit publishes the request.
-                record_boost_transition(
-                    delivery_request=parcel,
-                    reason=BoostIntentEvent.Reason.SENDER_SET,
-                    amount_eur_cents=boost_eur_cents,
-                    actor_id=request.user.id,
-                )
 
             deposit_order = None
             if deposit_required:
