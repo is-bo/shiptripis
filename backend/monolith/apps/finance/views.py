@@ -10,14 +10,14 @@
     GET  /api/parcels/<id>/posting-deposit                deposit quote + status
     GET  /api/deals/<id>/payment                          outstanding balance
     GET  /api/payouts                                     my traveler earnings
-    POST /api/admin/payouts/<id>/complete                 admin manual settlement
     POST /api/admin/payments/orders/<reference>/refund    admin refund
     GET  /api/payments/guest/<token>                      minimal guest surface
     POST /api/payments/guest/<token>/checkout             guest checkout
 
-Authorization is object-level everywhere: an order is visible to its owner and
-to staff, a payout to its traveler and to staff, and the guest surface is
-reachable only by presenting an unguessable capability that carries no identity.
+Authorization is object-level everywhere: an order is visible to its owner, a
+payout to its traveler, and the guest surface is reachable only by presenting
+an unguessable capability that carries no identity. Staff powers over finance
+live only in the console's staff API (`apps.admin_panel`).
 """
 
 from __future__ import annotations
@@ -37,7 +37,6 @@ from apps.admin_panel.staff_api import StaffAPIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.pagination import paginated_array_response
-from apps.core.permissions import CanSettlePayouts
 from apps.admin_panel.permissions import CanIssueRefunds, CanSettleManualRefunds
 from apps.admin_panel.services import record_admin_action
 from apps.deals.models import Deal
@@ -48,7 +47,6 @@ from .models import (
     PaymentAttempt,
     PaymentOrder,
     PaymentRefund,
-    Payout,
 )
 from .policy import InvalidPaymentPolicy, phase3_policy
 from .providers import ProviderError, available_providers
@@ -57,7 +55,6 @@ from .serializers import (
     CheckoutCreateSerializer,
     GuestCheckoutCreateSerializer,
     GuestLinkCreateSerializer,
-    ManualPayoutCompleteSerializer,
     ManualRefundSettleSerializer,
     PaymentOrderSerializer,
     PaymentOrderSummarySerializer,
@@ -84,7 +81,6 @@ from .services import (
     settle_refund_manually,
     revoke_guest_link,
     start_checkout,
-    complete_manual_payout,
 )
 
 logger = logging.getLogger(__name__)
@@ -200,7 +196,7 @@ def _order_queryset():
 
 def _owned_order(request: Request, reference: str) -> PaymentOrder:
     order = get_object_or_404(_order_queryset(), public_reference=reference)
-    if order.owner_id != request.user.id and not request.user.is_staff:
+    if order.owner_id != request.user.id:
         raise NotAuthorized("This payment does not belong to you.")
     return order
 
@@ -494,7 +490,7 @@ class PostingDepositView(APIView):
             ),
             pk=pk,
         )
-        if delivery_request.sender_id != request.user.id and not request.user.is_staff:
+        if delivery_request.sender_id != request.user.id:
             return _finance_error_response(
                 NotAuthorized("Only the sender may see this deposit.")
             )
@@ -597,10 +593,7 @@ class DealPaymentView(APIView):
         deal = get_object_or_404(
             Deal.objects.select_related("terms", "delivery_request"), pk=pk
         )
-        if (
-            request.user.id not in (deal.sender_id, deal.traveler_id)
-            and not request.user.is_staff
-        ):
+        if request.user.id not in (deal.sender_id, deal.traveler_id):
             return _finance_error_response(
                 NotAuthorized("Only a party may see this deal's payment state.")
             )
@@ -638,7 +631,7 @@ class DealPaymentView(APIView):
 
         # The traveler is a party to the Deal but not to the sender's payment.
         # They learn that it is funded, not how it was paid.
-        if request.user.id == deal.traveler_id and not request.user.is_staff:
+        if request.user.id == deal.traveler_id:
             payload["order"] = {
                 "status": order.status,
                 "outstanding_eur_cents": order.outstanding_eur_cents,
@@ -691,36 +684,6 @@ class PayoutDetailView(APIView):
         response = Response(payout_status(payout))
         response["Cache-Control"] = "no-store, private"
         return response
-
-
-class AdminManualPayoutView(StaffAPIView):
-    """Record an operator settlement. Refused until Phase 4 releases the payout."""
-
-    permission_classes = (CanSettlePayouts,)
-
-    def post(self, request: Request, pk: int) -> Response:
-        serializer = ManualPayoutCompleteSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        try:
-            payout = complete_manual_payout(
-                payout_id=pk,
-                admin_actor_id=request.user.id,
-                payout_currency=data["payout_currency"],
-                payout_amount_minor=data["payout_amount_minor"],
-                reference=data["reference"],
-                fx_rate_micros=data.get("fx_rate_micros"),
-                receipt_url=data.get("receipt_url", ""),
-                notes=data.get("notes", ""),
-            )
-        except Payout.DoesNotExist:
-            return Response(
-                {"code": "payout_not_found", "detail": "No such payout."},
-                status=http.HTTP_404_NOT_FOUND,
-            )
-        except FinanceError as exc:
-            return _finance_error_response(exc)
-        return Response(PayoutSerializer(payout).data)
 
 
 class AdminRefundView(StaffAPIView):

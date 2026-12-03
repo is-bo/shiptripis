@@ -1,8 +1,8 @@
 """URL configuration for the V1 disputes domain.
 
-Mounted under ``/api/`` alongside the other Deal-scoped capabilities. The party
-routes require authentication and Deal membership; the operations routes require
-a named Django permission, checked by `apps.core.permissions`.
+Mounted under ``/api/`` alongside the other Deal-scoped capabilities. Every
+route here requires authentication and Deal membership; staff powers over
+disputes live only in the console's staff API (``apps.admin_panel``).
 """
 
 from __future__ import annotations
@@ -10,9 +10,6 @@ from __future__ import annotations
 from django.urls import path
 
 from .views import (
-    AdminDealNoShowView,
-    AdminDisputeResolveView,
-    AdminDisputeStatusView,
     DealDisputesView,
     DisputeDetailView,
     DisputeEvidenceUrlView,
@@ -44,20 +41,5 @@ urlpatterns = [
         "disputes/<int:pk>/evidence/<int:evidence_id>/url",
         DisputeEvidenceUrlView.as_view(),
         name="disputes-evidence-url",
-    ),
-    path(
-        "admin/disputes/<int:pk>/status",
-        AdminDisputeStatusView.as_view(),
-        name="disputes-admin-status",
-    ),
-    path(
-        "admin/disputes/<int:pk>/resolve",
-        AdminDisputeResolveView.as_view(),
-        name="disputes-admin-resolve",
-    ),
-    path(
-        "admin/deals/<int:pk>/no-show",
-        AdminDealNoShowView.as_view(),
-        name="deals-admin-no-show",
     ),
 ]

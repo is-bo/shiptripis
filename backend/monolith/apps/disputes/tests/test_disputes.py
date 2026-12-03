@@ -596,7 +596,7 @@ class DisputeApiTests(TestCase):
         )
         support = grant(self.scenario.outsider, "Support")
         refused = staff_client_for(support).post(
-            reverse("disputes-admin-resolve", args=[dispute.pk]),
+            reverse("admin-dispute-resolve", args=[dispute.pk]),
             {"resolution": Dispute.Resolution.FULL_TRAVELER_PAYOUT},
             format="json",
         )
@@ -604,7 +604,7 @@ class DisputeApiTests(TestCase):
 
         finance = grant(self.scenario.admin, "Finance")
         allowed = staff_client_for(finance).post(
-            reverse("disputes-admin-resolve", args=[dispute.pk]),
+            reverse("admin-dispute-resolve", args=[dispute.pk]),
             {"resolution": Dispute.Resolution.FULL_TRAVELER_PAYOUT},
             format="json",
         )
@@ -616,7 +616,7 @@ class DisputeApiTests(TestCase):
         record_recipient(scenario)
         support = grant(scenario.outsider, "Support")
         refused = staff_client_for(support).post(
-            reverse("deals-admin-no-show", args=[scenario.deal.pk]),
+            reverse("admin-deal-no-show", args=[scenario.deal.pk]),
             {"party": Deal.NoShowParty.TRAVELER},
             format="json",
         )
@@ -624,7 +624,7 @@ class DisputeApiTests(TestCase):
 
         ops = grant(scenario.admin, "Ops")
         allowed = staff_client_for(ops).post(
-            reverse("deals-admin-no-show", args=[scenario.deal.pk]),
+            reverse("admin-deal-no-show", args=[scenario.deal.pk]),
             {"party": Deal.NoShowParty.TRAVELER},
             format="json",
         )

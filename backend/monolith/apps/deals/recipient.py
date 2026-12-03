@@ -182,7 +182,7 @@ def set_recipient(
 
 
 def recipient_projection(
-    *, deal: Deal, recipient: DealRecipient | None, viewer_id: int, is_staff: bool
+    *, deal: Deal, recipient: DealRecipient | None, viewer_id: int
 ) -> dict | None:
     """What one viewer may know about the recipient.
 
@@ -193,7 +193,7 @@ def recipient_projection(
 
     if recipient is None:
         return None
-    if is_staff or viewer_id == deal.sender_id:
+    if viewer_id == deal.sender_id:
         return {
             "full_name": recipient.full_name,
             "email": recipient.email,

@@ -270,14 +270,10 @@ class DealSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         return getattr(user, "id", None)
 
-    def _is_staff(self) -> bool:
-        request = self.context.get("request")
-        return bool(getattr(getattr(request, "user", None), "is_staff", False))
-
     # -- computed blocks ----------------------------------------------------
 
     def get_timeline(self, deal: Deal) -> list[dict]:
-        return deal_timeline(deal.events.all(), is_staff=self._is_staff())
+        return deal_timeline(deal.events.all())
 
     def get_recipient(self, deal: Deal) -> dict | None:
         recipient = getattr(deal, "recipient", None)
@@ -285,7 +281,6 @@ class DealSerializer(serializers.ModelSerializer):
             deal=deal,
             recipient=recipient,
             viewer_id=self._viewer_id(),
-            is_staff=self._is_staff(),
         )
 
     def get_handover(self, deal: Deal) -> dict:
@@ -357,9 +352,7 @@ class DealSerializer(serializers.ModelSerializer):
     def get_ratings(self, deal: Deal) -> dict:
         from apps.ratings.services import rating_state
 
-        return rating_state(
-            deal=deal, viewer_id=self._viewer_id(), is_staff=self._is_staff()
-        )
+        return rating_state(deal=deal, viewer_id=self._viewer_id())
 
     def get_cancellation(self, deal: Deal) -> dict:
         """Whether a cancel button should exist, without pricing it.
@@ -423,9 +416,7 @@ class DealSerializer(serializers.ModelSerializer):
 
         from .route import funded_route
 
-        return funded_route(
-            deal=deal, viewer_id=self._viewer_id(), is_staff=self._is_staff()
-        )
+        return funded_route(deal=deal, viewer_id=self._viewer_id())
 
 
 class DealRecipientWriteSerializer(serializers.Serializer):

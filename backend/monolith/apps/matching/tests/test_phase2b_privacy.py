@@ -265,14 +265,18 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
         assert _furthest_meters(survivors) >= 4_000, _furthest_meters(survivors)
 
     def test_the_internal_admin_payload_keeps_its_diagnostics(self):
-        """`GET /matches/explain` is IsAdminUser and deliberately keeps them.
+        """The console's explain route deliberately keeps its diagnostics.
 
         A parcel joins and leaves the route at stops, so the diagnostics carry
         a stop position and no detour: nothing a solver could narrow.
         """
 
-        response = self._client(self.admin).get(
-            reverse("matches-explain-v1"),
+        from apps.admin_panel.tests.two_step_helpers import staff_login
+
+        console = APIClient()
+        staff_login(console, self.admin)
+        response = console.get(
+            reverse("admin-matches-explain"),
             {
                 "parcel_id": self.delivery_request.pk,
                 "journey_id": self.journey.pk,

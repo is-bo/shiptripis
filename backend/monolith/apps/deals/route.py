@@ -39,7 +39,7 @@ from .models import Deal
 BASIS_FUNDED_SNAPSHOT = "funded_snapshot"
 
 
-def funded_route(*, deal: Deal, viewer_id: int | None, is_staff: bool = False):
+def funded_route(*, deal: Deal, viewer_id: int | None):
     """The ordered carrying route, or `None` when it must not be shown.
 
     Served from `Deal.arrival_snapshot["route"]`, which was frozen inside the

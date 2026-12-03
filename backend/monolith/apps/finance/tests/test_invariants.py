@@ -613,7 +613,7 @@ class PayoutGateTests(TestCase):
         client = APIClient()
         staff_login(client, self.scenario.admin)
         response = client.post(
-            reverse("finance-admin-payout-complete", args=[self.payout.pk]),
+            reverse("admin-payout-complete", args=[self.payout.pk]),
             {
                 "payout_currency": "EUR",
                 "payout_amount_minor": 3_200,
@@ -639,7 +639,7 @@ class PayoutGateTests(TestCase):
         staff_login(client, self._grant_settle_payout())
 
         response = client.post(
-            reverse("finance-admin-payout-complete", args=[self.payout.pk]),
+            reverse("admin-payout-complete", args=[self.payout.pk]),
             {
                 "payout_currency": "EUR",
                 "payout_amount_minor": 3_200,

@@ -150,15 +150,12 @@ class DealRatingsView(APIView):
         """
 
         deal = get_object_or_404(Deal.objects.prefetch_related("ratings"), pk=pk)
-        is_staff = bool(request.user.is_staff)
-        if request.user.id not in (deal.sender_id, deal.traveler_id) and not is_staff:
+        if request.user.id not in (deal.sender_id, deal.traveler_id):
             return _error_response(
                 NotAuthorized("Only a party to this delivery may see its ratings.")
             )
         try:
-            state = rating_state(
-                deal=deal, viewer_id=request.user.id, is_staff=is_staff
-            )
+            state = rating_state(deal=deal, viewer_id=request.user.id)
         except MAPPED_FAILURES as exc:
             return _error_response(exc)
         return Response(state)

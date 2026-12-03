@@ -147,19 +147,17 @@ def project_payload(payload: dict | None) -> dict:
     }
 
 
-def project_event(event: DealEvent, *, is_staff: bool) -> dict:
+def project_event(event: DealEvent) -> dict:
     return {
         "id": event.pk,
         "kind": event.kind,
         "actor_id": event.actor_id,
-        "payload": (
-            dict(event.payload or {}) if is_staff else project_payload(event.payload)
-        ),
+        "payload": project_payload(event.payload),
         "created_at": event.created_at,
     }
 
 
-def deal_timeline(events, *, is_staff: bool = False) -> list[dict]:
+def deal_timeline(events) -> list[dict]:
     """The ordered timeline for one viewer.
 
     `events` is an already-fetched iterable (the Deal detail view prefetches
@@ -167,7 +165,7 @@ def deal_timeline(events, *, is_staff: bool = False) -> list[dict]:
     """
 
     return [
-        project_event(event, is_staff=is_staff)
+        project_event(event)
         for event in events
-        if is_staff or event.kind not in STAFF_ONLY_EVENT_KINDS
+        if event.kind not in STAFF_ONLY_EVENT_KINDS
     ]

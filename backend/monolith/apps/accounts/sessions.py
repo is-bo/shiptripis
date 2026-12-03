@@ -39,6 +39,10 @@ class SignInInterrupted(Exception):
     """Every sign-in of the account ended after this one's credentials were checked."""
 
 
+class StaffMemberSignInRefused(Exception):
+    """A staff account may not sign in to the member app."""
+
+
 def start_session(user) -> SignInSession:
     """A new live sign-in of ``user``; its id goes into the tokens as ``sid``.
 
@@ -49,11 +53,17 @@ def start_session(user) -> SignInSession:
     `end_all_sessions` takes too: if it moved, the credentials were checked
     against an account that has since changed hands, and `SignInInterrupted`
     is raised instead of issuing anything.
+
+    A staff account is refused here too (`StaffMemberSignInRefused`): its work
+    runs through the console's second-step sign-in, never the member app.
     """
 
     with transaction.atomic():
-        if lock_account(user).session_epoch != user.session_epoch:
+        locked = lock_account(user)
+        if locked.session_epoch != user.session_epoch:
             raise SignInInterrupted
+        if locked.is_staff:
+            raise StaffMemberSignInRefused
         return SignInSession.objects.create(user=user)
 
 

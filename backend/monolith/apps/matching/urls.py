@@ -14,7 +14,6 @@ from .views import (
     OfferWithdrawView,
 )
 from .v1_views import (
-    CandidateExplanationV1View,
     CompatibleRequestsV1View,
     CounterOfferV1View,
     FindTravelersV1View,
@@ -38,11 +37,6 @@ urlpatterns = [
         name="matches-compatible-requests-v1",
     ),
     path("matches/quote", PricingQuoteV1View.as_view(), name="matches-quote-v1"),
-    path(
-        "matches/explain",
-        CandidateExplanationV1View.as_view(),
-        name="matches-explain-v1",
-    ),
     path("matches/<int:pk>", MatchDetailView.as_view(), name="matches-detail"),
     path("matches/<int:pk>/cancel", MatchCancelView.as_view(), name="matches-cancel"),
     path(

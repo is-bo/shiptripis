@@ -11,7 +11,6 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -20,10 +19,17 @@ from apps.notifications.models import OutboundMessage
 from apps.notifications.outbox import cancel_message, enqueue_secret_message
 
 from . import deletion, photos
+from .authentication import MemberJWTAuthentication
 from .apple import AppleAuthError, AppleAuthUnavailable, verify_identity_token
 from .google import GoogleAuthError, GoogleAuthUnavailable, verify_id_token
 from .models import EmailVerificationCode, OAuthIdentity, PasswordResetCode, User
-from .sessions import SignInInterrupted, end_session, start_session, write_password
+from .sessions import (
+    SignInInterrupted,
+    StaffMemberSignInRefused,
+    end_session,
+    start_session,
+    write_password,
+)
 from .serializers import (
     AccountDeletionSerializer,
     AppleSignInSerializer,
@@ -44,6 +50,8 @@ GOOGLE_SIGN_IN_UNAVAILABLE = "google_sign_in_unavailable"
 APPLE_SIGN_IN_UNAVAILABLE = "apple_sign_in_unavailable"
 #: Every sign-in of the account ended twice while this one was being issued.
 SIGN_IN_INTERRUPTED = "sign_in_interrupted"
+#: A staff account tried to sign in to the member app (403).
+STAFF_ACCOUNT = "staff_account"
 #: A sign-out whose refresh token this server cannot verify as its own (400).
 SIGN_OUT_PROOF_INVALID = "sign_out_proof_invalid"
 
@@ -80,6 +88,15 @@ def _sign_in(identify: Callable[[], User]) -> Response:
             tokens = _tokens_for_user(user)
         except SignInInterrupted:
             continue
+        except StaffMemberSignInRefused:
+            return Response(
+                {
+                    "code": STAFF_ACCOUNT,
+                    "detail": "Staff accounts sign in to the Wassla console, "
+                    "not the app.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
         return Response({"user": MeSerializer(user).data, **tokens})
     return Response(
         {
@@ -134,7 +151,7 @@ class SignInView(APIView):
         return _sign_in(identify)
 
 
-class _AccessIfValid(JWTAuthentication):
+class _AccessIfValid(MemberJWTAuthentication):
     """The access token while it is valid; an expired or refused one is no
     answer rather than a 401, so the refresh token can prove the sign-in."""
 
