@@ -1,9 +1,11 @@
-"""A member's whole name goes to the member and to staff; everyone else gets the first name.
+"""A member's whole name goes to the member; everyone else on the member API gets the first name.
 
 Spec 4.2 forbids a last name on any public surface. Where the specification is
 silent (journey detail, a proposal's parties, chat, the blocked list, the
 recipient's email), the rule of package PV holds: the first name only, for the
-other party before and after funding alike, and for a guest.
+other party before and after funding alike, and for a guest. A staff account on
+the member API is any member who is not a party (S1): staff read whole names in
+the console.
 """
 
 from __future__ import annotations
@@ -76,7 +78,7 @@ class MemberNamesByAudienceTests(AcceptanceWorld, TestCase):
         assert before == {
             "owner": TRAVELER,
             "other party": "Yacine",
-            "staff": TRAVELER,
+            "staff": "Yacine",
             "guest": 401,
         }
         self.fund()
