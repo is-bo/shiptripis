@@ -80,6 +80,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | S2 | "What's inside?" instead of a required description; size asked for boxes and electronics (Small, Medium, Exact); divisor 6,000 on the console; the price explains a size-priced parcel; the offer shows what is inside and its size (N-03, N-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3dho8e` | #98 | `1b130f2` | `docs/PHASE_S2_SIZES_AND_PRICING.md` |
 | T2 | Which routes a trip carries (presets and per-pair ticks), the airport picker opening on the city's airports, and "biggest parcel I accept" on trips (N-08, N-09) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-80uago` | #99 | `438e0e6` | `docs/PHASE_T2_ROUTES_AIRPORTS_AND_SIZE.md` |
 | Money | Launch blockers M1 to M7 (refunds read back, awards paid, payout after Stripe setup, two-currency split, no bank payout past a failed slice, crash recovery, failed provider reads) and the refund policy of 2026-12-03 | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-p14zi0` | #102 | `d971746` | `docs/PHASE_MONEY_LAUNCH_BLOCKERS.md` |
+| Security | Launch blockers S1 to S6 (staff powers only through the console, ID photos never overwritten, Django 5.2 and patched libraries with scans in CI, media deleted after 90 days, technical admin for the owner only, no decision on one's own case) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-l3bb3a` | #103 | `f19ba61` | `docs/PHASE_SEC_SECURITY_BLOCKERS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1228,6 +1229,18 @@ its fee). Automatic EUR payouts never pay the bank past a failed slice and recov
 bounded replay then a metadata lookup; a failed provider read leaves the event retryable. Migrations
 `finance.0040`, `core.0012`. Follow-ups (sub-EUR 1 awards wait for staff, and four smaller gaps) in the
 [phase record](PHASE_MONEY_LAUNCH_BLOCKERS.md).
+
+### Security launch blockers S1 to S6
+
+From `docs/LAUNCH_BLOCKERS.md`. A staff account cannot sign in to the member app: its tokens and
+refreshes are refused and becoming staff ends its member sign-ins; member routes treat staff like any
+member who is not a party. ID photo uploads write new object names and Go deletes only its own
+objects. Django 5.2.20, Pillow 13.0.0, SimpleJWT 5.5.1, `pip-audit` and `govulncheck` in CI. ID,
+ticket and dispute media are deleted 90 days after the decision (held during an open dispute, at once
+for a deleted account). The technical admin is for the super admin only; staff never decide their own
+case. Migrations `admin_panel.0011`, `kyc.0003`, `trips.0015`, `disputes.0003`. Decisions taken on
+the recommended answers, Ismail's call pending; follow-ups in the
+[phase record](PHASE_SEC_SECURITY_BLOCKERS.md).
 
 ## Questions for Ismail
 
