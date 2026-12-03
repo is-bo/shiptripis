@@ -303,6 +303,7 @@ SIMPLE_JWT = {
     "JTI_CLAIM": "jti",
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    "USER_AUTHENTICATION_RULE": "apps.accounts.authentication.member_authentication_rule",
 }
 
 # --- Sign in with Google and Apple ---
