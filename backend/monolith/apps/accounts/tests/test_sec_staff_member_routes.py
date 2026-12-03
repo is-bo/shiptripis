@@ -275,6 +275,18 @@ class StaffPromotionTests(TestCase):
         )
         assert refused.status_code == 401, refused.data
 
+    def test_a_staff_account_older_member_sign_in_cannot_refresh(self):
+        session = start_session(self.member)
+        refresh = RefreshToken.for_user(self.member)
+        refresh["sid"] = session.pk.hex
+        # Made staff without its sign-ins ending, as before this rule.
+        User.objects.filter(pk=self.member.pk).update(is_staff=True)
+
+        refused = APIClient().post(
+            reverse("auth-refresh"), {"refresh": str(refresh)}, format="json"
+        )
+        assert refused.status_code == 401, refused.data
+
     def test_a_later_role_edit_does_not_end_sessions_again(self):
         assign_admin_roles(self.member, (AdminRole.SUPPORT,))
         epoch = User.objects.get(pk=self.member.pk).session_epoch

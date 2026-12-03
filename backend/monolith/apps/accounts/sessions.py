@@ -170,6 +170,10 @@ class SessionTokenRefreshSerializer(TokenRefreshSerializer):
             )
             if session is None:
                 raise TokenError("This sign-in has ended.")
+            # A sign-in made before the account became staff (or before this rule)
+            # must not mint member tokens: Go services trust any valid token.
+            if session.user.is_staff:
+                raise TokenError("Staff accounts sign in to the Wassla console, not the app.")
             try:
                 refresh.check_blacklist()
             except TokenError:
