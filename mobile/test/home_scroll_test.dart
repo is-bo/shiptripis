@@ -40,8 +40,7 @@ FakeBackend _longHome() {
       'GET',
       '/api/discovery/trips',
       discoveryPage([
-        for (var i = 1; i <= 6; i++)
-          tripCardFixture(i, name: 'Traveler $i'),
+        for (var i = 1; i <= 6; i++) tripCardFixture(i, name: 'Traveler $i'),
       ]),
     )
     ..on(
@@ -49,11 +48,7 @@ FakeBackend _longHome() {
       '/api/discovery/people',
       discoveryPage([
         for (var i = 1; i <= 6; i++)
-          profileCardFixture(
-            id: 'p-$i',
-            name: 'Person $i',
-            routes: routes,
-          ),
+          profileCardFixture(id: 'p-$i', name: 'Person $i', routes: routes),
       ]),
     )
     ..on(

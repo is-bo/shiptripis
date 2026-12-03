@@ -69,15 +69,23 @@ void main() {
       return settings;
     }
 
-    expect((await load(FakeTokenStore(themeMode: 'dark'))).themeMode,
-        ThemeMode.dark);
-    expect((await load(FakeTokenStore(themeMode: 'system'))).themeMode,
-        ThemeMode.system);
-    expect((await load(FakeTokenStore(themeMode: 'light'))).themeMode,
-        ThemeMode.light);
+    expect(
+      (await load(FakeTokenStore(themeMode: 'dark'))).themeMode,
+      ThemeMode.dark,
+    );
+    expect(
+      (await load(FakeTokenStore(themeMode: 'system'))).themeMode,
+      ThemeMode.system,
+    );
+    expect(
+      (await load(FakeTokenStore(themeMode: 'light'))).themeMode,
+      ThemeMode.light,
+    );
     expect((await load(FakeTokenStore())).themeMode, ThemeMode.light);
-    expect((await load(FakeTokenStore(themeMode: 'sepia'))).themeMode,
-        ThemeMode.light);
+    expect(
+      (await load(FakeTokenStore(themeMode: 'sepia'))).themeMode,
+      ThemeMode.light,
+    );
 
     final stored = await load(FakeTokenStore(locale: 'ar'));
     expect(stored.locale, const Locale('ar'));

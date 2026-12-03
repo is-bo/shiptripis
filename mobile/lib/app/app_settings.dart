@@ -68,9 +68,7 @@ Future<void> loadDeviceSettings(
         .where((locale) => locale.languageCode == language)
         .firstOrNull
     ..themeMode =
-        ThemeMode.values
-            .where((mode) => mode.name == appearance)
-            .firstOrNull ??
+        ThemeMode.values.where((mode) => mode.name == appearance).firstOrNull ??
         ThemeMode.light;
 }
 

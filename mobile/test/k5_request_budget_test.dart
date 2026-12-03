@@ -316,16 +316,12 @@ void main() {
     // R3: Home builds every section on the first frame, so all four discovery
     // reads are made once at cold start and never again on the way back.
     final discovery = cold.where((r) => r.path.startsWith('/api/discovery'));
-    expect(
-      discovery.map((r) => r.path).toSet(),
-      {
-        '/api/discovery/matches',
-        '/api/discovery/trips',
-        '/api/discovery/people',
-        '/api/discovery/profile/me',
-      },
-      reason: 'cold start read ${discovery.map((r) => r.path).toList()}',
-    );
+    expect(discovery.map((r) => r.path).toSet(), {
+      '/api/discovery/matches',
+      '/api/discovery/trips',
+      '/api/discovery/people',
+      '/api/discovery/profile/me',
+    }, reason: 'cold start read ${discovery.map((r) => r.path).toList()}');
     final lists = _dealLists(cold);
     expect(lists, hasLength(1), reason: 'one current-Deal read, one page');
     expect(lists.single.query['scope'], 'current');

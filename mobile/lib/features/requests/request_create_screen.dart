@@ -376,11 +376,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// decide which invalid field to scroll to first. Keeping one ordered list
   /// rather than two is what stops the two answers drifting apart.
   static const _fieldsByStep = <int, List<String>>{
-    0: [
-      'pickup_place_id',
-      'delivery_place_id',
-      'target_traveler_id',
-    ],
+    0: ['pickup_place_id', 'delivery_place_id', 'target_traveler_id'],
     1: [
       'category',
       'item_photo_media_id',
