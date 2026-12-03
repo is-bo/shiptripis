@@ -372,16 +372,23 @@ def record_refund(
     amount_eur_cents: int,
     purpose: str,
     deal_id: int | None = None,
+    sequence: int = 0,
 ) -> PostResult:
-    """Money returned to the payer. The original capture is never touched."""
+    """Money returned to the payer. The original capture is never touched.
+
+    `sequence` is how many times this refund's posting was reversed before
+    this one: the first posting is `refund:{id}`, a settlement after a reversal
+    is `refund:{id}:1`, and so on.
+    """
 
     holding_account = (
         LedgerAccount.SENDER_DEPOSIT
         if purpose == "posting_deposit"
         else LedgerAccount.DEAL_FUNDS
     )
+    key = f"refund:{refund_id}" if sequence == 0 else f"refund:{refund_id}:{sequence}"
     return post(
-        key=f"refund:{refund_id}",
+        key=key,
         kind=LedgerTransaction.Kind.REFUND,
         note=f"Refund #{refund_id} on order #{order_id}",
         legs=[
@@ -401,6 +408,55 @@ def record_refund(
                 refund_id=refund_id,
                 deal_id=deal_id,
                 note="Returned through provider",
+            ),
+        ],
+    )
+
+
+def record_refund_reversal(
+    *,
+    refund_id: int,
+    order_id: int,
+    owner_id: int,
+    amount_eur_cents: int,
+    purpose: str,
+    deal_id: int | None = None,
+) -> PostResult:
+    """The provider refused a refund we had booked as money returned.
+
+    `record_refund`'s two legs, negated, under a key that numbers every
+    reversal of this refund so a later re-settlement never hits an old key.
+    """
+
+    holding_account = (
+        LedgerAccount.SENDER_DEPOSIT
+        if purpose == "posting_deposit"
+        else LedgerAccount.DEAL_FUNDS
+    )
+    earlier = LedgerTransaction.objects.filter(
+        key__startswith=f"refund_reversal:{refund_id}:"
+    ).count()
+    return post(
+        key=f"refund_reversal:{refund_id}:{earlier + 1}",
+        kind=LedgerTransaction.Kind.CORRECTION,
+        note=f"Refund #{refund_id} failed at the provider",
+        legs=[
+            Leg(
+                account=holding_account,
+                amount_eur_cents=-amount_eur_cents,
+                user_id=owner_id,
+                order_id=order_id,
+                refund_id=refund_id,
+                deal_id=deal_id,
+                note="Refund no longer returned",
+            ),
+            Leg(
+                account=LedgerAccount.PROVIDER_CLEARING,
+                amount_eur_cents=amount_eur_cents,
+                order_id=order_id,
+                refund_id=refund_id,
+                deal_id=deal_id,
+                note="Provider returned no money",
             ),
         ],
     )

@@ -163,7 +163,7 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 
 ## How does a user cancel a delivery?
 - Delivery screen > "Cancel this delivery" > "Cancel delivery" (or "Keep it"). The button shows only if the server says cancellation is allowed. After pickup: "The parcel has already been picked up. If something's wrong, open a dispute instead."
-- Outcome text: "You'll be refunded in full." or, close to pickup, "Because it's close to pickup, the traveler is compensated for holding the space." Seeded rule: sender cancels more than 24 hours before agreed pickup = full refund; inside 24 hours = traveler gets 10% of the reward, capped at EUR 15 (settings, cancellation section). Then "Your refund is on the way."
+- Outcome text: "You'll be refunded in full." or, close to pickup, "Because it's close to pickup, the traveler is compensated for holding the space." Seeded rule: sender cancels more than 24 hours before agreed pickup = full refund; inside 24 hours = traveler gets 25% of the base reward, capped at EUR 15, and Wassla keeps its base fee (settings, cancellation section). Then "Your refund is on the way."
 - If the traveler changed the times and the sender declined, the cancellation is counted against the traveler, not the sender.
 <!-- src: mobile/lib/features/deals/cancel_screen.dart, backend core/migrations/0006_seed_phase4_business_settings.py -->
 

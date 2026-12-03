@@ -11,6 +11,11 @@ from apps.core.business_settings import (
 )
 from apps.core.models import BusinessSettingsVersion
 
+#: The owner's refund policy of 2026-12-03, seeded last; unwound first.
+REFUND_POLICY = import_module(
+    "apps.core.migrations.0012_seed_refund_policy_2026_12_03"
+)
+
 
 class BusinessSettingsTests(TestCase):
     def test_the_active_revision_is_the_latest_seeded_one(self):
@@ -25,10 +30,17 @@ class BusinessSettingsTests(TestCase):
     def test_seeded_revision_and_minor_unit_rounding(self):
         active = get_active_business_settings()
 
-        assert active.version == 8
-        # S2 prices a parcel's size at 6,000 cm³ per kg.
-        assert active.pricing_version == "v1-s2-size-pricing-1"
+        assert active.version == 9
+        # The last seed is the owner's refund policy of 2026-12-03; S2's
+        # 6,000 cm³ per kg divisor is still carried by it.
+        assert active.pricing_version == "v1-refund-policy-2026-12-03"
         assert active.policy["pricing"]["volumetric_divisor"] == 6_000
+        assert active.policy["cancellation"]["sender_late_compensation_bps"] == 2_500
+        assert (
+            active.policy["cancellation"]["sender_late_compensation_cap_eur_cents"]
+            == 1_500
+        )
+        assert active.policy["cancellation"]["sender_late_platform_fee_bps"] == 10_000
         # J2 adds its own commercial inputs without rewriting the seeded keys
         # of the removed paid boost, which stay until the approved cleanup.
         assert active.policy["boost"]["commission_rate_bps"] == 2_500
@@ -100,6 +112,7 @@ class BusinessSettingsTests(TestCase):
         s2 = import_module(
             "apps.core.migrations.0011_seed_volumetric_divisor_6000"
         )
+        REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         seeded = get_active_business_settings()
         assert seeded.pricing_version == "v1-j2-boost-reward-1"
@@ -113,6 +126,28 @@ class BusinessSettingsTests(TestCase):
         activate_business_settings(later)
 
         j2.unseed_j2(django_apps, None)
+
+        assert get_active_business_settings().pk == later.pk
+        assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
+
+    def test_refund_policy_seed_reverse_never_clobbers_a_later_operator_revision(self):
+        """The 2026-12-03 refund policy reverse steps aside for the owner.
+
+        A later revision that copies the same policy carries the same
+        cancellation values; the reverse must recognise it as a copy and leave
+        the active chain alone.
+        """
+
+        seeded = get_active_business_settings()
+        later = BusinessSettingsVersion.objects.create(
+            version=seeded.version + 1,
+            commission_rate_bps=seeded.commission_rate_bps,
+            pricing_version=seeded.pricing_version,
+            policy=seeded.policy,
+        )
+        activate_business_settings(later)
+
+        REFUND_POLICY.unseed_refund_policy(django_apps, None)
 
         assert get_active_business_settings().pk == later.pk
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
@@ -142,8 +177,9 @@ class BusinessSettingsTests(TestCase):
             "apps.core.migrations.0004_seed_phase2_business_settings"
         )
 
-        # Migrations unwind newest first: S2, J2, Boost economics, pre-launch,
-        # Phase 4, then Phase 3.
+        # Migrations unwind newest first: the refund policy, S2, J2, Boost
+        # economics, pre-launch, Phase 4, then Phase 3.
+        REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
@@ -176,10 +212,11 @@ class BusinessSettingsTests(TestCase):
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics, J2 and S2
-        # each add a revision on the way back up, so the chain lands past
-        # where it started. Nothing was rewritten, which is the point.
-        assert get_active_business_settings().version == 11
+        REFUND_POLICY.seed_refund_policy(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2, S2
+        # and the refund policy each add a revision on the way back up, so the
+        # chain lands past where it started. Nothing was rewritten.
+        assert get_active_business_settings().version == 13
 
     def test_phase3_seed_reverse_forward_roundtrip_is_non_destructive(self):
         """Rolling the payment revision back hands activation to Phase 2."""
@@ -197,6 +234,7 @@ class BusinessSettingsTests(TestCase):
         )
         phase3 = import_module("apps.core.migrations.0005_seed_phase3_payment_settings")
 
+        REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
@@ -223,10 +261,11 @@ class BusinessSettingsTests(TestCase):
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics, J2 and S2
-        # each add a revision on the way back up, so the chain lands past
-        # where it started. Nothing was rewritten, which is the point.
-        assert get_active_business_settings().version == 11
+        REFUND_POLICY.seed_refund_policy(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2, S2
+        # and the refund policy each add a revision on the way back up, so the
+        # chain lands past where it started. Nothing was rewritten.
+        assert get_active_business_settings().version == 13
 
     def test_phase3_seed_rejects_a_conflicting_existing_version_three(self):
         phase3 = import_module("apps.core.migrations.0005_seed_phase3_payment_settings")
@@ -274,6 +313,7 @@ class BusinessSettingsTests(TestCase):
             "apps.core.migrations.0006_seed_phase4_business_settings"
         )
 
+        REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
@@ -292,8 +332,9 @@ class BusinessSettingsTests(TestCase):
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
+        REFUND_POLICY.seed_refund_policy(django_apps, None)
 
-        assert get_active_business_settings().version == 11
+        assert get_active_business_settings().version == 13
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
 
     def test_phase4_seed_rejects_a_conflicting_existing_version_four(self):
@@ -320,6 +361,7 @@ class BusinessSettingsTests(TestCase):
             "apps.core.migrations.0011_seed_volumetric_divisor_6000"
         )
 
+        REFUND_POLICY.unseed_refund_policy(django_apps, None)
         s2.unseed_divisor(django_apps, None)
         j2.unseed_j2(django_apps, None)
         economics.unseed_boost_economics(django_apps, None)
@@ -333,10 +375,11 @@ class BusinessSettingsTests(TestCase):
         economics.seed_boost_economics(django_apps, None)
         j2.seed_j2(django_apps, None)
         s2.seed_divisor(django_apps, None)
-        # Re-seeding appends rather than reusing: Boost economics, J2 and S2
-        # each add a revision on the way back up, so the chain lands past
-        # where it started. Nothing was rewritten, which is the point.
-        assert get_active_business_settings().version == 11
+        REFUND_POLICY.seed_refund_policy(django_apps, None)
+        # Re-seeding appends rather than reusing: Boost economics, J2, S2
+        # and the refund policy each add a revision on the way back up, so the
+        # chain lands past where it started. Nothing was rewritten.
+        assert get_active_business_settings().version == 13
         assert BusinessSettingsVersion.objects.filter(status="active").count() == 1
 
     def test_prelaunch_seed_rejects_a_conflicting_existing_version_five(self):

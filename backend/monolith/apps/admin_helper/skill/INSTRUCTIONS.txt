@@ -515,7 +515,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 ## How do I handle Deals, no-shows, journeys and requests?
 - Deals page lists tracking number, parties, route, Traveler reward, Wassla fee, Sender total, payment state, lifecycle status and protection ("Dispute open · payout frozen", "Protected until <time>", or the payout status). Deal statuses: Offer accepted, Payment required, Funded, Pickup ready, Picked up, In transit, Delivery ready, Delivery confirmed, Protection window, Completed, Cancelled, Expired, Payment failed, Disputed, Refunded, Partially refunded.
 - Deal page shows route, money terms, events timeline, payments, problems, schedule changes, audit rows (if view_audit_log) and notes.
-- Record a no-show: `marketplace/deals/<id>/no-show/`, capability record_no_show (Ops, Trust, Super). Offered only on a funded or pickup-ready deal with pickup not confirmed and no no-show already recorded. Needs who did not come (sender or traveler) and a note (required, max 255). Traveler no-show: by default the sender gets back everything collected, the delivery becomes Refunded (Cancelled if nothing was collected), the trip space is released and the codes stop working. Sender no-show: by default only the record is written; no money moves and the delivery status does not change. The console form has no override; the staff API can override the refund choice. Repeating changes nothing. Recording a no-show closes that delivery's open no-show reports.
+- Record a no-show: `marketplace/deals/<id>/no-show/`, capability record_no_show (Ops, Trust, Super). Offered only on a funded or pickup-ready deal with pickup not confirmed and no no-show already recorded. Needs who did not come (sender or traveler) and a note (required, max 255). Traveler no-show: by default the sender gets back everything collected, the delivery becomes Refunded (Cancelled if nothing was collected), the trip space is released and the codes stop working. Sender no-show: by default the money settles like a late cancellation (traveler compensated from the base reward, Wassla keeps its base fee, the rest goes back) and the delivery becomes Partially refunded (Refunded if nothing was kept, Cancelled if nothing was collected); space is released and the codes stop working. The console form has no override; the staff API can override the refund choice (full refund, or record only). Repeating changes nothing. Recording a no-show closes that delivery's open no-show reports.
 - Journeys: pause or resume (manage_journeys: Ops, Super) with a reason (max 500, internal). A pause removes the journey from discovery and blocks new offers; pending offers cannot be accepted until resumed; funded deals are unaffected. The traveler only sees "contact support". A staff pause can only be lifted by staff. Allowed on active and not-yet-live journeys.
 - Delivery requests and Journeys pages are read only lists (filters by status).
 
@@ -729,7 +729,7 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 
 ## How does a user cancel a delivery?
 - Delivery screen > "Cancel this delivery" > "Cancel delivery" (or "Keep it"). The button shows only if the server says cancellation is allowed. After pickup: "The parcel has already been picked up. If something's wrong, open a dispute instead."
-- Outcome text: "You'll be refunded in full." or, close to pickup, "Because it's close to pickup, the traveler is compensated for holding the space." Seeded rule: sender cancels more than 24 hours before agreed pickup = full refund; inside 24 hours = traveler gets 10% of the reward, capped at EUR 15 (settings, cancellation section). Then "Your refund is on the way."
+- Outcome text: "You'll be refunded in full." or, close to pickup, "Because it's close to pickup, the traveler is compensated for holding the space." Seeded rule: sender cancels more than 24 hours before agreed pickup = full refund; inside 24 hours = traveler gets 25% of the base reward, capped at EUR 15, and Wassla keeps its base fee (settings, cancellation section). Then "Your refund is on the way."
 - If the traveler changed the times and the sender declined, the cancellation is counted against the traveler, not the sender.
 
 ## How does a user report a problem or a no-show?
@@ -923,7 +923,7 @@ Every status change happens in one place on the server (never in the app). Each 
    party cancels      --> refunded (full refund)
                        or partially_refunded (late sender cancel)
    traveler no-show   --> refunded (staff record it)
-   sender no-show     --> status stays (staff record it)
+   sender no-show     --> partially_refunded (staff record it; late-cancel money)
  pickup_ready --pickup code--> picked_up --at once--> in_transit
  in_transit --30 min buffer--> delivery_ready --code--> delivery_confirmed
  delivery_confirmed --at once--> protection_window
@@ -981,8 +981,8 @@ Short answer: the sender pays the reward plus Wassla's fee (25% seeded, rounded 
  HELD (escrow) ---- 48 h protection after delivery_confirmed ----+
    |            \                                                |
    |             \-- cancel before pickup: refund (full, or      |
-   |                 sender late-cancel: traveler gets 10%,      |
-   |                 max 15.00 EUR, rest back to sender)         |
+   |                 sender late-cancel: traveler gets 25% of    |
+   |                 the base reward, max 15.00 EUR, fee kept)   |
    |             \-- dispute open: payout frozen; resolution:    |
    |                 refund / payout / partial split             |
    v                                                             |
@@ -1000,7 +1000,7 @@ flowchart TD
     B -->|Stripe EUR or Chargily DZD| C{"Provider confirms by webhook"}
     C -->|yes| D["Ledger entries, deal funded, money held"]
     C -->|no| E["Attempt failed, deal stays payment_required; expired after grace"]
-    D -->|cancel before pickup| F["Refund: full, or traveler 10 percent capped"]
+    D -->|cancel before pickup| F["Refund: full, or traveler 25 percent capped, fee kept"]
     D -->|delivery confirmed| G["protection_window 48 h"]
     G -->|dispute opened| H["Payout frozen, staff resolve"]
     H --> I["Refund, payout or partial split"]
@@ -1383,10 +1383,10 @@ Allowed only for the sender or the traveler, only while `funded` or `pickup_read
 |---|---|
 | Traveler cancels | Sender refunded in full. No compensation. Recorded as a reliability signal. |
 | Sender cancels more than 24 hours before the agreed pickup | Sender refunded in full. |
-| Sender cancels 24 hours or less before the agreed pickup (exactly 24 h counts as late) | Traveler is compensated 10% of the base traveler reward (rounded up), capped at EUR 15.00; the rest goes back to the sender. Platform fee on this: 0%. |
+| Sender cancels 24 hours or less before the agreed pickup (exactly 24 h counts as late) | Traveler is compensated 25% of the base traveler reward (rounded up), capped at EUR 15.00; Wassla keeps its base service fee; the rest goes back to the sender. |
 | Sender cancels after declining the traveler's new times | Treated as a traveler cancellation: full refund, no compensation. |
-Worked example: base reward EUR 20.00, sender cancels 5 hours before pickup: 10% = EUR 2.00 to the traveler; the sender gets back everything collected minus EUR 2.00. If reward was EUR 200: 10% = EUR 20.00, capped to EUR 15.00. The Boost part is not included in the 10%.
-- Cutoff defaults (Deal-frozen): 86,400 s, 1000 bps, EUR 15.00 cap, 0 bps platform fee. If no agreed pickup time exists, it counts as early (no penalty).
+Worked example: base reward EUR 20.00, sender cancels 5 hours before pickup: 25% = EUR 5.00 to the traveler, Wassla keeps its EUR 5.00 base fee (25% of the reward), the sender gets back the remaining EUR 15.00. If reward was EUR 200: 25% = EUR 50.00, capped to EUR 15.00. The Boost part and its commission are not part of either figure.
+- Cutoff defaults (Deal-frozen): 86,400 s, 2500 bps, EUR 15.00 cap, 10000 bps of the base fee kept. If no agreed pickup time exists, it counts as early (no penalty).
 - Result status: `refunded` (all back), `partially_refunded` (compensation paid), `cancelled` (nothing had been collected). The parcel request becomes `cancelled` (not reopened; the sender must post a new request and pay a new deposit). Space is freed, codes cancelled, both emailed "deal cancelled".
 - Refusals: `cancellation_not_available_after_pickup` ("This parcel has already been picked up. Open a dispute instead."), `use_pre_funding_cancellation` ("This delivery has not been funded yet; use the standard cancel action."), `deal_not_cancellable` ("This delivery can no longer be cancelled."), `not_authorized` ("Only a party to this delivery can cancel it.").
 - Cancelling again after a cancellation returns the same answer, not an error.
@@ -1398,7 +1398,7 @@ A traveler may re-time legs of an active journey. A parcel is "affected" if on t
 - Reporting (parties): the person left waiting reports. A traveler reports `sender_unavailable` ("The sender did not come"); a sender reports `traveler_no_show` ("The traveler did not come"). Allowed only from the agreed pickup time until pickup is confirmed, on a funded, active deal with no no-show already recorded. Refusal `no_show_report_not_allowed` with reason: `deal_not_funded`, `deal_not_active`, `pickup_time_unknown`, `pickup_time_not_reached` (with when), `pickup_already_confirmed`, `no_show_already_recorded`. Wrong person: "Only the person who was left waiting can report this."
 - Other problem types any party can report from funding until delivery: recipient unavailable, parcel mismatch, parcel damaged, trip disrupted, customs delay, other (note max 1000 characters). After delivery use a dispute. Reports of no-show, damage or mismatch go to staff at once (`escalated`); statuses: open, escalated, acknowledged, closed. A report changes no deal status or money.
 - Staff: Console, Disputes > Problems list shows the reports; a no-show report has a "Record a no-show" link to Marketplace > Deals > (deal) > no-show page. Needs the "record no-show" permission. Staff choose the party (sender or traveler) and add a note (max 255).
-- Traveler no-show: sender refunded in full, deal `refunded` (or `cancelled` if nothing was collected), request cancelled, space freed, reason `traveler_no_show`. Sender no-show: recorded only, no refund by default (staff may override the refund choice). Not allowed after pickup, or if a no-show was already recorded (the second call returns the first).
+- Traveler no-show: sender refunded in full, deal `refunded` (or `cancelled` if nothing was collected), request cancelled, space freed, reason `traveler_no_show`. Sender no-show: by default the same money as a late sender cancellation (25% of the base reward to the traveler, Wassla keeps its base fee, the rest back to the sender), deal `partially_refunded` (`refunded` if nothing was kept, `cancelled` if nothing was collected), request cancelled, space freed, reason `sender_no_show`; staff may override with a full refund or record only. Not allowed after pickup, or if a no-show was already recorded (the second call returns the first).
 
 ## What is the tracking number?
 Format `WSL-` plus 8 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (no 0, 1, I, L, O, U), e.g. `WSL-7K3M9QXD`. Random, created with the request, never changes, never reused, identical across all deals of that request. It only identifies a parcel and authorises nothing. People may type it in lower case, without the hyphen or without `WSL`. Shown to: the sender on their request, both parties on the deal and in emails (pickup, delivery, cancellation, rating, protection and payout emails, recipient code email, and offer reminders); a traveler sees it through a deal or proposal they are part of, not on the open request. Console titles also use it (e.g. "Record a no-show · WSL-…").
@@ -1749,9 +1749,9 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 
 ## What refunds happen when a deal is cancelled or disputed?
 - Before funding: any captured money is refunded; orders cancelled.
-- After funding, sender cancellation: more than 24 h (86,400 s) before agreed pickup gets everything back (exactly 24 h or later counts as late). Inside that cutoff the traveler gets 10% of the base reward (`sender_late_compensation_bps` 1000, rounded up, boost not counted) capped at 15.00 EUR (1500 cents); the rest goes back to the sender; platform keeps nothing. These are stored settings shown read-only in Settings > "Lifecycle guardrails"; no console form changes them. They are copied onto each deal at funding. See deliveries.md for who can cancel.
+- After funding, sender cancellation: more than 24 h (86,400 s) before agreed pickup gets everything back (exactly 24 h or later counts as late). Inside that cutoff the traveler gets 25% of the base reward (`sender_late_compensation_bps` 2500, rounded up, boost not counted) capped at 15.00 EUR (1500 cents); Wassla keeps its base service fee (`sender_late_platform_fee_bps` 10000 of it, boost commission excluded); the rest goes back to the sender. The owner fixed this split on 2026-12-03. These are stored settings shown read-only in Settings > "Lifecycle guardrails"; no console form changes them. They are copied onto each deal at funding. See deliveries.md for who can cancel.
 - Dispute resolution: an admin enters a "Sender refund (€)" and optionally a "Traveler payout (€)". The three shares (sender, traveler, platform) must add up to what was collected, and money already paid out cannot be clawed back. If no traveler payout is entered, the remainder not returned is shared between traveler and platform in the original ratio (`partial_split_fee_mode` proportional). If a traveler payout is entered, the platform keeps whatever remains (a negative remainder is refused). Refunds are taken from the balance order first, then the deposit. Example: collected 10.00 EUR (reward 8, fee 2), sender refund 4.00 leaves 6.00; traveler gets 6 x 8/10 = 4.80, platform 1.20.
-- Errors: `settlement_refund_out_of_range`, `settlement_payout_out_of_range`, `settlement_exceeds_paid_out`, `settlement_does_not_reconcile`.
+- Errors: `settlement_refund_out_of_range`, `settlement_payout_out_of_range`, `settlement_exceeds_paid_out`, `settlement_does_not_reconcile`, `settlement_split_not_fundable` (a split that would leave the traveler's award funded by a currency its payout cannot use).
 
 ## How does a traveler get paid? The overall path
 1. Funding creates the payout (status `not_eligible`). Its rail is fixed then, from the traveler's payout preference and how the sender paid.
@@ -1985,7 +1985,7 @@ Other statuses:
 | Reconciliation | Checking Wassla's records match what Stripe/Chargily say, and fixing differences. Runs as background jobs (provider reconcile, refund reconcile, payout reconcile). |
 | Commission | Wassla fee charged on top of the reward (25% seeded, rounded up to a cent). |
 | Posting deposit | Upfront payment when a request is posted; credited to the deal later; refunded if the request expires unmatched. |
-| Cancellation compensation | If the sender cancels within 24 h of pickup (86,400 s), traveler may get 10% (1000 bps) capped at 15.00 EUR (seeded Settings: cancellation). |
+| Cancellation compensation | If the sender cancels within 24 h of pickup (86,400 s), traveler may get 25% (2500 bps) of the base reward capped at 15.00 EUR, and Wassla keeps its base fee (seeded Settings: cancellation). |
 
 Payout statuses (`Payout.status`):
 - `not_eligible`: protection window still open.
@@ -2200,7 +2200,7 @@ Stored in the settings but with no console form (some are shown read-only in the
 - If the active settings cannot be read, pricing fails closed (503), never guessing.
 
 ## Related price rules in other areas (summary)
-- Late sender cancellation (inside 24 h of pickup): traveler compensation = 10% of the base reward (rounded up), at most 15.00 EUR; the rest is refunded. Platform takes nothing from it.
+- Late sender cancellation (inside 24 h of pickup): traveler compensation = 25% of the base reward (rounded up), at most 15.00 EUR; Wassla keeps its base service fee; the rest is refunded.
 - Payout protection 48 hours after delivery; a dispute freezes payout. The traveler's payout equals reward + boost.
 
 ## Not covered here
@@ -2285,7 +2285,7 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 - Only on a funded delivery whose pickup was never confirmed (`funded` or `pickup_ready`) with no no-show already recorded. Otherwise the page says it cannot take a decision.
 - The form needs "Who did not come" (sender or traveler) and a required note (up to 255 characters), stored on the timeline and audit log.
 - Traveler did not come: the sender is refunded in full (everything collected, including boost and any deposit credit), the delivery is cancelled, the reserved space is released, live handover codes are cancelled, the match and the request are cancelled. Delivery status becomes `refunded` (or `cancelled` if nothing was collected). The sender must create a new request and pay a new deposit to ship again. Message: "The no-show is recorded and the sender was refunded in full."
-- Sender did not come: only the no-show is recorded. No refund, no cancellation. Message: "The no-show is recorded." The delivery keeps its status (`funded` or `pickup_ready`); nothing in the code then blocks a later pickup or a normal cancellation (with the usual early/late rules). Both kinds count on the person's console page as "No-shows recorded".
+- Sender did not come: the money settles like a late sender cancellation (25% of the base reward to the traveler, Wassla keeps its base fee, the rest goes back to the sender), the delivery is cancelled, space is released, codes stop working, and the status becomes `partially_refunded` (`refunded` if nothing was kept, `cancelled` if nothing was collected). Message: "The no-show is recorded and settled like a late cancellation: the traveler is compensated, Wassla keeps its fee and the rest goes back to the sender." A `COMPENSATION_APPLIED` timeline row with basis `sender_no_show` records the traveler's part. Both kinds count on the person's console page as "No-shows recorded".
 - Open no-show reports on that delivery (both kinds) are closed with the reason "No-show recorded by staff: <party>." and point at the audit entry.
 - Recording the same no-show twice changes nothing. A no-show after pickup is refused: "A no-show cannot be recorded once pickup was confirmed."
 - The staff API (`POST /api/admin/deals/<id>/no-show`) also accepts a `refund_sender` override; the console page has no such option.
@@ -2390,8 +2390,8 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 - After funding and before pickup (`funded`, `pickup_ready`): the quote is computed by the server (`GET /api/deals/<id>/cancellation`) and the app only shows it.
   - Traveler cancels: sender refunded in full, no compensation.
   - Sender cancels early (more than 24 hours before the agreed pickup): full refund. The cutoff is a stored business setting, shown read-only as "Sender free-cancellation cutoff" in the Business settings "Lifecycle guardrails" table; default 86,400 seconds (24 hours). Exactly 24 hours before or later counts as late.
-  - Sender cancels late (inside the cutoff): the traveler gets 10 percent of their base reward, rounded up, capped at 15.00 EUR; everything else goes to the sender; Wassla keeps nothing. Both are stored business settings shown read-only in the same table ("Late-cancellation compensation", default 10 percent; "Late-cancellation compensation cap", default 15.00 EUR); no console form changes them. The boost bonus is not counted. No agreed pickup time means treated as early.
-  - Example: reward 20.00, collected 25.00, cancelled late: compensation 2.00, sender refunded 23.00. Reward 200.00: 10 percent is 20.00, capped to 15.00.
+  - Sender cancels late (inside the cutoff): the traveler gets 25 percent of their base reward, rounded up, capped at 15.00 EUR; Wassla keeps its base service fee; the rest goes to the sender. All are stored business settings shown read-only in the same table ("Late-cancellation compensation", default 25 percent; "Late-cancellation compensation cap", default 15.00 EUR; "Wassla share of its base fee kept", default 100 percent); no console form changes them. The Boost bonus and its commission are not counted. No agreed pickup time means treated as early.
+  - Example: reward 20.00, collected 25.00, cancelled late: compensation 5.00, Wassla keeps its 5.00 fee, sender refunded 15.00. Reward 200.00: 25 percent is 50.00, capped to 15.00.
   - The values are frozen on the delivery at funding, so a later change in settings does not alter a quote.
 - After pickup: no cancellation. "This parcel has already been picked up. Open a dispute instead." (`cancellation_not_available_after_pickup`).
 - Other refusals: `use_pre_funding_cancellation` ("This delivery has not been funded yet; use the standard cancel action."), `deal_not_cancellable` ("This delivery can no longer be cancelled."), `not_authorized` ("Only a party to this delivery can cancel it.").
@@ -2688,9 +2688,9 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | handover.attempt_window_seconds | Window for counting tries | 3,600 s | 60 s to 24 h |
 | handover.max_attempts_per_window | Tries per window | 12 | 1 to 200 |
 | cancellation.sender_free_cutoff_seconds | Sender cancels free if more than this before pickup | 86,400 s (24 h) | 0 to 30 days |
-| cancellation.sender_late_compensation_bps | Traveler compensation if later | 10% of traveler reward | 0 to 100% |
+| cancellation.sender_late_compensation_bps | Traveler compensation if later | 25% of base traveler reward | 0 to 100% |
 | cancellation.sender_late_compensation_cap_eur_cents | Cap on that compensation | 15.00 EUR | 0 to 10,000 EUR |
-| cancellation.sender_late_platform_fee_bps | Wassla share of a late cancel | 0% | 0 to 100% |
+| cancellation.sender_late_platform_fee_bps | Wassla share of its base fee kept on a late cancel | 100% | 0 to 100% |
 | disputes.max_evidence_items | Files per dispute | 20 | 1 to 200 |
 | disputes.max_evidence_bytes | Evidence size limit | 26,214,400 bytes (25 MB) | 1 KB to 512 MB |
 | disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp, mp4, quicktime | list, at most 64 |
@@ -2794,7 +2794,7 @@ Prepared (19):
 3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. One refund per payment and reason.
 4. `dispute.set_status`: open, awaiting_evidence or under_review (`manage_disputes`).
 5. `dispute.resolve`: full_sender_refund, full_traveler_payout or partial_split (`resolve_disputes`). Partial split needs sender refund cents; traveler payout cents optional. The server shows the money split before confirm.
-6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: nobody refunded. Only for a funded delivery waiting for pickup.
+6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: settles like a late cancellation (traveler compensated, Wassla fee kept, rest back) and the delivery is cancelled. Only for a funded delivery waiting for pickup.
 7. `user.ban` and 8. `user.unban`: (`manage_users`). Ban signs the person out; deliveries, payments, payouts untouched. Refused for your own account, for staff accounts, and when already in that state.
 9. `profile.hide` and 10. `profile.show`: public profile in discovery (`manage_users`). Show returns to the member's own choice.
 11. `journey.pause` and 12. `journey.resume`: (`manage_journeys`). Paused: out of discovery, no new offers; paid deliveries unaffected. Resume only if staff paused it.
@@ -2977,10 +2977,10 @@ See admin-console.md for the role table.
 | Nobody takes the request | At the deadline the posting deposit is refunded | Deposit back |
 | Sender cancels before paying | Free | None |
 | Sender cancels after funding, more than 24 h before pickup | Deal ends `refunded` | Full refund |
-| Sender cancels within 24 h of pickup | Deal ends `partially_refunded`: traveler gets 10% of the reward (cap 15.00 EUR); rest to sender; platform keeps nothing | Partial refund |
+| Sender cancels within 24 h of pickup | Deal ends `partially_refunded`: traveler gets 25% of the base reward (cap 15.00 EUR); Wassla keeps its base fee; rest to sender | Partial refund |
 | Traveler cancels before pickup | Deal ends `refunded` | Full refund, no compensation |
 | Traveler no-show | Staff record it (before pickup only): deal becomes `refunded`, space released | Sender refunded in full (default) |
-| Sender no-show | Staff record it; nothing moves | None |
+| Sender no-show | Staff record it; money settles like a late cancel (traveler compensated, Wassla fee kept, rest back) and the deal ends `partially_refunded` | Partial refund |
 | Traveler late or trip changed | No automatic penalty or score. Traveler changes times; the sender must agree if the arrival moves more than 6 hours or misses the deadline; sender can cancel (counts as the traveler's cancellation, full refund) | Per cancellation rule |
 | Parcel damaged, wrong item, not delivered, late | Problem report or, after pickup, a dispute: payout frozen, staff review evidence, Finance or Super Admin resolves | Full refund, full payout, or split; the three shares add up to what was collected |
 | Dispute after the 48-hour window | Refused: "The payment protection window for this delivery has closed." Users are told to contact support | None |

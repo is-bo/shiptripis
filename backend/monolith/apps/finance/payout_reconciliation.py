@@ -34,6 +34,7 @@ from apps.parcels import tracking
 from apps.core.financial_locks import lock_deal_lifecycle
 from . import payout_accounting
 from .models import (
+    FinanceHold,
     PayoutAttempt,
     PayoutProviderOperation,
     Payout,
@@ -209,10 +210,102 @@ def mark_operation_unknown(operation, *, reason: str, disbursement=None) -> None
     )
 
 
+#: A `transfer_create` operation whose outcome is a settled fact.
+_TRANSFER_SETTLED_STATUSES = ("accepted", "reconciled")
+#: A `transfer_create` operation that may still be in flight at the provider.
+_TRANSFER_OPEN_STATUSES = ("prepared", "committed", "unknown")
+
+
+def _settle_transfer_slices(payout, attempt_id: int) -> None:
+    """Derive the attempt, and the payout, from *all* of its transfer slices.
+
+    One definitive refusal is only an all-or-nothing answer when every sibling
+    refused too. While any sibling is accepted, or may still be in flight, part
+    of this obligation may already sit in the connected account, so the attempt
+    stays in a committed status and the payout goes to `failed` behind a hold:
+    the amounts no longer agree and only a person can decide what is still owed.
+    """
+
+    from .payout_execution import open_execution_hold
+
+    operations = list(
+        PayoutProviderOperation.objects.filter(
+            attempt_id=attempt_id, kind="transfer_create"
+        )
+        .only("status", "failure_code")
+        .order_by("sequence")
+    )
+    if not operations:
+        return
+    now = timezone.now()
+    failed = [operation for operation in operations if operation.status == "failed"]
+    accepted = [
+        operation
+        for operation in operations
+        if operation.status in _TRANSFER_SETTLED_STATUSES
+    ]
+    outstanding = [
+        operation
+        for operation in operations
+        if operation.status in _TRANSFER_OPEN_STATUSES
+    ]
+    attempt = PayoutAttempt.objects.select_for_update(no_key=True).get(pk=attempt_id)
+
+    if failed and (accepted or outstanding):
+        open_execution_hold(payout, reason="transfer_slice_failed")
+        _transition(
+            payout,
+            target="failed",
+            reason="transfer_slice_failed",
+            code="needs_attention",
+        )
+        return
+    if failed:
+        # Nothing left the platform. An intermediate sibling state may have
+        # opened the partial-failure hold a moment ago; all slices refusing is
+        # not that fact, so the hold is cleared with the slices' conclusion.
+        FinanceHold.objects.filter(
+            payout=payout,
+            kind="manual",
+            reason_code="transfer_slice_failed",
+            cleared_at__isnull=True,
+        ).update(cleared_at=now)
+        if attempt.status != PayoutAttempt.Status.FAILED:
+            attempt.status = PayoutAttempt.Status.FAILED
+            attempt.failure_code = (failed[-1].failure_code or "transfer_rejected")[
+                :64
+            ]
+            attempt.result_at = now
+            attempt.save(update_fields=["status", "failure_code", "result_at"])
+        _transition(
+            payout,
+            target="failed",
+            reason=f"transfer_rejected:{attempt.failure_code}"[:64],
+            code="needs_attention",
+        )
+        return
+    if accepted and not outstanding:
+        promoted = PayoutAttempt.objects.filter(pk=attempt_id).exclude(
+            status__in=[
+                PayoutAttempt.Status.ACCEPTED,
+                PayoutAttempt.Status.SENT,
+                PayoutAttempt.Status.SUCCEEDED,
+                PayoutAttempt.Status.RETURNED,
+                PayoutAttempt.Status.CANCELLED,
+            ]
+        ).update(status=PayoutAttempt.Status.ACCEPTED, result_at=now)
+        if promoted:
+            payout.next_action_at = now
+            payout.save(update_fields=["next_action_at", "updated_at"])
+            append_event_locked(
+                payout, previous=payout.status, reason="transfer_accepted"
+            )
+
+
 def apply_transfer_rejected(operation, *, reason: str) -> None:
     """Stripe refused before executing. The slice becomes spendable again."""
 
-    from .payout_execution import open_execution_hold, release_allocation
+    from .payout_execution import release_allocation
 
     with transaction.atomic():
         payout = _locked_payout(operation.attempt.payout_id)
@@ -224,36 +317,7 @@ def apply_transfer_rejected(operation, *, reason: str) -> None:
         )
         if operation.funding_allocation_id:
             release_allocation(operation.funding_allocation, reason=reason)
-        siblings = PayoutProviderOperation.objects.filter(
-            attempt_id=operation.attempt_id, kind="transfer_create"
-        )
-        accepted = siblings.filter(status__in=["accepted", "reconciled"]).exists()
-        attempt = PayoutAttempt.objects.select_for_update(no_key=True).get(
-            pk=operation.attempt_id
-        )
-        if accepted:
-            # Part of this obligation is already at the connected account and
-            # part was refused. That is not something to retry blindly: the
-            # amounts no longer agree, so the next stage is stopped and a person
-            # decides.
-            open_execution_hold(payout, reason="transfer_slice_failed")
-            _transition(
-                payout,
-                target="failed",
-                reason=f"transfer_partial:{reason}"[:64],
-                code="needs_attention",
-            )
-        else:
-            attempt.status = PayoutAttempt.Status.FAILED
-            attempt.failure_code = reason[:64]
-            attempt.result_at = timezone.now()
-            attempt.save(update_fields=["status", "failure_code", "result_at"])
-            _transition(
-                payout,
-                target="failed",
-                reason=f"transfer_rejected:{reason}"[:64],
-                code="needs_attention",
-            )
+        _settle_transfer_slices(payout, operation.attempt_id)
 
 
 def apply_transfer_accepted(operation, snapshot) -> None:
@@ -290,23 +354,7 @@ def apply_transfer_accepted(operation, snapshot) -> None:
                 payout=payout,
                 amount_eur_cents=int(current.amount_minor),
             )
-        outstanding = PayoutProviderOperation.objects.filter(
-            attempt_id=current.attempt_id, kind="transfer_create"
-        ).exclude(status__in=["accepted", "reconciled", "failed"])
-        if not outstanding.exists():
-            PayoutAttempt.objects.filter(pk=current.attempt_id).exclude(
-                status__in=[
-                    PayoutAttempt.Status.SENT,
-                    PayoutAttempt.Status.SUCCEEDED,
-                    PayoutAttempt.Status.RETURNED,
-                    PayoutAttempt.Status.CANCELLED,
-                ]
-            ).update(status=PayoutAttempt.Status.ACCEPTED, result_at=now)
-            payout.next_action_at = now
-            payout.save(update_fields=["next_action_at", "updated_at"])
-            append_event_locked(
-                payout, previous=payout.status, reason="transfer_accepted"
-            )
+        _settle_transfer_slices(payout, current.attempt_id)
 
 
 def apply_transfer_observation(operation, snapshot) -> str:
@@ -342,8 +390,11 @@ def apply_transfer_observation(operation, snapshot) -> str:
             append_event_locked(
                 payout, previous=payout.status, reason="transfer_reversed"
             )
-            return "transfer_reversed"
-    return "transfer_observed"
+            note = "transfer_reversed"
+        else:
+            note = "transfer_observed"
+        _settle_transfer_slices(payout, current.attempt_id)
+    return note
 
 
 # ---------------------------------------------------------------------------
@@ -667,6 +718,49 @@ def _apply_payout_side(allocation, *, note: str, snapshot, at) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _bind_transfer_by_metadata(operation, *, gateway) -> str:
+    """Read-only search for a transfer whose local operation lost the answer.
+
+    Reconciliation never POSTs: it has no authority to create money. A hit is
+    recorded through the same acceptor an HTTP response uses; a miss is left to
+    the executor's replay/lookup policy, which knows the operation's age.
+    """
+
+    from .payout_execution import transfer_group
+
+    try:
+        found = gateway.find_transfer_by_metadata(
+            key="shiptrip_operation",
+            value=str(operation.public_reference),
+            transfer_group=transfer_group(operation.attempt.payout),
+        )
+    except ProviderUnavailable as exc:
+        return f"transfer_unavailable:{exc.code}"
+    if found is None:
+        return f"transfer_not_found:{operation.status}"
+    apply_transfer_accepted(operation, found)
+    return "transfer_recovered_by_search"
+
+
+def _bind_bank_payout_by_metadata(operation, disbursement, *, gateway) -> str:
+    """The same read-only search, in the disbursement's own account scope."""
+
+    first = operation.first_request_at or operation.created_at
+    try:
+        found = gateway.find_bank_payout_by_metadata(
+            account_id=disbursement.account.provider_account_id,
+            key="shiptrip_operation",
+            value=str(operation.public_reference),
+            created_gte=int(first.timestamp()) - 60,
+        )
+    except ProviderUnavailable as exc:
+        return f"bank_payout_unavailable:{exc.code}"
+    if found is None:
+        return f"bank_payout_not_found:{disbursement.status}"
+    apply_bank_payout_accepted(operation, disbursement, found)
+    return "bank_payout_recovered_by_search"
+
+
 def reconcile_payout(payout_id: int, *, gateway=None) -> str:
     """Ask the provider what actually happened to every live operation.
 
@@ -679,6 +773,7 @@ def reconcile_payout(payout_id: int, *, gateway=None) -> str:
 
     require_object_mode(Payout.objects.values_list("provider_mode", flat=True).get(pk=payout_id))
     gateway = gateway or get_connect_gateway()
+    now = timezone.now()
     notes = []
     operations = (
         PayoutProviderOperation.objects.select_related(
@@ -693,6 +788,13 @@ def reconcile_payout(payout_id: int, *, gateway=None) -> str:
     )
     for operation in operations:
         if not operation.provider_object_id:
+            if operation.status == "unknown" or (
+                operation.status == "committed"
+                and operation.retry_after is not None
+                and operation.retry_after <= now
+            ):
+                notes.append(_bind_transfer_by_metadata(operation, gateway=gateway))
+                continue
             notes.append(f"{operation.kind}_{operation.status}")
             continue
         try:
@@ -718,6 +820,21 @@ def reconcile_payout(payout_id: int, *, gateway=None) -> str:
     )
     for disbursement in disbursements:
         if not disbursement.provider_payout_id:
+            operation = (
+                disbursement.operations.filter(kind="bank_payout_create")
+                .order_by("sequence")
+                .first()
+            )
+            if operation is not None and disbursement.status in (
+                StripeDisbursement.Status.COMMITTED,
+                StripeDisbursement.Status.UNKNOWN,
+            ):
+                notes.append(
+                    _bind_bank_payout_by_metadata(
+                        operation, disbursement, gateway=gateway
+                    )
+                )
+                continue
             notes.append(f"disbursement_{disbursement.status}")
             continue
         try:

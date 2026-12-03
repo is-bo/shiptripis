@@ -97,7 +97,7 @@ class CancellationPolicyTests(TestCase):
         assert quote.traveler_compensation_eur_cents == 0
 
     def test_the_sender_cancelling_inside_the_cutoff_pays_the_capped_percentage(self):
-        """Reward EUR 200: ten percent is EUR 20, the cap is EUR 15."""
+        """Reward EUR 200: a quarter is EUR 50, the cap is EUR 15, the fee is EUR 50."""
 
         set_pickup_in(self.scenario, timedelta(hours=2))
         money = read_deal_money(self.scenario.deal)
@@ -107,21 +107,25 @@ class CancellationPolicyTests(TestCase):
 
         assert quote.is_late is True
         assert quote.traveler_compensation_eur_cents == 1_500
-        assert quote.sender_refund_eur_cents == money.collected_eur_cents - 1_500
+        assert quote.platform_fee_eur_cents == 5_000
+        assert quote.sender_refund_eur_cents == (
+            money.collected_eur_cents - 1_500 - 5_000
+        )
         assert self.scenario.deal.status == Deal.Status.PARTIALLY_REFUNDED
         assert DealEvent.objects.filter(
             deal_id=self.scenario.deal.pk,
             kind=DealEvent.Kind.COMPENSATION_APPLIED,
         ).exists()
 
-    def test_a_smaller_reward_pays_ten_percent_rather_than_the_cap(self):
+    def test_a_smaller_reward_pays_a_quarter_rather_than_the_cap(self):
         scenario = fund_scenario(self.client, prefix="cnl-small", reward_eur_cents=2_000)
         record_recipient(scenario)
         set_pickup_in(scenario, timedelta(hours=2))
         quote = cancel_funded_deal(deal_id=scenario.deal.pk, actor_id=scenario.sender.pk)
 
         assert quote.is_late is True
-        assert quote.traveler_compensation_eur_cents == 200
+        assert quote.traveler_compensation_eur_cents == 500
+        assert quote.platform_fee_eur_cents == 500
 
     def test_exactly_on_the_cutoff_counts_as_late(self):
         """The boundary is inclusive, and it is stated once rather than guessed."""
@@ -319,14 +323,28 @@ class NoShowTests(TestCase):
         assert deal.no_show_recorded_by_id == self.scenario.admin.pk
         assert deal.status == Deal.Status.REFUNDED
 
-    def test_a_sender_no_show_is_recorded_without_an_automatic_refund(self):
-        record_no_show(
+    def test_a_sender_no_show_settles_like_a_late_cancellation(self):
+        """Owner's refund policy 2026-12-03: a quarter to the traveler, fee kept."""
+
+        money = read_deal_money(self.scenario.deal)
+        result = record_no_show(
             deal_id=self.scenario.deal.pk,
             party=Deal.NoShowParty.SENDER,
             admin_actor_id=self.scenario.admin.pk,
         )
-        assert total_refunds(self.scenario.deal.pk) == 0
+        assert result["changed"] is True
+        assert result["sender_refunded"] is True
         assert self.scenario.deal.no_show_party == Deal.NoShowParty.SENDER
+        assert total_refunds(self.scenario.deal.pk) == (
+            money.collected_eur_cents - 500 - 500
+        )
+        self.scenario.deal.refresh_from_db()
+        assert self.scenario.deal.status == Deal.Status.PARTIALLY_REFUNDED
+        assert DealEvent.objects.filter(
+            deal_id=self.scenario.deal.pk,
+            kind=DealEvent.Kind.COMPENSATION_APPLIED,
+        ).exists()
+        assert assert_deal_reconciles(self.scenario.deal.pk)["net"] == 0
 
     def test_recording_a_no_show_twice_changes_nothing(self):
         record_no_show(

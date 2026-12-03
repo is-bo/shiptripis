@@ -125,7 +125,7 @@ Other statuses:
 | Reconciliation | Checking Wassla's records match what Stripe/Chargily say, and fixing differences. Runs as background jobs (provider reconcile, refund reconcile, payout reconcile). |
 | Commission | Wassla fee charged on top of the reward (25% seeded, rounded up to a cent). |
 | Posting deposit | Upfront payment when a request is posted; credited to the deal later; refunded if the request expires unmatched. |
-| Cancellation compensation | If the sender cancels within 24 h of pickup (86,400 s), traveler may get 10% (1000 bps) capped at 15.00 EUR (seeded Settings: cancellation). |
+| Cancellation compensation | If the sender cancels within 24 h of pickup (86,400 s), traveler may get 25% (2500 bps) of the base reward capped at 15.00 EUR, and Wassla keeps its base fee (seeded Settings: cancellation). |
 
 Payout statuses (`Payout.status`):
 - `not_eligible`: protection window still open.

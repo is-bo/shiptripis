@@ -100,9 +100,9 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | handover.attempt_window_seconds | Window for counting tries | 3,600 s | 60 s to 24 h |
 | handover.max_attempts_per_window | Tries per window | 12 | 1 to 200 |
 | cancellation.sender_free_cutoff_seconds | Sender cancels free if more than this before pickup | 86,400 s (24 h) | 0 to 30 days |
-| cancellation.sender_late_compensation_bps | Traveler compensation if later | 10% of traveler reward | 0 to 100% |
+| cancellation.sender_late_compensation_bps | Traveler compensation if later | 25% of base traveler reward | 0 to 100% |
 | cancellation.sender_late_compensation_cap_eur_cents | Cap on that compensation | 15.00 EUR | 0 to 10,000 EUR |
-| cancellation.sender_late_platform_fee_bps | Wassla share of a late cancel | 0% | 0 to 100% |
+| cancellation.sender_late_platform_fee_bps | Wassla share of its base fee kept on a late cancel | 100% | 0 to 100% |
 | disputes.max_evidence_items | Files per dispute | 20 | 1 to 200 |
 | disputes.max_evidence_bytes | Evidence size limit | 26,214,400 bytes (25 MB) | 1 KB to 512 MB |
 | disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp, mp4, quicktime | list, at most 64 |
@@ -214,7 +214,7 @@ Prepared (19):
 3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. One refund per payment and reason.
 4. `dispute.set_status`: open, awaiting_evidence or under_review (`manage_disputes`).
 5. `dispute.resolve`: full_sender_refund, full_traveler_payout or partial_split (`resolve_disputes`). Partial split needs sender refund cents; traveler payout cents optional. The server shows the money split before confirm.
-6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: nobody refunded. Only for a funded delivery waiting for pickup.
+6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: settles like a late cancellation (traveler compensated, Wassla fee kept, rest back) and the delivery is cancelled. Only for a funded delivery waiting for pickup.
 7. `user.ban` and 8. `user.unban`: (`manage_users`). Ban signs the person out; deliveries, payments, payouts untouched. Refused for your own account, for staff accounts, and when already in that state.
 9. `profile.hide` and 10. `profile.show`: public profile in discovery (`manage_users`). Show returns to the member's own choice.
 11. `journey.pause` and 12. `journey.resume`: (`manage_journeys`). Paused: out of discovery, no new offers; paid deliveries unaffected. Resume only if staff paused it.

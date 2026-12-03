@@ -284,6 +284,7 @@ def test_final_execution_rechecks_arrival_floor_on_both_rails():
         block_reason="",
         eligible_at=now,
         amount_eur_cents=100,
+        eligibility_basis="delivery_protection",
         deal=SimpleNamespace(
             delivery_confirmed_at=now - timedelta(days=3),
             protection_ends_at=now - timedelta(days=1),

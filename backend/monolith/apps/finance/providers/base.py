@@ -127,6 +127,13 @@ class RefundRequest:
 class RefundResult:
     provider_refund_id: str
     succeeded: bool
+    #: The provider's own status word, when it has one.
+    status: str = ""
+    amount_minor: int | None = None
+    currency: str = ""
+    payment_intent: str = ""
+    #: The idempotency key the provider stored on the refund, when it has one.
+    metadata_key: str = ""
     raw: dict = field(default_factory=dict)
 
 
