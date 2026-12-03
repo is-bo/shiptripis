@@ -61,7 +61,7 @@ void main() {
         ..setDestination(_place(2, 'Algiers'));
       draft.setSegmentDeparture(0, now.add(const Duration(days: 2)));
       draft.setSegmentArrival(0, now.add(const Duration(days: 2, hours: 2)));
-      draft.segments.first.capacity.text = '10.00';
+      draft.sharedCapacity.text = '10.00';
       final release = Completer<void>();
       var calls = 0;
       final backend = FakeBackend()

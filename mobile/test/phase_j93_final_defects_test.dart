@@ -228,6 +228,8 @@ void main() {
     final now = DateTime.utc(2030);
     draft.setSegmentDeparture(0, now.add(const Duration(days: 1)));
     draft.setSegmentArrival(0, now.add(const Duration(days: 1, hours: 2)));
+    // The range is a per-leg rule; the shared field is checked by the same one.
+    draft.setPerLegCapacity(true);
     final capacity = draft.segments.first.capacity;
     for (final valid in ['0.01', '200.00', '20000.00']) {
       capacity.text = valid;

@@ -158,9 +158,14 @@ class RouteStopDraft {
   /// what a stop that was never configured means, and are not sent.
   DateTime? windowStart;
   DateTime? windowEnd;
-  final note = TextEditingController();
 
-  bool get hasWindow => windowStart != null && windowEnd != null;
+  /// A handover window stated as a quick choice, 1 or 2 hours relative to this
+  /// stop's own times: before leaving from it, or after arriving at the last
+  /// stop. When set, it is the window — [windowStart] and [windowEnd] are
+  /// ignored until the traveller picks other times.
+  int? windowHours;
+
+  final note = TextEditingController();
 
   void dispose() => note.dispose();
 
@@ -241,9 +246,6 @@ class RouteSegmentDraft {
     LegMode.sea => TransportModeDraft.sea,
   };
 
-  /// Whether the "More capacity options" disclosure has anything in it.
-  bool get hasExtraCapacity => parcels.text.trim().isNotEmpty;
-
   void dispose() {
     capacity.dispose();
     flightNumber.dispose();
@@ -284,6 +286,10 @@ typedef RoutePair = ({RouteStopDraft pickup, RouteStopDraft dropoff});
 /// selected when the current set of pairs matches none of the others, and
 /// choosing it changes nothing.
 enum RoutePreset { all, international, finalDestination, custom }
+
+/// The steps the journey form is split into. Validation is asked per step so
+/// a screen can tell which one still has an answer missing.
+enum JourneyFormStep { route, legs, carry, capacity, pickup, review }
 
 /// The stops, the segments derived from them, and the edits people make.
 ///
@@ -365,6 +371,22 @@ class JourneyRouteDraft extends ChangeNotifier {
       );
     }
 
+    // One capacity for the whole trip unless the legs really differ. An
+    // untouched edit of equal legs sends the same number back; unequal legs
+    // keep their own values behind the per-leg switch.
+    final firstLeg = legs.first;
+    final legsShareCapacity = legs.every(
+      (leg) =>
+          leg.capacityKg == firstLeg.capacityKg &&
+          leg.capacityParcels == firstLeg.capacityParcels,
+    );
+    draft.perLegCapacity = !legsShareCapacity;
+    if (legsShareCapacity) {
+      draft.sharedCapacity.text =
+          firstLeg.capacityKg?.toStringAsFixed(2) ?? '';
+      draft.sharedParcels.text = firstLeg.capacityParcels?.toString() ?? '';
+    }
+
     // The gaps the saved times already describe, so a transfer chip opens on
     // the one that is really there. Legs come back in manual mode.
     for (var i = 1; i < draft._segments.length; i++) {
@@ -376,14 +398,23 @@ class JourneyRouteDraft extends ChangeNotifier {
     }
 
     // The handover detail the owner set. A stop the payload does not list was
-    // never configured and keeps the defaults.
+    // never configured and keeps the defaults. A stored window that is one of
+    // the quick choices comes back as that choice, so a departure moved later
+    // moves the window with it; anything else comes back as absolute times.
     for (final detail in journey.stops) {
       if (detail.position < 0 || detail.position >= draft._stops.length) {
         continue;
       }
       final stop = draft._stops[detail.position];
-      stop.windowStart = detail.windowStart;
-      stop.windowEnd = detail.windowEnd;
+      final start = detail.windowStart;
+      final end = detail.windowEnd;
+      final quick =
+          start != null && end != null
+          ? draft._matchingQuickWindow(detail.position, start, end)
+          : null;
+      stop.windowHours = quick;
+      stop.windowStart = quick == null ? start : null;
+      stop.windowEnd = quick == null ? end : null;
       stop.note.text = detail.handoverNote;
     }
 
@@ -414,6 +445,19 @@ class JourneyRouteDraft extends ChangeNotifier {
 
   final List<RouteStopDraft> _stops = [];
   final List<RouteSegmentDraft> _segments = [];
+
+  /// The capacity entered once for the whole trip, in kilograms. Every leg is
+  /// sent with this number unless the traveller says the legs differ — people
+  /// who carry from the first leg to the last should type it once.
+  final sharedCapacity = TextEditingController();
+
+  /// The optional whole-number parcel limit for the whole trip.
+  final sharedParcels = TextEditingController();
+
+  /// When on, each leg carries its own capacity and parcel limit, starting
+  /// from the shared values; when off — the default — every leg is sent with
+  /// the shared ones.
+  bool perLegCapacity = false;
 
   bool _disposed = false;
 
@@ -460,6 +504,8 @@ class JourneyRouteDraft extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    sharedCapacity.dispose();
+    sharedParcels.dispose();
     for (final segment in _segments) {
       segment.dispose();
     }
@@ -468,6 +514,53 @@ class JourneyRouteDraft extends ChangeNotifier {
     }
     super.dispose();
   }
+
+  /// Switches between one capacity for the whole trip and one per leg.
+  ///
+  /// Turning it on pre-fills every leg's empty capacity and parcel field from
+  /// the shared values, so the traveller only edits the legs that differ.
+  /// Turning it off keeps what was typed on each leg in memory; those values
+  /// stop being used, and the shared ones are sent again.
+  void setPerLegCapacity(bool value) {
+    if (value == perLegCapacity) return;
+    perLegCapacity = value;
+    if (value) {
+      for (final segment in _segments) {
+        if (segment.capacity.text.trim().isEmpty) {
+          segment.capacity.text = sharedCapacity.text;
+        }
+        if (segment.parcels.text.trim().isEmpty) {
+          segment.parcels.text = sharedParcels.text;
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  /// A newly created leg, starting from the shared capacity while per-leg
+  /// entry is on: inserting, appending or splitting a stop never leaves the
+  /// traveller with an empty field the shared answer could have filled.
+  RouteSegmentDraft _newSegment({
+    required LegMode mode,
+    int? id,
+    DateTime? departAt,
+    DateTime? arriveAt,
+    String flightNumber = '',
+    String capacityKg = '',
+    String parcels = '',
+  }) => RouteSegmentDraft(
+    mode: mode,
+    id: id,
+    departAt: departAt,
+    arriveAt: arriveAt,
+    flightNumber: flightNumber,
+    capacityKg: perLegCapacity && capacityKg.trim().isEmpty
+        ? sharedCapacity.text
+        : capacityKg,
+    parcels: perLegCapacity && parcels.trim().isEmpty
+        ? sharedParcels.text
+        : parcels,
+  );
 
   // -------------------------------------------------------------------------
   // Sea
@@ -538,7 +631,7 @@ class JourneyRouteDraft extends ChangeNotifier {
     if (_stops.length == 1) {
       _stops.add(RouteStopDraft(place: place));
       _segments.add(
-        RouteSegmentDraft(
+        _newSegment(
           mode: defaultModeFor(_stops[0].endpoint, _stops[1].endpoint),
         ),
       );
@@ -614,7 +707,7 @@ class JourneyRouteDraft extends ChangeNotifier {
     original.id = null;
     if (!firstMode.isFlight) original.flightNumber.clear();
 
-    final second = RouteSegmentDraft(
+    final second = _newSegment(
       mode: secondMode,
       arriveAt: originalArrive,
       capacityKg: original.capacity.text,
@@ -634,7 +727,7 @@ class JourneyRouteDraft extends ChangeNotifier {
     if (_stops.length < 2 || !canAddStop) return;
     final from = _stops.last.endpoint;
     _stops.add(RouteStopDraft(place: place));
-    _segments.add(RouteSegmentDraft(mode: defaultModeFor(from, place)));
+    _segments.add(_newSegment(mode: defaultModeFor(from, place)));
     _reconcile();
   }
 
@@ -1074,18 +1167,10 @@ class JourneyRouteDraft extends ChangeNotifier {
       arrive = null;
     }
 
-    // The server accepts 0.01–20,000.00 kg with at most two decimal places.
-    // Check the typed precision too: rounding 0.005 on-device would make a
-    // value appear valid that the authoritative DecimalField rejects.
-    final capacityText = segment.capacity.text.trim();
-    final capacityValue = parseDecimalInput(capacityText);
-    final capacity =
-        (capacityValue == null ||
-            !RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(capacityText) ||
-            !capacityValue.isFinite ||
-            capacityValue < 0.01 ||
-            capacityValue > maxJourneyLegCapacityKg)
-        ? copy.capacityInvalid
+    // A leg's own capacity is only what is sent in per-leg mode; otherwise
+    // the shared field answers for every leg and this one reports nothing.
+    final capacity = perLegCapacity
+        ? _capacityIssue(segment.capacity.text, copy)
         : null;
 
     final flightNumber =
@@ -1093,11 +1178,13 @@ class JourneyRouteDraft extends ChangeNotifier {
         ? copy.required
         : null;
 
-    final parcels = _optionalWholeNumber(
-      segment.parcels.text,
-      max: maxJourneyLegParcels,
-      message: copy.parcelsInvalid,
-    );
+    final parcels = perLegCapacity
+        ? _optionalWholeNumber(
+            segment.parcels.text,
+            max: maxJourneyLegParcels,
+            message: copy.parcelsInvalid,
+          )
+        : null;
 
     final needsAirports =
         segment.mode.isFlight &&
@@ -1122,26 +1209,104 @@ class JourneyRouteDraft extends ChangeNotifier {
     );
   }
 
-  bool isValid(RouteCopy copy, {DateTime? now}) {
-    if (!hasBothEnds) return false;
-    if (_segments.isEmpty || _segments.length > maxJourneyLegs) return false;
-    for (var i = 0; i < _segments.length; i++) {
-      final issues = issuesFor(i, copy, now: now);
-      if (issues.depart != null ||
-          issues.arrive != null ||
-          issues.capacity != null ||
-          issues.flightNumber != null ||
-          issues.parcels != null ||
-          issues.sea != null ||
-          issues.needsAirports ||
-          issues.stopsAreTheSamePlace) {
-        return false;
-      }
+  /// Whether one step of the form is complete.
+  ///
+  /// The form is answered step by step, so a screen asks about the step it is
+  /// showing rather than about everything at once. [now] is the clock the
+  /// "departure is still in the future" rule reads; [validateFutureDepartures]
+  /// asks for that rule even without a fixed clock, which is what creating a
+  /// journey wants and editing an old one must not.
+  bool stepIsValid(
+    JourneyFormStep step,
+    RouteCopy copy, {
+    DateTime? now,
+    bool validateFutureDepartures = false,
+  }) {
+    final clock = validateFutureDepartures || now != null
+        ? (now ?? DateTime.now())
+        : null;
+    switch (step) {
+      case JourneyFormStep.route:
+        if (!hasBothEnds) return false;
+        if (_segments.isEmpty || _segments.length > maxJourneyLegs) {
+          return false;
+        }
+        for (var i = 0; i < _segments.length; i++) {
+          if (issuesFor(i, copy).stopsAreTheSamePlace) return false;
+        }
+        return true;
+      case JourneyFormStep.legs:
+        for (var i = 0; i < _segments.length; i++) {
+          final issues = issuesFor(i, copy, now: clock);
+          if (issues.depart != null ||
+              issues.arrive != null ||
+              issues.flightNumber != null ||
+              issues.sea != null ||
+              issues.needsAirports) {
+            return false;
+          }
+        }
+        return true;
+      case JourneyFormStep.carry:
+        // Nothing on this step can be wrong: it answers what the traveller
+        // will take, and carrying everything is a valid answer.
+        return true;
+      case JourneyFormStep.capacity:
+        if (!perLegCapacity) {
+          final shared = sharedCapacityIssues(copy);
+          return shared.capacity == null && shared.parcels == null;
+        }
+        for (var i = 0; i < _segments.length; i++) {
+          final issues = issuesFor(i, copy);
+          if (issues.capacity != null || issues.parcels != null) return false;
+        }
+        return true;
+      case JourneyFormStep.pickup:
+        for (var i = 0; i < _stops.length; i++) {
+          if (stopIssuesFor(i, copy).window != null) return false;
+        }
+        return true;
+      case JourneyFormStep.review:
+        // What the review shows has already been asked on its own step; the
+        // price is the screen's, because its fields belong to it.
+        return true;
     }
-    for (var i = 0; i < _stops.length; i++) {
-      if (stopIssuesFor(i, copy).window != null) return false;
+  }
+
+  bool isValid(RouteCopy copy, {DateTime? now}) {
+    for (final step in JourneyFormStep.values) {
+      if (!stepIsValid(step, copy, now: now)) return false;
     }
     return true;
+  }
+
+  /// The shared capacity and parcel limit, checked by the same rules as a
+  /// leg's own: the server accepts 0.01–20,000.00 kg with at most two decimal
+  /// places, and an optional whole-number parcel count in `1..10000`.
+  ({String? capacity, String? parcels}) sharedCapacityIssues(RouteCopy copy) =>
+      (
+        capacity: _capacityIssue(sharedCapacity.text, copy),
+        parcels: _optionalWholeNumber(
+          sharedParcels.text,
+          max: maxJourneyLegParcels,
+          message: copy.parcelsInvalid,
+        ),
+      );
+
+  /// Null for a weight the server will take, else [RouteCopy.capacityInvalid].
+  ///
+  /// Check the typed precision too: rounding 0.005 on-device would make a
+  /// value appear valid that the authoritative DecimalField rejects.
+  static String? _capacityIssue(String raw, RouteCopy copy) {
+    final text = raw.trim();
+    final value = parseDecimalInput(text);
+    return (value == null ||
+            !RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(text) ||
+            !value.isFinite ||
+            value < 0.01 ||
+            value > maxJourneyLegCapacityKg)
+        ? copy.capacityInvalid
+        : null;
   }
 
   /// Null for empty (not limited) or a whole number in `1..max`.
@@ -1156,44 +1321,124 @@ class JourneyRouteDraft extends ChangeNotifier {
     return value == null || value < 1 || value > max ? message : null;
   }
 
+  /// The window a handover at stop [stopIndex] really means, or null when it
+  /// has none yet: the quick choice computed from this stop's own leg times,
+  /// or the absolute start and end the traveller picked.
+  ///
+  /// Quick choices are relative on purpose: a departure moved later moves its
+  /// window with it. A choice whose times are not known yet simply has no
+  /// window; it is not an error by itself.
+  ({DateTime start, DateTime end})? effectiveWindow(int stopIndex) {
+    if (stopIndex < 0 || stopIndex >= _stops.length) return null;
+    final stop = _stops[stopIndex];
+    final hours = stop.windowHours;
+    if (hours != null) return _quickWindow(stopIndex, hours);
+    final start = stop.windowStart;
+    final end = stop.windowEnd;
+    return start == null || end == null ? null : (start: start, end: end);
+  }
+
+  /// The window [hours] means at stop [stopIndex]: before leaving from it
+  /// (clamped to the arrival at an intermediate stop), or after arriving at
+  /// the last one. Null while the times it reads are not known.
+  ({DateTime start, DateTime end})? _quickWindow(int stopIndex, int hours) {
+    final arrives = stopIndex > 0 ? _segments[stopIndex - 1].arriveAt : null;
+    if (stopIndex < _segments.length) {
+      final leaves = _segments[stopIndex].departAt;
+      if (leaves == null) return null;
+      var start = leaves.subtract(Duration(hours: hours));
+      if (arrives != null && start.isBefore(arrives)) start = arrives;
+      return (start: start, end: leaves);
+    }
+    if (arrives == null) return null;
+    return (start: arrives, end: arrives.add(Duration(hours: hours)));
+  }
+
+  /// The quick choice a stored window at [stopIndex] is, when it is exactly
+  /// one: what reopening a journey needs to keep a relative choice relative.
+  int? _matchingQuickWindow(int stopIndex, DateTime start, DateTime end) {
+    for (final hours in const [1, 2]) {
+      final quick = _quickWindow(stopIndex, hours);
+      if (quick != null &&
+          quick.start.isAtSameMomentAs(start) &&
+          quick.end.isAtSameMomentAs(end)) {
+        return hours;
+      }
+    }
+    return null;
+  }
+
   /// The handover options of stop [index], checked the way the server does: a
   /// window needs both ends, ends after it starts, and sits between arriving
-  /// at this stop and leaving it.
+  /// at this stop and leaving it. A quick choice is only checked against the
+  /// times it sits between — where it lands is what was chosen.
   StopIssues stopIssuesFor(int index, RouteCopy copy) {
     final stop = _stops[index];
+    if (stop.windowHours != null) {
+      final window = effectiveWindow(index);
+      if (window == null) return (window: null);
+      return (window: _windowInside(index, window.start, window.end, copy));
+    }
     final start = stop.windowStart;
     final end = stop.windowEnd;
     if (start == null && end == null) return (window: null);
     if (start == null || end == null) return (window: copy.windowIncomplete);
     if (!end.isAfter(start)) return (window: copy.windowOrder);
+    return (window: _windowInside(index, start, end, copy));
+  }
+
+  String? _windowInside(
+    int index,
+    DateTime start,
+    DateTime end,
+    RouteCopy copy,
+  ) {
     final arrives = index > 0 ? _segments[index - 1].arriveAt : null;
     final leaves = index < _segments.length ? _segments[index].departAt : null;
     if ((arrives != null && start.isBefore(arrives)) ||
         (leaves != null && end.isAfter(leaves))) {
-      return (window: copy.windowOutside);
+      return copy.windowOutside;
     }
-    return (window: null);
+    return null;
   }
 
   // -------------------------------------------------------------------------
   // Stop options
   // -------------------------------------------------------------------------
 
-  void setStopOptions(
-    int index, {
-    DateTime? windowStart,
-    DateTime? windowEnd,
-    bool clearWindow = false,
-  }) {
+  /// A quick handover window at stop [index]: 1 or 2 hours before leaving
+  /// from it, or after arriving at the last stop.
+  void setStopWindowHours(int index, int hours) {
+    if (index < 0 || index >= _stops.length) return;
+    if (hours != 1 && hours != 2) return;
+    final stop = _stops[index];
+    stop.windowHours = hours;
+    // The two kinds are alternatives, never both.
+    stop.windowStart = null;
+    stop.windowEnd = null;
+    notifyListeners();
+  }
+
+  /// Picks the window's own start and/or end. Either end may be given alone
+  /// while the traveller fills the other; the form asks for both before it
+  /// lets the step go.
+  void setStopWindowCustom(int index, {DateTime? start, DateTime? end}) {
     if (index < 0 || index >= _stops.length) return;
     final stop = _stops[index];
-    if (clearWindow) {
-      stop.windowStart = null;
-      stop.windowEnd = null;
-    } else {
-      if (windowStart != null) stop.windowStart = windowStart;
-      if (windowEnd != null) stop.windowEnd = windowEnd;
-    }
+    stop.windowHours = null;
+    if (start != null) stop.windowStart = start;
+    if (end != null) stop.windowEnd = end;
+    notifyListeners();
+  }
+
+  /// Removes the handover window entirely, quick or absolute. This is the
+  /// clear the traveller had no way to reach.
+  void clearStopWindow(int index) {
+    if (index < 0 || index >= _stops.length) return;
+    final stop = _stops[index];
+    stop.windowHours = null;
+    stop.windowStart = null;
+    stop.windowEnd = null;
     notifyListeners();
   }
 
@@ -1233,8 +1478,14 @@ class JourneyRouteDraft extends ChangeNotifier {
             : _stops[i + 1].endpoint.id,
         departAt: _segments[i].departAt!,
         arriveAt: _segments[i].arriveAt,
-        capacityKg: parseDecimalInput(_segments[i].capacity.text)!,
-        capacityParcels: int.tryParse(_segments[i].parcels.text.trim()),
+        // The server stores a capacity on every leg. One entry answers for
+        // all of them unless the traveller said the legs differ.
+        capacityKg: perLegCapacity
+            ? parseDecimalInput(_segments[i].capacity.text)!
+            : parseDecimalInput(sharedCapacity.text)!,
+        capacityParcels: perLegCapacity
+            ? int.tryParse(_segments[i].parcels.text.trim())
+            : int.tryParse(sharedParcels.text.trim()),
         flightNumber: _segments[i].mode.isFlight
             ? _segments[i].flightNumber.text.trim()
             : '',
@@ -1242,17 +1493,25 @@ class JourneyRouteDraft extends ChangeNotifier {
   ];
 
   /// The stops that carry a window or a note. A stop with neither is the
-  /// default and is not sent.
-  List<JourneyStopDraft> toStopDrafts() => [
-    for (var i = 0; i < _stops.length; i++)
-      if (_stops[i].hasWindow || _stops[i].note.text.trim().isNotEmpty)
+  /// default and is not sent, and a quick choice whose times are not known
+  /// yet has no window to send.
+  List<JourneyStopDraft> toStopDrafts() {
+    final drafts = <JourneyStopDraft>[];
+    for (var i = 0; i < _stops.length; i++) {
+      final window = effectiveWindow(i);
+      final note = _stops[i].note.text.trim();
+      if (window == null && note.isEmpty) continue;
+      drafts.add(
         JourneyStopDraft(
           position: i,
-          handoverNote: _stops[i].note.text.trim(),
-          windowStart: _stops[i].hasWindow ? _stops[i].windowStart : null,
-          windowEnd: _stops[i].hasWindow ? _stops[i].windowEnd : null,
+          handoverNote: note,
+          windowStart: window?.start,
+          windowEnd: window?.end,
         ),
-  ];
+      );
+    }
+    return drafts;
+  }
 
   /// Wire values of the categories this traveller will not take.
   List<String> get refusedCategoryWire => [

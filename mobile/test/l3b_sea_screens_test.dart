@@ -86,10 +86,10 @@ JourneyRouteDraft _draft() {
     ..insertStopAfter(0, _marseille)
     ..insertStopAfter(1, _algiers);
   final start = DateTime(2026, 10, 1, 8);
+  draft.sharedCapacity.text = '10.00';
   for (var i = 0; i < draft.segments.length; i++) {
     draft.setSegmentDeparture(i, start.add(Duration(hours: i * 8)));
     draft.setSegmentArrival(i, start.add(Duration(hours: i * 8 + 4)));
-    draft.segments[i].capacity.text = '10.00';
     if (draft.segments[i].mode.isFlight) {
       draft.segments[i].flightNumber.text = 'AH1006';
     }
@@ -449,7 +449,8 @@ void main() {
         find.widgetWithText(AppTextField, l.routeParcelsLabel),
         '4',
       );
-      expect(draft.segments.first.parcels.text, '4');
+      // One parcel limit answers for the whole trip until per-leg is asked.
+      expect(draft.sharedParcels.text, '4');
     });
 
     testWidgets('a stop\'s handover sheet keeps its window and note', (
