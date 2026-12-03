@@ -77,6 +77,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | P2 | Payment recovery and unpaid parcels: Chargily checkout, Start over, Boost only once published (N-02, N-06) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-eqb2s0` | #95 | `28dff95` | `docs/PHASE_P2_PAYMENT_RECOVERY.md` |
 | U2 | Profile photo managed from the Profile card's picture; push diagnosed as switched off on the server (N-01, N-10) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-h0g1au` | #96 | `35555af` | `docs/PHASE_U2_PROFILE_PHOTO_AND_PUSH.md` |
 | O2 | A steady offer price (EUR 1 steps, hold to repeat, no reload) and one offer at a time per traveler: view, raise, higher after a decline (N-05, N-07) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-l9yv45` | #97 | `91f8667` | `docs/PHASE_O2_OFFER_PRICE_AND_REPEAT_OFFERS.md` |
+| S2 | "What's inside?" instead of a required description; size asked for boxes and electronics (Small, Medium, Exact); divisor 6,000 on the console; the price explains a size-priced parcel; the offer shows what is inside and its size (N-03, N-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3dho8e` | #98 | `1b130f2` | `docs/PHASE_S2_SIZES_AND_PRICING.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
