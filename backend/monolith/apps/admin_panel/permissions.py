@@ -13,6 +13,7 @@ from collections.abc import Iterable
 
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied as APIPermissionDenied
 from rest_framework.permissions import BasePermission
@@ -261,6 +262,8 @@ def has_admin_permission(user, codename: str) -> bool:
     Django's ``is_superuser`` is an intentional blanket override.  The
     bootstrap command creates the initial Super Admin as a superuser; ordinary
     staff accounts receive only the permissions assigned by their role group.
+    A permission added straight to the user grants nothing (S5): roles are the
+    only source.
     """
 
     if not has_admin_access(user):
@@ -271,7 +274,7 @@ def has_admin_permission(user, codename: str) -> bool:
         permission = admin_permission(codename)
     except ValueError:
         return False
-    return bool(user.has_perm(permission))
+    return permission in user.get_group_permissions()
 
 
 def users_with_admin_permission(codename: str):
@@ -280,7 +283,8 @@ def users_with_admin_permission(codename: str):
     This is the set-valued equivalent of :func:`has_admin_permission` for
     request-scoped assignment controls.  It deliberately does not populate or
     reuse Django's per-user permission cache: a downgrade, ban, deactivation,
-    or direct permission change is reflected by the next request.
+    or role change is reflected by the next request.  A permission added
+    straight to the user is ignored (S5): roles are the only source.
     """
 
     from django.contrib.auth import get_user_model
@@ -292,10 +296,6 @@ def users_with_admin_permission(codename: str):
         .objects.filter(is_staff=True, is_active=True, is_banned=False)
         .filter(
             Q(is_superuser=True)
-            | Q(
-                user_permissions__content_type__app_label=app_label,
-                user_permissions__codename=permission_codename,
-            )
             | Q(
                 groups__permissions__content_type__app_label=app_label,
                 groups__permissions__codename=permission_codename,
@@ -460,3 +460,10 @@ CanManageSettings = _permission_class("CanManageSettings", "manage_settings")
 CanManageAdmins = _permission_class("CanManageAdmins", "manage_admins")
 CanManagePermissions = _permission_class("CanManagePermissions", "manage_permissions")
 CanViewAuditLog = _permission_class("CanViewAuditLog", "view_audit_log")
+
+
+def refuse_own_subject(actor_id, *subject_user_ids) -> None:
+    """Staff never decide a case about their own account (S6), the owner included."""
+
+    if actor_id in {subject for subject in subject_user_ids if subject is not None}:
+        raise PermissionDenied("You cannot decide a case about your own account.")

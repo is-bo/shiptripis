@@ -38,6 +38,7 @@ from datetime import datetime, timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.parcels import tracking
 from apps.core.financial_locks import LockedLifecycleAggregate, lock_deal_lifecycle
 from apps.core.event_resources import deal_resources
@@ -550,6 +551,7 @@ def record_no_show(
                 "changed": False,
                 "recorded_at": deal.no_show_recorded_at,
             }
+        refuse_own_subject(admin_actor_id, deal.sender_id, deal.traveler_id)
         if deal.pickup_confirmed_at is not None:
             raise CancellationError(
                 "A no-show cannot be recorded once pickup was confirmed.",

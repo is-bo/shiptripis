@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.admin_panel.services import record_admin_action
 from .models import (
     DzdPayoutProfileRevision,
@@ -127,6 +128,7 @@ def _record_profile_review(
     method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
         pk=profile.method_id
     )
+    refuse_own_subject(actor.pk, method.traveler_id)
     if not profile.evidence_id or profile.evidence.upload_state != "complete":
         raise ValidationError("Full crossed cheque evidence required.")
     result = profile_name_consistency(actor=actor, profile=profile)

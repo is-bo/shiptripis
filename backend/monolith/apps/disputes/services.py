@@ -44,6 +44,7 @@ from django.db import transaction
 from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.parcels import tracking
 from apps.core.event_resources import deal_resources
 from apps.core.financial_locks import (
@@ -1140,6 +1141,9 @@ def set_dispute_status(
             )
         if dispute.status == status:
             return dispute
+        refuse_own_subject(
+            admin_actor_id, aggregate.deal.sender_id, aggregate.deal.traveler_id
+        )
 
         previous = dispute.status
         dispute.status = status
@@ -1329,6 +1333,7 @@ def resolve_dispute(
             )
 
         deal = aggregate.deal
+        refuse_own_subject(admin_actor_id, deal.sender_id, deal.traveler_id)
         money = read_deal_money(deal)
         plan = _plan_resolution(
             deal=deal,
