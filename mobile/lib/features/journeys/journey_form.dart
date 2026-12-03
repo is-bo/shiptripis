@@ -234,6 +234,11 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       _announceAndFocusFirstProblem();
       return;
     }
+    // The routes are settled once this step is left; a window on a stop no
+    // enabled route touches has no card to remove it from.
+    if (_step == JourneyFormStep.carry) {
+      _clearRolelessStopWindows();
+    }
     if (_step != _lastStep) {
       setState(() => _step = JourneyFormStep.values[_step.index + 1]);
       _jumpToTop();
@@ -243,6 +248,7 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     // review means earlier steps were valid on the way in; a draft that
     // changed under the form must land on the question that now blocks it,
     // not be posted for a server to refuse.
+    _clearRolelessStopWindows();
     for (final step in JourneyFormStep.values) {
       if (step == JourneyFormStep.review) break;
       if (_stepIsValid(step)) continue;
@@ -300,9 +306,16 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       if (!_stepIsValid(JourneyFormStep.values[i - 1])) break;
       highest = i;
     }
-    return highest < JourneyFormStep.values.length
-        ? highest
-        : JourneyFormStep.values.length - 1;
+    return highest;
+  }
+
+  /// Drops the window of every stop no enabled route starts or ends at: the
+  /// pickup step gives such a stop no card, so it could never be removed.
+  void _clearRolelessStopWindows() {
+    for (var i = 0; i < widget.draft.stops.length; i++) {
+      final roles = journeyStopRoles(widget.draft, i);
+      if (!roles.pickup && !roles.dropoff) widget.draft.clearStopWindow(i);
+    }
   }
 
   /// What is wrong with [step], in the order it appears on screen.
@@ -380,7 +393,9 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
           final local = widget.price.check(policy);
           final perKg = widget.price.perKgRefusal ?? local.perKg;
           final minimum = widget.price.minimumRefusal ?? local.minimum;
-          if (perKg != null) add('price-per-kg', priceIssueText(context, perKg));
+          if (perKg != null) {
+            add('price-per-kg', priceIssueText(context, perKg));
+          }
           if (minimum != null) {
             add('price-minimum', priceIssueText(context, minimum));
           }

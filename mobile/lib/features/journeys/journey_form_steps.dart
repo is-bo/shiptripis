@@ -31,7 +31,8 @@ import '../requests/request_labels.dart' show itemCategoryLabel;
 import 'journey_form.dart';
 import 'journey_price.dart';
 import 'journey_route_draft.dart';
-import 'journey_route_steps.dart' show legModeLabel, pickJourneyDateTime, routeCopyOf;
+import 'journey_route_steps.dart'
+    show legModeLabel, pickJourneyDateTime, routeCopyOf;
 
 // ---------------------------------------------------------------------------
 // Step 3: what you carry
@@ -121,9 +122,7 @@ class _RoutesSection extends StatelessWidget {
         SectionHeader(title: l.routeOfferedTitle, subtitle: l.routeOfferedHelp),
         Text(
           _itinerary(l, draft),
-          style: text.bodySmall?.copyWith(
-            color: context.colors.textSecondary,
-          ),
+          style: text.bodySmall?.copyWith(color: context.colors.textSecondary),
         ),
         const SizedBox(height: AppSpace.md),
         Wrap(
@@ -157,7 +156,8 @@ class _RoutesSection extends StatelessWidget {
                       stops[j].place.countryCode.toUpperCase()
                   ? l.routePairDomestic
                   : l.routePairInternational,
-              onChanged: !enabled || (lastPairLocked && draft.routeEnabled(i, j))
+              onChanged:
+                  !enabled || (lastPairLocked && draft.routeEnabled(i, j))
                   ? (_) {}
                   : (value) => draft.setRouteEnabled(i, j, enabled: value),
             ),
@@ -174,9 +174,7 @@ class _RoutesSection extends StatelessWidget {
         const SizedBox(height: AppSpace.xs),
         Text(
           l.routeSummaryOn(on, total),
-          style: text.bodySmall?.copyWith(
-            color: context.colors.textSecondary,
-          ),
+          style: text.bodySmall?.copyWith(color: context.colors.textSecondary),
         ),
       ],
     );
@@ -225,18 +223,12 @@ class _CarrySection extends StatelessWidget {
           selected: draft.maxParcelSize,
           onSelect: enabled ? draft.setMaxParcelSize : (_) {},
           options: [
-            AppChoice(
-              value: ParcelSizeLimit.small,
-              label: l.requestSizeSmall,
-            ),
+            AppChoice(value: ParcelSizeLimit.small, label: l.requestSizeSmall),
             AppChoice(
               value: ParcelSizeLimit.medium,
               label: l.requestSizeMedium,
             ),
-            AppChoice(
-              value: ParcelSizeLimit.any,
-              label: l.routeMaxParcelAny,
-            ),
+            AppChoice(value: ParcelSizeLimit.any, label: l.routeMaxParcelAny),
           ],
           helper: switch (draft.maxParcelSize) {
             ParcelSizeLimit.small => l.requestSizeSmallHelp,
@@ -370,9 +362,7 @@ class _LegCapacityRow extends StatelessWidget {
     final segment = draft.segments[index];
     final issues = draft.issuesFor(index, routeCopyOf(context));
     String end(int stop) => placeLabel(
-      segment.mode.isSea
-          ? draft.stops[stop].place
-          : draft.stops[stop].endpoint,
+      segment.mode.isSea ? draft.stops[stop].place : draft.stops[stop].endpoint,
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.lg),
@@ -497,6 +487,23 @@ class _MoreCapacityState extends State<_MoreCapacity> {
 // Step 5: pickup times
 // ---------------------------------------------------------------------------
 
+/// A stop where an enabled route starts is a pickup, where one ends a
+/// drop-off; a stop can be both. A stop with neither has no handover to
+/// describe, so the pickup step shows it no card and it keeps no window.
+({bool pickup, bool dropoff}) journeyStopRoles(
+  JourneyRouteDraft draft,
+  int index,
+) {
+  var pickup = false;
+  var dropoff = false;
+  for (var j = 0; j < draft.stops.length; j++) {
+    if (j == index) continue;
+    if (j > index && draft.routeEnabled(index, j)) pickup = true;
+    if (j < index && draft.routeEnabled(j, index)) dropoff = true;
+  }
+  return (pickup: pickup, dropoff: dropoff);
+}
+
 class JourneyPickupStep extends StatefulWidget {
   const JourneyPickupStep({
     required this.draft,
@@ -555,6 +562,9 @@ class _JourneyPickupStepState extends State<JourneyPickupStep> {
       builder: (context, _) {
         final stops = _draft.stops;
         if (stops.isEmpty) return const SizedBox.shrink();
+        final roles = [
+          for (var i = 0; i < stops.length; i++) journeyStopRoles(_draft, i),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -563,28 +573,30 @@ class _JourneyPickupStepState extends State<JourneyPickupStep> {
               subtitle: l.journeyPickupIntro,
             ),
             for (var i = 0; i < stops.length; i++)
-              _StopPickupCard(
-                draft: _draft,
-                index: i,
-                enabled: widget.enabled,
-                showErrors: widget.showErrors,
-                anchors: widget.anchors,
-                otherTimes: _otherTimes.contains(i),
-                onOtherTimes: () {
-                  setState(() {
-                    if (!_otherTimes.add(i)) _otherTimes.remove(i);
-                  });
-                },
-                onQuickChoice: (hours) {
-                  setState(() => _otherTimes.remove(i));
-                  _draft.setStopWindowHours(i, hours);
-                },
-                onRemove: () {
-                  setState(() => _otherTimes.remove(i));
-                  _draft.clearStopWindow(i);
-                },
-                onPick: (end) => _pick(i, end: end),
-              ),
+              if (roles[i].pickup || roles[i].dropoff)
+                _StopPickupCard(
+                  draft: _draft,
+                  index: i,
+                  roles: roles[i],
+                  enabled: widget.enabled,
+                  showErrors: widget.showErrors,
+                  anchors: widget.anchors,
+                  otherTimes: _otherTimes.contains(i),
+                  onOtherTimes: () {
+                    setState(() {
+                      if (!_otherTimes.add(i)) _otherTimes.remove(i);
+                    });
+                  },
+                  onQuickChoice: (hours) {
+                    setState(() => _otherTimes.remove(i));
+                    _draft.setStopWindowHours(i, hours);
+                  },
+                  onRemove: () {
+                    setState(() => _otherTimes.remove(i));
+                    _draft.clearStopWindow(i);
+                  },
+                  onPick: (end) => _pick(i, end: end),
+                ),
           ],
         );
       },
@@ -596,6 +608,7 @@ class _StopPickupCard extends StatelessWidget {
   const _StopPickupCard({
     required this.draft,
     required this.index,
+    required this.roles,
     required this.enabled,
     required this.showErrors,
     required this.anchors,
@@ -608,6 +621,7 @@ class _StopPickupCard extends StatelessWidget {
 
   final JourneyRouteDraft draft;
   final int index;
+  final ({bool pickup, bool dropoff}) roles;
   final bool enabled;
   final bool showErrors;
   final JourneyAnchors anchors;
@@ -619,21 +633,7 @@ class _StopPickupCard extends StatelessWidget {
 
   bool get _isLast => index == draft.stops.length - 1;
 
-  /// A stop where an enabled route starts is a pickup, where one ends a
-  /// drop-off; a stop can be both.
-  ({bool pickup, bool dropoff}) get _roles {
-    var pickup = false;
-    var dropoff = false;
-    for (var j = 0; j < draft.stops.length; j++) {
-      if (j == index) continue;
-      if (j > index && draft.routeEnabled(index, j)) pickup = true;
-      if (j < index && draft.routeEnabled(j, index)) dropoff = true;
-    }
-    return (pickup: pickup, dropoff: dropoff);
-  }
-
   String? _roleLabel(L l) {
-    final roles = _roles;
     if (roles.pickup && roles.dropoff) return l.journeyPickupRoleBoth;
     if (roles.pickup) return l.journeyPickupRolePickup;
     if (roles.dropoff) return l.journeyPickupRoleDropoff;
@@ -648,7 +648,8 @@ class _StopPickupCard extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final stop = draft.stops[index];
     final window = draft.effectiveWindow(index);
-    final custom = otherTimes ||
+    final custom =
+        otherTimes ||
         (stop.windowHours == null &&
             (stop.windowStart != null || stop.windowEnd != null));
     final issue = showErrors
@@ -684,31 +685,23 @@ class _StopPickupCard extends StatelessWidget {
                         ChoiceChip(
                           label: Text(l.journeyPickupOneHourBefore),
                           selected: stop.windowHours == 1,
-                          onSelected: enabled
-                              ? (_) => onQuickChoice(1)
-                              : null,
+                          onSelected: enabled ? (_) => onQuickChoice(1) : null,
                         ),
                         ChoiceChip(
                           label: Text(l.journeyPickupTwoHoursBefore),
                           selected: stop.windowHours == 2,
-                          onSelected: enabled
-                              ? (_) => onQuickChoice(2)
-                              : null,
+                          onSelected: enabled ? (_) => onQuickChoice(2) : null,
                         ),
                       ] else if (index > 0) ...[
                         ChoiceChip(
                           label: Text(l.journeyPickupOneHourAfter),
                           selected: stop.windowHours == 1,
-                          onSelected: enabled
-                              ? (_) => onQuickChoice(1)
-                              : null,
+                          onSelected: enabled ? (_) => onQuickChoice(1) : null,
                         ),
                         ChoiceChip(
                           label: Text(l.journeyPickupTwoHoursAfter),
                           selected: stop.windowHours == 2,
-                          onSelected: enabled
-                              ? (_) => onQuickChoice(2)
-                              : null,
+                          onSelected: enabled ? (_) => onQuickChoice(2) : null,
                         ),
                       ],
                       ChoiceChip(
@@ -870,15 +863,14 @@ class JourneyReviewStep extends StatelessWidget {
       return placeLabel(sea ? stop.place : stop.endpoint);
     }
 
-    final refused = [
-      for (final category in carryableCategories)
-        if (draft.refusedCategories.contains(category))
-          itemCategoryLabel(l, category),
-    ];
-
     return ListenableBuilder(
       listenable: Listenable.merge([draft, price]),
       builder: (context, _) {
+        final refused = [
+          for (final category in carryableCategories)
+            if (draft.refusedCategories.contains(category))
+              itemCategoryLabel(l, category),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -946,11 +938,13 @@ class JourneyReviewStep extends StatelessWidget {
             if (!draft.perLegCapacity) ...[
               Text(
                 [
-                  formatCapacity(context, parseDecimalInput(draft.sharedCapacity.text)),
-                  if (draft.sharedParcels.text.trim().isNotEmpty)
-                    l.journeyCapacityParcelsValue(
-                      int.parse(draft.sharedParcels.text.trim()),
-                    ),
+                  formatCapacity(
+                    context,
+                    parseDecimalInput(draft.sharedCapacity.text),
+                  ),
+                  if (int.tryParse(draft.sharedParcels.text.trim())
+                      case final parcels?)
+                    l.journeyCapacityParcelsValue(parcels),
                 ].where((part) => part.isNotEmpty).join(' · '),
                 style: text.bodyMedium,
               ),
@@ -960,13 +954,7 @@ class JourneyReviewStep extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: AppSpace.xxs),
                   child: Text(
                     '${l.routeSegmentBetween(end(i, arrival: false), end(i, arrival: true))}: '
-                    '${[
-                      formatCapacity(context, parseDecimalInput(draft.segments[i].capacity.text)),
-                      if (draft.segments[i].parcels.text.trim().isNotEmpty)
-                        l.journeyCapacityParcelsValue(
-                          int.parse(draft.segments[i].parcels.text.trim()),
-                        ),
-                    ].where((part) => part.isNotEmpty).join(' · ')}',
+                    '${[formatCapacity(context, parseDecimalInput(draft.segments[i].capacity.text)), if (int.tryParse(draft.segments[i].parcels.text.trim()) case final parcels?) l.journeyCapacityParcelsValue(parcels)].where((part) => part.isNotEmpty).join(' · ')}',
                     style: text.bodyMedium,
                   ),
                 ),
@@ -995,9 +983,7 @@ class JourneyReviewStep extends StatelessWidget {
                         window.start,
                         window.end,
                       ),
-                      style: text.bodySmall?.copyWith(
-                        color: c.textSecondary,
-                      ),
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
                     ),
                   ),
 

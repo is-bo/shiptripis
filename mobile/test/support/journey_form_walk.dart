@@ -7,7 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 /// Taps the form's Next button and lets the step change settle.

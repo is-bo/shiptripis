@@ -241,8 +241,7 @@ class _JourneyRouteStepState extends ConsumerState<JourneyRouteStep> {
                     canMoveEarlier: _draft.isIntermediate(i - 1),
                     canMoveLater: _draft.isIntermediate(i + 1),
                     onChange: () => _changeStop(i),
-                    onMoveEarlier: () =>
-                        _draft.moveStop(i, earlier: true),
+                    onMoveEarlier: () => _draft.moveStop(i, earlier: true),
                     onMoveLater: () => _draft.moveStop(i, earlier: false),
                     onRemove: () => _draft.removeStop(i),
                   ),
@@ -329,9 +328,7 @@ class _WayStopRow extends StatelessWidget {
                   onTap: enabled ? onChange : null,
                   borderRadius: AppRadius.rSm,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpace.xs,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -446,7 +443,6 @@ class _JourneyLegsStepState extends ConsumerState<JourneyLegsStep> {
 
   @override
   Widget build(BuildContext context) {
-    final l = L.of(context);
     final draft = widget.draft;
     return ListenableBuilder(
       listenable: draft,
@@ -471,14 +467,6 @@ class _JourneyLegsStepState extends ConsumerState<JourneyLegsStep> {
                   now: widget.now,
                   anchors: widget.anchors,
                 ),
-            ],
-            if (!draft.canAddStop) ...[
-              const SizedBox(height: AppSpace.md),
-              InfoNotice(
-                message: l.journeyMaxLegsReached,
-                tone: StatusTone.waiting,
-                icon: Icons.linear_scale_rounded,
-              ),
             ],
           ],
         );
