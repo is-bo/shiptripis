@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: a trip between the parcel's two countries is a partial match (2026-12-03)
+
+- The extra distance comparisons in route alternatives now apply only to domestic parcels, so a trip
+  Algiers to Seville is offered to an Algiers to Barcelona parcel as a partial match (all 12 country
+  pairs tested). A new contract test proves a capacity typed once is never counted twice. See the
+  [phase record](PHASE_R3B_COUNTRY_MATCHING.md).
+
 ## Wassla bookings and integrity launch blockers B1 to B9 (2026-12-03)
 
 - One rule (`funding_refusal`) decides, under the deal's locks, whether a payment can fund a deal: the
