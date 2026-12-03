@@ -14,12 +14,13 @@ from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.permissions import IsAdminUser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.admin_panel.permissions import CanViewMatches
+from apps.admin_panel.staff_api import StaffAPIView
 from apps.finance.services import FundingRefused
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.marketplace_policy import InvalidMarketplacePolicy
@@ -417,8 +418,8 @@ class PricingQuoteV1View(APIView):
         return Response(evaluation.as_public_dict(include_recommendation=True))
 
 
-class CandidateExplanationV1View(APIView):
-    permission_classes = (IsAdminUser,)
+class CandidateExplanationV1View(StaffAPIView):
+    permission_classes = (CanViewMatches,)
     throttle_classes = (UserRateThrottle, ScopedRateThrottle)
     throttle_scope = "matching_discovery"
 

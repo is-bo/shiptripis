@@ -249,6 +249,9 @@ class DisputeEvidence(models.Model):
     #: SHA-256 of the stored bytes, so a later download can be proven to be the
     #: file that was submitted.
     content_sha256 = models.CharField(max_length=64, blank=True, default="")
+    #: When the stored file was deleted under the media retention rule
+    #: (`apps.core.retention`). The statement and the record stay.
+    media_deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

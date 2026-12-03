@@ -210,7 +210,7 @@
         <p class="st-eyebrow">Before you decide</p>
         <h2 id="st-decision-head">Identity check required</h2>
         <p>Nobody has confirmed this Traveler's legal name yet. Compare it with their approved ID, then confirm — you can approve in the same step.</p>
-        {% include "admin/console/_identity_check_form.html" with documents=review.identity.documents documents_unavailable=review.identity.documents_unavailable submission=review.identity.kyc_submission combined=True %}
+        {% include "admin/console/_identity_check_form.html" with documents=review.identity.documents documents_unavailable=review.identity.documents_unavailable documents_deleted=review.identity.documents_deleted submission=review.identity.kyc_submission combined=True %}
 
       {% elif review.stage == "assign" or review.stage == "waiting" %}
         <p class="st-eyebrow">Before this can be decided</p>

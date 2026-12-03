@@ -1,5 +1,21 @@
 # Waçla V1 Implementation Status
 
+## Wassla security launch blockers S1 to S6 (2026-12-03)
+
+- Staff powers only through the console: a staff account cannot sign in to the member app, its member
+  tokens and refreshes are refused, becoming staff ends every member sign-in, and member routes treat
+  staff like any member who is not a party. Legacy model grants and direct user permissions removed
+  (migration `admin_panel.0011`).
+- ID photos get new object names per upload; Django scopes the upload key to the account; Go deletes
+  only its own objects, and only when Django's answer proves nothing refers to them.
+- Django 5.2 LTS and patched libraries, image type checked from the first bytes, `pip-audit` and
+  `govulncheck` in CI, Go builder image 1.26.11.
+- ID photos, selfies, ticket photos and dispute media deleted 90 days after the decision (held during an
+  open dispute, at once for a deleted account); `media_deleted_at` on three tables (`kyc.0003`,
+  `trips.0015`, `disputes.0003`), `schema.sql` updated.
+- Django's technical admin is for the super admin only; staff never decide a case about their own
+  account. Nothing deployed. See the [phase record](PHASE_SEC_SECURITY_BLOCKERS.md).
+
 ## Wassla money launch blockers M1 to M7 and the refund policy (2026-12-03)
 
 - Stripe refunds are read back by id and found again by metadata after a lost answer, never posted twice;

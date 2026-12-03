@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from django import forms
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db.models import Case, IntegerField, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
@@ -297,7 +298,7 @@ def deal_no_show(request, pk: int):
                 party=form.cleaned_data["party"],
                 note=form.cleaned_data["note"],
             )
-        except CancellationError as exc:
+        except (CancellationError, PermissionDenied) as exc:
             _operation_error(request, "Recording the no-show", exc)
         else:
             if not result.get("sender_refunded"):

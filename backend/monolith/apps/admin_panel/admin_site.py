@@ -1,4 +1,5 @@
-"""Django's technical admin shares the ShipTrip staff revocation boundary."""
+"""Django's technical admin shares the ShipTrip staff revocation boundary and
+answers the owner only: staff work in the operations console."""
 
 from django.contrib.admin import AdminSite
 from django.contrib.auth.views import PasswordChangeView
@@ -9,7 +10,7 @@ from .permissions import has_admin_access
 
 class ShipTripAdminSite(AdminSite):
     def has_permission(self, request):
-        return has_admin_access(request.user)
+        return has_admin_access(request.user) and request.user.is_superuser
 
     def password_change(self, request, extra_context=None):
         """Django's own view, with a form that saves through the one password

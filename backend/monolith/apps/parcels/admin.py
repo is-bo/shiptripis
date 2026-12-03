@@ -18,8 +18,19 @@ class RequestStatusFilter(admin.SimpleListFilter):
 
 
 class RequestLifecycleAdminMixin:
+    """A request is created and moved by the server; this page only inspects it."""
+
     def get_queryset(self, request):
         return with_lifecycle(super().get_queryset(request))
+
+    def has_add_permission(self, request):  # noqa: ARG002
+        return False
+
+    def has_change_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+    def has_delete_permission(self, request, obj=None):  # noqa: ARG002
+        return False
 
     @admin.display(description="Status", ordering="lifecycle_status")
     def request_status(self, obj):
@@ -48,15 +59,6 @@ class ParcelRequestAdmin(RequestLifecycleAdminMixin, admin.ModelAdmin):
     readonly_fields = ("tracking_number",)
     date_hierarchy = "created_at"
     inlines = [ParcelMediaInline]
-
-    def has_add_permission(self, request):
-        # A request is created through DeliveryRequest, never as a bare parent row.
-        return False
-
-    def get_actions(self, request):
-        actions = super().get_actions(request)
-        actions.pop("delete_selected", None)
-        return actions
 
 
 @admin.register(DeliveryRequest)

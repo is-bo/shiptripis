@@ -24,6 +24,8 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.admin_panel.permissions import AdminRole, assign_admin_roles
+from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal
 from apps.kyc.models import KycSubmission
@@ -53,6 +55,7 @@ class Phase2BContractTestCase(TestCase):
         self.traveler = _user("p2b-contract-traveler@example.com")
         self.outsider = _user("p2b-contract-outsider@example.com")
         self.admin = _user("p2b-contract-admin@example.com", is_staff=True)
+        assign_admin_roles(self.admin, (AdminRole.OPS,))
         _approve_kyc(self.traveler, "p2b-contract-traveler")
         self.kyc = KycSubmission.objects.get(user=self.traveler)
 
@@ -176,7 +179,7 @@ class Phase2BQuoteVersusExplainTests(Phase2BContractTestCase):
         for internal in ("matched_distance_meters", "detour_adjustment_cents"):
             assert internal not in quote.data["pricing"]
 
-        explain_url = reverse("matches-explain-v1")
+        explain_url = reverse("admin-matches-explain")
         params = {
             "parcel_id": self.delivery_request.pk,
             "journey_id": self.journey.pk,
@@ -185,7 +188,9 @@ class Phase2BQuoteVersusExplainTests(Phase2BContractTestCase):
         assert self.client_for(self.traveler).get(explain_url, params).status_code == 403
         assert APIClient().get(explain_url, params).status_code in (401, 403)
 
-        explain = self.client_for(self.admin).get(explain_url, params)
+        console = APIClient()
+        staff_login(console, self.admin)
+        explain = console.get(explain_url, params)
         assert explain.status_code == 200, explain.data
         assert explain.data["compatibility"]["checks"]
         assert explain.data["compatibility"]["distance_components"]

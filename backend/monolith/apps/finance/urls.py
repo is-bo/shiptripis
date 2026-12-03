@@ -5,7 +5,6 @@ from __future__ import annotations
 from django.urls import path
 
 from .views import (
-    AdminManualPayoutView,
     AdminRefundSettleView,
     AdminRefundView,
     DealPaymentView,
@@ -132,11 +131,6 @@ urlpatterns = [
     ),
     path("payouts", PayoutListView.as_view(), name="finance-payouts"),
     path("payouts/<uuid:reference>", PayoutDetailView.as_view(), name="finance-payout-detail"),
-    path(
-        "admin/payouts/<int:pk>/complete",
-        AdminManualPayoutView.as_view(),
-        name="finance-admin-payout-complete",
-    ),
     path(
         "admin/payments/orders/<uuid:reference>/refund",
         AdminRefundView.as_view(),

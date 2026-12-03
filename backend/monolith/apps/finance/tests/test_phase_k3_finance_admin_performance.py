@@ -223,7 +223,8 @@ def test_reviewer_selection_preserves_fresh_capability_and_revocation_rules():
         .filter(pk__in=candidates)
         .values_list("pk", flat=True)
     )
-    assert selected == {group_user.pk, direct_user.pk, owner.pk}
+    # S5: a permission on the user directly grants nothing; roles only.
+    assert selected == {group_user.pk, owner.pk}
 
 
 def _grow_same_person_activity(scenario, count):

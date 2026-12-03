@@ -199,10 +199,10 @@ class PasswordResetEndsSessionsTests(TestCase):
 class RotatedSignInTests(TestCase):
     """Astra N1 round 3, blocker 3: a sign-in survives its own rotations' end.
 
-    SimpleJWT 5.3.1 blacklists the refresh token it rotates but never puts the
-    new one on the account's outstanding list, so ending a sign-in by
-    blacklisting the account's outstanding tokens missed every rotated token.
-    Every rotation keeps the sign-in's ``sid``; the sign-in row decides.
+    SimpleJWT 5.5.1 records the refresh token it rotates out on the account's
+    outstanding list (`TokenRefreshSerializer` calls ``outstand()``), closing
+    the gap 5.3.1 had. The sign-in's ``sid`` claims are what decide either
+    way: every rotation keeps them, and the sign-in row ends them.
     """
 
     def rotate(self, refresh: str) -> dict:
@@ -227,9 +227,9 @@ class RotatedSignInTests(TestCase):
     def test_a_reset_ends_a_sign_in_however_often_it_was_rotated(self):
         account = Account("l18a-rotated@example.com")
         rotated = self.rotate(self.rotate(account.refresh)["refresh"])
-        assert not OutstandingToken.objects.filter(
+        assert OutstandingToken.objects.filter(
             jti=RefreshToken(rotated["refresh"])["jti"]
-        ).exists(), "the library gap this guards against"
+        ).exists(), "SimpleJWT 5.5.1 puts every rotated token on the list"
 
         end_all_sessions(account.user)
 

@@ -722,7 +722,6 @@ def may_view_parcel_media(user, parcel: ParcelRequest) -> bool:
     "public URL":
 
     * the sender, always — it is their parcel;
-    * staff, for support and trust review;
     * the addressee of a targeted request, and nobody else on one;
     * any authenticated user on a request that has actually been published,
       because that is the audience the photo exists for — a traveller
@@ -736,8 +735,6 @@ def may_view_parcel_media(user, parcel: ParcelRequest) -> bool:
     if not user.is_authenticated:
         return False
     if parcel.sender_id == user.id:
-        return True
-    if user.is_staff:
         return True
     if parcel.target_traveler_id is not None:
         return parcel.target_traveler_id == user.id

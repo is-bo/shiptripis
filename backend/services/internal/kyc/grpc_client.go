@@ -291,8 +291,9 @@ func statusFromProto(s kycpb.Status) Status {
 	}
 }
 
-// translateGRPCError unwraps grpc status codes into stable sentinels so
-// the HTTP handler can decide on 4xx vs 5xx without parsing strings.
+// translateGRPCError adds context to a grpc error while wrapping it with
+// %w, so the HTTP handler can still classify it with status.Code and decide
+// whether Django definitively refused the submission or its answer was lost.
 // Keeps the existing ErrRecorderNotConfigured contract intact for the
 // NoopRecorder path.
 func translateGRPCError(err error) error {
@@ -302,12 +303,12 @@ func translateGRPCError(err error) error {
 	}
 	switch st.Code() {
 	case codes.InvalidArgument:
-		return fmt.Errorf("kyc grpc: invalid argument: %s", st.Message())
+		return fmt.Errorf("kyc grpc: invalid argument: %w", err)
 	case codes.NotFound:
-		return fmt.Errorf("kyc grpc: not found: %s", st.Message())
+		return fmt.Errorf("kyc grpc: not found: %w", err)
 	case codes.Unauthenticated, codes.PermissionDenied:
-		return fmt.Errorf("kyc grpc: auth rejected: %s", st.Message())
+		return fmt.Errorf("kyc grpc: auth rejected: %w", err)
 	default:
-		return fmt.Errorf("kyc grpc: %s: %s", st.Code(), st.Message())
+		return fmt.Errorf("kyc grpc: %s: %w", st.Code(), err)
 	}
 }

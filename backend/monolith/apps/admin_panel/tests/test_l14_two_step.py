@@ -238,6 +238,7 @@ STAFF_API_ROUTES = frozenset(
         "api/admin/requests",
         "api/admin/journeys",
         "api/admin/matches",
+        "api/admin/matches/explain",
         "api/admin/offers",
         "api/admin/deals",
         "api/admin/deals/<int:pk>",
@@ -435,7 +436,8 @@ class ConsoleGateTests(TestCase):
             assert response.status_code == 302
             assert response["Location"].startswith("/admin/two-step/"), path
         verify_session(client, self.owner)
-        assert client.get("/admin/auth/group/").status_code == 200
+        # Group is no longer registered (S5): roles are the only capability source.
+        assert client.get("/admin/accounts/user/").status_code == 200
 
     def test_a_signed_out_visitor_still_gets_the_password_page(self):
         response = Client().get("/admin/users/")

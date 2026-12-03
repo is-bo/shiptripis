@@ -194,7 +194,7 @@ PASSWORD_HASHERS = [
 # --- DRF ---
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.MemberJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_THROTTLE_CLASSES": (
@@ -303,6 +303,7 @@ SIMPLE_JWT = {
     "JTI_CLAIM": "jti",
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    "USER_AUTHENTICATION_RULE": "apps.accounts.authentication.member_authentication_rule",
 }
 
 # --- Sign in with Google and Apple ---

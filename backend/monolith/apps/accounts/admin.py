@@ -17,17 +17,39 @@ A change saves only the fields the form changed, and a password goes through
 the one password writer (`apps.accounts.sessions.write_password`), so a form
 opened before a password reset cannot write the old hash or `session_epoch`
 back over it (N1, N-D).
+
+Direct user permissions grant nothing (S5) and are shown read only; Django's
+Group admin is not registered, because roles are the only source of a staff
+capability.
 """
 
 from django.contrib import admin
 from django.contrib.admin.forms import AdminPasswordChangeForm as SiteOwnPasswordForm
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import AdminPasswordChangeForm
+from django.contrib.auth.models import Group
 
 from apps.core.admin_display import TONE_BAD, TONE_INFO, TONE_MUTE, TONE_OK, flag
 
 from .models import OAuthIdentity, PasswordResetCode, User
 from .sessions import write_password
+
+# Importing `django.contrib.auth.admin` (above) registers Django's Group admin;
+# roles are managed on the console staff page, so it must not be editable here.
+admin.site.unregister(Group)
+
+
+class _ReadOnlyAdmin(admin.ModelAdmin):
+    """No add, no change, no delete: these rows are written by the server only."""
+
+    def has_add_permission(self, request):  # noqa: ARG002
+        return False
+
+    def has_change_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+    def has_delete_permission(self, request, obj=None):  # noqa: ARG002
+        return False
 
 
 class _WritesPassword:
@@ -96,6 +118,7 @@ class ShipTripUserAdmin(UserAdmin):
         "is_staff",
         "is_superuser",
         "groups",
+        "user_permissions",
     )
     change_password_form = _PasswordForm
 
@@ -126,7 +149,7 @@ class ShipTripUserAdmin(UserAdmin):
 
 
 @admin.register(OAuthIdentity)
-class OAuthIdentityAdmin(admin.ModelAdmin):
+class OAuthIdentityAdmin(_ReadOnlyAdmin):
     list_display = ("user", "provider", "subject", "email_at_link", "created_at")
     list_filter = ("provider",)
     search_fields = ("user__email", "subject", "email_at_link")
@@ -134,7 +157,7 @@ class OAuthIdentityAdmin(admin.ModelAdmin):
 
 
 @admin.register(PasswordResetCode)
-class PasswordResetCodeAdmin(admin.ModelAdmin):
+class PasswordResetCodeAdmin(_ReadOnlyAdmin):
     list_display = ("user", "attempts", "expires_at", "used_at", "created_at")
     search_fields = ("user__email",)
     readonly_fields = ("code_hash", "created_at")

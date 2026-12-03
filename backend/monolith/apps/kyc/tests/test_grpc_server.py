@@ -72,7 +72,9 @@ class RecordSubmissionTests(TestCase):
         self.assertEqual(row.document_type, KycSubmission.DocumentType.ID_CARD)
         self.assertEqual(row.idempotency_key, "a" * 32)
 
-    def test_idempotent_replay_returns_existing(self):
+    def test_replay_of_the_same_call_reports_created(self):
+        # A transport-level retry resends the same image keys: the row
+        # already refers to those objects, so the replay keeps them.
         first = self.servicer.RecordSubmission(
             _req(user_id=self.user.id), _ctx()
         )
@@ -80,9 +82,65 @@ class RecordSubmissionTests(TestCase):
             _req(user_id=self.user.id), _ctx()
         )
         self.assertTrue(first.created)
-        self.assertFalse(second.created)
+        self.assertTrue(second.created)
         self.assertEqual(first.submission_id, second.submission_id)
         self.assertEqual(KycSubmission.objects.count(), 1)
+
+    def test_same_key_with_different_image_keys_is_not_created(self):
+        # A new request under the same key uploads new objects; the earlier
+        # row keeps referring to its own, so Go deletes the new ones.
+        first = self.servicer.RecordSubmission(
+            _req(user_id=self.user.id), _ctx()
+        )
+        second = self.servicer.RecordSubmission(
+            _req(
+                user_id=self.user.id,
+                front_image_key="kyc-docs/1/def-front.jpg",
+                back_image_key="kyc-docs/1/def-back.jpg",
+                selfie_image_key="kyc-docs/1/def-selfie.jpg",
+            ),
+            _ctx(),
+        )
+        self.assertFalse(second.created)
+        self.assertEqual(first.submission_id, second.submission_id)
+        row = KycSubmission.objects.get()
+        self.assertEqual(row.front_image_key, "kyc-docs/1/abc-front.jpg")
+        self.assertEqual(row.back_image_key, "kyc-docs/1/abc-back.jpg")
+        self.assertEqual(row.selfie_image_key, "kyc-docs/1/abc-selfie.jpg")
+
+    def test_same_key_from_another_user_is_refused(self):
+        first = self.servicer.RecordSubmission(
+            _req(user_id=self.user.id), _ctx()
+        )
+        other = _user("2")
+        ctx = _ctx()
+        with self.assertRaises(grpc.RpcError):
+            self.servicer.RecordSubmission(_req(user_id=other.id), ctx)
+        self.assertEqual(ctx.abort.call_args.args[0], grpc.StatusCode.ALREADY_EXISTS)
+        self.assertEqual(KycSubmission.objects.count(), 1)
+        self.assertEqual(KycSubmission.objects.get().pk, first.submission_id)
+
+    def test_inactive_user_is_refused(self):
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        ctx = _ctx()
+        with self.assertRaises(grpc.RpcError):
+            self.servicer.RecordSubmission(_req(user_id=self.user.id), ctx)
+        self.assertEqual(
+            ctx.abort.call_args.args[0], grpc.StatusCode.PERMISSION_DENIED
+        )
+        self.assertFalse(KycSubmission.objects.exists())
+
+    def test_banned_user_is_refused(self):
+        self.user.is_banned = True
+        self.user.save(update_fields=["is_banned"])
+        ctx = _ctx()
+        with self.assertRaises(grpc.RpcError):
+            self.servicer.RecordSubmission(_req(user_id=self.user.id), ctx)
+        self.assertEqual(
+            ctx.abort.call_args.args[0], grpc.StatusCode.PERMISSION_DENIED
+        )
+        self.assertFalse(KycSubmission.objects.exists())
 
     def test_different_keys_create_separate_rows(self):
         self.servicer.RecordSubmission(
@@ -142,5 +200,5 @@ class RecordSubmissionTests(TestCase):
         second = self.servicer.RecordSubmission(
             _req(user_id=self.user.id), _ctx()
         )
-        self.assertFalse(second.created)
+        self.assertTrue(second.created)
         self.assertEqual(second.status, kyc_pb2.STATUS_APPROVED)

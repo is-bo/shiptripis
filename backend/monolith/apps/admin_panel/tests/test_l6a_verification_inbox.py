@@ -11,7 +11,7 @@ import json
 from unittest.mock import patch
 from uuid import uuid4
 
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
@@ -78,11 +78,13 @@ class InboxWorld(ConsoleWorld):
         user = self.person(email, verified=False)
         user.is_staff = True
         user.save(update_fields=["is_staff"])
-        user.user_permissions.add(
+        group = Group.objects.create(name=f"l6a-{email}")
+        group.permissions.add(
             *Permission.objects.filter(
                 content_type__app_label="admin_panel", codename__in=codes
             )
         )
+        user.groups.add(group)
         return user
 
     def request_for(self, user):

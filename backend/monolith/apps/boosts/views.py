@@ -105,7 +105,7 @@ class RequestBoostIntentView(APIView):
 
     def get(self, request: Request, pk: int) -> Response:
         delivery_request = get_object_or_404(DeliveryRequest, pk=pk)
-        if delivery_request.sender_id != request.user.id and not request.user.is_staff:
+        if delivery_request.sender_id != request.user.id:
             return _error_response(
                 NotAuthorized("Only the sender may see this request's boost.")
             )

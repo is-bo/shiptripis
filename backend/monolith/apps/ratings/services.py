@@ -524,15 +524,14 @@ def rating_state(
     *,
     deal: Deal,
     viewer_id: int,
-    is_staff: bool = False,
     at: datetime | None = None,
 ) -> dict:
     """What one viewer may know about this Deal's ratings.
 
-    A rating appears in `ratings` only when the predicate reveals it, when the
-    viewer wrote it, or when the viewer is staff. Nothing else is projected --
-    no redacted score, no truncated comment -- because a hidden rating that
-    ships half its content is not blind.
+    A rating appears in `ratings` only when the predicate reveals it or when
+    the viewer wrote it. Nothing else is projected -- no redacted score, no
+    truncated comment -- because a hidden rating that ships half its content is
+    not blind.
 
     `counterparty_submitted` is content-free and stays useful: it is what the
     client's "waiting for their review" state is built from, and it says nothing
@@ -553,7 +552,7 @@ def rating_state(
     visible = []
     for row in rows:
         revealed = is_revealed(row, deal=deal, at=at)
-        if not (revealed or is_staff or row.rater_id == viewer_id):
+        if not (revealed or row.rater_id == viewer_id):
             continue
         visible.append(_projection(row, revealed=revealed, viewer_id=viewer_id))
 

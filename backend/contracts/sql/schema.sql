@@ -1470,6 +1470,7 @@ CREATE TABLE public.disputes_evidence (
     created_at timestamp with time zone NOT NULL,
     dispute_id bigint NOT NULL,
     submitted_by_id bigint NOT NULL,
+    media_deleted_at timestamp with time zone,
     CONSTRAINT disputes_evidence_payload_matches_kind CHECK (((((kind)::text = 'text'::text) AND ((storage_key)::text = ''::text) AND (NOT (text = ''::text))) OR ((NOT ((kind)::text = 'text'::text)) AND (NOT ((storage_key)::text = ''::text))))),
     CONSTRAINT disputes_evidence_size_bytes_check CHECK ((size_bytes >= 0))
 );
@@ -2986,7 +2987,8 @@ CREATE TABLE public.kyc_submission (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     user_id bigint NOT NULL,
-    idempotency_key character varying(32) NOT NULL
+    idempotency_key character varying(32) NOT NULL,
+    media_deleted_at timestamp with time zone
 );
 
 
@@ -4014,6 +4016,7 @@ CREATE TABLE public.trips_journey_leg_proof (
     leg_id bigint NOT NULL,
     reviewer_id bigint,
     idempotency_key character varying(64) NOT NULL,
+    media_deleted_at timestamp with time zone,
     CONSTRAINT journey_proof_review_consistent CHECK ((((rejection_reason = ''::text) AND (reviewed_at IS NULL) AND (reviewer_id IS NULL) AND ((status)::text = 'pending'::text)) OR ((rejection_reason = ''::text) AND (reviewed_at IS NOT NULL) AND (reviewer_id IS NOT NULL) AND ((status)::text = 'approved'::text)) OR ((reviewed_at IS NOT NULL) AND (reviewer_id IS NOT NULL) AND ((status)::text = 'rejected'::text) AND (NOT (rejection_reason = ''::text))))),
     CONSTRAINT trips_journey_leg_proof_bytes_check CHECK ((bytes >= 0))
 );

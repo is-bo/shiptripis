@@ -44,6 +44,7 @@ from django.db import transaction
 from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.parcels import tracking
 from apps.core.event_resources import deal_resources
 from apps.core.financial_locks import (
@@ -101,6 +102,14 @@ class DisputeError(RuntimeError):
 
 class NotAuthorized(DisputeError):
     code = "not_authorized"
+
+
+class EvidenceDeleted(DisputeError):
+    """The stored file was deleted under the media retention rule."""
+
+    code = "evidence_deleted"
+    #: The API answers 410: the file existed and is deliberately gone.
+    status = 410
 
 
 #: The bundle's shape is versioned so a resolution reviewed in two years can be
@@ -988,14 +997,12 @@ def add_evidence(
     kind: str,
     text: str = "",
     upload=None,
-    is_staff: bool = False,
 ) -> DisputeEvidence:
     """Attach one piece of evidence to a live dispute.
 
     Open to both parties -- a traveler defending themselves needs the same
-    surface as a sender complaining -- and to a staff user holding
-    `disputes.view_dispute_evidence`, who may file what a party sent through
-    support. Evidence is append-only, so nothing here edits or replaces a row.
+    surface as a sender complaining -- and nobody else. Evidence is
+    append-only, so nothing here edits or replaces a row.
 
     No Deal lock is taken. Evidence moves no money, and holding the aggregate
     across an object-store upload would block every other writer on this Deal
@@ -1007,7 +1014,7 @@ def add_evidence(
 
     dispute = Dispute.objects.select_related("deal").get(pk=dispute_id)
     deal = dispute.deal
-    if not is_staff and actor_id not in (deal.sender_id, deal.traveler_id):
+    if actor_id not in (deal.sender_id, deal.traveler_id):
         raise NotAuthorized(
             "Only a party to this delivery can add evidence to its dispute."
         )
@@ -1095,6 +1102,8 @@ def evidence_download_url(*, evidence_id: int, actor_id: int, is_staff: bool) ->
     deal = evidence.dispute.deal
     if not is_staff and actor_id not in (deal.sender_id, deal.traveler_id):
         raise NotAuthorized("This evidence belongs to someone else's delivery.")
+    if evidence.media_deleted_at is not None:
+        raise EvidenceDeleted("This file was deleted after the retention period.")
     if not evidence.storage_key:
         raise DisputeError(
             "This evidence is a written statement and has no file.",
@@ -1142,6 +1151,9 @@ def set_dispute_status(
             )
         if dispute.status == status:
             return dispute
+        refuse_own_subject(
+            admin_actor_id, aggregate.deal.sender_id, aggregate.deal.traveler_id
+        )
 
         previous = dispute.status
         dispute.status = status
@@ -1331,6 +1343,7 @@ def resolve_dispute(
             )
 
         deal = aggregate.deal
+        refuse_own_subject(admin_actor_id, deal.sender_id, deal.traveler_id)
         money = read_deal_money(deal)
         plan = _plan_resolution(
             deal=deal,

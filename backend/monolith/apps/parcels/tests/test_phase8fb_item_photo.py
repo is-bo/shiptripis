@@ -636,17 +636,18 @@ class ItemPhotoAccessTests(_PhotoTestBase):
         assert allowed.status_code == 200
         assert refused.status_code == 403
 
-    def test_staff_may_read_for_support(self, _publish):
+    def test_staff_get_no_extra_reach(self, _publish):
         parcel, media = self._created()
+        ParcelRequest.objects.filter(pk=parcel.pk).update(
+            status=ParcelRequest.Status.AWAITING_DEPOSIT
+        )
         staff = _make_user(f"8fb-staff-{uuid4().hex[:8]}@example.com")
         staff.is_staff = True
         staff.save(update_fields=["is_staff"])
 
-        with patch("apps.parcels.views.s3_client") as client:
-            client.return_value.generate_presigned_url.return_value = "https://x/y"
-            response = _auth(staff).get(self._url(parcel, media))
+        response = _auth(staff).get(self._url(parcel, media))
 
-        assert response.status_code == 200
+        assert response.status_code == 403
 
     def test_anonymous_callers_are_refused(self, _publish):
         parcel, media = self._created()

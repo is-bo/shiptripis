@@ -2,18 +2,14 @@
 
     POST /api/deals/<id>/disputes                     open a dispute
     GET  /api/deals/<id>/disputes                     disputes on one delivery
-    GET  /api/disputes/<id>                           one dispute (party or staff)
+    GET  /api/disputes/<id>                           one dispute (party only)
     POST /api/disputes/<id>/evidence                  add text, a photo or a video
     GET  /api/disputes/<id>/evidence/<id>/url         signed download, 5 minutes
-    POST /api/admin/disputes/<id>/status              move between review states
-    POST /api/admin/disputes/<id>/resolve             decide it and settle the money
-    POST /api/admin/deals/<id>/no-show                record a reviewed no-show
 
 Object-level authorization is Deal membership: a caller who is not a party to
 the Deal receives a 404 rather than a 403, so dispute and Deal ids cannot be
-probed for existence. The three operations surfaces are gated on named Django
-permissions rather than on `is_staff`, because reading a party's evidence and
-moving their money are different capabilities and are granted separately.
+probed for existence. Staff have no power here at all; their dispute work runs
+through the console's staff API (`apps.admin_panel`), never a member token.
 
 Nothing here decides anything. Every rule -- who may open a dispute and when,
 what an evidence file must actually be, which split reconciles -- lives in
@@ -24,7 +20,6 @@ from __future__ import annotations
 
 import logging
 
-from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status as http
@@ -34,31 +29,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from apps.admin_panel.staff_api import StaffAPIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
-from apps.core.permissions import (
-    CanRecordNoShow,
-    CanResolveDisputes,
-)
 from apps.core.phase4_policy import InvalidPhase4Policy
-from apps.admin_panel.permissions import CanManageDisputes
-from apps.admin_panel.services import record_admin_action
-from apps.deals.cancellation import CancellationError, record_no_show
+from apps.deals.cancellation import CancellationError
 from apps.deals.lifecycle import DealLifecycleError
 from apps.deals.models import Deal
 from apps.finance.settlement import SettlementError
 
 from .models import Dispute, DisputeEvidence
 from .serializers import (
-    AdminDisputeSerializer,
     DisputeEvidenceCreateSerializer,
     DisputeEvidenceSerializer,
     DisputeOpenSerializer,
-    DisputeResolveSerializer,
     DisputeSerializer,
-    DisputeStatusSerializer,
-    NoShowSerializer,
 )
 from .services import (
     DisputeError,
@@ -66,8 +50,6 @@ from .services import (
     add_evidence,
     evidence_download_url,
     open_dispute,
-    resolve_dispute,
-    set_dispute_status,
     visible_disputes_for,
 )
 
@@ -97,7 +79,9 @@ def _dispute_error_response(exc: Exception) -> Response:
     if isinstance(exc, NotAuthorized):
         status_code = http.HTTP_403_FORBIDDEN
     elif isinstance(exc, DisputeError):
-        status_code = http.HTTP_409_CONFLICT
+        # `EvidenceDeleted` carries 410 (gone for good); every other refusal
+        # in this family is a conflict with current state.
+        status_code = getattr(exc, "status", http.HTTP_409_CONFLICT)
     elif isinstance(exc, (SettlementError, CancellationError, DealLifecycleError)):
         status_code = http.HTTP_409_CONFLICT
     elif isinstance(exc, (NoActiveBusinessSettings, InvalidPhase4Policy)):
@@ -125,40 +109,6 @@ def _party_deal(user_id: int, pk: int) -> Deal:
     return get_object_or_404(
         Deal.objects.filter(Q(sender_id=user_id) | Q(traveler_id=user_id)),
         pk=pk,
-    )
-
-
-def _all_disputes():
-    """Every dispute, for a caller whose authority is not Deal membership."""
-
-    return Dispute.objects.select_related("deal__delivery_request").prefetch_related(
-        "evidence", "events"
-    )
-
-
-def _may_view_disputes(user) -> bool:
-    """Staff capability to read the dispute queue at all."""
-
-    if getattr(user, "is_superuser", False):
-        return True
-    return bool(
-        getattr(user, "is_staff", False) and user.has_perm("disputes.view_dispute")
-    )
-
-
-def _may_view_evidence(user) -> bool:
-    """Staff capability to read a party's evidence files.
-
-    Deliberately separate from `_may_view_disputes`: seeing that a dispute
-    exists and opening the photographs somebody filed inside it are different
-    jobs, and the permission model says so.
-    """
-
-    if getattr(user, "is_superuser", False):
-        return True
-    return bool(
-        getattr(user, "is_staff", False)
-        and user.has_perm("disputes.view_dispute_evidence")
     )
 
 
@@ -208,24 +158,17 @@ class DealDisputesView(APIView):
 
 
 class DisputeDetailView(APIView):
-    """One dispute, projected for whoever is asking.
+    """One dispute, projected for a party to its Deal.
 
-    A party sees their dispute. A staff user holding `disputes.view_dispute`
-    sees the captured evidence bundle as well. Anybody else is told the dispute
-    does not exist.
+    Anybody else is told the dispute does not exist.
     """
 
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request, pk: int) -> Response:
-        is_staff = _may_view_disputes(request.user)
-        queryset = (
-            _all_disputes() if is_staff else visible_disputes_for(request.user.id)
-        )
-        dispute = get_object_or_404(queryset, pk=pk)
-        serializer_class = AdminDisputeSerializer if is_staff else DisputeSerializer
+        dispute = get_object_or_404(visible_disputes_for(request.user.id), pk=pk)
         return Response(
-            serializer_class(dispute, context={"is_staff": is_staff}).data
+            DisputeSerializer(dispute, context={"is_staff": False}).data
         )
 
 
@@ -253,7 +196,6 @@ class DisputeEvidenceView(APIView):
                 kind=data["kind"],
                 text=data.get("text", ""),
                 upload=data.get("file"),
-                is_staff=_may_view_evidence(request.user),
             )
         except Dispute.DoesNotExist:
             return Response(
@@ -285,7 +227,7 @@ class DisputeEvidenceUrlView(APIView):
             url = evidence_download_url(
                 evidence_id=evidence.pk,
                 actor_id=request.user.id,
-                is_staff=_may_view_evidence(request.user),
+                is_staff=False,
             )
         except MAPPED_FAILURES as exc:
             return _dispute_error_response(exc)
@@ -298,107 +240,3 @@ class DisputeEvidenceUrlView(APIView):
         )
 
 
-# --- operations surface ------------------------------------------------------
-
-
-class AdminDisputeStatusView(StaffAPIView):
-    """Move a live dispute between open, awaiting evidence and under review."""
-
-    permission_classes = (CanManageDisputes,)
-
-    def post(self, request: Request, pk: int) -> Response:
-        serializer = DisputeStatusSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        try:
-            with transaction.atomic():
-                before = Dispute.objects.only("status").get(pk=pk).status
-                dispute = set_dispute_status(
-                    dispute_id=pk,
-                    status=serializer.validated_data["status"],
-                    admin_actor_id=request.user.id,
-                    note=serializer.validated_data.get("note", ""),
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="dispute.status_changed",
-                    target=dispute,
-                    before={"status": before},
-                    after={"status": dispute.status},
-                    reason=serializer.validated_data.get("note", ""),
-                )
-        except Dispute.DoesNotExist:
-            return Response(
-                {"code": "dispute_not_found", "detail": "No such dispute."},
-                status=http.HTTP_404_NOT_FOUND,
-            )
-        except MAPPED_FAILURES as exc:
-            return _dispute_error_response(exc)
-        return Response(
-            AdminDisputeSerializer(
-                _all_disputes().get(pk=dispute.pk), context={"is_staff": True}
-            ).data
-        )
-
-
-class AdminDisputeResolveView(StaffAPIView):
-    """Decide a dispute and settle its money.
-
-    A separate permission from viewing the queue: reading a dispute and moving
-    a sender's money back out of the platform are not the same authority.
-    """
-
-    permission_classes = (CanResolveDisputes,)
-
-    def post(self, request: Request, pk: int) -> Response:
-        serializer = DisputeResolveSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        try:
-            dispute = resolve_dispute(
-                dispute_id=pk,
-                admin_actor_id=request.user.id,
-                resolution=data["resolution"],
-                sender_refund_eur_cents=data.get("sender_refund_eur_cents"),
-                traveler_payout_eur_cents=data.get("traveler_payout_eur_cents"),
-                note=data.get("note", ""),
-            )
-        except Dispute.DoesNotExist:
-            return Response(
-                {"code": "dispute_not_found", "detail": "No such dispute."},
-                status=http.HTTP_404_NOT_FOUND,
-            )
-        except MAPPED_FAILURES as exc:
-            return _dispute_error_response(exc)
-        return Response(
-            AdminDisputeSerializer(
-                _all_disputes().get(pk=dispute.pk), context={"is_staff": True}
-            ).data
-        )
-
-
-class AdminDealNoShowView(StaffAPIView):
-    """Record an admin-reviewed no-show and settle the money it moves.
-
-    Manual on purpose at launch: no heuristic decides who failed to appear. The
-    owner's refund policy of 2026-12-03 fixes the money: a traveler no-show
-    refunds in full, a sender no-show settles like a late cancellation.
-    """
-
-    permission_classes = (CanRecordNoShow,)
-
-    def post(self, request: Request, pk: int) -> Response:
-        serializer = NoShowSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        get_object_or_404(Deal.objects.all(), pk=pk)
-        try:
-            result = record_no_show(
-                deal_id=pk,
-                party=data["party"],
-                admin_actor_id=request.user.id,
-                note=data.get("note", ""),
-                refund_sender=data.get("refund_sender"),
-            )
-        except MAPPED_FAILURES as exc:
-            return _dispute_error_response(exc)
-        return Response(result)

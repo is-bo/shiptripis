@@ -2,6 +2,8 @@ package kyc
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +17,9 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"shiptrip/pkg/auth"
 )
@@ -201,17 +206,24 @@ func (h *Handler) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Track every key we successfully PUT so a later failure cleans up
-	// all of them, not just the last batch. Deferred cleanup runs unless
-	// success is flipped to true after the Recorder call returns OK —
-	// covers partial-upload failures (back/selfie fail after front lands)
-	// in addition to the post-RecordSubmission case.
+	nonce, err := newImageNonce()
+	if err != nil {
+		h.Log.Error("kyc: image name nonce", "err", err, "user_id", claims.UserID)
+		writeError(w, http.StatusInternalServerError, "upload failed")
+		return
+	}
+
+	// Track every key this request PUT so a later failure cleans up all of
+	// them, not just the last batch. Deferred cleanup runs unless keep is
+	// flipped: it stays false for partial-upload failures and for answers
+	// that prove nothing refers to these objects, and is set only when the
+	// Recorder created a row pointing at them or its outcome is unclear.
 	var (
 		uploaded []string
-		success  bool
+		keep     bool
 	)
 	defer func() {
-		if success || len(uploaded) == 0 {
+		if keep || len(uploaded) == 0 {
 			return
 		}
 		h.cleanupOrphans(claims.UserID, uploaded...)
@@ -219,7 +231,7 @@ func (h *Handler) handleSubmit(w http.ResponseWriter, r *http.Request) {
 
 	// Front image is always required; back is required for ID and
 	// driving licence; selfie is always required for liveness.
-	frontKey, err := h.uploadImage(r.Context(), claims.UserID, idemKey, r.MultipartForm, fieldFront, true)
+	frontKey, err := h.uploadImage(r.Context(), claims.UserID, idemKey, nonce, r.MultipartForm, fieldFront, true)
 	if err != nil {
 		writeUploadError(w, fieldFront, err)
 		return
@@ -227,7 +239,7 @@ func (h *Handler) handleSubmit(w http.ResponseWriter, r *http.Request) {
 	if frontKey != "" {
 		uploaded = append(uploaded, frontKey)
 	}
-	backKey, err := h.uploadImage(r.Context(), claims.UserID, idemKey, r.MultipartForm, fieldBack, docType != DocumentPassport)
+	backKey, err := h.uploadImage(r.Context(), claims.UserID, idemKey, nonce, r.MultipartForm, fieldBack, docType != DocumentPassport)
 	if err != nil {
 		writeUploadError(w, fieldBack, err)
 		return
@@ -235,7 +247,7 @@ func (h *Handler) handleSubmit(w http.ResponseWriter, r *http.Request) {
 	if backKey != "" {
 		uploaded = append(uploaded, backKey)
 	}
-	selfieKey, err := h.uploadImage(r.Context(), claims.UserID, idemKey, r.MultipartForm, fieldSelfie, true)
+	selfieKey, err := h.uploadImage(r.Context(), claims.UserID, idemKey, nonce, r.MultipartForm, fieldSelfie, true)
 	if err != nil {
 		writeUploadError(w, fieldSelfie, err)
 		return
@@ -259,29 +271,50 @@ func (h *Handler) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		SelfieImageKey: selfieKey,
 	})
 	if err != nil {
-		// Image bytes are already in S3. Deferred cleanup above handles
-		// the orphan delete; the idempotency_key still protects against
-		// double-recording on the client's retry.
 		if errors.Is(err, ErrRecorderNotConfigured) {
-			// Loud signal during partial-build deploys.
+			// Loud signal during partial-build deploys; nothing was recorded.
 			h.Log.Error("kyc: recorder not configured",
 				"user_id", claims.UserID,
 			)
 			writeError(w, http.StatusServiceUnavailable, "kyc backend unavailable")
 			return
 		}
-		h.Log.Error("kyc: RecordSubmission failed",
+		// A definitive refusal proves Django wrote no row that could refer
+		// to these objects, so the deferred cleanup may delete them. Any
+		// other failure may have committed a row before its reply was
+		// lost, so the objects must stay.
+		switch status.Code(err) {
+		case codes.AlreadyExists:
+			writeStructuredError(w, http.StatusConflict,
+				"kyc_idempotency_key_conflict",
+				"This upload key belongs to another submission. Start a new upload.")
+			return
+		case codes.PermissionDenied, codes.FailedPrecondition:
+			writeStructuredError(w, http.StatusForbidden,
+				"kyc_account_inactive",
+				"This account cannot submit an ID check.")
+			return
+		case codes.InvalidArgument, codes.NotFound:
+			writeStructuredError(w, http.StatusBadRequest,
+				"kyc_submission_refused",
+				"The ID check could not be recorded.")
+			return
+		}
+		keep = true
+		h.Log.Warn("kyc: RecordSubmission outcome unclear; keeping uploads",
 			"err", err, "user_id", claims.UserID)
 		writeError(w, http.StatusBadGateway, "kyc backend error")
 		return
 	}
 
-	success = true
-	status := http.StatusOK
+	// A newly created row refers to this request's objects; an existing
+	// submission refers to another request's, leaving these orphaned.
+	keep = out.Created
+	responseStatus := http.StatusOK
 	if out.Created {
-		status = http.StatusCreated
+		responseStatus = http.StatusCreated
 	}
-	writeJSON(w, status, submissionResponse{
+	writeJSON(w, responseStatus, submissionResponse{
 		SubmissionID: out.SubmissionID,
 		Status:       out.Status,
 		Created:      out.Created,
@@ -302,14 +335,14 @@ func (h *Handler) authenticate(r *http.Request) (*auth.Claims, error) {
 }
 
 // uploadImage reads one multipart file part, validates type + size, and
-// streams it to S3 at key `<user_id>/<idempotency_key>-<field>.<ext>` inside
-// the kyc-docs bucket. The key is deterministic in (user, idempotency_key,
-// field) so retries overwrite rather than orphan. Returns the S3 key, or ""
-// if the part is absent and !required.
+// streams it to S3 at key `<user_id>/<idempotency_key>-<nonce>-<field><ext>`
+// inside the kyc-docs bucket. The per-request nonce gives every request new
+// names, so no request can overwrite objects another submission refers to.
+// Returns the S3 key, or "" if the part is absent and !required.
 func (h *Handler) uploadImage(
 	ctx context.Context,
 	userID int64,
-	idemKey string,
+	idemKey, nonce string,
 	form *multipart.Form,
 	field string,
 	required bool,
@@ -343,7 +376,7 @@ func (h *Handler) uploadImage(
 		return "", err
 	}
 
-	key := imageKey(userID, idemKey, field, ext)
+	key := imageKey(userID, idemKey, nonce, field, ext)
 	// storage.Put enforces its own overflow cap (see pkg/storage/s3.go).
 	if err := h.Storage.Put(ctx, h.Bucket, key, f, contentType); err != nil {
 		return "", fmt.Errorf("s3 put: %w", err)
@@ -387,9 +420,10 @@ func validateImageContent(f multipart.File, declaredContentType string) error {
 	return nil
 }
 
-// cleanupOrphans best-effort deletes images after a failed RecordSubmission.
-// Detached context so a cancelled request still completes the cleanup; we
-// don't surface the deletion error to the client either way.
+// cleanupOrphans best-effort deletes the images a request uploaded when
+// nothing refers to them. Detached context so a cancelled request still
+// completes the cleanup; we don't surface the deletion error to the client
+// either way.
 func (h *Handler) cleanupOrphans(userID int64, keys ...string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -429,20 +463,23 @@ func writeUploadError(w http.ResponseWriter, field string, err error) {
 	}
 }
 
-// imageKey builds the S3 object path deterministically. Retries with the
-// same idempotency_key overwrite rather than orphan; Django dedupes the
-// row on idempotency_key, so the second upload's keys reuse the first
-// row and the bytes are simply the latest attempt.
+// newImageNonce returns 8 random bytes as 16 hex characters: one nonce per
+// upload request, shared by its images, so each request writes new names.
+func newImageNonce() (string, error) {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
+// imageKey builds the S3 object path for one request's image. Every request
+// writes new names (its own nonce), so nothing is ever overwritten.
 //
 // The key is relative to the bucket (h.Bucket, "kyc-docs") and must NOT
-// repeat the bucket name — doing so produced the legacy doubled
-// `kyc-docs/kyc-docs/<uid>/…` path. Objects now land at
-// `<user_id>/<idempotency_key>-<field>.<ext>`. NOTE: this changed the
-// stored-key shape — existing kyc_submission rows + MinIO objects from
-// before this fix reference the old doubled path and need a one-time
-// migration (see HANDOVER.md "imageKey prefix fix").
-func imageKey(userID int64, idemKey, field, ext string) string {
-	return path.Join(fmt.Sprintf("%d", userID), idemKey+"-"+field+ext)
+// repeat the bucket name.
+func imageKey(userID int64, idemKey, nonce, field, ext string) string {
+	return path.Join(fmt.Sprintf("%d", userID), idemKey+"-"+nonce+"-"+field+ext)
 }
 
 // isValidIdempotencyKey accepts 32-char hex (Flutter sends UUID v4 hex,

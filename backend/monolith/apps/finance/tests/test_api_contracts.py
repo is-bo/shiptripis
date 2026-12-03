@@ -414,7 +414,7 @@ class PayoutVisibilityTests(FinanceApiTestCase):
             self.scenario.outsider,
         ):
             response = self.client_for(user).post(
-                reverse("finance-admin-payout-complete", args=[self.payout.pk]),
+                reverse("admin-payout-complete", args=[self.payout.pk]),
                 {
                     "payout_currency": "EUR",
                     "payout_amount_minor": 100,

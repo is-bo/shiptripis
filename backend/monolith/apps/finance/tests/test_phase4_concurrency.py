@@ -52,7 +52,7 @@ from apps.handover.models import DealHandoverCode
 from apps.handover.services import HandoverError, reveal_code, submit_code
 from apps.notifications.models import OutboundMessage
 
-from .factories import build_scenario, pay_order_with_mock
+from .factories import build_scenario, make_user, pay_order_with_mock
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -324,7 +324,12 @@ class ConcurrentResolutionTests(Phase4ConcurrencyTestCase):
                     resolution=Dispute.Resolution.FULL_SENDER_REFUND,
                 )
 
-            def pay_traveler(dispute_id=dispute.pk, admin_id=scenario.sender.pk):
+            # A second staff member: a party may never decide its own case (S6).
+            second_admin = make_user(
+                f"{self.prefix}-res{round_index}-admin2@example.com", is_staff=True
+            )
+
+            def pay_traveler(dispute_id=dispute.pk, admin_id=second_admin.pk):
                 return resolve_dispute(
                     dispute_id=dispute_id,
                     admin_actor_id=admin_id,
