@@ -25,6 +25,7 @@ external instruction, and clearing one hold never clears another.
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import timedelta
 
 from django.conf import settings
@@ -142,8 +143,65 @@ def handle_platform_event(record: PaymentProviderEvent) -> str:
     return "event_not_subscribed"
 
 
+def _wake_payout_reconcile(payout_id: int) -> None:
+    _wake(
+        "payout_reconcile",
+        f"payout_reconcile:{payout_id}",
+        {"payout_id": payout_id},
+        delay_seconds=60,
+    )
+
+
+def _operation_reference(obj: dict):
+    """The `shiptrip_operation` an event object claims, as a UUID, or None."""
+
+    metadata = obj.get("metadata")
+    if not isinstance(metadata, dict):
+        return None
+    try:
+        return uuid.UUID(str(metadata.get("shiptrip_operation") or ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def _transfer_operation_named_by(obj: dict):
+    reference = _operation_reference(obj)
+    if reference is None:
+        return None
+    return (
+        PayoutProviderOperation.objects.select_related(
+            "attempt__payout",
+            "attempt__instruction_version__stripe_account",
+            "funding_allocation",
+        )
+        .filter(
+            public_reference=reference,
+            kind="transfer_create",
+            provider_mode=expected_mode(),
+            provider_object_id="",
+        )
+        .first()
+    )
+
+
+def _transfer_matches(operation, snapshot) -> bool:
+    from .payout_execution import transfer_group
+
+    account = operation.attempt.instruction_version.stripe_account
+    return (
+        int(snapshot.amount_minor) == int(operation.amount_minor or 0)
+        and snapshot.currency == "EUR"
+        and snapshot.destination == account.provider_account_id
+        and snapshot.transfer_group == transfer_group(operation.attempt.payout)
+    )
+
+
 def _handle_transfer_event(payload: dict) -> str:
-    from .payout_reconciliation import apply_transfer_observation
+    from .payout_execution import open_execution_hold
+    from .payout_reconciliation import (
+        apply_transfer_accepted,
+        apply_transfer_observation,
+    )
 
     obj = _event_object(payload)
     transfer_id = str(obj.get("id") or "")
@@ -160,6 +218,11 @@ def _handle_transfer_event(payload: dict) -> str:
         )
         .first()
     )
+    binding = operation is None
+    if binding:
+        # The id is unknown here, but the object's metadata may name an
+        # operation this server committed and then lost the answer to.
+        operation = _transfer_operation_named_by(obj)
     if operation is None:
         # A Transfer this platform did not create through the payout domain.
         # Recorded and classified; nothing outside this server may introduce an
@@ -168,14 +231,24 @@ def _handle_transfer_event(payload: dict) -> str:
         return "unknown_transfer"
     try:
         snapshot = get_connect_gateway().retrieve_transfer(transfer_id)
-    except (ProviderUnavailable, ProviderError) as exc:
-        _wake(
-            "payout_reconcile",
-            f"payout_reconcile:{operation.attempt.payout_id}",
-            {"payout_id": operation.attempt.payout_id},
-            delay_seconds=60,
-        )
-        return f"transfer_retrieve_failed:{exc.code}"[:64]
+    except ProviderUnavailable:
+        _wake_payout_reconcile(operation.attempt.payout_id)
+        raise
+    except ProviderError:
+        return "transfer_retrieve_refused"
+    if binding:
+        if not _transfer_matches(operation, snapshot):
+            open_execution_hold(
+                operation.attempt.payout, reason="transfer_binding_mismatch"
+            )
+            logger.error(
+                "finance.transfer_binding_mismatch transfer=%s operation=%s",
+                transfer_id,
+                operation.public_reference,
+            )
+            return "transfer_binding_mismatch"
+        apply_transfer_accepted(operation, snapshot)
+        return "transfer_bound"
     return apply_transfer_observation(operation, snapshot)
 
 
@@ -353,10 +426,42 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _bank_operation_named_by(obj: dict, account):
+    reference = _operation_reference(obj)
+    if reference is None:
+        return None
+    return (
+        PayoutProviderOperation.objects.select_related(
+            "attempt__payout", "disbursement__account"
+        )
+        .filter(
+            public_reference=reference,
+            kind="bank_payout_create",
+            provider_mode=expected_mode(),
+            provider_object_id="",
+            disbursement__account=account,
+            disbursement__provider_payout_id="",
+        )
+        .first()
+    )
+
+
+def _bank_payout_matches(operation, snapshot) -> bool:
+    disbursement = operation.disbursement
+    return (
+        int(snapshot.amount_minor) == int(operation.amount_minor or 0)
+        and snapshot.currency == "EUR"
+        and snapshot.destination == disbursement.external_account_id
+    )
+
+
 def handle_connect_payout_event(payload: dict, account_id: str) -> str:
     """Reconcile one connected-account bank payout from its own scope."""
 
-    from .payout_reconciliation import apply_bank_payout_observation
+    from .payout_reconciliation import (
+        apply_bank_payout_accepted,
+        apply_bank_payout_observation,
+    )
 
     obj = _event_object(payload)
     provider_payout_id = str(obj.get("id") or "")
@@ -378,9 +483,30 @@ def handle_connect_payout_event(payload: dict, account_id: str) -> str:
         snapshot = get_connect_gateway().retrieve_bank_payout(
             account_id=account_id, payout_id=provider_payout_id
         )
-    except (ProviderUnavailable, ProviderError) as exc:
-        return f"payout_retrieve_failed:{exc.code}"[:64]
+    except ProviderUnavailable:
+        # The provider is the authority and could not be read. Answer Stripe
+        # with a retry rather than classifying on a guess; wake reconciliation
+        # for the payouts this disbursement belongs to so it does not wait.
+        if disbursement is not None:
+            for payout_id in disbursement.allocations.values_list(
+                "payout_id", flat=True
+            ).distinct():
+                _wake_payout_reconcile(payout_id)
+        raise
+    except ProviderError:
+        return "payout_retrieve_refused"
     if disbursement is None:
+        operation = _bank_operation_named_by(obj, account)
+        if operation is not None and _bank_payout_matches(operation, snapshot):
+            return apply_bank_payout_accepted(
+                operation, operation.disbursement, snapshot
+            )
+        if operation is not None:
+            logger.error(
+                "finance.payout_binding_mismatch payout=%s operation=%s",
+                provider_payout_id,
+                operation.public_reference,
+            )
         if snapshot.automatic:
             # Stripe's own schedule created this. The account is supposed to be
             # on `manual`, so something changed the schedule underneath the

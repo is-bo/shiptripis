@@ -2794,6 +2794,7 @@ def process_provider_event(*, event_id: int) -> str:
                 "mode_isolated",
                 "event_not_subscribed",
                 "unknown_transfer",
+                "transfer_retrieve_refused",
                 "unknown_refund_source",
                 "external_refund_not_settled",
                 "refund_retrieve_refused",

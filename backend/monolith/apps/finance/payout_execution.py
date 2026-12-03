@@ -821,8 +821,13 @@ def _commit_dispatch(plan: DispatchPlan) -> DispatchPlan:
                     code="operation_leased",
                     delay=operation.retry_after - now,
                 )
+            if operation.status != "prepared":
+                # `committed` means a request may already exist at the
+                # provider. It is never re-claimed: an expired commitment was
+                # turned `unknown` at the top of this run, and recovery owns it.
+                continue
             PayoutProviderOperation.objects.filter(pk=operation.pk).update(
-                status="committed" if operation.status == "prepared" else operation.status,
+                status="committed",
                 first_request_at=operation.first_request_at or now,
                 last_request_at=now,
                 retry_after=now + timedelta(seconds=OPERATION_LEASE_SECONDS),
@@ -964,108 +969,168 @@ def _connected_available_cents(account, *, gateway) -> int:
     return int(balance.available_minor)
 
 
+class _TransferCoverageShort(Exception):
+    """Internal: leave the atomic block so the hold survives the refusal."""
+
+
+def _assert_transfer_coverage(*, attempt_id: int, amount_cents: int) -> None:
+    """The bank stage may only pay what this payout's own Transfers covered.
+
+    The connected account's available balance is not evidence: it can hold
+    other payouts' money. Only this attempt's accepted slices, net of
+    reversals, count, and one failed slice means the amounts no longer agree.
+    """
+
+    operations = PayoutProviderOperation.objects.filter(
+        attempt_id=attempt_id, kind="transfer_create"
+    )
+    covered = sum(
+        int(operation.amount_minor or 0) - int(operation.amount_reversed_minor)
+        for operation in operations.filter(status__in=["accepted", "reconciled"])
+    )
+    if operations.filter(status="failed").exists() or covered < int(amount_cents):
+        raise _TransferCoverageShort()
+
+
 def _plan_bank_payout(payout_id: int, *, attempt_id: int):
     """Create the disbursement intent, still revocable, under the lock."""
 
-    with transaction.atomic():
-        payout, _, _ = _lock_payout_aggregate(payout_id)
-        _assert_dispatchable(payout)
-        attempt = PayoutAttempt.objects.select_for_update(no_key=True).get(
-            pk=attempt_id
-        )
-        if attempt.status not in (
-            PayoutAttempt.Status.ACCEPTED,
-            PayoutAttempt.Status.SENT,
-        ):
-            raise PayoutDeferred(
-                "The platform transfer is not complete yet.",
-                code=f"attempt_{attempt.status}",
-                delay=timedelta(minutes=5),
+    try:
+        with transaction.atomic():
+            payout, _, _ = _lock_payout_aggregate(payout_id)
+            _assert_dispatchable(payout)
+            attempt = PayoutAttempt.objects.select_for_update(no_key=True).get(
+                pk=attempt_id
             )
-        existing = StripeDisbursementAllocation.objects.filter(
-            payout=payout, active=True
-        ).first()
-        if existing is not None:
-            disbursement = existing.disbursement
-            if disbursement.status in StripeDisbursement.LIVE_STATUSES:
-                return disbursement.pk, None
-            if disbursement.status == StripeDisbursement.Status.PLANNED:
-                operation = disbursement.operations.filter(
-                    kind="bank_payout_create"
-                ).first()
-                return disbursement.pk, (operation.pk if operation else None)
-        account = payout.active_instruction_version.stripe_account
-        amount = int(attempt.amount_eur_cents)
-        disbursement = StripeDisbursement.objects.create(
-            account=account,
-            provider_mode=payout.provider_mode,
-            currency="EUR",
-            amount_minor=amount,
-            method="standard",
-            external_account_id=account.external_account_id,
-        )
-        StripeDisbursementAllocation.objects.create(
-            disbursement=disbursement,
-            payout=payout,
-            attempt=attempt,
-            amount_eur_cents=amount,
-        )
-        operation = PayoutProviderOperation.objects.create(
-            attempt=attempt,
-            kind="bank_payout_create",
-            account_scope=account.provider_account_id,
-            provider_mode=payout.provider_mode,
-            sequence=attempt.operations.count() + 1,
-            idempotency_key=_bank_payout_key(disbursement),
-            request_fingerprint=_fingerprint(
-                "bank_payout_create",
-                amount,
-                "EUR",
-                account.provider_account_id,
-                account.external_account_id,
-                payout.provider_mode,
-                str(disbursement.public_reference),
-                payout.state_version,
-            ),
-            amount_minor=amount,
-            currency="EUR",
-            disbursement=disbursement,
-        )
-        return disbursement.pk, operation.pk
+            if attempt.status not in (
+                PayoutAttempt.Status.ACCEPTED,
+                PayoutAttempt.Status.SENT,
+            ):
+                raise PayoutDeferred(
+                    "The platform transfer is not complete yet.",
+                    code=f"attempt_{attempt.status}",
+                    delay=timedelta(minutes=5),
+                )
+            _assert_transfer_coverage(
+                attempt_id=attempt.pk, amount_cents=int(attempt.amount_eur_cents)
+            )
+            existing = StripeDisbursementAllocation.objects.filter(
+                payout=payout, active=True
+            ).first()
+            if existing is not None:
+                disbursement = existing.disbursement
+                if disbursement.status in StripeDisbursement.LIVE_STATUSES:
+                    return disbursement.pk, None
+                if disbursement.status == StripeDisbursement.Status.PLANNED:
+                    operation = disbursement.operations.filter(
+                        kind="bank_payout_create"
+                    ).first()
+                    return disbursement.pk, (operation.pk if operation else None)
+            account = payout.active_instruction_version.stripe_account
+            amount = int(attempt.amount_eur_cents)
+            disbursement = StripeDisbursement.objects.create(
+                account=account,
+                provider_mode=payout.provider_mode,
+                currency="EUR",
+                amount_minor=amount,
+                method="standard",
+                external_account_id=account.external_account_id,
+            )
+            StripeDisbursementAllocation.objects.create(
+                disbursement=disbursement,
+                payout=payout,
+                attempt=attempt,
+                amount_eur_cents=amount,
+            )
+            operation = PayoutProviderOperation.objects.create(
+                attempt=attempt,
+                kind="bank_payout_create",
+                account_scope=account.provider_account_id,
+                provider_mode=payout.provider_mode,
+                sequence=attempt.operations.count() + 1,
+                idempotency_key=_bank_payout_key(disbursement),
+                request_fingerprint=_fingerprint(
+                    "bank_payout_create",
+                    amount,
+                    "EUR",
+                    account.provider_account_id,
+                    account.external_account_id,
+                    payout.provider_mode,
+                    str(disbursement.public_reference),
+                    payout.state_version,
+                ),
+                amount_minor=amount,
+                currency="EUR",
+                disbursement=disbursement,
+            )
+            return disbursement.pk, operation.pk
+    except _TransferCoverageShort:
+        # Deliberately outside the atomic block: a hold written inside the
+        # transaction that refuses would be rolled back with it.
+        open_execution_hold(payout, reason="transfer_coverage_short")
+        raise PayoutBlocked(
+            "This payout's transfers do not cover the bank amount.",
+            code="transfer_coverage_short",
+        ) from None
 
 
 def _commit_bank_payout(payout_id: int, *, disbursement_id: int, operation_id: int):
-    with transaction.atomic():
-        payout, _, _ = _lock_payout_aggregate(payout_id)
-        # Rechecked here and not only at planning time: H0 requires the holds to
-        # be re-read immediately before the bank stage, because a Transfer
-        # having been accepted is not authority to pay a bank after a dispute
-        # opened in between.
-        _assert_dispatchable(payout)
-        disbursement = StripeDisbursement.objects.select_for_update(no_key=True).get(
-            pk=disbursement_id
-        )
-        operation = PayoutProviderOperation.objects.select_for_update(no_key=True).get(
-            pk=operation_id
-        )
-        now = timezone.now()
-        if operation.retry_after and operation.retry_after > now:
-            raise PayoutDeferred(
-                "Another worker holds this bank payout.",
-                code="operation_leased",
-                delay=operation.retry_after - now,
+    try:
+        with transaction.atomic():
+            payout, _, _ = _lock_payout_aggregate(payout_id)
+            # Rechecked here and not only at planning time: H0 requires the
+            # holds to be re-read immediately before the bank stage, because a
+            # Transfer having been accepted is not authority to pay a bank
+            # after a dispute opened in between.
+            _assert_dispatchable(payout)
+            disbursement = (
+                StripeDisbursement.objects.select_for_update(no_key=True).get(
+                    pk=disbursement_id
+                )
             )
-        if disbursement.status == StripeDisbursement.Status.PLANNED:
-            StripeDisbursement.objects.filter(pk=disbursement.pk).update(
-                status=StripeDisbursement.Status.COMMITTED
+            operation = (
+                PayoutProviderOperation.objects.select_for_update(no_key=True).get(
+                    pk=operation_id
+                )
             )
-        PayoutProviderOperation.objects.filter(pk=operation.pk).update(
-            status="committed" if operation.status == "prepared" else operation.status,
-            first_request_at=operation.first_request_at or now,
-            last_request_at=now,
-            retry_after=now + timedelta(seconds=OPERATION_LEASE_SECONDS),
-        )
-        return payout.pk
+            _assert_transfer_coverage(
+                attempt_id=operation.attempt_id,
+                amount_cents=int(disbursement.amount_minor),
+            )
+            now = timezone.now()
+            if operation.retry_after and operation.retry_after > now:
+                raise PayoutDeferred(
+                    "Another worker holds this bank payout.",
+                    code="operation_leased",
+                    delay=operation.retry_after - now,
+                )
+            if operation.status != "prepared":
+                # Only a prepared instruction is ever committed here. A
+                # committed one may already be at the provider — an expired
+                # lease was turned `unknown` at the top of the run — and a
+                # fresh lease defers above.
+                raise PayoutDeferred(
+                    "This bank payout is already committed.",
+                    code=f"operation_{operation.status}",
+                    delay=timedelta(minutes=5),
+                )
+            if disbursement.status == StripeDisbursement.Status.PLANNED:
+                StripeDisbursement.objects.filter(pk=disbursement.pk).update(
+                    status=StripeDisbursement.Status.COMMITTED
+                )
+            PayoutProviderOperation.objects.filter(pk=operation.pk).update(
+                status="committed",
+                first_request_at=operation.first_request_at or now,
+                last_request_at=now,
+                retry_after=now + timedelta(seconds=OPERATION_LEASE_SECONDS),
+            )
+            return payout.pk
+    except _TransferCoverageShort:
+        open_execution_hold(payout, reason="transfer_coverage_short")
+        raise PayoutBlocked(
+            "This payout's transfers do not cover the bank amount.",
+            code="transfer_coverage_short",
+        ) from None
 
 
 def _send_bank_payout(*, disbursement_id: int, operation_id: int, gateway) -> str:
@@ -1148,6 +1213,66 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
         )
     apply_bank_payout_accepted(operation, disbursement, found)
     return "bank_payout_recovered_by_search"
+
+
+# ---------------------------------------------------------------------------
+# A committed instruction whose lease ran out with no provider id
+# ---------------------------------------------------------------------------
+
+
+def _expire_stale_commitments(payout_id: int) -> None:
+    """Turn a committed instruction that never got an answer into `unknown`.
+
+    A crash between the commit and the provider call leaves an operation whose
+    lease expires with no provider object. It may never have been sent, so it
+    is not failed; but it must never be re-claimed either, because past
+    Stripe's idempotency retention a replay would create a second object.
+    `unknown` is the one state that says exactly that, and the executor's
+    single recovery policy — bounded replay, then a metadata lookup — owns it
+    from here.
+    """
+
+    from .payout_reconciliation import mark_operation_unknown
+
+    stale_ids = list(
+        PayoutProviderOperation.objects.filter(
+            attempt__payout_id=payout_id,
+            status="committed",
+            provider_object_id="",
+            retry_after__lt=timezone.now(),
+        ).values_list("pk", flat=True)
+    )
+    if not stale_ids:
+        return
+    deal_id = Payout.objects.values_list("deal_id", flat=True).get(pk=payout_id)
+    with transaction.atomic():
+        # Canonical order — Deal lifecycle, then Payout, then the operation
+        # rows — so this conversion can never form a lock cycle with a dispatch
+        # that takes the same aggregate in the same direction.
+        lock_deal_lifecycle(deal_id)
+        Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        for operation in (
+            PayoutProviderOperation.objects.select_for_update(
+                no_key=True, of=("self",)
+            )
+            .select_related("attempt", "disbursement")
+            .filter(
+                pk__in=stale_ids,
+                status="committed",
+                provider_object_id="",
+                retry_after__lt=timezone.now(),
+            )
+            .order_by("pk")
+        ):
+            mark_operation_unknown(
+                operation,
+                reason="commit_lease_expired",
+                disbursement=(
+                    operation.disbursement
+                    if operation.kind == "bank_payout_create"
+                    else None
+                ),
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -1265,6 +1390,8 @@ def execute_payout(payout_id: int, *, gateway=None) -> str:
         _assert_dispatchable(payout)
         _refresh_readiness(payout)
         payout.refresh_from_db()
+
+    _expire_stale_commitments(payout_id)
 
     # An ambiguous operation outranks new work: nothing new is dispatched for a
     # payout whose last instruction's outcome is unknown.
