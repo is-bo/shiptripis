@@ -4503,6 +4503,18 @@ abstract class L {
   /// **'This leg flies, so only airports are offered.'**
   String get locationAirportsOnly;
 
+  /// No description provided for @locationAirportsForCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Airports for {city}'**
+  String locationAirportsForCity(String city);
+
+  /// No description provided for @locationNoAirportsForCity.
+  ///
+  /// In en, this message translates to:
+  /// **'No airport found for {city}. Search for the nearest one.'**
+  String locationNoAirportsForCity(String city);
+
   /// No description provided for @locationCurrentSelection.
   ///
   /// In en, this message translates to:
@@ -9189,6 +9201,72 @@ abstract class L {
   /// **'One of your stops has handover options we can\'t use. Check the options on each stop.'**
   String get journeyErrorStopInvalid;
 
+  /// No description provided for @journeyErrorRoutesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Those pickup and delivery routes can\'t be used. Keep at least one route on and try again.'**
+  String get journeyErrorRoutesInvalid;
+
+  /// No description provided for @routeOfferedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where can you carry parcels?'**
+  String get routeOfferedTitle;
+
+  /// No description provided for @routeOfferedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which pickup and delivery routes you offer.'**
+  String get routeOfferedHelp;
+
+  /// No description provided for @routePresetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All routes'**
+  String get routePresetAll;
+
+  /// No description provided for @routePresetInternational.
+  ///
+  /// In en, this message translates to:
+  /// **'International only'**
+  String get routePresetInternational;
+
+  /// No description provided for @routePresetFinalDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'To my final destination'**
+  String get routePresetFinalDestination;
+
+  /// No description provided for @routePresetCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get routePresetCustom;
+
+  /// No description provided for @routePairDomestic.
+  ///
+  /// In en, this message translates to:
+  /// **'Domestic'**
+  String get routePairDomestic;
+
+  /// No description provided for @routePairInternational.
+  ///
+  /// In en, this message translates to:
+  /// **'International'**
+  String get routePairInternational;
+
+  /// No description provided for @routeLastPairLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'At least one route has to stay on.'**
+  String get routeLastPairLocked;
+
+  /// How many pickup to drop-off routes are switched on.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total, plural, =1{1 route} other{{total} routes}} on'**
+  String routeSummaryOn(int on, int total);
+
   /// No description provided for @routeCapacityMore.
   ///
   /// In en, this message translates to:
@@ -9201,23 +9279,11 @@ abstract class L {
   /// **'Optional. Leave a box empty to set no limit.'**
   String get routeCapacityMoreHelp;
 
-  /// No description provided for @routeVolumeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Volume (litres)'**
-  String get routeVolumeLabel;
-
   /// No description provided for @routeParcelsLabel.
   ///
   /// In en, this message translates to:
   /// **'Number of parcels'**
   String get routeParcelsLabel;
-
-  /// No description provided for @routeVolumeInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a whole number of litres from 1 to 200,000.'**
-  String get routeVolumeInvalid;
 
   /// No description provided for @routeParcelsInvalid.
   ///
@@ -9231,59 +9297,17 @@ abstract class L {
   /// **'Handover options'**
   String get routeHandoverAction;
 
-  /// No description provided for @routeHandoverBoth.
+  /// No description provided for @routeHandoverOptional.
   ///
   /// In en, this message translates to:
-  /// **'Takes pickups and drop-offs'**
-  String get routeHandoverBoth;
-
-  /// No description provided for @routeHandoverPickups.
-  ///
-  /// In en, this message translates to:
-  /// **'Pickups only'**
-  String get routeHandoverPickups;
-
-  /// No description provided for @routeHandoverDropoffs.
-  ///
-  /// In en, this message translates to:
-  /// **'Drop-offs only'**
-  String get routeHandoverDropoffs;
-
-  /// No description provided for @routeHandoverNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No handovers here'**
-  String get routeHandoverNone;
+  /// **'Optional: add a meeting time or a note.'**
+  String get routeHandoverOptional;
 
   /// Title of the sheet for one stop's handover options.
   ///
   /// In en, this message translates to:
   /// **'Handover at {stop}'**
   String routeHandoverSheetTitle(String stop);
-
-  /// No description provided for @routeHandoverPickupLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Accept pickups here'**
-  String get routeHandoverPickupLabel;
-
-  /// No description provided for @routeHandoverPickupHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'A sender can hand you a parcel at this stop.'**
-  String get routeHandoverPickupHelp;
-
-  /// No description provided for @routeHandoverDropoffLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Accept drop-offs here'**
-  String get routeHandoverDropoffLabel;
-
-  /// No description provided for @routeHandoverDropoffHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'You can hand a parcel to its recipient at this stop.'**
-  String get routeHandoverDropoffHelp;
 
   /// No description provided for @routeHandoverWindowTitle.
   ///
@@ -9375,6 +9399,24 @@ abstract class L {
   /// **'At least one kind of item has to stay on.'**
   String get routeCarryLastOne;
 
+  /// No description provided for @routeMaxParcelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Biggest parcel I accept'**
+  String get routeMaxParcelLabel;
+
+  /// No description provided for @routeMaxParcelAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Any size'**
+  String get routeMaxParcelAny;
+
+  /// No description provided for @routeMaxParcelAnyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'No size limit'**
+  String get routeMaxParcelAnyHelp;
+
   /// No description provided for @journeyPauseAction.
   ///
   /// In en, this message translates to:
@@ -9441,12 +9483,6 @@ abstract class L {
   /// **'Wassla paused this journey, so only support can resume it.'**
   String get journeyErrorPausedByStaff;
 
-  /// A leg's optional volume limit.
-  ///
-  /// In en, this message translates to:
-  /// **'{litres} L'**
-  String journeyCapacityVolumeValue(int litres);
-
   /// No description provided for @journeyCapacityParcelsValue.
   ///
   /// In en, this message translates to:
@@ -9488,6 +9524,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No fragile items'**
   String get journeyCarryNoFragile;
+
+  /// The pickup to drop-off routes a trip carries, when it leaves some out.
+  ///
+  /// In en, this message translates to:
+  /// **'Carries parcels: {routes}'**
+  String journeyCarriesRoutes(String routes);
+
+  /// The biggest parcel a journey accepts, with its approximate size.
+  ///
+  /// In en, this message translates to:
+  /// **'Biggest parcel: {size}'**
+  String journeyBiggestParcel(String size);
 
   /// No description provided for @proofExplainerSea.
   ///

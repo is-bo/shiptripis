@@ -91,7 +91,6 @@ const RouteCopy _copy = (
   arriveRequired: 'arrive-required',
   arriveBeforeDepart: 'arrive-order',
   capacityInvalid: 'capacity',
-  volumeInvalid: 'volume',
   parcelsInvalid: 'parcels',
   windowIncomplete: 'window-incomplete',
   windowOrder: 'window-order',

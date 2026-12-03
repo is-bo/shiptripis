@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1074,8 +1075,7 @@ class LFr extends L {
       locale: localeName,
       other:
           'Trajet mis à jour. $count justificatifs de vol repassent en vérification car ces vols ont changé.',
-      one:
-          'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
+      one: 'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
     );
     return '$_temp0';
   }
@@ -2576,6 +2576,16 @@ class LFr extends L {
   @override
   String get locationAirportsOnly =>
       'Ce segment se fait en avion : seuls les aéroports sont proposés.';
+
+  @override
+  String locationAirportsForCity(String city) {
+    return 'Aéroports de $city';
+  }
+
+  @override
+  String locationNoAirportsForCity(String city) {
+    return 'Aucun aéroport trouvé pour $city. Cherchez le plus proche.';
+  }
 
   @override
   String get locationCurrentSelection => 'Sélection actuelle';
@@ -5348,6 +5358,49 @@ class LFr extends L {
       'Les options de remise d\'un de vos arrêts ne sont pas valides. Vérifiez les options de chaque arrêt.';
 
   @override
+  String get journeyErrorRoutesInvalid =>
+      'Ces trajets de prise en charge et de remise ne sont pas valides. Gardez au moins un trajet activé et réessayez.';
+
+  @override
+  String get routeOfferedTitle => 'Où pouvez-vous transporter des colis ?';
+
+  @override
+  String get routeOfferedHelp =>
+      'Choisissez les trajets de prise en charge et de remise que vous proposez.';
+
+  @override
+  String get routePresetAll => 'Tous les trajets';
+
+  @override
+  String get routePresetInternational => 'International uniquement';
+
+  @override
+  String get routePresetFinalDestination => 'Vers ma destination finale';
+
+  @override
+  String get routePresetCustom => 'Personnalisé';
+
+  @override
+  String get routePairDomestic => 'National';
+
+  @override
+  String get routePairInternational => 'International';
+
+  @override
+  String get routeLastPairLocked => 'Au moins un trajet doit rester activé.';
+
+  @override
+  String routeSummaryOn(int on, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total trajets activés',
+      one: '1 trajet activé',
+    );
+    return '$on sur $_temp0';
+  }
+
+  @override
   String get routeCapacityMore => 'Plus d\'options de capacité';
 
   @override
@@ -5355,14 +5408,7 @@ class LFr extends L {
       'Facultatif. Laissez un champ vide pour ne fixer aucune limite.';
 
   @override
-  String get routeVolumeLabel => 'Volume (litres)';
-
-  @override
   String get routeParcelsLabel => 'Nombre de colis';
-
-  @override
-  String get routeVolumeInvalid =>
-      'Saisissez un nombre entier de litres entre 1 et 200 000.';
 
   @override
   String get routeParcelsInvalid =>
@@ -5372,35 +5418,13 @@ class LFr extends L {
   String get routeHandoverAction => 'Options de remise';
 
   @override
-  String get routeHandoverBoth => 'Prise en charge et remise';
-
-  @override
-  String get routeHandoverPickups => 'Prise en charge uniquement';
-
-  @override
-  String get routeHandoverDropoffs => 'Remise uniquement';
-
-  @override
-  String get routeHandoverNone => 'Aucune remise ici';
+  String get routeHandoverOptional =>
+      'Facultatif : ajoutez un horaire de rencontre ou une note.';
 
   @override
   String routeHandoverSheetTitle(String stop) {
     return 'Remise à $stop';
   }
-
-  @override
-  String get routeHandoverPickupLabel => 'Accepter les prises en charge ici';
-
-  @override
-  String get routeHandoverPickupHelp =>
-      'Un expéditeur peut vous confier un colis à cet arrêt.';
-
-  @override
-  String get routeHandoverDropoffLabel => 'Accepter les remises ici';
-
-  @override
-  String get routeHandoverDropoffHelp =>
-      'Vous pouvez remettre un colis à son destinataire à cet arrêt.';
 
   @override
   String get routeHandoverWindowTitle => 'Plage horaire';
@@ -5455,6 +5479,15 @@ class LFr extends L {
       'Au moins un type d\'objet doit rester activé.';
 
   @override
+  String get routeMaxParcelLabel => 'Colis le plus grand que j\'accepte';
+
+  @override
+  String get routeMaxParcelAny => 'Toutes tailles';
+
+  @override
+  String get routeMaxParcelAnyHelp => 'Aucune limite de taille';
+
+  @override
   String get journeyPauseAction => 'Mettre en pause';
 
   @override
@@ -5493,11 +5526,6 @@ class LFr extends L {
       'Wassla a mis ce trajet en pause : seule l\'assistance peut le reprendre.';
 
   @override
-  String journeyCapacityVolumeValue(int litres) {
-    return '$litres L';
-  }
-
-  @override
   String journeyCapacityParcelsValue(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5529,6 +5557,16 @@ class LFr extends L {
 
   @override
   String get journeyCarryNoFragile => 'Pas d\'objets fragiles';
+
+  @override
+  String journeyCarriesRoutes(String routes) {
+    return 'Transporte des colis : $routes';
+  }
+
+  @override
+  String journeyBiggestParcel(String size) {
+    return 'Colis le plus grand : $size';
+  }
 
   @override
   String get proofExplainerSea =>

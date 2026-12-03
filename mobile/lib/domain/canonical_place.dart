@@ -24,6 +24,7 @@ class CanonicalPlace {
     this.availableForMatching = true,
     this.searchRelation = CanonicalPlaceSearchRelation.unknown,
     this.searchContextName,
+    this.searchContextId,
     this.searchDistanceKm,
   });
 
@@ -59,6 +60,7 @@ class CanonicalPlace {
         fallback: CanonicalPlaceSearchRelation.unknown,
       ),
       searchContextName: readString(searchContext?['name']),
+      searchContextId: readInt(searchContext?['id']),
       searchDistanceKm: readDouble(json['search_distance_km']),
     );
   }
@@ -91,9 +93,27 @@ class CanonicalPlace {
   /// selection and matching continue to use [id] and [matchingLocalityId].
   final CanonicalPlaceSearchRelation searchRelation;
   final String? searchContextName;
+
+  /// The catalogue id of the city this airport was recommended for, when the
+  /// server explained the recommendation. Never used for matching — only to
+  /// tell an airport of *this* city apart from one nearby.
+  final int? searchContextId;
   final double? searchDistanceKm;
 
   bool get isAirport => type == CanonicalPlaceType.airport;
+
+  /// Whether this airport belongs to [city]: the catalogue resolves it to the
+  /// city, or it was recommended in a search anchored on the city.
+  bool servesCity(CanonicalPlace city) {
+    final locality = matchingLocalityId;
+    if (locality != null &&
+        (locality == city.id || locality == city.matchingLocalityId)) {
+      return true;
+    }
+    final context = searchContextId;
+    return context != null &&
+        (context == city.id || context == city.matchingLocalityId);
+  }
 }
 
 class GeographyCountry {

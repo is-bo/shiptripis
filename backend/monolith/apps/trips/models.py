@@ -88,6 +88,24 @@ class Journey(models.Model):
     #: `item_accepted_by_traveler` in matching.
     refused_categories = models.JSONField(default=list, blank=True)
     accepts_fragile = models.BooleanField(default=True)
+
+    class ParcelSize(models.TextChoices):
+        SMALL = "small", "Small"
+        MEDIUM = "medium", "Medium"
+
+    #: T2: the pickup -> drop-off pairs of the route this trip does not carry,
+    #: as sorted ``[pickup, dropoff]`` stop positions. Every route is carried
+    #: by default; whether one is excluded is decided only by
+    #: ``apps.trips.stops.route_is_excluded``.
+    excluded_routes = models.JSONField(default=list, blank=True)
+    #: T2: the biggest parcel the trip takes. ``""`` means any size; the API
+    #: shows it as null.
+    max_parcel_size = models.CharField(
+        max_length=8,
+        choices=ParcelSize.choices,
+        blank=True,
+        default="",
+    )
     #: Pause (spec 5.7). A paused journey is not discoverable and accepts no
     #: new offers; funded deals continue. `paused_by_staff` means only staff
     #: may resume it, and a staff pause always carries its reason. The owner's
@@ -183,6 +201,10 @@ class Journey(models.Model):
                     )
                 ),
                 name="journey_price_complete",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(max_parcel_size__in=["", "small", "medium"]),
+                name="journey_max_parcel_size_valid",
             ),
         ]
 

@@ -669,13 +669,11 @@ class _Route extends StatelessWidget {
     return RouteLine(stops: stops, segments: segments);
   }
 
-  /// Weight first, then whichever extra limits the traveller declared.
+  /// Weight first, then the parcel limit when the traveller declared one.
   String _capacityLabel(BuildContext context, JourneyLeg leg) {
     final l = L.of(context);
     return [
       formatCapacity(context, leg.capacityKg),
-      if (leg.capacityVolumeLitres != null)
-        l.journeyCapacityVolumeValue(leg.capacityVolumeLitres!),
       if (leg.capacityParcels != null)
         l.journeyCapacityParcelsValue(leg.capacityParcels!),
     ].where((part) => part.isNotEmpty).join(' · ');
@@ -742,8 +740,9 @@ class _PausedBanner extends ConsumerWidget {
   }
 }
 
-/// Where parcels can change hands on this route, for the stops that say
-/// something: a window, a note, or a limit to pickups or drop-offs.
+/// Where parcels can change hands on this route: the window and note of the
+/// stops that have one, and — when the trip does not carry every route — the
+/// pickup → drop-off pairs it does carry.
 class _HandoverSummary extends StatelessWidget {
   const _HandoverSummary({required this.journey});
 
@@ -768,15 +767,18 @@ class _HandoverSummary extends StatelessWidget {
         ? legs[position].originPlace?.timeZone
         : legs.last.destinationPlace?.timeZone;
 
-    // A stop is worth listing when it is not the plain default.
     final rows = [
       for (final stop in journey.stops)
-        if (stop.hasHandoverDetail ||
-            !stop.acceptsPickup && stop.position < legs.length ||
-            !stop.acceptsDropoff && stop.position > 0)
-          stop,
+        if (stop.hasHandoverDetail) stop,
     ];
-    if (rows.isEmpty) return const SizedBox.shrink();
+    // Only a trip that leaves a route out says which ones it carries; when
+    // every route is on there is nothing to explain.
+    final partial = journey.routes.any((route) => !route.enabled);
+    final carried = [
+      for (final route in journey.routes)
+        if (route.enabled) '${name(route.pickup)} → ${name(route.dropoff)}',
+    ];
+    if (rows.isEmpty && !partial) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -786,13 +788,15 @@ class _HandoverSummary extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (partial) ...[
+                Text(
+                  l.journeyCarriesRoutes(carried.join(', ')),
+                  style: text.bodyMedium,
+                ),
+                if (rows.isNotEmpty) const SizedBox(height: AppSpace.md),
+              ],
               for (final stop in rows) ...[
                 Text(name(stop.position), style: text.titleSmall),
-                const SizedBox(height: AppSpace.xxs),
-                Text(
-                  _takes(l, stop, legs.length),
-                  style: text.bodySmall?.copyWith(color: c.textSecondary),
-                ),
                 if (stop.windowStart != null && stop.windowEnd != null)
                   Text(
                     l.journeyHandoverWindow(
@@ -818,18 +822,6 @@ class _HandoverSummary extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  String _takes(L l, JourneyStop stop, int legCount) {
-    final pickups = stop.acceptsPickup && stop.position < legCount;
-    final dropoffs = stop.acceptsDropoff && stop.position > 0;
-    return pickups && dropoffs
-        ? l.routeHandoverBoth
-        : pickups
-        ? l.routeHandoverPickups
-        : dropoffs
-        ? l.routeHandoverDropoffs
-        : l.routeHandoverNone;
   }
 }
 
@@ -867,6 +859,17 @@ class _CarrySummary extends StatelessWidget {
               ),
               if (!journey.acceptsFragile)
                 Text(l.journeyCarryNoFragile, style: text.bodyMedium),
+              if (journey.maxParcelSize != ParcelSizeLimit.any)
+                Text(
+                  l.journeyBiggestParcel(switch (journey.maxParcelSize) {
+                    ParcelSizeLimit.small =>
+                      '${l.requestSizeSmall} (${l.requestSizeSmallHelp})',
+                    ParcelSizeLimit.medium =>
+                      '${l.requestSizeMedium} (${l.requestSizeMediumHelp})',
+                    ParcelSizeLimit.any => '',
+                  }),
+                  style: text.bodyMedium,
+                ),
             ],
           ),
         ),

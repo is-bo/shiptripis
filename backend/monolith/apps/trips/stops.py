@@ -11,6 +11,11 @@ first stop (nothing has been picked up yet) and nothing can be picked up at
 the last one. Payloads therefore publish the *effective* options, and the
 write rules refuse the two choices that would leave an end stop serving
 nothing it was asked to.
+
+T2 adds refused routes: a trip carries every pickup -> drop-off pair by
+default, and the traveler may switch pairs off. Whether a pair is carried is
+decided only by :func:`route_is_excluded`, which matching, partial-match
+alternatives and the read payload all read.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from rest_framework import serializers
 from .models import Journey, JourneyStopDetail
 
 STOP_INVALID_CODE = "journey_stop_invalid"
+ROUTES_INVALID_CODE = "journey_routes_invalid"
 
 
 def _refuse(reason: str, index: int, field: str, message: str) -> None:
@@ -30,6 +36,15 @@ def _refuse(reason: str, index: int, field: str, message: str) -> None:
             "stops": {index: {field: message}},
         }
     )
+
+
+def _refuse_routes(reason: str, index: int | None, message: str) -> None:
+    payload = {"code": ROUTES_INVALID_CODE, "reason": reason}
+    if index is None:
+        payload["detail"] = message
+    else:
+        payload["excluded_routes"] = {index: message}
+    raise serializers.ValidationError(payload)
 
 
 def _is_default(stop: dict) -> bool:
@@ -117,6 +132,67 @@ def validate_stops(stops: list[dict], legs: list[dict]) -> list[dict]:
     return rows
 
 
+def validate_excluded_routes(
+    routes: list[dict], legs: list[dict], stops: list[dict]
+) -> list[list[int]]:
+    """Check the refused routes against the validated legs and stop options.
+
+    Returns the pairs worth storing, sorted. A pair the client leaves out is
+    one the trip carries, so only the refusals are stored. At least one route
+    must remain: the loop below cannot pick the first or leave the last stop
+    as an end a parcel cannot use, so those two inherent facts need no check.
+    """
+
+    last = len(legs)
+    seen: set[tuple[int, int]] = set()
+    refused: list[list[int]] = []
+    for index, route in enumerate(routes):
+        pickup, dropoff = route["pickup"], route["dropoff"]
+        if not 0 <= pickup <= last or not 0 <= dropoff <= last:
+            _refuse_routes(
+                "route_position_unknown",
+                index,
+                f"This route has stops 0 to {last}.",
+            )
+        if pickup >= dropoff:
+            _refuse_routes(
+                "route_order_invalid",
+                index,
+                "A route must drop off after its pickup.",
+            )
+        if (pickup, dropoff) in seen:
+            _refuse_routes(
+                "route_duplicated",
+                index,
+                "Each route can appear only once.",
+            )
+        seen.add((pickup, dropoff))
+        refused.append([pickup, dropoff])
+
+    options = {row["position"]: row for row in stops}
+    for pickup in range(last):
+        pickup_row = options.get(pickup)
+        if pickup_row is not None and not pickup_row["accepts_pickup"]:
+            continue
+        for dropoff in range(pickup + 1, last + 1):
+            dropoff_row = options.get(dropoff)
+            if (pickup, dropoff) not in seen and (
+                dropoff_row is None or dropoff_row["accepts_dropoff"]
+            ):
+                return sorted(refused)
+    _refuse_routes(
+        "no_route_left",
+        None,
+        "Keep at least one route the stops can carry.",
+    )
+
+
+def route_is_excluded(journey: Journey, pickup: int, dropoff: int) -> bool:
+    """Whether this trip refuses to carry the pickup -> drop-off pair."""
+
+    return [pickup, dropoff] in (journey.excluded_routes or [])
+
+
 def effective_stops(
     journey: Journey, *, legs: list, include_handover_detail: bool
 ) -> list[dict]:
@@ -158,3 +234,25 @@ def effective_stops(
             )
         stops.append(entry)
     return stops
+
+
+def effective_routes(journey: Journey, *, legs: list) -> list[dict]:
+    """Every ordered pair of stops, in order, with whether this trip carries it."""
+
+    stops = effective_stops(journey, legs=legs, include_handover_detail=False)
+    return [
+        {
+            "pickup": pickup["position"],
+            "dropoff": dropoff["position"],
+            "enabled": (
+                pickup["accepts_pickup"]
+                and dropoff["accepts_dropoff"]
+                and not route_is_excluded(
+                    journey, pickup["position"], dropoff["position"]
+                )
+            ),
+        }
+        for pickup in stops
+        for dropoff in stops
+        if pickup["position"] < dropoff["position"]
+    ]

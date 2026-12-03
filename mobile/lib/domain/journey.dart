@@ -129,8 +129,6 @@ class JourneyStop {
   const JourneyStop({
     required this.position,
     this.placeId,
-    this.acceptsPickup = true,
-    this.acceptsDropoff = true,
     this.handoverNote = '',
     this.windowStart,
     this.windowEnd,
@@ -139,8 +137,6 @@ class JourneyStop {
   factory JourneyStop.fromJson(Map<String, dynamic> json) => JourneyStop(
     position: readInt(json['position']) ?? 0,
     placeId: readInt(json['place_id']),
-    acceptsPickup: json['accepts_pickup'] != false,
-    acceptsDropoff: json['accepts_dropoff'] != false,
     handoverNote: readText(json['handover_note']),
     windowStart: readDate(json['window_start']),
     windowEnd: readDate(json['window_end']),
@@ -148,11 +144,6 @@ class JourneyStop {
 
   final int position;
   final int? placeId;
-
-  /// What the stop *effectively* accepts: never a drop-off at the first stop
-  /// or a pickup at the last, whatever was set.
-  final bool acceptsPickup;
-  final bool acceptsDropoff;
 
   final String handoverNote;
   final DateTime? windowStart;
@@ -241,7 +232,6 @@ class JourneyLeg {
     required this.isOwnerView,
     this.proofRequired = false,
     this.proofState = LegProofState.notRequired,
-    this.capacityVolumeLitres,
     this.capacityParcels,
     this.arriveAt,
     this.distanceMeters,
@@ -272,7 +262,6 @@ class JourneyLeg {
       distanceMeters: readInt(json['distance_meters']),
       distanceBand: DistanceBand.maybe(json['distance_band']),
       routeDurationSeconds: readInt(json['route_duration_seconds']),
-      capacityVolumeLitres: readInt(json['capacity_volume_l']),
       capacityParcels: readInt(json['capacity_parcels']),
       flightNumber: readText(json['flight_number']),
       hasApprovedProof: readBool(json['has_approved_proof']),
@@ -311,10 +300,9 @@ class JourneyLeg {
   final List<JourneyLegProof> proofs;
   final bool isOwnerView;
 
-  /// Optional extra limits the traveller declared. Remaining room is never
-  /// published; the server answers "does this fit" during discovery and again
-  /// at acceptance.
-  final int? capacityVolumeLitres;
+  /// Optional parcel-count limit the traveller declared. Remaining room is
+  /// never published; the server answers "does this fit" during discovery and
+  /// again at acceptance.
   final int? capacityParcels;
 
   /// The server's answer to "does this leg need a ticket". Flight and sea legs
@@ -325,6 +313,43 @@ class JourneyLeg {
   /// A leg that needs a ticket and has no approved one blocks the whole
   /// journey from publishing.
   bool get needsProof => proofRequired && proofState != LegProofState.approved;
+}
+
+/// The biggest parcel a journey accepts. [any] is the default and what the
+/// server stores as nothing at all.
+enum ParcelSizeLimit {
+  any,
+  small,
+  medium;
+
+  static ParcelSizeLimit fromWire(Object? raw) => switch (raw) {
+    'small' => small,
+    'medium' => medium,
+    _ => any,
+  };
+
+  /// The wire value; null means any size.
+  String? get wire => this == any ? null : name;
+}
+
+/// One pickup → drop-off pair on a journey, and whether a parcel may ride it.
+class JourneyRouteOption {
+  const JourneyRouteOption({
+    required this.pickup,
+    required this.dropoff,
+    required this.enabled,
+  });
+
+  factory JourneyRouteOption.fromJson(Map<String, dynamic> json) =>
+      JourneyRouteOption(
+        pickup: readInt(json['pickup']) ?? 0,
+        dropoff: readInt(json['dropoff']) ?? 0,
+        enabled: json['enabled'] != false,
+      );
+
+  final int pickup;
+  final int dropoff;
+  final bool enabled;
 }
 
 class Journey {
@@ -345,8 +370,10 @@ class Journey {
     this.editable,
     this.editBlockedCode,
     this.stops = const [],
+    this.routes = const [],
     this.refusedCategories = const [],
     this.acceptsFragile = true,
+    this.maxParcelSize = ParcelSizeLimit.any,
     this.pause,
     this.price,
   });
@@ -376,11 +403,15 @@ class Journey {
     editBlockedCode: readString(json['edit_blocked_code']),
     stops: (readObjectList(json['stops']).map(JourneyStop.fromJson).toList()
       ..sort((a, b) => a.position.compareTo(b.position))),
+    routes: readObjectList(
+      json['routes'],
+    ).map(JourneyRouteOption.fromJson).toList(growable: false),
     refusedCategories: [
       for (final value in json['refused_categories'] as List? ?? const [])
         if (value is String) value,
     ],
     acceptsFragile: json['accepts_fragile'] != false,
+    maxParcelSize: ParcelSizeLimit.fromWire(json['max_parcel_size']),
     pause: readObject(json['pause']) == null
         ? null
         : JourneyPause.fromJson(readObject(json['pause'])!),
@@ -415,10 +446,16 @@ class Journey {
   /// Every stop with what it accepts. Empty when the payload carried none.
   final List<JourneyStop> stops;
 
-  /// The item categories the traveller will not carry, and whether they take
-  /// fragile items. Defaults match a journey that never set either.
+  /// Every pickup → drop-off pair the journey can serve, and whether this
+  /// viewer may use it. Empty when the payload carried none.
+  final List<JourneyRouteOption> routes;
+
+  /// The item categories the traveller will not carry, whether they take
+  /// fragile items, and the biggest parcel they accept. Defaults match a
+  /// journey that never set any of them.
   final List<String> refusedCategories;
   final bool acceptsFragile;
+  final ParcelSizeLimit maxParcelSize;
 
   /// Owner only; null for anyone else, who never sees a paused journey.
   final JourneyPause? pause;

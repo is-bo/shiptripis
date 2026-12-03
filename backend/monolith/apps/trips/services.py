@@ -606,13 +606,16 @@ def replace_journey_route(
     stops: Sequence[dict] = (),
     refused_categories: Sequence[str] = (),
     accepts_fragile: bool = True,
+    excluded_routes: Sequence[Sequence[int]] = (),
+    max_parcel_size: str = "",
     price: JourneyPrice = NO_PRICE,
 ) -> JourneyRouteChange:
     """Rewrite an editable journey's endpoints, leg chain and route options.
 
     The route options default to "no stop options, accepts everything, no
-    price", which is what leaving them out of a whole-route write means. The
-    price is checked again under the lock, against the price stored now.
+    route refused, any parcel size, no price", which is what leaving them out
+    of a whole-route write means. The price is checked again under the lock,
+    against the price stored now.
 
     The chain is replaced as a unit under the aggregate lock.  Legs the client
     identified by ``id`` are updated in place, which is what carries an
@@ -710,6 +713,8 @@ def replace_journey_route(
         locked.notes = notes
         locked.refused_categories = sorted(set(refused_categories))
         locked.accepts_fragile = accepts_fragile
+        locked.excluded_routes = sorted([list(pair) for pair in excluded_routes])
+        locked.max_parcel_size = max_parcel_size
         locked.save(
             update_fields=[
                 "start_place",
@@ -719,6 +724,8 @@ def replace_journey_route(
                 "notes",
                 "refused_categories",
                 "accepts_fragile",
+                "excluded_routes",
+                "max_parcel_size",
                 "updated_at",
             ]
         )

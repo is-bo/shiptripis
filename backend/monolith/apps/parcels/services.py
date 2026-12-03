@@ -18,13 +18,17 @@ from apps.matching.compatibility import ACTIVE_DEAL_STATUSES
 from apps.matching.models import Match, MatchEvent, Offer
 from apps.matching.policy import Phase2Policy
 
-from .models import ParcelRequest
+from .models import DeliveryRequest, ParcelRequest
 from .serializers import validate_ready_window, validate_route_places
 
 
 CANCELLABLE_STATUSES = frozenset(
     {ParcelRequest.Status.OPEN, ParcelRequest.Status.AWAITING_DEPOSIT}
 )
+#: The app's two size cards, longest side first (T2). They mirror `_SizePreset`
+#: in mobile/lib/features/requests/request_create_screen.dart.
+SMALL_PARCEL_MAX_CM = (30, 20, 15)
+MEDIUM_PARCEL_MAX_CM = (40, 30, 20)
 
 
 def effective_weight_kg(
@@ -43,6 +47,33 @@ def effective_weight_kg(
     return Phase2Policy.from_settings(
         get_active_business_settings()
     ).weight_increment_kg
+
+
+def parcel_size_class(delivery_request: DeliveryRequest) -> str | None:
+    """The size card a parcel fits, from its dimensions taken longest side first.
+
+    "small" and "medium" are the app's cards; anything bigger is "large". A
+    documents envelope is always small, and a parcel the sender gave no
+    dimensions for has an unknown size (None) and is never refused for it.
+    """
+
+    if delivery_request.category == ParcelRequest.ItemType.DOCUMENTS:
+        return "small"
+    sides = (
+        delivery_request.length_cm,
+        delivery_request.width_cm,
+        delivery_request.height_cm,
+    )
+    if any(side is None for side in sides):
+        return None
+    longest_first = sorted(sides, reverse=True)
+    for size, bounds in (
+        ("small", SMALL_PARCEL_MAX_CM),
+        ("medium", MEDIUM_PARCEL_MAX_CM),
+    ):
+        if all(side <= bound for side, bound in zip(longest_first, bounds, strict=True)):
+            return size
+    return "large"
 
 
 class ParcelCancellationError(RuntimeError):

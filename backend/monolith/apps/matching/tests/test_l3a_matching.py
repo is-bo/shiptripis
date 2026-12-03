@@ -503,7 +503,11 @@ class StopAndItemRuleTests(MatchingWorld, TestCase):
             ),
             "item_accepted_by_traveler",
         )
-        assert check["details"] == {"category_accepted": False, "fragile_accepted": True}
+        assert check["details"] == {
+            "category_accepted": False,
+            "fragile_accepted": True,
+            "size_accepted": True,
+        }
         self.assert_matches(self.request_over(self.sender, self.journey, 0, 1))
 
     def test_a_fragile_parcel_needs_a_traveler_who_takes_one(self):
@@ -513,7 +517,11 @@ class StopAndItemRuleTests(MatchingWorld, TestCase):
         Journey.objects.filter(pk=self.journey.pk).update(accepts_fragile=False)
 
         check = self.assert_refused(fragile, "item_accepted_by_traveler")
-        assert check["details"] == {"category_accepted": True, "fragile_accepted": False}
+        assert check["details"] == {
+            "category_accepted": True,
+            "fragile_accepted": False,
+            "size_accepted": True,
+        }
         self.assert_matches(self.request_over(self.sender, self.journey, 0, 1))
 
 

@@ -42,6 +42,13 @@
 /// A sea segment joins two port *cities*, so it ignores the airport a stop was
 /// reached by: Marseille —sea→ Algiers is sent as Marseille and Algiers even
 /// when the same stops also carry airports for a flight on the other side.
+///
+/// ## Which routes the trip offers
+///
+/// A trip with three or more stops offers every ordered pickup → drop-off
+/// pair, and a traveller can switch pairs off. The choice is held by stop
+/// identity rather than position, so inserting, removing or reordering a stop
+/// never moves a decision onto a different pair; the last pair on stays on.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -64,8 +71,7 @@ const int maxJourneyLegs = 20;
 /// a commercial limit, so it is far above anything one person carries.
 const double maxJourneyLegCapacityKg = 20000.0;
 
-/// The optional per-leg limits, as the server bounds them.
-const int maxJourneyLegVolumeLitres = 200000;
+/// The optional per-leg parcel limit, as the server bounds it.
 const int maxJourneyLegParcels = 10000;
 
 /// The longest handover note the server stores.
@@ -141,8 +147,6 @@ class RouteStopDraft {
   RouteStopDraft({
     required this.place,
     this.airport,
-    this.acceptsPickup = true,
-    this.acceptsDropoff = true,
     this.windowStart,
     this.windowEnd,
     String note = '',
@@ -150,10 +154,8 @@ class RouteStopDraft {
     this.note.text = note;
   }
 
-  /// Handover options for this stop. The defaults — accept both, no window, no
-  /// note — are what a stop that was never configured means, and are not sent.
-  bool acceptsPickup;
-  bool acceptsDropoff;
+  /// Handover options for this stop. The defaults — no window, no note — are
+  /// what a stop that was never configured means, and are not sent.
   DateTime? windowStart;
   DateTime? windowEnd;
   final note = TextEditingController();
@@ -189,7 +191,7 @@ class RouteStopDraft {
     final chosen = airport;
     if (chosen == null) return false;
     if (place.isAirport) return true;
-    return chosen.matchingLocalityId != place.matchingLocalityId;
+    return !chosen.servesCity(place);
   }
 }
 
@@ -202,12 +204,10 @@ class RouteSegmentDraft {
     this.arriveAt,
     String capacityKg = '',
     String flightNumber = '',
-    String volumeLitres = '',
     String parcels = '',
   }) {
     capacity.text = capacityKg;
     this.flightNumber.text = flightNumber;
-    volume.text = volumeLitres;
     this.parcels.text = parcels;
   }
 
@@ -230,8 +230,7 @@ class RouteSegmentDraft {
   final capacity = TextEditingController();
   final flightNumber = TextEditingController();
 
-  /// Optional extra limits. Empty means "not limited".
-  final volume = TextEditingController();
+  /// Optional parcel-count limit. Empty means "not limited".
   final parcels = TextEditingController();
 
   TransportMode get displayMode => mode.transport;
@@ -243,13 +242,11 @@ class RouteSegmentDraft {
   };
 
   /// Whether the "More capacity options" disclosure has anything in it.
-  bool get hasExtraCapacity =>
-      volume.text.trim().isNotEmpty || parcels.text.trim().isNotEmpty;
+  bool get hasExtraCapacity => parcels.text.trim().isNotEmpty;
 
   void dispose() {
     capacity.dispose();
     flightNumber.dispose();
-    volume.dispose();
     parcels.dispose();
   }
 }
@@ -262,8 +259,7 @@ typedef SegmentIssues = ({
   String? capacity,
   String? flightNumber,
 
-  /// The optional per-leg limits, when what was typed is not allowed.
-  String? volume,
+  /// The optional per-leg parcel limit, when what was typed is not allowed.
   String? parcels,
 
   /// The segment is a sea leg the server would refuse right now, and why.
@@ -278,6 +274,16 @@ typedef SegmentIssues = ({
 
 /// What is wrong with one stop's handover options.
 typedef StopIssues = ({String? window});
+
+/// One pickup → drop-off pair, kept by stop identity rather than position so
+/// inserting, removing or moving a stop never shifts a traveller's choice onto
+/// a different pair.
+typedef RoutePair = ({RouteStopDraft pickup, RouteStopDraft dropoff});
+
+/// The quick answers offered above the per-pair switches. [custom] is what is
+/// selected when the current set of pairs matches none of the others, and
+/// choosing it changes nothing.
+enum RoutePreset { all, international, finalDestination, custom }
 
 /// The stops, the segments derived from them, and the edits people make.
 ///
@@ -354,7 +360,6 @@ class JourneyRouteDraft extends ChangeNotifier {
               ? ''
               : leg.capacityKg!.toStringAsFixed(2),
           flightNumber: leg.flightNumber,
-          volumeLitres: leg.capacityVolumeLitres?.toString() ?? '',
           parcels: leg.capacityParcels?.toString() ?? '',
         ),
       );
@@ -370,18 +375,31 @@ class JourneyRouteDraft extends ChangeNotifier {
       if (!gap.isNegative) draft._segments[i].transfer = gap;
     }
 
-    // What each stop accepts, as the owner set it. A stop the payload does not
-    // list was never configured and keeps the defaults.
+    // The handover detail the owner set. A stop the payload does not list was
+    // never configured and keeps the defaults.
     for (final detail in journey.stops) {
       if (detail.position < 0 || detail.position >= draft._stops.length) {
         continue;
       }
       final stop = draft._stops[detail.position];
-      stop.acceptsPickup = detail.acceptsPickup;
-      stop.acceptsDropoff = detail.acceptsDropoff;
       stop.windowStart = detail.windowStart;
       stop.windowEnd = detail.windowEnd;
       stop.note.text = detail.handoverNote;
+    }
+
+    // The routes the journey does not offer become exclusions, by stop
+    // identity, so moving a stop around keeps the choice on the right pair.
+    for (final route in journey.routes) {
+      if (route.enabled) continue;
+      if (route.pickup < 0 ||
+          route.dropoff >= draft._stops.length ||
+          route.pickup >= route.dropoff) {
+        continue;
+      }
+      draft._excludedRoutes.add((
+        pickup: draft._stops[route.pickup],
+        dropoff: draft._stops[route.dropoff],
+      ));
     }
 
     draft.refusedCategories.addAll([
@@ -390,17 +408,33 @@ class JourneyRouteDraft extends ChangeNotifier {
           category,
     ]);
     draft.acceptsFragile = journey.acceptsFragile;
+    draft.maxParcelSize = journey.maxParcelSize;
     return draft;
   }
 
   final List<RouteStopDraft> _stops = [];
   final List<RouteSegmentDraft> _segments = [];
 
+  bool _disposed = false;
+
+  /// True once the screen owning this draft has thrown it away, so work that
+  /// lands late (an airport lookup) can drop the answer instead of writing to
+  /// a disposed model.
+  bool get isDisposed => _disposed;
+
   /// What this traveller will not take. Empty — the default — takes
   /// everything. Declining every category is not a journey, so the editor
   /// never lets the last one be switched off.
   final Set<ItemCategory> refusedCategories = {};
   bool acceptsFragile = true;
+
+  /// The biggest parcel this traveller accepts. [ParcelSizeLimit.any] is the
+  /// default and is sent as nothing.
+  ParcelSizeLimit maxParcelSize = ParcelSizeLimit.any;
+
+  /// The pickup → drop-off pairs this traveller does NOT carry. Everything is
+  /// on until a pair is switched off; the last one on cannot be switched off.
+  final Set<RoutePair> _excludedRoutes = {};
 
   /// The ferry lines, or null while they are loading or could not be loaded.
   /// Null never blocks flight and road editing and never demotes a sea leg the
@@ -425,6 +459,7 @@ class JourneyRouteDraft extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     for (final segment in _segments) {
       segment.dispose();
     }
@@ -583,7 +618,6 @@ class JourneyRouteDraft extends ChangeNotifier {
       mode: secondMode,
       arriveAt: originalArrive,
       capacityKg: original.capacity.text,
-      volumeLitres: original.volume.text,
       parcels: original.parcels.text,
       flightNumber: wasFlight && secondMode.isFlight && !firstMode.isFlight
           ? carriedFlightNumber
@@ -662,6 +696,155 @@ class JourneyRouteDraft extends ChangeNotifier {
       if (position < 0 || position >= _segments.length) continue;
       // The leg is no longer between the places the server stored.
       _segments[position].id = null;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Routes
+  // -------------------------------------------------------------------------
+
+  int get routePairCount {
+    final stops = _stops.length;
+    return stops < 2 ? 0 : stops * (stops - 1) ~/ 2;
+  }
+
+  bool get hasInternationalPair {
+    for (var i = 0; i < _stops.length; i++) {
+      for (var j = i + 1; j < _stops.length; j++) {
+        if (_pairIsInternational(i, j)) return true;
+      }
+    }
+    return false;
+  }
+
+  int get internationalPairCount => _pairCount(_pairIsInternational);
+
+  /// Pairs that end at the last stop, the ones "To my final destination"
+  /// leaves on.
+  int get finalDestinationPairCount {
+    final last = _stops.length - 1;
+    return _pairCount((i, j) => j == last);
+  }
+
+  int _pairCount(bool Function(int pickup, int dropoff) test) {
+    var count = 0;
+    for (var i = 0; i < _stops.length; i++) {
+      for (var j = i + 1; j < _stops.length; j++) {
+        if (test(i, j)) count++;
+      }
+    }
+    return count;
+  }
+
+  bool _pairIsInternational(int pickup, int dropoff) =>
+      _stops[pickup].place.countryCode.toUpperCase() !=
+      _stops[dropoff].place.countryCode.toUpperCase();
+
+  /// Whether the pair between stops [pickup] and [dropoff] is carried. Pairs
+  /// are indexed by position; the choice itself is held by stop identity.
+  bool routeEnabled(int pickup, int dropoff) {
+    if (pickup < 0 || dropoff >= _stops.length || pickup >= dropoff) {
+      return false;
+    }
+    return !_excludedRoutes.contains((
+      pickup: _stops[pickup],
+      dropoff: _stops[dropoff],
+    ));
+  }
+
+  int get enabledRouteCount => _pairCount(routeEnabled);
+
+  /// Which quick answer the current set of pairs matches, if any.
+  RoutePreset get routePreset {
+    if (routePairCount == 0 || enabledRouteCount == routePairCount) {
+      return RoutePreset.all;
+    }
+    final last = _stops.length - 1;
+    var international = true;
+    var finalDestination = true;
+    for (var i = 0; i < _stops.length; i++) {
+      for (var j = i + 1; j < _stops.length; j++) {
+        final enabled = routeEnabled(i, j);
+        if (enabled != _pairIsInternational(i, j)) international = false;
+        if (enabled != (j == last)) finalDestination = false;
+      }
+    }
+    if (international) return RoutePreset.international;
+    if (finalDestination) return RoutePreset.finalDestination;
+    return RoutePreset.custom;
+  }
+
+  /// Applies a preset to the pairs. Custom changes nothing: it is where the
+  /// form lands when the traveller has already answered pair by pair.
+  void applyRoutePreset(RoutePreset preset) {
+    final last = _stops.length - 1;
+    switch (preset) {
+      case RoutePreset.all:
+        _excludedRoutes.clear();
+      case RoutePreset.international:
+        if (!hasInternationalPair) return;
+        _excludeWhere(
+          (pickup, dropoff) => !_pairIsInternational(pickup, dropoff),
+        );
+      case RoutePreset.finalDestination:
+        _excludeWhere((pickup, dropoff) => dropoff != last);
+      case RoutePreset.custom:
+        return;
+    }
+    notifyListeners();
+  }
+
+  void _excludeWhere(bool Function(int pickup, int dropoff) excluded) {
+    _excludedRoutes.clear();
+    for (var i = 0; i < _stops.length; i++) {
+      for (var j = i + 1; j < _stops.length; j++) {
+        if (excluded(i, j)) {
+          _excludedRoutes.add((pickup: _stops[i], dropoff: _stops[j]));
+        }
+      }
+    }
+  }
+
+  /// Switches one pair on or off. The last pair on cannot be switched off:
+  /// a trip that carries nothing is not a trip.
+  void setRouteEnabled(int pickup, int dropoff, {required bool enabled}) {
+    if (pickup < 0 || dropoff >= _stops.length || pickup >= dropoff) return;
+    final pair = (pickup: _stops[pickup], dropoff: _stops[dropoff]);
+    if (enabled) {
+      _excludedRoutes.remove(pair);
+    } else {
+      if (enabledRouteCount <= 1) return;
+      _excludedRoutes.add(pair);
+    }
+    notifyListeners();
+  }
+
+  void setMaxParcelSize(ParcelSizeLimit size) {
+    maxParcelSize = size;
+    notifyListeners();
+  }
+
+  /// What the server stores: positions on the current route, sorted.
+  List<Map<String, int>> get excludedRoutesWire => [
+    for (var i = 0; i < _stops.length; i++)
+      for (var j = i + 1; j < _stops.length; j++)
+        if (!routeEnabled(i, j)) {'pickup': i, 'dropoff': j},
+  ];
+
+  /// Keeps the route choices consistent after the stops changed: pairs that
+  /// named a removed stop disappear, a two-stop trip has nothing to exclude,
+  /// and at least one pair is always left on.
+  void _pruneRouteChoices() {
+    _excludedRoutes.removeWhere(
+      (pair) =>
+          !_stops.contains(pair.pickup) ||
+          !_stops.contains(pair.dropoff) ||
+          _stops.indexOf(pair.pickup) >= _stops.indexOf(pair.dropoff),
+    );
+    if (_stops.length <= 2) {
+      _excludedRoutes.clear();
+    } else if (enabledRouteCount == 0) {
+      _excludedRoutes.remove((pickup: _stops[0], dropoff: _stops[1]));
     }
   }
 
@@ -807,6 +990,7 @@ class JourneyRouteDraft extends ChangeNotifier {
   /// edit that made it impossible.
   void _reconcile() {
     _serverRefusals.clear();
+    _pruneRouteChoices();
     for (var i = 0; i < _segments.length; i++) {
       final segment = _segments[i];
       final allowed = segment.mode.isSea ? _modesWithoutSwitch(i) : modesFor(i);
@@ -909,11 +1093,6 @@ class JourneyRouteDraft extends ChangeNotifier {
         ? copy.required
         : null;
 
-    final volume = _optionalWholeNumber(
-      segment.volume.text,
-      max: maxJourneyLegVolumeLitres,
-      message: copy.volumeInvalid,
-    );
     final parcels = _optionalWholeNumber(
       segment.parcels.text,
       max: maxJourneyLegParcels,
@@ -936,7 +1115,6 @@ class JourneyRouteDraft extends ChangeNotifier {
       arrive: arrive,
       capacity: capacity,
       flightNumber: flightNumber,
-      volume: volume,
       parcels: parcels,
       sea: seaProblemFor(index),
       needsAirports: needsAirports,
@@ -953,7 +1131,6 @@ class JourneyRouteDraft extends ChangeNotifier {
           issues.arrive != null ||
           issues.capacity != null ||
           issues.flightNumber != null ||
-          issues.volume != null ||
           issues.parcels != null ||
           issues.sea != null ||
           issues.needsAirports ||
@@ -1002,25 +1179,14 @@ class JourneyRouteDraft extends ChangeNotifier {
   // Stop options
   // -------------------------------------------------------------------------
 
-  /// What stop [index] really accepts: nothing is dropped off where the trip
-  /// starts, and nothing is picked up where it ends, whatever was set.
-  bool stopAcceptsPickup(int index) =>
-      index < _stops.length - 1 && _stops[index].acceptsPickup;
-  bool stopAcceptsDropoff(int index) =>
-      index > 0 && _stops[index].acceptsDropoff;
-
   void setStopOptions(
     int index, {
-    bool? acceptsPickup,
-    bool? acceptsDropoff,
     DateTime? windowStart,
     DateTime? windowEnd,
     bool clearWindow = false,
   }) {
     if (index < 0 || index >= _stops.length) return;
     final stop = _stops[index];
-    if (acceptsPickup != null) stop.acceptsPickup = acceptsPickup;
-    if (acceptsDropoff != null) stop.acceptsDropoff = acceptsDropoff;
     if (clearWindow) {
       stop.windowStart = null;
       stop.windowEnd = null;
@@ -1068,7 +1234,6 @@ class JourneyRouteDraft extends ChangeNotifier {
         departAt: _segments[i].departAt!,
         arriveAt: _segments[i].arriveAt,
         capacityKg: parseDecimalInput(_segments[i].capacity.text)!,
-        capacityVolumeLitres: int.tryParse(_segments[i].volume.text.trim()),
         capacityParcels: int.tryParse(_segments[i].parcels.text.trim()),
         flightNumber: _segments[i].mode.isFlight
             ? _segments[i].flightNumber.text.trim()
@@ -1076,39 +1241,18 @@ class JourneyRouteDraft extends ChangeNotifier {
       ),
   ];
 
-  /// The stops that differ from "accepts both, no window, no note". The first
-  /// stop never takes a drop-off and the last never a pickup, so those sides
-  /// follow the one that matters rather than being sent as a contradiction.
-  List<JourneyStopDraft> toStopDrafts() {
-    final last = _stops.length - 1;
-    final drafts = <JourneyStopDraft>[];
-    for (var i = 0; i < _stops.length; i++) {
-      final stop = _stops[i];
-      final bool pickup;
-      final bool dropoff;
-      if (i == 0) {
-        pickup = dropoff = stop.acceptsPickup;
-      } else if (i == last) {
-        pickup = dropoff = stop.acceptsDropoff;
-      } else {
-        pickup = stop.acceptsPickup;
-        dropoff = stop.acceptsDropoff;
-      }
-      final note = stop.note.text.trim();
-      if (pickup && dropoff && !stop.hasWindow && note.isEmpty) continue;
-      drafts.add(
+  /// The stops that carry a window or a note. A stop with neither is the
+  /// default and is not sent.
+  List<JourneyStopDraft> toStopDrafts() => [
+    for (var i = 0; i < _stops.length; i++)
+      if (_stops[i].hasWindow || _stops[i].note.text.trim().isNotEmpty)
         JourneyStopDraft(
           position: i,
-          acceptsPickup: pickup,
-          acceptsDropoff: dropoff,
-          handoverNote: note,
-          windowStart: stop.hasWindow ? stop.windowStart : null,
-          windowEnd: stop.hasWindow ? stop.windowEnd : null,
+          handoverNote: _stops[i].note.text.trim(),
+          windowStart: _stops[i].hasWindow ? _stops[i].windowStart : null,
+          windowEnd: _stops[i].hasWindow ? _stops[i].windowEnd : null,
         ),
-      );
-    }
-    return drafts;
-  }
+  ];
 
   /// Wire values of the categories this traveller will not take.
   List<String> get refusedCategoryWire => [
@@ -1131,7 +1275,6 @@ typedef RouteCopy = ({
   String arriveRequired,
   String arriveBeforeDepart,
   String capacityInvalid,
-  String volumeInvalid,
   String parcelsInvalid,
   String windowIncomplete,
   String windowOrder,

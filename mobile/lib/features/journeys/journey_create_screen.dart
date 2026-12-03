@@ -70,8 +70,10 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
     'destination_place_id',
     'legs',
     'stops',
+    'excluded_routes',
     'refused_categories',
     'accepts_fragile',
+    'max_parcel_size',
     'notes',
     'price_per_kg_eur_cents',
     'min_price_eur_cents',
@@ -114,8 +116,10 @@ class _JourneyCreateScreenState extends ConsumerState<JourneyCreateScreen> {
             destinationPlaceId: _draft.destinationPlaceId,
             legs: _draft.toLegDrafts(),
             stops: _draft.toStopDrafts(),
+            excludedRoutes: _draft.excludedRoutesWire,
             refusedCategories: _draft.refusedCategoryWire,
             acceptsFragile: _draft.acceptsFragile,
+            maxParcelSize: _draft.maxParcelSize,
             notes: _notes.text.trim(),
             price: _price.price,
           );
@@ -226,6 +230,7 @@ String? journeyRouteFailure(BuildContext context, ApiException error) {
     'traveler_pricing_disabled' => l.journeyPriceDisabled,
     'journey_price_invalid' => l.journeyPriceErrorTooHigh,
     'journey_leg_not_found' => l.journeyEditStaleRoute,
+    'journey_routes_invalid' => l.journeyErrorRoutesInvalid,
     _ => null,
   };
 }

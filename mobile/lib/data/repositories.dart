@@ -209,7 +209,6 @@ class JourneyLegDraft {
     required this.capacityKg,
     this.arriveAt,
     this.flightNumber = '',
-    this.capacityVolumeLitres,
     this.capacityParcels,
   });
 
@@ -233,8 +232,7 @@ class JourneyLegDraft {
   /// leg.
   final String flightNumber;
 
-  /// Optional extra limits for the leg; null means "not limited".
-  final int? capacityVolumeLitres;
+  /// Optional parcel-count limit for the leg; null means "not limited".
   final int? capacityParcels;
 
   Map<String, dynamic> toJson() => {
@@ -250,7 +248,6 @@ class JourneyLegDraft {
     'capacity_kg': capacityKg.toStringAsFixed(2),
     // Explicit nulls: an edit rewrites the whole chain, so a limit the
     // traveller removed has to be sent as removed.
-    'capacity_volume_l': capacityVolumeLitres,
     'capacity_parcels': capacityParcels,
     'flight_number': flightNumber,
   };
@@ -270,31 +267,25 @@ enum TransportModeDraft {
   };
 }
 
-/// What one stop accepts, as the create and edit endpoints want it.
+/// The handover detail of one stop, as the create and edit endpoints want it.
 ///
-/// Only stops that differ from the default (accepts pickup and drop-off, no
-/// window, no note) need to be sent; the server stores nothing for the rest.
+/// Only stops that differ from the default (no window, no note) need to be
+/// sent; the server stores nothing for the rest.
 class JourneyStopDraft {
   const JourneyStopDraft({
     required this.position,
-    this.acceptsPickup = true,
-    this.acceptsDropoff = true,
     this.handoverNote = '',
     this.windowStart,
     this.windowEnd,
   });
 
   final int position;
-  final bool acceptsPickup;
-  final bool acceptsDropoff;
   final String handoverNote;
   final DateTime? windowStart;
   final DateTime? windowEnd;
 
   Map<String, dynamic> toJson() => {
     'position': position,
-    'accepts_pickup': acceptsPickup,
-    'accepts_dropoff': acceptsDropoff,
     'handover_note': handoverNote,
     'window_start': windowStart?.toUtc().toIso8601String(),
     'window_end': windowEnd?.toUtc().toIso8601String(),
@@ -333,8 +324,10 @@ class JourneyRepository {
     int? destinationPlaceId,
     required List<JourneyLegDraft> legs,
     List<JourneyStopDraft> stops = const [],
+    List<Map<String, int>> excludedRoutes = const [],
     List<String> refusedCategories = const [],
     bool acceptsFragile = true,
+    ParcelSizeLimit maxParcelSize = ParcelSizeLimit.any,
     String notes = '',
     JourneyPrice? price,
   }) async => Journey.fromJson(
@@ -349,8 +342,10 @@ class JourneyRepository {
         'notes': notes,
         'legs': legs.map((l) => l.toJson()).toList(growable: false),
         'stops': stops.map((s) => s.toJson()).toList(growable: false),
+        'excluded_routes': excludedRoutes,
         'refused_categories': refusedCategories,
         'accepts_fragile': acceptsFragile,
+        'max_parcel_size': maxParcelSize.wire,
       },
     ),
   );
@@ -371,8 +366,10 @@ class JourneyRepository {
     required int destinationPlaceId,
     required List<JourneyLegDraft> legs,
     List<JourneyStopDraft> stops = const [],
+    List<Map<String, int>> excludedRoutes = const [],
     List<String> refusedCategories = const [],
     bool acceptsFragile = true,
+    ParcelSizeLimit maxParcelSize = ParcelSizeLimit.any,
     String notes = '',
     int? startLocationId,
     int? destinationLocationId,
@@ -393,8 +390,10 @@ class JourneyRepository {
         // An edit replaces the stop options as a whole, so the list always
         // goes, even when it is empty.
         'stops': stops.map((s) => s.toJson()).toList(growable: false),
+        'excluded_routes': excludedRoutes,
         'refused_categories': refusedCategories,
         'accepts_fragile': acceptsFragile,
+        'max_parcel_size': maxParcelSize.wire,
       },
     );
     return (

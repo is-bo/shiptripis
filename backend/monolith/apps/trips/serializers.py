@@ -40,7 +40,12 @@ from .pricing import (
     traveler_pricing_policy,
 )
 from .proofs import leg_proof_state, leg_requires_proof
-from .stops import effective_stops, validate_stops
+from .stops import (
+    effective_routes,
+    effective_stops,
+    validate_excluded_routes,
+    validate_stops,
+)
 from .transport_rules import (
     MODE_UNAVAILABLE_CODE,
     check_leg_mode,
@@ -225,6 +230,13 @@ class JourneyStopInputSerializer(serializers.Serializer):
     window_end = serializers.DateTimeField(required=False, allow_null=True, default=None)
 
 
+class JourneyExcludedRouteInputSerializer(serializers.Serializer):
+    """One pickup -> drop-off pair of the route, by stop position."""
+
+    pickup = serializers.IntegerField(min_value=0)
+    dropoff = serializers.IntegerField(min_value=0)
+
+
 class JourneyRouteWriteSerializer(serializers.Serializer):
     """Everything a journey write must agree on, whether new or edited.
 
@@ -269,6 +281,17 @@ class JourneyRouteWriteSerializer(serializers.Serializer):
         max_length=len(ParcelRequest.ItemType.choices),
     )
     accepts_fragile = serializers.BooleanField(required=False, default=True)
+    # T2. The routes the trip refuses and its biggest accepted parcel, part of
+    # the whole route like the options above. 21 stops make 210 ordered pairs.
+    excluded_routes = JourneyExcludedRouteInputSerializer(
+        many=True, required=False, default=list, max_length=210
+    )
+    max_parcel_size = serializers.ChoiceField(
+        choices=Journey.ParcelSize.choices,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
     # L4A. The traveler's price, part of the whole route like the options
     # above: leaving the pair out of an edit clears it.
     price_per_kg_eur_cents = serializers.IntegerField(
@@ -454,6 +477,11 @@ class JourneyRouteWriteSerializer(serializers.Serializer):
             )
         self._validate_leg_modes(legs)
         attrs["stops"] = validate_stops(attrs.get("stops") or [], legs)
+        attrs["excluded_routes"] = validate_excluded_routes(
+            attrs.get("excluded_routes") or [], legs, attrs["stops"]
+        )
+        # Null means "any size", stored as the empty string the column defaults to.
+        attrs["max_parcel_size"] = attrs.get("max_parcel_size") or ""
         attrs["price"] = validated_price(
             attrs.pop("price_per_kg_eur_cents"),
             attrs.pop("min_price_eur_cents"),
@@ -691,6 +719,8 @@ class JourneyUpdateSerializer(JourneyRouteWriteSerializer):
             stops=validated_data["stops"],
             refused_categories=validated_data["refused_categories"],
             accepts_fragile=validated_data["accepts_fragile"],
+            excluded_routes=validated_data["excluded_routes"],
+            max_parcel_size=validated_data["max_parcel_size"],
             price=validated_data["price"],
         )
         self.route_change = result
@@ -880,6 +910,8 @@ class JourneySerializer(serializers.ModelSerializer):
     editable = serializers.SerializerMethodField()
     edit_blocked_code = serializers.SerializerMethodField()
     stops = serializers.SerializerMethodField()
+    routes = serializers.SerializerMethodField()
+    max_parcel_size = serializers.SerializerMethodField()
     pause = serializers.SerializerMethodField()
     price = serializers.SerializerMethodField()
 
@@ -899,6 +931,8 @@ class JourneySerializer(serializers.ModelSerializer):
             "notes",
             "legs",
             "stops",
+            "routes",
+            "max_parcel_size",
             "refused_categories",
             "accepts_fragile",
             "pause",
@@ -940,6 +974,14 @@ class JourneySerializer(serializers.ModelSerializer):
             legs=list(obj.legs.all()),
             include_handover_detail=self._is_owner(obj),
         )
+
+    def get_routes(self, obj: Journey) -> list[dict]:
+        """Every pickup -> drop-off pair with whether this trip carries it."""
+
+        return effective_routes(obj, legs=list(obj.legs.all()))
+
+    def get_max_parcel_size(self, obj: Journey) -> str | None:
+        return obj.max_parcel_size or None
 
     def get_pause(self, obj: Journey) -> dict | None:
         """The owner's view of a pause. A non-owner never sees a paused journey."""

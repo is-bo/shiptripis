@@ -114,7 +114,6 @@ Map<String, dynamic> _leg(
   'depart_at': '2026-10-01T${8 + position * 4}:00:00Z',
   'arrive_at': '2026-10-01T${10 + position * 4}:00:00Z',
   'capacity_kg': '10.00',
-  'capacity_volume_l': position == 1 ? 120 : null,
   'capacity_parcels': position == 1 ? 3 : null,
   'flight_number': mode == 'FLIGHT' ? 'AH1006' : '',
   'has_approved_proof': proofState == 'approved',
@@ -374,7 +373,7 @@ void main() {
       expect(find.text(l.routeSeaRefusedNoCrossing), findsOneWidget);
     });
 
-    testWidgets('what I carry and a stop\'s handover options are sent', (
+    testWidgets('what I carry and a stop\'s handover note are sent', (
       tester,
     ) async {
       final (backend, draft) = await _pumpCreate(
@@ -385,8 +384,7 @@ void main() {
       draft.setSegmentMode(1, LegMode.sea);
       draft
         ..setCarries(carryableCategories.first, carries: false)
-        ..setAcceptsFragile(false)
-        ..setStopOptions(1, acceptsDropoff: false);
+        ..setAcceptsFragile(false);
       draft.stops[1].note.text = 'Café by the terminal';
       await tester.pumpAndSettle();
 
@@ -404,7 +402,7 @@ void main() {
       final stops = (sent['stops'] as List).cast<Map<String, dynamic>>();
       expect(stops, hasLength(1));
       expect(stops.single['position'], 1);
-      expect(stops.single['accepts_dropoff'], isFalse);
+      expect(stops.single.containsKey('accepts_dropoff'), isFalse);
       expect(stops.single['handover_note'], 'Café by the terminal');
     });
   });
@@ -429,7 +427,7 @@ void main() {
       },
     );
 
-    testWidgets('the optional limits sit behind "More capacity options"', (
+    testWidgets('the parcel limit sits behind "More capacity options"', (
       tester,
     ) async {
       final (_, draft) = await _pumpCreate(
@@ -437,51 +435,53 @@ void main() {
         crossings: FakeResponse(200, _crossings()),
       );
       final l = _l(tester);
-      expect(find.text(l.routeVolumeLabel), findsNothing);
+      expect(find.text(l.routeParcelsLabel), findsNothing);
 
       final more = find.text(l.routeCapacityMore).first;
       await _scrollTo(tester, more);
       await tester.tap(more);
       await tester.pumpAndSettle();
-      expect(find.text(l.routeVolumeLabel), findsOneWidget);
       expect(find.text(l.routeParcelsLabel), findsOneWidget);
+      // The per-leg volume field is gone; its old label never renders.
+      expect(find.text('Volume (litres)'), findsNothing);
 
       await tester.enterText(
-        find.widgetWithText(AppTextField, l.routeVolumeLabel),
-        '120',
+        find.widgetWithText(AppTextField, l.routeParcelsLabel),
+        '4',
       );
-      expect(draft.segments.first.volume.text, '120');
+      expect(draft.segments.first.parcels.text, '4');
     });
 
-    testWidgets(
-      'a stop\'s handover options open in a sheet and edit the draft',
-      (tester) async {
-        final (_, draft) = await _pumpCreate(
-          tester,
-          crossings: FakeResponse(200, _crossings()),
-        );
-        final l = _l(tester);
+    testWidgets('a stop\'s handover sheet keeps its window and note', (
+      tester,
+    ) async {
+      final (_, draft) = await _pumpCreate(
+        tester,
+        crossings: FakeResponse(200, _crossings()),
+      );
+      final l = _l(tester);
 
-        final open = find.text(l.routeHandoverAction).at(1);
-        await _scrollTo(tester, open);
-        await tester.tap(open);
-        await tester.pumpAndSettle();
-        expect(
-          find.text(l.routeHandoverSheetTitle('Marseille')),
-          findsOneWidget,
-        );
-        expect(find.text(l.routeHandoverNoteSeen), findsOneWidget);
+      final open = find.text(l.routeHandoverAction).at(1);
+      await _scrollTo(tester, open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.text(l.routeHandoverSheetTitle('Marseille')), findsOneWidget);
+      expect(find.text(l.routeHandoverNoteSeen), findsOneWidget);
+      // The per-stop pickup and drop-off switches are gone.
+      expect(find.text('Accept pickups here'), findsNothing);
+      expect(find.text('Accept drop-offs here'), findsNothing);
 
-        await tester.tap(find.text(l.routeHandoverPickupLabel));
-        await tester.pumpAndSettle();
-        expect(draft.stops[1].acceptsPickup, isFalse);
+      await tester.enterText(
+        find.widgetWithText(AppTextField, l.routeHandoverNoteLabel),
+        'Café by the terminal',
+      );
+      await tester.pumpAndSettle();
+      expect(draft.stops[1].note.text, 'Café by the terminal');
 
-        await tester.tap(find.text(l.actionDone));
-        await tester.pumpAndSettle();
-        expect(find.text(l.routeHandoverDropoffs), findsWidgets);
-        expect(tester.takeException(), isNull);
-      },
-    );
+      await tester.tap(find.text(l.actionDone));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
 
     for (final locale in const ['en', 'ar']) {
       testWidgets('the handover sheet clears an open keyboard ($locale)', (
@@ -659,11 +659,11 @@ void main() {
       await pumpDetail(tester, pause: {'paused': false});
       final l = _l(tester);
 
-      expect(find.textContaining('120 L'), findsOneWidget);
       expect(
         find.textContaining(l.journeyCapacityParcelsValue(3)),
         findsOneWidget,
       );
+      expect(find.textContaining('120 L'), findsNothing);
       await _scrollTo(tester, find.text('Café by the terminal'));
       expect(find.text('Café by the terminal'), findsOneWidget);
       expect(find.text(l.journeyCarryRefuses('Electronics')), findsOneWidget);

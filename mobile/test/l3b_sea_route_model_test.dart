@@ -67,7 +67,6 @@ const RouteCopy _copy = (
   arriveRequired: 'arrive-required',
   arriveBeforeDepart: 'arrive-order',
   capacityInvalid: 'capacity',
-  volumeInvalid: 'volume',
   parcelsInvalid: 'parcels',
   windowIncomplete: 'window-incomplete',
   windowOrder: 'window-order',
@@ -128,14 +127,12 @@ void main() {
         'mode': 'SEA',
         'proof_required': true,
         'proof_state': 'pending',
-        'capacity_volume_l': 120,
         'capacity_parcels': 4,
       });
       expect(sea.mode, TransportMode.sea);
       expect(sea.proofRequired, isTrue);
       expect(sea.proofState, LegProofState.pending);
       expect(sea.needsProof, isTrue);
-      expect(sea.capacityVolumeLitres, 120);
       expect(sea.capacityParcels, 4);
 
       // Missing fields mean "not required": a road leg never blocks publishing.
@@ -181,13 +178,11 @@ void main() {
         'stops': [
           {
             'position': 2,
-            'accepts_pickup': false,
-            'accepts_dropoff': true,
             'handover_note': 'Café by the terminal',
             'window_start': '2026-10-01T10:00:00Z',
             'window_end': '2026-10-01T11:00:00Z',
           },
-          {'position': 0, 'accepts_pickup': true, 'accepts_dropoff': false},
+          {'position': 0},
         ],
         'refused_categories': ['electronics', 'clothing'],
         'accepts_fragile': false,
@@ -198,8 +193,8 @@ void main() {
         },
       });
       expect(journey.stops.map((s) => s.position), [0, 2]);
-      expect(journey.stops.last.acceptsPickup, isFalse);
       expect(journey.stops.last.hasHandoverDetail, isTrue);
+      expect(journey.stops.first.hasHandoverDetail, isFalse);
       expect(journey.refusedCategories, ['electronics', 'clothing']);
       expect(journey.acceptsFragile, isFalse);
       expect(journey.isPaused, isTrue);
@@ -385,32 +380,29 @@ void main() {
       expect(legs[1].flightNumber, isEmpty);
     });
 
-    test('optional limits go as numbers, and as null when empty', () {
+    test('the parcel limit goes as a number, and as null when empty', () {
       final draft = _lilleToConstantine();
       addTearDown(draft.dispose);
       draft.setSegmentMode(1, LegMode.sea);
       _complete(draft);
-      draft.segments[1].volume.text = '120';
       draft.segments[1].parcels.text = '4';
 
       final legs = draft.toLegDrafts();
-      expect(legs[1].toJson()['capacity_volume_l'], 120);
       expect(legs[1].toJson()['capacity_parcels'], 4);
-      expect(legs[0].toJson()['capacity_volume_l'], isNull);
-      expect(legs[0].toJson().containsKey('capacity_volume_l'), isTrue);
+      expect(legs[0].toJson()['capacity_parcels'], isNull);
+      expect(legs[0].toJson().containsKey('capacity_parcels'), isTrue);
+      // The old per-leg volume field is gone from the wire as well.
+      expect(legs[1].toJson().containsKey('capacity_volume_l'), isFalse);
     });
 
-    test('limits that are not whole numbers in range block the form', () {
+    test('a parcel limit outside the server range blocks the form', () {
       final draft = _lilleToConstantine();
       addTearDown(draft.dispose);
       _complete(draft);
       expect(draft.isValid(_copy), isTrue);
 
-      draft.segments[0].volume.text = '0';
+      draft.segments[0].parcels.text = '0';
       expect(draft.isValid(_copy), isFalse);
-      draft.segments[0].volume.text = '200001';
-      expect(draft.isValid(_copy), isFalse);
-      draft.segments[0].volume.text = '200000';
       draft.segments[0].parcels.text = '10001';
       expect(draft.isValid(_copy), isFalse);
       draft.segments[0].parcels.text = '10000';
@@ -436,40 +428,18 @@ void main() {
       expect(draft.toStopDrafts(), isEmpty);
     });
 
-    test('only a stop that differs from the default is sent', () {
+    test('only a stop with a window or a note is sent', () {
       final draft = _lilleToConstantine();
       addTearDown(draft.dispose);
-      draft.setStopOptions(1, acceptsPickup: false);
       draft.stops[2].note.text = '  Café by the terminal ';
 
       final sent = draft.toStopDrafts();
-      expect(sent.map((s) => s.position), [1, 2]);
-      expect(sent[0].acceptsPickup, isFalse);
-      expect(sent[0].acceptsDropoff, isTrue);
-      expect(sent[1].handoverNote, 'Café by the terminal');
+      expect(sent.map((s) => s.position), [2]);
+      expect(sent.single.handoverNote, 'Café by the terminal');
+      // The old per-stop pickup and drop-off switches are gone from the wire.
+      expect(sent.single.toJson().containsKey('accepts_pickup'), isFalse);
+      expect(sent.single.toJson().containsKey('accepts_dropoff'), isFalse);
     });
-
-    test(
-      'the first stop follows its pickup switch and the last its drop-off',
-      () {
-        final draft = _lilleToConstantine();
-        addTearDown(draft.dispose);
-        draft.setStopOptions(0, acceptsPickup: false);
-        draft.setStopOptions(3, acceptsDropoff: false);
-
-        final sent = {for (final s in draft.toStopDrafts()) s.position: s};
-        expect(sent[0]!.acceptsPickup, isFalse);
-        expect(
-          sent[0]!.acceptsDropoff,
-          isFalse,
-          reason: 'never a contradiction',
-        );
-        expect(sent[3]!.acceptsPickup, isFalse);
-        expect(sent[3]!.acceptsDropoff, isFalse);
-        expect(draft.stopAcceptsDropoff(0), isFalse);
-        expect(draft.stopAcceptsPickup(3), isFalse);
-      },
-    );
 
     test('a window needs both ends, in order, inside the stop\'s own time', () {
       final draft = _lilleToConstantine();
@@ -513,16 +483,10 @@ void main() {
             'depart_at': '2026-10-01T08:00:00Z',
             'arrive_at': '2026-10-01T14:00:00Z',
             'capacity_kg': '10.00',
-            'capacity_volume_l': 80,
           },
         ],
         'stops': [
-          {
-            'position': 1,
-            'accepts_pickup': true,
-            'accepts_dropoff': false,
-            'handover_note': 'Gate B',
-          },
+          {'position': 1, 'handover_note': 'Gate B'},
         ],
         'refused_categories': ['electronics'],
         'accepts_fragile': false,
@@ -530,8 +494,6 @@ void main() {
       final draft = JourneyRouteDraft.fromJourney(journey);
       addTearDown(draft.dispose);
 
-      expect(draft.segments[0].volume.text, '80');
-      expect(draft.stops[1].acceptsDropoff, isFalse);
       expect(draft.stops[1].note.text, 'Gate B');
       expect(draft.refusedCategories, {ItemCategory.electronics});
       expect(draft.acceptsFragile, isFalse);

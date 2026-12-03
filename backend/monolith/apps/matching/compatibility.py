@@ -21,6 +21,7 @@ from apps.trips.services import (
     has_current_kyc_approval,
     validate_leg_times,
 )
+from apps.trips.stops import route_is_excluded
 from apps.trips.transport_rules import sea_legs_enabled, unavailable_sea_legs
 
 from .policy import Phase2Policy
@@ -642,11 +643,24 @@ def evaluate_compatibility(
         or delivery_request.category not in refused_categories
     )
     fragile_accepted = journey.accepts_fragile or not delivery_request.fragile
+    # T2: the trip's biggest accepted parcel. Imported here because
+    # `apps.parcels.services` imports this module's deal statuses.
+    from apps.parcels.services import parcel_size_class
+
+    size = parcel_size_class(delivery_request)
+    max_size = journey.max_parcel_size
+    size_accepted = (
+        not max_size
+        or size is None
+        or (max_size == Journey.ParcelSize.SMALL and size == "small")
+        or (max_size == Journey.ParcelSize.MEDIUM and size in ("small", "medium"))
+    )
     check(
         "item_accepted_by_traveler",
-        category_accepted and fragile_accepted,
+        category_accepted and fragile_accepted and size_accepted,
         category_accepted=category_accepted,
         fragile_accepted=fragile_accepted,
+        size_accepted=size_accepted,
     )
     # Dimensions are optional from Phase 8F-B and are therefore no longer a
     # pricing input a request can be missing: `calculate_pricing_quote` reads
@@ -792,13 +806,14 @@ def evaluate_compatibility(
         delivery_position=delivery_position,
     )
     # Spec 5.1: the parcel boards at a stop that accepts pickup and leaves at
-    # one that accepts drop-off.
+    # one that accepts drop-off; T2: and the trip must carry that route.
     pickup_node = int(round(pickup_position))
     delivery_node = int(round(delivery_position))
     check(
         "stop_services_allow_handover",
         _stop_accepts_pickup(journey, legs, pickup_node)
-        and _stop_accepts_dropoff(journey, legs, delivery_node),
+        and _stop_accepts_dropoff(journey, legs, delivery_node)
+        and not route_is_excluded(journey, pickup_node, delivery_node),
         pickup_stop=pickup_node,
         dropoff_stop=delivery_node,
     )
@@ -1070,6 +1085,7 @@ def _alternative_stop_pairs(
                 or dropoff.pk == pickup.pk
                 or dropoff.country_id != wanted_delivery.country_id
                 or not _stop_accepts_dropoff(journey, legs, leave)
+                or route_is_excluded(journey, board, leave)
             ):
                 continue
             to_delivery = _city_distance_meters(dropoff, wanted_delivery)
