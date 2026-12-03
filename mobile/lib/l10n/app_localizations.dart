@@ -4395,24 +4395,6 @@ abstract class L {
   /// **'Nearby airport · {distance} km'**
   String locationAirportNearbyDistance(String distance);
 
-  /// No description provided for @locationUseMap.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose on map'**
-  String get locationUseMap;
-
-  /// No description provided for @locationConfirmPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Use this point'**
-  String get locationConfirmPoint;
-
-  /// No description provided for @locationSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved places'**
-  String get locationSaved;
-
   /// No description provided for @locationPrivacyBeforeFunding.
   ///
   /// In en, this message translates to:
@@ -4532,168 +4514,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No airport here matches “{query}”. Try the city name, or the three-letter code.'**
   String locationSearchNoMatchAirports(String query);
-
-  /// No description provided for @locationPreferredExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'Travelers are matched on {place}. A preferred point only says where you would rather meet inside it.'**
-  String locationPreferredExplainer(String place);
-
-  /// No description provided for @locationPreferredFlexibleHint.
-  ///
-  /// In en, this message translates to:
-  /// **'No exact point needed'**
-  String get locationPreferredFlexibleHint;
-
-  /// No description provided for @locationAddPreferredPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a preferred point'**
-  String get locationAddPreferredPoint;
-
-  /// No description provided for @locationChangePreferredPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Change point'**
-  String get locationChangePreferredPoint;
-
-  /// No description provided for @locationRemovePreferredPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove preferred point'**
-  String get locationRemovePreferredPoint;
-
-  /// No description provided for @locationPreferredRemoved.
-  ///
-  /// In en, this message translates to:
-  /// **'Preferred point removed.'**
-  String get locationPreferredRemoved;
-
-  /// No description provided for @locationPreferredClearedByPlace.
-  ///
-  /// In en, this message translates to:
-  /// **'Preferred point removed — it belonged to the place you just changed.'**
-  String get locationPreferredClearedByPlace;
-
-  /// No description provided for @locationDecideLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Decide later'**
-  String get locationDecideLater;
-
-  /// No description provided for @locationPointInside.
-  ///
-  /// In en, this message translates to:
-  /// **'Point inside'**
-  String get locationPointInside;
-
-  /// No description provided for @locationDropPinHelpIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Move the map until the crosshair sits where you mean inside {place}, then confirm.'**
-  String locationDropPinHelpIn(String place);
-
-  /// No description provided for @locationNoCentre.
-  ///
-  /// In en, this message translates to:
-  /// **'We have no centre on file for {place}, so the map starts wide. Move it to the right area before you confirm.'**
-  String locationNoCentre(String place);
-
-  /// No description provided for @mapAttribution.
-  ///
-  /// In en, this message translates to:
-  /// **'Map data {attribution}'**
-  String mapAttribution(String attribution);
-
-  /// No description provided for @locationYourPlaces.
-  ///
-  /// In en, this message translates to:
-  /// **'Your places'**
-  String get locationYourPlaces;
-
-  /// No description provided for @locationEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No saved places yet'**
-  String get locationEmptyTitle;
-
-  /// No description provided for @locationEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Drop a pin on the map to save your first address.'**
-  String get locationEmptyBody;
-
-  /// No description provided for @locationNamePlaceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Name this place'**
-  String get locationNamePlaceTitle;
-
-  /// No description provided for @locationNamePlaceBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Only you see the label. Other people see the city until a delivery is paid for.'**
-  String get locationNamePlaceBody;
-
-  /// No description provided for @locationLabelField.
-  ///
-  /// In en, this message translates to:
-  /// **'Label'**
-  String get locationLabelField;
-
-  /// No description provided for @locationLabelHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Home, Mum\'s place, the office'**
-  String get locationLabelHint;
-
-  /// No description provided for @locationSavePlace.
-  ///
-  /// In en, this message translates to:
-  /// **'Save this place'**
-  String get locationSavePlace;
-
-  /// No description provided for @locationPlaceSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Place saved.'**
-  String get locationPlaceSaved;
-
-  /// No description provided for @locationPreferredMeetingPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Preferred meeting point'**
-  String get locationPreferredMeetingPoint;
-
-  /// No description provided for @locationPreferredOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional'**
-  String get locationPreferredOptional;
-
-  /// No description provided for @locationFlexibleWithin.
-  ///
-  /// In en, this message translates to:
-  /// **'Flexible within {place}'**
-  String locationFlexibleWithin(String place);
-
-  /// No description provided for @locationPreferredValidation.
-  ///
-  /// In en, this message translates to:
-  /// **'The map provider will verify that this point belongs to {place}.'**
-  String locationPreferredValidation(String place);
-
-  /// No description provided for @mapZoomIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom in'**
-  String get mapZoomIn;
-
-  /// No description provided for @mapZoomOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom out'**
-  String get mapZoomOut;
 
   /// No description provided for @timelineTitle.
   ///
@@ -12164,12 +11984,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Update my parcel to fit'**
   String get updateParcelToFit;
-
-  /// updateParcelMeetingPointNote
-  ///
-  /// In en, this message translates to:
-  /// **'A meeting point you chose in the old city is removed.'**
-  String get updateParcelMeetingPointNote;
 
   /// updateParcelOffersNote
   ///

@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1060,7 +1059,8 @@ class LEn extends L {
       locale: localeName,
       other:
           'Journey updated. $count flight proofs went back for review because those flights changed.',
-      one: 'Journey updated. One flight proof went back for review because that flight changed.',
+      one:
+          'Journey updated. One flight proof went back for review because that flight changed.',
     );
     return '$_temp0';
   }
@@ -2494,15 +2494,6 @@ class LEn extends L {
   }
 
   @override
-  String get locationUseMap => 'Choose on map';
-
-  @override
-  String get locationConfirmPoint => 'Use this point';
-
-  @override
-  String get locationSaved => 'Saved places';
-
-  @override
   String get locationPrivacyBeforeFunding =>
       'Only the city is shared until the delivery is paid for.';
 
@@ -2575,102 +2566,6 @@ class LEn extends L {
   String locationSearchNoMatchAirports(String query) {
     return 'No airport here matches “$query”. Try the city name, or the three-letter code.';
   }
-
-  @override
-  String locationPreferredExplainer(String place) {
-    return 'Travelers are matched on $place. A preferred point only says where you would rather meet inside it.';
-  }
-
-  @override
-  String get locationPreferredFlexibleHint => 'No exact point needed';
-
-  @override
-  String get locationAddPreferredPoint => 'Add a preferred point';
-
-  @override
-  String get locationChangePreferredPoint => 'Change point';
-
-  @override
-  String get locationRemovePreferredPoint => 'Remove preferred point';
-
-  @override
-  String get locationPreferredRemoved => 'Preferred point removed.';
-
-  @override
-  String get locationPreferredClearedByPlace =>
-      'Preferred point removed — it belonged to the place you just changed.';
-
-  @override
-  String get locationDecideLater => 'Decide later';
-
-  @override
-  String get locationPointInside => 'Point inside';
-
-  @override
-  String locationDropPinHelpIn(String place) {
-    return 'Move the map until the crosshair sits where you mean inside $place, then confirm.';
-  }
-
-  @override
-  String locationNoCentre(String place) {
-    return 'We have no centre on file for $place, so the map starts wide. Move it to the right area before you confirm.';
-  }
-
-  @override
-  String mapAttribution(String attribution) {
-    return 'Map data $attribution';
-  }
-
-  @override
-  String get locationYourPlaces => 'Your places';
-
-  @override
-  String get locationEmptyTitle => 'No saved places yet';
-
-  @override
-  String get locationEmptyBody =>
-      'Drop a pin on the map to save your first address.';
-
-  @override
-  String get locationNamePlaceTitle => 'Name this place';
-
-  @override
-  String get locationNamePlaceBody =>
-      'Only you see the label. Other people see the city until a delivery is paid for.';
-
-  @override
-  String get locationLabelField => 'Label';
-
-  @override
-  String get locationLabelHint => 'Home, Mum\'s place, the office';
-
-  @override
-  String get locationSavePlace => 'Save this place';
-
-  @override
-  String get locationPlaceSaved => 'Place saved.';
-
-  @override
-  String get locationPreferredMeetingPoint => 'Preferred meeting point';
-
-  @override
-  String get locationPreferredOptional => 'Optional';
-
-  @override
-  String locationFlexibleWithin(String place) {
-    return 'Flexible within $place';
-  }
-
-  @override
-  String locationPreferredValidation(String place) {
-    return 'The map provider will verify that this point belongs to $place.';
-  }
-
-  @override
-  String get mapZoomIn => 'Zoom in';
-
-  @override
-  String get mapZoomOut => 'Zoom out';
 
   @override
   String get timelineTitle => 'Progress';
@@ -7091,10 +6986,6 @@ class LEn extends L {
 
   @override
   String get updateParcelToFit => 'Update my parcel to fit';
-
-  @override
-  String get updateParcelMeetingPointNote =>
-      'A meeting point you chose in the old city is removed.';
 
   @override
   String get updateParcelOffersNote =>

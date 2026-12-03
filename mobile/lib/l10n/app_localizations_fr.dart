@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1075,7 +1074,8 @@ class LFr extends L {
       locale: localeName,
       other:
           'Trajet mis à jour. $count justificatifs de vol repassent en vérification car ces vols ont changé.',
-      one: 'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
+      one:
+          'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
     );
     return '$_temp0';
   }
@@ -2518,15 +2518,6 @@ class LFr extends L {
   }
 
   @override
-  String get locationUseMap => 'Choisir sur la carte';
-
-  @override
-  String get locationConfirmPoint => 'Utiliser ce point';
-
-  @override
-  String get locationSaved => 'Lieux enregistrés';
-
-  @override
   String get locationPrivacyBeforeFunding =>
       'Seule la ville est partagée tant que la livraison n’est pas payée.';
 
@@ -2599,102 +2590,6 @@ class LFr extends L {
   String locationSearchNoMatchAirports(String query) {
     return 'Aucun aéroport ici ne correspond à « $query ». Essayez le nom de la ville, ou le code à trois lettres.';
   }
-
-  @override
-  String locationPreferredExplainer(String place) {
-    return 'Les voyageurs sont mis en relation sur $place. Un point préféré indique seulement où vous préféreriez vous retrouver à l’intérieur.';
-  }
-
-  @override
-  String get locationPreferredFlexibleHint => 'Aucun point exact nécessaire';
-
-  @override
-  String get locationAddPreferredPoint => 'Ajouter un point préféré';
-
-  @override
-  String get locationChangePreferredPoint => 'Changer de point';
-
-  @override
-  String get locationRemovePreferredPoint => 'Retirer le point préféré';
-
-  @override
-  String get locationPreferredRemoved => 'Point préféré retiré.';
-
-  @override
-  String get locationPreferredClearedByPlace =>
-      'Point préféré retiré — il appartenait au lieu que vous venez de changer.';
-
-  @override
-  String get locationDecideLater => 'Décider plus tard';
-
-  @override
-  String get locationPointInside => 'Point à l’intérieur de';
-
-  @override
-  String locationDropPinHelpIn(String place) {
-    return 'Déplacez la carte jusqu’à ce que le repère central soit au bon endroit dans $place, puis confirmez.';
-  }
-
-  @override
-  String locationNoCentre(String place) {
-    return 'Nous n’avons pas de centre enregistré pour $place : la carte démarre donc en vue large. Déplacez-la vers la bonne zone avant de confirmer.';
-  }
-
-  @override
-  String mapAttribution(String attribution) {
-    return 'Données cartographiques $attribution';
-  }
-
-  @override
-  String get locationYourPlaces => 'Vos lieux';
-
-  @override
-  String get locationEmptyTitle => 'Aucun lieu enregistré pour le moment';
-
-  @override
-  String get locationEmptyBody =>
-      'Placez un repère sur la carte pour enregistrer votre première adresse.';
-
-  @override
-  String get locationNamePlaceTitle => 'Nommez ce lieu';
-
-  @override
-  String get locationNamePlaceBody =>
-      'Vous seul voyez ce nom. Les autres voient la ville tant qu’une livraison n’est pas payée.';
-
-  @override
-  String get locationLabelField => 'Nom';
-
-  @override
-  String get locationLabelHint => 'Maison, chez maman, le bureau';
-
-  @override
-  String get locationSavePlace => 'Enregistrer ce lieu';
-
-  @override
-  String get locationPlaceSaved => 'Lieu enregistré.';
-
-  @override
-  String get locationPreferredMeetingPoint => 'Point de rencontre préféré';
-
-  @override
-  String get locationPreferredOptional => 'Facultatif';
-
-  @override
-  String locationFlexibleWithin(String place) {
-    return 'Flexible dans $place';
-  }
-
-  @override
-  String locationPreferredValidation(String place) {
-    return 'Le fournisseur cartographique vérifiera que ce point appartient à $place.';
-  }
-
-  @override
-  String get mapZoomIn => 'Zoomer';
-
-  @override
-  String get mapZoomOut => 'Dézoomer';
 
   @override
   String get timelineTitle => 'Progression';
@@ -7183,10 +7078,6 @@ class LFr extends L {
   @override
   String get updateParcelToFit =>
       'Mettre à jour mon colis pour qu’il corresponde';
-
-  @override
-  String get updateParcelMeetingPointNote =>
-      'Un point de rendez-vous choisi dans l’ancienne ville est supprimé.';
 
   @override
   String get updateParcelOffersNote =>

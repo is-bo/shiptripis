@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/canonical_place.dart';
 import '../../domain/delivery_request.dart';
-import '../../domain/location.dart';
 
 /// Every input of the posting form, as it stood when the sender left.
 ///
@@ -19,8 +18,6 @@ class RequestFormDraft {
   const RequestFormDraft({
     required this.pickup,
     required this.delivery,
-    required this.pickupPreferred,
-    required this.deliveryPreferred,
     required this.category,
     required this.title,
     required this.weight,
@@ -48,8 +45,6 @@ class RequestFormDraft {
 
   final CanonicalPlace? pickup;
   final CanonicalPlace? delivery;
-  final AppLocation? pickupPreferred;
-  final AppLocation? deliveryPreferred;
   final ItemCategory? category;
 
   final String title;

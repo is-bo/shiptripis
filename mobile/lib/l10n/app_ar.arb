@@ -716,9 +716,6 @@
   "locationAirportServesPlace": "يخدم {place}",
   "locationAirportNearPlace": "بالقرب من {place}",
   "locationAirportNearbyDistance": "مطار قريب · {distance} كم",
-  "locationUseMap": "اختر من الخريطة",
-  "locationConfirmPoint": "استخدم هذه النقطة",
-  "locationSaved": "الأماكن المحفوظة",
   "locationPrivacyBeforeFunding": "لا تُشارَك سوى المدينة إلى أن يُدفع ثمن التوصيل.",
   "locationHiddenUntilFunded": "العنوان الدقيق متاح بعد الدفع",
   "locationSearchEmptyTitle": "لا توجد نتائج",
@@ -739,47 +736,6 @@
   "locationCurrentSelection": "المحدَّد حاليًا",
   "locationSearchNoMatch": "لا شيء هنا يطابق «{query}». تحقّق من الإملاء، أو جرّب أقرب مدينة كبيرة.",
   "locationSearchNoMatchAirports": "لا يوجد مطار هنا يطابق «{query}». جرّب اسم المدينة، أو الرمز المكوّن من ثلاثة أحرف.",
-  "locationPreferredExplainer": "تتم مطابقة المسافرين على {place}. أما النقطة المفضلة فتحدد فقط المكان الذي تفضّل اللقاء فيه داخلها.",
-  "locationPreferredFlexibleHint": "لا حاجة إلى نقطة دقيقة",
-  "locationAddPreferredPoint": "أضف نقطة مفضلة",
-  "locationChangePreferredPoint": "غيّر النقطة",
-  "locationRemovePreferredPoint": "أزل النقطة المفضلة",
-  "locationPreferredRemoved": "أُزيلت النقطة المفضلة.",
-  "locationPreferredClearedByPlace": "أُزيلت النقطة المفضلة — كانت تابعة للمكان الذي غيّرته للتو.",
-  "locationDecideLater": "قرّر لاحقًا",
-  "locationPointInside": "نقطة داخل",
-  "locationDropPinHelpIn": "حرّك الخريطة حتى تستقر علامة التصويب في المكان المقصود داخل {place}، ثم أكّد.",
-  "locationNoCentre": "لا يوجد لدينا مركز مسجَّل لـ {place}، لذا تبدأ الخريطة بعرض واسع. حرّكها إلى المنطقة الصحيحة قبل التأكيد.",
-  "mapAttribution": "بيانات الخريطة {attribution}",
-  "locationYourPlaces": "أماكنك",
-  "locationEmptyTitle": "لا توجد أماكن محفوظة بعد",
-  "locationEmptyBody": "ضع دبوسًا على الخريطة لحفظ عنوانك الأول.",
-  "locationNamePlaceTitle": "سمِّ هذا المكان",
-  "locationNamePlaceBody": "أنت فقط من يرى هذا الاسم. يرى الآخرون المدينة فقط إلى حين دفع ثمن التوصيل.",
-  "locationLabelField": "الاسم",
-  "locationLabelHint": "المنزل، بيت الوالدة، المكتب",
-  "locationSavePlace": "احفظ هذا المكان",
-  "locationPlaceSaved": "تم حفظ المكان.",
-  "locationPreferredMeetingPoint": "نقطة اللقاء المفضلة",
-  "locationPreferredOptional": "اختياري",
-  "locationFlexibleWithin": "مرن داخل {place}",
-  "@locationFlexibleWithin": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationPreferredValidation": "سيتحقق مزود الخرائط من أن هذه النقطة تقع ضمن {place}.",
-  "@locationPreferredValidation": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "mapZoomIn": "تكبير",
-  "mapZoomOut": "تصغير",
   "timelineTitle": "التقدّم",
   "timelineDone": "تم",
   "a11yStatusPrefix": "الحالة",
@@ -2025,7 +1981,6 @@
   "updateParcelPickupTo": "تغيير الاستلام إلى {city}",
   "updateParcelDates": "تغيير تواريخ طردي",
   "updateParcelToFit": "تحديث طردي ليتوافق",
-  "updateParcelMeetingPointNote": "تُحذف نقطة اللقاء التي اخترتها في المدينة السابقة.",
   "updateParcelOffersNote": "يُسحب أي عرض أرسلته لهذا الطرد.",
   "updateParcelMoneyNote": "يبقى سعرك وعربونك وتعزيزك كما هي.",
   "updateParcelConfirm": "تحديث الطرد",
