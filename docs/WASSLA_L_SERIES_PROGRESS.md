@@ -78,6 +78,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | U2 | Profile photo managed from the Profile card's picture; push diagnosed as switched off on the server (N-01, N-10) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-h0g1au` | #96 | `35555af` | `docs/PHASE_U2_PROFILE_PHOTO_AND_PUSH.md` |
 | O2 | A steady offer price (EUR 1 steps, hold to repeat, no reload) and one offer at a time per traveler: view, raise, higher after a decline (N-05, N-07) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-l9yv45` | #97 | `91f8667` | `docs/PHASE_O2_OFFER_PRICE_AND_REPEAT_OFFERS.md` |
 | S2 | "What's inside?" instead of a required description; size asked for boxes and electronics (Small, Medium, Exact); divisor 6,000 on the console; the price explains a size-priced parcel; the offer shows what is inside and its size (N-03, N-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3dho8e` | #98 | `1b130f2` | `docs/PHASE_S2_SIZES_AND_PRICING.md` |
+| T2 | Which routes a trip carries (presets and per-pair ticks), the airport picker opening on the city's airports, and "biggest parcel I accept" on trips (N-08, N-09) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-80uago` | #99 | `438e0e6` | `docs/PHASE_T2_ROUTES_AIRPORTS_AND_SIZE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1205,6 +1206,16 @@ when packed in a box. The volumetric divisor moves to 6,000 and is on the consol
 counts the real weight. The posting step and the offer screen explain a size-based price, and the offer
 shows the traveler what is inside, the size and the note. No schema change. Details in the
 [phase record](PHASE_S2_SIZES_AND_PRICING.md).
+
+### T2 (N-08, N-09). Routes a trip carries, the city's airports, the biggest parcel
+
+A trip of three stops or more asks "Where can you carry parcels?" with presets and one tick per
+pickup to drop-off pair (`Journey.excluded_routes`); matching refuses an excluded pair and partial
+matches skip it. "Biggest parcel I accept" (Small, Medium, Any) is checked by
+`item_accepted_by_traveler`. The airport picker opens on the chosen city's airports and a city with
+one airport gets it at once. The per-stop pickup and drop-off switches and the litres field left the
+app; their server columns stay until an approved cleanup. Migration `trips.0014`. Details in the
+[phase record](PHASE_T2_ROUTES_AIRPORTS_AND_SIZE.md).
 
 ## Questions for Ismail
 
