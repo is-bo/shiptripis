@@ -1,5 +1,8 @@
 # Wassla: plan to finish the open work and clean the code
 
+> **History only (2026-12-03).** Superseded by `HANDOFF.md` section 0. Astra and Codex are no longer
+> used; the workflow is in `CLAUDE.md`. Do not follow the workflow below.
+
 **Status:** revision 3, 27 November 2026. Written under the ponytail rules (`CLAUDE.md`, "Working
 style: ponytail"). Approved. Nothing here is built yet.
 **History:** revision 1 was commit `b295f3a`, revision 2 was `e66bb5b`. Astra reviewed revision 1

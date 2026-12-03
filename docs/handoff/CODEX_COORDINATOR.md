@@ -1,5 +1,8 @@
 # Wassla coordinator guide for Codex
 
+> **History only (2026-12-03).** Superseded by `HANDOFF.md` section 0. Astra and Codex are no longer
+> used; the workflow is in `CLAUDE.md`. Do not follow the workflow below.
+
 Written 2026-11-28 (about 21:35 Lagos time) by the Claude coordinator, at Ismail's request, because
 coordination moves to Codex running on Ismail's own computer. This file is self-contained: with it
 and the files it lists, a new coordinator continues exactly where the work stands and talks to
