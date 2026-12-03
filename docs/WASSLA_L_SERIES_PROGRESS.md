@@ -79,6 +79,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | O2 | A steady offer price (EUR 1 steps, hold to repeat, no reload) and one offer at a time per traveler: view, raise, higher after a decline (N-05, N-07) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-l9yv45` | #97 | `91f8667` | `docs/PHASE_O2_OFFER_PRICE_AND_REPEAT_OFFERS.md` |
 | S2 | "What's inside?" instead of a required description; size asked for boxes and electronics (Small, Medium, Exact); divisor 6,000 on the console; the price explains a size-priced parcel; the offer shows what is inside and its size (N-03, N-04) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-3dho8e` | #98 | `1b130f2` | `docs/PHASE_S2_SIZES_AND_PRICING.md` |
 | T2 | Which routes a trip carries (presets and per-pair ticks), the airport picker opening on the city's airports, and "biggest parcel I accept" on trips (N-08, N-09) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-80uago` | #99 | `438e0e6` | `docs/PHASE_T2_ROUTES_AIRPORTS_AND_SIZE.md` |
+| Money | Launch blockers M1 to M7 (refunds read back, awards paid, payout after Stripe setup, two-currency split, no bank payout past a failed slice, crash recovery, failed provider reads) and the refund policy of 2026-12-03 | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-p14zi0` | #102 | `d971746` | `docs/PHASE_MONEY_LAUNCH_BLOCKERS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1217,6 +1218,17 @@ one airport gets it at once. The per-stop pickup and drop-off switches and the l
 app; their server columns stay until an approved cleanup. Migration `trips.0014`. Details in the
 [phase record](PHASE_T2_ROUTES_AIRPORTS_AND_SIZE.md).
 
+### Money launch blockers M1 to M7 and the refund policy
+
+From `docs/LAUNCH_BLOCKERS.md`. Stripe refunds are read back by id or found by metadata, never posted
+twice; late-cancellation and dispute awards reach `paid` on both rails; a EUR payout funded before
+Stripe setup is released when the account turns ready. Refund policy: full refund except a late sender
+cancellation or a sender no-show (25 % of the base reward to the traveler, at most EUR 15, Wassla keeps
+its fee). Automatic EUR payouts never pay the bank past a failed slice and recover a crashed commit by
+bounded replay then a metadata lookup; a failed provider read leaves the event retryable. Migrations
+`finance.0040`, `core.0012`. Follow-ups (sub-EUR 1 awards wait for staff, and four smaller gaps) in the
+[phase record](PHASE_MONEY_LAUNCH_BLOCKERS.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |
@@ -1229,6 +1241,8 @@ app; their server columns stay until an approved cleanup. Migration `trips.0014`
 | 2026-11-12 | Before the unattended run: fix the test time limit first? Tracking number right after L4B? AI helper shipped off? One question must not stop everything? A legal package (terms, prohibited items)? Keep the screenshots? | Yes, yes, **no** (the helper ships on), yes, **no**, yes. Plan 5.1d. |
 | 2026-11-12 | AI helper: may it read everything and act directly? | No documents, bank details, delivery codes or chat contents. Money, ban, role and settings actions are prepared and confirmed in the console. Read key expires 8 hours after creation even in use; change key 30 minutes. The skill is written last. |
 | 2026-11-13 | Ismail stopped the build after L5B: Wassla is for fast delivery, mostly flights and drives made the same day. What changes? | Professional travelers are parked for a later subdomain, their plan kept in the repository. Courier handoff is parked too. Sea legs stay built and switched off. "Same day" is the target, not a rule in the app. A proposal waits 6 hours (or until the pickup time) with a reminder 1 hour before, instead of 48 and 12. Everything else stays. Plan 5.1e. |
+| 2026-12-03 | Refund policy: what does the sender get back, and the traveler, when a booking ends without delivery? | Full refund on an early (more than 24 h) sender cancellation, a traveler cancellation or no-show, an unmatched request and a traveler-fault dispute. Late (24 h or less) sender cancellation or sender no-show: the traveler gets 25 % of the base reward (Boost excluded), at most EUR 15, Wassla keeps its fee, the rest goes back. After pickup, a dispute only. Wassla absorbs card and Chargily fees on refunds. Built in #102. |
+| 2026-12-03 | Two-currency deal: does a dispute refund come from the deposit first, in its currency? | Yes. Awards below Stripe's EUR 1 minimum wait for staff. Built in #102. |
 
 ## Change log for the plan and spec
 

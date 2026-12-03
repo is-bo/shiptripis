@@ -51,6 +51,9 @@ Different functions in the same file, so the work runs in parallel. Rebase on `m
 
 ## Money
 
+**Status (2026-12-03):** M1 to M7 are fixed by pull request #102, with Ismail's refund policy. See
+`docs/PHASE_MONEY_LAUNCH_BLOCKERS.md`, which also lists the follow-ups.
+
 ### M1 · A Stripe refund that answers "pending" is never read back, and a retry after about 24 h creates a second refund
 
 - **Sources:** W02 (P1), FIN-01-01 (P1).
@@ -472,7 +475,7 @@ Different functions in the same file, so the work runs in parallel. Rebase on `m
 | Item | Question | Recommendation |
 |---|---|---|
 | B2 | When a reservation's payment time runs out, is the space gone for good? | Yes. A later payment is refunded automatically, so the same space is never sold twice. |
-| M4 | In a mixed-currency deal, a dispute split that lowers Wassla's fee: should the sender's refund first come from the deposit, in the deposit's currency? | Yes. It keeps the traveler's money in the traveler's currency. |
+| M4 | In a mixed-currency deal, a dispute split that lowers Wassla's fee: should the sender's refund first come from the deposit, in the deposit's currency? | Yes. It keeps the traveler's money in the traveler's currency. Ismail: yes (2026-12-03), built in #102. |
 | S4 | How long to keep ID photos, selfies, ticket proofs and dispute media after a final decision, and what account deletion removes | Ismail sets the periods, ideally with qualified legal advice for the EU |
 | S6 | May staff ever act on their own deals or KYC? Must a DZD payout be handled by different staff at each step? | Never on their own cases. Separate steps can wait until there is more than one staff member. |
 | B6 | Where alerts go, and which outside uptime service | Ismail's choice of channel; switching it on is a live-server change |
