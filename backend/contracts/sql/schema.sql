@@ -1936,6 +1936,7 @@ CREATE TABLE public.finance_payment_refund (
     processing_started_at timestamp with time zone,
     requires_manual_action boolean NOT NULL,
     provider_mode character varying(16) NOT NULL,
+    provider_status character varying(24) NOT NULL,
     CONSTRAINT fin_refund_amount_positive CHECK ((amount_eur_cents > 0)),
     CONSTRAINT fin_refund_manual_requires_reference CHECK (((settled_by_id IS NULL) OR (NOT ((settlement_reference)::text = ''::text)))),
     CONSTRAINT finance_payment_refund_amount_eur_cents_check CHECK ((amount_eur_cents >= 0)),
