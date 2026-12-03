@@ -69,6 +69,26 @@
   and ticket review, dispute status and resolution, no-show, DZD payout profile review and identity
   attestation. A test for each.
 
+## Progress (paused by Ismail, 2026-12-03 ~13:35 UTC)
+
+Each part was coded by a DeepSeek worker in its own worktree and local branch (not pushed). None is
+reviewed by the lead yet, none is merged into this branch.
+
+| Part | Local branch, worktree | State |
+|---|---|---|
+| S1 | `sec/staff`, `.claude/worktrees/sec-staff`, commit `c1271e1a` | Done by the worker, 36 files. Worker report lost (its call timed out after 30 min); tests not yet re-run. |
+| S2 | `sec/kyc`, `.claude/worktrees/sec-kyc`, commit `c7001197` | Done; worker reports Go tests and 13 Django tests passing. |
+| S3 | `sec/deps`, `.claude/worktrees/sec-deps`, WIP commit `97249058` | Stopped mid-way: versions bumped (Django 5.2.20, Pillow 13.0.0, DRF 3.18.3, simplejwt 5.5.1 and a few others), lock regenerated, first-bytes check, two CI jobs. Not tested. Left: govulncheck run, Go bumps if flagged, Dockerfile Go image, Django 5.2 checks and tests. |
+| S4 | `sec/retention`, `.claude/worktrees/sec-retention`, commit `92d80b81` | Done; worker reports 17 new tests and the related suites passing. schema.sql not regenerated yet (3 new columns). |
+| S5, S6 | `sec/staff2`, `.claude/worktrees/sec-staff2`, commit `11f6c819` | Done; worker reports 14 new tests and the related suites passing. |
+
+Next steps: finish S3; the lead reviews each branch (authorization, races, data loss); merge the five
+branches here; regenerate schema.sql; push; CI green; second-pass review on the pull request; merge.
+
+Environment: drive C: on Ismail's PC is full (57 MB free). Workers used `D:/tmp` for temp files, the
+PostgreSQL test clusters and the Go caches. The S2 worker moved the Go module cache from
+`C:\Users\URES\go\pkg\mod` to `D:\tmp\go-mod-cache`; set `GOMODCACHE=D:/tmp/go-mod-cache` when running Go.
+
 ## Not in this package (follow-ups)
 
 - The same guard on other staff actions about a member (manual payout steps, refunds, holds, rating and
