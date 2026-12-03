@@ -163,7 +163,7 @@ Stored in the settings but with no console form (some are shown read-only in the
 <!-- src: backend/monolith/apps/admin_panel/console_forms.py, admin_panel/views.py AdminSettingsView, core/admin.py, templates/admin/console/settings.html, core/policy_display.py, matching/policy.py -->
 
 ## Related price rules in other areas (summary)
-- Late sender cancellation (inside 24 h of pickup): traveler compensation = 10% of the base reward (rounded up), at most 15.00 EUR; the rest is refunded. Platform takes nothing from it.
+- Late sender cancellation (inside 24 h of pickup): traveler compensation = 25% of the base reward (rounded up), at most 15.00 EUR; Wassla keeps its base service fee; the rest is refunded.
 - Payout protection 48 hours after delivery; a dispute freezes payout. The traveler's payout equals reward + boost.
 <!-- src: backend/monolith/apps/deals/cancellation.py, core/migrations/0006_seed_phase4_business_settings.py -->
 

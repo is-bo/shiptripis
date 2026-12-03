@@ -10,9 +10,10 @@ on who cancels and how close to the agreed pickup they are:
 * **the sender cancels early** — more than the configured cutoff before the
   agreed pickup, currently 24 hours. Full refund.
 * **the sender cancels late** — inside the cutoff. The traveler is compensated
-  (10% of their reward, capped at EUR 15, both admin-configurable) and every
-  remaining cent goes back to the sender. The platform waives its commission at
-  launch, which is a policy value rather than a hard-coded generosity.
+  (25% of the base reward, Boost excluded, rounded up and capped at EUR 15),
+  Wassla keeps its base service fee, and every remaining cent goes back to the
+  sender. The owner fixed this split on 2026-12-03; every value is a policy
+  value, snapshot on the Deal at funding, not a hard-coded rule.
 * **the sender cancels after declining the traveler's new times** (spec 12,
   L9A) — the cancellation is caused by the traveler and settles exactly as the
   traveler's own: full refund, no compensation. `caused_by` says so on the
@@ -111,13 +112,13 @@ def _policy(deal: Deal) -> dict:
     if isinstance(snapshot, dict):
         return snapshot
     # A Deal funded before Phase 4 shipped. The documented seed applies, which
-    # is the conservative reading: the sender still gets the free window and the
-    # traveler still gets the capped compensation.
+    # is the owner's refund policy of 2026-12-03: the free window, then 25% of
+    # the base reward capped at EUR 15, and Wassla's base fee kept.
     return {
         "sender_free_cutoff_seconds": 86_400,
-        "sender_late_compensation_bps": 1_000,
+        "sender_late_compensation_bps": 2_500,
         "sender_late_compensation_cap_eur_cents": 1_500,
-        "sender_late_platform_fee_bps": 0,
+        "sender_late_platform_fee_bps": 10_000,
     }
 
 
@@ -126,6 +127,31 @@ def _int_policy(policy: dict, key: str, default: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return default
     return value
+
+
+def late_sender_split(money, policy: dict) -> tuple[int, int]:
+    """The owner's late-cancellation split, in canonical EUR cents.
+
+    The traveler gets `sender_late_compensation_bps` of the base reward
+    (rounded up, Boost excluded), capped at the configured cents and bounded by
+    what was collected. Wassla keeps `sender_late_platform_fee_bps` of its base
+    fee -- never the Boost commission -- bounded by what the compensation left.
+    The sender gets everything else.
+    """
+
+    collected = money.collected_eur_cents
+    bps = _int_policy(policy, "sender_late_compensation_bps", 2_500)
+    cap = _int_policy(policy, "sender_late_compensation_cap_eur_cents", 1_500)
+    fee_bps = _int_policy(policy, "sender_late_platform_fee_bps", 10_000)
+    # Ceiling division in integer cents. The traveler is never short-changed by
+    # a rounding decision the sender caused.
+    raw = (int(money.base_traveler_reward_eur_cents) * bps + 9_999) // 10_000
+    compensation = min(raw, cap, collected)
+    fee_kept = min(
+        int(money.base_platform_fee_eur_cents) * fee_bps // 10_000,
+        collected - compensation,
+    )
+    return compensation, fee_kept
 
 
 def _actor_role(deal: Deal, actor_id: int) -> str:
@@ -187,6 +213,7 @@ def build_quote(
 
     money = read_deal_money(deal)
     compensation = 0
+    fee_kept = 0
     is_late = False
     if caused_by == "sender":
         # No agreed pickup instant means we cannot prove the sender is inside
@@ -194,19 +221,11 @@ def build_quote(
         # default. Treat it as early.
         if cutoff_at is not None and at >= cutoff_at:
             is_late = True
-            bps = _int_policy(policy, "sender_late_compensation_bps", 1_000)
-            cap = _int_policy(policy, "sender_late_compensation_cap_eur_cents", 1_500)
-            # Ceiling division in integer cents. The traveler is never short-
-            # changed by a rounding decision the sender caused.
-            # Cancellation compensation policy applies to the negotiated base
-            # reward. The sender-funded boost bonus is protected deal money,
-            # but it does not silently enlarge an unrelated penalty formula.
-            raw = (int(money.base_traveler_reward_eur_cents) * bps + 9_999) // 10_000
-            compensation = min(raw, cap, money.collected_eur_cents)
+            compensation, fee_kept = late_sender_split(money, policy)
 
     plan = plan_settlement(
         money=money,
-        sender_refund_eur_cents=money.collected_eur_cents - compensation,
+        sender_refund_eur_cents=money.collected_eur_cents - compensation - fee_kept,
         traveler_payout_eur_cents=compensation,
     )
     return CancellationQuote(
@@ -515,16 +534,20 @@ def record_no_show(
     note: str = "",
     refund_sender: bool | None = None,
 ) -> dict:
-    """Record an admin-reviewed no-show, and settle it when it is the traveler's.
+    """Record an admin-reviewed no-show and settle the money it moves.
 
     Launch policy is deliberately manual: no automated risk scoring, no
-    heuristics deciding who failed to appear. What Phase 4 owns is the record —
-    who decided, when, about whom — and the one financial consequence the
-    specification names: a verified traveler no-show refunds the sender in full.
+    heuristics deciding who failed to appear. The owner's refund policy of
+    2026-12-03 fixes the money:
 
-    `refund_sender` defaults to that rule and can be overridden by an
-    administrator who has a reason to; the override is stored on the timeline
-    alongside their note.
+    * **traveler no-show** — the sender is refunded in full, fee included.
+    * **sender no-show** — the same money as a late sender cancellation: the
+      traveler is compensated from the base reward and Wassla keeps its base
+      fee, with the rest going back to the sender.
+
+    `refund_sender` overrides that: `True` refunds the sender in full whoever
+    did not come, `False` records the no-show and moves no money. The choice is
+    stored on the timeline alongside the administrator's note.
     """
 
     from apps.finance.models import PaymentRefund
@@ -562,11 +585,8 @@ def record_no_show(
                 deal_status=deal.status,
             )
 
-        should_refund = (
-            refund_sender
-            if refund_sender is not None
-            else party == Deal.NoShowParty.TRAVELER
-        )
+        settle = refund_sender is not False
+        sender_no_show_split = refund_sender is None and party == Deal.NoShowParty.SENDER
         deal.no_show_party = party
         deal.no_show_recorded_at = at
         deal.no_show_recorded_by_id = admin_actor_id
@@ -585,19 +605,29 @@ def record_no_show(
             DealEvent.Kind.NO_SHOW_RECORDED,
             {
                 "party": party,
-                "refund_sender": should_refund,
+                "refund_sender": settle,
                 "note": note[:255],
             },
             actor_id=admin_actor_id,
         )
 
-        if should_refund:
+        if settle:
             money = read_deal_money(deal)
-            plan = plan_settlement(
-                money=money,
-                sender_refund_eur_cents=money.collected_eur_cents,
-                traveler_payout_eur_cents=0,
-            )
+            if sender_no_show_split:
+                compensation, fee_kept = late_sender_split(money, _policy(deal))
+                plan = plan_settlement(
+                    money=money,
+                    sender_refund_eur_cents=(
+                        money.collected_eur_cents - compensation - fee_kept
+                    ),
+                    traveler_payout_eur_cents=compensation,
+                )
+            else:
+                plan = plan_settlement(
+                    money=money,
+                    sender_refund_eur_cents=money.collected_eur_cents,
+                    traveler_payout_eur_cents=0,
+                )
             apply_settlement(
                 plan=plan,
                 settlement_key=f"no_show:{deal.pk}",
@@ -605,17 +635,33 @@ def record_no_show(
                 note=f"Verified {party} no-show on deal #{deal.pk}",
                 actor_id=admin_actor_id,
             )
+            if plan.traveler_payout_eur_cents > 0:
+                lifecycle.record_event(
+                    deal,
+                    DealEvent.Kind.COMPENSATION_APPLIED,
+                    {
+                        "traveler_compensation_eur_cents": (
+                            plan.traveler_payout_eur_cents
+                        ),
+                        "basis": "sender_no_show",
+                    },
+                    actor_id=admin_actor_id,
+                )
             _release_capacity(aggregate, reason="no_show", at=at)
             _close_domain_rows(aggregate, actor_id=admin_actor_id, at=at)
             _cancel_live_codes(aggregate, at=at)
             deal.cancelled_at = at
             deal.cancelled_by_id = admin_actor_id
             deal.cancellation_reason = f"{party}_no_show"[:64]
-            deal.status = (
-                Deal.Status.REFUNDED
-                if money.collected_eur_cents > 0
-                else Deal.Status.CANCELLED
-            )
+            if money.collected_eur_cents == 0:
+                deal.status = Deal.Status.CANCELLED
+            elif (
+                plan.traveler_payout_eur_cents > 0
+                or plan.platform_fee_eur_cents > 0
+            ):
+                deal.status = Deal.Status.PARTIALLY_REFUNDED
+            else:
+                deal.status = Deal.Status.REFUNDED
             deal.save(
                 update_fields=[
                     "status",
@@ -639,5 +685,5 @@ def record_no_show(
         "party": party,
         "changed": True,
         "recorded_at": at,
-        "sender_refunded": should_refund,
+        "sender_refunded": settle,
     }

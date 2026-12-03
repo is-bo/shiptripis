@@ -53,6 +53,7 @@ from apps.deals import lifecycle
 from apps.deals.models import Deal, DealEvent
 
 from .models import PaymentOrder, PaymentRefund, Payout
+from .payout_setup_reconciliation import SETTLEMENT_BASES
 
 logger = logging.getLogger(__name__)
 
@@ -185,12 +186,23 @@ def evaluate_payout_release(
         aggregate = lock_deal_lifecycle(deal_id)
         deal = aggregate.deal
 
+        # Unlocked on purpose: deciding whether this is a settlement award must
+        # not take the Payout before the orders on the normal path. Settlements
+        # themselves commit under this Deal lock, so the answer cannot change
+        # under it.
+        seed_payout = Payout.objects.filter(deal_id=deal.pk).first()
+        settlement_award = bool(
+            seed_payout is not None
+            and seed_payout.snapshot_version
+            and seed_payout.eligibility_basis in SETTLEMENT_BASES
+        )
+
         if deal.status in (
             Deal.Status.CANCELLED,
             Deal.Status.EXPIRED,
             Deal.Status.REFUNDED,
             Deal.Status.PAYMENT_FAILED,
-        ):
+        ) and not settlement_award:
             return "deal_closed"
         if deal.delivery_confirmed_at is None:
             return "delivery_not_confirmed"
@@ -208,6 +220,19 @@ def evaluate_payout_release(
 
         if at < deal.protection_ends_at:
             return "protection_open"
+
+        if settlement_award:
+            # A settlement award is paid from what the settlement left, which
+            # its source planner already bounded; the sender's refund rows are
+            # not a reason to refuse it. Locked Deal -> Payout and never an
+            # order after it.
+            from .payout_setup_reconciliation import reevaluate_settlement_setup
+
+            payout = Payout.objects.select_for_update(no_key=True).get(
+                pk=seed_payout.pk
+            )
+            _close_out(aggregate, reason=reason, at=at)
+            return "settlement_" + reevaluate_settlement_setup(payout_id=payout.pk)
 
         clean, problem = _financial_state_is_clean(deal.pk)
         if not clean:
@@ -272,6 +297,30 @@ def evaluate_payout_release(
                 ready = version and approved_profile(
                     version.dzd_profile_revision, funded_payout=payout
                 )
+                reason_code = "" if ready else "payout_setup_required"
+                if payout.block_reason != reason_code:
+                    payout.block_reason = reason_code
+                    payout.save(update_fields=["block_reason"])
+            if payout.method == "stripe_transfer" and payout.block_reason in (
+                "",
+                "payout_setup_required",
+            ):
+                from .payout_accounts import evaluate_readiness
+
+                version = payout.active_instruction_version
+                if version and version.stripe_account_id is None:
+                    # Funded before the traveler had an account. The release
+                    # after onboarding normally moved it already; this retries
+                    # that one transition if it was lost.
+                    from .payout_setup_reconciliation import (
+                        complete_initial_eur_setup,
+                    )
+
+                    complete_initial_eur_setup(payout_id=payout.pk)
+                    payout.refresh_from_db()
+                    version = payout.active_instruction_version
+                account = version.stripe_account if version else None
+                ready = bool(account and evaluate_readiness(account).ready)
                 reason_code = "" if ready else "payout_setup_required"
                 if payout.block_reason != reason_code:
                     payout.block_reason = reason_code

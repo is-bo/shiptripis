@@ -300,12 +300,20 @@ def deal_no_show(request, pk: int):
         except CancellationError as exc:
             _operation_error(request, "Recording the no-show", exc)
         else:
-            messages.success(
-                request,
-                "The no-show is recorded and the sender was refunded in full."
-                if result.get("sender_refunded")
-                else "The no-show is recorded.",
-            )
+            if not result.get("sender_refunded"):
+                messages.success(request, "The no-show is recorded.")
+            elif form.cleaned_data["party"] == Deal.NoShowParty.TRAVELER:
+                messages.success(
+                    request,
+                    "The no-show is recorded and the sender was refunded in full.",
+                )
+            else:
+                messages.success(
+                    request,
+                    "The no-show is recorded and settled like a late cancellation: "
+                    "the traveler is compensated, Wassla keeps its fee and the "
+                    "rest goes back to the sender.",
+                )
             return redirect(back)
     return _render(
         request,
@@ -315,8 +323,10 @@ def deal_no_show(request, pk: int):
             "description": (
                 "Only for a funded delivery whose pickup was never confirmed. A "
                 "traveler no-show refunds the sender in full and cancels the "
-                "delivery; a sender no-show is recorded without a refund. Open "
-                "no-show reports on this delivery are closed with this decision."
+                "delivery; a sender no-show settles like a late cancellation "
+                "(the traveler is compensated, Wassla keeps its fee, the rest "
+                "goes back) and also cancels it. Open no-show reports on this "
+                "delivery are closed with this decision."
                 if recordable
                 else "This delivery cannot take a no-show decision: it is not a "
                 "funded delivery waiting for pickup, or a no-show is already recorded."

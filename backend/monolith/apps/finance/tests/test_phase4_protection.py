@@ -31,7 +31,12 @@ from apps.deals.tests.phase4_factories import (
     rewind_deal,
 )
 from apps.finance.jobs import run_due_jobs
-from apps.finance.models import PaymentRefund, Payout, ScheduledJob
+from apps.finance.models import (
+    PaymentRefund,
+    Payout,
+    ScheduledJob,
+    StripePayoutAccount,
+)
 from apps.finance.payout_release import evaluate_payout_release
 from apps.notifications.models import OutboundMessage
 
@@ -135,6 +140,11 @@ class ProtectionWindowTests(TestCase):
         payout = self.payout()
         payout.block_reason = "payout_setup_required"
         payout.save(update_fields=["block_reason"])
+        # The release gate re-derives this block from the bound account's
+        # stored readiness (M3), so the account must really be unready.
+        StripePayoutAccount.objects.filter(
+            pk=payout.active_instruction_version.stripe_account_id
+        ).update(payouts_enabled=False)
         with freeze_at(self.deal.protection_ends_at):
             for _ in range(2):
                 assert evaluate_payout_release(deal_id=self.deal.pk) == "payout_blocked"

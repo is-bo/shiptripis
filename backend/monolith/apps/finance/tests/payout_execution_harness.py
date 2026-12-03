@@ -347,6 +347,7 @@ def build_stripe_payout(
     prefix="h3",
     reward_eur_cents=6000,
     protection_expired=True,
+    captures=None,
 ):
     """A funded, delivered Deal whose Traveler is ready to be paid in EUR.
 
@@ -355,6 +356,10 @@ def build_stripe_payout(
     ledger holds the real `deal_funding` split. A fixture that inserted the rows
     by hand would test H3 against a world no service ever produces — and the
     traveler payable it discharges would not exist.
+
+    `captures` splits the balance order across several succeeded captures, one
+    per amount, so a payout is funded by more than one Transfer. Today's default
+    is one capture for the whole outstanding balance.
     """
 
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
@@ -403,26 +408,33 @@ def build_stripe_payout(
 
     order = scenario.balance_order()
     outstanding = order.outstanding_eur_cents
-    capture = PaymentAttempt.objects.create(
-        order=order,
-        provider="stripe",
-        provider_mode="test",
-        amount_eur_cents=outstanding,
-        payment_currency="EUR",
-        provider_amount_minor=outstanding,
-        idempotency_key=f"{prefix}-source",
-        provider_session_id=f"cs_{prefix}",
-        provider_payment_id=f"pi_{prefix}",
-        status=PaymentAttempt.Status.CHECKOUT_PENDING,
+    parts = (
+        [(outstanding, "", "")]
+        if captures is None
+        else [(amount, f"-{index}", f"_{index}") for index, amount in enumerate(captures, 1)]
     )
-    reconcile_attempt(
-        attempt_id=capture.pk,
-        outcome="succeeded",
-        provider_payment_id=f"pi_{prefix}",
-        provider_amount_minor=outstanding,
-        provider_currency="EUR",
-    )
-    capture.refresh_from_db()
+    capture = None
+    for amount, key_suffix, id_suffix in parts:
+        capture = PaymentAttempt.objects.create(
+            order=order,
+            provider="stripe",
+            provider_mode="test",
+            amount_eur_cents=amount,
+            payment_currency="EUR",
+            provider_amount_minor=amount,
+            idempotency_key=f"{prefix}-source{key_suffix}",
+            provider_session_id=f"cs_{prefix}{id_suffix}",
+            provider_payment_id=f"pi_{prefix}{id_suffix}",
+            status=PaymentAttempt.Status.CHECKOUT_PENDING,
+        )
+        reconcile_attempt(
+            attempt_id=capture.pk,
+            outcome="succeeded",
+            provider_payment_id=f"pi_{prefix}{id_suffix}",
+            provider_amount_minor=amount,
+            provider_currency="EUR",
+        )
+        capture.refresh_from_db()
     payout = Payout.objects.get(deal_id=scenario.deal.pk)
     now = timezone.now()
     # A delivered Deal, with the handover timestamps the lifecycle constraints

@@ -764,10 +764,14 @@ def _sync_method_status(method, account: StripePayoutAccount, verdict: Readiness
     a Traveler who turns EUR off and back on does not have to redo onboarding.
     Only the method's current destination speaks for it: an account kept
     unbound, or one a newer declaration has replaced, leaves its status alone.
+
+    A change into `ready` is also the moment funded payouts that were waiting
+    on this account may move, so it is released after the observation commits.
     """
 
     if not _destination_of(method, account):
         return
+    was_ready = method.status == STATUS_READY
     TravelerPayoutMethod.objects.filter(pk=method.pk).exclude(
         status=verdict.status, status_reason=verdict.reason
     ).update(
@@ -775,6 +779,22 @@ def _sync_method_status(method, account: StripePayoutAccount, verdict: Readiness
         status_reason=verdict.reason,
         updated_at=timezone.now(),
     )
+    method.status, method.status_reason = verdict.status, verdict.reason
+    if verdict.ready and not was_ready:
+        # Robust: a failed release must not undo or fail the readiness write;
+        # the window-end release gate retries the same transition.
+        transaction.on_commit(
+            lambda account_id=account.pk: _release_after_account_ready(account_id),
+            robust=True,
+        )
+
+
+def _release_after_account_ready(account_id: int) -> None:
+    """After commit, let funded EUR payouts that were waiting on this account go."""
+
+    from .payout_setup_reconciliation import release_after_account_ready
+
+    release_after_account_ready(account_id=account_id)
 
 
 #: Payout states in which Stripe work on an account has begun and is not

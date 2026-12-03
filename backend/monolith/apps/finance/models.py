@@ -761,6 +761,10 @@ class PaymentRefund(models.Model):
     amount_eur_cents = models.PositiveBigIntegerField(validators=[MinValueValidator(1)])
     provider = models.CharField(max_length=16, choices=PaymentProvider.choices)
     provider_refund_id = models.CharField(max_length=255, blank=True, default="")
+    #: The provider's last authoritative answer: "" (none yet), Stripe's
+    #: pending/requires_action/succeeded/failed/canceled, plus rejected (the
+    #: create request was refused) and unsupported (the rail has no refund API).
+    provider_status = models.CharField(max_length=24, blank=True, default="")
     idempotency_key = models.CharField(max_length=128, unique=True)
     reason = models.CharField(max_length=24, choices=Reason.choices)
     status = models.CharField(

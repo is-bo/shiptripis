@@ -565,15 +565,24 @@ def _no_show_check(admin, deal, params, reason):
 def _no_show_words(party: str) -> str:
     if party == Deal.NoShowParty.TRAVELER:
         return "the traveler did not come. The sender is refunded in full and the delivery is cancelled"
-    return "the sender was not there. Nobody is refunded"
+    return (
+        "the sender was not there. The traveler is compensated like a late "
+        "cancellation, Wassla keeps its fee, the rest goes back and the delivery "
+        "is cancelled"
+    )
 
 
 def _no_show_run(admin, deal, cleaned, reason, basis):
     from apps.admin_panel.services import record_deal_no_show
 
     result = record_deal_no_show(actor=admin, deal_id=deal.pk, party=cleaned["party"], note=reason)
-    refunded = " The sender was refunded in full." if result.get("sender_refunded") else ""
-    return f"The no-show on {_ref(deal)} is recorded.{refunded}"
+    if not result.get("sender_refunded"):
+        outcome = ""
+    elif cleaned["party"] == Deal.NoShowParty.TRAVELER:
+        outcome = " The sender was refunded in full."
+    else:
+        outcome = " The traveler was compensated and the rest went back to the sender."
+    return f"The no-show on {_ref(deal)} is recorded.{outcome}"
 
 
 # user.ban and user.unban --------------------------------------------------------------------

@@ -145,7 +145,7 @@ Every status change happens in one place on the server (never in the app). Each 
    party cancels      --> refunded (full refund)
                        or partially_refunded (late sender cancel)
    traveler no-show   --> refunded (staff record it)
-   sender no-show     --> status stays (staff record it)
+   sender no-show     --> partially_refunded (staff record it; late-cancel money)
  pickup_ready --pickup code--> picked_up --at once--> in_transit
  in_transit --30 min buffer--> delivery_ready --code--> delivery_confirmed
  delivery_confirmed --at once--> protection_window
@@ -204,8 +204,8 @@ Short answer: the sender pays the reward plus Wassla's fee (25% seeded, rounded 
  HELD (escrow) ---- 48 h protection after delivery_confirmed ----+
    |            \                                                |
    |             \-- cancel before pickup: refund (full, or      |
-   |                 sender late-cancel: traveler gets 10%,      |
-   |                 max 15.00 EUR, rest back to sender)         |
+   |                 sender late-cancel: traveler gets 25% of    |
+   |                 the base reward, max 15.00 EUR, fee kept)   |
    |             \-- dispute open: payout frozen; resolution:    |
    |                 refund / payout / partial split             |
    v                                                             |
@@ -223,7 +223,7 @@ flowchart TD
     B -->|Stripe EUR or Chargily DZD| C{"Provider confirms by webhook"}
     C -->|yes| D["Ledger entries, deal funded, money held"]
     C -->|no| E["Attempt failed, deal stays payment_required; expired after grace"]
-    D -->|cancel before pickup| F["Refund: full, or traveler 10 percent capped"]
+    D -->|cancel before pickup| F["Refund: full, or traveler 25 percent capped, fee kept"]
     D -->|delivery confirmed| G["protection_window 48 h"]
     G -->|dispute opened| H["Payout frozen, staff resolve"]
     H --> I["Refund, payout or partial split"]

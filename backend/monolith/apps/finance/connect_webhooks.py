@@ -286,7 +286,11 @@ def process_connect_event(event: dict, record) -> str:
             result=(
                 PaymentProviderEvent.ProcessingResult.IGNORED
                 if outcome
-                in ("unknown_connected_account", "payout_id_missing")
+                in (
+                    "unknown_connected_account",
+                    "payout_id_missing",
+                    "payout_retrieve_refused",
+                )
                 else PaymentProviderEvent.ProcessingResult.APPLIED
             ),
             note=outcome,

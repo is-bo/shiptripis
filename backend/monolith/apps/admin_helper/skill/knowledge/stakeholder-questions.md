@@ -138,10 +138,10 @@ See admin-console.md for the role table.
 | Nobody takes the request | At the deadline the posting deposit is refunded | Deposit back |
 | Sender cancels before paying | Free | None |
 | Sender cancels after funding, more than 24 h before pickup | Deal ends `refunded` | Full refund |
-| Sender cancels within 24 h of pickup | Deal ends `partially_refunded`: traveler gets 10% of the reward (cap 15.00 EUR); rest to sender; platform keeps nothing | Partial refund |
+| Sender cancels within 24 h of pickup | Deal ends `partially_refunded`: traveler gets 25% of the base reward (cap 15.00 EUR); Wassla keeps its base fee; rest to sender | Partial refund |
 | Traveler cancels before pickup | Deal ends `refunded` | Full refund, no compensation |
 | Traveler no-show | Staff record it (before pickup only): deal becomes `refunded`, space released | Sender refunded in full (default) |
-| Sender no-show | Staff record it; nothing moves | None |
+| Sender no-show | Staff record it; money settles like a late cancel (traveler compensated, Wassla fee kept, rest back) and the deal ends `partially_refunded` | Partial refund |
 | Traveler late or trip changed | No automatic penalty or score. Traveler changes times; the sender must agree if the arrival moves more than 6 hours or misses the deadline; sender can cancel (counts as the traveler's cancellation, full refund) | Per cancellation rule |
 | Parcel damaged, wrong item, not delivered, late | Problem report or, after pickup, a dispute: payout frozen, staff review evidence, Finance or Super Admin resolves | Full refund, full payout, or split; the three shares add up to what was collected |
 | Dispute after the 48-hour window | Refused: "The payment protection window for this delivery has closed." Users are told to contact support | None |

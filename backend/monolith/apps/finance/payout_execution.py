@@ -39,6 +39,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -65,6 +66,7 @@ from .payout_domain import (
     append_event_locked,
     source_available_cents,
 )
+from .payout_setup_reconciliation import SETTLEMENT_BASES
 from .payout_snapshots import payout_source_matches, source_order_ids
 from .policy import InvalidPaymentPolicy, phase3_policy
 from .providers.base import (
@@ -404,6 +406,28 @@ def _refunded_minor(source_attempt) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _balance_order_for(payout):
+    """The order this obligation is funded from.
+
+    A settlement refunds the sender against the balance order and then pays the
+    award out of what is left, so a cancelled order still funds its settlement;
+    it is kept, and only for a settlement base. Every other payout needs a live
+    one.
+    """
+
+    orders = PaymentOrder.objects.filter(
+        deal_id=payout.deal_id, purpose="deal_balance"
+    )
+    if payout.eligibility_basis not in SETTLEMENT_BASES:
+        orders = orders.exclude(status="cancelled")
+    balance = orders.order_by("-pk").first()
+    if balance is None:
+        raise PayoutBlocked(
+            "This Deal has no live balance obligation.", code="balance_order_missing"
+        )
+    return balance
+
+
 def _lock_payout_aggregate(payout_id: int):
     """Canonical order: Deal lifecycle → orders → captures → Payout.
 
@@ -415,16 +439,7 @@ def _lock_payout_aggregate(payout_id: int):
 
     seed = Payout.objects.get(pk=payout_id)
     lock_deal_lifecycle(seed.deal_id)
-    balance_orders = PaymentOrder.objects.filter(
-        deal_id=seed.deal_id, purpose="deal_balance"
-    )
-    if seed.eligibility_basis not in ("cancellation_compensation", "dispute_settlement"):
-        balance_orders = balance_orders.exclude(status="cancelled")
-    balance = balance_orders.order_by("-pk").first()
-    if balance is None:
-        raise PayoutBlocked(
-            "This Deal has no live balance obligation.", code="balance_order_missing"
-        )
+    balance = _balance_order_for(seed)
     order_ids = source_order_ids(balance)
     list(
         PaymentOrder.objects.select_for_update(no_key=True)
@@ -458,6 +473,72 @@ def _lock_payout_aggregate(payout_id: int):
 # ---------------------------------------------------------------------------
 # Gate checks
 # ---------------------------------------------------------------------------
+
+
+def assert_release_gate(payout) -> None:
+    """The one payout-eligibility gate both rails call.
+
+    A settlement award is money the Deal already holds after a decision, not a
+    delivery being rewarded: its reviewed award must exist, and protection
+    applies only if a delivery ever started it. An undelivered Deal -- a late
+    sender cancellation, or a dispute decided while the parcel is in carriage
+    -- therefore has no delivery wait at all. Every other basis keeps the
+    delivery, protection and arrival-floor gate it had.
+    """
+
+    deal = payout.deal
+    if payout.eligibility_basis in SETTLEMENT_BASES:
+        if (
+            not payout.eligibility_decision_reference
+            or not payout.amount_revisions.filter(
+                settlement_reference=payout.eligibility_decision_reference,
+                amount_eur_cents=payout.amount_eur_cents,
+            ).exists()
+        ):
+            raise PayoutBlocked(
+                "Reviewed settlement award required.", code="settlement_award_missing"
+            )
+        if deal.delivery_confirmed_at is not None:
+            if deal.protection_ends_at is None:
+                raise PayoutDeferred(
+                    "Protection is not armed.", code="protection_not_armed"
+                )
+            if timezone.now() < deal.protection_ends_at:
+                raise PayoutDeferred(
+                    "The 48-hour protection window is still open.",
+                    code="protection_open",
+                    delay=deal.protection_ends_at - timezone.now(),
+                )
+    else:
+        if deal.delivery_confirmed_at is None:
+            raise PayoutDeferred(
+                "Delivery is not confirmed.", code="delivery_not_confirmed"
+            )
+        if deal.protection_ends_at is None:
+            raise PayoutDeferred(
+                "Protection is not armed.", code="protection_not_armed"
+            )
+        if timezone.now() < deal.protection_ends_at:
+            raise PayoutDeferred(
+                "The 48-hour protection window is still open.",
+                code="protection_open",
+                delay=deal.protection_ends_at - timezone.now(),
+            )
+    from apps.deals.arrival import payout_release_gate_at
+
+    gate = payout_release_gate_at(deal)
+    if gate is not None and timezone.now() < gate:
+        raise PayoutDeferred(
+            "The funded arrival floor is still open.",
+            code="scheduled_arrival_floor_open",
+            delay=gate - timezone.now(),
+        )
+    if active_holds(payout).exists():
+        raise PayoutBlocked("A Finance hold is active.", code="finance_hold_active")
+    from apps.disputes.models import Dispute
+
+    if deal.disputes.filter(status__in=Dispute.ACTIVE_STATUSES).exists():
+        raise PayoutBlocked("A dispute is active.", code="dispute_active")
 
 
 def _assert_dispatchable(payout) -> None:
@@ -501,28 +582,7 @@ def _assert_dispatchable(payout) -> None:
             "This payout has not been released for settlement.",
             code=f"payout_{payout.status}",
         )
-    deal = payout.deal
-    if deal.delivery_confirmed_at is None:
-        raise PayoutDeferred("Delivery is not confirmed.", code="delivery_not_confirmed")
-    if deal.protection_ends_at is None:
-        raise PayoutDeferred("Protection is not armed.", code="protection_not_armed")
-    if timezone.now() < deal.protection_ends_at:
-        raise PayoutDeferred(
-            "The 48-hour protection window is still open.",
-            code="protection_open",
-            delay=deal.protection_ends_at - timezone.now(),
-        )
-    from apps.deals.arrival import payout_release_gate_at
-
-    gate = payout_release_gate_at(deal)
-    if gate is not None and timezone.now() < gate:
-        raise PayoutDeferred("The funded arrival floor is still open.", code="scheduled_arrival_floor_open", delay=gate - timezone.now())
-    if active_holds(payout).exists():
-        raise PayoutBlocked("A Finance hold is active.", code="finance_hold_active")
-    from apps.disputes.models import Dispute
-
-    if deal.disputes.filter(status__in=Dispute.ACTIVE_STATUSES).exists():
-        raise PayoutBlocked("A dispute is active.", code="dispute_active")
+    assert_release_gate(payout)
     version = payout.active_instruction_version
     account = version.stripe_account if version else None
     if not account or not account.active:
@@ -761,8 +821,13 @@ def _commit_dispatch(plan: DispatchPlan) -> DispatchPlan:
                     code="operation_leased",
                     delay=operation.retry_after - now,
                 )
+            if operation.status != "prepared":
+                # `committed` means a request may already exist at the
+                # provider. It is never re-claimed: an expired commitment was
+                # turned `unknown` at the top of this run, and recovery owns it.
+                continue
             PayoutProviderOperation.objects.filter(pk=operation.pk).update(
-                status="committed" if operation.status == "prepared" else operation.status,
+                status="committed",
                 first_request_at=operation.first_request_at or now,
                 last_request_at=now,
                 retry_after=now + timedelta(seconds=OPERATION_LEASE_SECONDS),
@@ -904,108 +969,168 @@ def _connected_available_cents(account, *, gateway) -> int:
     return int(balance.available_minor)
 
 
+class _TransferCoverageShort(Exception):
+    """Internal: leave the atomic block so the hold survives the refusal."""
+
+
+def _assert_transfer_coverage(*, attempt_id: int, amount_cents: int) -> None:
+    """The bank stage may only pay what this payout's own Transfers covered.
+
+    The connected account's available balance is not evidence: it can hold
+    other payouts' money. Only this attempt's accepted slices, net of
+    reversals, count, and one failed slice means the amounts no longer agree.
+    """
+
+    operations = PayoutProviderOperation.objects.filter(
+        attempt_id=attempt_id, kind="transfer_create"
+    )
+    covered = sum(
+        int(operation.amount_minor or 0) - int(operation.amount_reversed_minor)
+        for operation in operations.filter(status__in=["accepted", "reconciled"])
+    )
+    if operations.filter(status="failed").exists() or covered < int(amount_cents):
+        raise _TransferCoverageShort()
+
+
 def _plan_bank_payout(payout_id: int, *, attempt_id: int):
     """Create the disbursement intent, still revocable, under the lock."""
 
-    with transaction.atomic():
-        payout, _, _ = _lock_payout_aggregate(payout_id)
-        _assert_dispatchable(payout)
-        attempt = PayoutAttempt.objects.select_for_update(no_key=True).get(
-            pk=attempt_id
-        )
-        if attempt.status not in (
-            PayoutAttempt.Status.ACCEPTED,
-            PayoutAttempt.Status.SENT,
-        ):
-            raise PayoutDeferred(
-                "The platform transfer is not complete yet.",
-                code=f"attempt_{attempt.status}",
-                delay=timedelta(minutes=5),
+    try:
+        with transaction.atomic():
+            payout, _, _ = _lock_payout_aggregate(payout_id)
+            _assert_dispatchable(payout)
+            attempt = PayoutAttempt.objects.select_for_update(no_key=True).get(
+                pk=attempt_id
             )
-        existing = StripeDisbursementAllocation.objects.filter(
-            payout=payout, active=True
-        ).first()
-        if existing is not None:
-            disbursement = existing.disbursement
-            if disbursement.status in StripeDisbursement.LIVE_STATUSES:
-                return disbursement.pk, None
-            if disbursement.status == StripeDisbursement.Status.PLANNED:
-                operation = disbursement.operations.filter(
-                    kind="bank_payout_create"
-                ).first()
-                return disbursement.pk, (operation.pk if operation else None)
-        account = payout.active_instruction_version.stripe_account
-        amount = int(attempt.amount_eur_cents)
-        disbursement = StripeDisbursement.objects.create(
-            account=account,
-            provider_mode=payout.provider_mode,
-            currency="EUR",
-            amount_minor=amount,
-            method="standard",
-            external_account_id=account.external_account_id,
-        )
-        StripeDisbursementAllocation.objects.create(
-            disbursement=disbursement,
-            payout=payout,
-            attempt=attempt,
-            amount_eur_cents=amount,
-        )
-        operation = PayoutProviderOperation.objects.create(
-            attempt=attempt,
-            kind="bank_payout_create",
-            account_scope=account.provider_account_id,
-            provider_mode=payout.provider_mode,
-            sequence=attempt.operations.count() + 1,
-            idempotency_key=_bank_payout_key(disbursement),
-            request_fingerprint=_fingerprint(
-                "bank_payout_create",
-                amount,
-                "EUR",
-                account.provider_account_id,
-                account.external_account_id,
-                payout.provider_mode,
-                str(disbursement.public_reference),
-                payout.state_version,
-            ),
-            amount_minor=amount,
-            currency="EUR",
-            disbursement=disbursement,
-        )
-        return disbursement.pk, operation.pk
+            if attempt.status not in (
+                PayoutAttempt.Status.ACCEPTED,
+                PayoutAttempt.Status.SENT,
+            ):
+                raise PayoutDeferred(
+                    "The platform transfer is not complete yet.",
+                    code=f"attempt_{attempt.status}",
+                    delay=timedelta(minutes=5),
+                )
+            _assert_transfer_coverage(
+                attempt_id=attempt.pk, amount_cents=int(attempt.amount_eur_cents)
+            )
+            existing = StripeDisbursementAllocation.objects.filter(
+                payout=payout, active=True
+            ).first()
+            if existing is not None:
+                disbursement = existing.disbursement
+                if disbursement.status in StripeDisbursement.LIVE_STATUSES:
+                    return disbursement.pk, None
+                if disbursement.status == StripeDisbursement.Status.PLANNED:
+                    operation = disbursement.operations.filter(
+                        kind="bank_payout_create"
+                    ).first()
+                    return disbursement.pk, (operation.pk if operation else None)
+            account = payout.active_instruction_version.stripe_account
+            amount = int(attempt.amount_eur_cents)
+            disbursement = StripeDisbursement.objects.create(
+                account=account,
+                provider_mode=payout.provider_mode,
+                currency="EUR",
+                amount_minor=amount,
+                method="standard",
+                external_account_id=account.external_account_id,
+            )
+            StripeDisbursementAllocation.objects.create(
+                disbursement=disbursement,
+                payout=payout,
+                attempt=attempt,
+                amount_eur_cents=amount,
+            )
+            operation = PayoutProviderOperation.objects.create(
+                attempt=attempt,
+                kind="bank_payout_create",
+                account_scope=account.provider_account_id,
+                provider_mode=payout.provider_mode,
+                sequence=attempt.operations.count() + 1,
+                idempotency_key=_bank_payout_key(disbursement),
+                request_fingerprint=_fingerprint(
+                    "bank_payout_create",
+                    amount,
+                    "EUR",
+                    account.provider_account_id,
+                    account.external_account_id,
+                    payout.provider_mode,
+                    str(disbursement.public_reference),
+                    payout.state_version,
+                ),
+                amount_minor=amount,
+                currency="EUR",
+                disbursement=disbursement,
+            )
+            return disbursement.pk, operation.pk
+    except _TransferCoverageShort:
+        # Deliberately outside the atomic block: a hold written inside the
+        # transaction that refuses would be rolled back with it.
+        open_execution_hold(payout, reason="transfer_coverage_short")
+        raise PayoutBlocked(
+            "This payout's transfers do not cover the bank amount.",
+            code="transfer_coverage_short",
+        ) from None
 
 
 def _commit_bank_payout(payout_id: int, *, disbursement_id: int, operation_id: int):
-    with transaction.atomic():
-        payout, _, _ = _lock_payout_aggregate(payout_id)
-        # Rechecked here and not only at planning time: H0 requires the holds to
-        # be re-read immediately before the bank stage, because a Transfer
-        # having been accepted is not authority to pay a bank after a dispute
-        # opened in between.
-        _assert_dispatchable(payout)
-        disbursement = StripeDisbursement.objects.select_for_update(no_key=True).get(
-            pk=disbursement_id
-        )
-        operation = PayoutProviderOperation.objects.select_for_update(no_key=True).get(
-            pk=operation_id
-        )
-        now = timezone.now()
-        if operation.retry_after and operation.retry_after > now:
-            raise PayoutDeferred(
-                "Another worker holds this bank payout.",
-                code="operation_leased",
-                delay=operation.retry_after - now,
+    try:
+        with transaction.atomic():
+            payout, _, _ = _lock_payout_aggregate(payout_id)
+            # Rechecked here and not only at planning time: H0 requires the
+            # holds to be re-read immediately before the bank stage, because a
+            # Transfer having been accepted is not authority to pay a bank
+            # after a dispute opened in between.
+            _assert_dispatchable(payout)
+            disbursement = (
+                StripeDisbursement.objects.select_for_update(no_key=True).get(
+                    pk=disbursement_id
+                )
             )
-        if disbursement.status == StripeDisbursement.Status.PLANNED:
-            StripeDisbursement.objects.filter(pk=disbursement.pk).update(
-                status=StripeDisbursement.Status.COMMITTED
+            operation = (
+                PayoutProviderOperation.objects.select_for_update(no_key=True).get(
+                    pk=operation_id
+                )
             )
-        PayoutProviderOperation.objects.filter(pk=operation.pk).update(
-            status="committed" if operation.status == "prepared" else operation.status,
-            first_request_at=operation.first_request_at or now,
-            last_request_at=now,
-            retry_after=now + timedelta(seconds=OPERATION_LEASE_SECONDS),
-        )
-        return payout.pk
+            _assert_transfer_coverage(
+                attempt_id=operation.attempt_id,
+                amount_cents=int(disbursement.amount_minor),
+            )
+            now = timezone.now()
+            if operation.retry_after and operation.retry_after > now:
+                raise PayoutDeferred(
+                    "Another worker holds this bank payout.",
+                    code="operation_leased",
+                    delay=operation.retry_after - now,
+                )
+            if operation.status != "prepared":
+                # Only a prepared instruction is ever committed here. A
+                # committed one may already be at the provider — an expired
+                # lease was turned `unknown` at the top of the run — and a
+                # fresh lease defers above.
+                raise PayoutDeferred(
+                    "This bank payout is already committed.",
+                    code=f"operation_{operation.status}",
+                    delay=timedelta(minutes=5),
+                )
+            if disbursement.status == StripeDisbursement.Status.PLANNED:
+                StripeDisbursement.objects.filter(pk=disbursement.pk).update(
+                    status=StripeDisbursement.Status.COMMITTED
+                )
+            PayoutProviderOperation.objects.filter(pk=operation.pk).update(
+                status="committed",
+                first_request_at=operation.first_request_at or now,
+                last_request_at=now,
+                retry_after=now + timedelta(seconds=OPERATION_LEASE_SECONDS),
+            )
+            return payout.pk
+    except _TransferCoverageShort:
+        open_execution_hold(payout, reason="transfer_coverage_short")
+        raise PayoutBlocked(
+            "This payout's transfers do not cover the bank amount.",
+            code="transfer_coverage_short",
+        ) from None
 
 
 def _send_bank_payout(*, disbursement_id: int, operation_id: int, gateway) -> str:
@@ -1091,6 +1216,158 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
 
 
 # ---------------------------------------------------------------------------
+# A committed instruction whose lease ran out with no provider id
+# ---------------------------------------------------------------------------
+
+
+def _expire_stale_commitments(payout_id: int) -> None:
+    """Turn a committed instruction that never got an answer into `unknown`.
+
+    A crash between the commit and the provider call leaves an operation whose
+    lease expires with no provider object. It may never have been sent, so it
+    is not failed; but it must never be re-claimed either, because past
+    Stripe's idempotency retention a replay would create a second object.
+    `unknown` is the one state that says exactly that, and the executor's
+    single recovery policy — bounded replay, then a metadata lookup — owns it
+    from here.
+    """
+
+    from .payout_reconciliation import mark_operation_unknown
+
+    stale_ids = list(
+        PayoutProviderOperation.objects.filter(
+            attempt__payout_id=payout_id,
+            status="committed",
+            provider_object_id="",
+            retry_after__lt=timezone.now(),
+        ).values_list("pk", flat=True)
+    )
+    if not stale_ids:
+        return
+    deal_id = Payout.objects.values_list("deal_id", flat=True).get(pk=payout_id)
+    with transaction.atomic():
+        # Canonical order — Deal lifecycle, then Payout, then the operation
+        # rows — so this conversion can never form a lock cycle with a dispatch
+        # that takes the same aggregate in the same direction.
+        lock_deal_lifecycle(deal_id)
+        Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        for operation in (
+            PayoutProviderOperation.objects.select_for_update(
+                no_key=True, of=("self",)
+            )
+            .select_related("attempt", "disbursement")
+            .filter(
+                pk__in=stale_ids,
+                status="committed",
+                provider_object_id="",
+                retry_after__lt=timezone.now(),
+            )
+            .order_by("pk")
+        ):
+            mark_operation_unknown(
+                operation,
+                reason="commit_lease_expired",
+                disbursement=(
+                    operation.disbursement
+                    if operation.kind == "bank_payout_create"
+                    else None
+                ),
+            )
+
+
+# ---------------------------------------------------------------------------
+# Refusals that are stored on the payout (W24)
+# ---------------------------------------------------------------------------
+
+#: Refusals that mean "this payout cannot go out until something changes".
+#: Stored so the sweeper's daily recheck revisits them and staff see them in
+#: the blocked queue. A hold, a dispute, a frozen row or the payout's own
+#: stored reason is never one of these: those describe the world around the
+#: payout, and storing them would make the recheck duplicate state it must not
+#: rewrite.
+PERSISTED_BLOCKS = frozenset(
+    {
+        "legacy",
+        "rail",
+        "mode",
+        "zero_award",
+        "account_missing",
+        "account_mismatch",
+        "balance_order_missing",
+        "funding_route_unavailable",
+        "source_charge_unresolved",
+        "source_charge_ineligible",
+        "settlement_award_missing",
+        "payout_below_minimum",
+    }
+)
+
+#: Attempts in which an external instruction exists or may exist. A payout
+#: with one of these is never re-blocked by a new refusal.
+_COMMITTED_ATTEMPT_STATUSES = (
+    "dispatch_committed",
+    "unknown",
+    "accepted",
+    "sent",
+)
+
+
+def is_persisted_block(code: str) -> bool:
+    return bool(code) and (code in PERSISTED_BLOCKS or code.startswith("readiness_"))
+
+
+def _recheck_persisted_block(payout_id: int) -> str:
+    """Give a stored refusal one more try once its daily recheck is due.
+
+    Returns the reason it carried, so a second identical refusal is recorded
+    without a second notification.
+    """
+
+    seed = Payout.objects.get(pk=payout_id)
+    if (
+        seed.status != "blocked"
+        or not is_persisted_block(seed.block_reason)
+        or seed.next_action_at is None
+        or seed.next_action_at > timezone.now()
+    ):
+        return ""
+    with transaction.atomic():
+        lock_deal_lifecycle(seed.deal_id)
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        if (
+            payout.status != "blocked"
+            or not is_persisted_block(payout.block_reason)
+            or payout.next_action_at is None
+            or payout.next_action_at > timezone.now()
+        ):
+            return ""
+        previous = payout.block_reason
+        payout.status = "eligible"
+        payout.block_reason = ""
+        payout.save(update_fields=["status", "block_reason", "updated_at"])
+        append_event_locked(payout, previous="blocked", reason="block_recheck")
+        return previous
+
+
+@contextmanager
+def _persist_refusals(payout, *, previous_reason: str = ""):
+    """Store a pre-dispatch refusal that only a change of state can clear."""
+
+    try:
+        yield
+    except PayoutBlocked as exc:
+        if (
+            is_persisted_block(exc.code)
+            and exc.code != payout.block_reason
+            and not PayoutAttempt.objects.filter(
+                payout_id=payout.pk, status__in=_COMMITTED_ATTEMPT_STATUSES
+            ).exists()
+        ):
+            _block(payout.pk, reason=exc.code, previous_reason=previous_reason)
+        raise
+
+
+# ---------------------------------------------------------------------------
 # The worker entry point
 # ---------------------------------------------------------------------------
 
@@ -1105,12 +1382,16 @@ def execute_payout(payout_id: int, *, gateway=None) -> str:
 
     require_execution_enabled()
     gateway = gateway or get_connect_gateway()
+    rechecked_reason = _recheck_persisted_block(payout_id)
     payout = Payout.objects.select_related(
         "deal", "active_instruction_version__stripe_account"
     ).get(pk=payout_id)
-    _assert_dispatchable(payout)
-    _refresh_readiness(payout)
-    payout.refresh_from_db()
+    with _persist_refusals(payout, previous_reason=rechecked_reason):
+        _assert_dispatchable(payout)
+        _refresh_readiness(payout)
+        payout.refresh_from_db()
+
+    _expire_stale_commitments(payout_id)
 
     # An ambiguous operation outranks new work: nothing new is dispatched for a
     # payout whose last instruction's outcome is unknown.
@@ -1150,19 +1431,24 @@ def execute_payout(payout_id: int, *, gateway=None) -> str:
         return "bank_payout_in_flight"
 
     if attempt is None:
-        if int(payout.amount_eur_cents) < minimum_payout_cents():
-            # Checked *before* the Transfer, not after it. Moving money into a
-            # connected account that cannot then pay it out to a bank would
-            # strand the Traveler's earnings one step further from them for no
-            # benefit, and would leave the aggregate claiming committed
-            # exposure it did not need to take.
-            _block(payout_id, reason="payout_below_minimum")
-            return "payout_below_minimum"
-        # Nothing is reserved yet, so the source plan is computed from scratch —
-        # with the provider reads outside every lock.
-        plan = _reserve_dispatch(
-            payout_id, _resolve_charges(payout_id, gateway=gateway)
-        )
+        with _persist_refusals(payout, previous_reason=rechecked_reason):
+            if int(payout.amount_eur_cents) < minimum_payout_cents():
+                # Checked *before* the Transfer, not after it. Moving money into
+                # a connected account that cannot then pay it out to a bank would
+                # strand the Traveler's earnings one step further from them for
+                # no benefit, and would leave the aggregate claiming committed
+                # exposure it did not need to take.
+                _block(
+                    payout_id,
+                    reason="payout_below_minimum",
+                    previous_reason=rechecked_reason,
+                )
+                return "payout_below_minimum"
+            # Nothing is reserved yet, so the source plan is computed from
+            # scratch — with the provider reads outside every lock.
+            plan = _reserve_dispatch(
+                payout_id, _resolve_charges(payout_id, gateway=gateway)
+            )
     else:
         # A reservation already exists. It is deliberately *not* re-planned:
         # this payout's own allocations bound its sources, so recomputing would
@@ -1177,16 +1463,7 @@ def _resolve_charges(payout_id: int, *, gateway) -> dict:
     """Resolve and verify every candidate source charge outside every lock."""
 
     payout = Payout.objects.get(pk=payout_id)
-    balance = (
-        PaymentOrder.objects.filter(deal_id=payout.deal_id, purpose="deal_balance")
-        .exclude(status="cancelled")
-        .order_by("-pk")
-        .first()
-    )
-    if balance is None:
-        raise PayoutBlocked(
-            "This Deal has no live balance obligation.", code="balance_order_missing"
-        )
+    balance = _balance_order_for(payout)
     sources = list(
         PaymentAttempt.objects.select_related("order")
         .filter(order_id__in=source_order_ids(balance))
@@ -1247,12 +1524,31 @@ def _advance_to_bank_payout(payout_id: int, attempt, *, gateway) -> str:
     )
 
 
-def _block(payout_id: int, *, reason: str) -> None:
-    """Record a persistent, still-owed blocked state with a safe reason."""
+def _block(payout_id: int, *, reason: str, previous_reason: str = "") -> None:
+    """Record a persistent, still-owed blocked state with a safe reason.
 
+    Locks only the Deal lifecycle and the Payout. A refusal such as
+    `balance_order_missing` may have no order to lock at all, and this writes
+    nothing but the Payout row; a second identical refusal pushes the recheck a
+    day out without a second event or notification.
+    """
+
+    seed = Payout.objects.values("deal_id").get(pk=payout_id)
     with transaction.atomic():
-        payout, _, _ = _lock_payout_aggregate(payout_id)
-        if payout.status in ("paid", "cancelled", "blocked"):
+        lock_deal_lifecycle(seed["deal_id"])
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        if payout.status == "blocked" and payout.block_reason == reason[:64]:
+            Payout.objects.filter(pk=payout.pk).update(
+                next_action_at=timezone.now() + timedelta(days=1),
+                updated_at=timezone.now(),
+            )
+            return
+        if payout.status not in ("eligible", "scheduled", "blocked", "failed") or (
+            payout.status == "failed"
+            and PayoutAttempt.objects.filter(
+                payout_id=payout.pk, status__in=_COMMITTED_ATTEMPT_STATUSES
+            ).exists()
+        ):
             return
         previous = payout.status
         payout.status = "blocked"
@@ -1261,10 +1557,11 @@ def _block(payout_id: int, *, reason: str) -> None:
         payout.save(
             update_fields=["status", "block_reason", "next_action_at", "updated_at"]
         )
-        append_event_locked(payout, previous=previous, reason=reason)
-        from .payout_reconciliation import notify_payout_state
+        append_event_locked(payout, previous=previous, reason=reason[:64])
+        if previous_reason != reason:
+            from .payout_reconciliation import notify_payout_state
 
-        notify_payout_state(payout, "needs_attention")
+            notify_payout_state(payout, "needs_attention")
 
 
 # ---------------------------------------------------------------------------

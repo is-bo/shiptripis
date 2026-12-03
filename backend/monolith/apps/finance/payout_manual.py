@@ -9,7 +9,6 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.admin_panel.services import record_admin_action
-from apps.disputes.models import Dispute
 from .models import PayoutAttempt, PayoutEvidence, PayoutEvent, PayoutFundingAllocation
 from .payout_domain import (
     active_holds,
@@ -17,7 +16,11 @@ from .payout_domain import (
     require_uncommitted,
     source_available_cents,
 )
-from .payout_execution import _lock_payout_aggregate
+from .payout_execution import (
+    PayoutExecutionError,
+    _lock_payout_aggregate,
+    assert_release_gate,
+)
 from .payout_profiles import require_capabilities
 from .payout_reconciliation import notify_payout_state
 from .payout_snapshots import SETTLEMENT_CURRENCY, payout_source_matches
@@ -35,6 +38,20 @@ def authorize(actor):
     )
     if not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         raise PermissionDenied("Manual DZD execution is disabled.")
+
+
+def _release_gate_message(code: str, *, settlement_award: bool) -> str:
+    """The refusal text this rail has always shown for each gate code."""
+
+    if code == "scheduled_arrival_floor_open":
+        return "The funded arrival floor is still open."
+    if code == "settlement_award_missing":
+        return "Reviewed settlement award required."
+    if code in ("finance_hold_active", "dispute_active"):
+        return "A dispute or hold prevents progression."
+    if settlement_award:
+        return "Protection period is still open."
+    return "Delivery and protection gate prevents progression."
 
 
 def _gate(payout, balance, sources):
@@ -55,34 +72,14 @@ def _gate(payout, balance, sources):
         raise ValidationError("Payout is not eligible.")
     if payout.status not in ("eligible", "scheduled", "processing", "sent"):
         raise ValidationError("Payout state prevents progression.")
-    deal = payout.deal
-    from apps.deals.arrival import payout_release_gate_at
-
-    gate = payout_release_gate_at(deal)
-    if gate is not None and timezone.now() < gate:
-        raise ValidationError("The funded arrival floor is still open.")
     settlement_award = payout.eligibility_basis in SETTLEMENT_BASES
-    if settlement_award:
-        if (
-            not payout.eligibility_decision_reference
-            or not payout.amount_revisions.filter(
-                settlement_reference=payout.eligibility_decision_reference,
-                amount_eur_cents=payout.amount_eur_cents,
-            ).exists()
-        ):
-            raise ValidationError("Reviewed settlement award required.")
-        if deal.delivery_confirmed_at and (
-            not deal.protection_ends_at or deal.protection_ends_at > timezone.now()
-        ):
-            raise ValidationError("Protection period is still open.")
-    elif (
-        not deal.delivery_confirmed_at
-        or not deal.protection_ends_at
-        or deal.protection_ends_at > timezone.now()
-    ):
-        raise ValidationError("Delivery and protection gate prevents progression.")
-    if deal.disputes.filter(status__in=Dispute.ACTIVE_STATUSES).exists() or active_holds(payout).exists():
-        raise ValidationError("A dispute or hold prevents progression.")
+    try:
+        assert_release_gate(payout)
+    except PayoutExecutionError as exc:
+        raise ValidationError(
+            _release_gate_message(exc.code, settlement_award=settlement_award)
+        )
+    deal = payout.deal
     if not settlement_award and (balance.outstanding_eur_cents or balance.refunded_eur_cents):
         raise ValidationError("Funding is not settled.")
     if not payout.fx_rate_micros or payout.payout_amount_minor != convert_eur_cents(
