@@ -174,7 +174,8 @@ class _RoutesSection extends StatelessWidget {
         final presets = [
           RoutePreset.all,
           // A preset that would change nothing is not offered.
-          if (draft.hasInternationalPair && draft.internationalPairCount < total)
+          if (draft.hasInternationalPair &&
+              draft.internationalPairCount < total)
             RoutePreset.international,
           if (draft.finalDestinationPairCount < total)
             RoutePreset.finalDestination,
@@ -229,8 +230,7 @@ class _RoutesSection extends StatelessWidget {
                   onChanged:
                       !enabled || (lastPairLocked && draft.routeEnabled(i, j))
                       ? (_) {}
-                      : (value) =>
-                            draft.setRouteEnabled(i, j, enabled: value),
+                      : (value) => draft.setRouteEnabled(i, j, enabled: value),
                 ),
             if (lastPairLocked)
               Padding(

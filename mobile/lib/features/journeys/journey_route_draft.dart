@@ -783,7 +783,9 @@ class JourneyRouteDraft extends ChangeNotifier {
         _excludedRoutes.clear();
       case RoutePreset.international:
         if (!hasInternationalPair) return;
-        _excludeWhere((pickup, dropoff) => !_pairIsInternational(pickup, dropoff));
+        _excludeWhere(
+          (pickup, dropoff) => !_pairIsInternational(pickup, dropoff),
+        );
       case RoutePreset.finalDestination:
         _excludeWhere((pickup, dropoff) => dropoff != last);
       case RoutePreset.custom:

@@ -403,9 +403,9 @@ class Journey {
     editBlockedCode: readString(json['edit_blocked_code']),
     stops: (readObjectList(json['stops']).map(JourneyStop.fromJson).toList()
       ..sort((a, b) => a.position.compareTo(b.position))),
-    routes: readObjectList(json['routes'])
-        .map(JourneyRouteOption.fromJson)
-        .toList(growable: false),
+    routes: readObjectList(
+      json['routes'],
+    ).map(JourneyRouteOption.fromJson).toList(growable: false),
     refusedCategories: [
       for (final value in json['refused_categories'] as List? ?? const [])
         if (value is String) value,

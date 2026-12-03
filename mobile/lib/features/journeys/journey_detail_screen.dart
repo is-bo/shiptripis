@@ -776,8 +776,7 @@ class _HandoverSummary extends StatelessWidget {
     final partial = journey.routes.any((route) => !route.enabled);
     final carried = [
       for (final route in journey.routes)
-        if (route.enabled)
-          '${name(route.pickup)} → ${name(route.dropoff)}',
+        if (route.enabled) '${name(route.pickup)} → ${name(route.dropoff)}',
     ];
     if (rows.isEmpty && !partial) return const SizedBox.shrink();
 
@@ -862,15 +861,13 @@ class _CarrySummary extends StatelessWidget {
                 Text(l.journeyCarryNoFragile, style: text.bodyMedium),
               if (journey.maxParcelSize != ParcelSizeLimit.any)
                 Text(
-                  l.journeyBiggestParcel(
-                    switch (journey.maxParcelSize) {
-                      ParcelSizeLimit.small =>
-                        '${l.requestSizeSmall} (${l.requestSizeSmallHelp})',
-                      ParcelSizeLimit.medium =>
-                        '${l.requestSizeMedium} (${l.requestSizeMediumHelp})',
-                      ParcelSizeLimit.any => '',
-                    },
-                  ),
+                  l.journeyBiggestParcel(switch (journey.maxParcelSize) {
+                    ParcelSizeLimit.small =>
+                      '${l.requestSizeSmall} (${l.requestSizeSmallHelp})',
+                    ParcelSizeLimit.medium =>
+                      '${l.requestSizeMedium} (${l.requestSizeMediumHelp})',
+                    ParcelSizeLimit.any => '',
+                  }),
                   style: text.bodyMedium,
                 ),
             ],

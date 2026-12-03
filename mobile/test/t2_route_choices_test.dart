@@ -121,10 +121,7 @@ Map<String, dynamic> _journeyJson({
   'edit_blocked_code': 'journey_not_editable',
   'start_place': _placeJson(jijel),
   'destination_place': _placeJson(paris),
-  'legs': [
-    _leg(0, jijel, algiers),
-    _leg(1, algiers, paris, mode: 'FLIGHT'),
-  ],
+  'legs': [_leg(0, jijel, algiers), _leg(1, algiers, paris, mode: 'FLIGHT')],
   'stops': <Object>[],
   'routes': routes,
   'max_parcel_size': maxParcelSize,
@@ -197,17 +194,20 @@ void main() {
       ]);
     });
 
-    test('a manual change that matches no preset reads Custom and stays put', () {
-      final draft = _threeStops();
-      addTearDown(draft.dispose);
+    test(
+      'a manual change that matches no preset reads Custom and stays put',
+      () {
+        final draft = _threeStops();
+        addTearDown(draft.dispose);
 
-      draft.setRouteEnabled(1, 2, enabled: false);
-      expect(draft.routePreset, RoutePreset.custom);
-      final before = draft.excludedRoutesWire;
+        draft.setRouteEnabled(1, 2, enabled: false);
+        expect(draft.routePreset, RoutePreset.custom);
+        final before = draft.excludedRoutesWire;
 
-      draft.applyRoutePreset(RoutePreset.custom);
-      expect(draft.excludedRoutesWire, before);
-    });
+        draft.applyRoutePreset(RoutePreset.custom);
+        expect(draft.excludedRoutesWire, before);
+      },
+    );
 
     test('the last pair on cannot be switched off', () {
       final draft = _threeStops();
@@ -592,9 +592,7 @@ void main() {
         device: _tallPhone,
       );
       await tester.pumpAndSettle();
-      final l = L.of(
-        tester.element(find.byType(CanonicalPlacePickerScreen)),
-      );
+      final l = L.of(tester.element(find.byType(CanonicalPlacePickerScreen)));
 
       expect(find.text(l.locationNoAirportsForCity('Paris')), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
@@ -633,7 +631,9 @@ void main() {
         container: containerFor(backend),
         device: _tallPhone,
         routed: true,
-        extraRoutes: [stubPlacePicker([jijel])],
+        extraRoutes: [
+          stubPlacePicker([jijel]),
+        ],
       );
       await tester.pumpAndSettle();
 
@@ -676,7 +676,9 @@ void main() {
         container: containerFor(backend),
         device: _tallPhone,
         routed: true,
-        extraRoutes: [stubPlacePicker([jijel])],
+        extraRoutes: [
+          stubPlacePicker([jijel]),
+        ],
       );
       await tester.pumpAndSettle();
 

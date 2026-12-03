@@ -82,9 +82,7 @@ class _CanonicalPlacePickerScreenState
 
   /// True while the list is the city's own airports rather than typed results.
   bool get _suggesting =>
-      _suggestedCity != null &&
-      _country != null &&
-      _search.text.trim().isEmpty;
+      _suggestedCity != null && _country != null && _search.text.trim().isEmpty;
 
   @override
   void initState() {
@@ -215,9 +213,9 @@ class _CanonicalPlacePickerScreenState
       // suggestion for the search box, not an answer to "which airport".
       final places = forCity == null
           ? rows
-          : rows.where((place) => place.servesCity(forCity)).toList(
-              growable: false,
-            );
+          : rows
+                .where((place) => place.servesCity(forCity))
+                .toList(growable: false);
       setState(() {
         _places = places;
         _loadingPlaces = false;
@@ -239,11 +237,7 @@ class _CanonicalPlacePickerScreenState
     } else if (_search.text.trim().isNotEmpty) {
       _searchPlaces(_country!, _search.text.trim());
     } else if (_suggestedCity != null) {
-      _searchPlaces(
-        _country!,
-        _suggestedCity!.name,
-        forCity: _suggestedCity,
-      );
+      _searchPlaces(_country!, _suggestedCity!.name, forCity: _suggestedCity);
     }
   }
 
@@ -442,9 +436,7 @@ class _CanonicalPlacePickerScreenState
     // The city's own airports, before anything is typed.
     if (_suggesting) {
       final city = _suggestedCity!;
-      final header = SectionHeader(
-        title: l.locationAirportsForCity(city.name),
-      );
+      final header = SectionHeader(title: l.locationAirportsForCity(city.name));
       if (_places.isEmpty) {
         return ListView(
           padding: padding,

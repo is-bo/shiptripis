@@ -452,40 +452,36 @@ void main() {
       expect(draft.segments.first.parcels.text, '4');
     });
 
-    testWidgets(
-      'a stop\'s handover sheet keeps its window and note',
-      (tester) async {
-        final (_, draft) = await _pumpCreate(
-          tester,
-          crossings: FakeResponse(200, _crossings()),
-        );
-        final l = _l(tester);
+    testWidgets('a stop\'s handover sheet keeps its window and note', (
+      tester,
+    ) async {
+      final (_, draft) = await _pumpCreate(
+        tester,
+        crossings: FakeResponse(200, _crossings()),
+      );
+      final l = _l(tester);
 
-        final open = find.text(l.routeHandoverAction).at(1);
-        await _scrollTo(tester, open);
-        await tester.tap(open);
-        await tester.pumpAndSettle();
-        expect(
-          find.text(l.routeHandoverSheetTitle('Marseille')),
-          findsOneWidget,
-        );
-        expect(find.text(l.routeHandoverNoteSeen), findsOneWidget);
-        // The per-stop pickup and drop-off switches are gone.
-        expect(find.text('Accept pickups here'), findsNothing);
-        expect(find.text('Accept drop-offs here'), findsNothing);
+      final open = find.text(l.routeHandoverAction).at(1);
+      await _scrollTo(tester, open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.text(l.routeHandoverSheetTitle('Marseille')), findsOneWidget);
+      expect(find.text(l.routeHandoverNoteSeen), findsOneWidget);
+      // The per-stop pickup and drop-off switches are gone.
+      expect(find.text('Accept pickups here'), findsNothing);
+      expect(find.text('Accept drop-offs here'), findsNothing);
 
-        await tester.enterText(
-          find.widgetWithText(AppTextField, l.routeHandoverNoteLabel),
-          'Café by the terminal',
-        );
-        await tester.pumpAndSettle();
-        expect(draft.stops[1].note.text, 'Café by the terminal');
+      await tester.enterText(
+        find.widgetWithText(AppTextField, l.routeHandoverNoteLabel),
+        'Café by the terminal',
+      );
+      await tester.pumpAndSettle();
+      expect(draft.stops[1].note.text, 'Café by the terminal');
 
-        await tester.tap(find.text(l.actionDone));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-      },
-    );
+      await tester.tap(find.text(l.actionDone));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
 
     for (final locale in const ['en', 'ar']) {
       testWidgets('the handover sheet clears an open keyboard ($locale)', (

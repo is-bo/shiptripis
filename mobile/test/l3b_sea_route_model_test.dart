@@ -486,10 +486,7 @@ void main() {
           },
         ],
         'stops': [
-          {
-            'position': 1,
-            'handover_note': 'Gate B',
-          },
+          {'position': 1, 'handover_note': 'Gate B'},
         ],
         'refused_categories': ['electronics'],
         'accepts_fragile': false,
