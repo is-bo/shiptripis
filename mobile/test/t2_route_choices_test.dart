@@ -75,6 +75,25 @@ CanonicalPlace _airport(String name, String iata, CanonicalPlace city) =>
       matchingLocalityName: city.name,
     );
 
+/// An airport as a search returned it, with the links the relation rules read.
+CanonicalPlace _searchAirport({
+  int? matchingLocalityId,
+  CanonicalPlaceSearchRelation relation = CanonicalPlaceSearchRelation.unknown,
+  int? contextId,
+}) => CanonicalPlace(
+  id: _nextId++,
+  countryCode: 'DZ',
+  type: CanonicalPlaceType.airport,
+  name: 'Nearby Field',
+  displayLabel: 'Nearby Field (NBY)',
+  parentName: '',
+  parentAdminLevel: '',
+  iataCode: 'NBY',
+  matchingLocalityId: matchingLocalityId,
+  searchRelation: relation,
+  searchContextId: contextId,
+);
+
 Map<String, dynamic> _placeJson(CanonicalPlace place) => {
   'id': place.id,
   'name': place.name,
@@ -541,6 +560,69 @@ void main() {
         (_) => FakeResponse(200, {'count': rows.length, 'results': rows}),
       );
 
+    /// A nearby airport as the server shapes it: the search context is the
+    /// city, but the catalogue resolves the airport to another city.
+    Map<String, dynamic> nearbyRow(
+      CanonicalPlace airport,
+      CanonicalPlace city,
+    ) => {
+      ..._placeJson(airport),
+      'matching_locality_id': oran.matchingLocalityId,
+      'search_relation': 'nearby',
+      'search_context': {
+        'id': city.id,
+        'name': city.name,
+        'display_label': city.displayLabel,
+      },
+      'search_distance_km': 37.5,
+    };
+
+    /// A served airport the catalogue ties to another city: only the
+    /// serves_place relation and the search context make it this city's.
+    Map<String, dynamic> servedRow(
+      CanonicalPlace airport,
+      CanonicalPlace city,
+    ) => {
+      ..._placeJson(airport),
+      'matching_locality_id': oran.matchingLocalityId,
+      'search_relation': 'serves_place',
+      'search_context': {
+        'id': city.id,
+        'name': city.name,
+        'display_label': city.displayLabel,
+      },
+    };
+
+    Future<void> pumpEditor(
+      WidgetTester tester,
+      FakeBackend backend,
+      JourneyRouteDraft draft,
+    ) async {
+      addTearDown(draft.dispose);
+      await pumpApp(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: JourneyRouteEditor(
+                draft: draft,
+                enabled: true,
+                showErrors: false,
+              ),
+            ),
+          ),
+        ),
+        container: containerFor(backend),
+        device: _tallPhone,
+        routed: true,
+        extraRoutes: [
+          stubPlacePicker([jijel]),
+        ],
+      );
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('lists the city\'s airports without typing', (tester) async {
       final backend = pickerBackend([
         _placeJson(cdg),
@@ -688,6 +770,132 @@ void main() {
 
       expect(draft.stops.first.airport, isNull);
       expect(find.text(l.routeAirportNeededTitle), findsWidgets);
+    });
+
+    testWidgets('a nearby-only airport is never chosen automatically', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..handle('GET', '/api/geography/places', (request) {
+          final rows = request.query['q'] == 'Jijel'
+              ? [nearbyRow(gjl, jijel)]
+              : <Map<String, dynamic>>[];
+          return FakeResponse(200, {'count': rows.length, 'results': rows});
+        });
+      final draft = JourneyRouteDraft()
+        ..setOrigin(jijel)
+        ..setDestination(paris)
+        ..setSegmentMode(0, LegMode.flight);
+      await pumpEditor(tester, backend, draft);
+
+      await tester.tap(find.text('Jijel').first);
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(JourneyRouteEditor)));
+
+      expect(draft.stops.first.airport, isNull);
+      expect(find.text(l.routeAirportNeededTitle), findsWidgets);
+    });
+
+    testWidgets('a serves_place row is chosen from the relation alone', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..handle('GET', '/api/geography/places', (request) {
+          final rows = request.query['q'] == 'Jijel'
+              ? [servedRow(gjl, jijel)]
+              : <Map<String, dynamic>>[];
+          return FakeResponse(200, {'count': rows.length, 'results': rows});
+        });
+      final draft = JourneyRouteDraft()
+        ..setOrigin(jijel)
+        ..setDestination(paris)
+        ..setSegmentMode(0, LegMode.flight);
+      await pumpEditor(tester, backend, draft);
+
+      await tester.tap(find.text('Jijel').first);
+      await tester.pumpAndSettle();
+
+      expect(draft.stops.first.airport?.iataCode, 'GJL');
+    });
+
+    testWidgets('the city list keeps a nearby airport as a suggestion', (
+      tester,
+    ) async {
+      final backend = pickerBackend([nearbyRow(gjl, jijel)]);
+      await pumpApp(
+        tester,
+        CanonicalPlacePickerScreen(airportOnly: true, airportsFor: jijel),
+        container: containerFor(backend),
+        device: _tallPhone,
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(CanonicalPlacePickerScreen)));
+
+      expect(find.text('Airports for Jijel'), findsOneWidget);
+      expect(find.text('Jijel Ferhat Abbas'), findsOneWidget);
+      expect(find.text(l.locationAirportNearbyDistance('38')), findsOneWidget);
+      expect(find.text(l.locationNoAirportsForCity('Jijel')), findsNothing);
+    });
+
+    testWidgets('switching a leg to a flight gives the stop its airport', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..handle('GET', '/api/geography/places', (request) {
+          final rows = request.query['q'] == 'Jijel'
+              ? [_placeJson(gjl)]
+              : <Map<String, dynamic>>[];
+          return FakeResponse(200, {'count': rows.length, 'results': rows});
+        });
+      final draft = JourneyRouteDraft()
+        ..setOrigin(jijel)
+        ..setDestination(algiers);
+      await pumpEditor(tester, backend, draft);
+      expect(draft.segments.first.mode, LegMode.drive);
+      final l = L.of(tester.element(find.byType(JourneyRouteEditor)));
+
+      await _tapVisible(tester, find.text(l.journeyModeFlight));
+
+      expect(draft.segments.first.mode, LegMode.flight);
+      expect(draft.stops.first.airport?.iataCode, 'GJL');
+    });
+
+    test('servesCity counts a catalogue locality match', () {
+      final airport = _searchAirport(
+        matchingLocalityId: jijel.matchingLocalityId,
+      );
+      expect(airport.servesCity(jijel), isTrue);
+      expect(airport.isSuggestedFor(jijel), isTrue);
+    });
+
+    test('servesCity counts a serves_place search context alone', () {
+      final airport = _searchAirport(
+        matchingLocalityId: oran.matchingLocalityId,
+        relation: CanonicalPlaceSearchRelation.servesPlace,
+        contextId: jijel.id,
+      );
+      expect(airport.servesCity(jijel), isTrue);
+      expect(airport.isSuggestedFor(jijel), isTrue);
+    });
+
+    test('a nearby search context is only a suggestion', () {
+      final airport = _searchAirport(
+        matchingLocalityId: oran.matchingLocalityId,
+        relation: CanonicalPlaceSearchRelation.nearby,
+        contextId: jijel.id,
+      );
+      expect(airport.servesCity(jijel), isFalse);
+      expect(airport.isSuggestedFor(jijel), isTrue);
+    });
+
+    test('an airport of another city is neither served nor suggested', () {
+      final airport = _searchAirport(
+        matchingLocalityId: algiers.id,
+        relation: CanonicalPlaceSearchRelation.servesPlace,
+        contextId: algiers.id,
+      );
+      expect(airport.servesCity(jijel), isFalse);
+      expect(airport.isSuggestedFor(jijel), isFalse);
     });
   });
 

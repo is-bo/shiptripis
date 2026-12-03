@@ -191,7 +191,7 @@ class RouteStopDraft {
     final chosen = airport;
     if (chosen == null) return false;
     if (place.isAirport) return true;
-    return !chosen.servesCity(place);
+    return !chosen.isSuggestedFor(place);
   }
 }
 
