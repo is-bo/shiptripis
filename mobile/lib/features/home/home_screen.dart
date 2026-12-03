@@ -83,9 +83,13 @@ class HomeScreen extends ConsumerWidget {
             refreshVolatileState(ref);
             refreshDiscovery(ref);
           },
-          child: ListView(
-            // Short on a quiet day, and still pull-to-refresh: the refresh also
-            // re-reads every discovery section.
+          // Not a lazy list: every section stays mounted while Home is open,
+          // so scrolling back to one never rebuilds it and never re-reads its
+          // provider. A section that was disposed used to come back as a
+          // skeleton of a different height, and the page jumped under the
+          // finger. Short on a quiet day, and still pull-to-refresh: the
+          // refresh also re-reads every discovery section.
+          child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             // No side gutter here: a horizontal row spans the whole width (its
             // own content still keeps the gutter), so the page can never clip
@@ -94,34 +98,36 @@ class HomeScreen extends ConsumerWidget {
             padding: AppScrollPadding.pageWithFooter(
               context,
             ).copyWith(left: 0, right: 0),
-            children: [
-              if (canSwitch) ...[
-                PageGutter(child: _RoleSwitcher(role: role)),
-                const SizedBox(height: AppSpace.xl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (canSwitch) ...[
+                  PageGutter(child: _RoleSwitcher(role: role)),
+                  const SizedBox(height: AppSpace.xl),
+                ],
+
+                if (!isSender && !account.isKycVerified) ...[
+                  PageGutter(child: _VerifyIdentityNotice(account: account)),
+                  const SizedBox(height: AppSpace.xl),
+                ],
+
+                const PageGutter(child: _AttentionSection()),
+                const PageGutter(child: _InProgressSection()),
+
+                // Discovery first, then the member's own standing context.
+                // Section headers carry their own top gap, so the sections add
+                // no SizedBox.
+                PageGutter(child: MatchesSection(isSender: isSender)),
+                ListingsSection(isSender: isSender),
+                PageGutter(
+                  child: isSender
+                      ? const _MyRequestsSection()
+                      : const _MyJourneysSection(),
+                ),
+                const PageGutter(child: ProfileOptInCard()),
+                PeopleSection(isSender: isSender),
               ],
-
-              if (!isSender && !account.isKycVerified) ...[
-                PageGutter(child: _VerifyIdentityNotice(account: account)),
-                const SizedBox(height: AppSpace.xl),
-              ],
-
-              const PageGutter(child: _AttentionSection()),
-              const PageGutter(child: _InProgressSection()),
-
-              // Discovery first, then the member's own standing context. Each
-              // section is its own list child, so one scrolled far below the
-              // fold is not read until it is near the screen. Section headers
-              // carry their own top gap, so the sections add no SizedBox.
-              PageGutter(child: MatchesSection(isSender: isSender)),
-              ListingsSection(isSender: isSender),
-              PageGutter(
-                child: isSender
-                    ? const _MyRequestsSection()
-                    : const _MyJourneysSection(),
-              ),
-              const PageGutter(child: ProfileOptInCard()),
-              PeopleSection(isSender: isSender),
-            ],
+            ),
           ),
         ),
         footer: _PostButton(isSender: isSender),
@@ -185,21 +191,25 @@ class _GuestHome extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async => refreshDiscovery(ref),
-        child: ListView(
+        // As on the member's Home: every section stays mounted, so scrolling
+        // back to one never reloads it.
+        child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          // As on the member's Home: rows span the full width, everything else
-          // takes the page gutter.
+          // Rows span the full width, everything else takes the page gutter.
           padding: AppScrollPadding.pageWithFooter(
             context,
           ).copyWith(left: 0, right: 0),
-          children: [
-            const PageGutter(child: SignedOutNotice()),
-            const PageGutter(child: _GuestWelcome()),
-            const SizedBox(height: AppSpace.xl),
-            PageGutter(child: _RoleSwitcher(role: role)),
-            ListingsSection(isSender: isSender),
-            PeopleSection(isSender: isSender),
-          ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageGutter(child: SignedOutNotice()),
+              const PageGutter(child: _GuestWelcome()),
+              const SizedBox(height: AppSpace.xl),
+              PageGutter(child: _RoleSwitcher(role: role)),
+              ListingsSection(isSender: isSender),
+              PeopleSection(isSender: isSender),
+            ],
+          ),
         ),
       ),
       footer: _PostButton(isSender: isSender),
