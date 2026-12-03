@@ -45,6 +45,7 @@ class CanonicalPlacePickerScreen extends ConsumerStatefulWidget {
     this.title,
     this.airportOnly = false,
     this.current,
+    this.airportsFor,
     super.key,
   });
 
@@ -54,6 +55,10 @@ class CanonicalPlacePickerScreen extends ConsumerStatefulWidget {
   /// What the caller already has, if they came back to change it. Preselects
   /// the country and marks the row, so re-entry resumes rather than restarts.
   final CanonicalPlace? current;
+
+  /// The city whose own airports are listed before the traveller types, when
+  /// an airport is being chosen for a stop. Cleared as soon as they type.
+  final CanonicalPlace? airportsFor;
 
   @override
   ConsumerState<CanonicalPlacePickerScreen> createState() =>
@@ -69,18 +74,32 @@ class _CanonicalPlacePickerScreenState
   List<GeographyCountry> _countries = const [];
   List<CanonicalPlace> _places = const [];
   String? _country;
+  CanonicalPlace? _suggestedCity;
   Object? _error;
   bool _loadingCountries = true;
   bool _loadingPlaces = false;
   int _requestGeneration = 0;
+
+  /// True while the list is the city's own airports rather than typed results.
+  bool get _suggesting =>
+      _suggestedCity != null &&
+      _country != null &&
+      _search.text.trim().isEmpty;
 
   @override
   void initState() {
     super.initState();
     // Resume where the caller left off rather than making them re-answer a
     // question they have already answered.
-    _country = widget.current?.countryCode.toUpperCase();
+    _country = (widget.current ?? widget.airportsFor)?.countryCode
+        .toUpperCase();
+    _suggestedCity = widget.airportsFor;
     _loadCountries();
+    // An airport pick that follows a chosen city opens on that city's
+    // airports, without putting anything in the search box.
+    if (_suggesting) {
+      _searchPlaces(_country!, _suggestedCity!.name, forCity: _suggestedCity);
+    }
   }
 
   @override
@@ -122,6 +141,8 @@ class _CanonicalPlacePickerScreenState
     if (changed) _search.clear();
     setState(() {
       _country = code;
+      // The suggested airports belong to the old country's city.
+      if (changed) _suggestedCity = null;
       if (changed) {
         _places = const [];
         _error = null;
@@ -139,12 +160,19 @@ class _CanonicalPlacePickerScreenState
     final country = _country;
     if (country == null) return;
     if (value.trim().isEmpty) {
-      _cancelToken?.cancel();
-      setState(() {
+      final city = _suggestedCity;
+      if (city != null) {
+        // Emptying the box goes back to the city's own airports.
         _places = const [];
-        _error = null;
-        _loadingPlaces = false;
-      });
+        _searchPlaces(country, city.name, forCity: city);
+      } else {
+        _cancelToken?.cancel();
+        setState(() {
+          _places = const [];
+          _error = null;
+          _loadingPlaces = false;
+        });
+      }
       return;
     }
     setState(() {
@@ -156,7 +184,11 @@ class _CanonicalPlacePickerScreenState
     });
   }
 
-  Future<void> _searchPlaces(String country, String query) async {
+  Future<void> _searchPlaces(
+    String country,
+    String query, {
+    CanonicalPlace? forCity,
+  }) async {
     final generation = ++_requestGeneration;
     _cancelToken?.cancel();
     final token = CancelToken();
@@ -179,8 +211,15 @@ class _CanonicalPlacePickerScreenState
       if (!mounted || generation != _requestGeneration || token.isCancelled) {
         return;
       }
+      // A city's list is only that city's airports: a nearby field is a
+      // suggestion for the search box, not an answer to "which airport".
+      final places = forCity == null
+          ? rows
+          : rows.where((place) => place.servesCity(forCity)).toList(
+              growable: false,
+            );
       setState(() {
-        _places = rows;
+        _places = places;
         _loadingPlaces = false;
       });
     } catch (error) {
@@ -199,6 +238,12 @@ class _CanonicalPlacePickerScreenState
       _loadCountries();
     } else if (_search.text.trim().isNotEmpty) {
       _searchPlaces(_country!, _search.text.trim());
+    } else if (_suggestedCity != null) {
+      _searchPlaces(
+        _country!,
+        _suggestedCity!.name,
+        forCity: _suggestedCity,
+      );
     }
   }
 
@@ -213,6 +258,7 @@ class _CanonicalPlacePickerScreenState
     _searchFocus.unfocus();
     setState(() {
       _country = null;
+      _suggestedCity = null;
       _places = const [];
       _error = null;
       _loadingPlaces = false;
@@ -393,6 +439,41 @@ class _CanonicalPlacePickerScreenState
       );
     }
 
+    // The city's own airports, before anything is typed.
+    if (_suggesting) {
+      final city = _suggestedCity!;
+      final header = SectionHeader(
+        title: l.locationAirportsForCity(city.name),
+      );
+      if (_places.isEmpty) {
+        return ListView(
+          padding: padding,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            header,
+            const SizedBox(height: AppSpace.md),
+            InfoNotice(
+              message: l.locationNoAirportsForCity(city.name),
+              tone: StatusTone.waiting,
+              icon: Icons.flight_takeoff_rounded,
+            ),
+          ],
+        );
+      }
+      return ListView.separated(
+        padding: padding,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        itemCount: _places.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
+        itemBuilder: (context, index) => index == 0
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                child: header,
+              )
+            : _row(_places[index - 1]),
+      );
+    }
+
     if (query.isEmpty) {
       final current = widget.current;
       return ListView(
@@ -436,20 +517,21 @@ class _CanonicalPlacePickerScreenState
       );
     }
 
-    final currentId = widget.current?.id;
     return ListView.separated(
       padding: padding,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: _places.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
-      itemBuilder: (context, index) {
-        final place = _places[index];
-        return PlaceResultRow(
-          place: place,
-          selected: currentId != null && place.id == currentId,
-          onTap: () => Navigator.of(context).pop(place),
-        );
-      },
+      itemBuilder: (context, index) => _row(_places[index]),
+    );
+  }
+
+  Widget _row(CanonicalPlace place) {
+    final currentId = widget.current?.id;
+    return PlaceResultRow(
+      place: place,
+      selected: currentId != null && place.id == currentId,
+      onTap: () => Navigator.of(context).pop(place),
     );
   }
 }

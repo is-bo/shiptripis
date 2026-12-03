@@ -695,11 +695,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: Routes.locationPicker,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
-          final current = state.extra;
+          final extra = state.extra;
+          final args = extra is LocationPickerArgs
+              ? extra
+              : LocationPickerArgs(
+                  current: extra is CanonicalPlace ? extra : null,
+                );
           return CanonicalPlacePickerScreen(
             title: state.uri.queryParameters['title'],
             airportOnly: state.uri.queryParameters['airportOnly'] == 'true',
-            current: current is CanonicalPlace ? current : null,
+            current: args.current,
+            airportsFor: args.airportsFor,
           );
         },
       ),
@@ -1039,14 +1045,17 @@ extension AppNavigation on BuildContext {
   /// [current] is what the caller already holds, if anything. Passing it is
   /// what makes "change the pickup city" resume from the right country with
   /// the current choice marked, instead of restarting from a blank screen.
+  /// [airportsFor] names the city whose airports are listed before the
+  /// traveller types, for an airport-only pick that follows a chosen city.
   Future<CanonicalPlace?> pickCanonicalPlace({
     String? title,
     bool airportOnly = false,
     CanonicalPlace? current,
+    CanonicalPlace? airportsFor,
   }) => pushNamed<CanonicalPlace>(
     Routes.locationPicker,
     queryParameters: {'title': ?title, if (airportOnly) 'airportOnly': 'true'},
-    extra: current,
+    extra: LocationPickerArgs(current: current, airportsFor: airportsFor),
   );
 
   Future<AppLocation?> pickPreferredLocation(
@@ -1057,6 +1066,15 @@ extension AppNavigation on BuildContext {
     queryParameters: {'title': ?title},
     extra: place,
   );
+}
+
+/// What the place picker was opened with. A class rather than the bare place,
+/// because an airport pick also needs the city the airports are for.
+class LocationPickerArgs {
+  const LocationPickerArgs({this.current, this.airportsFor});
+
+  final CanonicalPlace? current;
+  final CanonicalPlace? airportsFor;
 }
 
 /// Shown when a deep link points somewhere that no longer exists.

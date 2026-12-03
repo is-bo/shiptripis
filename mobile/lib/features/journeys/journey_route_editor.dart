@@ -26,12 +26,16 @@
 ///   "Algiers · ALG" — the city they chose, and how they leave it.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/time/place_clock.dart';
+import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/place.dart';
@@ -55,7 +59,6 @@ RouteCopy routeCopyOf(BuildContext context) {
     arriveRequired: l.journeyLegArriveRequired,
     arriveBeforeDepart: l.journeyLegArriveBeforeDepart,
     capacityInvalid: l.journeyCapacityInvalid,
-    volumeInvalid: l.routeVolumeInvalid,
     parcelsInvalid: l.routeParcelsInvalid,
     windowIncomplete: l.routeWindowIncomplete,
     windowOrder: l.routeWindowOrder,
@@ -64,7 +67,7 @@ RouteCopy routeCopyOf(BuildContext context) {
   );
 }
 
-class JourneyRouteEditor extends StatelessWidget {
+class JourneyRouteEditor extends ConsumerWidget {
   const JourneyRouteEditor({
     required this.draft,
     required this.enabled,
@@ -82,7 +85,7 @@ class JourneyRouteEditor extends StatelessWidget {
   final bool validateFutureDepartures;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
 
     return ListenableBuilder(
@@ -97,7 +100,7 @@ class JourneyRouteEditor extends StatelessWidget {
             enabled: enabled,
             isRequired: true,
             errorText: showErrors ? l.validationRequired : null,
-            onTap: () => _pickEndpoint(context, isOrigin: true),
+            onTap: () => _pickEndpoint(context, ref, isOrigin: true),
           );
         }
 
@@ -128,7 +131,7 @@ class JourneyRouteEditor extends StatelessWidget {
                 enabled: enabled,
                 isRequired: true,
                 errorText: showErrors ? l.validationRequired : null,
-                onTap: () => _pickEndpoint(context, isOrigin: false),
+                onTap: () => _pickEndpoint(context, ref, isOrigin: false),
               ),
             ],
             if (!draft.canAddStop) ...[
@@ -150,7 +153,8 @@ class JourneyRouteEditor extends StatelessWidget {
   /// Only reached before the route exists: once both ends are chosen, every
   /// stop — endpoints included — is changed from its own row on the line.
   Future<void> _pickEndpoint(
-    BuildContext context, {
+    BuildContext context,
+    WidgetRef ref, {
     required bool isOrigin,
   }) async {
     final l = L.of(context);
@@ -163,14 +167,65 @@ class JourneyRouteEditor extends StatelessWidget {
     } else {
       draft.setDestination(picked);
     }
+    _preselectSingleAirports(ref, draft);
   }
+}
+
+/// Whether a flight touches stop [index] and the stop still needs an airport.
+bool _stopNeedsAirport(JourneyRouteDraft draft, int index) {
+  if (index < 0 || index >= draft.stops.length) return false;
+  final flies = [index - 1, index]
+      .where((i) => i >= 0 && i < draft.segments.length)
+      .any((i) => draft.segments[i].mode.isFlight);
+  if (!flies) return false;
+  final stop = draft.stops[index];
+  return !stop.resolvesToAirport && stop.airport == null;
+}
+
+/// Chooses the airport itself when a city has exactly one.
+///
+/// Best effort and silent: a catalogue failure leaves the existing prompt in
+/// place, and a stop is only touched while it is still the same stop with the
+/// same city, so a slow answer for a city the traveller already left cannot
+/// put an airport on the wrong place.
+void _preselectSingleAirports(WidgetRef ref, JourneyRouteDraft draft) {
+  final repository = ref.read(geographyRepositoryProvider);
+  unawaited(() async {
+    for (var index = 0; index < draft.stops.length; index++) {
+      if (!_stopNeedsAirport(draft, index)) continue;
+      final stop = draft.stops[index];
+      final city = stop.place;
+      if (city.isAirport) continue;
+      try {
+        final rows = await repository.searchPlaces(
+          countryCode: city.countryCode,
+          query: city.name,
+          airportOnly: true,
+        );
+        final airports = rows
+            .where((place) => place.servesCity(city))
+            .toList(growable: false);
+        if (airports.length != 1) continue;
+        // The form may have moved on while the catalogue answered.
+        if (draft.isDisposed ||
+            !identical(draft.stops[index], stop) ||
+            stop.place.id != city.id ||
+            !_stopNeedsAirport(draft, index)) {
+          continue;
+        }
+        draft.setStopAirport(index, airports.single);
+      } catch (_) {
+        // The prompt still asks; a failed lookup never blocks the form.
+      }
+    }
+  }());
 }
 
 // ---------------------------------------------------------------------------
 // One stop
 // ---------------------------------------------------------------------------
 
-class _StopBlock extends StatelessWidget {
+class _StopBlock extends ConsumerWidget {
   const _StopBlock({
     required this.draft,
     required this.index,
@@ -186,7 +241,7 @@ class _StopBlock extends StatelessWidget {
   bool get _isFirst => index == 0;
   bool get _isLast => index == draft.stops.length - 1;
 
-  Future<void> _change(BuildContext context) async {
+  Future<void> _change(BuildContext context, WidgetRef ref) async {
     final l = L.of(context);
     final stop = draft.stops[index];
     final picked = await context.pickCanonicalPlace(
@@ -197,6 +252,7 @@ class _StopBlock extends StatelessWidget {
     );
     if (picked == null) return;
     draft.setStop(index, picked);
+    _preselectSingleAirports(ref, draft);
   }
 
   Future<void> _chooseAirport(BuildContext context) async {
@@ -207,6 +263,8 @@ class _StopBlock extends StatelessWidget {
       // Seeds the picker's country from the city, so choosing the airport for
       // Algiers does not start from a blank country list.
       current: stop.airport ?? stop.place,
+      // A city's own airports are listed before the traveller types.
+      airportsFor: stop.place.isAirport ? null : stop.place,
     );
     if (picked == null) return;
     draft.setStopAirport(index, picked);
@@ -229,7 +287,7 @@ class _StopBlock extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
@@ -272,10 +330,10 @@ class _StopBlock extends StatelessWidget {
                       if (stop.airport != null)
                         placeSemanticLabel(context, stop.airport!),
                     ].join(', '),
-                    onTap: enabled ? () => _change(context) : null,
+                    onTap: enabled ? () => _change(context, ref) : null,
                     child: ExcludeSemantics(
                       child: InkWell(
-                        onTap: enabled ? () => _change(context) : null,
+                        onTap: enabled ? () => _change(context, ref) : null,
                         borderRadius: AppRadius.rSm,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -330,7 +388,7 @@ class _StopBlock extends StatelessWidget {
                   AppIconButton(
                     icon: Icons.edit_outlined,
                     label: l.routeChangeStopTitle,
-                    onPressed: enabled ? () => _change(context) : null,
+                    onPressed: enabled ? () => _change(context, ref) : null,
                   ),
               ],
             ),
@@ -493,7 +551,7 @@ class _AirportPrompt extends StatelessWidget {
   }
 }
 
-/// What this stop takes, in a line, and the way into changing it.
+/// The handover detail of this stop, in a line, and the way into changing it.
 class _HandoverRow extends StatelessWidget {
   const _HandoverRow({
     required this.draft,
@@ -514,15 +572,6 @@ class _HandoverRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
     final stop = draft.stops[index];
-    final pickups = draft.stopAcceptsPickup(index);
-    final dropoffs = draft.stopAcceptsDropoff(index);
-    final summary = pickups && dropoffs
-        ? l.routeHandoverBoth
-        : pickups
-        ? l.routeHandoverPickups
-        : dropoffs
-        ? l.routeHandoverDropoffs
-        : l.routeHandoverNone;
     final windowError = showErrors
         ? draft.stopIssuesFor(index, routeCopyOf(context)).window
         : null;
@@ -537,7 +586,7 @@ class _HandoverRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  summary,
+                  l.routeHandoverOptional,
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
                 if (stop.hasWindow)
@@ -581,13 +630,12 @@ class _HandoverRow extends StatelessWidget {
   }
 }
 
-/// One stop's handover options: whether it takes pickups and drop-offs, an
-/// optional window, and an optional note.
+/// One stop's handover detail: an optional meeting window and an optional
+/// note for the senders who will meet the traveller there.
 ///
 /// It edits the draft directly, like every other control on this screen, so
 /// closing the sheet is "Done" rather than "Save" and nothing can be half
-/// applied. The first stop can only take pickups and the last only drop-offs,
-/// so each of those shows the one switch that means something.
+/// applied.
 class _HandoverSheet extends StatelessWidget {
   const _HandoverSheet({required this.draft, required this.index});
 
@@ -620,8 +668,6 @@ class _HandoverSheet extends StatelessWidget {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final stop = draft.stops[index];
-    final isFirst = index == 0;
-    final isLast = index == draft.stops.length - 1;
 
     return AppSheet(
       title: l.routeHandoverSheetTitle(placeLabel(stop.place)),
@@ -636,23 +682,6 @@ class _HandoverSheet extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!isLast)
-                AppCheckTile(
-                  value: stop.acceptsPickup,
-                  title: l.routeHandoverPickupLabel,
-                  subtitle: l.routeHandoverPickupHelp,
-                  onChanged: (v) =>
-                      draft.setStopOptions(index, acceptsPickup: v),
-                ),
-              if (!isFirst)
-                AppCheckTile(
-                  value: stop.acceptsDropoff,
-                  title: l.routeHandoverDropoffLabel,
-                  subtitle: l.routeHandoverDropoffHelp,
-                  onChanged: (v) =>
-                      draft.setStopOptions(index, acceptsDropoff: v),
-                ),
-              const SizedBox(height: AppSpace.lg),
               Text(
                 l.routeHandoverWindowTitle,
                 style: Theme.of(context).textTheme.titleSmall,
@@ -1134,7 +1163,6 @@ class _SegmentBlock extends StatelessWidget {
                 key: ObjectKey(segment),
                 segment: segment,
                 enabled: enabled,
-                volumeError: gated?.volume,
                 parcelsError: gated?.parcels,
                 onChanged: draft.touch,
               ),
@@ -1314,21 +1342,19 @@ class _OtherDurationSheetState extends State<_OtherDurationSheet> {
   }
 }
 
-/// Optional per-leg limits behind a disclosure: most people only ever type a
-/// weight, so volume and parcel count stay out of the way until asked for.
+/// The optional per-leg parcel limit behind a disclosure: most people only
+/// ever type a weight, so it stays out of the way until asked for.
 class _MoreCapacity extends StatefulWidget {
   const _MoreCapacity({
     required this.segment,
     required this.enabled,
     required this.onChanged,
-    this.volumeError,
     this.parcelsError,
     super.key,
   });
 
   final RouteSegmentDraft segment;
   final bool enabled;
-  final String? volumeError;
   final String? parcelsError;
   final VoidCallback onChanged;
 
@@ -1343,8 +1369,7 @@ class _MoreCapacityState extends State<_MoreCapacity> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     // An error is never left behind a closed disclosure.
-    final open =
-        _open || widget.volumeError != null || widget.parcelsError != null;
+    final open = _open || widget.parcelsError != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1372,15 +1397,6 @@ class _MoreCapacityState extends State<_MoreCapacity> {
             ),
           ),
           const SizedBox(height: AppSpace.md),
-          AppTextField(
-            label: l.routeVolumeLabel,
-            controller: widget.segment.volume,
-            enabled: widget.enabled,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            errorText: widget.volumeError,
-            onChanged: (_) => widget.onChanged(),
-          ),
           AppTextField(
             label: l.routeParcelsLabel,
             controller: widget.segment.parcels,

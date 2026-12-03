@@ -1206,6 +1206,22 @@
   "locationSearchHintAirports": "Search airports",
   "locationSearchStartAirports": "Type an airport name or its three-letter code.",
   "locationAirportsOnly": "This leg flies, so only airports are offered.",
+  "locationAirportsForCity": "Airports for {city}",
+  "@locationAirportsForCity": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "locationNoAirportsForCity": "No airport found for {city}. Search for the nearest one.",
+  "@locationNoAirportsForCity": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
   "locationCurrentSelection": "Currently selected",
   "locationSearchNoMatch": "Nothing here matches “{query}”. Check the spelling, or try the nearest larger town.",
   "@locationSearchNoMatch": {
@@ -2839,17 +2855,34 @@
   "routeSeaLinesFailedBody": "Flights and road legs work as usual. Try again to add a ferry leg.",
   "routeErrorSeaRefused": "A ferry leg on your route can't be used right now. The reason is shown on that leg.",
   "journeyErrorStopInvalid": "One of your stops has handover options we can't use. Check the options on each stop.",
+  "journeyErrorRoutesInvalid": "Those pickup and delivery routes can't be used. Keep at least one route on and try again.",
+  "routeOfferedTitle": "Where can you carry parcels?",
+  "routeOfferedHelp": "Choose which pickup and delivery routes you offer.",
+  "routePresetAll": "All routes",
+  "routePresetInternational": "International only",
+  "routePresetFinalDestination": "To my final destination",
+  "routePresetCustom": "Custom",
+  "routePairDomestic": "Domestic",
+  "routePairInternational": "International",
+  "routeLastPairLocked": "At least one route has to stay on.",
+  "routeSummaryOn": "{on} of {total, plural, =1{1 route} other{{total} routes}} on",
+  "@routeSummaryOn": {
+    "description": "How many pickup to drop-off routes are switched on.",
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "routeCapacityMore": "More capacity options",
   "routeCapacityMoreHelp": "Optional. Leave a box empty to set no limit.",
-  "routeVolumeLabel": "Volume (litres)",
   "routeParcelsLabel": "Number of parcels",
-  "routeVolumeInvalid": "Enter a whole number of litres from 1 to 200,000.",
   "routeParcelsInvalid": "Enter a whole number of parcels from 1 to 10,000.",
   "routeHandoverAction": "Handover options",
-  "routeHandoverBoth": "Takes pickups and drop-offs",
-  "routeHandoverPickups": "Pickups only",
-  "routeHandoverDropoffs": "Drop-offs only",
-  "routeHandoverNone": "No handovers here",
+  "routeHandoverOptional": "Optional: add a meeting time or a note.",
   "routeHandoverSheetTitle": "Handover at {stop}",
   "@routeHandoverSheetTitle": {
     "description": "Title of the sheet for one stop's handover options.",
@@ -2859,10 +2892,6 @@
       }
     }
   },
-  "routeHandoverPickupLabel": "Accept pickups here",
-  "routeHandoverPickupHelp": "A sender can hand you a parcel at this stop.",
-  "routeHandoverDropoffLabel": "Accept drop-offs here",
-  "routeHandoverDropoffHelp": "You can hand a parcel to its recipient at this stop.",
   "routeHandoverWindowTitle": "Time window",
   "routeHandoverWindowHelp": "Optional. When you can meet at this stop.",
   "routeHandoverWindowFrom": "From",
@@ -2878,6 +2907,9 @@
   "routeCarryHelp": "Switch off anything you won't take. Senders only find you for parcels you accept.",
   "routeCarryFragile": "Fragile items",
   "routeCarryLastOne": "At least one kind of item has to stay on.",
+  "routeMaxParcelLabel": "Biggest parcel I accept",
+  "routeMaxParcelAny": "Any size",
+  "routeMaxParcelAnyHelp": "No size limit",
   "journeyPauseAction": "Pause journey",
   "journeyPauseConfirmTitle": "Pause this journey?",
   "journeyPauseConfirmBody": "Senders stop finding it and nobody can start a new offer on it. Deliveries already paid for carry on, and an offer already pending can't be accepted until you resume.",
@@ -2889,15 +2921,6 @@
   "journeyPausedStaffBody": "Wassla paused this journey. Contact support to have it resumed.",
   "journeyErrorNotPausable": "This journey can't be paused in its current state.",
   "journeyErrorPausedByStaff": "Wassla paused this journey, so only support can resume it.",
-  "journeyCapacityVolumeValue": "{litres} L",
-  "@journeyCapacityVolumeValue": {
-    "description": "A leg's optional volume limit.",
-    "placeholders": {
-      "litres": {
-        "type": "int"
-      }
-    }
-  },
   "journeyCapacityParcelsValue": "{count, plural, =1{1 parcel} other{{count} parcels}}",
   "@journeyCapacityParcelsValue": {
     "placeholders": {
@@ -2931,6 +2954,24 @@
     }
   },
   "journeyCarryNoFragile": "No fragile items",
+  "journeyCarriesRoutes": "Carries parcels: {routes}",
+  "@journeyCarriesRoutes": {
+    "description": "The pickup to drop-off routes a trip carries, when it leaves some out.",
+    "placeholders": {
+      "routes": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyBiggestParcel": "Biggest parcel: {size}",
+  "@journeyBiggestParcel": {
+    "description": "The biggest parcel a journey accepts, with its approximate size.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "proofExplainerSea": "Upload your ferry ticket or booking confirmation. We check it before your journey can match parcels.",
   "proofChecklistTitle": "A good photo shows",
   "proofChecklistFlight": "Your name, the flight number, the date and both airports.",

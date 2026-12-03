@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1056,8 +1057,7 @@ class LAr extends L {
       many: 'تم تحديث الرحلة. أُعيد $count إثباتاً إلى المراجعة.',
       few: 'تم تحديث الرحلة. أُعيدت $count إثباتات إلى المراجعة.',
       two: 'تم تحديث الرحلة. أُعيد إثباتا رحلتين إلى المراجعة.',
-      one:
-          'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
+      one: 'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
       zero: 'تم تحديث الرحلة.',
     );
     return '$_temp0';
@@ -2548,6 +2548,16 @@ class LAr extends L {
   @override
   String get locationAirportsOnly =>
       'هذه المرحلة بالطائرة، لذا تُعرض المطارات فقط.';
+
+  @override
+  String locationAirportsForCity(String city) {
+    return 'مطارات $city';
+  }
+
+  @override
+  String locationNoAirportsForCity(String city) {
+    return 'لم يُعثر على مطار في $city. ابحث عن أقرب مطار.';
+  }
 
   @override
   String get locationCurrentSelection => 'المحدَّد حاليًا';
@@ -5275,20 +5285,59 @@ class LAr extends L {
       'خيارات التسليم في إحدى محطاتك غير صالحة. راجع خيارات كل محطة.';
 
   @override
+  String get journeyErrorRoutesInvalid =>
+      'مسارات الاستلام والتسليم هذه غير صالحة. أبقِ مسارًا واحدًا مفعّلًا على الأقل وحاول مجددًا.';
+
+  @override
+  String get routeOfferedTitle => 'أين يمكنك حمل الطرود؟';
+
+  @override
+  String get routeOfferedHelp => 'اختر مسارات الاستلام والتسليم التي تعرضها.';
+
+  @override
+  String get routePresetAll => 'كل المسارات';
+
+  @override
+  String get routePresetInternational => 'الدولية فقط';
+
+  @override
+  String get routePresetFinalDestination => 'إلى وجهتي الأخيرة';
+
+  @override
+  String get routePresetCustom => 'مخصّص';
+
+  @override
+  String get routePairDomestic => 'داخلية';
+
+  @override
+  String get routePairInternational => 'دولية';
+
+  @override
+  String get routeLastPairLocked => 'يجب أن يبقى مسار واحد مفعّلًا على الأقل.';
+
+  @override
+  String routeSummaryOn(int on, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total مسار',
+      many: '$total مسارًا',
+      few: '$total مسارات',
+      two: 'مسارين',
+      one: 'مسار واحد',
+      zero: 'لا مسارات',
+    );
+    return '$on من $_temp0 مفعّلة';
+  }
+
+  @override
   String get routeCapacityMore => 'خيارات سعة إضافية';
 
   @override
   String get routeCapacityMoreHelp => 'اختياري. اترك الحقل فارغًا لعدم وضع حد.';
 
   @override
-  String get routeVolumeLabel => 'الحجم (لتر)';
-
-  @override
   String get routeParcelsLabel => 'عدد الطرود';
-
-  @override
-  String get routeVolumeInvalid =>
-      'أدخل عددًا صحيحًا من اللترات بين 1 و200,000.';
 
   @override
   String get routeParcelsInvalid =>
@@ -5298,35 +5347,12 @@ class LAr extends L {
   String get routeHandoverAction => 'خيارات التسليم';
 
   @override
-  String get routeHandoverBoth => 'استلام وتسليم الطرود';
-
-  @override
-  String get routeHandoverPickups => 'استلام الطرود فقط';
-
-  @override
-  String get routeHandoverDropoffs => 'تسليم الطرود فقط';
-
-  @override
-  String get routeHandoverNone => 'لا تسليم هنا';
+  String get routeHandoverOptional => 'اختياري: أضف وقت لقاء أو ملاحظة.';
 
   @override
   String routeHandoverSheetTitle(String stop) {
     return 'التسليم في $stop';
   }
-
-  @override
-  String get routeHandoverPickupLabel => 'قبول الاستلام هنا';
-
-  @override
-  String get routeHandoverPickupHelp =>
-      'يمكن للمرسل تسليمك طردًا في هذه المحطة.';
-
-  @override
-  String get routeHandoverDropoffLabel => 'قبول التسليم هنا';
-
-  @override
-  String get routeHandoverDropoffHelp =>
-      'يمكنك تسليم الطرد لمستلمه في هذه المحطة.';
 
   @override
   String get routeHandoverWindowTitle => 'فترة زمنية';
@@ -5379,6 +5405,15 @@ class LAr extends L {
   String get routeCarryLastOne => 'يجب أن يبقى نوع واحد على الأقل مفعّلًا.';
 
   @override
+  String get routeMaxParcelLabel => 'أكبر طرد أقبله';
+
+  @override
+  String get routeMaxParcelAny => 'أي حجم';
+
+  @override
+  String get routeMaxParcelAnyHelp => 'بلا حد للحجم';
+
+  @override
   String get journeyPauseAction => 'إيقاف الرحلة مؤقتًا';
 
   @override
@@ -5417,11 +5452,6 @@ class LAr extends L {
       'أوقفت Wassla هذه الرحلة، لذلك لا يستطيع استئنافها إلا الدعم.';
 
   @override
-  String journeyCapacityVolumeValue(int litres) {
-    return '$litres لتر';
-  }
-
-  @override
   String journeyCapacityParcelsValue(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5457,6 +5487,16 @@ class LAr extends L {
 
   @override
   String get journeyCarryNoFragile => 'لا أشياء قابلة للكسر';
+
+  @override
+  String journeyCarriesRoutes(String routes) {
+    return 'يحمل الطرود: $routes';
+  }
+
+  @override
+  String journeyBiggestParcel(String size) {
+    return 'أكبر طرد: $size';
+  }
 
   @override
   String get proofExplainerSea =>

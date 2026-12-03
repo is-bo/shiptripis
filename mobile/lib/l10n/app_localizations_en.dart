@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1059,8 +1060,7 @@ class LEn extends L {
       locale: localeName,
       other:
           'Journey updated. $count flight proofs went back for review because those flights changed.',
-      one:
-          'Journey updated. One flight proof went back for review because that flight changed.',
+      one: 'Journey updated. One flight proof went back for review because that flight changed.',
     );
     return '$_temp0';
   }
@@ -2552,6 +2552,16 @@ class LEn extends L {
   @override
   String get locationAirportsOnly =>
       'This leg flies, so only airports are offered.';
+
+  @override
+  String locationAirportsForCity(String city) {
+    return 'Airports for $city';
+  }
+
+  @override
+  String locationNoAirportsForCity(String city) {
+    return 'No airport found for $city. Search for the nearest one.';
+  }
 
   @override
   String get locationCurrentSelection => 'Currently selected';
@@ -5290,6 +5300,49 @@ class LEn extends L {
       'One of your stops has handover options we can\'t use. Check the options on each stop.';
 
   @override
+  String get journeyErrorRoutesInvalid =>
+      'Those pickup and delivery routes can\'t be used. Keep at least one route on and try again.';
+
+  @override
+  String get routeOfferedTitle => 'Where can you carry parcels?';
+
+  @override
+  String get routeOfferedHelp =>
+      'Choose which pickup and delivery routes you offer.';
+
+  @override
+  String get routePresetAll => 'All routes';
+
+  @override
+  String get routePresetInternational => 'International only';
+
+  @override
+  String get routePresetFinalDestination => 'To my final destination';
+
+  @override
+  String get routePresetCustom => 'Custom';
+
+  @override
+  String get routePairDomestic => 'Domestic';
+
+  @override
+  String get routePairInternational => 'International';
+
+  @override
+  String get routeLastPairLocked => 'At least one route has to stay on.';
+
+  @override
+  String routeSummaryOn(int on, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total routes',
+      one: '1 route',
+    );
+    return '$on of $_temp0 on';
+  }
+
+  @override
   String get routeCapacityMore => 'More capacity options';
 
   @override
@@ -5297,14 +5350,7 @@ class LEn extends L {
       'Optional. Leave a box empty to set no limit.';
 
   @override
-  String get routeVolumeLabel => 'Volume (litres)';
-
-  @override
   String get routeParcelsLabel => 'Number of parcels';
-
-  @override
-  String get routeVolumeInvalid =>
-      'Enter a whole number of litres from 1 to 200,000.';
 
   @override
   String get routeParcelsInvalid =>
@@ -5314,35 +5360,12 @@ class LEn extends L {
   String get routeHandoverAction => 'Handover options';
 
   @override
-  String get routeHandoverBoth => 'Takes pickups and drop-offs';
-
-  @override
-  String get routeHandoverPickups => 'Pickups only';
-
-  @override
-  String get routeHandoverDropoffs => 'Drop-offs only';
-
-  @override
-  String get routeHandoverNone => 'No handovers here';
+  String get routeHandoverOptional => 'Optional: add a meeting time or a note.';
 
   @override
   String routeHandoverSheetTitle(String stop) {
     return 'Handover at $stop';
   }
-
-  @override
-  String get routeHandoverPickupLabel => 'Accept pickups here';
-
-  @override
-  String get routeHandoverPickupHelp =>
-      'A sender can hand you a parcel at this stop.';
-
-  @override
-  String get routeHandoverDropoffLabel => 'Accept drop-offs here';
-
-  @override
-  String get routeHandoverDropoffHelp =>
-      'You can hand a parcel to its recipient at this stop.';
 
   @override
   String get routeHandoverWindowTitle => 'Time window';
@@ -5396,6 +5419,15 @@ class LEn extends L {
   String get routeCarryLastOne => 'At least one kind of item has to stay on.';
 
   @override
+  String get routeMaxParcelLabel => 'Biggest parcel I accept';
+
+  @override
+  String get routeMaxParcelAny => 'Any size';
+
+  @override
+  String get routeMaxParcelAnyHelp => 'No size limit';
+
+  @override
   String get journeyPauseAction => 'Pause journey';
 
   @override
@@ -5434,11 +5466,6 @@ class LEn extends L {
       'Wassla paused this journey, so only support can resume it.';
 
   @override
-  String journeyCapacityVolumeValue(int litres) {
-    return '$litres L';
-  }
-
-  @override
   String journeyCapacityParcelsValue(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5470,6 +5497,16 @@ class LEn extends L {
 
   @override
   String get journeyCarryNoFragile => 'No fragile items';
+
+  @override
+  String journeyCarriesRoutes(String routes) {
+    return 'Carries parcels: $routes';
+  }
+
+  @override
+  String journeyBiggestParcel(String size) {
+    return 'Biggest parcel: $size';
+  }
 
   @override
   String get proofExplainerSea =>
