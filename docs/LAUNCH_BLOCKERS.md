@@ -332,7 +332,7 @@ the follow-ups.
 
 ## Bookings and integrity
 
-**Status (2026-12-03):** B1 to B9 are fixed by the bookings pull request, with the B2 and B6
+**Status (2026-12-03):** B1 to B9 are fixed by pull request #106, with the B2 and B6
 answers below. The alert email and the uptime check stay off until Ismail switches them on. See
 `docs/PHASE_BOOKINGS_LAUNCH_BLOCKERS.md`.
 

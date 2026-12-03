@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03.
 - **Source:** `docs/LAUNCH_BLOCKERS.md`, area Bookings and integrity (B1 to B9).
 - **Branch:** `claude/project-thread-gy30cc`, one pull request into `main`.
-- **Status:** built. Nothing deployed; the alert email and the uptime check stay off until Ismail
+- **Status:** merged, pull request #106 (`946e81b`). Nothing deployed; the alert email and the uptime check stay off until Ismail
   switches them on (below).
 
 ## Decisions taken (relayed for Ismail, 2026-12-03)
