@@ -24,9 +24,9 @@ The seeded shape is::
     },
     "cancellation": {
       "sender_free_cutoff_seconds": 86400,
-      "sender_late_compensation_bps": 1000,
+      "sender_late_compensation_bps": 2500,
       "sender_late_compensation_cap_eur_cents": 1500,
-      "sender_late_platform_fee_bps": 0
+      "sender_late_platform_fee_bps": 10000
     },
     "disputes": {
       "max_evidence_items": 20,

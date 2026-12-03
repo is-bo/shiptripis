@@ -257,10 +257,11 @@ class DisputeResolveSerializer(serializers.Serializer):
 class NoShowSerializer(serializers.Serializer):
     """Admin-only no-show record.
 
-    `refund_sender` is omitted in the normal case: launch policy refunds the
-    sender in full for a verified traveler no-show and does not for a sender
-    one. Sending it explicitly overrides that, and the override is stored on the
-    Deal timeline next to the administrator's note.
+    `refund_sender` is omitted in the normal case: the owner's refund policy
+    refunds the sender in full for a verified traveler no-show, and a sender
+    no-show settles like a late cancellation. Sending it explicitly overrides
+    that, and the choice is stored on the Deal timeline next to the
+    administrator's note.
     """
 
     party = serializers.ChoiceField(choices=Deal.NoShowParty.choices)

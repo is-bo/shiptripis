@@ -377,11 +377,11 @@ class AdminDisputeResolveView(StaffAPIView):
 
 
 class AdminDealNoShowView(StaffAPIView):
-    """Record an admin-reviewed no-show, and settle it when it is the traveler's.
+    """Record an admin-reviewed no-show and settle the money it moves.
 
-    Manual on purpose at launch: no heuristic decides who failed to appear. What
-    the platform owns is the record -- who decided, when, about whom -- and the
-    one financial consequence the specification names.
+    Manual on purpose at launch: no heuristic decides who failed to appear. The
+    owner's refund policy of 2026-12-03 fixes the money: a traveler no-show
+    refunds in full, a sender no-show settles like a late cancellation.
     """
 
     permission_classes = (CanRecordNoShow,)

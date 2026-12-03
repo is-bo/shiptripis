@@ -23,7 +23,10 @@ refund.
 **Payment sources.** A funded Deal's money can sit in its balance order and the
 posting-deposit order whose cash was credited into it. A Boost has no order of
 its own: it rides inside the balance. Refunds are taken from the balance first,
-then the deposit. The deposit credit is released in *exactly* the amount refunded out of it --
+then the deposit. The one exception is M4: a deposit captured in a currency the
+payout rail cannot use returns its credit above the revised fee first, in its
+own currency, so what is left on the balance still funds the traveler's award.
+The deposit credit is released in *exactly* the amount refunded out of it --
 not all of it -- because releasing more would leave a phantom deposit liability
 against a sender who is owed nothing.
 """
@@ -80,6 +83,8 @@ class DealMoney:
     #: How much of the balance obligation the deposit currently discharges.
     credited_eur_cents: int
     base_traveler_reward_eur_cents: int
+    #: Wassla's fee on the base reward alone; the Boost commission is separate.
+    base_platform_fee_eur_cents: int
     traveler_reward_eur_cents: int
     platform_fee_eur_cents: int
     sender_total_eur_cents: int
@@ -227,10 +232,85 @@ def read_deal_money(deal: Deal) -> DealMoney:
         deposit_cash_eur_cents=min(deposit_cash, credited) if deposit_id else 0,
         credited_eur_cents=credited,
         base_traveler_reward_eur_cents=int(terms.traveler_reward_minor),
+        base_platform_fee_eur_cents=int(terms.platform_fee_minor),
         traveler_reward_eur_cents=terms.traveler_total_minor,
         platform_fee_eur_cents=terms.platform_total_minor,
         sender_total_eur_cents=terms.sender_total_with_boost_minor,
     )
+
+
+def _foreign_credit_cents(money: DealMoney) -> int:
+    """The deposit credit the payout's own rail cannot use, if any (M4).
+
+    A posting deposit captured in another currency than the Deal's payout
+    currency may pay Wassla's fee and nothing else (`preflight`), and neither
+    payout planner accepts it as a funding source. Normally the fee is at least
+    that credit, so the balance capture alone still covers the award. When a
+    split lowers the fee below it, the excess has to go back to the sender out
+    of the deposit itself, or it would strand part of the award.
+    """
+
+    if money.deposit_order_id is None or money.credited_eur_cents <= 0:
+        return 0
+    payout = Payout.objects.filter(deal_id=money.deal_id).first()
+    if payout is None or not payout.payout_currency:
+        return 0
+    capture = (
+        PaymentAttempt.objects.filter(
+            order_id=money.deposit_order_id,
+            status=PaymentAttempt.Status.SUCCEEDED,
+            is_unapplied=False,
+        )
+        .order_by("pk")
+        .first()
+    )
+    if capture is None:
+        return 0
+    from .payout_snapshots import SETTLEMENT_CURRENCY
+
+    if SETTLEMENT_CURRENCY.get(capture.provider) == payout.payout_currency:
+        return 0
+    return int(money.credited_eur_cents)
+
+
+def _require_split_stays_payable(*, plan: SettlementPlan, deposit_share: int) -> None:
+    """Refuse a split the balance cannot carry once the award has to stay local.
+
+    With foreign credit X and the sender's refund R, the deposit must return
+    `deposit_share = min(R, max(0, X - fee))` so that what remains of the
+    balance capture -- the only source the award's own rail accepts -- still
+    covers the traveler's outstanding award. Checked after the order locks and
+    before any ledger write or refund, so a plan that fails leaves no trace.
+    """
+
+    money = plan.money
+    balance_refundable = _applied_cash(money.balance_order_id)
+    refund_from_balance = plan.sender_refund_eur_cents - deposit_share
+    deposit_refundable = (
+        _applied_cash(money.deposit_order_id)
+        if money.deposit_order_id is not None
+        else 0
+    )
+    award_outstanding = max(
+        0, plan.traveler_payout_eur_cents - int(money.paid_out_eur_cents)
+    )
+    if (
+        deposit_share > money.credited_eur_cents
+        or deposit_share > deposit_refundable
+        or refund_from_balance > balance_refundable
+        or balance_refundable - refund_from_balance < award_outstanding
+    ):
+        raise SettlementError(
+            "This split would leave the traveler's award funded by a currency "
+            "its payout cannot use.",
+            code="settlement_split_not_fundable",
+            deposit_share_eur_cents=deposit_share,
+            credited_eur_cents=money.credited_eur_cents,
+            deposit_refundable_eur_cents=deposit_refundable,
+            balance_refundable_eur_cents=balance_refundable,
+            balance_refund_eur_cents=refund_from_balance,
+            traveler_award_eur_cents=award_outstanding,
+        )
 
 
 # --- planning -----------------------------------------------------------------
@@ -354,9 +434,12 @@ def apply_settlement(
 
     Order of operations matters and is fixed:
 
+    0. check that the split keeps the award payable from the payout's own
+       currency (no write yet),
     1. re-recognise the liabilities at the resolved split (one correction),
     2. release only the deposit credit that is about to be refunded,
-    3. raise the refunds, balance order first,
+    3. raise the refunds: a foreign-currency deposit share first, then the
+       balance,
     4. set the traveler's payout to what they are actually owed.
 
     Doing (1) first means the ledger never briefly shows a refund against funds
@@ -394,6 +477,16 @@ def apply_settlement(
         from .payout_domain import require_uncommitted
 
         require_uncommitted(versioned_payout)
+    deposit_share = 0
+    foreign_credit = _foreign_credit_cents(money)
+    if foreign_credit > 0:
+        # M4: the owner's rule -- the sender's refund takes the foreign credit
+        # above the revised fee out of the deposit first, in its own currency.
+        deposit_share = min(
+            plan.sender_refund_eur_cents,
+            max(0, foreign_credit - plan.platform_fee_eur_cents),
+        )
+        _require_split_stays_payable(plan=plan, deposit_share=deposit_share)
     result.ledger_transaction_id = _post_reallocation(
         plan=plan, settlement_key=settlement_key, note=note
     )
@@ -403,6 +496,7 @@ def apply_settlement(
             settlement_key=settlement_key,
             refund_reason=refund_reason,
             actor_id=actor_id,
+            deposit_share=deposit_share,
         )
     result.payout_status = _apply_payout_share(
         plan=plan,
@@ -502,13 +596,19 @@ def _refund_sender_share(
     settlement_key: str,
     refund_reason: str,
     actor_id: int | None,
+    deposit_share: int = 0,
 ) -> list[int]:
     """Return the sender's share as cash, balance order first.
 
-    The balance order is closed to further collection before anything is
-    refunded. Releasing deposit credit restores its outstanding amount, and an
-    order that is both settled and collectable would let a stray provider
-    success re-fund a Deal that has just been unwound.
+    The orders are closed to further collection before anything is refunded.
+    Releasing deposit credit restores its outstanding amount, and an order that
+    is both settled and collectable would let a stray provider success re-fund
+    a Deal that has just been unwound.
+
+    `deposit_share` is the M4 part: foreign-currency credit above the revised
+    fee must go back on the deposit itself, so the refund takes it first and
+    then the rest from the balance. Its ledger release is one correction per
+    settlement key, which is why the fallback below never runs after it.
     """
 
     from .services import close_order_to_collection
@@ -521,6 +621,27 @@ def _refund_sender_share(
         order_id=money.balance_order_id, reason=refund_reason[:64]
     )
 
+    if deposit_share > 0 and money.deposit_order_id is not None:
+        released = _release_deposit_credit_share(
+            plan=plan,
+            settlement_key=settlement_key,
+            amount=deposit_share,
+        )
+        if released > 0:
+            close_order_to_collection(
+                order_id=money.deposit_order_id, reason=refund_reason[:64]
+            )
+            taken = min(deposit_share, released)
+            remaining_from_deposit, ids = _refund_from_order(
+                order_id=money.deposit_order_id,
+                amount=taken,
+                settlement_key=settlement_key,
+                refund_reason=refund_reason,
+                actor_id=actor_id,
+            )
+            refund_ids.extend(ids)
+            outstanding_refund -= taken - remaining_from_deposit
+
     outstanding_refund, ids = _refund_from_order(
         order_id=money.balance_order_id,
         amount=outstanding_refund,
@@ -530,7 +651,11 @@ def _refund_sender_share(
     )
     refund_ids.extend(ids)
 
-    if outstanding_refund > 0 and money.deposit_order_id is not None:
+    if (
+        outstanding_refund > 0
+        and money.deposit_order_id is not None
+        and deposit_share == 0
+    ):
         released = _release_deposit_credit_share(
             plan=plan,
             settlement_key=settlement_key,
