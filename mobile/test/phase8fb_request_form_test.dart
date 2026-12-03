@@ -291,22 +291,12 @@ List<String> _visibleErrors(WidgetTester tester) => [
 bool _showsError(WidgetTester tester, String message) =>
     _visibleErrors(tester).contains(message);
 
-/// Scrolls [target] into the tree if it is not already there.
+/// Scrolls [target] into view, whether it is above or below the fold.
 ///
-/// A `ListView` elements only what it lays out, so a field below the fold is
-/// not merely invisible to the user — it is absent from the widget tree and
-/// therefore from every finder. Anything asserted about the lower half of the
-/// parcel step has to be scrolled to first.
+/// The page lays out every field, so a target is always in the tree; what
+/// varies is whether it is on screen to be tapped or read.
 Future<void> _reveal(WidgetTester tester, Finder target) async {
-  if (target.evaluate().isNotEmpty) return;
-  await tester.scrollUntilVisible(
-    target,
-    120,
-    // Named rather than inferred: the page holds more than one Scrollable and
-    // the default picks none of them.
-    scrollable: find.byType(Scrollable).first,
-    maxScrolls: 40,
-  );
+  await tester.ensureVisible(target);
   await tester.pumpAndSettle();
 }
 
@@ -912,7 +902,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       // The status line is above the notice the tap scrolled down to.
-      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, 600),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text(l.requestItemPhotoReady), findsWidgets);
@@ -1065,6 +1058,121 @@ void main() {
       // form already knew is exactly what made Post feel like a trap.
       expect(backend.to('POST', _createPath), isEmpty);
       expect(_visibleErrors(tester), isNotEmpty);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group('a step opens at its top', () {
+    /// How far the form's own page is scrolled.
+    double offsetOf(WidgetTester tester) => tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+
+    Finder categoryChips() => find.byType(ChoiceChip);
+
+    testWidgets('Next shows the parcel step from its first question', (
+      tester,
+    ) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester);
+      final l = harness.l(tester);
+
+      await _choosePlace(tester, l.requestPickupLocation);
+      await _choosePlace(tester, l.requestDeliveryLocation);
+      // Scrolling the step being left is what used to carry its offset over.
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -300),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(_button(l.actionNext));
+      await tester.pumpAndSettle();
+
+      expect(offsetOf(tester), 0);
+      expect(find.text(l.requestCategory), findsOneWidget);
+      expect(categoryChips().first.hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('Back keeps the answers and opens the route step at its top', (
+      tester,
+    ) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester);
+      await _completeRouteStep(tester, harness);
+      final l = harness.l(tester);
+
+      await _reveal(tester, find.text(l.requestTitle));
+      await tester.enterText(_input(l.requestTitle), 'Wedding photographs');
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), greaterThan(0));
+
+      await tester.tap(_button(l.actionBack));
+      await tester.pumpAndSettle();
+
+      expect(offsetOf(tester), 0);
+      // The places chosen before are still the places shown.
+      expect(find.text('Paris'), findsWidgets);
+      expect(find.text('Algiers'), findsWidgets);
+
+      // And the title typed on the parcel step survives the return.
+      await tester.tap(_button(l.actionNext));
+      await tester.pumpAndSettle();
+      await _reveal(tester, find.text(l.requestTitle));
+      expect(find.text('Wedding photographs'), findsOneWidget);
+    });
+
+    testWidgets('a refused Next brings the missing category into view', (
+      tester,
+    ) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester);
+      await _completeRouteStep(tester, harness);
+      final l = harness.l(tester);
+
+      // Far enough down the parcel step that the category chips are above the
+      // fold, not merely out of reach.
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), greaterThan(0));
+      expect(categoryChips().first.hitTestable(), findsNothing);
+
+      await tester.tap(_button(l.actionNext));
+      await tester.pumpAndSettle();
+
+      // Still on the parcel step, with its first missing answer brought back
+      // on screen rather than left above the fold.
+      expect(find.text(l.requestTitle), findsOneWidget);
+      expect(categoryChips().first.hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('the refused Next does the same in Arabic', (tester) async {
+      final harness = _FormHarness(FakeBackend());
+      await harness.pump(tester, locale: const Locale('ar'));
+      await _completeRouteStep(tester, harness);
+      final l = harness.l(tester);
+
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      expect(categoryChips().first.hitTestable(), findsNothing);
+
+      await tester.tap(_button(l.actionNext));
+      await tester.pumpAndSettle();
+
+      expect(categoryChips().first.hitTestable(), findsOneWidget);
     });
   });
 
