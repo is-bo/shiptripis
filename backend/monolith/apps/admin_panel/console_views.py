@@ -1592,8 +1592,9 @@ def _console_stops(journey, legs) -> list[dict]:
     return rows
 
 
-def _traveler_accepts(journey) -> dict:
+def _traveler_accepts(journey, legs) -> dict:
     categories = list(journey.refused_categories or [])
+    nodes = [legs[0].origin_place, *(leg.destination_place for leg in legs)] if legs else []
     return {
         "refused": ", ".join(
             ParcelRequest.ItemType(category).label
@@ -1602,6 +1603,15 @@ def _traveler_accepts(journey) -> dict:
             for category in categories
         ),
         "fragile": journey.accepts_fragile,
+        "biggest_size": (
+            Journey.ParcelSize(journey.max_parcel_size).label
+            if journey.max_parcel_size
+            else "Any size"
+        ),
+        "refused_routes": ", ".join(
+            f"{place_label(nodes[pickup])} → {place_label(nodes[dropoff])}"
+            for pickup, dropoff in journey.excluded_routes or []
+        ),
     }
 
 
@@ -1655,7 +1665,7 @@ def journey_detail(request, pk: int):
             "proof_summary": _proof_summary(journey),
             "stops": _console_stops(journey, legs),
             "pause": pause_state(journey, may_manage=may_manage),
-            "traveler_accepts": _traveler_accepts(journey),
+            "traveler_accepts": _traveler_accepts(journey, legs),
             "traveler_price": _traveler_price(journey),
             "schedule_changes": _journey_schedule_changes(journey),
         },

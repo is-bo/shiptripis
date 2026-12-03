@@ -131,6 +131,8 @@
         <dl class="st-facts">
           <div><dt>Refused categories</dt><dd>{{ traveler_accepts.refused|default:"None" }}</dd></div>
           <div><dt>Fragile items</dt><dd>{% if traveler_accepts.fragile %}Accepted{% else %}Not accepted{% endif %}</dd></div>
+          <div><dt>Biggest parcel</dt><dd>{{ traveler_accepts.biggest_size }}</dd></div>
+          <div><dt>Routes not carried</dt><dd>{{ traveler_accepts.refused_routes|default:"None" }}</dd></div>
         </dl>
       </section>
       <section class="st-card" id="st-journey-price">
