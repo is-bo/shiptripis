@@ -27,6 +27,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
@@ -169,6 +170,10 @@ Future<ProviderContainer> _boot(
   addTearDown(tester.view.reset);
 
   final tokens = store ?? _Store();
+  // As main() does: the stored language and appearance are read before the
+  // first frame.
+  final settings = DeviceSettings();
+  await loadDeviceSettings(settings, tokens);
   // A member's phone holds the account as the server last described it.
   server.backend.session = coreFor(
     server.backend,
@@ -182,6 +187,7 @@ Future<ProviderContainer> _boot(
     () => ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
+        deviceSettingsProvider.overrideWithValue(settings),
         sessionCoreProvider.overrideWithValue(server.backend.session),
         fakeApiClient(server.backend),
         notificationSocketProvider.overrideWithValue(

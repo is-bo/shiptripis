@@ -24,6 +24,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
@@ -736,6 +737,10 @@ Future<ProviderContainer> _openDeletion(
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final tokens = _Store(locale: locale);
+  // As main() does: the stored language and appearance are read before the
+  // first frame.
+  final settings = DeviceSettings();
+  await loadDeviceSettings(settings, tokens);
   final signIn = social ?? FakeSocialSignIn();
   final container = await pumpMemberApp(
     tester,
@@ -743,6 +748,7 @@ Future<ProviderContainer> _openDeletion(
     () => ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
+        deviceSettingsProvider.overrideWithValue(settings),
         sessionCoreProvider.overrideWithValue(server.backend.session),
         fakeApiClient(server.backend),
         notificationSocketProvider.overrideWithValue(
