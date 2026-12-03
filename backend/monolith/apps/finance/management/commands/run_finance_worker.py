@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import signal
 import time
+from pathlib import Path
 
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections
 
 from apps.core.ops_snapshot import log_ops_snapshot
 from apps.finance.jobs import requeue_stuck_jobs, run_due_jobs
@@ -28,6 +30,42 @@ class Command(BaseCommand):
         # One `ops_snapshot` log line (backlogs, stream lag, DB connections,
         # container memory) per interval; 0 disables it.
         parser.add_argument("--ops-snapshot-seconds", type=int, default=300)
+        parser.add_argument("--heartbeat-file", default="")
+
+    def run_round(self, options) -> bool:
+        """One round of work. False when it raised, so the heartbeat stays put."""
+
+        close_old_connections()
+        try:
+            requeue_stuck_jobs(stale_after_seconds=options["stale_after_seconds"])
+            report = run_due_jobs(limit=options["limit"])
+            # The outbox sweep is the same kind of backstop as
+            # `release_expired_reservations`: a message whose ScheduledJob
+            # was lost or exhausted still has to go out, and the row's own
+            # `next_attempt_at` is the only thing that can notice. Without
+            # a caller it was a safety net that had been documented but
+            # never hung -- and the one message it protects goes to a
+            # recipient with no account and no way to ask again.
+            dispatched = dispatch_due_messages(limit=options["limit"])
+            push_results = consume_fcm_results(limit=options["limit"])
+            if report.claimed or dispatched or push_results:
+                self.stdout.write(
+                    f"claimed={report.claimed} succeeded={report.succeeded} "
+                    f"deferred={report.deferred} failed={report.failed} "
+                    f"messages={dispatched} "
+                    f"push_results={push_results}"
+                )
+        except Exception as exc:  # noqa: BLE001 - the loop must survive
+            self.stderr.write(f"finance worker iteration failed: {exc!r}")
+            return False
+        finally:
+            close_old_connections()
+        heartbeat = options["heartbeat_file"]
+        if heartbeat:
+            path = Path(heartbeat)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        return True
 
     def handle(self, *args, **options):
         interval = max(5, int(options["interval"]))
@@ -45,27 +83,7 @@ class Command(BaseCommand):
         next_snapshot = time.monotonic() + snapshot_every
         self.stdout.write(f"finance worker started (interval={interval}s)")
         while running["value"]:
-            try:
-                requeue_stuck_jobs(stale_after_seconds=options["stale_after_seconds"])
-                report = run_due_jobs(limit=options["limit"])
-                # The outbox sweep is the same kind of backstop as
-                # `release_expired_reservations`: a message whose ScheduledJob
-                # was lost or exhausted still has to go out, and the row's own
-                # `next_attempt_at` is the only thing that can notice. Without
-                # a caller it was a safety net that had been documented but
-                # never hung -- and the one message it protects goes to a
-                # recipient with no account and no way to ask again.
-                dispatched = dispatch_due_messages(limit=options["limit"])
-                push_results = consume_fcm_results(limit=options["limit"])
-                if report.claimed or dispatched or push_results:
-                    self.stdout.write(
-                        f"claimed={report.claimed} succeeded={report.succeeded} "
-                        f"deferred={report.deferred} failed={report.failed} "
-                        f"messages={dispatched} "
-                        f"push_results={push_results}"
-                    )
-            except Exception as exc:  # noqa: BLE001 - the loop must survive
-                self.stderr.write(f"finance worker iteration failed: {exc!r}")
+            self.run_round(options)
             if snapshot_every and time.monotonic() >= next_snapshot:
                 next_snapshot = time.monotonic() + snapshot_every
                 try:

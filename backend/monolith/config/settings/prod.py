@@ -1,6 +1,8 @@
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
 
+from config.sentry import scrub_event
+
 from .base import *  # noqa: F401,F403
 from .base import env
 
@@ -198,6 +200,9 @@ if dsn := env.str("SENTRY_DSN", default=""):
         integrations=[DjangoIntegration()],
         traces_sample_rate=0.1,
         send_default_pii=False,
+        before_send=scrub_event,
+        max_request_body_size="never",
+        include_local_variables=False,
         environment=SHIPTRIP_ENVIRONMENT,  # noqa: F405
         release=None if RELEASE_ID == "unknown" else RELEASE_ID,  # noqa: F405
     )

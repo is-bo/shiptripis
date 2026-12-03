@@ -23,6 +23,7 @@ from pathlib import Path
 import grpc
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections
 
 from apps.kyc.grpc_gen import kyc_pb2_grpc
 from apps.kyc.grpc_server import KYCSubmissionServicer
@@ -51,6 +52,29 @@ class _BearerAuthInterceptor(grpc.ServerInterceptor):
         return grpc.unary_unary_rpc_method_handler(deny)
 
 
+class _FreshDatabaseConnection(grpc.ServerInterceptor):
+    """Drop connections the database restart killed before each call.
+
+    Without it a long-lived server keeps its dead connection and every later
+    submission fails until the process is restarted.
+    """
+
+    def intercept_service(self, continuation, handler_call_details):
+        handler = continuation(handler_call_details)
+        if handler is None or handler.unary_unary is None:
+            return handler
+        inner = handler.unary_unary
+
+        def wrapped(request, context):
+            close_old_connections()
+            try:
+                return inner(request, context)
+            finally:
+                close_old_connections()
+
+        return handler._replace(unary_unary=wrapped)
+
+
 class Command(BaseCommand):
     help = "Run the KYC gRPC server (RecordSubmission RPC)."
 
@@ -68,7 +92,7 @@ class Command(BaseCommand):
         addr = opts["addr"]
         max_workers = opts["max_workers"]
 
-        interceptors = []
+        interceptors = [_FreshDatabaseConnection()]
         server_credentials = None
         mode = settings.GRPC_AUTH_MODE.lower()
         if mode == "bearer":
