@@ -747,6 +747,12 @@ def _apply_payout_share(
             actor=actor,
             ledger_transaction_id=ledger_transaction_id,
         )
+        if payout.status == "eligible" and payout.method == "stripe_transfer":
+            # Automatic from here, like every released EUR payout: the award is
+            # being granted and nothing else will pick it up.
+            from .payout_release import _arm_execution
+
+            _arm_execution(payout)
         return payout.status
     if plan.traveler_payout_eur_cents <= 0:
         payout.status = Payout.Status.CANCELLED
