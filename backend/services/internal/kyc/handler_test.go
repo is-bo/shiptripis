@@ -12,12 +12,15 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"shiptrip/pkg/auth"
 )
@@ -105,13 +108,16 @@ func (f *fakeStore) deletedKeys() []string {
 	return out
 }
 
-// stubRecorder returns a configured output/error and records the input.
+// stubRecorder answers with the next entry of outs when set, else with
+// out/err, and records every input.
 type stubRecorder struct {
 	out    RecordSubmissionOutput
 	err    error
+	outs   []RecordSubmissionOutput
 	mu     sync.Mutex
 	called bool
 	gotIn  RecordSubmissionInput
+	inputs []RecordSubmissionInput
 }
 
 type stubLimiter struct {
@@ -143,6 +149,12 @@ func (s *stubRecorder) RecordSubmission(_ context.Context, in RecordSubmissionIn
 	defer s.mu.Unlock()
 	s.called = true
 	s.gotIn = in
+	s.inputs = append(s.inputs, in)
+	if len(s.outs) > 0 {
+		out := s.outs[0]
+		s.outs = s.outs[1:]
+		return out, nil
+	}
 	return s.out, s.err
 }
 
@@ -263,19 +275,24 @@ func TestSubmit_HappyPathCreated(t *testing.T) {
 	if !rec.called {
 		t.Error("RecordSubmission was not called")
 	}
-	// Three deterministic keys uploaded under the user's prefix.
+	// Three keys uploaded under the user's prefix, all with this request's
+	// nonce: `<uid>/<idem>-<16 hex>-<field>.<ext>`, with NO leading
+	// `kyc-docs/` (the bucket name is not repeated in the object key).
 	keys := store.putKeys()
 	if len(keys) != 3 {
 		t.Fatalf("uploaded %d keys, want 3: %v", len(keys), keys)
 	}
-	// Keys are relative to the bucket — `<uid>/<idem>-<field>.<ext>`, with NO
-	// leading `kyc-docs/` (the bucket name is not repeated in the object key).
+	keyRE := regexp.MustCompile(`^42/` + validIdemKey + `-([0-9a-f]{16})-(front|back|selfie)\.jpg$`)
+	nonce := ""
 	for _, k := range keys {
-		if !strings.HasPrefix(k, "42/"+validIdemKey+"-") {
-			t.Errorf("key %q lacks deterministic prefix %q", k, "42/"+validIdemKey+"-")
+		m := keyRE.FindStringSubmatch(k)
+		if m == nil {
+			t.Fatalf("key %q does not match <uid>/<idem>-<16 hex>-<field>.<ext>", k)
 		}
-		if strings.HasPrefix(k, "kyc-docs/") {
-			t.Errorf("key %q repeats the bucket name; want bucket-relative path", k)
+		if nonce == "" {
+			nonce = m[1]
+		} else if m[1] != nonce {
+			t.Errorf("key %q uses nonce %q; the three fields must share %q", k, m[1], nonce)
 		}
 	}
 	// Success → no orphan cleanup.
@@ -300,6 +317,11 @@ func TestSubmit_ExistingReturns200(t *testing.T) {
 
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200 (idempotent replay); body=%s", rr.Code, rr.Body.String())
+	}
+	// The existing submission refers to another request's objects, so this
+	// request's uploads are all deleted.
+	if d := store.deletedKeys(); len(d) != 3 {
+		t.Errorf("deleted %d keys, want 3: %v", len(d), d)
 	}
 }
 
@@ -486,21 +508,210 @@ func TestSubmit_RecorderNotConfiguredReturns503(t *testing.T) {
 	}
 }
 
-func TestSubmit_RecorderErrorReturns502AndCleansUp(t *testing.T) {
+// Unclear recorder failures (Django may have committed a row before its
+// reply was lost) keep this request's uploads: deleting them could break a
+// submission that refers to them.
+func TestSubmit_UnclearRecorderOutcomeKeepsUploads(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+	}{
+		{"deadline exceeded", status.Error(codes.DeadlineExceeded, "no reply")},
+		{"unavailable", status.Error(codes.Unavailable, "connection reset")},
+		{"plain transport error", errors.New("dial tcp: connection refused")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			rec := &stubRecorder{err: tc.err}
+			h := newHandler(store, rec)
+			h.Validator = testValidator(t)
+
+			req := multipartReq(t, accessToken(t, 42), string(DocumentIDCard), validIdemKey, idCardParts())
+			rr := httptest.NewRecorder()
+			h.handleSubmit(rr, req)
+
+			if rr.Code != http.StatusBadGateway {
+				t.Fatalf("status = %d, want 502; body=%s", rr.Code, rr.Body.String())
+			}
+			if d := store.deletedKeys(); len(d) != 0 {
+				t.Errorf("deleted %v; an unclear outcome must keep the uploads", d)
+			}
+			if got := len(store.putKeys()); got != 3 {
+				t.Errorf("uploaded %d keys, want 3", got)
+			}
+		})
+	}
+}
+
+func TestSubmit_DefinitiveRefusalDeletesUploads(t *testing.T) {
+	cases := []struct {
+		name       string
+		code       codes.Code
+		wantStatus int
+		wantCode   string
+	}{
+		{"already exists", codes.AlreadyExists, http.StatusConflict, "kyc_idempotency_key_conflict"},
+		{"permission denied", codes.PermissionDenied, http.StatusForbidden, "kyc_account_inactive"},
+		{"failed precondition", codes.FailedPrecondition, http.StatusForbidden, "kyc_account_inactive"},
+		{"invalid argument", codes.InvalidArgument, http.StatusBadRequest, "kyc_submission_refused"},
+		{"not found", codes.NotFound, http.StatusBadRequest, "kyc_submission_refused"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			rec := &stubRecorder{err: status.Error(tc.code, "refused")}
+			h := newHandler(store, rec)
+			h.Validator = testValidator(t)
+
+			req := multipartReq(t, accessToken(t, 42), string(DocumentIDCard), validIdemKey, idCardParts())
+			rr := httptest.NewRecorder()
+			h.handleSubmit(rr, req)
+
+			if rr.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rr.Code, tc.wantStatus, rr.Body.String())
+			}
+			if !strings.Contains(rr.Body.String(), `"code":"`+tc.wantCode+`"`) {
+				t.Errorf("body lacks code %q: %s", tc.wantCode, rr.Body.String())
+			}
+			if d := store.deletedKeys(); len(d) != 3 {
+				t.Errorf("deleted %d keys, want 3: %v", len(d), d)
+			}
+		})
+	}
+}
+
+// A client retry with the same idempotency key and identical bytes must not
+// touch the first request's objects: the second request writes new names,
+// Django reports the earlier submission, and only the second request's
+// uploads are deleted.
+func TestSubmit_IdenticalRetryWritesNewNames(t *testing.T) {
 	store := &fakeStore{}
-	rec := &stubRecorder{err: errors.New("django gRPC unreachable")}
+	rec := &stubRecorder{outs: []RecordSubmissionOutput{
+		{SubmissionID: 7, Created: true, Status: StatusPending},
+		{SubmissionID: 7, Created: false, Status: StatusPending},
+	}}
+	h := newHandler(store, rec)
+	h.Validator = testValidator(t)
+	parts := idCardParts()
+
+	first := httptest.NewRecorder()
+	h.handleSubmit(first, multipartReq(t, accessToken(t, 42), string(DocumentIDCard), validIdemKey, parts))
+	if first.Code != http.StatusCreated {
+		t.Fatalf("first status = %d, want 201; body=%s", first.Code, first.Body.String())
+	}
+	firstKeys := store.putKeys()
+	if len(firstKeys) != 3 {
+		t.Fatalf("first request uploaded %d keys, want 3", len(firstKeys))
+	}
+
+	second := httptest.NewRecorder()
+	h.handleSubmit(second, multipartReq(t, accessToken(t, 42), string(DocumentIDCard), validIdemKey, parts))
+	if second.Code != http.StatusOK {
+		t.Fatalf("second status = %d, want 200; body=%s", second.Code, second.Body.String())
+	}
+	allKeys := store.putKeys()
+	if len(allKeys) != 6 {
+		t.Fatalf("uploads total %d keys, want 6", len(allKeys))
+	}
+	assertNeverOverwritten(t, firstKeys, allKeys[3:])
+
+	deleted := store.deletedKeys()
+	if len(deleted) != 3 {
+		t.Fatalf("deleted %d keys, want exactly the second request's 3: %v", len(deleted), deleted)
+	}
+	assertSetEqual(t, deleted, allKeys[3:])
+	if len(rec.inputs) != 2 {
+		t.Fatalf("recorder called %d times, want 2", len(rec.inputs))
+	}
+	if rec.inputs[1].FrontImageKey != allKeys[3] {
+		t.Errorf("recorder saw front %q, want second request's %q", rec.inputs[1].FrontImageKey, allKeys[3])
+	}
+}
+
+// Same idempotency key but different bytes: the first request's stored
+// objects keep their names and bytes; the second request's are deleted.
+func TestSubmit_ChangedBytesRetryNeverOverwrites(t *testing.T) {
+	store := &fakeStore{}
+	rec := &stubRecorder{outs: []RecordSubmissionOutput{
+		{SubmissionID: 7, Created: true, Status: StatusPending},
+		{SubmissionID: 7, Created: false, Status: StatusPending},
+	}}
 	h := newHandler(store, rec)
 	h.Validator = testValidator(t)
 
-	req := multipartReq(t, accessToken(t, 42), string(DocumentIDCard), validIdemKey, idCardParts())
-	rr := httptest.NewRecorder()
-	h.handleSubmit(rr, req)
-
-	if rr.Code != http.StatusBadGateway {
-		t.Fatalf("status = %d, want 502; body=%s", rr.Code, rr.Body.String())
+	first := httptest.NewRecorder()
+	h.handleSubmit(first, multipartReq(t, accessToken(t, 42), string(DocumentIDCard), validIdemKey, idCardParts()))
+	if first.Code != http.StatusCreated {
+		t.Fatalf("first status = %d, want 201; body=%s", first.Code, first.Body.String())
 	}
-	if d := store.deletedKeys(); len(d) != 3 {
-		t.Errorf("orphan cleanup deleted %d keys, want 3 (all uploaded): %v", len(d), d)
+	firstKeys := store.putKeys()
+
+	changed := []imagePart{jpeg(fieldFront, 120), jpeg(fieldBack, 120), jpeg(fieldSelfie, 120)}
+	second := httptest.NewRecorder()
+	h.handleSubmit(second, multipartReq(t, accessToken(t, 42), string(DocumentIDCard), validIdemKey, changed))
+	if second.Code != http.StatusOK {
+		t.Fatalf("second status = %d, want 200; body=%s", second.Code, second.Body.String())
+	}
+	allKeys := store.putKeys()
+	if len(allKeys) != 6 {
+		t.Fatalf("uploads total %d keys, want 6", len(allKeys))
+	}
+	assertNeverOverwritten(t, firstKeys, allKeys[3:])
+	assertSetEqual(t, store.deletedKeys(), allKeys[3:])
+}
+
+func assertNeverOverwritten(t *testing.T, firstKeys, secondKeys []string) {
+	t.Helper()
+	seen := make(map[string]bool, len(firstKeys))
+	for _, k := range firstKeys {
+		seen[k] = true
+	}
+	for _, k := range secondKeys {
+		if seen[k] {
+			t.Errorf("retry wrote %q again; it must use a new name", k)
+		}
+	}
+	if d := len(secondKeys); d != 3 {
+		t.Errorf("second request uploaded %d keys, want 3", d)
+	}
+}
+
+func assertSetEqual(t *testing.T, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("got %d keys, want %d: %v vs %v", len(got), len(want), got, want)
+	}
+	remaining := make(map[string]int, len(want))
+	for _, k := range want {
+		remaining[k]++
+	}
+	for _, k := range got {
+		remaining[k]--
+		if remaining[k] < 0 {
+			t.Errorf("unexpected key %q in %v", k, got)
+		}
+	}
+}
+
+func TestImageKeyShape(t *testing.T) {
+	got := imageKey(42, validIdemKey, "0123456789abcdef", fieldFront, ".jpg")
+	want := "42/" + validIdemKey + "-0123456789abcdef-front.jpg"
+	if got != want {
+		t.Fatalf("imageKey = %q, want %q", got, want)
+	}
+}
+
+func TestTranslateGRPCErrorKeepsStatusCode(t *testing.T) {
+	for _, code := range []codes.Code{
+		codes.InvalidArgument, codes.NotFound, codes.AlreadyExists,
+		codes.PermissionDenied, codes.FailedPrecondition,
+		codes.DeadlineExceeded, codes.Unavailable,
+	} {
+		err := translateGRPCError(status.Error(code, "boom"))
+		if got := status.Code(err); got != code {
+			t.Errorf("status.Code(translateGRPCError(%v)) = %v, want %v", code, got, code)
+		}
 	}
 }
 
@@ -522,9 +733,11 @@ func TestSubmit_PartialUploadFailureCleansEarlierUploads(t *testing.T) {
 	if rec.called {
 		t.Error("RecordSubmission must not be called when an upload failed")
 	}
-	// front + back uploaded before selfie failed → both cleaned up.
-	if d := store.deletedKeys(); len(d) != 2 {
-		t.Errorf("cleanup deleted %d keys, want 2 (front+back): %v", len(d), d)
+	// front + back uploaded before selfie failed → exactly those are
+	// cleaned up; the failed selfie left no object.
+	assertSetEqual(t, store.deletedKeys(), store.putKeys())
+	if d := len(store.putKeys()); d != 2 {
+		t.Errorf("uploaded %d keys, want 2 (front+back)", d)
 	}
 }
 
