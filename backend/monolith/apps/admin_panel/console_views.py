@@ -803,12 +803,13 @@ def kyc_evidence_slots(submission, *, user, request=None):
     The HEADs run side by side on a bounded, no-retry probe, so a storage
     outage costs the page one short probe rather than three long ones in
     series, and every slot then reads "temporarily unavailable, try again".
+
+    A submission whose media passed its retention period is not probed at all:
+    its objects are deliberately gone, so every slot reads "deleted after the
+    retention period" and nothing is signed or linked.
     """
 
     may_view_evidence = has_admin_permission(user, "view_evidence")
-    store = storage_for("kyc")
-    evidence = []
-    unavailable = False
     slots = [
         (slot, label, key)
         for slot, label, key in (
@@ -818,6 +819,23 @@ def kyc_evidence_slots(submission, *, user, request=None):
         )
         if key
     ]
+    if getattr(submission, "media_deleted_at", None) is not None:
+        return [
+            {
+                "slot": slot,
+                "label": label,
+                "previewable": False,
+                "available": False,
+                "deleted": True,
+                "url": reverse(
+                    "admin_console:kyc-evidence", args=(submission.pk, slot)
+                ),
+            }
+            for slot, label, _key in slots
+        ], False
+    store = storage_for("kyc")
+    evidence = []
+    unavailable = False
     reachability = (
         readable_many(store, (key for _slot, _label, key in slots))
         if may_view_evidence
@@ -841,6 +859,7 @@ def kyc_evidence_slots(submission, *, user, request=None):
                 "label": label,
                 "previewable": reachable,
                 "available": reachable,
+                "deleted": False,
                 "url": reverse(
                     "admin_console:kyc-evidence", args=(submission.pk, slot)
                 ),
@@ -1085,6 +1104,9 @@ def _private_object_redirect(
     so a storage problem becomes a sentence rather than a broken image.
     """
 
+    if getattr(target, "media_deleted_at", None) is not None:
+        # Deliberately gone under the retention rule: nothing to sign.
+        raise Http404
     if not store.bucket or not key:
         raise Http404
     if not store.readable(key):
@@ -1286,12 +1308,13 @@ def flight_proof_detail(request, pk: int):
                 preserve_query=PROOF_QUEUE_QUERY,
             )
     may_view_evidence = has_admin_permission(request.user, "view_evidence")
+    proof_deleted = proof.media_deleted_at is not None
     proof_available = (
         store_for_bucket(proof.bucket, default="proof").readable(proof.object_key)
-        if may_view_evidence
-        else True
+        if may_view_evidence and not proof_deleted
+        else not proof_deleted
     )
-    if may_view_evidence and not proof_available:
+    if may_view_evidence and not proof_deleted and not proof_available:
         logger.error(
             "admin_console.proof_evidence_unreachable proof=%s request_id=%s",
             proof.pk,
@@ -1340,9 +1363,10 @@ def flight_proof_detail(request, pk: int):
                     "previewable": proof.content_type
                     in ("image/jpeg", "image/png", "image/webp"),
                     "available": proof_available,
+                    "deleted": proof_deleted,
                 },
             ),
-            "evidence_unavailable": not proof_available,
+            "evidence_unavailable": not proof_deleted and not proof_available,
             "evidence_reference": getattr(request, "request_id", ""),
             "form": form,
             "may_review": has_admin_permission(request.user, "review_flight_proofs"),

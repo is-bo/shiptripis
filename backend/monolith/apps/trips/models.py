@@ -709,6 +709,9 @@ class JourneyLegProof(models.Model):
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
     rejection_reason = models.TextField(blank=True, default="", max_length=2000)
+    #: When the stored ticket was deleted under the media retention rule
+    #: (`apps.core.retention`). The review decision stays.
+    media_deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -626,6 +626,7 @@ def review_view(profile, *, user, revealed=None, request=None):
         documents, documents_unavailable = kyc_evidence_slots(
             kyc["submission"], user=user, request=request
         )
+    documents_deleted = bool(documents) and documents[0]["deleted"]
 
     is_current = method.current_version.dzd_profile_revision_id == profile.pk
     comparison_label, comparison_tone = NAME_COMPARISON.get(
@@ -692,6 +693,7 @@ def review_view(profile, *, user, revealed=None, request=None):
             ],
             "documents": documents,
             "documents_unavailable": documents_unavailable,
+            "documents_deleted": documents_deleted,
         },
         "latest": (
             {

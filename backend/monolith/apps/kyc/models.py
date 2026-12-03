@@ -70,6 +70,9 @@ class KycSubmission(models.Model):
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
     expires_at = models.DateTimeField(null=True, blank=True)
+    #: When the images above were deleted under the media retention rule
+    #: (`apps.core.retention`). The row and the decision on it stay.
+    media_deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

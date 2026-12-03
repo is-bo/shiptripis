@@ -229,6 +229,7 @@ def _erase(user) -> None:
         OutboundMessage,
         PushDevice,
     )
+    from apps.kyc.models import KycSubmission
     from apps.notifications.outbox import cancel_message
 
     sessions.write_password(user, None)
@@ -251,6 +252,12 @@ def _erase(user) -> None:
     )
     PublicProfile.objects.filter(user=user).delete()
     photos.erase(user)
+    # A pending ID check ends with the account; the media retention purge
+    # deletes a deleted account's ID photos, selfie and ticket photos at its
+    # next run, within an hour (no file work inside this transaction).
+    KycSubmission.objects.filter(user=user, status=KycSubmission.Status.PENDING).update(
+        status=KycSubmission.Status.EXPIRED, updated_at=timezone.now()
+    )
     OAuthIdentity.objects.filter(user=user).delete()
     PasswordResetCode.objects.filter(user=user).delete()
     EmailVerificationCode.objects.filter(user=user).delete()

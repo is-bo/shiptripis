@@ -165,6 +165,7 @@ def identity_check_detail(request, reference):
         documents, unavailable = kyc_evidence_slots(
             submission, user=request.user, request=request
         )
+    documents_deleted = bool(documents) and documents[0]["deleted"]
     waiting_method = (
         reviewable_methods()
         .filter(traveler_id=assignment.traveler_id, bucket="waiting")
@@ -208,6 +209,7 @@ def identity_check_detail(request, reference):
             },
             "documents": documents,
             "documents_unavailable": unavailable,
+            "documents_deleted": documents_deleted,
             "review_url": review_url,
         },
     )
