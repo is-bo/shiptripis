@@ -78,6 +78,8 @@ class MockGateway:
     _sessions: dict[str, dict[str, int | str]] = {}
     _refunds: dict[str, RefundResult] = {}
     _refund_calls: dict[str, int] = {}
+    #: Idempotency key -> the payment handle the refund was created against.
+    _refund_intents: dict[str, str] = {}
     #: Sessions `close_checkout` expired: they can no longer take a payment.
     _closed: set[str] = set()
     #: Session id -> exception `close_checkout` raises instead of closing it.
@@ -139,6 +141,7 @@ class MockGateway:
         cls._sessions.clear()
         cls._refunds.clear()
         cls._refund_calls.clear()
+        cls._refund_intents.clear()
         cls._closed.clear()
         cls._close_failures.clear()
         cls._checkout_lifetime.clear()
@@ -275,6 +278,30 @@ class MockGateway:
             succeeded=True,
         )
         self._refunds[request.idempotency_key] = result
+        self._refund_intents[request.idempotency_key] = (
+            request.provider_payment_id or request.provider_session_id
+        )
+        return result
+
+    def retrieve_refund(self, provider_refund_id: str) -> RefundResult:
+        _outside_any_transaction()
+        for result in self._refunds.values():
+            if result.provider_refund_id == provider_refund_id:
+                return result
+        raise ProviderError(f"No mock refund {provider_refund_id}.")
+
+    def find_refund(
+        self, *, provider_payment_id: str, idempotency_key: str
+    ) -> RefundResult | None:
+        """The refund this key created against this payment, or None."""
+
+        _outside_any_transaction()
+        result = self._refunds.get(idempotency_key)
+        if result is None:
+            return None
+        stored = self._refund_intents.get(idempotency_key, "")
+        if provider_payment_id and stored and provider_payment_id != stored:
+            return None
         return result
 
     def parse_webhook(self, *, raw_body: bytes, headers: dict[str, str]) -> ProviderEvent:

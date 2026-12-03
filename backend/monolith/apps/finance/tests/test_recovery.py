@@ -35,8 +35,10 @@ from apps.finance.providers.base import (
 )
 from apps.finance.services import (
     REFUND_MANUAL_ESCALATION_ATTEMPTS,
+    RefundNotPermitted,
     _settle_refund_with_provider,
     apply_provider_event,
+    apply_refund_observation,
     ensure_posting_deposit_order,
     request_refund,
     settle_refund_manually,
@@ -301,8 +303,10 @@ class RefundRecoveryTests(RecoveryTestCase):
         assert report.failed == 0, report.results
         refund.refresh_from_db()
         assert refund.status == PaymentRefund.Status.SUCCEEDED
+        # The retry found the first (unrecorded) create by its metadata; it
+        # did not post a second refund under a key Stripe has forgotten.
         assert MockGateway.refund_count(key) == 1
-        assert MockGateway.refund_call_count(key) == 2
+        assert MockGateway.refund_call_count(key) == 1
         assert LedgerTransaction.objects.filter(kind="refund").count() == 1
 
     def test_provider_refund_call_runs_after_financial_locks_commit(self):
@@ -325,12 +329,26 @@ class RefundRecoveryTests(RecoveryTestCase):
         assert observed == [False]
 
     def test_pending_refund_is_re_driven_until_terminal(self):
-        with patch.object(
-            MockGateway,
-            "refund",
-            return_value=RefundResult(
-                provider_refund_id="mock_re_pending",
-                succeeded=False,
+        # Stripe replays a reused key's FIRST answer; it never turns a pending
+        # answer into a success. The retry must read the stored refund.
+        with (
+            patch.object(
+                MockGateway,
+                "refund",
+                return_value=RefundResult(
+                    provider_refund_id="mock_re_pending",
+                    succeeded=False,
+                    status="pending",
+                ),
+            ),
+            patch.object(
+                MockGateway,
+                "retrieve_refund",
+                return_value=RefundResult(
+                    provider_refund_id="mock_re_pending",
+                    succeeded=True,
+                    status="succeeded",
+                ),
             ),
         ):
             refund = request_refund(
@@ -349,9 +367,21 @@ class RefundRecoveryTests(RecoveryTestCase):
             payload__refund_id=refund.pk,
         ).update(status=ScheduledJob.Status.PENDING, run_at=timezone.now())
 
-        with patch.dict(
-            jobs.HANDLERS,
-            {ScheduledJob.Kind.OUTBOUND_MESSAGE: lambda _payload: "dispatched"},
+        # The retry reads the stored refund, so the read must answer too.
+        with (
+            patch.object(
+                MockGateway,
+                "retrieve_refund",
+                return_value=RefundResult(
+                    provider_refund_id="mock_re_pending",
+                    succeeded=True,
+                    status="succeeded",
+                ),
+            ),
+            patch.dict(
+                jobs.HANDLERS,
+                {ScheduledJob.Kind.OUTBOUND_MESSAGE: lambda _payload: "dispatched"},
+            ),
         ):
             report = jobs.run_due_jobs(limit=10)
 
@@ -363,8 +393,14 @@ class RefundRecoveryTests(RecoveryTestCase):
         pending = RefundResult(
             provider_refund_id="mock_re_needs_review",
             succeeded=False,
+            status="pending",
         )
-        with patch.object(MockGateway, "refund", return_value=pending):
+        # Every drive after the first reads the stored refund; it answers the
+        # same pending state the create did.
+        with (
+            patch.object(MockGateway, "refund", return_value=pending),
+            patch.object(MockGateway, "retrieve_refund", return_value=pending),
+        ):
             refund = request_refund(
                 order_id=self.order.pk,
                 attempt_id=self.attempt.pk,
@@ -448,6 +484,23 @@ class RefundRecoveryTests(RecoveryTestCase):
             kind=ScheduledJob.Kind.REFUND_RECONCILE,
             payload__refund_id=refund.pk,
         ).exists()
+
+        # An operator cannot pay the sender while the rail might still do it.
+        # Only a definite provider answer unlocks a manual settlement.
+        with pytest.raises(RefundNotPermitted):
+            settle_refund_manually(
+                refund_id=refund.pk,
+                admin_actor_id=self.scenario.admin.pk,
+                settlement_reference="BANK-ESCALATED-0",
+            )
+        assert apply_refund_observation(
+            refund_id=refund.pk,
+            result=RefundResult(
+                provider_refund_id="mock_re_never_made",
+                succeeded=False,
+                status="failed",
+            ),
+        ) == "manual_action_required"
 
         settled = settle_refund_manually(
             refund_id=refund.pk,

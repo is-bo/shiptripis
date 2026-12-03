@@ -487,6 +487,19 @@ def active_holds(payout):
         )
         | Q(
             source_attempt_id=payout.funding_attempt_id, source_attempt_id__isnull=False
+        )
+        # Holds on a capture whose money reached this Deal without an
+        # allocation: the balance order's own captures, and the posting
+        # deposit credited into it.
+        | Q(
+            source_attempt__order_id__in=PaymentOrder.objects.filter(
+                deal_id=payout.deal_id
+            ).values("pk")
+        )
+        | Q(
+            source_attempt__order_id__in=PaymentOrder.objects.filter(
+                deal_id=payout.deal_id, purpose="deal_balance"
+            ).values("credit_source_id")
         ),
         cleared_at__isnull=True,
     )

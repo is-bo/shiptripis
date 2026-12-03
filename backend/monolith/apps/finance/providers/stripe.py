@@ -137,6 +137,36 @@ def verify_stripe_signature(
             raise ProviderSignatureError("Stripe-Signature timestamp is outside tolerance.")
 
 
+def _refund_result(body: dict) -> RefundResult:
+    """One Stripe refund object as the domain's RefundResult."""
+
+    payment_intent = body.get("payment_intent") or ""
+    if isinstance(payment_intent, dict):
+        payment_intent = payment_intent.get("id", "")
+    metadata = body.get("metadata")
+    metadata_key = (
+        str(metadata.get("shiptrip_refund") or "") if isinstance(metadata, dict) else ""
+    )
+    status = str(body.get("status") or "")
+    amount = body.get("amount")
+    return RefundResult(
+        provider_refund_id=str(body.get("id") or ""),
+        # `pending` is a real Stripe state for some methods; only `succeeded`
+        # is treated as money returned.
+        succeeded=status == "succeeded",
+        status=status,
+        amount_minor=(
+            int(amount)
+            if isinstance(amount, int) and not isinstance(amount, bool)
+            else None
+        ),
+        currency=str(body.get("currency") or "").upper(),
+        payment_intent=str(payment_intent or ""),
+        metadata_key=metadata_key,
+        raw=_scrub(body),
+    )
+
+
 class StripeGateway:
     """EUR-native customer checkout, refunds, and payout-capability lookup."""
 
@@ -489,22 +519,68 @@ class StripeGateway:
             data={
                 "payment_intent": request.provider_payment_id,
                 "amount": request.amount_minor,
+                # Stored on the refund itself, so a create whose answer was
+                # lost can be found again after Stripe forgets the key.
+                "metadata[shiptrip_refund]": request.idempotency_key,
                 "metadata[shiptrip_reason]": request.reason[:64],
             },
             idempotency_key=request.idempotency_key,
             operation="refund_create",
         )
-        refund_id = body.get("id", "")
-        status = body.get("status", "")
-        if not refund_id:
+        result = _refund_result(body)
+        if not result.provider_refund_id:
             raise ProviderError("Stripe did not return a refund id.")
-        return RefundResult(
-            provider_refund_id=refund_id,
-            # `pending` is a real Stripe state for some methods; only
-            # `succeeded` is treated as money returned.
-            succeeded=status == "succeeded",
-            raw=_scrub(body),
+        return result
+
+    def retrieve_refund(self, provider_refund_id: str) -> RefundResult:
+        """Read one refund's current state. Never creates anything."""
+
+        if not provider_refund_id:
+            raise ProviderError("A Stripe refund id is required.")
+        body = self._request(
+            "GET", f"/v1/refunds/{provider_refund_id}", operation="refund_fetch"
         )
+        result = _refund_result(body)
+        if not result.provider_refund_id:
+            raise ProviderError("Stripe did not return the refund.")
+        return result
+
+    def find_refund(
+        self, *, provider_payment_id: str, idempotency_key: str
+    ) -> RefundResult | None:
+        """Find the refund this key created, or None if Stripe made none.
+
+        A create request whose answer was lost leaves no stored id, and
+        Stripe forgets the key after about a day. The refund itself still
+        carries the key in its metadata, so the list by PaymentIntent is the
+        one place that answers "did my create land?" beyond that window.
+        """
+
+        if not provider_payment_id or not idempotency_key:
+            raise ProviderError("A Stripe refund search needs the PaymentIntent id.")
+        body = self._request(
+            "GET",
+            f"/v1/refunds?payment_intent={provider_payment_id}&limit=100",
+            operation="refund_find",
+        )
+        entries = body.get("data")
+        if not isinstance(entries, list):
+            raise ProviderError("Stripe returned a malformed refund list.")
+        matches: list[RefundResult] = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            result = _refund_result(entry)
+            if result.metadata_key == idempotency_key:
+                matches.append(result)
+        if not matches:
+            return None
+        if len(matches) > 1:
+            raise ProviderError(
+                "Stripe reports more than one refund for this key.",
+                provider_code="duplicate_refund",
+            )
+        return matches[0]
 
     # -- webhooks ---------------------------------------------------------
 

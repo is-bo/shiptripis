@@ -44,7 +44,7 @@ from .models import (
     StripePayoutAccount,
 )
 from .payout_accounts import expected_mode
-from .providers.base import ProviderError, ProviderUnavailable
+from .providers.base import ProviderError, ProviderUnavailable, RefundResult
 from .providers.stripe_connect import get_connect_gateway
 
 logger = logging.getLogger(__name__)
@@ -204,17 +204,21 @@ def _open_source_hold(attempt, *, kind: str, reason: str, reference: str, amount
     if attempt is None:
         return None
     deal_id = attempt.order.deal_id
-    lookup = {"kind": kind, "reason_code": reason[:64], "cleared_at": None}
+    # The provider object is part of the identity: two disputes on one Deal
+    # are two holds, and one of them closing must never clear the other.
+    lookup = {
+        "kind": kind,
+        "reason_code": reason[:64],
+        "source_reference": reference[:160],
+        "cleared_at": None,
+    }
     if deal_id:
         lookup["deal_id"] = deal_id
     else:
         lookup["source_attempt"] = attempt
     hold, created = FinanceHold.objects.get_or_create(
         **lookup,
-        defaults={
-            "source_reference": reference[:160],
-            "amount_exposure_eur_cents": amount,
-        },
+        defaults={"amount_exposure_eur_cents": amount},
     )
     if created:
         logger.warning(
@@ -231,18 +235,37 @@ def _handle_refund_event(payload: dict, event_type: str) -> str:
     refund_id = str(obj.get("id") or "")
     if not refund_id:
         return "refund_id_missing"
+    # The event says something changed; only Stripe's own answer says what.
+    # A transport failure stays retryable; a refusal is recorded as ignored.
+    try:
+        detail = get_connect_gateway().retrieve_refund(refund_id)
+    except ProviderUnavailable:
+        raise
+    except ProviderError:
+        return "refund_retrieve_refused"
+    metadata_key = str(detail.get("metadata_refund_key") or "")
     known = PaymentRefund.objects.filter(
         provider="stripe", provider_refund_id=refund_id
     ).first()
+    if known is None and metadata_key:
+        # A create whose answer was lost: the refund exists at Stripe but no
+        # local row stored its id yet.
+        known = PaymentRefund.objects.filter(
+            provider="stripe", idempotency_key=metadata_key
+        ).first()
     if known is not None:
-        # ShipTrip's own refund. Its lifecycle is already owned by the refund
-        # reconciler; nothing here duplicates that, and nothing here creates a
-        # second refund for the same money.
-        return "known_refund"
-    try:
-        detail = get_connect_gateway().retrieve_refund(refund_id)
-    except (ProviderUnavailable, ProviderError) as exc:
-        return f"refund_retrieve_failed:{exc.code}"[:64]
+        result = RefundResult(
+            provider_refund_id=str(detail.get("id") or refund_id),
+            succeeded=str(detail.get("status") or "") == "succeeded",
+            status=str(detail.get("status") or ""),
+            amount_minor=int(detail.get("amount") or 0),
+            currency=str(detail.get("currency") or "").upper(),
+            payment_intent=str(detail.get("payment_intent") or ""),
+            metadata_key=metadata_key,
+        )
+        from .services import apply_refund_observation
+
+        return f"own_refund_{apply_refund_observation(refund_id=known.pk, result=result)}"[:64]
     attempt = _source_attempt_for(
         str(detail.get("charge") or ""), str(detail.get("payment_intent") or "")
     )
@@ -267,8 +290,10 @@ def _handle_dispute_event(payload: dict, event_type: str) -> str:
         return "dispute_id_missing"
     try:
         detail = get_connect_gateway().retrieve_dispute(dispute_id)
-    except (ProviderUnavailable, ProviderError) as exc:
-        return f"dispute_retrieve_failed:{exc.code}"[:64]
+    except ProviderUnavailable:
+        raise
+    except ProviderError:
+        return "dispute_retrieve_refused"
     charge_id = str(detail.get("charge") or "")
     attempt = _source_attempt_for(charge_id, str(detail.get("payment_intent") or ""))
     status = str(detail.get("status") or "")

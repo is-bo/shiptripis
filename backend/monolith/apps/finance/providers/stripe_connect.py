@@ -1155,6 +1155,7 @@ class StripeConnectGateway:
         """Safe fields of one platform refund, for provider-refund ingestion."""
 
         body = self._request("GET", f"/v1/refunds/{refund_id}").body
+        metadata = body.get("metadata")
         return {
             "id": str(body.get("id") or ""),
             "charge": _object_id(body.get("charge")),
@@ -1162,6 +1163,11 @@ class StripeConnectGateway:
             "amount": int(body.get("amount") or 0),
             "currency": str(body.get("currency") or "").upper(),
             "status": str(body.get("status") or ""),
+            "metadata_refund_key": (
+                str(metadata.get("shiptrip_refund") or "")
+                if isinstance(metadata, dict)
+                else ""
+            ),
             "livemode": body.get("livemode")
             if type(body.get("livemode")) is bool
             else None,
