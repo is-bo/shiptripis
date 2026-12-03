@@ -11,6 +11,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/journey_form_walk.dart';
 
 Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 20 && !done(); i++) {
@@ -77,6 +78,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
+      await journeyAdvance(tester, l, 5);
       final save = find.text(l.journeySaveDraft);
       final action = tester
           .widget<FilledButton>(

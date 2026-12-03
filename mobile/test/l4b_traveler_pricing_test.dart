@@ -29,6 +29,7 @@ import 'phase8fa_journey_screens_test.dart' show journeyFixture;
 import 'phase_j5_find_travelers_test.dart' show candidateFixture, pageFixture;
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
+import 'support/journey_form_walk.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -466,6 +467,7 @@ void main() {
     testWidgets('a route edit resends the stored price', (tester) async {
       final backend = await pumpEdit(tester, price: _price);
       final l = _l(tester);
+      await journeyWalkTo(tester, l, 6);
       await tester.scrollUntilVisible(
         find.text(l.journeyPriceTitle),
         200,
@@ -478,8 +480,7 @@ void main() {
         '/api/journeys/7',
         (_) => FakeResponse(200, {...journeyFixture(), 'price': _price}),
       );
-      await tester.tap(find.widgetWithText(AppButton, l.journeySaveChanges));
-      await tester.pumpAndSettle();
+      await journeySubmit(tester, l.journeySaveChanges);
 
       final sent = backend.lastTo('PATCH', '/api/journeys/7')!.body;
       expect(sent['price_per_kg_eur_cents'], 1200);
@@ -495,6 +496,7 @@ void main() {
           price: _price,
         );
         final l = _l(tester);
+        await journeyWalkTo(tester, l, 6);
         expect(find.text(l.journeyPriceTitle), findsNothing);
 
         backend.handle(
@@ -502,8 +504,7 @@ void main() {
           '/api/journeys/7',
           (_) => FakeResponse(200, {...journeyFixture(), 'price': _price}),
         );
-        await tester.tap(find.widgetWithText(AppButton, l.journeySaveChanges));
-        await tester.pumpAndSettle();
+        await journeySubmit(tester, l.journeySaveChanges);
         final sent = backend.lastTo('PATCH', '/api/journeys/7')!.body;
         expect(sent['price_per_kg_eur_cents'], 1200);
         expect(sent['min_price_eur_cents'], 1500);
@@ -515,6 +516,7 @@ void main() {
     ) async {
       final backend = await pumpEdit(tester);
       final l = _l(tester);
+      await journeyWalkTo(tester, l, 6);
       final perKg = find.widgetWithText(
         AppAmountField,
         l.journeyPricePerKgLabel,
@@ -528,8 +530,7 @@ void main() {
         find.descendant(of: perKg, matching: find.byType(TextField)),
         '12',
       );
-      await tester.tap(find.widgetWithText(AppButton, l.journeySaveChanges));
-      await tester.pumpAndSettle();
+      await journeySubmit(tester, l.journeySaveChanges);
       expect(find.text(l.journeyPriceErrorBoth), findsOneWidget);
       expect(backend.to('PATCH', '/api/journeys/7'), isEmpty);
     });

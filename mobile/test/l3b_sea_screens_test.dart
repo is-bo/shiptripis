@@ -24,6 +24,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/journey_form_walk.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -240,7 +241,9 @@ void main() {
         );
         final l = _l(tester);
 
-        // The ferry is offered on the Marseille → Algiers leg, next to flight.
+        // The ferry is offered on step 2, on the Marseille → Algiers leg,
+        // next to flight.
+        await journeyWalkTo(tester, l, 2);
         final ferry = find.text(l.journeyModeSea);
         await _scrollTo(tester, ferry);
         expect(ferry, findsOneWidget);
@@ -270,7 +273,17 @@ void main() {
           findsNothing,
         );
 
-        // The last field clears the pinned Save button.
+        // The review step's last field clears the pinned Save button once the
+        // step is scrolled to its end.
+        await journeyWalkTo(tester, l, 6);
+        for (var i = 0; i < 12; i++) {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -400),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
         final notes = find.byType(AppTextField).last;
         final save = find.widgetWithText(AppButton, l.journeySaveDraft);
         expect(
@@ -284,8 +297,7 @@ void main() {
           '/api/journeys',
           (_) => FakeResponse(201, _journey()),
         );
-        await tester.tap(save);
-        await tester.pumpAndSettle();
+        await journeySubmit(tester, l.journeySaveDraft);
         final sent = backend.lastTo('POST', '/api/journeys')!.body;
         final legs = (sent['legs'] as List).cast<Map<String, dynamic>>();
         expect(legs.map((x) => x['mode']), ['DRIVE', 'SEA', 'DRIVE']);
@@ -307,6 +319,7 @@ void main() {
         );
         final l = _l(tester);
 
+        await journeyWalkTo(tester, l, 2);
         await _scrollTo(tester, find.text(l.routeSeaSwitchedOff));
         expect(find.text(l.routeSeaSwitchedOff), findsOneWidget);
         expect(find.text(l.journeyModeSea), findsNothing);
@@ -323,6 +336,7 @@ void main() {
       );
       final l = _l(tester);
 
+      await journeyWalkTo(tester, l, 2);
       expect(find.text(l.routeSeaLinesFailedTitle), findsOneWidget);
       // Flight and road legs still edit.
       expect(draft.modesFor(0), {LegMode.flight, LegMode.drive});
@@ -365,8 +379,8 @@ void main() {
           'reason': ['sea_crossing_unavailable'],
         }),
       );
-      await tester.tap(find.widgetWithText(AppButton, l.journeySaveDraft));
-      await tester.pumpAndSettle();
+      await journeyWalkTo(tester, l, 6);
+      await journeySubmit(tester, l.journeySaveDraft);
 
       expect(draft.seaProblemFor(1), SeaRefusal.noCrossing);
       await _scrollTo(tester, find.text(l.routeSeaRefusedNoCrossing));
@@ -393,8 +407,8 @@ void main() {
         '/api/journeys',
         (_) => FakeResponse(201, _journey()),
       );
-      await tester.tap(find.widgetWithText(AppButton, l.journeySaveDraft));
-      await tester.pumpAndSettle();
+      await journeyWalkTo(tester, l, 6);
+      await journeySubmit(tester, l.journeySaveDraft);
 
       final sent = backend.lastTo('POST', '/api/journeys')!.body;
       expect(sent['refused_categories'], ['documents']);
@@ -415,6 +429,7 @@ void main() {
         await _pumpCreate(tester, crossings: FakeResponse(200, _crossings()));
         final l = _l(tester);
 
+        await journeyWalkTo(tester, l, 2);
         // Lille → Marseille and Algiers → Constantine: road or air, no ferry.
         expect(find.text(l.journeyModeDrive), findsWidgets);
         await _scrollTo(tester, find.text(l.journeyModeSea));
@@ -435,6 +450,9 @@ void main() {
         crossings: FakeResponse(200, _crossings()),
       );
       final l = _l(tester);
+      draft.setSegmentMode(1, LegMode.sea);
+      await tester.pumpAndSettle();
+      await journeyWalkTo(tester, l, 4);
       expect(find.text(l.routeParcelsLabel), findsNothing);
 
       final more = find.text(l.routeCapacityMore).first;
@@ -453,7 +471,7 @@ void main() {
       expect(draft.sharedParcels.text, '4');
     });
 
-    testWidgets('a stop\'s handover sheet keeps its window and note', (
+    testWidgets('a stop\'s pickup card keeps its window and note', (
       tester,
     ) async {
       final (_, draft) = await _pumpCreate(
@@ -461,64 +479,70 @@ void main() {
         crossings: FakeResponse(200, _crossings()),
       );
       final l = _l(tester);
-
-      final open = find.text(l.routeHandoverAction).at(1);
-      await _scrollTo(tester, open);
-      await tester.tap(open);
+      draft.setSegmentMode(1, LegMode.sea);
       await tester.pumpAndSettle();
-      expect(find.text(l.routeHandoverSheetTitle('Marseille')), findsOneWidget);
-      expect(find.text(l.routeHandoverNoteSeen), findsOneWidget);
-      // The per-stop pickup and drop-off switches are gone.
-      expect(find.text('Accept pickups here'), findsNothing);
-      expect(find.text('Accept drop-offs here'), findsNothing);
+      await journeyWalkTo(tester, l, 5);
 
-      await tester.enterText(
-        find.widgetWithText(AppTextField, l.routeHandoverNoteLabel),
-        'Café by the terminal',
-      );
-      await tester.pumpAndSettle();
-      expect(draft.stops[1].note.text, 'Café by the terminal');
+      // Every stop a route touches has a card of its own.
+      expect(find.text(l.routeHandoverNoteLabel), findsNWidgets(4));
 
-      await tester.tap(find.text(l.actionDone));
+      // "2 h before I leave" computes the window from the stop's own times.
+      final twoHours = find.text(l.journeyPickupTwoHoursBefore).first;
+      await _scrollTo(tester, twoHours);
+      await tester.tap(twoHours);
       await tester.pumpAndSettle();
+      expect(draft.stops[0].windowHours, 2);
+      final window = draft.effectiveWindow(0)!;
+      expect(draft.segments[0].departAt!.difference(window.start), const Duration(hours: 2));
+      expect(window.end, draft.segments[0].departAt);
+
+      final note = find.widgetWithText(AppTextField, l.routeHandoverNoteLabel).first;
+      await _scrollTo(tester, note);
+      await tester.enterText(note, 'Café by the terminal');
+      await tester.pumpAndSettle();
+      expect(draft.stops[0].note.text, 'Café by the terminal');
+
+      // "Remove" takes the window away entirely.
+      final remove = find.text(l.journeyPickupWindowRemove).first;
+      await _scrollTo(tester, remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(draft.stops[0].windowHours, isNull);
+      expect(draft.effectiveWindow(0), isNull);
       expect(tester.takeException(), isNull);
     });
 
     for (final locale in const ['en', 'ar']) {
-      testWidgets('the handover sheet clears an open keyboard ($locale)', (
+      testWidgets('the pickup note clears an open keyboard ($locale)', (
         tester,
       ) async {
-        await _pumpCreate(
+        final (_, draft) = await _pumpCreate(
           tester,
           crossings: FakeResponse(200, _crossings()),
           locale: Locale(locale),
           keyboardInset: 300,
         );
         final l = _l(tester);
-
-        final open = find.text(l.routeHandoverAction).at(1);
-        await _scrollTo(tester, open);
-        await tester.tap(open);
+        draft.setSegmentMode(1, LegMode.sea);
         await tester.pumpAndSettle();
+        await journeyWalkTo(tester, l, 5);
 
-        // The sheet is lifted whole: its pinned Done button sits above a
-        // 300 px keyboard, and a traveller can scroll to the note and type.
-        final done = find.text(l.actionDone);
-        expect(tester.getRect(done).bottom, lessThanOrEqualTo(640 - 300));
+        // With a 300 px keyboard up, a stop's note scrolls clear of the
+        // pinned button rather than hiding under it.
         final note = find.widgetWithText(
           AppTextField,
           l.routeHandoverNoteLabel,
-        );
+        ).first;
         await tester.ensureVisible(note);
         await tester.pumpAndSettle();
-        final rect = tester.getRect(note);
-        // The whole field cannot fit in what a 640 px phone leaves above a
-        // 300 px keyboard, but its label and first line of input must.
-        final title = tester.getRect(
-          find.text(l.routeHandoverSheetTitle('Marseille')),
+        // A further drag brings the whole field above the pinned button.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
+        await tester.pumpAndSettle();
+        final next = find.widgetWithText(AppButton, l.actionNext);
+        expect(
+          tester.getRect(note).bottom,
+          lessThanOrEqualTo(tester.getRect(next).top + 0.5),
         );
-        expect(rect.top, greaterThanOrEqualTo(title.bottom));
-        expect(rect.top + 72, lessThanOrEqualTo(tester.getRect(done).top));
         expect(tester.takeException(), isNull);
       });
     }
@@ -529,6 +553,9 @@ void main() {
         crossings: FakeResponse(200, _crossings()),
       );
       final l = _l(tester);
+      draft.setSegmentMode(1, LegMode.sea);
+      await tester.pumpAndSettle();
+      await journeyWalkTo(tester, l, 3);
       for (final category in carryableCategories.skip(1)) {
         draft.setCarries(category, carries: false);
       }

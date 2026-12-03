@@ -19,6 +19,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/journey_form_walk.dart';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -296,6 +297,10 @@ void main() {
       expect(find.text('Jijel'), findsWidgets);
       // The middle stop reads as the city, reached via its airport.
       expect(find.textContaining('ALG'), findsWidgets);
+
+      // The flight itself — its number — lives on the transport step.
+      final l = await _catalogue(tester);
+      await journeyWalkTo(tester, l, 2);
       expect(find.text('AH1006'), findsWidgets);
     });
 
@@ -328,8 +333,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
-      await tester.tap(find.widgetWithText(AppButton, l.journeySaveChanges));
-      await tester.pumpAndSettle();
+      await journeyWalkTo(tester, l, 6);
+      await journeySubmit(tester, l.journeySaveChanges);
 
       final sent = backend.lastTo('PATCH', '/api/journeys/7');
       expect(sent, isNotNull);
@@ -406,8 +411,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
-      await tester.tap(find.widgetWithText(AppButton, l.journeySaveChanges));
-      await tester.pumpAndSettle();
+      await journeyWalkTo(tester, l, 6);
+      await journeySubmit(tester, l.journeySaveChanges);
 
       expect(find.textContaining(l.routeErrorModeUnavailable), findsWidgets);
     });
@@ -445,8 +450,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
-      await tester.tap(find.widgetWithText(AppButton, l.journeySaveChanges));
-      await tester.pumpAndSettle();
+      await journeyWalkTo(tester, l, 6);
+      await journeySubmit(tester, l.journeySaveChanges);
 
       expect(
         find.textContaining(l.journeyEditSavedProofReset(1)),
@@ -478,8 +483,8 @@ void main() {
       final l = L.of(context);
       // The catalogue actually resolved, rather than falling back to English.
       expect(l.journeyEditTitle, isNot('Edit journey'));
-      expect(l.routeStopsTitle, isNot('Your stops'));
-      expect(find.text(l.journeySaveChanges), findsWidgets);
+      expect(l.journeyStepRoute, isNot('Route'));
+      expect(find.text(l.actionNext), findsWidgets);
       // An airport code stays a code in any script.
       expect(find.textContaining('ALG'), findsWidgets);
     });
@@ -513,11 +518,14 @@ void main() {
         );
       }
 
-      // The stop row announces its role, its place and its context as one
-      // node. It must carry the tap action too: `excludeSemantics` around an
-      // InkWell produces a button TalkBack can read and cannot press, which
-      // is the exact defect Phase 8E went through the app to remove.
-      final stopRow = find.bySemanticsLabel(RegExp('^${l.journeyFrom}, Jijel'));
+      // The stop row on the route step announces its role, its place and its
+      // context as one node. It must carry the tap action too:
+      // `excludeSemantics` around an InkWell produces a button TalkBack can
+      // read and cannot press, which is the exact defect Phase 8E went
+      // through the app to remove.
+      final stopRow = find.bySemanticsLabel(
+        RegExp('^${RegExp.escape(l.routeStopLabel)}, '),
+      );
       expect(stopRow, findsOneWidget);
       expect(
         tester
