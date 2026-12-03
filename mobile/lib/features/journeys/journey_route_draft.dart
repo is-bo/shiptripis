@@ -382,8 +382,7 @@ class JourneyRouteDraft extends ChangeNotifier {
     );
     draft.perLegCapacity = !legsShareCapacity;
     if (legsShareCapacity) {
-      draft.sharedCapacity.text =
-          firstLeg.capacityKg?.toStringAsFixed(2) ?? '';
+      draft.sharedCapacity.text = firstLeg.capacityKg?.toStringAsFixed(2) ?? '';
       draft.sharedParcels.text = firstLeg.capacityParcels?.toString() ?? '';
     }
 
@@ -408,8 +407,7 @@ class JourneyRouteDraft extends ChangeNotifier {
       final stop = draft._stops[detail.position];
       final start = detail.windowStart;
       final end = detail.windowEnd;
-      final quick =
-          start != null && end != null
+      final quick = start != null && end != null
           ? draft._matchingQuickWindow(detail.position, start, end)
           : null;
       stop.windowHours = quick;

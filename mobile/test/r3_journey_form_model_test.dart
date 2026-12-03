@@ -199,13 +199,9 @@ Journey _savedJourney({
     'Africa/Algiers',
     DateTime(2026, 12, 6, 9, 20),
   );
-  final marseilleArrive = departs.add(
-    const Duration(hours: 1, minutes: 50),
-  );
+  final marseilleArrive = departs.add(const Duration(hours: 1, minutes: 50));
   final marseilleDepart = marseilleArrive.add(const Duration(hours: 1));
-  final lyonArrive = marseilleDepart.add(
-    const Duration(hours: 3, minutes: 20),
-  );
+  final lyonArrive = marseilleDepart.add(const Duration(hours: 3, minutes: 20));
   return Journey.fromJson({
     'id': 7,
     'traveler_id': 42,
@@ -240,16 +236,13 @@ Journey _savedJourney({
   });
 }
 
-Map<String, dynamic> _windowJson(
-  int position,
-  DateTime start,
-  DateTime end,
-) => {
-  'position': position,
-  'handover_note': '',
-  'window_start': start.toIso8601String(),
-  'window_end': end.toIso8601String(),
-};
+Map<String, dynamic> _windowJson(int position, DateTime start, DateTime end) =>
+    {
+      'position': position,
+      'handover_note': '',
+      'window_start': start.toIso8601String(),
+      'window_end': end.toIso8601String(),
+    };
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -395,37 +388,41 @@ void main() {
       expect(draft.sharedCapacityIssues(_copy).capacity, isNull);
     });
 
-    test('editing equal legs fills the shared field and keeps the switch off',
-        () {
-      final draft = JourneyRouteDraft.fromJourney(_savedJourney());
-      addTearDown(draft.dispose);
+    test(
+      'editing equal legs fills the shared field and keeps the switch off',
+      () {
+        final draft = JourneyRouteDraft.fromJourney(_savedJourney());
+        addTearDown(draft.dispose);
 
-      expect(draft.perLegCapacity, isFalse);
-      expect(draft.sharedCapacity.text, '12.00');
-      expect(draft.sharedParcels.text, isEmpty);
-      expect(draft.toLegDrafts().map((leg) => leg.capacityKg), [12.0, 12.0]);
-    });
+        expect(draft.perLegCapacity, isFalse);
+        expect(draft.sharedCapacity.text, '12.00');
+        expect(draft.sharedParcels.text, isEmpty);
+        expect(draft.toLegDrafts().map((leg) => leg.capacityKg), [12.0, 12.0]);
+      },
+    );
 
-    test('editing unequal legs keeps each one and sends them back unchanged',
-        () {
-      final journey = _savedJourney(
-        capacityA: '10.00',
-        capacityB: '20.00',
-        parcelsA: 2,
-        parcelsB: 3,
-      );
-      final draft = JourneyRouteDraft.fromJourney(journey);
-      addTearDown(draft.dispose);
+    test(
+      'editing unequal legs keeps each one and sends them back unchanged',
+      () {
+        final journey = _savedJourney(
+          capacityA: '10.00',
+          capacityB: '20.00',
+          parcelsA: 2,
+          parcelsB: 3,
+        );
+        final draft = JourneyRouteDraft.fromJourney(journey);
+        addTearDown(draft.dispose);
 
-      expect(draft.perLegCapacity, isTrue);
-      expect(draft.segments[0].capacity.text, '10.00');
-      expect(draft.segments[1].capacity.text, '20.00');
+        expect(draft.perLegCapacity, isTrue);
+        expect(draft.segments[0].capacity.text, '10.00');
+        expect(draft.segments[1].capacity.text, '20.00');
 
-      // An untouched edit is the same journey back.
-      final legs = draft.toLegDrafts();
-      expect(legs.map((leg) => leg.capacityKg), [10.0, 20.0]);
-      expect(legs.map((leg) => leg.capacityParcels), [2, 3]);
-    });
+        // An untouched edit is the same journey back.
+        final legs = draft.toLegDrafts();
+        expect(legs.map((leg) => leg.capacityKg), [10.0, 20.0]);
+        expect(legs.map((leg) => leg.capacityParcels), [2, 3]);
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -545,28 +542,30 @@ void main() {
       expect(sent.windowEnd, DateTime(2026, 10, 1, 13, 30));
     });
 
-    test('a quick choice replaces a custom window, and clear removes either',
-        () {
-      final draft = _naiveThreeStops();
-      addTearDown(draft.dispose);
-      draft.setStopWindowCustom(
-        1,
-        start: DateTime(2026, 10, 1, 11, 30),
-        end: DateTime(2026, 10, 1, 13, 30),
-      );
+    test(
+      'a quick choice replaces a custom window, and clear removes either',
+      () {
+        final draft = _naiveThreeStops();
+        addTearDown(draft.dispose);
+        draft.setStopWindowCustom(
+          1,
+          start: DateTime(2026, 10, 1, 11, 30),
+          end: DateTime(2026, 10, 1, 13, 30),
+        );
 
-      draft.setStopWindowHours(1, 1);
+        draft.setStopWindowHours(1, 1);
 
-      expect(draft.stops[1].windowStart, isNull);
-      expect(draft.stops[1].windowEnd, isNull);
-      expect(draft.stops[1].windowHours, 1);
+        expect(draft.stops[1].windowStart, isNull);
+        expect(draft.stops[1].windowEnd, isNull);
+        expect(draft.stops[1].windowHours, 1);
 
-      draft.clearStopWindow(1);
+        draft.clearStopWindow(1);
 
-      expect(draft.stops[1].windowHours, isNull);
-      expect(draft.effectiveWindow(1), isNull);
-      expect(draft.toStopDrafts(), isEmpty);
-    });
+        expect(draft.stops[1].windowHours, isNull);
+        expect(draft.effectiveWindow(1), isNull);
+        expect(draft.toStopDrafts(), isEmpty);
+      },
+    );
 
     test('an edit seeds a stored quick window as that quick choice', () {
       final saved = _savedJourney();
@@ -591,7 +590,10 @@ void main() {
         start: marseilleDepart.subtract(const Duration(hours: 1)),
         end: marseilleDepart,
       ));
-      expect(draft.effectiveWindow(1)!.start.isBefore(marseilleArrive), isFalse);
+      expect(
+        draft.effectiveWindow(1)!.start.isBefore(marseilleArrive),
+        isFalse,
+      );
     });
 
     test('a stored last-stop quick window seeds too', () {
@@ -611,8 +613,10 @@ void main() {
       addTearDown(draft.dispose);
 
       expect(draft.stops[2].windowHours, 2);
-      expect(draft.effectiveWindow(2)!.end,
-          lyonArrive.add(const Duration(hours: 2)));
+      expect(
+        draft.effectiveWindow(2)!.end,
+        lyonArrive.add(const Duration(hours: 2)),
+      );
     });
 
     test('any other stored window seeds the absolute times', () {
@@ -715,10 +719,7 @@ void main() {
 
       final now = DateTime(2026, 10, 1, 9);
       expect(draft.stepIsValid(JourneyFormStep.legs, _copy), isTrue);
-      expect(
-        draft.stepIsValid(JourneyFormStep.legs, _copy, now: now),
-        isFalse,
-      );
+      expect(draft.stepIsValid(JourneyFormStep.legs, _copy, now: now), isFalse);
     });
 
     test('carry is always complete', () {

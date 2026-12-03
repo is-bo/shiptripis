@@ -1174,32 +1174,36 @@ class _SegmentBlock extends ConsumerWidget {
                   ),
                 ),
 
-              AppTextField(
-                label: l.journeyCapacity,
-                controller: draft.perLegCapacity
-                    ? segment.capacity
-                    : draft.sharedCapacity,
-                isRequired: true,
-                enabled: enabled,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              // The shared capacity is asked once, on the first leg: one
+              // controller must not drive several fields at the same time.
+              if (draft.perLegCapacity || index == 0) ...[
+                AppTextField(
+                  label: l.journeyCapacity,
+                  controller: draft.perLegCapacity
+                      ? segment.capacity
+                      : draft.sharedCapacity,
+                  isRequired: true,
+                  enabled: enabled,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  errorText: capacityError,
+                  onChanged: (_) => draft.touch(),
+                  unit: l.requestWeightUnit,
                 ),
-                errorText: capacityError,
-                onChanged: (_) => draft.touch(),
-                unit: l.requestWeightUnit,
-              ),
 
-              _MoreCapacity(
-                // Keyed on the leg so a reorder never hands one leg's open
-                // disclosure to another.
-                key: ObjectKey(segment),
-                controller: draft.perLegCapacity
-                    ? segment.parcels
-                    : draft.sharedParcels,
-                enabled: enabled,
-                parcelsError: parcelsError,
-                onChanged: draft.touch,
-              ),
+                _MoreCapacity(
+                  // Keyed on the leg so a reorder never hands one leg's open
+                  // disclosure to another.
+                  key: ObjectKey(segment),
+                  controller: draft.perLegCapacity
+                      ? segment.parcels
+                      : draft.sharedParcels,
+                  enabled: enabled,
+                  parcelsError: parcelsError,
+                  onChanged: draft.touch,
+                ),
+              ],
             ],
           ),
         ),

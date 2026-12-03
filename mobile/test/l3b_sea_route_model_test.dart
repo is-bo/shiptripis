@@ -450,10 +450,7 @@ void main() {
       // Stop 1 is reached at 11:00 and left at 14:00.
       expect(draft.stopIssuesFor(1, _copy).window, isNull);
 
-      draft.setStopWindowCustom(
-        1,
-        start: DateTime(2026, 10, 1, 11, 30),
-      );
+      draft.setStopWindowCustom(1, start: DateTime(2026, 10, 1, 11, 30));
       expect(draft.stopIssuesFor(1, _copy).window, 'window-incomplete');
 
       draft.setStopWindowCustom(1, end: DateTime(2026, 10, 1, 11, 0));
