@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: capacity typed once, quick pickup times, forms open at the top (2026-12-03)
+
+- A trip's capacity is entered once and sent on every leg; separate values per leg only when the
+  traveler says they differ. A stop's pickup time stays optional, with 1 h and 2 h quick choices
+  relative to the traveler's own times.
+- The parcel form opens every step at its top and scrolls a refused step to its first missing field.
+  See the [phase record](PHASE_R3C_FORMS_PART1.md).
+
 ## Wassla round 3: dark mode kept, readable Transfer time, steady Home, no map (2026-12-03)
 
 - The appearance choice is stored on the phone and read with the language before the first frame.
