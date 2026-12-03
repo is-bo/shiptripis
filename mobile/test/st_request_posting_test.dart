@@ -24,6 +24,7 @@ import 'package:shiptrip/design/theme.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
 import 'package:shiptrip/domain/discovery.dart';
+import 'package:shiptrip/domain/pricing.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
 import 'package:shiptrip/features/discovery/discovery_widgets.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
@@ -85,9 +86,11 @@ PlaceRef _ref(CanonicalPlace place) => PlaceRef(
 RequestCreatePricingSeed _seed({
   ItemCategory? category,
   String? title = 'Wedding photos album',
-  String? description = 'A thin album, well wrapped.',
   String? declaredValue,
   String weightKg = '2.50',
+  String? lengthCm,
+  String? widthCm,
+  String? heightCm,
   DateTime? readyStart,
   DateTime? readyEnd,
   DateTime? deadline,
@@ -103,10 +106,12 @@ RequestCreatePricingSeed _seed({
     readyEnd: readyEnd ?? DateTime(start.year, start.month, start.day, 11),
     deadline: deadline ?? DateTime(start.year, start.month, start.day + 2, 9),
     title: title,
-    description: description,
     category: category,
     declaredValue: declaredValue,
     itemPhotoMediaId: itemPhotoMediaId,
+    lengthCm: lengthCm,
+    widthCm: widthCm,
+    heightCm: heightCm,
   );
 }
 
@@ -419,7 +424,6 @@ RequestFormDraft _draft({
   deliveryPreferred: null,
   category: null,
   title: title,
-  description: '',
   weight: '',
   length: '',
   width: '',
@@ -445,30 +449,31 @@ RequestFormDraft _draft({
 
 void main() {
   // -------------------------------------------------------------------------
-  group('documents need no weight, dimensions or description', () {
+  group('documents need no weight, size or description', () {
     testWidgets('the parcel step asks the category first and hides the '
         'physical fields', (tester) async {
       final container = await _signedIn(tester, FakeBackend());
       await _toParcelStep(tester, container);
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
 
-      final dimensions = find.text(
-        '${l.requestDimensions} · ${l.fieldOptional}',
-      );
+      // There is no description field for any category: the title is the
+      // "what's inside" line.
+      expect(find.text('Description'), findsNothing);
+      expect(find.text(l.requestTitle), findsOneWidget);
 
-      // Every other category asks the physical questions.
-      expect(_input(l.requestDescription), findsOneWidget);
+      // A box asks the physical questions, and a size is required.
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
       expect(find.text(l.requestWeight), findsOneWidget);
-      expect(dimensions, findsOneWidget);
+      expect(find.text(l.requestDimensions), findsOneWidget);
       expect(find.text(l.requestFragile), findsOneWidget);
 
       await tester.tap(_chip(l.requestCategoryDocuments));
       await tester.pumpAndSettle();
 
       // Documents do not.
-      expect(find.text(l.requestDescription), findsNothing);
       expect(find.text(l.requestWeight), findsNothing);
-      expect(dimensions, findsNothing);
+      expect(find.text(l.requestDimensions), findsNothing);
       expect(find.text(l.requestFragile), findsNothing);
       // What stays asked: the photo, the title, the value, the note.
       expect(find.text(l.requestItemPhoto), findsOneWidget);
@@ -478,6 +483,15 @@ void main() {
         find.text('${l.requestHandlingNotes} · ${l.fieldOptional}'),
         findsOneWidget,
       );
+
+      // Clothing is asked for a size only once it says it is in a box.
+      await tester.tap(_chip(l.requestCategoryClothing));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestPackedInBox), findsOneWidget);
+      expect(find.text(l.requestDimensions), findsNothing);
+      await tester.tap(find.text(l.requestPackedInBox));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestDimensions), findsOneWidget);
     });
 
     testWidgets('the title fills with Documents and is cleared only while '
@@ -521,40 +535,45 @@ void main() {
       await tester.tap(_chip(l.requestCategorySmallBox));
       await tester.pumpAndSettle();
       await tester.enterText(_input(l.requestTitle), 'Coffee grinder');
-      await tester.enterText(_input(l.requestDescription), 'A boxed grinder');
       await tester.enterText(_input(l.requestWeight), '2.5');
-      await tester.pump();
+      await tester.tap(find.text(l.requestSizeSmall));
+      await tester.pumpAndSettle();
 
       await tester.tap(_chip(l.requestCategoryDocuments));
       await tester.pumpAndSettle();
-      expect(find.text(l.requestDescription), findsNothing);
       expect(find.text(l.requestWeight), findsNothing);
+      expect(find.text(l.requestDimensions), findsNothing);
 
       await tester.tap(_chip(l.requestCategorySmallBox));
       await tester.pumpAndSettle();
-      expect(_inputText(tester, l.requestDescription), 'A boxed grinder');
       expect(_inputText(tester, l.requestWeight), '2.5');
+      // The chosen size came back as the preset it was.
+      expect(find.text(l.requestSizeSmallHelp), findsOneWidget);
 
-      // Empty them and the box needs both again.
-      await tester.enterText(_input(l.requestDescription), '');
+      // Empty the weight, and empty the size by its exact fields; the box
+      // needs both again.
       await tester.enterText(_input(l.requestWeight), '');
+      await tester.tap(find.text(l.requestSizeExact));
+      await tester.pumpAndSettle();
+      for (final label in [l.requestLength, l.requestWidth, l.requestHeight]) {
+        await tester.enterText(_input(label), '');
+      }
       await tester.pump();
       await tester.tap(find.text(l.actionNext));
       await tester.pumpAndSettle();
-      expect(_inputError(tester, l.requestDescription), isNotNull);
       expect(_inputError(tester, l.requestWeight), isNotNull);
+      expect(find.text(l.requestSizeRequired), findsOneWidget);
 
       // Documents drop those refusals; a switch back asks for them again.
       await tester.tap(_chip(l.requestCategoryDocuments));
       await tester.pumpAndSettle();
-      expect(find.text(l.requestDescription), findsNothing);
       expect(find.text(l.requestWeight), findsNothing);
       await tester.tap(_chip(l.requestCategorySmallBox));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.actionNext));
       await tester.pumpAndSettle();
-      expect(_inputError(tester, l.requestDescription), isNotNull);
       expect(_inputError(tester, l.requestWeight), isNotNull);
+      expect(find.text(l.requestSizeRequired), findsOneWidget);
     });
 
     testWidgets('posting documents sends no weight or dimensions, fragile '
@@ -589,7 +608,8 @@ void main() {
       expect(body.containsKey('width_cm'), isFalse);
       expect(body.containsKey('height_cm'), isFalse);
       expect(body['fragile'], isFalse);
-      expect(body['description'], '');
+      // The form no longer asks for a description, so none is sent.
+      expect(body.containsKey('description'), isFalse);
     });
 
     testWidgets('a declared value of zero is accepted for documents and '
@@ -618,7 +638,6 @@ void main() {
         seed: _seed(
           category: ItemCategory.smallBox,
           title: 'A box',
-          description: 'A boxed grinder',
           declaredValue: '0',
         ),
         settle: false,
@@ -647,6 +666,7 @@ void main() {
           (_) async => FakeResponse(200, {
             ..._createdRequest(),
             'actual_weight_kg': 2.5,
+            'handling_notes': 'Keep it upright',
           }),
         )
         ..handle(
@@ -684,6 +704,16 @@ void main() {
       );
       expect(find.text(l.requestWeight), findsNothing);
       expect(find.text('2.5 kg'), findsNothing);
+
+      // The note is a labelled row, not bare text at the top of the card.
+      await _scrollTo(tester, find.text('Keep it upright'));
+      expect(
+        find.descendant(
+          of: find.widgetWithText(DetailRow, l.requestNoteLabel),
+          matching: find.text('Keep it upright'),
+        ),
+        findsOneWidget,
+      );
 
       // The same on a candidate card: no weight for documents.
       final candidate = DiscoveryCandidate.fromJson({
@@ -743,6 +773,176 @@ void main() {
         Directionality.of(tester.element(find.byType(RequestCreateScreen))),
         TextDirection.rtl,
       );
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  group('the size the quote and the create call carry', () {
+    test('the quote reads the three weights the server priced with', () {
+      final quote = PostingPricingQuote.fromJson({
+        ..._quote(const {}),
+        'actual_weight_kg': '2.00',
+        'volumetric_weight_kg': '5.000',
+        'chargeable_weight_kg': '5.000',
+      });
+      expect(quote.actualWeightKg, 2.0);
+      expect(quote.volumetricWeightKg, 5.0);
+      expect(quote.chargeableWeightKg, 5.0);
+      expect(quote.isPricedBySize, isTrue);
+    });
+
+    testWidgets('a box sized Small sends 30 × 20 × 15', (tester) async {
+      final backend = _postingBackend(category: 'small_box');
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(
+          category: ItemCategory.smallBox,
+          declaredValue: '50.00',
+          lengthCm: '30',
+          widthCm: '20',
+          heightCm: '15',
+        ),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      // The quote was priced against the same three sides that will be posted.
+      final quotes = backend.to('POST', _quotePath);
+      expect(quotes, isNotEmpty);
+      for (final quote in quotes) {
+        expect(quote.body['length_cm'], '30.00');
+        expect(quote.body['width_cm'], '20.00');
+        expect(quote.body['height_cm'], '15.00');
+      }
+
+      await _post(tester, l, backend);
+      final body = backend.lastTo('POST', _createPath)!.body;
+      expect(body['category'], 'small_box');
+      expect(body['length_cm'], '30.00');
+      expect(body['width_cm'], '20.00');
+      expect(body['height_cm'], '15.00');
+    });
+
+    testWidgets('an exact size sends the typed values', (tester) async {
+      final backend = _postingBackend(category: 'small_box');
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(
+          category: ItemCategory.smallBox,
+          declaredValue: '50.00',
+          lengthCm: '31',
+          widthCm: '22',
+          heightCm: '13',
+        ),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      await _post(tester, l, backend);
+      final body = backend.lastTo('POST', _createPath)!.body;
+      expect(body['length_cm'], '31.00');
+      expect(body['width_cm'], '22.00');
+      expect(body['height_cm'], '13.00');
+    });
+
+    testWidgets('clothing not in a box is accepted and sends no size', (
+      tester,
+    ) async {
+      final backend = _postingBackend(category: 'clothing');
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.clothing, declaredValue: '50.00'),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      await _post(tester, l, backend);
+      final body = backend.lastTo('POST', _createPath)!.body;
+      expect(body['category'], 'clothing');
+      expect(body.containsKey('length_cm'), isFalse);
+      expect(body.containsKey('width_cm'), isFalse);
+      expect(body.containsKey('height_cm'), isFalse);
+    });
+
+    testWidgets('clothing in a box sends the size it was given', (
+      tester,
+    ) async {
+      final backend = _postingBackend(category: 'clothing');
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(
+          category: ItemCategory.clothing,
+          declaredValue: '50.00',
+          lengthCm: '40',
+          widthCm: '30',
+          heightCm: '20',
+        ),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      await _post(tester, l, backend);
+      final body = backend.lastTo('POST', _createPath)!.body;
+      expect(body['length_cm'], '40.00');
+      expect(body['width_cm'], '30.00');
+      expect(body['height_cm'], '20.00');
+    });
+
+    testWidgets('a size left over from a box is not sent for clothing', (
+      tester,
+    ) async {
+      final backend = _postingBackend(category: 'clothing');
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        device: _tall,
+        seed: _seed(
+          category: ItemCategory.smallBox,
+          declaredValue: '50.00',
+          lengthCm: '30',
+          widthCm: '20',
+          heightCm: '15',
+        ),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      // Back to the parcel step, and the same numbers now describe a shirt
+      // that is not in a box: the section goes away and the controllers keep
+      // their values for a switch back.
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionBack));
+      await tester.pumpAndSettle();
+      await tester.tap(_chip(l.requestCategoryClothing));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestDimensions), findsNothing);
+      expect(find.text(l.requestPackedInBox), findsOneWidget);
+
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+      await _settleQuotes(tester);
+      final quotesAfterSwitch = backend.to('POST', _quotePath).last;
+      expect(quotesAfterSwitch.body['category'], 'clothing');
+      expect(quotesAfterSwitch.body.containsKey('length_cm'), isFalse);
+
+      await _post(tester, l, backend);
+      final body = backend.lastTo('POST', _createPath)!.body;
+      expect(body['category'], 'clothing');
+      expect(body.containsKey('length_cm'), isFalse);
+      expect(body.containsKey('width_cm'), isFalse);
+      expect(body.containsKey('height_cm'), isFalse);
     });
   });
 
@@ -1091,19 +1291,18 @@ void main() {
       tester,
     ) async {
       final backend = _postingBackend();
-      final container = containerFor(
-        backend,
-        now: () => DateTime(2026, 12, 2, 10, 7),
-      );
+      // The fixture's days come from the same clock the chips read, or this
+      // test would only pass on the calendar day it was written.
+      final now = DateTime(2026, 12, 2, 10, 7);
+      final container = containerFor(backend, now: () => now);
       addTearDown(container.dispose);
       await launchPumped(tester, container);
-      final base = DateTime.now();
       // A deadline that is before tomorrow's window ends.
       final seed = _seed(
         category: ItemCategory.smallBox,
-        readyStart: DateTime(base.year, base.month, base.day, 10),
-        readyEnd: DateTime(base.year, base.month, base.day, 11),
-        deadline: DateTime(base.year, base.month, base.day, 20),
+        readyStart: DateTime(now.year, now.month, now.day, 10),
+        readyEnd: DateTime(now.year, now.month, now.day, 11),
+        deadline: DateTime(now.year, now.month, now.day, 20),
       );
       await _pumpForm(tester, container: container, seed: seed, settle: false);
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));

@@ -138,6 +138,9 @@ class _PhotoTestBase(APITestCase):
             "ready_window_end": (now + timedelta(days=1, hours=2)).isoformat(),
             "deadline_at": (now + timedelta(days=3)).isoformat(),
             "actual_weight_kg": "2.50",
+            "length_cm": "30.00",
+            "width_cm": "20.00",
+            "height_cm": "15.00",
             "declared_value_eur_cents": 12_500,
             "sender_proposed_reward_eur_cents": 3_000,
             "title": "Documents for Algiers",
@@ -472,17 +475,26 @@ class RequiredItemPhotoTests(_PhotoTestBase):
 
 @patch("apps.parcels.views.redis_bus.publish_after_commit")
 class OptionalDimensionsTests(_PhotoTestBase):
-    def test_all_three_empty_is_accepted(self, _publish):
-        response = self.create()
+    def test_all_three_empty_is_accepted_for_clothing_and_other(self, _publish):
+        for category in ("clothing", "other"):
+            with self.subTest(category=category):
+                response = self.create(
+                    category=category,
+                    length_cm=None,
+                    width_cm=None,
+                    height_cm=None,
+                )
 
-        assert response.status_code == 201, response.data
-        parcel = DeliveryRequest.objects.get()
-        assert parcel.length_cm is None
-        assert parcel.width_cm is None
-        assert parcel.height_cm is None
+                assert response.status_code == 201, response.data
+                parcel = DeliveryRequest.objects.get(pk=response.data["id"])
+                assert parcel.length_cm is None
+                assert parcel.width_cm is None
+                assert parcel.height_cm is None
 
-    def test_explicit_nulls_are_accepted(self, _publish):
-        response = self.create(length_cm=None, width_cm=None, height_cm=None)
+    def test_explicit_nulls_are_accepted_for_clothing(self, _publish):
+        response = self.create(
+            category="clothing", length_cm=None, width_cm=None, height_cm=None
+        )
         assert response.status_code == 201, response.data
 
     def test_all_three_supplied_is_accepted(self, _publish):
@@ -496,7 +508,7 @@ class OptionalDimensionsTests(_PhotoTestBase):
         assert str(parcel.height_cm) == "10.00"
 
     def test_a_partial_set_is_refused_once_under_one_key(self, _publish):
-        response = self.create(length_cm="30.00")
+        response = self.create(length_cm="30.00", width_cm=None, height_cm=None)
 
         assert response.status_code == 400
         assert "dimensions" in response.data
@@ -533,7 +545,9 @@ class OptionalDimensionsTests(_PhotoTestBase):
 
         from django.core.exceptions import ValidationError
 
-        response = self.create()
+        response = self.create(
+            category="other", length_cm=None, width_cm=None, height_cm=None
+        )
         parcel = DeliveryRequest.objects.get()
         assert response.status_code == 201
 

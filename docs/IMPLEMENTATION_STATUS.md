@@ -1,5 +1,18 @@
 # Waçla V1 Implementation Status
 
+## Wassla "What's inside?", sizes and the price explanation (S2, 2026-12-02)
+
+- Posting asks "What's inside?" (the title) and no description; the optional note is "Anything the
+  traveler should know?". The server no longer requires a description for any category.
+- A box or electronics must state its size (`dimensions_required`), chosen as Small (30 × 20 × 15),
+  Medium (40 × 30 × 20) or an exact size; clothing and other only when "It's packed in a box" is
+  ticked. One server rule serves the create call and the draft quote. "Small box" is now "Box".
+- Volumetric divisor 6,000 (settings revision `core.0011`), editable on the console's pricing form.
+  Capacity still counts the real weight only (now tested). The posting step and the offer screen say
+  "Counts as 5 kg because of its size (actual weight 2 kg)"; the offer screen shows what is inside,
+  the size, fragile and the note. No schema change, nothing deployed. See the
+  [phase record](PHASE_S2_SIZES_AND_PRICING.md).
+
 ## Wassla offer price buttons and repeat offers (O2, 2026-12-02)
 
 - Posting: the price buttons step €1 and repeat when held; the minimum, the recommended price and the

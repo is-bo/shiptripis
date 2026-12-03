@@ -14,7 +14,12 @@ from apps.locations.serializers import (
 )
 
 from . import tracking
-from .models import DeliveryRequest, ParcelMedia, ParcelRequest
+from .models import (
+    CATEGORIES_NEEDING_SIZE,
+    DeliveryRequest,
+    ParcelMedia,
+    ParcelRequest,
+)
 
 
 class ParcelMediaSerializer(serializers.ModelSerializer):
@@ -70,6 +75,56 @@ def validate_ready_window(ready_start, ready_end, deadline) -> None:
         raise serializers.ValidationError(
             {"deadline_at": "Deadline must be in the future."}
         )
+
+
+def validate_category_facts(category: str | None, attrs: dict) -> None:
+    """The category rules every parcel write shares: create, and the draft quote.
+
+    A documents envelope has no weight or dimensions of its own. Every other
+    category declares a weight, and a box or electronics also declares its
+    size: pricing charges the space it takes, not only its weight. Clothing
+    and Other keep the size optional (all three or none): the app asks whether
+    the item is packed in a box, but the server cannot verify packaging, so it
+    accepts both answers. One helper so the create contract and the draft
+    quote cannot disagree.
+    """
+
+    errors = {}
+    if category == ParcelRequest.ItemType.DOCUMENTS:
+        if attrs.get("actual_weight_kg") is not None:
+            errors["actual_weight_kg"] = serializers.ErrorDetail(
+                "A documents request has no weight.",
+                code="documents_have_no_weight",
+            )
+        for field in ("length_cm", "width_cm", "height_cm"):
+            if attrs.get(field) is not None:
+                errors[field] = serializers.ErrorDetail(
+                    "A documents request has no dimensions.",
+                    code="documents_have_no_dimensions",
+                )
+    else:
+        if attrs.get("actual_weight_kg") is None:
+            errors["actual_weight_kg"] = serializers.ErrorDetail(
+                "This field is required.", code="required"
+            )
+        dimensions = [
+            attrs.get(name) for name in ("length_cm", "width_cm", "height_cm")
+        ]
+        present = [value for value in dimensions if value is not None]
+        if category in CATEGORIES_NEEDING_SIZE and not present:
+            errors["dimensions"] = serializers.ErrorDetail(
+                "A box or electronics needs its size: length, width and height.",
+                code="dimensions_required",
+            )
+        elif present and len(present) != 3:
+            # A partial set is not a volume: pricing and capacity read three
+            # sides or none.
+            errors["dimensions"] = (
+                "Enter length, width and height together, or leave all "
+                "three empty."
+            )
+    if errors:
+        raise serializers.ValidationError(errors)
 
 
 class DeliveryV1CreateSerializer(serializers.Serializer):
@@ -166,12 +221,15 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         max_value=100_000_000,
     )
     title = serializers.CharField(max_length=160, trim_whitespace=True)
-    #: Required for every category but documents; see `validate`.
+    #: Optional for every category (owner decision, 2026-12-02); the app no
+    #: longer asks for it. The title is the "What's inside?" line and
+    #: `handling_notes` is the optional note for the traveler.
     description = serializers.CharField(
         max_length=2000,
         trim_whitespace=True,
         required=False,
         allow_blank=True,
+        default="",
     )
     category = serializers.ChoiceField(choices=ParcelRequest.ItemType.choices)
     handling_notes = serializers.CharField(
@@ -260,56 +318,7 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
             attrs["deadline_at"],
         )
 
-        # Documents are an envelope: no weight of their own, no dimensions,
-        # and no description needed. Every other category is a physical parcel
-        # the marketplace has to weigh and describe.
-        category = attrs["category"]
-        category_errors = {}
-        if category == ParcelRequest.ItemType.DOCUMENTS:
-            if attrs.get("actual_weight_kg") is not None:
-                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
-                    "A documents request has no weight.",
-                    code="documents_have_no_weight",
-                )
-            for field in ("length_cm", "width_cm", "height_cm"):
-                if attrs.get(field) is not None:
-                    category_errors[field] = serializers.ErrorDetail(
-                        "A documents request has no dimensions.",
-                        code="documents_have_no_dimensions",
-                    )
-            attrs["description"] = attrs.get("description") or ""
-        else:
-            if attrs.get("actual_weight_kg") is None:
-                category_errors["actual_weight_kg"] = serializers.ErrorDetail(
-                    "This field is required.", code="required"
-                )
-            if "description" not in attrs:
-                category_errors["description"] = serializers.ErrorDetail(
-                    "This field is required.", code="required"
-                )
-            elif not attrs["description"]:
-                category_errors["description"] = serializers.ErrorDetail(
-                    "This field may not be blank.", code="blank"
-                )
-        if category_errors:
-            raise serializers.ValidationError(category_errors)
-
-        # Empty is always acceptable. A partial set is not: the volume the
-        # marketplace prices and reserves capacity against needs three sides.
-        dimensions = [
-            attrs.get(name) for name in ("length_cm", "width_cm", "height_cm")
-        ]
-        if any(value is not None for value in dimensions) and any(
-            value is None for value in dimensions
-        ):
-            raise serializers.ValidationError(
-                {
-                    "dimensions": (
-                        "Enter length, width and height together, or leave all "
-                        "three empty."
-                    )
-                }
-            )
+        validate_category_facts(attrs["category"], attrs)
 
         # The staged photo must be this sender's, and must not already belong
         # to a request. Both checks are the server's, not the client's: the

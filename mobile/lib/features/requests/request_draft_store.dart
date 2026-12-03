@@ -23,7 +23,6 @@ class RequestFormDraft {
     required this.deliveryPreferred,
     required this.category,
     required this.title,
-    required this.description,
     required this.weight,
     required this.length,
     required this.width,
@@ -54,7 +53,6 @@ class RequestFormDraft {
   final ItemCategory? category;
 
   final String title;
-  final String description;
   final String weight;
   final String length;
   final String width;

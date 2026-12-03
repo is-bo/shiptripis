@@ -751,18 +751,6 @@ class DiscoveryRequestSummary {
   final int chosenRewardEurCents;
   final int boostEurCents;
   final int totalOfferedRewardEurCents;
-
-  /// True when volumetric weight is what is being charged — the fact that
-  /// makes a light, bulky parcel cost more than the scales suggest.
-  bool get isVolumetric {
-    final chargeable = chargeableWeightKg;
-    final actual = actualWeightKg;
-    final volumetric = volumetricWeightKg;
-    if (chargeable == null || actual == null || volumetric == null) {
-      return false;
-    }
-    return volumetric > actual && chargeable == volumetric;
-  }
 }
 
 /// Real pagination: the server bounds the page and says whether there is more.

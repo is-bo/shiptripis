@@ -24,7 +24,7 @@ All money is stored in EUR cents. The numbers below are the defaults of the seed
 
 ## How is the Wassla minimum (lowest allowed reward) calculated?
 Server-side, per parcel and per matched route:
-1. Chargeable weight = the larger of actual weight and volumetric weight. Volumetric weight = length x width x height (cm) / 5,000. If no dimensions were entered, volumetric weight is 0. Then rounded UP to the next 0.5 kg step.
+1. Chargeable weight = the larger of actual weight and volumetric weight. Volumetric weight = length x width x height (cm) / 6,000 (the volumetric divisor, editable on the console). If no dimensions were entered, volumetric weight is 0. Then rounded UP to the next 0.5 kg step.
 2. Distance base price by the matched distance:
    | Distance up to | Base |
    |---|---|
@@ -38,11 +38,11 @@ Server-side, per parcel and per matched route:
 3. Weight part = chargeable kg x 2.50 EUR per kg (rounded up to the cent).
 4. Calculated = base + weight part. Minimum = the larger of that and the global floor of 7.00 EUR.
 - The detour and urgency amounts below are NOT part of the minimum; they only raise the recommendation.
-- Worked example: 3 kg parcel, 30x20x15 cm (volumetric 1.8 kg, so 3.0 kg chargeable), 200 km: base 6.00 + 3 x 2.50 = 13.50 EUR. Minimum = 13.50 EUR.
+- Worked example: 3 kg parcel, 30x20x15 cm (volumetric 1.5 kg, so 3.0 kg chargeable), 200 km: base 6.00 + 3 x 2.50 = 13.50 EUR. Minimum = 13.50 EUR.
 - Worked example: 1 kg parcel, 50 km: 4.00 + 2.50 = 6.50, below the 7.00 floor, so minimum = 7.00 EUR.
-- Worked example: 5 kg parcel measuring 60x40x40 cm: volumetric 19.2 kg, so chargeable 19.5 kg.
+- Worked example: 5 kg parcel measuring 60x40x40 cm: volumetric 16 kg, so chargeable 16.0 kg.
 - Documents: the sender enters no weight or size; the server uses the 0.5 kg weight step, so documents cost what any item up to 0.5 kg costs. Example, 200 km: 6.00 + 0.5 x 2.50 = 7.25 EUR.
-- Limits on a parcel: weight 0.01 to 100 kg; each side 0.01 to 500 cm; dimensions are all-or-none (length, width, height together or none).
+- Limits on a parcel: weight 0.01 to 100 kg; each side 0.01 to 500 cm; dimensions are all-or-none (length, width, height together or none), and a box or electronics must state them.
 <!-- src: backend/monolith/apps/matching/pricing.py, core/migrations/0004_seed_phase2_business_settings.py, parcels/models.py -->
 
 ## How is the recommended reward calculated?
@@ -147,6 +147,7 @@ All in the admin console, Settings page. Each save creates a new audited setting
 | Min / max posting deposit (recommendation band) | 3.00 / 7.00 EUR | same |
 | Minimum Traveler reward (global floor) | 7.00 EUR | same |
 | Weight rate per kg | 2.50 EUR | same |
+| Volumetric divisor | 6,000 cm³ per kg (form allows 1,000 to 10,000) | same |
 | Recommendation multiplier | 120% (form allows 100 to 500) | same |
 | Boost commission | 25% | "Boost commission" card (field "Wassla commission on boosts (%)", 0 to 100) |
 | Chargily exchange rate | 150 DZD per EUR (placeholder) | "Chargily exchange rate" card (field "DZD for €1", plus "Rate source or reason") |
@@ -155,7 +156,7 @@ All in the admin console, Settings page. Each save creates a new audited setting
 | Largest price per kg / minimum per parcel | 100.00 / 500.00 EUR | same |
 | Hours to answer a proposal / reminder before | 6 h / 1 h | same |
 | Allow sea legs | off | same |
-Stored in the settings but with no console form (some are shown read-only in the "Every guardrail in operator units" table): distance bands, urgency amounts, volumetric divisor (5,000), weight step (0.5 kg), rounding step (0.50 EUR), detour rate (0.25 EUR/km), smallest boost (1.00 EUR), largest boost (1,000,000.00 EUR), boost ranking step (5.00 EUR) and cap (30), boost points (25 per weight, 200 max), smallest sender-chosen deposit (3.00 EUR), Chargily minimum (75 DZD), payment timing mode. The only way to change these is a new settings version posted in full through the staff settings API (needs `manage_settings`, a written reason, and is audited). The Django admin page for settings versions is read-only.
+Stored in the settings but with no console form (some are shown read-only in the "Every guardrail in operator units" table): distance bands, urgency amounts, weight step (0.5 kg), rounding step (0.50 EUR), detour rate (0.25 EUR/km), smallest boost (1.00 EUR), largest boost (1,000,000.00 EUR), boost ranking step (5.00 EUR) and cap (30), boost points (25 per weight, 200 max), smallest sender-chosen deposit (3.00 EUR), Chargily minimum (75 DZD), payment timing mode. The only way to change these is a new settings version posted in full through the staff settings API (needs `manage_settings`, a written reason, and is audited). The Django admin page for settings versions is read-only.
 - Distance bands cannot be made finer than the published privacy distance bands (activation is refused: `pricing_bands_reduce_location_privacy`).
 - Fixed in code (not settings): ceiling rounding of fees, EUR as the canonical currency, deposit credit rule, boost goes whole to the traveler, "sender proposes first".
 - If the active settings cannot be read, pricing fails closed (503), never guessing.

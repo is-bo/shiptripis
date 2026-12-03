@@ -463,7 +463,6 @@ RequestCreatePricingSeed _postableSeed() {
     readyEnd: base.readyEnd,
     deadline: base.deadline,
     title: 'Wedding photos album',
-    description: 'A thin album, well wrapped.',
     category: ItemCategory.documents,
     declaredValue: '60.00',
     itemPhotoMediaId: 9001,
@@ -574,7 +573,6 @@ void main() {
         declaredValueEurCents: 6000,
         senderProposedRewardEurCents: 3000,
         title: 'Album',
-        description: 'A thin album.',
         category: ItemCategory.documents,
         handlingNotes: '',
         fragile: false,
@@ -680,6 +678,40 @@ void main() {
       // what the field holds.
       expect(find.text('€30.00'), findsWidgets);
       expect(_rewardText(tester), '30.00');
+    });
+
+    testWidgets('a quote priced by size says so under the band', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..handle('POST', _quotePath, (request) async {
+          return FakeResponse(200, {
+            ..._quote(_rewardOf(request)),
+            'actual_weight_kg': '2.00',
+            'volumetric_weight_kg': '5.000',
+            'chargeable_weight_kg': '5.000',
+          });
+        });
+      final l = await _pumpCreate(tester, backend);
+
+      await _scrollTo(tester, find.text(l.sizePricingWhy));
+      expect(find.text(l.sizePricingCountsAs('5 kg', '2 kg')), findsOneWidget);
+      expect(find.text(l.sizePricingWhy), findsOneWidget);
+    });
+
+    testWidgets('a quote priced by weight shows no size note', (tester) async {
+      final backend = FakeBackend()
+        ..handle('POST', _quotePath, (request) async {
+          return FakeResponse(200, {
+            ..._quote(_rewardOf(request)),
+            'actual_weight_kg': '2.00',
+            'volumetric_weight_kg': '0.000',
+            'chargeable_weight_kg': '2.000',
+          });
+        });
+      final l = await _pumpCreate(tester, backend);
+
+      expect(find.text(l.sizePricingWhy), findsNothing);
     });
 
     testWidgets('the offer is editable and the quote follows it', (

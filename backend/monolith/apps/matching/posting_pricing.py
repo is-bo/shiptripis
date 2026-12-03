@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 
 from django.utils import timezone
 
@@ -104,13 +105,19 @@ class PostingPriceQuote:
     minimum_economics: dict
     recommended_economics: dict
     chosen_economics: dict | None
+    #: The sender's own weight story, so the app can say "Counts as 5 kg
+    #: because of its size" without computing anything itself.
+    actual_weight_kg: Decimal
+    volumetric_weight_kg: Decimal
+    chargeable_weight_kg: Decimal
 
     def as_dict(self) -> dict:
         """The sender-facing contract. Every money value is EUR cents.
 
         `*_economics` each carry `traveler_reward_minor`, `platform_fee_minor`
         and `sender_total_minor`, so a client renders "you pay" and "they earn"
-        without doing arithmetic of its own.
+        without doing arithmetic of its own. The three weights are the
+        sender's own figures, so the app can explain a size-priced parcel.
 
         The route estimate is reported as a method name only. The distance is
         derived from the sender's own exact endpoints, and publishing it would
@@ -129,6 +136,9 @@ class PostingPriceQuote:
             "commission_rate_bps": self.commission_rate_bps,
             "pricing_version": self.pricing_version,
             "business_settings_version": self.business_settings_version,
+            "actual_weight_kg": str(self.actual_weight_kg),
+            "volumetric_weight_kg": str(self.volumetric_weight_kg),
+            "chargeable_weight_kg": str(self.chargeable_weight_kg),
             "estimate_method": self.estimate.method,
             "estimate_basis": (
                 "route_free_lower_bound_a_matched_journey_can_only_exceed"
@@ -215,6 +225,9 @@ def quote_posting_price(
             quote.recommended_reward_eur_cents, settings_version
         ),
         chosen_economics=chosen_economics,
+        actual_weight_kg=quote.actual_weight_kg,
+        volumetric_weight_kg=quote.volumetric_weight_kg,
+        chargeable_weight_kg=quote.chargeable_weight_kg,
     )
 
 

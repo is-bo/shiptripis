@@ -99,7 +99,6 @@ class DeliveryRequest {
     required this.status,
     required this.schemaVersion,
     required this.title,
-    required this.description,
     required this.handlingNotes,
     required this.category,
     required this.fragile,
@@ -158,7 +157,6 @@ class DeliveryRequest {
           json['total_offered_reward_eur_cents'],
         ),
         title: readText(json['title']),
-        description: readText(json['description']),
         handlingNotes: readText(json['handling_notes']),
         category: readEnum(
           json['category'],
@@ -219,7 +217,6 @@ class DeliveryRequest {
   bool get isBoosted => boostEur != null && boostEur!.isPositive;
 
   final String title;
-  final String description;
   final String handlingNotes;
   final ItemCategory category;
   final bool fragile;

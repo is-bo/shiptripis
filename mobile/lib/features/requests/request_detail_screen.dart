@@ -266,10 +266,6 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (request.description.isNotEmpty) ...[
-                Text(request.description, style: text.bodyMedium),
-                const SizedBox(height: AppSpace.md),
-              ],
               DetailRow(
                 label: l.requestCategory,
                 value: Text(itemCategoryLabel(l, request.category)),
@@ -310,9 +306,11 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                     ? Icons.warning_amber_rounded
                     : Icons.inventory_2_outlined,
               ),
+              // The sender's own note to the traveller — the only free text a
+              // parcel still carries.
               if (request.handlingNotes.isNotEmpty)
                 DetailRow(
-                  label: l.requestHandlingNotes,
+                  label: l.requestNoteLabel,
                   value: Text(request.handlingNotes),
                 ),
               // The required photograph of the item, shown rather than

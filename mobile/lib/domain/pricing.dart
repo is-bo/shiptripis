@@ -11,6 +11,21 @@ import 'boost.dart';
 import 'deal.dart';
 import 'json.dart';
 
+/// True when the size, not the scales, decides what is charged.
+///
+/// The server rounds the chargeable weight **up** to the 0.5 kg step, so it
+/// can sit slightly above the volumetric weight; equality would miss those.
+bool pricedBySize({
+  required double? actualKg,
+  required double? volumetricKg,
+  required double? chargeableKg,
+}) =>
+    actualKg != null &&
+    volumetricKg != null &&
+    chargeableKg != null &&
+    volumetricKg > actualKg &&
+    chargeableKg >= volumetricKg;
+
 /// One economics breakdown block: traveler payout, platform fee, sender total.
 class EconomicsBlock {
   const EconomicsBlock({
@@ -245,6 +260,9 @@ class PostingPricingQuote {
     this.chosenTerms = const ChosenTerms(status: ChosenTerms.unavailable),
     required this.commissionRateBps,
     required this.pricingVersion,
+    this.actualWeightKg,
+    this.volumetricWeightKg,
+    this.chargeableWeightKg,
   });
 
   factory PostingPricingQuote.fromJson(Map<String, dynamic> json) {
@@ -290,6 +308,9 @@ class PostingPricingQuote {
       chosenTerms: ChosenTerms.fromJson(readObject(json['chosen_terms'])),
       commissionRateBps: readInt(json['commission_rate_bps']) ?? 0,
       pricingVersion: readText(json['pricing_version']),
+      actualWeightKg: readDouble(json['actual_weight_kg']),
+      volumetricWeightKg: readDouble(json['volumetric_weight_kg']),
+      chargeableWeightKg: readDouble(json['chargeable_weight_kg']),
     );
   }
 
@@ -310,6 +331,19 @@ class PostingPricingQuote {
   final ChosenTerms chosenTerms;
   final int commissionRateBps;
   final String pricingVersion;
+
+  /// The three weights the server priced with. All null when an older server
+  /// sent none.
+  final double? actualWeightKg;
+  final double? volumetricWeightKg;
+  final double? chargeableWeightKg;
+
+  /// True when the server priced this parcel by its size, not its weight.
+  bool get isPricedBySize => pricedBySize(
+    actualKg: actualWeightKg,
+    volumetricKg: volumetricWeightKg,
+    chargeableKg: chargeableWeightKg,
+  );
 }
 
 /// The response from `GET /api/parcels/<id>/pricing`.

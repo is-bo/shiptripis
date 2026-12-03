@@ -545,6 +545,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.label,
+    this.isRequired = false,
     this.helper,
     this.errorText,
     this.enabled = true,
@@ -555,6 +556,9 @@ class AppSegmentedChoice<T> extends StatelessWidget {
   final T? selected;
   final ValueChanged<T> onSelect;
   final String? label;
+
+  /// The asterisk, and the word a screen reader reads instead of it.
+  final bool isRequired;
 
   /// The same reserved footnote line every other field in this file uses, so a
   /// choice sitting between two text fields keeps the form's vertical rhythm
@@ -568,6 +572,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
@@ -575,7 +580,15 @@ class AppSegmentedChoice<T> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null) ...[
-          _FieldLabel(label: label!, isRequired: false),
+          _FieldLabel(label: label!, isRequired: isRequired),
+          if (isRequired)
+            ExcludeSemantics(
+              excluding: false,
+              child: Semantics(
+                label: l.a11yRequiredField,
+                child: const SizedBox.shrink(),
+              ),
+            ),
           const SizedBox(height: AppSpace.sm),
         ],
         Container(

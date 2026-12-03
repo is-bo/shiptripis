@@ -1200,26 +1200,14 @@ abstract class L {
   /// No description provided for @requestTitle.
   ///
   /// In en, this message translates to:
-  /// **'What are you sending?'**
+  /// **'What\'s inside?'**
   String get requestTitle;
 
   /// No description provided for @requestTitleHint.
   ///
   /// In en, this message translates to:
-  /// **'Documents, medicine, clothes…'**
+  /// **'For example: 2 jeans and a jacket'**
   String get requestTitleHint;
-
-  /// No description provided for @requestDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Description'**
-  String get requestDescription;
-
-  /// No description provided for @requestDescriptionHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Describe it accurately. This is what the traveler agrees to carry.'**
-  String get requestDescriptionHint;
 
   /// No description provided for @requestCategory.
   ///
@@ -1269,6 +1257,48 @@ abstract class L {
   /// **'cm'**
   String get requestDimensionUnit;
 
+  /// No description provided for @requestSizeSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get requestSizeSmall;
+
+  /// No description provided for @requestSizeMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get requestSizeMedium;
+
+  /// No description provided for @requestSizeExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact size'**
+  String get requestSizeExact;
+
+  /// No description provided for @requestSizeSmallHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'About a shoebox: 30 × 20 × 15 cm'**
+  String get requestSizeSmallHelp;
+
+  /// No description provided for @requestSizeMediumHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'About 40 × 30 × 20 cm'**
+  String get requestSizeMediumHelp;
+
+  /// No description provided for @requestSizeExactHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'For anything bigger, enter the length, width and height.'**
+  String get requestSizeExactHelp;
+
+  /// No description provided for @requestPackedInBox.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s packed in a box'**
+  String get requestPackedInBox;
+
   /// No description provided for @requestDeclaredValue.
   ///
   /// In en, this message translates to:
@@ -1290,14 +1320,20 @@ abstract class L {
   /// No description provided for @requestHandlingNotes.
   ///
   /// In en, this message translates to:
-  /// **'Handling notes'**
+  /// **'Anything the traveler should know?'**
   String get requestHandlingNotes;
 
   /// No description provided for @requestHandlingNotesHint.
   ///
   /// In en, this message translates to:
-  /// **'Anything the traveler should know'**
+  /// **'For example: keep it upright'**
   String get requestHandlingNotesHint;
+
+  /// No description provided for @requestNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get requestNoteLabel;
 
   /// No description provided for @requestFragile.
   ///
@@ -1350,8 +1386,20 @@ abstract class L {
   /// No description provided for @requestSizeExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Size matters as much as weight. We charge on whichever is greater.'**
+  /// **'Larger parcels take more luggage space, so the price uses the bigger of the real weight and the size.'**
   String get requestSizeExplainer;
+
+  /// Why a parcel is priced by its size: the chargeable weight the server used, and the real weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts as {chargeable} because of its size (actual weight {actual})'**
+  String sizePricingCountsAs(String chargeable, String actual);
+
+  /// No description provided for @sizePricingWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger parcels take more luggage space.'**
+  String get sizePricingWhy;
 
   /// No description provided for @requestCreated.
   ///
@@ -5274,7 +5322,7 @@ abstract class L {
   /// No description provided for @requestCategorySmallBox.
   ///
   /// In en, this message translates to:
-  /// **'Small box'**
+  /// **'Box'**
   String get requestCategorySmallBox;
 
   /// No description provided for @requestCategoryElectronics.
@@ -6447,11 +6495,11 @@ abstract class L {
   /// **'Optional'**
   String get fieldOptional;
 
-  /// No description provided for @requestDimensionsOptionalHelp.
+  /// No description provided for @requestSizeRequired.
   ///
   /// In en, this message translates to:
-  /// **'Optional. Leave empty if you haven\'t measured it — or enter all three.'**
-  String get requestDimensionsOptionalHelp;
+  /// **'Choose a size'**
+  String get requestSizeRequired;
 
   /// No description provided for @requestDimensionsPartialFix.
   ///

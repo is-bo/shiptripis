@@ -16,6 +16,7 @@ import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
+import 'package:shiptrip/domain/offer.dart';
 import 'package:shiptrip/features/common/traveler_candidate_card.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/features/requests/discovery_screen.dart';
@@ -126,6 +127,7 @@ Map<String, dynamic> _offer({
   List<String> actions = const ['raise', 'withdraw'],
   int reward = 2500,
   String status = 'pending',
+  Map<String, dynamic>? termsPricing,
 }) => {
   'id': id,
   'match': 77,
@@ -150,11 +152,13 @@ Map<String, dynamic> _offer({
   'awaiting_party': proposedBySender ? 'traveler' : 'sender',
   'awaiting_user_id': proposedBySender ? _other : _me,
   'allowed_actions': actions,
+  'terms_snapshot': termsPricing == null ? null : {'pricing': termsPricing},
 };
 
 Map<String, dynamic> _match(
   Map<String, dynamic> offer, {
   required bool senderIsMe,
+  Map<String, dynamic>? parcel,
 }) => {
   'id': 77,
   'parcel_id': 12,
@@ -173,6 +177,7 @@ Map<String, dynamic> _match(
     'actual_weight_kg': '2.50',
     'origin': {'id': 1, 'name': 'Paris', 'country_code': 'FR'},
     'destination': {'id': 2, 'name': 'Alger', 'country_code': 'DZ'},
+    ...?parcel,
   },
 };
 
@@ -180,6 +185,7 @@ FakeBackend _negotiationBackend(
   Map<String, dynamic> offer, {
   required bool senderIsMe,
   List<Map<String, dynamic>>? history,
+  Map<String, dynamic>? parcel,
   FakeHandler? raise,
   FakeHandler? decline,
 }) {
@@ -188,7 +194,7 @@ FakeBackend _negotiationBackend(
     ..on(
       'GET',
       '/api/matches/77',
-      FakeResponse(200, _match(offer, senderIsMe: senderIsMe)),
+      FakeResponse(200, _match(offer, senderIsMe: senderIsMe, parcel: parcel)),
     )
     ..on('GET', '/api/matches/77/offers', FakeResponse(200, history ?? [offer]))
     // Everything else the shell or a refresh reads, calm and empty.
@@ -841,6 +847,103 @@ void main() {
       await tester.tap(find.text(l.offerDecline).last);
       await tester.pumpAndSettle();
       expect(backend.lastTo('POST', '/api/offers/5/decline')!.body, isEmpty);
+    });
+  });
+
+  group('the parcel summary above the offers', () {
+    test('MatchParcel reads what is inside, its size, fragility and note', () {
+      final match = Match.fromJson(
+        _match(
+          _offer(proposedBySender: true, proposerId: _other),
+          senderIsMe: true,
+          parcel: {
+            'category': 'electronics',
+            'title': 'A camera',
+            'fragile': true,
+            'handling_notes': 'Keep it upright',
+            'length_cm': '40.0',
+            'width_cm': '30.0',
+            'height_cm': '25.0',
+          },
+        ),
+      );
+
+      final parcel = match.parcel!;
+      expect(parcel.title, 'A camera');
+      expect(parcel.fragile, isTrue);
+      expect(parcel.handlingNotes, 'Keep it upright');
+      expect(parcel.lengthCm, 40);
+      expect(parcel.widthCm, 30);
+      expect(parcel.heightCm, 25);
+    });
+
+    testWidgets('the header shows the title, weight-and-size line, fragile '
+        'pill and note', (tester) async {
+      final backend = _negotiationBackend(
+        _offer(proposedBySender: true, proposerId: _other),
+        senderIsMe: true,
+        parcel: {
+          'category': 'electronics',
+          'title': 'A camera',
+          'fragile': true,
+          'handling_notes': 'Keep it upright',
+          'length_cm': '40.0',
+          'width_cm': '30.0',
+          'height_cm': '25.0',
+        },
+      );
+      await _pumpNegotiation(tester, backend);
+      final l = _nl(tester);
+
+      expect(find.text('A camera'), findsOneWidget);
+      expect(find.text('2.50 kg · 40 × 30 × 25 cm'), findsOneWidget);
+      expect(find.text(l.requestFragile), findsOneWidget);
+      expect(find.text(l.requestNoteLabel), findsOneWidget);
+      expect(find.text('Keep it upright'), findsOneWidget);
+      expect(find.text(l.sizePricingWhy), findsNothing);
+    });
+
+    testWidgets('a size-priced offer says why the price counts that weight', (
+      tester,
+    ) async {
+      final backend = _negotiationBackend(
+        _offer(
+          proposedBySender: true,
+          proposerId: _other,
+          termsPricing: const {
+            'currency': 'EUR',
+            'actual_weight_kg': '2.00',
+            'volumetric_weight_kg': '5.000',
+            'chargeable_weight_kg': '5.000',
+          },
+        ),
+        senderIsMe: true,
+      );
+      await _pumpNegotiation(tester, backend);
+      final l = _nl(tester);
+
+      expect(find.text(l.sizePricingCountsAs('5 kg', '2 kg')), findsOneWidget);
+      expect(find.text(l.sizePricingWhy), findsOneWidget);
+    });
+
+    testWidgets('a weight-priced offer shows no size note', (tester) async {
+      final backend = _negotiationBackend(
+        _offer(
+          proposedBySender: true,
+          proposerId: _other,
+          termsPricing: const {
+            'currency': 'EUR',
+            'actual_weight_kg': '2.00',
+            'volumetric_weight_kg': '0.000',
+            'chargeable_weight_kg': '2.000',
+          },
+        ),
+        senderIsMe: true,
+      );
+      await _pumpNegotiation(tester, backend);
+      final l = _nl(tester);
+
+      expect(find.text(l.sizePricingWhy), findsNothing);
     });
   });
 }

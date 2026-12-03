@@ -609,17 +609,10 @@ class LFr extends L {
   String get requestDeadline => 'À livrer au plus tard le';
 
   @override
-  String get requestTitle => 'Que voulez-vous envoyer ?';
+  String get requestTitle => 'Que contient le colis ?';
 
   @override
-  String get requestTitleHint => 'Documents, médicaments, vêtements…';
-
-  @override
-  String get requestDescription => 'Description';
-
-  @override
-  String get requestDescriptionHint =>
-      'Décrivez-le avec précision. C’est ce que le voyageur accepte de transporter.';
+  String get requestTitleHint => 'Par exemple : 2 jeans et une veste';
 
   @override
   String get requestCategory => 'Catégorie';
@@ -646,6 +639,29 @@ class LFr extends L {
   String get requestDimensionUnit => 'cm';
 
   @override
+  String get requestSizeSmall => 'Petit';
+
+  @override
+  String get requestSizeMedium => 'Moyen';
+
+  @override
+  String get requestSizeExact => 'Taille exacte';
+
+  @override
+  String get requestSizeSmallHelp =>
+      'Comme une boîte à chaussures : 30 × 20 × 15 cm';
+
+  @override
+  String get requestSizeMediumHelp => 'Environ 40 × 30 × 20 cm';
+
+  @override
+  String get requestSizeExactHelp =>
+      'Pour un colis plus grand, indiquez la longueur, la largeur et la hauteur.';
+
+  @override
+  String get requestPackedInBox => 'C\'est emballé dans une boîte';
+
+  @override
   String get requestDeclaredValue => 'Valeur déclarée';
 
   @override
@@ -656,10 +672,15 @@ class LFr extends L {
   String get requestPhotos => 'Photos';
 
   @override
-  String get requestHandlingNotes => 'Consignes de manipulation';
+  String get requestHandlingNotes =>
+      'Quelque chose que le voyageur doit savoir ?';
 
   @override
-  String get requestHandlingNotesHint => 'Tout ce que le voyageur doit savoir';
+  String get requestHandlingNotesHint =>
+      'Par exemple : à garder à la verticale';
+
+  @override
+  String get requestNoteLabel => 'Note';
 
   @override
   String get requestFragile => 'Fragile';
@@ -691,7 +712,16 @@ class LFr extends L {
 
   @override
   String get requestSizeExplainer =>
-      'La taille compte autant que le poids. Nous facturons sur la base du plus élevé des deux.';
+      'Un colis volumineux prend plus de place dans les bagages : le prix retient le plus grand du poids réel et de la taille.';
+
+  @override
+  String sizePricingCountsAs(String chargeable, String actual) {
+    return 'Compté comme $chargeable à cause de sa taille (poids réel $actual)';
+  }
+
+  @override
+  String get sizePricingWhy =>
+      'Un colis plus grand prend plus de place dans les bagages.';
 
   @override
   String get requestCreated => 'Publié';
@@ -3032,7 +3062,7 @@ class LFr extends L {
   String get requestCategoryDocuments => 'Documents';
 
   @override
-  String get requestCategorySmallBox => 'Petit colis';
+  String get requestCategorySmallBox => 'Boîte';
 
   @override
   String get requestCategoryElectronics => 'Électronique';
@@ -3731,8 +3761,7 @@ class LFr extends L {
   String get fieldOptional => 'Facultatif';
 
   @override
-  String get requestDimensionsOptionalHelp =>
-      'Facultatif. Laissez vide si vous ne l\'avez pas mesuré — ou saisissez les trois.';
+  String get requestSizeRequired => 'Choisissez une taille';
 
   @override
   String get requestDimensionsPartialFix =>

@@ -254,6 +254,41 @@ class Phase2PricingTests(TestCase):
         assert quote.urgency_adjustment_cents == 150
         assert quote.recommended_reward_eur_cents == 4_500
 
+    def test_the_active_settings_price_size_at_6000(self):
+        """S2: 40x30x25 cm counts as 5.000 kg, so a 2 kg parcel prices at 5 kg."""
+
+        policy = Phase2Policy.from_settings(
+            BusinessSettingsVersion.objects.get(
+                status=BusinessSettingsVersion.Status.ACTIVE
+            )
+        )
+        assert policy.volumetric_divisor == Decimal(6000)
+        arrival = self.now + timedelta(days=1)
+        delivery_request = _request(
+            sender=self.sender,
+            pickup=self.pickup,
+            delivery=self.delivery,
+            ready_start=self.now,
+            ready_end=self.now + timedelta(days=1),
+            deadline=arrival + timedelta(days=7),
+            weight="2.00",
+            dimensions=("40", "30", "25"),
+        )
+
+        quote = calculate_pricing_quote(
+            delivery_request=delivery_request,
+            matched_distance_meters=100_000,
+            matched_distance_method="test",
+            added_distance_meters=0,
+            estimated_arrival_at=arrival,
+            policy=policy,
+        )
+
+        assert quote.actual_weight_kg == Decimal("2.00")
+        assert quote.volumetric_weight_kg == Decimal("5.000")
+        assert quote.chargeable_weight_kg == Decimal("5.000")
+        assert quote.weight_component_cents == 5 * policy.weight_rate_cents_per_kg
+
     def test_global_floor_weight_increment_and_distance_band_boundaries(self):
         floor_quote = self._quote(weight="0.01", distance=100_000)
         next_band_quote = self._quote(weight="1.01", distance=100_001)

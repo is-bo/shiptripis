@@ -38,6 +38,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.deals.models import DealLegAllocation
 from apps.finance.models import PaymentAttempt, PaymentOrder
 from apps.finance.services import reconcile_attempt
 from apps.matching.compatibility import evaluate_compatibility
@@ -99,8 +100,11 @@ class RouteMatchingFixture(FindTravelersFixture):
         ready_end,
         deadline,
         weight: str = "2.00",
+        dimensions: tuple[str, str, str] | None = None,
+        category: str = ParcelRequest.ItemType.DOCUMENTS,
         status: str = ParcelRequest.Status.OPEN,
     ) -> DeliveryRequest:
+        sizes = dimensions or (None, None, None)
         return DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
@@ -111,12 +115,15 @@ class RouteMatchingFixture(FindTravelersFixture):
             ready_window_end=ready_end,
             deadline_at=deadline,
             actual_weight_kg=Decimal(weight),
+            length_cm=Decimal(sizes[0]) if sizes[0] else None,
+            width_cm=Decimal(sizes[1]) if sizes[1] else None,
+            height_cm=Decimal(sizes[2]) if sizes[2] else None,
             declared_value_eur_cents=10_000,
             traveler_reward_eur_cents=REWARD_EUR_CENTS,
             title="J7B request",
             description="Sealed documents",
-            category=ParcelRequest.ItemType.DOCUMENTS,
-            item_type=ParcelRequest.ItemType.DOCUMENTS,
+            category=category,
+            item_type=category,
             description_is_accurate=True,
             item_is_legal=True,
             no_prohibited_goods=True,
@@ -265,6 +272,9 @@ class OwnerScenarioTests(RouteMatchingFixture, TestCase):
             "ready_window_end": (self.departs + timedelta(hours=6)).isoformat(),
             "deadline_at": (self.departs + timedelta(days=2)).isoformat(),
             "actual_weight_kg": "2.50",
+            "length_cm": "20",
+            "width_cm": "15",
+            "height_cm": "10",
             "declared_value_eur_cents": 5_000,
             "sender_proposed_reward_eur_cents": 4_000,
             "title": "Documents for Paris",
@@ -943,6 +953,34 @@ class CapacityTests(RouteMatchingFixture, TestCase):
             weight="8.00",
         )
         self.assertTrue(self.verdict(request, self.journey).compatible)
+
+    def test_a_bulky_parcel_reserves_only_its_real_weight(self):
+        """S2: 40x30x25 cm prices as 5 kg, but capacity counts the real 2 kg."""
+
+        for leg in (self.flight_leg, self.drive_leg):
+            leg.capacity_kg = Decimal("3.00")
+            leg.save(update_fields=["capacity_kg"])
+        request = self.request_between(
+            self.paris,
+            self.jijel,
+            ready_start=self.depart - timedelta(hours=1),
+            ready_end=self.depart + timedelta(hours=1),
+            deadline=self.depart + timedelta(days=1),
+            weight="2.00",
+            dimensions=("40", "30", "25"),
+            category=ParcelRequest.ItemType.SMALL_BOX,
+        )
+        self.assertTrue(self.verdict(request, self.journey).compatible)
+
+        offer = self.propose(delivery_request=request)
+        accept_offer(pending_offer=offer, actor=self.traveler)
+
+        allocations = DealLegAllocation.objects.filter(deal__delivery_request=request)
+        self.assertEqual(allocations.count(), 2)
+        self.assertEqual(
+            set(allocations.values_list("allocated_weight_kg", flat=True)),
+            {Decimal("2.00")},
+        )
 
     def test_capacity_reserved_by_an_accepted_offer_is_subtracted(self):
         offer = self.propose()

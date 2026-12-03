@@ -49,7 +49,7 @@ class ParcelRequest(models.Model):
 
     class ItemType(models.TextChoices):
         DOCUMENTS = "documents", "Documents"
-        SMALL_BOX = "small_box", "Small box"
+        SMALL_BOX = "small_box", "Box"
         ELECTRONICS = "electronics", "Electronics"
         CLOTHING = "clothing", "Clothing"
         OTHER = "other", "Other"
@@ -151,6 +151,14 @@ class ParcelRequest(models.Model):
             raise ValidationError(
                 {"tracking_number": "A parcel's tracking number never changes."}
             )
+
+
+#: A box and electronics are volumetric by nature: the sender must give their
+#: size so pricing charges the space they take, not only their weight. The
+#: posting contract enforces it (one rule in `parcels.serializers`).
+CATEGORIES_NEEDING_SIZE = frozenset(
+    {ParcelRequest.ItemType.SMALL_BOX, ParcelRequest.ItemType.ELECTRONICS}
+)
 
 
 class DeliveryRequest(ParcelRequest):
@@ -399,17 +407,15 @@ class DeliveryRequest(ParcelRequest):
                 errors[field] = (
                     "Preferred point must belong to its selected canonical place."
                 )
-        # A documents envelope needs no description; every other category does.
-        required_fields = ["deadline_at", "title", "description", "category"]
-        if self.category == ParcelRequest.ItemType.DOCUMENTS:
-            required_fields.remove("description")
+        # The description is optional for every category (owner decision,
+        # 2026-12-02); the title is the "What's inside?" line.
+        required_fields = ["deadline_at", "title", "category"]
         for field in required_fields:
             if not getattr(self, field):
                 errors[field] = "This field is required for V1 delivery requests."
-        # Dimensions are OPTIONAL in V1 (Phase 8F-B). A sender who does not
-        # know the box's measurements must still be able to post; weight is
-        # the required physical fact. What is *not* optional is coherence:
-        # the pricing and capacity story reads all three or none, and the
+        # Whether a category must state its size is a posting rule and lives
+        # in the serializer helper; the model keeps only coherence. The
+        # pricing and capacity story reads all three or none, and the
         # `parcels_delivery_dimensions` check constraint says the same in the
         # database, so a partial set is refused here with one message rather
         # than three identical ones.

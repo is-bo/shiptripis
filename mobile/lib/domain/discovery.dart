@@ -17,6 +17,7 @@ import 'delivery_request.dart' show ItemCategory;
 import 'find_travelers.dart' show RouteDifference;
 import 'json.dart';
 import 'location.dart';
+import 'pricing.dart' show pricedBySize;
 import 'transport_mode.dart';
 
 /// The four numbers that describe one price, all server-computed.
@@ -270,15 +271,11 @@ class PricingQuote {
 
   /// True when volumetric weight is what is being charged — the fact that
   /// makes a light, bulky parcel cost more than the scales suggest.
-  bool get isVolumetric {
-    final chargeable = chargeableWeightKg;
-    final actual = actualWeightKg;
-    final volumetric = volumetricWeightKg;
-    if (chargeable == null || actual == null || volumetric == null) {
-      return false;
-    }
-    return volumetric > actual && chargeable == volumetric;
-  }
+  bool get isPricedBySize => pricedBySize(
+    actualKg: actualWeightKg,
+    volumetricKg: volumetricWeightKg,
+    chargeableKg: chargeableWeightKg,
+  );
 }
 
 /// The request as it appears inside a discovery candidate — coarse locations
