@@ -70,6 +70,7 @@ from .people_links import display_name, initials, may_open_people, person_href
 from .permissions import (
     has_admin_permission,
     has_all_admin_permissions,
+    refuse_own_subject,
     users_with_admin_permission,
 )
 
@@ -500,6 +501,7 @@ def confirm_identity(*, actor, traveler_id, given_name, family_name, aliases=())
     """
 
     now = timezone.now()
+    refuse_own_subject(actor.pk, traveler_id)
     with transaction.atomic():
         assignment = (
             PayoutIdentityReviewAssignment.objects.filter(

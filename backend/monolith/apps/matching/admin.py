@@ -7,6 +7,19 @@ from django.contrib import admin
 from .models import Match, MatchEvent, Offer
 
 
+class _ReadOnlyAdmin(admin.ModelAdmin):
+    """No add, no change, no delete: matching rows belong to the server."""
+
+    def has_add_permission(self, request):  # noqa: ARG002
+        return False
+
+    def has_change_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+    def has_delete_permission(self, request, obj=None):  # noqa: ARG002
+        return False
+
+
 class OfferInline(admin.TabularInline):
     model = Offer
     extra = 0
@@ -35,7 +48,7 @@ class MatchEventInline(admin.TabularInline):
 
 
 @admin.register(Match)
-class MatchAdmin(admin.ModelAdmin):
+class MatchAdmin(_ReadOnlyAdmin):
     list_display = ("id", "parcel", "journey", "sender", "traveler", "status", "created_at")
     list_filter = ("status",)
     search_fields = ("parcel__id", "journey__id", "sender__email", "traveler__email")
@@ -51,7 +64,7 @@ class MatchAdmin(admin.ModelAdmin):
 
 
 @admin.register(Offer)
-class OfferAdmin(admin.ModelAdmin):
+class OfferAdmin(_ReadOnlyAdmin):
     list_display = (
         "id",
         "match",

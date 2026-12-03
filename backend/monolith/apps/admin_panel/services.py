@@ -23,6 +23,7 @@ from .permissions import (
     assign_admin_roles,
     has_admin_permission,
     normalize_role,
+    refuse_own_subject,
     user_admin_roles,
 )
 
@@ -450,6 +451,7 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
     status, clean_reason = _review_decision(decision, reason)
 
     submission = KycSubmission.objects.select_for_update(no_key=True).get(pk=submission_id)
+    refuse_own_subject(actor.pk, submission.user_id)
     if submission.status != KycSubmission.Status.PENDING:
         if _is_replay(submission, decision):
             return submission
@@ -524,6 +526,7 @@ def review_flight_proof(*, actor, proof_id: int, decision: str, reason: str = ""
     status, clean_reason = _review_decision(decision, reason)
 
     proof = JourneyLegProof.objects.select_for_update(no_key=True).get(pk=proof_id)
+    refuse_own_subject(actor.pk, proof.leg.journey.traveler_id)
     if proof.status != JourneyLegProof.Status.PENDING:
         if _is_replay(proof, decision):
             return proof
