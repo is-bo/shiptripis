@@ -643,9 +643,22 @@ def _record_attempt(
     )
 
 
-def _window_attempts(*, deal_id: int, kind: str, since: datetime) -> int:
+def _window_attempts(
+    *, deal_id: int, kind: str, actor_id: int, since: datetime
+) -> int:
+    """Only the traveler's own wrong guesses consume their attempt budget.
+
+    Refusals such as `not_authorized`, `rate_limited`, `wrong_state` and
+    `not_available` are recorded too, but none of them is a guess at the code;
+    counting them would let a stranger lock the traveler out.
+    """
+
     return HandoverAttempt.objects.filter(
-        deal_id=deal_id, kind=kind, created_at__gte=since
+        deal_id=deal_id,
+        kind=kind,
+        actor_id=actor_id,
+        result=HandoverAttempt.Result.MISMATCH,
+        created_at__gte=since,
     ).count()
 
 
@@ -687,6 +700,7 @@ def submit_code(
             _window_attempts(
                 deal_id=deal_id,
                 kind=kind,
+                actor_id=deal.traveler_id,
                 since=at - timedelta(seconds=policy.attempt_window_seconds),
             )
             >= policy.max_attempts_per_window

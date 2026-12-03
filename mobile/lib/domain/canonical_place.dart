@@ -103,13 +103,25 @@ class CanonicalPlace {
   bool get isAirport => type == CanonicalPlaceType.airport;
 
   /// Whether this airport belongs to [city]: the catalogue resolves it to the
-  /// city, or it was recommended in a search anchored on the city.
+  /// city, or the search said it serves the city. A nearby airport only shares
+  /// the search context and is not the city's own.
   bool servesCity(CanonicalPlace city) {
     final locality = matchingLocalityId;
     if (locality != null &&
         (locality == city.id || locality == city.matchingLocalityId)) {
       return true;
     }
+    return _searchContextIs(city) &&
+        searchRelation == CanonicalPlaceSearchRelation.servesPlace;
+  }
+
+  /// Whether this airport surfaced for [city] at all — served or nearby. A
+  /// nearby airport is a labelled suggestion the traveller may pick themselves,
+  /// never an automatic answer.
+  bool isSuggestedFor(CanonicalPlace city) =>
+      servesCity(city) || _searchContextIs(city);
+
+  bool _searchContextIs(CanonicalPlace city) {
     final context = searchContextId;
     return context != null &&
         (context == city.id || context == city.matchingLocalityId);

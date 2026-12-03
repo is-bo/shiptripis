@@ -1,5 +1,21 @@
 # Waçla V1 Implementation Status
 
+## Wassla bookings and integrity launch blockers B1 to B9 (2026-12-03)
+
+- One rule (`funding_refusal`) decides, under the deal's locks, whether a payment can fund a deal: the
+  deal still awaits payment, its trip is active, its reservation has not expired and its legs stay
+  within weight, volume and slots. Funding, capture and checkout all ask it; a refused payment is
+  unapplied and refunded through the existing path. The sweep finishes deals left on a cancelled trip.
+- A deposit is created, opened and applied only while the parcel awaits it; the deposit-expiry refund
+  waits while an unpaid deal holds the request.
+- The finance worker and the KYC recorder recover from a database restart; the container health check
+  reads the worker's heartbeat. `wacla-alert@` emails `ALERT_EMAIL_TO` through Sender.net, the monitor
+  checks the certificate, an "Uptime" GitHub workflow watches `/readyz` once `UPTIME_URL` is set, and
+  Sentry keeps only the request method. Both alerts are off until Ismail turns them on.
+- Only the traveler's own wrong codes count toward the code lockout. A nearby airport is never chosen
+  as the city's own. The technical admin cannot edit a trip's routes or biggest parcel. No schema
+  change, nothing deployed. See the [phase record](PHASE_BOOKINGS_LAUNCH_BLOCKERS.md).
+
 ## Wassla security launch blockers S1 to S6 (2026-12-03)
 
 - Staff powers only through the console: a staff account cannot sign in to the member app, its member

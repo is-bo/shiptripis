@@ -12,6 +12,7 @@ from apps.core.event_resources import deal_resources
 from apps.core.financial_locks import lock_deal_aggregate
 from apps.matching.models import Match
 from apps.parcels.models import ParcelRequest
+from apps.trips.models import Journey
 
 from . import lifecycle
 from .models import Deal, DealEvent, DealLegAllocation, DealTermsSnapshot
@@ -178,7 +179,7 @@ def release_expired_reservations(
         .order_by("first_expiry", "deal_id")
         .values_list("deal_id", flat=True)[:limit]
     )
-    return [
+    results = [
         release_pending_deal_reservation(
             deal_id=deal_id,
             reason="payment_grace_expired",
@@ -187,6 +188,25 @@ def release_expired_reservations(
         )
         for deal_id in deal_ids
     ]
+    # A crash between `cancel_journey` committing and its releases leaves a
+    # payment-required Deal on a cancelled journey; the sweep finishes it.
+    handled = {result.deal_id for result in results}
+    cancelled_ids = list(
+        Deal.objects.filter(
+            status=Deal.Status.PAYMENT_REQUIRED,
+            journey__status=Journey.Status.CANCELLED,
+        )
+        .exclude(pk__in=handled)
+        .order_by("pk")
+        .values_list("pk", flat=True)[: limit - len(results)]
+    )
+    results.extend(
+        release_pending_deal_reservation(
+            deal_id=deal_id, reason="journey_cancelled", at=at
+        )
+        for deal_id in cancelled_ids
+    )
+    return results
 
 
 def cancel_pending_deal(*, deal_id: int, actor_id: int) -> ReservationReleaseResult:
@@ -217,6 +237,54 @@ class DealFundingResult:
 
 class DealFundingError(RuntimeError):
     code = "deal_funding_error"
+
+    def __init__(self, message, *, code="deal_funding_error"):
+        super().__init__(message)
+        self.code = code
+
+
+def funding_refusal(aggregate, *, at) -> str | None:
+    """Why this locked Deal cannot take its balance now, or None.
+
+    Funding and the payment capture both ask this under `lock_deal_aggregate`, so a
+    payment is applied exactly when it can fund the Deal, and refunded otherwise.
+    """
+
+    deal = aggregate.deal
+    if deal.status != Deal.Status.PAYMENT_REQUIRED:
+        return "deal_closed"
+    if aggregate.journey.status not in (
+        Journey.Status.ACTIVE,
+        Journey.Status.IN_PROGRESS,
+    ):
+        return "journey_not_active"
+    pending = [
+        row
+        for row in aggregate.allocations
+        if row.status == DealLegAllocation.Status.PENDING_PAYMENT
+    ]
+    if not pending:
+        return "reservation_expired"
+    if any(row.expires_at is not None and row.expires_at <= at for row in pending):
+        return "reservation_expired"
+    from apps.matching.compatibility import (  # noqa: WPS433 (deliberate late import)
+        exceeds_leg_capacity,
+        leg_reservations,
+    )
+
+    leg_ids = {row.journey_leg_id for row in pending}
+    legs = [leg for leg in aggregate.journey_legs if leg.pk in leg_ids]
+    reserved_by_leg = leg_reservations(legs, at=at)
+    for leg in legs:
+        reserved = reserved_by_leg[leg.pk]
+        if exceeds_leg_capacity(
+            leg,
+            weight_kg=reserved.weight_kg,
+            volume_l=reserved.volume_l,
+            parcels=reserved.parcels,
+        ):
+            return "capacity_exceeded"
+    return None
 
 
 def ensure_pickup_code(deal: Deal):
@@ -274,16 +342,17 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
         )
 
     now = timezone.now()
+    refusal = funding_refusal(aggregate, at=now)
+    if refusal is not None:
+        # The reservation lapsed, the trip was cancelled or the leg is now
+        # over capacity; funding would silently oversell it, so the caller
+        # treats the payment as unapplied and refunds it.
+        raise DealFundingError("This deal can no longer be funded.", code=refusal)
     allocation_ids = [
         row.pk
         for row in aggregate.allocations
         if row.status == DealLegAllocation.Status.PENDING_PAYMENT
     ]
-    if not allocation_ids:
-        # The reservation lapsed or was released. Funding a Deal whose capacity
-        # is gone would silently oversell a leg, so refuse and let the caller
-        # treat the payment as unapplied.
-        raise DealFundingError("The deal has no pending capacity reservation.")
 
     DealLegAllocation.objects.filter(pk__in=allocation_ids).update(
         status=DealLegAllocation.Status.FUNDED,

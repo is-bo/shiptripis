@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import time
@@ -10,6 +12,14 @@ import time
 
 def capture(*args):
     return subprocess.check_output(args, text=True, timeout=15)
+
+
+def certificate_days_left(host: str) -> float:
+    context = ssl.create_default_context()
+    with socket.create_connection((host, 443), timeout=10) as raw:
+        with context.wrap_socket(raw, server_hostname=host) as connection:
+            expires = ssl.cert_time_to_seconds(connection.getpeercert()["notAfter"])
+    return (expires - time.time()) / 86_400
 
 
 def main():
@@ -83,7 +93,18 @@ def main():
         problems.append("finance_worker_snapshot_missing")
     if not marker.exists() or time.time() - float(marker.read_text()) > 26 * 3600:
         problems.append("backup_missing_or_stale")
-    print(json.dumps({"problems": sorted(set(problems)), "http_requests_5m": len(statuses),
+    site = os.environ.get("SITE_ADDRESS", "")
+    if site:
+        try:
+            if certificate_days_left(site) < 14:
+                problems.append("certificate_expires_soon")
+        except (OSError, ssl.SSLError, ValueError, KeyError):
+            problems.append("certificate_check_failed")
+    problems = sorted(set(problems))
+    # The alert script reads this instead of the journal, which it cannot see.
+    (Path(os.environ.get("WACLA_STATE", "/var/lib/wacla")) / "monitor-last-report.json").write_text(
+        json.dumps({"at": time.time(), "problems": problems}))
+    print(json.dumps({"problems": problems, "http_requests_5m": len(statuses),
                       "ops_snapshots_5m": snapshots, "disk_used_bytes": disk.used,
                       "load_average": load, "host_memory_bytes": memory,
                       "containers": container_stats}))

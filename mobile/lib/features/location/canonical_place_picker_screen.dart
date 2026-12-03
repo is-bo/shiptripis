@@ -209,12 +209,13 @@ class _CanonicalPlacePickerScreenState
       if (!mounted || generation != _requestGeneration || token.isCancelled) {
         return;
       }
-      // A city's list is only that city's airports: a nearby field is a
-      // suggestion for the search box, not an answer to "which airport".
+      // The city's own airports first, in the server's order; a nearby one
+      // stays visible under its "nearby, N km" label as a suggestion, never as
+      // the city's own.
       final places = forCity == null
           ? rows
           : rows
-                .where((place) => place.servesCity(forCity))
+                .where((place) => place.isSuggestedFor(forCity))
                 .toList(growable: false);
       setState(() {
         _places = places;

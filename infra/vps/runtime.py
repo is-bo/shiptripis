@@ -7,6 +7,7 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
+import time
 from urllib.parse import quote
 import urllib.request
 
@@ -70,6 +71,16 @@ def health() -> None:
         with opener.open(request, timeout=2) as response:
             if response.status != 200:
                 raise RuntimeError("application probe failed")
+    # Sits next to this file in the image, so it costs no Django import.
+    import launcher
+
+    try:
+        finished_at = Path(launcher.FINANCE_HEARTBEAT_FILE).stat().st_mtime
+    except OSError as error:
+        raise RuntimeError("finance worker heartbeat stale") from error
+    limit = max(600, 3 * int(os.environ.get("FINANCE_JOB_INTERVAL_SECONDS", "30")))
+    if time.time() - finished_at > limit:
+        raise RuntimeError("finance worker heartbeat stale")
 
 
 def maintenance(command: list[str]) -> None:

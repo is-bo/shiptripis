@@ -294,13 +294,19 @@ in URLs. Deep diagnostics remain behind Admin IP controls **and** existing granu
 Django authorization. Admin CIDRs are actual source IPs; spoofed proxy headers do
 not authorize clients. No public monitoring dashboard or metrics service is added.
 
-`wacla-alert@.service` currently writes to the local journal only. In V3 attach an
-approved external alert channel and uptime monitor; no external alerts/email are
-activated in V1. A dead host cannot alert itself. Pending email with V1 sending off
-is expected but visible, not a reason to quietly enable SMTP. Disk >80%, memory
->85%, DB connections >70%, jobs overdue >600s, stream lag >100, 5xx ratio >1%,
-missing worker snapshot and backup >26h are starting operational thresholds to
-calibrate on the real VPS. Measure host CPU/load/RAM and existing Go worker stats.
+`wacla-alert@.service` emails `ALERT_EMAIL_TO` through Sender.net when that
+address is set in stack.env; the same unchanged problems are sent at most once
+every 6 hours. The monitor also checks the site certificate. A dead host cannot
+alert itself, so the outside check is the "Uptime" GitHub workflow: it switches
+on when the repository variable `UPTIME_URL` is set (for example
+`https://wassla.eu/readyz`), opens an issue assigned to the owner when the site
+stops answering, and closes it when it recovers. After switching alerts on, run
+`sudo systemctl start wacla-alert@test.service` to prove the email path. Pending
+email with V1 sending off is expected but visible, not a reason to quietly
+enable SMTP. Disk >80%, memory >85%, DB connections >70%, jobs overdue >600s,
+stream lag >100, 5xx ratio >1%, missing worker snapshot and backup >26h are
+starting operational thresholds to calibrate on the real VPS. Measure host
+CPU/load/RAM and existing Go worker stats.
 
 ## Local verification and troubleshooting
 

@@ -331,6 +331,48 @@ class PickupCodeTests(TestCase):
             )
         assert caught.exception.code == "handover_rate_limited"
 
+    def test_someone_else_probing_cannot_lock_the_traveler_out(self):
+        """Refused strangers write rows too; those rows are not the traveler's guesses."""
+
+        for _ in range(13):
+            with self.assertRaises(NotAuthorized):
+                submit_code(
+                    deal_id=self.deal.pk,
+                    kind=DealHandoverCode.Kind.PICKUP,
+                    actor_id=self.scenario.sender.pk,
+                    submitted_code="0000000Z",
+                )
+        code = reveal_pickup_code(self.scenario)
+        submit_code(
+            deal_id=self.deal.pk,
+            kind=DealHandoverCode.Kind.PICKUP,
+            actor_id=self.scenario.traveler.pk,
+            submitted_code=code,
+        )
+        assert self.scenario.deal.status == Deal.Status.IN_TRANSIT
+
+    def test_the_traveler_s_own_non_guess_refusals_do_not_consume_the_window(self):
+        attempts = [
+            HandoverAttempt.Result.RATE_LIMITED,
+            HandoverAttempt.Result.WRONG_STATE,
+            HandoverAttempt.Result.NOT_AVAILABLE,
+        ] * 4
+        for result in attempts:
+            HandoverAttempt.objects.create(
+                deal_id=self.deal.pk,
+                kind=DealHandoverCode.Kind.PICKUP,
+                actor_id=self.scenario.traveler.pk,
+                result=result,
+            )
+        code = reveal_pickup_code(self.scenario)
+        submit_code(
+            deal_id=self.deal.pk,
+            kind=DealHandoverCode.Kind.PICKUP,
+            actor_id=self.scenario.traveler.pk,
+            submitted_code=code,
+        )
+        assert self.scenario.deal.status == Deal.Status.IN_TRANSIT
+
     def test_a_replayed_submission_does_not_repeat_the_transition(self):
         code = reveal_pickup_code(self.scenario)
         submit_code(

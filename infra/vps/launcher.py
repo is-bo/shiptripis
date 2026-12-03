@@ -51,6 +51,10 @@ POSTGRES_CONNECTION_RESERVE_DEFAULT = 10
 # be longer, or Docker SIGKILLs the whole container first.
 CHILD_STOP_TIMEOUT_SECONDS = 20
 
+# `runtime.py health` fails when this file is missing or stale; the finance
+# worker touches it after every completed round.
+FINANCE_HEARTBEAT_FILE = "/tmp/shiptrip/finance-worker.heartbeat"
+
 
 @dataclass
 class Child:
@@ -548,6 +552,8 @@ def run() -> int:
             "run_finance_worker",
             "--interval",
             os.environ.get("FINANCE_JOB_INTERVAL_SECONDS", "30"),
+            "--heartbeat-file",
+            FINANCE_HEARTBEAT_FILE,
         ],
         env=base_env,
     )

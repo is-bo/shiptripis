@@ -131,6 +131,20 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
             ParcelRequest.Status.DELIVERED,
             ParcelRequest.Status.COMPLETED,
         ):
+            if (
+                request_row.status == ParcelRequest.Status.MATCHED
+                and Deal.objects.filter(
+                    delivery_request_id=request_id,
+                    status=Deal.Status.PAYMENT_REQUIRED,
+                ).exists()
+            ):
+                # The sender has not paid yet. If that deal lapses the request
+                # reopens, so the deposit must still be refunded at the deadline.
+                raise JobDeferred(
+                    "The request's deal is still waiting for payment.",
+                    code="deal_awaiting_payment",
+                    delay=timedelta(minutes=5),
+                )
             # It found a traveler. The deposit is credited into the deal
             # balance, not refunded.
             return "request_matched"

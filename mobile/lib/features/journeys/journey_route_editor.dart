@@ -270,20 +270,22 @@ class _StopBlock extends ConsumerWidget {
     draft.setStopAirport(index, picked);
   }
 
-  Future<void> _insertAfter(BuildContext context) async {
+  Future<void> _insertAfter(BuildContext context, WidgetRef ref) async {
     final picked = await context.pickCanonicalPlace(
       title: L.of(context).routeAddStopTitle,
     );
     if (picked == null) return;
     draft.insertStopAfter(index, picked);
+    _preselectSingleAirports(ref, draft);
   }
 
-  Future<void> _continueTrip(BuildContext context) async {
+  Future<void> _continueTrip(BuildContext context, WidgetRef ref) async {
     final picked = await context.pickCanonicalPlace(
       title: L.of(context).routeContinueTrip,
     );
     if (picked == null) return;
     draft.appendStop(picked);
+    _preselectSingleAirports(ref, draft);
   }
 
   @override
@@ -422,7 +424,7 @@ class _StopBlock extends ConsumerWidget {
               const SizedBox(height: AppSpace.sm),
               _AddStopButton(
                 enabled: enabled && draft.canAddStop,
-                onPressed: () => _insertAfter(context),
+                onPressed: () => _insertAfter(context, ref),
               ),
             ],
             if (_isLast && !_isFirst && draft.canAddStop) ...[
@@ -434,7 +436,7 @@ class _StopBlock extends ConsumerWidget {
                   icon: Icons.add_rounded,
                   variant: AppButtonVariant.tertiary,
                   expand: false,
-                  onPressed: enabled ? () => _continueTrip(context) : null,
+                  onPressed: enabled ? () => _continueTrip(context, ref) : null,
                 ),
               ),
             ],
@@ -775,7 +777,7 @@ class _AddStopButton extends StatelessWidget {
 // One segment
 // ---------------------------------------------------------------------------
 
-class _SegmentBlock extends StatelessWidget {
+class _SegmentBlock extends ConsumerWidget {
   const _SegmentBlock({
     required this.draft,
     required this.index,
@@ -857,7 +859,7 @@ class _SegmentBlock extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final c = context.colors;
     final locale = Localizations.localeOf(context);
@@ -954,7 +956,12 @@ class _SegmentBlock extends StatelessWidget {
                   label: l.journeyModeLabel,
                   selected: segment.mode,
                   onSelect: enabled
-                      ? (value) => draft.setSegmentMode(index, value)
+                      ? (value) {
+                          draft.setSegmentMode(index, value);
+                          if (value.isFlight) {
+                            _preselectSingleAirports(ref, draft);
+                          }
+                        }
                       : (_) {},
                   options: [
                     for (final mode in LegMode.values)

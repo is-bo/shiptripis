@@ -1619,6 +1619,18 @@ def _console_stops(journey, legs) -> list[dict]:
 def _traveler_accepts(journey, legs) -> dict:
     categories = list(journey.refused_categories or [])
     nodes = [legs[0].origin_place, *(leg.destination_place for leg in legs)] if legs else []
+
+    def route_label(entry) -> str:
+        # A stored pair can predate validation; show the bad data, never crash.
+        if (
+            isinstance(entry, (list, tuple))
+            and len(entry) == 2
+            and all(isinstance(position, int) for position in entry)
+            and 0 <= entry[0] < entry[1] < len(nodes)
+        ):
+            return f"{place_label(nodes[entry[0]])} → {place_label(nodes[entry[1]])}"
+        return str(entry)
+
     return {
         "refused": ", ".join(
             ParcelRequest.ItemType(category).label
@@ -1633,8 +1645,7 @@ def _traveler_accepts(journey, legs) -> dict:
             else "Any size"
         ),
         "refused_routes": ", ".join(
-            f"{place_label(nodes[pickup])} → {place_label(nodes[dropoff])}"
-            for pickup, dropoff in journey.excluded_routes or []
+            route_label(entry) for entry in journey.excluded_routes or []
         ),
     }
 

@@ -274,6 +274,31 @@ else: raise RuntimeError('email worker not found')
         else:
             raise AssertionError("worker crash did not recover to full application health")
         passed.append("Worker crash propagates to the supervisor and bounded restart restores every process")
+        # A database restart kills every Django connection. The finance worker
+        # must drop the dead ones each round, keep running, and resume touching
+        # the heartbeat that `runtime.py health` watches; the application
+        # container itself must not restart for it.
+        restarted_at = time.time()
+        restart_before = json.loads(subprocess.check_output(["docker", "inspect", app_id], text=True))[0]["RestartCount"]
+        dc("restart", "postgres")
+        probe = (
+            "import os, sys\n"
+            "path = '/tmp/shiptrip/finance-worker.heartbeat'\n"
+            f"sys.exit(0 if os.stat(path).st_mtime > {restarted_at!r} else 1)\n"
+        )
+        deadline = time.monotonic() + 240
+        while time.monotonic() < deadline:
+            state = json.loads(subprocess.check_output(["docker", "inspect", app_id], text=True))[0]
+            assert state["RestartCount"] == restart_before, "a database restart must not restart the application"
+            if subprocess.run([*base, "exec", "-T", "app", "python", "-c", probe], env=env, capture_output=True).returncode == 0:
+                break
+            time.sleep(5)
+        else:
+            raise AssertionError("the finance worker did not resume after the database restart")
+        state = json.loads(subprocess.check_output(["docker", "inspect", app_id], text=True))[0]
+        assert state["RestartCount"] == restart_before
+        assert state["State"]["Health"]["Status"] == "healthy"
+        passed.append("Database restart: the finance worker reconnects and its heartbeat resumes")
         # Only the disposable loopback stack: permit its Docker bridge client
         # to exercise the invitation page through both production proxies.
         # The deployed CIDR policy and the denied-path checks above stay intact.

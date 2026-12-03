@@ -1,0 +1,86 @@
+# Outside uptime check: a dead host cannot alert itself, so GitHub probes the
+# public site and opens an issue assigned to the owner when it stops answering.
+# Switched off until the owner sets the repository variable UPTIME_URL
+# (for example https://wassla.eu/readyz).
+name: Uptime
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  check:
+    if: vars.UPTIME_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe
+        env:
+          UPTIME_URL: ${{ vars.UPTIME_URL }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import socket
+          import ssl
+          import time
+          import urllib.request
+          from urllib.parse import urlparse
+
+          url = os.environ["UPTIME_URL"]
+
+          def answers():
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url), timeout=20) as response:
+                      return response.status == 200
+              except Exception:
+                  return False
+
+          problems = []
+          if not answers():
+              time.sleep(30)
+              if not answers():
+                  problems.append(f"{url} did not answer with 200")
+
+          host = urlparse(url).hostname
+          try:
+              with socket.create_connection((host, 443), timeout=20) as raw:
+                  with ssl.create_default_context().wrap_socket(raw, server_hostname=host) as tls:
+                      remaining = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]) - time.time()
+          except Exception:
+              problems.append(f"{host} certificate could not be checked")
+          else:
+              if remaining < 14 * 24 * 3600:
+                  problems.append(f"{host} certificate expires in {remaining / 86400:.1f} days")
+
+          for problem in problems:
+              print(problem)
+          raise SystemExit(1 if problems else 0)
+          PY
+      - name: Report an outage
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPTIME_URL: ${{ vars.UPTIME_URL }}
+        run: |
+          gh label create uptime --color B60205 --force -R "$GITHUB_REPOSITORY"
+          open="$(gh issue list -R "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[0].number')"
+          if [ -z "$open" ]; then
+            now="$(date -u +%Y-%m-%dT%H:%MZ)"
+            run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            gh issue create -R "$GITHUB_REPOSITORY" --title "Wassla is not answering" --label uptime --assignee "${{ github.repository_owner }}" --body "$UPTIME_URL did not answer at $now (UTC). Run: $run_url"
+          fi
+      - name: Close a recovered outage
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPTIME_URL: ${{ vars.UPTIME_URL }}
+        run: |
+          now="$(date -u +%Y-%m-%dT%H:%MZ)"
+          gh issue list -R "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[].number' | while read -r issue; do
+            gh issue close -R "$GITHUB_REPOSITORY" "$issue" --comment "$UPTIME_URL answers again at $now (UTC)."
+          done

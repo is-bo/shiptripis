@@ -101,6 +101,9 @@ class JourneyAdmin(admin.ModelAdmin):
             "published_at",
             "price_per_kg_eur_cents",
             "min_price_eur_cents",
+            # Written only through the traveler's validated route form.
+            "excluded_routes",
+            "max_parcel_size",
             "created_at",
             "updated_at",
         ]
