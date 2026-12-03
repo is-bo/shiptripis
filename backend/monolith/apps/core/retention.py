@@ -144,9 +144,9 @@ def _due_kyc(cutoff, held: set[int]):
             )
             | Q(status=KycSubmission.Status.EXPIRED, updated_at__lt=cutoff)
             # A deleted account's submissions go whatever their status: there
-            # is no member left for whom they could still be pending.
+            # is no member left for whom they could still be pending. A merely
+            # disabled account keeps them: disabling can be undone.
             | Q(user__deleted_at__isnull=False)
-            | Q(user__is_active=False)
         )
         .exclude(user_id__in=held)
         .order_by("pk")
@@ -165,7 +165,6 @@ def _due_ticket_proofs(cutoff, held: set[int]):
                 reviewed_at__lt=cutoff,
             )
             | Q(leg__journey__traveler__deleted_at__isnull=False)
-            | Q(leg__journey__traveler__is_active=False)
         )
         .exclude(leg__journey__traveler_id__in=held)
         .order_by("pk")

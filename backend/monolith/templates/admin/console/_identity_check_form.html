@@ -13,7 +13,7 @@
     <p class="st-alert st-alert-bad" role="status"><strong>The ID document is temporarily unavailable.</strong> The secure document store could not be reached. Do not confirm an identity you cannot see — try again shortly.</p>
     {% endif %}
     {% if documents_deleted %}
-    <p class="st-alert" role="status"><strong>Deleted after the retention period.</strong> The identity check decision is kept; the ID photos and selfie were deleted 90 days after it.</p>
+    <p class="st-alert" role="status"><strong>Deleted after the retention period.</strong> The identity check decision is kept; the ID photos and selfie were deleted 90 days after it, or when the account was deleted.</p>
     {% elif documents %}
     <ul class="st-idcheck-thumbs">
       {% for item in documents %}{% if item.available %}

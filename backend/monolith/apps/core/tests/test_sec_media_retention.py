@@ -144,6 +144,21 @@ class KycRetentionTests(MediaStoresMixin, TestCase):
         pending.refresh_from_db()
         self.assertEqual(pending.media_deleted_at, NOW)
 
+    def test_disabled_account_keeps_its_media(self):
+        # Disabling an account can be undone; only deletion purges early.
+        user = _user("retention-kyc-disabled@example.com")
+        approved = _kyc(
+            user,
+            status=KycSubmission.Status.APPROVED,
+            reviewed_at=NOW - timedelta(days=1),
+        )
+        User.objects.filter(pk=user.pk).update(is_active=False)
+
+        self.assertEqual(purge_expired_media(now=NOW), 0)
+        self.kyc_store.delete.assert_not_called()
+        approved.refresh_from_db()
+        self.assertIsNone(approved.media_deleted_at)
+
     def test_storage_error_leaves_row_unstamped_and_next_row_processed(self):
         failing = _kyc(
             _user("retention-kyc-failure@example.com"),
