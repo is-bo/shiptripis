@@ -3,7 +3,7 @@
 - **Date:** 2026-12-03.
 - **Source:** `docs/LAUNCH_BLOCKERS.md`, area Security (S1 to S6).
 - **Branch:** `claude/project-thread-l3bb3a`, one pull request into `main`.
-- **Status:** plan (this file becomes the phase record when the work is merged).
+- **Status:** built, pull request #103. Nothing deployed.
 
 ## Decisions taken (recommended answers, Ismail's call pending, 2026-12-03)
 
@@ -69,25 +69,34 @@
   and ticket review, dispute status and resolution, no-show, DZD payout profile review and identity
   attestation. A test for each.
 
-## Progress (paused by Ismail, 2026-12-03 ~13:35 UTC)
+## How it was built and checked
 
-Each part was coded by a DeepSeek worker in its own worktree and local branch (not pushed). None is
-reviewed by the lead yet, none is merged into this branch.
+Each part was coded by a DeepSeek worker in its own worktree and read line by line by the lead, who
+merged the five branches here. The lead's review found and fixed two problems:
 
-| Part | Local branch, worktree | State |
-|---|---|---|
-| S1 | `sec/staff`, `.claude/worktrees/sec-staff`, commit `c1271e1a` | Done by the worker, 36 files. Worker report lost (its call timed out after 30 min); tests not yet re-run. |
-| S2 | `sec/kyc`, `.claude/worktrees/sec-kyc`, commit `c7001197` | Done; worker reports Go tests and 13 Django tests passing. |
-| S3 | `sec/deps`, `.claude/worktrees/sec-deps`, WIP commit `97249058` | Stopped mid-way: versions bumped (Django 5.2.20, Pillow 13.0.0, DRF 3.18.3, simplejwt 5.5.1 and a few others), lock regenerated, first-bytes check, two CI jobs. Not tested. Left: govulncheck run, Go bumps if flagged, Dockerfile Go image, Django 5.2 checks and tests. |
-| S4 | `sec/retention`, `.claude/worktrees/sec-retention`, commit `92d80b81` | Done; worker reports 17 new tests and the related suites passing. schema.sql not regenerated yet (3 new columns). |
-| S5, S6 | `sec/staff2`, `.claude/worktrees/sec-staff2`, commit `11f6c819` | Done; worker reports 14 new tests and the related suites passing. |
+- S4: the purge treated a disabled account like a deleted one and would have deleted its ID and ticket
+  photos within the hour, though disabling can be undone. Only a deleted account (`deleted_at`) is
+  purged ahead of the 90 days.
+- S1: a member sign-in made before the account became staff could still refresh and mint tokens the Go
+  services accept. `USER_AUTHENTICATION_RULE` (`member_authentication_rule`) refuses a staff account
+  on refresh; SimpleJWT 5.5.1 reads the account there anyway, so it costs no query.
 
-Next steps: finish S3; the lead reviews each branch (authorization, races, data loss); merge the five
-branches here; regenerate schema.sql; push; CI green; second-pass review on the pull request; merge.
+S3 versions: Django 5.1.4 to 5.2.20, Pillow 11.1.0 to 13.0.0, DRF 3.15.2 to 3.18.3, SimpleJWT 5.3.1 to
+5.5.1, and smaller bumps; the lock regenerated, `pip-audit` clean. Go: grpc 1.83.1, otel 1.47.0,
+x/net 0.62.0, x/text 0.42.0; `govulncheck` reports only standard-library findings, fixed by the Go
+1.26.11 builder image. SimpleJWT 5.5.1 lists every rotated refresh token as outstanding
+(`test_l18a_sessions` rewritten to it) and costs more queries per refresh (K7 `auth.restore` ceiling
+10 to 18, measured 17).
 
-Environment: drive C: on Ismail's PC is full (57 MB free). Workers used `D:/tmp` for temp files, the
-PostgreSQL test clusters and the Go caches. The S2 worker moved the Go module cache from
-`C:\Users\URES\go\pkg\mod` to `D:\tmp\go-mod-cache`; set `GOMODCACHE=D:/tmp/go-mod-cache` when running Go.
+Tests added: `accounts/tests/test_sec_staff_member_routes.py`, new cases in
+`kyc/tests/test_grpc_server.py` and `backend/services/internal/kyc/handler_test.go`,
+`core/tests/test_sec_magic_bytes.py`, `core/tests/test_sec_media_retention.py`,
+`admin_panel/tests/test_sec_technical_admin.py`, `admin_panel/tests/test_sec_own_case_guard.py`.
+Existing tests rewritten to the new rules are listed on the pull request.
+
+Environment: drive C: on Ismail's PC is full. Workers used `D:/tmp` for temp files, the PostgreSQL test
+clusters and the Go caches; the Go module cache moved from `C:\Users\URES\go\pkg\mod` to
+`D:\tmp\go-mod-cache` (set `GOMODCACHE=D:/tmp/go-mod-cache` when running Go).
 
 ## Not in this package (follow-ups)
 
