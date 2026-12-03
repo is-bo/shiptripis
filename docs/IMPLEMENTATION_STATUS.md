@@ -1,5 +1,17 @@
 # Waçla V1 Implementation Status
 
+## Wassla routes a trip carries, the city's airports and the biggest parcel (T2, 2026-12-03)
+
+- A trip of three stops or more asks "Where can you carry parcels?": presets and one tick per pickup to
+  drop-off pair, every pair on by default, at least one kept (`Journey.excluded_routes`,
+  `journey_routes_invalid`). Matching refuses an excluded pair through `stop_services_allow_handover`
+  and partial matches skip it. The per-stop pickup and drop-off switches are gone from the app.
+- "Biggest parcel I accept" (Small, Medium, Any) on trips (`Journey.max_parcel_size`), checked by
+  `item_accepted_by_traveler` (`size_accepted`). It replaces the per-leg litres field in the app.
+- The airport picker opens on the chosen city's airports; a city with one airport gets it chosen at
+  once. Migration `trips.0014`, `schema.sql` regenerated, nothing deployed. See the
+  [phase record](PHASE_T2_ROUTES_AIRPORTS_AND_SIZE.md).
+
 ## Wassla "What's inside?", sizes and the price explanation (S2, 2026-12-02)
 
 - Posting asks "What's inside?" (the title) and no description; the optional note is "Anything the
