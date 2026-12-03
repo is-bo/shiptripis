@@ -988,14 +988,12 @@ def add_evidence(
     kind: str,
     text: str = "",
     upload=None,
-    is_staff: bool = False,
 ) -> DisputeEvidence:
     """Attach one piece of evidence to a live dispute.
 
     Open to both parties -- a traveler defending themselves needs the same
-    surface as a sender complaining -- and to a staff user holding
-    `disputes.view_dispute_evidence`, who may file what a party sent through
-    support. Evidence is append-only, so nothing here edits or replaces a row.
+    surface as a sender complaining -- and nobody else. Evidence is
+    append-only, so nothing here edits or replaces a row.
 
     No Deal lock is taken. Evidence moves no money, and holding the aggregate
     across an object-store upload would block every other writer on this Deal
@@ -1007,7 +1005,7 @@ def add_evidence(
 
     dispute = Dispute.objects.select_related("deal").get(pk=dispute_id)
     deal = dispute.deal
-    if not is_staff and actor_id not in (deal.sender_id, deal.traveler_id):
+    if actor_id not in (deal.sender_id, deal.traveler_id):
         raise NotAuthorized(
             "Only a party to this delivery can add evidence to its dispute."
         )

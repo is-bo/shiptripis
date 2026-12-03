@@ -240,8 +240,8 @@ def classify_timing_fit(
 def first_name(full_name: str) -> str:
     """A member's first name, and nothing after it.
 
-    Anyone but the member and staff is given only this (spec 4.2: never a last
-    name). It is enough to address someone, not enough to look them up.
+    Everyone but the member themselves is given only this (spec 4.2: never a
+    last name). It is enough to address someone, not enough to look them up.
 
     A member with no name on file resolves to an empty string. The local part
     of an email address is not a name and is never published as one.
@@ -252,9 +252,9 @@ def first_name(full_name: str) -> str:
 
 
 def name_seen_by(viewer, member) -> str:
-    """``member``'s name as ``viewer`` may see it: whole to themselves and staff."""
+    """``member``'s name as ``viewer`` may see it: whole to themselves only."""
 
-    if viewer is not None and (viewer.pk == member.pk or viewer.is_staff):
+    if viewer is not None and viewer.pk == member.pk:
         return member.full_name
     return first_name(member.full_name)
 

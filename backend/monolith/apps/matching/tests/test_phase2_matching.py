@@ -1458,11 +1458,15 @@ class Phase2CompatibilityTests(TestCase):
             ready_end=self.at + timedelta(hours=3),
             deadline=self.at + timedelta(hours=8),
         )
+        from apps.admin_panel.permissions import AdminRole, assign_admin_roles
+        from apps.admin_panel.tests.two_step_helpers import staff_login
+
+        assign_admin_roles(self.reviewer, (AdminRole.OPS,))
         client = APIClient()
-        client.force_authenticate(user=self.reviewer)
+        staff_login(client, self.reviewer)
 
         response = client.get(
-            reverse("matches-explain-v1"),
+            reverse("admin-matches-explain"),
             {"parcel_id": delivery_request.pk, "journey_id": journey.pk},
         )
 

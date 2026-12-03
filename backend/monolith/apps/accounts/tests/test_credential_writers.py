@@ -24,9 +24,10 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.admin import ShipTripUserAdmin
-from apps.accounts.models import PasswordResetCode
+from apps.accounts.models import PasswordResetCode, SignInSession
 from apps.accounts.sessions import SignInInterrupted, start_session
 from apps.accounts.social import sign_in_with_identity
 from apps.accounts.views import PasswordResetConfirmView
@@ -255,13 +256,21 @@ class TechnicalAdminSaveTests(TestCase):
         )
 
     def test_the_site_password_form_ends_every_sign_in(self):
-        before = signed_in(self.operator)
+        # S1 refuses new member sign-ins for a staff account, so its live
+        # session is written directly: the password form must still end it.
+        session = SignInSession.objects.create(user=self.operator)
+        refresh = RefreshToken.for_user(self.operator)
+        refresh["sid"] = session.pk.hex
+        before = {"refresh": str(refresh)}
 
         response = self._change_own_password()
 
         assert response.status_code == 302, response.content[:2000]
         assert _refresh(before["refresh"]).status_code == 401
-        assert _sign_in(self.operator.email, NEW).status_code == 200
+        # S1: a staff account cannot sign in to the member app at all; the new
+        # password still applied, the member route just refuses the account.
+        assert _sign_in(self.operator.email, NEW).status_code == 403
+        assert User.objects.get(pk=self.operator.pk).check_password(NEW)
         assert User.objects.get(pk=self.operator.pk).session_epoch == 1
 
     def test_a_reset_during_the_site_password_form_keeps_the_epoch_moving(self):
@@ -277,7 +286,9 @@ class TechnicalAdminSaveTests(TestCase):
         assert User.objects.get(pk=self.operator.pk).session_epoch == 2
         with self.assertRaises(SignInInterrupted):
             start_session(checked_before)
-        assert _sign_in(self.operator.email, NEW).status_code == 200
+        # S1: staff sign-ins to the member app are refused whatever the password.
+        assert _sign_in(self.operator.email, NEW).status_code == 403
+        assert User.objects.get(pk=self.operator.pk).check_password(NEW)
 
 
 class NamedFieldSaveTests(TestCase):

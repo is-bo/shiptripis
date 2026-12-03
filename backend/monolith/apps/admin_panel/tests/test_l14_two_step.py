@@ -238,6 +238,7 @@ STAFF_API_ROUTES = frozenset(
         "api/admin/requests",
         "api/admin/journeys",
         "api/admin/matches",
+        "api/admin/matches/explain",
         "api/admin/offers",
         "api/admin/deals",
         "api/admin/deals/<int:pk>",

@@ -284,7 +284,7 @@ def _draft_deposit_block(quote: PostingPriceQuote, *, chosen_terms: dict) -> dic
 class RequestPricingView(APIView):
     """One request's whole money picture: reward, Boost, deposit, balance.
 
-    Owner-or-staff. What a sender chose to pay, and what they still owe, is not
+    Owner only. What a sender chose to pay, and what they still owe, is not
     something other users read off their request.
     """
 
@@ -297,7 +297,7 @@ class RequestPricingView(APIView):
             ),
             pk=pk,
         )
-        if delivery_request.sender_id != request.user.id and not request.user.is_staff:
+        if delivery_request.sender_id != request.user.id:
             return Response(
                 {
                     "code": "not_authorized",

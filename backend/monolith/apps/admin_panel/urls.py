@@ -39,6 +39,7 @@ from .views import (
     DashboardView,
 )
 from .health import AdminDeepHealthView
+from apps.matching.v1_views import CandidateExplanationV1View
 
 urlpatterns = [
     path("admin/dashboard", DashboardView.as_view(), name="admin-dashboard"),
@@ -51,6 +52,11 @@ urlpatterns = [
     path("admin/requests", AdminRequestListView.as_view(), name="admin-request-list"),
     path("admin/journeys", AdminJourneyListView.as_view(), name="admin-journey-list"),
     path("admin/matches", AdminMatchListView.as_view(), name="admin-match-list"),
+    path(
+        "admin/matches/explain",
+        CandidateExplanationV1View.as_view(),
+        name="admin-matches-explain",
+    ),
     path("admin/offers", AdminOfferListView.as_view(), name="admin-offer-list"),
     path("admin/deals", AdminDealListView.as_view(), name="admin-deal-list"),
     path("admin/deals/<int:pk>", AdminDealDetailView.as_view(), name="admin-deal-detail"),

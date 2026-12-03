@@ -244,7 +244,6 @@ class DealRecipientView(APIView):
             deal=deal,
             recipient=getattr(deal, "recipient", None),
             viewer_id=request.user.id,
-            is_staff=bool(request.user.is_staff),
         )
         if projection is None:
             return Response(
