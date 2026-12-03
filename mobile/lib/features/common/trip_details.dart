@@ -210,13 +210,13 @@ class ItineraryTimeline extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.schedule_rounded, size: 14, color: c.onAccent),
+          Icon(Icons.schedule_rounded, size: 14, color: c.textPrimary),
           const SizedBox(width: AppSpace.xs),
           Flexible(
             child: Text(
               l.itineraryTransferTime(formatDuration(context, duration)),
               style: text.labelSmall?.copyWith(
-                color: c.onAccent,
+                color: c.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
