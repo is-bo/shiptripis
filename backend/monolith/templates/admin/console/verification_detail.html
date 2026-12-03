@@ -84,11 +84,13 @@
             <div class="st-evidence-grid">
               {% for item in evidence %}{% if not item.previewable or not item.available %}
               <div class="st-evidence">
-                <div><strong>{{ item.label }}</strong><small>{% if not item.available %}Temporarily unavailable{% else %}Cannot be shown inline{% endif %}</small></div>
+                <div><strong>{{ item.label }}</strong><small>{% if item.deleted %}Deleted after the retention period{% elif not item.available %}Temporarily unavailable{% else %}Cannot be shown inline{% endif %}</small></div>
+                {% if not item.deleted %}
                 {% if kind == 'kyc' %}
                   <a class="button st-button-quiet" target="_blank" rel="noreferrer" href="{% url 'admin_console:kyc-evidence' record.pk item.slot %}">{% if item.available %}View evidence{% else %}Try again{% endif %}</a>
                 {% else %}
                   <a class="button st-button-quiet" target="_blank" rel="noreferrer" href="{% url 'admin_console:proof-evidence' record.pk %}">{% if item.available %}View evidence{% else %}Try again{% endif %}</a>
+                {% endif %}
                 {% endif %}
               </div>
               {% endif %}{% endfor %}

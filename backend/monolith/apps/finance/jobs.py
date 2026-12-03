@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import os
 import socket
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -1168,12 +1169,42 @@ def _sweep_outstanding_attempts() -> None:
         logger.exception("finance.outstanding_attempt_sweep_failed")
 
 
+#: The media retention purge runs at most this often per process: the rule is
+#: a ninety-day one, so an hourly pass is plenty and keeps the loop cheap.
+_MEDIA_PURGE_INTERVAL_SECONDS = 3600
+_media_purge_last_run: float | None = None
+
+
+def _purge_expired_media() -> None:
+    """Delete stored ID, ticket and dispute files past their retention period.
+
+    In the loop for the reason the sweeps are: no job row arms it, so a worker
+    that has just started still deletes what the privacy rule promises.
+    """
+
+    global _media_purge_last_run
+    started = time.monotonic()
+    if (
+        _media_purge_last_run is not None
+        and started - _media_purge_last_run < _MEDIA_PURGE_INTERVAL_SECONDS
+    ):
+        return
+    _media_purge_last_run = started
+    try:
+        from apps.core.retention import purge_expired_media
+
+        purge_expired_media()
+    except Exception:  # noqa: BLE001 - the purge must never stop the job loop
+        logger.exception("finance.media_retention_purge_failed")
+
+
 def run_due_jobs(*, limit: int = 50, at: datetime | None = None) -> JobRunReport:
     """Claim and run every due job, up to `limit`."""
 
     resolve_satisfied_failed_jobs(limit=min(limit, 100))
     _sweep_payout_backlog()
     _sweep_outstanding_attempts()
+    _purge_expired_media()
     jobs = claim_due_jobs(limit=limit, at=at)
     results = [run_job(job) for job in jobs]
     failed = sum(1 for result in results if result in {"failed", "no_handler"})

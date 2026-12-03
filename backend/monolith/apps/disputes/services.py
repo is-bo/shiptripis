@@ -103,6 +103,14 @@ class NotAuthorized(DisputeError):
     code = "not_authorized"
 
 
+class EvidenceDeleted(DisputeError):
+    """The stored file was deleted under the media retention rule."""
+
+    code = "evidence_deleted"
+    #: The API answers 410: the file existed and is deliberately gone.
+    status = 410
+
+
 #: The bundle's shape is versioned so a resolution reviewed in two years can be
 #: read with the rules it was captured under, rather than with today's.
 BUNDLE_VERSION = 1
@@ -1095,6 +1103,8 @@ def evidence_download_url(*, evidence_id: int, actor_id: int, is_staff: bool) ->
     deal = evidence.dispute.deal
     if not is_staff and actor_id not in (deal.sender_id, deal.traveler_id):
         raise NotAuthorized("This evidence belongs to someone else's delivery.")
+    if evidence.media_deleted_at is not None:
+        raise EvidenceDeleted("This file was deleted after the retention period.")
     if not evidence.storage_key:
         raise DisputeError(
             "This evidence is a written statement and has no file.",

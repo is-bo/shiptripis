@@ -97,7 +97,9 @@ def _dispute_error_response(exc: Exception) -> Response:
     if isinstance(exc, NotAuthorized):
         status_code = http.HTTP_403_FORBIDDEN
     elif isinstance(exc, DisputeError):
-        status_code = http.HTTP_409_CONFLICT
+        # `EvidenceDeleted` carries 410 (gone for good); every other refusal
+        # in this family is a conflict with current state.
+        status_code = getattr(exc, "status", http.HTTP_409_CONFLICT)
     elif isinstance(exc, (SettlementError, CancellationError, DealLifecycleError)):
         status_code = http.HTTP_409_CONFLICT
     elif isinstance(exc, (NoActiveBusinessSettings, InvalidPhase4Policy)):
