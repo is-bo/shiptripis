@@ -370,6 +370,20 @@ def leg_reservations(
     return reserved
 
 
+def exceeds_leg_capacity(leg, *, weight_kg, volume_l, parcels) -> bool:
+    """Whether these totals overfill ``leg``: weight, then volume and parcel slots where the leg limits them."""
+
+    if weight_kg > leg.capacity_kg:
+        return True
+    if (
+        leg.capacity_volume_l is not None
+        and volume_l is not None
+        and volume_l > leg.capacity_volume_l
+    ):
+        return True
+    return leg.capacity_parcels is not None and parcels > leg.capacity_parcels
+
+
 def _reserved_on_unannotated_legs(
     legs: tuple[JourneyLeg, ...], *, at: datetime
 ) -> dict[int, LegReservation]:

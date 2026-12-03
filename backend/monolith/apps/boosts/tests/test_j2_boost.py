@@ -291,7 +291,7 @@ class BoostIntentEditingTests(TestCase):
         credited nor refunded, which is real money quietly stuck.
         """
 
-        from apps.finance.services import ensure_posting_deposit_order
+        from apps.finance.models import PaymentOrder
 
         scenario = build_scenario(prefix="bi7")
         request = scenario.delivery_request
@@ -302,8 +302,14 @@ class BoostIntentEditingTests(TestCase):
         )
         request.refresh_from_db()
         # Reward 2000 + 500 commission + boost 1000 + 250 boost commission.
-        ensure_posting_deposit_order(
-            delivery_request=request, chosen_amount_eur_cents=3_750
+        # A real deposit is taken before publication, when no Boost can exist
+        # yet, so this one is written directly: the guard below must still
+        # hold for a deposit committed against a boosted total.
+        PaymentOrder.objects.create(
+            owner_id=scenario.sender.pk,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+            amount_eur_cents=3_750,
+            delivery_request_id=request.pk,
         )
 
         with self.assertRaises(BoostError) as caught:

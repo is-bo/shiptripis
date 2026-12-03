@@ -28,7 +28,11 @@ from apps.routing.providers import (
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 from apps.trips.proofs import leg_requires_proof
 
-from .compatibility import leg_reservations, request_volume_litres
+from .compatibility import (
+    exceeds_leg_capacity,
+    leg_reservations,
+    request_volume_litres,
+)
 from .discovery import evaluate_candidate, phase2_policy
 from .models import Match, MatchEvent, Offer
 from .offer_deadlines import (
@@ -1398,12 +1402,12 @@ def _accept_offer_locked(
     reserved_by_leg = leg_reservations(legs)
     for leg in legs:
         reserved = reserved_by_leg[leg.id]
-        full = reserved.weight_kg + weight > leg.capacity_kg
-        if leg.capacity_volume_l is not None and volume is not None:
-            full = full or reserved.volume_l + volume > leg.capacity_volume_l
-        if leg.capacity_parcels is not None:
-            full = full or reserved.parcels + 1 > leg.capacity_parcels
-        if full:
+        if exceeds_leg_capacity(
+            leg,
+            weight_kg=reserved.weight_kg + weight,
+            volume_l=(reserved.volume_l + volume) if volume is not None else None,
+            parcels=reserved.parcels + 1,
+        ):
             raise CapacityExceeded(
                 f"Journey leg {leg.id} no longer has enough capacity.",
                 journey_leg_ids=[leg.id],

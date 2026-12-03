@@ -48,7 +48,7 @@ from django.utils import timezone
 from apps.core import channels, redis_bus
 from apps.core.event_resources import payment_resources
 from apps.core.business_settings import NoActiveBusinessSettings, calculate_offer_economics
-from apps.core.financial_locks import lock_payment_order_aggregate
+from apps.core.financial_locks import lock_payment_order_aggregate, lock_request_graph
 from apps.deals.models import Deal
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
@@ -880,6 +880,13 @@ def ensure_posting_deposit_order(
         raise DepositNotRequired(
             "The platform is in after-acceptance payment timing mode."
         )
+    # A request that left `awaiting_deposit` was published, cancelled or
+    # expired; none of those takes a new deposit.
+    request_row = lock_request_graph(
+        delivery_request.pk, include_negotiation=False
+    ).request
+    if request_row.status != ParcelRequest.Status.AWAITING_DEPOSIT:
+        raise OrderNotCollectable("This parcel no longer takes a deposit.")
 
     quote = quote_posting_deposit(delivery_request=delivery_request, policy=policy)
     amount = quote.amount_eur_cents
@@ -1807,11 +1814,27 @@ def _checkout_step(
     """
 
     with transaction.atomic():
-        order = lock_payment_order_aggregate(order_id).order
+        locked = lock_payment_order_aggregate(order_id)
+        order = locked.order
         if guest_link is not None:
             guest_link = _recheck_guest_link(order=order, link_id=guest_link.pk)
         elif actor_id is None or order.owner_id != actor_id:
             raise NotAuthorized("Only the owner may pay this obligation.")
+        if (
+            order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+            and order.is_collectable
+            and locked.request_graph.request.status
+            != ParcelRequest.Status.AWAITING_DEPOSIT
+        ):
+            raise OrderNotCollectable(
+                "This parcel no longer takes a deposit.", order_status=order.status
+            )
+        if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE and order.is_collectable:
+            from apps.deals.services import funding_refusal  # noqa: WPS433 (late import)
+
+            refusal = funding_refusal(locked.deal_aggregate, at=timezone.now())
+            if refusal is not None:
+                raise FundingRefused(refusal, "This booking can no longer be paid.")
         from .mode_safety import require_order_mode
 
         attempts = list(
@@ -3109,10 +3132,22 @@ def reconcile_attempt(
     # Money that the obligation cannot absorb is recorded honestly and refunded,
     # never quietly dropped and never allowed to fund anything twice.
     deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
+    refusal = None
+    if deal_balance:
+        from apps.deals.services import funding_refusal  # noqa: WPS433 (late import)
+
+        refusal = funding_refusal(locked.deal_aggregate, at=now)
+    elif (
+        order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+        and locked.request_graph.request.status
+        != ParcelRequest.Status.AWAITING_DEPOSIT
+    ):
+        refusal = "order_closed"
     absorbable = (
         order.cancelled_at is None
         and order.outstanding_eur_cents >= attempt.amount_eur_cents
         and (not deal_balance or order.is_collectable)
+        and refusal is None
     )
     route = None
     if absorbable and deal_balance:
@@ -3158,10 +3193,11 @@ def reconcile_attempt(
 
     if not absorbable:
         logger.warning(
-            "finance.unapplied_payment attempt=%s order=%s status=%s",
+            "finance.unapplied_payment attempt=%s order=%s status=%s reason=%s",
             attempt.pk,
             order.pk,
             order.status,
+            refusal or "order_closed",
         )
         request_refund(
             order_id=order.pk,
