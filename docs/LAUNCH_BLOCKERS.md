@@ -332,6 +332,10 @@ the follow-ups.
 
 ## Bookings and integrity
 
+**Status (2026-12-03):** B1 to B9 are fixed by the bookings pull request, with the B2 and B6
+answers below. The alert email and the uptime check stay off until Ismail switches them on. See
+`docs/PHASE_BOOKINGS_LAUNCH_BLOCKERS.md`.
+
 ### B1 · A payment can fund a deal on a trip that was just cancelled
 
 - **Sources:** BIZ-01.1 (P1), W29 (P3).
@@ -478,11 +482,11 @@ the follow-ups.
 
 | Item | Question | Recommendation |
 |---|---|---|
-| B2 | When a reservation's payment time runs out, is the space gone for good? | Yes. A later payment is refunded automatically, so the same space is never sold twice. |
+| B2 | When a reservation's payment time runs out, is the space gone for good? | Yes. A later payment is refunded automatically, so the same space is never sold twice. Built that way (2026-12-03). |
 | M4 | In a mixed-currency deal, a dispute split that lowers Wassla's fee: should the sender's refund first come from the deposit, in the deposit's currency? | Yes. It keeps the traveler's money in the traveler's currency. Ismail: yes (2026-12-03), built in #102. |
 | S4 | How long to keep ID photos, selfies, ticket proofs and dispute media after a final decision, and what account deletion removes | Ismail sets the periods, ideally with qualified legal advice for the EU. Built in #103 with 90 days after the decision, and at once for a deleted account's ID and ticket photos; Ismail's call pending. |
 | S6 | May staff ever act on their own deals or KYC? Must a DZD payout be handled by different staff at each step? | Never on their own cases. Separate steps can wait until there is more than one staff member. Built in #103 (no exception, the owner included); Ismail's call pending. |
-| B6 | Where alerts go, and which outside uptime service | Ismail's choice of channel; switching it on is a live-server change |
+| B6 | Where alerts go, and which outside uptime service | Ismail's choice of channel; switching it on is a live-server change. Built for Ismail's email (Sender.net) and a GitHub uptime check, both off until he sets `ALERT_EMAIL_TO` and `UPTIME_URL`. |
 | S1 | Refuse member sign-in for staff accounts? | Optional. Built in #103: a staff account cannot use the member app; Ismail's call pending. |
 
 M3 needs no decision: the recommended fix keeps today's flow.
