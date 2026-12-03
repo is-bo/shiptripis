@@ -81,6 +81,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | T2 | Which routes a trip carries (presets and per-pair ticks), the airport picker opening on the city's airports, and "biggest parcel I accept" on trips (N-08, N-09) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-80uago` | #99 | `438e0e6` | `docs/PHASE_T2_ROUTES_AIRPORTS_AND_SIZE.md` |
 | Money | Launch blockers M1 to M7 (refunds read back, awards paid, payout after Stripe setup, two-currency split, no bank payout past a failed slice, crash recovery, failed provider reads) and the refund policy of 2026-12-03 | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-p14zi0` | #102 | `d971746` | `docs/PHASE_MONEY_LAUNCH_BLOCKERS.md` |
 | Security | Launch blockers S1 to S6 (staff powers only through the console, ID photos never overwritten, Django 5.2 and patched libraries with scans in CI, media deleted after 90 days, technical admin for the owner only, no decision on one's own case) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-l3bb3a` | #103 | `f19ba61` | `docs/PHASE_SEC_SECURITY_BLOCKERS.md` |
+| Bookings | Launch blockers B1 to B9 (a payment funds a deal only while it still can, deposits only while the parcel waits, the deposit refund waits for an unpaid deal, worker recovery after a database restart, alerts off the server, code lockout, nearby airports, admin route fields) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-gy30cc` | #106 | `946e81b` | `docs/PHASE_BOOKINGS_LAUNCH_BLOCKERS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -1241,6 +1242,19 @@ for a deleted account). The technical admin is for the super admin only; staff n
 case. Migrations `admin_panel.0011`, `kyc.0003`, `trips.0015`, `disputes.0003`. Decisions taken on
 the recommended answers, Ismail's call pending; follow-ups in the
 [phase record](PHASE_SEC_SECURITY_BLOCKERS.md).
+
+### Bookings launch blockers B1 to B9
+
+From `docs/LAUNCH_BLOCKERS.md`. One rule (`funding_refusal`) decides under the deal's locks whether a
+payment can fund a deal (deal awaiting payment, trip active, reservation unexpired, legs within
+capacity); funding, capture and checkout ask it, and a refused payment is refunded as unapplied. A
+deposit is taken only while the parcel awaits it; the deposit-expiry refund waits for an unpaid deal.
+The finance worker and the KYC recorder recover from a database restart and the health check reads
+the worker's heartbeat. `wacla-alert@` emails `ALERT_EMAIL_TO` through Sender.net and an "Uptime"
+GitHub workflow watches `/readyz` once `UPTIME_URL` is set; both are off until Ismail switches them on.
+Only the traveler's own wrong codes count toward the lockout; a nearby airport is never chosen as the
+city's own; the technical admin cannot edit a trip's routes or biggest parcel. No migration. See the
+[phase record](PHASE_BOOKINGS_LAUNCH_BLOCKERS.md).
 
 ## Questions for Ismail
 
