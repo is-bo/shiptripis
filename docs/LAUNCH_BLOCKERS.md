@@ -205,6 +205,10 @@ Different functions in the same file, so the work runs in parallel. Rebase on `m
 
 ## Security
 
+**Status (2026-12-03):** S1 to S6 are fixed by pull request #103, built on the recommended
+answers below (Ismail's call pending). See `docs/PHASE_SEC_SECURITY_BLOCKERS.md`, which also lists
+the follow-ups.
+
 ### S1 · Staff powers can be reached on member routes with only a password
 
 - **Sources:** W07 (P1), SEC-06 (P1).
@@ -476,9 +480,9 @@ Different functions in the same file, so the work runs in parallel. Rebase on `m
 |---|---|---|
 | B2 | When a reservation's payment time runs out, is the space gone for good? | Yes. A later payment is refunded automatically, so the same space is never sold twice. |
 | M4 | In a mixed-currency deal, a dispute split that lowers Wassla's fee: should the sender's refund first come from the deposit, in the deposit's currency? | Yes. It keeps the traveler's money in the traveler's currency. Ismail: yes (2026-12-03), built in #102. |
-| S4 | How long to keep ID photos, selfies, ticket proofs and dispute media after a final decision, and what account deletion removes | Ismail sets the periods, ideally with qualified legal advice for the EU |
-| S6 | May staff ever act on their own deals or KYC? Must a DZD payout be handled by different staff at each step? | Never on their own cases. Separate steps can wait until there is more than one staff member. |
+| S4 | How long to keep ID photos, selfies, ticket proofs and dispute media after a final decision, and what account deletion removes | Ismail sets the periods, ideally with qualified legal advice for the EU. Built in #103 with 90 days after the decision, and at once for a deleted account's ID and ticket photos; Ismail's call pending. |
+| S6 | May staff ever act on their own deals or KYC? Must a DZD payout be handled by different staff at each step? | Never on their own cases. Separate steps can wait until there is more than one staff member. Built in #103 (no exception, the owner included); Ismail's call pending. |
 | B6 | Where alerts go, and which outside uptime service | Ismail's choice of channel; switching it on is a live-server change |
-| S1 | Refuse member sign-in for staff accounts? | Optional |
+| S1 | Refuse member sign-in for staff accounts? | Optional. Built in #103: a staff account cannot use the member app; Ismail's call pending. |
 
 M3 needs no decision: the recommended fix keeps today's flow.
