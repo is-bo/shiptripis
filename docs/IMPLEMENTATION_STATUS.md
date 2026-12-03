@@ -1,5 +1,20 @@
 # Waçla V1 Implementation Status
 
+## Wassla money launch blockers M1 to M7 and the refund policy (2026-12-03)
+
+- Stripe refunds are read back by id and found again by metadata after a lost answer, never posted twice;
+  every refund answer, from the worker or an event, goes through one mapping under the order and refund
+  locks (`PaymentRefund.provider_status`, migration `finance.0040`).
+- Late-cancellation and dispute awards reach `paid` on both rails through one release gate; a EUR payout
+  funded before Stripe setup is released when the account turns ready.
+- Refund policy: full refund except a late (24 hours or less) sender cancellation or a sender no-show,
+  which pays the traveler 25 % of the base reward, at most EUR 15, with Wassla keeping its fee (settings
+  revision `core.0012`). A two-currency dispute split refunds the deposit first, in its currency.
+- Automatic EUR payouts: no bank payout past a failed or reversed transfer slice, an expired commitment
+  becomes `unknown` and is recovered by bounded replay then a metadata lookup, and a failed provider read
+  leaves the event retryable. `schema.sql` regenerated, nothing deployed. See the
+  [phase record](PHASE_MONEY_LAUNCH_BLOCKERS.md).
+
 ## Wassla routes a trip carries, the city's airports and the biggest parcel (T2, 2026-12-03)
 
 - A trip of three stops or more asks "Where can you carry parcels?": presets and one tick per pickup to
