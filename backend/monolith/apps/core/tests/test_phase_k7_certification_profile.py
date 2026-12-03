@@ -303,8 +303,10 @@ QUERY_CEILINGS = {
     # S2: the refresh locks its sign-in row and records the token it rotates, in
     # one transaction: the lock, the blacklist read, the column's UPDATE, and the
     # blacklist's two reads and its INSERT inside a savepoint. Under the test's
-    # wrapping transaction the outer one is a savepoint too.
-    "auth.restore": 10,
+    # wrapping transaction the outer one is a savepoint too. SimpleJWT 5.5.1
+    # adds `outstand()` (a user read plus the outstanding-token SELECT and
+    # INSERT), measured at 17 here.
+    "auth.restore": 18,
     "auth.profile": 8,
     "sender.home_current_deals": 8,  # K4 deal_list
     "sender.deal_list": 8,  # K4

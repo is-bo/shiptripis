@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.views.decorators.debug import sensitive_variables
 from PIL import Image, UnidentifiedImageError
 
-from apps.core.storage import StorageNotConfigured, storage_for
+from apps.core.storage import StorageNotConfigured, open_allowed_image, storage_for
 from apps.admin_panel.services import record_admin_action
 from .models import PayoutEvidence
 from .payout_profiles import require_capabilities, _traveler
@@ -76,7 +76,7 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
     if not body or len(body) > MAX_BYTES:
         raise ValidationError("Evidence image exceeds the size limit.")
     try:
-        with Image.open(BytesIO(body)) as img:
+        with open_allowed_image(BytesIO(body), formats=tuple(FORMATS)) as img:
             expected_mime, extensions = FORMATS[img.format]
             if img.width * img.height > 20_000_000 or getattr(img, "n_frames", 1) != 1:
                 raise ValueError

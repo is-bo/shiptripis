@@ -492,6 +492,37 @@ def _declared_canvas_allowed(body: bytes) -> bool:
     return canvas is not None and canvas[0] * canvas[1] <= MAX_IMAGE_PIXELS
 
 
+class ImageRejected(ValueError):
+    """Bytes the server will not decode as an image."""
+
+
+def _has_image_signature(head: bytes, fmt: str) -> bool:
+    """Whether these leading bytes are the signature of ``fmt``."""
+
+    if fmt == "JPEG":
+        return head.startswith(b"\xff\xd8\xff")
+    if fmt == "PNG":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if fmt == "WEBP":
+        return head.startswith(b"RIFF") and head[8:12] == b"WEBP"
+    return False
+
+
+def open_allowed_image(fp, *, formats: tuple[str, ...]) -> Image.Image:
+    """Open ``fp`` as one of ``formats``, decided by its first bytes.
+
+    A file whose signature is outside the caller's allowlist is refused here,
+    before any decoder parses it, and Pillow is restricted to ``formats`` so no
+    other plugin can claim the bytes. Raises `ImageRejected` on refusal.
+    """
+
+    head = fp.read(12)
+    fp.seek(0)
+    if not any(_has_image_signature(head, fmt) for fmt in formats):
+        raise ImageRejected("unrecognised image format")
+    return Image.open(fp, formats=list(formats))
+
+
 def image_bytes_match_extension(body: bytes, expected_ext: str) -> bool:
     """Verify decoded image bytes match the declared upload type.
 
@@ -513,7 +544,9 @@ def image_bytes_match_extension(body: bytes, expected_ext: str) -> bool:
     if not _declared_canvas_allowed(body):
         return False
     try:
-        with Image.open(BytesIO(body)) as image:
+        with open_allowed_image(
+            BytesIO(body), formats=tuple(_EXT_BY_FORMAT)
+        ) as image:
             if image.width * image.height > MAX_IMAGE_PIXELS:
                 return False
             actual_ext = _EXT_BY_FORMAT.get(image.format or "")
@@ -521,10 +554,6 @@ def image_bytes_match_extension(body: bytes, expected_ext: str) -> bool:
     except Exception:  # noqa: BLE001 - see the docstring; any failure is "no"
         return False
     return actual_ext == expected_ext
-
-
-class ImageRejected(ValueError):
-    """Bytes the server will not decode as an image."""
 
 
 #: The longer side, in pixels, of a stored parcel photo, ticket proof or
@@ -587,9 +616,9 @@ def _jpeg_from_pixels(body: bytes, shape, *, quality: int, still_only: bool) -> 
     if not _declared_canvas_allowed(body):
         raise ImageRejected("image too large to decode")
     try:
-        with Image.open(BytesIO(body)) as image:
-            if image.format not in _EXT_BY_FORMAT:
-                raise ImageRejected("unsupported image format")
+        with open_allowed_image(
+            BytesIO(body), formats=tuple(_EXT_BY_FORMAT)
+        ) as image:
             if image.width * image.height > MAX_IMAGE_PIXELS:
                 raise ImageRejected("image too large to decode")
             if still_only and getattr(image, "n_frames", 1) != 1:
