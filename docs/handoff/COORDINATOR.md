@@ -1,5 +1,8 @@
 # Wassla coordinator guide (for a lead session running in the cloud)
 
+> **History only (2026-12-03).** Superseded by `HANDOFF.md` section 0. Astra and Codex are no longer
+> used; the workflow is in `CLAUDE.md`. Do not follow the workflow below.
+
 Rewritten 2026-11-27 by the coordinator, at Ismail's request ("put a handoff in the repo with the
 workflow and how we've been working so I can pick it up from another account"). Read `CLAUDE.md`
 first, then this file, then `HANDOFF.md` section 0 (the live state, package by package).
