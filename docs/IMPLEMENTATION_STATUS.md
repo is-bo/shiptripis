@@ -1,5 +1,11 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: trip reminders reach the traveler (2026-12-04)
+
+- A parcel paid after its leg's question was due is now asked about: funding records the leg's
+  reminder jobs again, with the same event identity, so nothing is asked twice. See the
+  [phase record](PHASE_R3H_REMINDER_DELIVERY.md).
+
 ## Wassla round 3: answering the trip reminder from the notification (2026-12-04)
 
 - The trip reminder has three buttons. "Yes" and "Ask me later" answer without opening the app, and

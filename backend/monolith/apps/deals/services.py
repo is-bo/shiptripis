@@ -358,6 +358,12 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
         status=DealLegAllocation.Status.FUNDED,
         expires_at=None,
     )
+    from apps.trips.progress import schedule_funded_leg_reminders
+
+    # The publish-time reminder may have run before any parcel was funded here.
+    schedule_funded_leg_reminders(
+        row.journey_leg_id for row in aggregate.allocations if row.pk in allocation_ids
+    )
     # Funding is where the Phase 4 timeline is frozen. Everything the Deal does
     # from here -- the delivery-code buffer, the protection window, the rating
     # window, the cancellation penalty -- reads this snapshot, never live

@@ -37,7 +37,7 @@ from apps.trips.progress import (
 )
 from apps.trips.services import publish_journey
 
-from .sea_world import DRIVE, SeaWorld
+from .sea_world import DRIVE, FLIGHT, SeaWorld
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -56,7 +56,7 @@ def client_for(user) -> APIClient:
 class ProgressWorld(SeaWorld):
     """A two-leg road trip (Algiers, Setif, Constantine) with parcels on it."""
 
-    def build_progress_world(self) -> None:
+    def build_progress_world(self, *, with_deals: bool = True) -> None:
         cache.clear()
         enable_mock_rail()
         self.build_sea_world()
@@ -71,9 +71,10 @@ class ProgressWorld(SeaWorld):
             [(DRIVE, self.algiers, self.setif), (DRIVE, self.setif, self.constantine)],
         )
         self.first, self.second = self.journey.legs.order_by("position")
-        # Parcel A rides both legs, parcel B only the second.
-        self.deal_a = self.funded_deal(self.sender, 0, 1)
-        self.deal_b = self.funded_deal(self.other_sender, 1, 1)
+        if with_deals:
+            # Parcel A rides both legs, parcel B only the second.
+            self.deal_a = self.funded_deal(self.sender, 0, 1)
+            self.deal_b = self.funded_deal(self.other_sender, 1, 1)
         self.traveler_client = client_for(self.traveler)
 
     def funded_deal(self, sender, first: int, last: int) -> Deal:
@@ -481,7 +482,9 @@ class ReminderHandlerTests(ProgressWorld, TestCase):
     def test_it_does_nothing_when_reminders_are_off(self):
         activate_marketplace({"reminders": {"enabled": False}})
         assert self.run_handler(self.first, DEPARTED) == "reminders_disabled"
-        assert not self.notified().exists() and not jobs().exists()
+        # The :funded jobs come from the setup's funding, not from this call.
+        assert not self.notified().exists()
+        assert not jobs().exclude(key__endswith=":funded").exists()
 
     def test_it_does_nothing_when_the_journey_is_not_live(self):
         Journey.objects.filter(pk=self.journey.pk).update(status=Journey.Status.CANCELLED)
@@ -563,6 +566,84 @@ class ReminderHandlerTests(ProgressWorld, TestCase):
         self.report(self.first, DEPARTED)
         (row,) = resolved_notifications(self.traveler).filter(channel="journey.leg_reminder")
         assert row.resolved is True
+
+
+class FundedReminderTests(ProgressWorld, TestCase):
+    """A parcel funded after the publish-time question ran still gets asked."""
+
+    def setUp(self):
+        self.build_progress_world(with_deals=False)
+        activate_marketplace({})
+        # A flight's departure is asked 20 minutes before it leaves, so the
+        # question can be due while the leg is still fundable.
+        self.journey = self.make_journey(
+            self.traveler,
+            [(FLIGHT, self.alg, self.cdg)],
+            start=self.now + timedelta(minutes=20),
+        )
+        self.first = self.journey.legs.get()
+
+    def notified(self):
+        return Notification.objects.filter(channel="journey.leg_reminder")
+
+    def funded_jobs(self):
+        return jobs().filter(key__endswith=":funded")
+
+    def test_funding_after_the_question_ran_re_arms_it(self):
+        assert handle_leg_reminder(payload_for(self.first, DEPARTED)) == "no_funded_parcel"
+        assert not self.notified().exists()
+
+        self.funded_deal(self.sender, 0, 0)
+
+        assert self.funded_jobs().count() == 2
+        assert {job.payload["kind"] for job in self.funded_jobs()} == {DEPARTED, ARRIVED}
+        departed = self.funded_jobs().get(payload__kind=DEPARTED)
+        assert departed.payload["leg_id"] == self.first.pk
+
+        assert handle_leg_reminder(departed.payload) == "notified"
+        (note,) = self.notified()
+        assert note.recipient_id == self.traveler.pk
+        assert note.payload["leg_id"] == self.first.pk
+
+    def test_the_publish_time_and_funded_jobs_ask_once(self):
+        # Funding happens while the question is not due yet.
+        departure = timezone.now() + timedelta(minutes=30)
+        JourneyLeg.objects.filter(pk=self.first.pk).update(
+            depart_at=departure, arrive_at=departure + timedelta(hours=2)
+        )
+        self.first.refresh_from_db()
+        self.funded_deal(self.sender, 0, 0)
+        funded = self.funded_jobs().get(payload__kind=DEPARTED)
+
+        # The business setting moves the boarding moment into the past without
+        # re-timing the leg the two durable jobs were keyed on.
+        activate_marketplace({"reminders": {"board_before_minutes": 40}})
+
+        assert handle_leg_reminder(payload_for(self.first, DEPARTED)) == "notified"
+        assert handle_leg_reminder(funded.payload) == "notified"
+
+        assert self.notified().count() == 1
+        assert jobs().filter(payload__kind=DEPARTED, payload__attempt=1).count() == 1
+
+    def test_a_second_deal_on_the_same_leg_adds_nothing(self):
+        self.funded_deal(self.sender, 0, 0)
+        assert self.funded_jobs().count() == 2
+        departed = self.funded_jobs().get(payload__kind=DEPARTED)
+        assert handle_leg_reminder(departed.payload) == "notified"
+        assert self.notified().count() == 1
+
+        self.funded_deal(self.other_sender, 0, 0)
+
+        assert self.funded_jobs().count() == 2
+        assert handle_leg_reminder(departed.payload) == "notified"
+        assert self.notified().count() == 1
+
+    def test_the_funded_jobs_keep_the_publish_time_payload(self):
+        self.funded_deal(self.sender, 0, 0)
+
+        for kind in (DEPARTED, ARRIVED):
+            funded = self.funded_jobs().get(payload__kind=kind)
+            assert funded.payload == payload_for(self.first, kind)
 
 
 # ---------------------------------------------------------------------------
