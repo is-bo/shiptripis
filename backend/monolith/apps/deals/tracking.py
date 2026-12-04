@@ -25,19 +25,14 @@ sender's own parcel rides that leg or not.
 
 from __future__ import annotations
 
-from datetime import datetime
-
 from .models import Deal
 
 
-def tracking_for_deal(
-    *, deal: Deal, viewer_id: int | None, now: datetime | None = None
-) -> list[dict] | None:
+def tracking_for_deal(*, deal: Deal, viewer_id: int | None) -> list[dict] | None:
     """The events of the Deal's funded legs, or `None` when it must not be shown.
 
-    `now` is the caller's clock; the states here are structural (a report
-    exists, a later report superseded the event, or neither), so no state
-    depends on it today. It keeps the call shape of the other projections.
+    Every state is structural (a report exists, a later report superseded the
+    step, or neither), so nothing here reads a clock.
     """
 
     if viewer_id not in (deal.sender_id, deal.traveler_id):
@@ -49,7 +44,7 @@ def tracking_for_deal(
         return None
 
     from apps.trips.models import JourneyLeg, JourneyLegProgress
-    from apps.trips.progress import planned_at, superseded_events
+    from apps.trips.progress import leg_events, superseded_events
 
     legs = list(
         JourneyLeg.objects.filter(journey_id=deal.journey_id).order_by("position", "pk")
@@ -70,44 +65,14 @@ def tracking_for_deal(
     )
     for row in rows:
         leg = by_id.get(row.get("leg_id"))
-        if leg is None or leg.journey_id != deal.journey_id:
+        if leg is None:
             continue
-        events = []
-        kinds = (
-            ("at_port", "departed", "arrived")
-            if leg.mode == JourneyLeg.Mode.SEA
-            else ("departed", "arrived")
-        )
-        for kind in kinds:
-            report = live.get((leg.pk, kind))
-            if report is not None:
-                state = "confirmed"
-            elif (leg.pk, kind) in superseded:
-                state = "not_reported"
-            else:
-                state = "pending"
-            events.append(
-                {
-                    "kind": kind,
-                    "scheduled_at": planned_at(leg, kind),
-                    # The traveler's estimate only; never the contractual time.
-                    "expected_at": (
-                        leg.expected_depart_at
-                        if kind == "departed"
-                        else leg.expected_arrive_at
-                        if kind == "arrived"
-                        else None
-                    ),
-                    "confirmed_at": report.reported_at if report is not None else None,
-                    "state": state,
-                }
-            )
         out.append(
             {
                 "leg_id": leg.pk,
                 "position": leg.position,
                 "mode": leg.mode,
-                "events": events,
+                "events": leg_events(leg, live=live, superseded=superseded),
             }
         )
     return out

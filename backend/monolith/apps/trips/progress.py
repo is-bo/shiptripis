@@ -125,18 +125,53 @@ def _live(legs: list[JourneyLeg]) -> dict[tuple[int, str], JourneyLegProgress]:
     }
 
 
+def leg_kinds(leg: JourneyLeg) -> tuple[str, ...]:
+    """The steps of one leg, in order: a sea leg starts at the port."""
+
+    if leg.mode == JourneyLeg.Mode.SEA:
+        return (Kind.AT_PORT, Kind.DEPARTED, Kind.ARRIVED)
+    return (Kind.DEPARTED, Kind.ARRIVED)
+
+
 def event_sequence(legs: list[JourneyLeg]) -> list[tuple[JourneyLeg, str]]:
     """The journey's events in order: legs by position, each leg's kinds in turn."""
 
-    return [
-        (leg, kind)
-        for leg in legs
-        for kind in (
-            (Kind.AT_PORT, Kind.DEPARTED, Kind.ARRIVED)
-            if leg.mode == JourneyLeg.Mode.SEA
-            else (Kind.DEPARTED, Kind.ARRIVED)
+    return [(leg, kind) for leg in legs for kind in leg_kinds(leg)]
+
+
+def leg_events(
+    leg: JourneyLeg,
+    *,
+    live: dict[tuple[int, str], JourneyLegProgress],
+    superseded: set[tuple[int, str]],
+) -> list[dict]:
+    """Each step of one leg as the traveler and every sender read it (R3).
+
+    `expected_at` is the traveler's own estimate only, never the contractual
+    time; `state` is confirmed (a live report), not_reported (a later step was
+    confirmed first) or pending.
+    """
+
+    estimates = {Kind.DEPARTED: leg.expected_depart_at, Kind.ARRIVED: leg.expected_arrive_at}
+    events = []
+    for kind in leg_kinds(leg):
+        report = live.get((leg.pk, kind))
+        if report is not None:
+            state = "confirmed"
+        elif (leg.pk, kind) in superseded:
+            state = "not_reported"
+        else:
+            state = "pending"
+        events.append(
+            {
+                "kind": kind,
+                "scheduled_at": planned_at(leg, kind),
+                "expected_at": estimates.get(kind),
+                "confirmed_at": report.reported_at if report is not None else None,
+                "state": state,
+            }
         )
-    ]
+    return events
 
 
 def superseded_events(
@@ -614,6 +649,12 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
                 "destination_name": (
                     leg.destination_place.name if leg.destination_place else ""
                 ),
+                "origin_time_zone": (
+                    leg.origin_place.time_zone if leg.origin_place else None
+                ),
+                "destination_time_zone": (
+                    leg.destination_place.time_zone if leg.destination_place else None
+                ),
                 "depart_at": leg.depart_at,
                 "arrive_at": leg.arrive_at,
                 "expected_depart_at": leg.expected_depart_at,
@@ -641,6 +682,7 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
                     for row in reports.get(leg.pk, [])
                 ],
                 "next_actions": actions,
+                "events": leg_events(leg, live=live, superseded=superseded),
             }
         )
     question = current_question(
@@ -651,6 +693,7 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
         "status": journey.status,
         "current_question": _question_view(*question, now=now) if question else None,
         "legs": out,
+        "server_time": now,
     }
 
 
@@ -702,6 +745,7 @@ def pending_questions(user, *, now: datetime | None = None) -> list[dict]:
                 "kind": kind,
                 "mode": leg.mode,
                 "place_name": place.name if place else "",
+                "time_zone": place.time_zone if place else None,
                 "planned_at": planned_at(leg, kind),
                 "expected_at": expected_at(leg, kind),
             }
@@ -867,5 +911,7 @@ def handle_leg_reminder(payload: dict) -> str:
                 attempt=attempt + 1,
                 after_report=after_report,
                 run_at=now + timedelta(minutes=policy.repeat_after_minutes),
+                # A snoozed question repeats as its own chain, not the silenced one.
+                snooze=snooze_instant,
             )
     return "notified"

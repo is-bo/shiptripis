@@ -352,7 +352,13 @@ class EstimateTests(TrackingActions, ProgressWorld, TestCase):
         )
         body = response.json()
         assert body["journey_id"] == self.journey.pk
-        assert set(body) == {"journey_id", "status", "current_question", "legs"}
+        assert set(body) == {
+            "journey_id",
+            "status",
+            "current_question",
+            "legs",
+            "server_time",
+        }
         assert body["legs"][0]["estimate_reported_at"]
 
 
@@ -428,6 +434,11 @@ class SnoozeTests(TrackingActions, ProgressWorld, TestCase):
         assert notes.count() == 2
         assert notes.last().payload["progress_kind"] == ARRIVED
         assert notes.last().payload["mode"] == DRIVE
+        # ...and it keeps reminding on its own chain, not the silenced one's.
+        repeat = ScheduledJob.objects.get(
+            key__contains=":snooze", payload__attempt=1
+        )
+        assert repeat.payload["snooze_at"] == job.payload["snooze_at"]
 
     def test_an_answered_question_is_not_snoozed(self):
         assert self.report(self.second, ARRIVED).status_code == 201
@@ -542,9 +553,7 @@ class ScheduleChangeClearsTests(TrackingActions, ScheduleWorld, TestCase):
     def test_the_deal_tracking_follows_the_new_times(self):
         assert self.propose(self.later(60)).status_code == 201
         self.second.refresh_from_db()
-        tracking = tracking_for_deal(
-            deal=self.deal_a, viewer_id=self.sender.pk, now=timezone.now()
-        )
+        tracking = tracking_for_deal(deal=self.deal_a, viewer_id=self.sender.pk)
         leg = next(row for row in tracking if row["position"] == 1)
         departed = next(
             event for event in leg["events"] if event["kind"] == DEPARTED
@@ -606,6 +615,22 @@ class ProgressReadTests(TrackingActions, ProgressWorld, TestCase):
         assert instant(question["expected_at"]) == self.second.arrive_at
         assert question["snoozed_until"] is None
 
+    def test_each_leg_carries_its_zones_and_the_same_events_the_senders_read(self):
+        assert self.report(self.second, DEPARTED).status_code == 201
+        body = self.read_progress()
+        assert body["server_time"]
+        row = body["legs"][1]
+        assert row["origin_time_zone"] == self.second.origin_place.time_zone
+        assert row["destination_time_zone"] == (
+            self.second.destination_place.time_zone
+        )
+        assert [(e["kind"], e["state"]) for e in row["events"]] == [
+            (DEPARTED, "confirmed"),
+            (ARRIVED, "pending"),
+        ]
+        # The first leg's steps were never answered and are behind the report.
+        assert {e["state"] for e in body["legs"][0]["events"]} == {"not_reported"}
+
     def test_a_reported_kind_can_no_longer_be_estimated(self):
         assert self.report(self.second, DEPARTED).status_code == 201
         leg = self.read_progress()["legs"][1]
@@ -624,10 +649,12 @@ class ProgressReadTests(TrackingActions, ProgressWorld, TestCase):
             "kind",
             "mode",
             "place_name",
+            "time_zone",
             "planned_at",
             "expected_at",
         }
         assert question["mode"] == DRIVE
+        assert question["time_zone"] == self.second.destination_place.time_zone
         # With no estimate both instants are the contractual time.
         assert instant(question["planned_at"]) == self.second.arrive_at
         assert instant(question["expected_at"]) == self.second.arrive_at
@@ -698,7 +725,6 @@ class DealTrackingTests(TrackingActions, ProgressWorld, TestCase):
         return tracking_for_deal(
             deal=deal or self.deal_a,
             viewer_id=(viewer or self.sender).pk,
-            now=timezone.now(),
         )
 
     def states(self, deal=None):
@@ -792,9 +818,7 @@ class DealTrackingTests(TrackingActions, ProgressWorld, TestCase):
         )
         unfunded = accept_offer(pending_offer=offer, actor=self.traveler).deal
         assert unfunded.funded_at is None
-        assert tracking_for_deal(
-            deal=unfunded, viewer_id=self.sender.pk, now=timezone.now()
-        ) is None
+        assert tracking_for_deal(deal=unfunded, viewer_id=self.sender.pk) is None
 
     def test_the_detail_endpoint_carries_it(self):
         body = client_for(self.sender).get(

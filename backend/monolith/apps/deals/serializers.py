@@ -427,13 +427,9 @@ class DealSerializer(serializers.ModelSerializer):
         `apps.deals.tracking` for exactly what is and is not in it.
         """
 
-        from django.utils import timezone
-
         from .tracking import tracking_for_deal
 
-        return tracking_for_deal(
-            deal=deal, viewer_id=self._viewer_id(), now=timezone.now()
-        )
+        return tracking_for_deal(deal=deal, viewer_id=self._viewer_id())
 
 
 class DealRecipientWriteSerializer(serializers.Serializer):
