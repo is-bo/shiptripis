@@ -994,12 +994,21 @@ def enqueue_fcm_for_event(
                 for device in user_devices
             ]
             android_data_only = True
+            # iOS registers one action-button set per category, so the entry
+            # names the one this reminder's mode and step use. Only a step the
+            # app knows has buttons.
+            apns_category = (
+                f"wassla.reminder.{mode}.{progress_kind}"
+                if (progress_kind, mode) in _REMINDER_PUSH_COPY
+                else None
+            )
         else:
             batches = [
                 (user_devices[offset : offset + _FCM_MAX_TOKENS], data)
                 for offset in range(0, len(user_devices), _FCM_MAX_TOKENS)
             ]
             android_data_only = False
+            apns_category = None
         for batch, batch_data in batches:
             fcm_payload = {
                 "event_id": event_id,
@@ -1018,6 +1027,7 @@ def enqueue_fcm_for_event(
                 "collapse_key": collapse_key,
                 "data": batch_data,
                 **({"android_data_only": True} if android_data_only else {}),
+                **({"apns_category": apns_category} if apns_category else {}),
             }
             pending_entries.append(
                 {

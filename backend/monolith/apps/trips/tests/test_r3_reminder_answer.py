@@ -488,6 +488,8 @@ class ReminderPushTests(TestCase):
         assert set(by_device) == {self.phone.pk, self.tablet.pk}
         for device_id, entry in by_device.items():
             assert entry["android_data_only"] is True
+            # The iPhone registers its three buttons under this category id.
+            assert entry["apns_category"] == "wassla.reminder.DRIVE.departed"
             assert len(entry["tokens"]) == 1
             assert entry["tokens"] == [
                 self.phone.token if device_id == self.phone.pk else self.tablet.token
@@ -520,8 +522,32 @@ class ReminderPushTests(TestCase):
         entry = json.loads(recorder.entries[0][1]["payload"])
         assert entry["device_ids"] == [self.phone.pk, self.tablet.pk]
         assert "android_data_only" not in entry
+        assert "apns_category" not in entry
         assert "answer_token" not in entry["data"]
         assert "title" not in entry["data"]
+
+    def test_an_unknown_mode_or_step_keeps_the_iphone_category_off(self):
+        for payload in (
+            {
+                "journey_id": self.journey_id,
+                "leg_id": self.leg_id,
+                "progress_kind": DEPARTED,
+                "mode": "HOVER",
+            },
+            {
+                "journey_id": self.journey_id,
+                "leg_id": self.leg_id,
+                "progress_kind": "at_port",
+                "mode": DRIVE,
+            },
+        ):
+            note = self.reminder(f"evt-unknown-{uuid4().hex}")
+            count, recorder = self.enqueue(note, payload=payload)
+            assert count == 2
+            for raw in recorder.entries:
+                entry = json.loads(raw[1]["payload"])
+                assert entry["android_data_only"] is True
+                assert "apns_category" not in entry
 
     def test_a_reminder_without_an_inbox_row_stays_batched(self):
         # The notification row was purged: no id to bind a token to, so the
@@ -547,4 +573,5 @@ class ReminderPushTests(TestCase):
         entry = json.loads(recorder.entries[0][1]["payload"])
         assert entry["device_ids"] == [self.phone.pk, self.tablet.pk]
         assert "android_data_only" not in entry
+        assert "apns_category" not in entry
         assert "answer_token" not in entry["data"]
