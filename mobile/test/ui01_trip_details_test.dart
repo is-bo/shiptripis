@@ -36,6 +36,7 @@ Future<void> _pumpTimeline(
   ItineraryTimeline timeline, {
   Locale locale = const Locale('en'),
   DeviceProfile device = DeviceProfile.android,
+  Brightness brightness = Brightness.light,
 }) async {
   await pumpApp(
     tester,
@@ -47,6 +48,7 @@ Future<void> _pumpTimeline(
     ),
     locale: locale,
     device: device,
+    brightness: brightness,
   );
   await tester.pumpAndSettle();
 }
@@ -114,6 +116,70 @@ void main() {
     expect(find.text('Oran, Algeria'), findsOneWidget);
     expect(find.text('Marseille, France'), findsOneWidget);
     expect(find.text('Lyon'), findsOneWidget);
+  });
+
+  testWidgets('the transfer pill is readable on its fill in both themes', (
+    tester,
+  ) async {
+    ItineraryTimeline transfer() => ItineraryTimeline(
+      stops: [
+        _stop('Oran', country: 'DZ', zone: 'Africa/Algiers'),
+        _stop('Marseille', country: 'FR', zone: 'Europe/Paris'),
+        _stop('Lyon', country: 'FR', zone: 'Europe/Paris'),
+      ],
+      legs: [
+        ItineraryLeg(
+          mode: TransportMode.flight,
+          departAt: DateTime.utc(2026, 9, 20, 7),
+          arriveAt: DateTime.utc(2026, 9, 20, 9),
+        ),
+        ItineraryLeg(
+          mode: TransportMode.drive,
+          departAt: DateTime.utc(2026, 9, 20, 11, 20),
+          arriveAt: DateTime.utc(2026, 9, 20, 12, 30),
+        ),
+      ],
+    );
+
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      await _pumpTimeline(tester, transfer(), brightness: brightness);
+      final c = AppTheme.of(
+        tester.element(find.byType(ItineraryTimeline)),
+      ).colors;
+      // The one container on the soft accent fill.
+      final pill = find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).color == c.accentSoft,
+      );
+      expect(pill, findsOneWidget, reason: '$brightness fill');
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: pill,
+                matching: find.text('Transfer time: 2h 20m'),
+              ),
+            )
+            .style
+            ?.color,
+        c.textPrimary,
+        reason: '$brightness label',
+      );
+      expect(
+        tester
+            .widget<Icon>(
+              find.descendant(
+                of: pill,
+                matching: find.byIcon(Icons.schedule_rounded),
+              ),
+            )
+            .color,
+        c.textPrimary,
+        reason: '$brightness icon',
+      );
+    }
   });
 
   testWidgets('an overnight leg prints a second date line', (tester) async {

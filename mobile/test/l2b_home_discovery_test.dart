@@ -40,7 +40,10 @@ Future<void> _pumpHome(
 /// threshold is a quarter of the viewport, felt at half speed, so a window
 /// this tall needs a long pull.
 Future<void> _pullToRefresh(WidgetTester tester) async {
-  await tester.drag(find.byType(ListView).first, const Offset(0, 2400));
+  await tester.drag(
+    find.byType(SingleChildScrollView).first,
+    const Offset(0, 2400),
+  );
   await tester.pump(const Duration(seconds: 1));
   await tester.pumpAndSettle();
 }
@@ -748,11 +751,13 @@ void main() {
       ]);
     });
 
-    testWidgets('a section far below the fold is not read until it is near', (
+    testWidgets('every section is read once, near the fold or far below it', (
       tester,
     ) async {
       // A phone, not a tall window: Home's own sections fill the screen, so
-      // listings and people lie a long way down.
+      // listings and people lie a long way down. R3: they are built with the
+      // first frame all the same, and scrolling to them and back never reads
+      // them again.
       final backend = discoveryBackend();
       await _pumpHome(
         tester,
@@ -760,17 +765,34 @@ void main() {
         device: const DeviceProfile(name: 'short', size: Size(360, 480)),
       );
 
-      expect(backend.to('GET', '/api/discovery/matches'), hasLength(1));
-      expect(
-        backend.to('GET', '/api/discovery/people'),
-        isEmpty,
-        reason: 'People is below the cache extent and must not be read yet',
-      );
+      for (final path in [
+        '/api/discovery/matches',
+        '/api/discovery/trips',
+        '/api/discovery/people',
+        '/api/discovery/profile/me',
+      ]) {
+        expect(backend.to('GET', path), hasLength(1), reason: path);
+      }
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -3000),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, 3000),
+      );
       await tester.pumpAndSettle();
 
-      expect(backend.to('GET', '/api/discovery/people'), hasLength(1));
+      for (final path in [
+        '/api/discovery/matches',
+        '/api/discovery/trips',
+        '/api/discovery/people',
+        '/api/discovery/profile/me',
+      ]) {
+        expect(backend.to('GET', path), hasLength(1), reason: path);
+      }
     });
   });
 

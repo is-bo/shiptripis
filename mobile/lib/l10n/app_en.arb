@@ -1188,9 +1188,6 @@
       }
     }
   },
-  "locationUseMap": "Choose on map",
-  "locationConfirmPoint": "Use this point",
-  "locationSaved": "Saved places",
   "locationPrivacyBeforeFunding": "Only the city is shared until the delivery is paid for.",
   "locationHiddenUntilFunded": "Exact address available after payment",
   "locationSearchEmptyTitle": "No results",
@@ -1239,75 +1236,6 @@
       }
     }
   },
-  "locationPreferredExplainer": "Travelers are matched on {place}. A preferred point only says where you would rather meet inside it.",
-  "@locationPreferredExplainer": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationPreferredFlexibleHint": "No exact point needed",
-  "locationAddPreferredPoint": "Add a preferred point",
-  "locationChangePreferredPoint": "Change point",
-  "locationRemovePreferredPoint": "Remove preferred point",
-  "locationPreferredRemoved": "Preferred point removed.",
-  "locationPreferredClearedByPlace": "Preferred point removed — it belonged to the place you just changed.",
-  "locationDecideLater": "Decide later",
-  "locationPointInside": "Point inside",
-  "locationDropPinHelpIn": "Move the map until the crosshair sits where you mean inside {place}, then confirm.",
-  "@locationDropPinHelpIn": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationNoCentre": "We have no centre on file for {place}, so the map starts wide. Move it to the right area before you confirm.",
-  "@locationNoCentre": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "mapAttribution": "Map data {attribution}",
-  "@mapAttribution": {
-    "placeholders": {
-      "attribution": {
-        "type": "String"
-      }
-    }
-  },
-  "locationYourPlaces": "Your places",
-  "locationEmptyTitle": "No saved places yet",
-  "locationEmptyBody": "Drop a pin on the map to save your first address.",
-  "locationNamePlaceTitle": "Name this place",
-  "locationNamePlaceBody": "Only you see the label. Other people see the city until a delivery is paid for.",
-  "locationLabelField": "Label",
-  "locationLabelHint": "Home, Mum's place, the office",
-  "locationSavePlace": "Save this place",
-  "locationPlaceSaved": "Place saved.",
-  "locationPreferredMeetingPoint": "Preferred meeting point",
-  "locationPreferredOptional": "Optional",
-  "locationFlexibleWithin": "Flexible within {place}",
-  "@locationFlexibleWithin": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationPreferredValidation": "The map provider will verify that this point belongs to {place}.",
-  "@locationPreferredValidation": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "mapZoomIn": "Zoom in",
-  "mapZoomOut": "Zoom out",
   "timelineTitle": "Progress",
   "timelineDone": "Done",
   "a11yStatusPrefix": "Status",
@@ -3659,10 +3587,6 @@
   "updateParcelToFit": "Update my parcel to fit",
   "@updateParcelToFit": {
     "description": "updateParcelToFit"
-  },
-  "updateParcelMeetingPointNote": "A meeting point you chose in the old city is removed.",
-  "@updateParcelMeetingPointNote": {
-    "description": "updateParcelMeetingPointNote"
   },
   "updateParcelOffersNote": "Any offer you already sent for this parcel is withdrawn.",
   "@updateParcelOffersNote": {

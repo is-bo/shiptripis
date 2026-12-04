@@ -4,9 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
-import 'package:shiptrip/domain/location.dart';
-
-import 'support/fake_api.dart';
 
 void main() {
   test('airport place parses the backend-owned matching locality', () {
@@ -33,7 +30,7 @@ void main() {
     expect(place.searchContextName, 'Paris');
   });
 
-  test('Sender draft can stay flexible or include scoped preferred points', () {
+  test('Sender draft names the two canonical places and no meeting point', () {
     final base = DeliveryRequestDraft(
       pickupPlaceId: 101,
       deliveryPlaceId: 202,
@@ -55,27 +52,12 @@ void main() {
         customsResponsibilitiesUnderstood: true,
       ),
     );
-    final selected = DeliveryRequestDraft(
-      pickupPlaceId: 101,
-      deliveryPlaceId: 202,
-      pickupLocationId: 11,
-      deliveryLocationId: 22,
-      readyWindowStart: base.readyWindowStart,
-      readyWindowEnd: base.readyWindowEnd,
-      deadlineAt: base.deadlineAt,
-      actualWeightKg: base.actualWeightKg,
-      declaredValueEurCents: base.declaredValueEurCents,
-      senderProposedRewardEurCents: base.senderProposedRewardEurCents,
-      title: base.title,
-      category: base.category,
-      itemPhotoMediaId: base.itemPhotoMediaId,
-      acknowledgements: base.acknowledgements,
-    );
 
     expect(base.toJson()['pickup_place_id'], 101);
+    expect(base.toJson()['delivery_place_id'], 202);
+    // Senders no longer choose an exact meeting point (R3).
     expect(base.toJson().containsKey('pickup_location_id'), isFalse);
-    expect(selected.toJson()['pickup_location_id'], 11);
-    expect(selected.toJson()['delivery_location_id'], 22);
+    expect(base.toJson().containsKey('delivery_location_id'), isFalse);
   });
 
   test(
@@ -95,52 +77,6 @@ void main() {
       expect(draft.toJson(), containsPair('destination_place_id', 302));
       expect(draft.toJson(), containsPair('position', 1));
       expect(draft.toJson(), containsPair('mode', 'DRIVE'));
-    },
-  );
-
-  test(
-    'preferred point write carries canonical context, never a city identity',
-    () async {
-      final backend = FakeBackend()
-        ..on(
-          'POST',
-          '/api/locations',
-          const FakeResponse(201, {
-            'id': 11,
-            'kind': 'map_point',
-            'public_label': 'Paris, FR',
-            'private_label': 'University entrance',
-            'city': 'Paris',
-            'region': 'Île-de-France',
-            'country_code': 'FR',
-            'latitude': '48.856600',
-            'longitude': '2.352200',
-            'precision': 'rooftop',
-            'coordinates_trusted': false,
-            'canonical_place': 101,
-          }),
-        );
-      final container = containerFor(backend);
-      addTearDown(container.dispose);
-
-      final point = await container
-          .read(locationRepositoryProvider)
-          .create(
-            kind: LocationKind.mapPoint,
-            normalizedLabel: 'University entrance',
-            privateLabel: 'University entrance',
-            city: 'Paris',
-            countryCode: 'FR',
-            latitude: 48.8566,
-            longitude: 2.3522,
-            canonicalPlaceId: 101,
-          );
-
-      expect(point.canonicalPlaceId, 101);
-      final body = backend.lastTo('POST', '/api/locations')!.body;
-      expect(body['canonical_place'], 101);
-      expect(body.containsKey('pickup_city'), isFalse);
-      expect(body.containsKey('public_label'), isFalse);
     },
   );
 }

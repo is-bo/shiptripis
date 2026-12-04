@@ -130,7 +130,7 @@ void main() {
         {'recordKey'},
       );
 
-      // And the phone's keys are exactly the six it is allowed to hold.
+      // And the phone's keys are exactly the seven it is allowed to hold.
       final store = File(
         'lib/core/session/token_store.dart',
       ).readAsStringSync();
@@ -143,6 +143,7 @@ void main() {
         {
           '_kRoleContext',
           '_kLocale',
+          '_kThemeMode',
           '_kInstallationId',
           '_kPendingPushToken',
           '_kPushPermissionRequests',
@@ -152,7 +153,7 @@ void main() {
             'the phone\'s keys may hold a pending push token, a random '
             'install ID, a count of '
             'notification permission requests, the number of the newest push '
-            'registration, a role and a locale '
+            'registration, a role, a locale and an appearance '
             '— never code material, a guest token or recipient details',
       );
 

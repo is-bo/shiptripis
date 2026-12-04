@@ -1,6 +1,7 @@
-/// The phone's own keys: the interface language, the role context, a random
-/// installation ID, a pending push token, the count of notification
-/// permission requests and the number of the newest push registration. They
+/// The phone's own keys: the interface language, the appearance choice, the
+/// role context, a random installation ID, a pending push token, the count of
+/// notification permission requests and the number of the newest push
+/// registration. They
 /// belong to the phone rather than to a sign-in, so they survive a sign-out,
 /// except the role context, which the session removes when a sign-in ends.
 ///
@@ -39,6 +40,7 @@ class TokenStore {
 
   static const _kRoleContext = 'app.role_context';
   static const _kLocale = 'app.locale';
+  static const _kThemeMode = 'app.theme_mode';
   static const _kInstallationId = 'push.installation_id';
   static const _kPendingPushToken = 'push.pending_token';
   static const _kPushPermissionRequests = 'push.permission_requests';
@@ -61,6 +63,15 @@ class TokenStore {
   Future<void> writeLocale(String? tag) => tag == null
       ? _storage.delete(key: _kLocale)
       : _storage.write(key: _kLocale, value: tag);
+
+  /// Chosen appearance: 'light', 'dark' or 'system'. Absent means the
+  /// default, light. Kept across a sign-out, like the language.
+  Future<String?> readThemeMode() => _storage.read(key: _kThemeMode);
+
+  /// Queued with the phone's other writes, so of two quick choices the last
+  /// one made is the one left stored.
+  Future<void> writeThemeMode(String mode) =>
+      _serializePhoneWrite(() => _storage.write(key: _kThemeMode, value: mode));
 
   /// Random per-installation UUID. It is deliberately retained across logout
   /// and is not a hardware, advertising, or vendor identifier.

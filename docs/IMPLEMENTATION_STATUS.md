@@ -7,6 +7,15 @@
   pairs tested). A new contract test proves a capacity typed once is never counted twice. See the
   [phase record](PHASE_R3B_COUNTRY_MATCHING.md).
 
+## Wassla round 3: dark mode kept, readable Transfer time, steady Home, no map (2026-12-03)
+
+- The appearance choice is stored on the phone and read with the language before the first frame.
+- The Transfer time pill uses the primary text colour, readable in dark mode.
+- Home keeps every section mounted, so scrolling back no longer reloads a section and moves the page.
+- The map, the exact meeting-point picker, `flutter_map` and `latlong2` are removed from the app; prices
+  and distances still come from the chosen city or airport. See the
+  [phase record](PHASE_R3A_SMALL_APP_FIXES.md).
+
 ## Wassla bookings and integrity launch blockers B1 to B9 (2026-12-03)
 
 - One rule (`funding_refusal`) decides, under the deal's locks, whether a payment can fund a deal: the

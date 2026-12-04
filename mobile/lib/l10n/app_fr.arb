@@ -716,9 +716,6 @@
   "locationAirportServesPlace": "Dessert {place}",
   "locationAirportNearPlace": "Près de {place}",
   "locationAirportNearbyDistance": "Aéroport à proximité · {distance} km",
-  "locationUseMap": "Choisir sur la carte",
-  "locationConfirmPoint": "Utiliser ce point",
-  "locationSaved": "Lieux enregistrés",
   "locationPrivacyBeforeFunding": "Seule la ville est partagée tant que la livraison n’est pas payée.",
   "locationHiddenUntilFunded": "Adresse exacte disponible après paiement",
   "locationSearchEmptyTitle": "Aucun résultat",
@@ -739,47 +736,6 @@
   "locationCurrentSelection": "Sélection actuelle",
   "locationSearchNoMatch": "Rien ici ne correspond à « {query} ». Vérifiez l’orthographe, ou essayez la ville importante la plus proche.",
   "locationSearchNoMatchAirports": "Aucun aéroport ici ne correspond à « {query} ». Essayez le nom de la ville, ou le code à trois lettres.",
-  "locationPreferredExplainer": "Les voyageurs sont mis en relation sur {place}. Un point préféré indique seulement où vous préféreriez vous retrouver à l’intérieur.",
-  "locationPreferredFlexibleHint": "Aucun point exact nécessaire",
-  "locationAddPreferredPoint": "Ajouter un point préféré",
-  "locationChangePreferredPoint": "Changer de point",
-  "locationRemovePreferredPoint": "Retirer le point préféré",
-  "locationPreferredRemoved": "Point préféré retiré.",
-  "locationPreferredClearedByPlace": "Point préféré retiré — il appartenait au lieu que vous venez de changer.",
-  "locationDecideLater": "Décider plus tard",
-  "locationPointInside": "Point à l’intérieur de",
-  "locationDropPinHelpIn": "Déplacez la carte jusqu’à ce que le repère central soit au bon endroit dans {place}, puis confirmez.",
-  "locationNoCentre": "Nous n’avons pas de centre enregistré pour {place} : la carte démarre donc en vue large. Déplacez-la vers la bonne zone avant de confirmer.",
-  "mapAttribution": "Données cartographiques {attribution}",
-  "locationYourPlaces": "Vos lieux",
-  "locationEmptyTitle": "Aucun lieu enregistré pour le moment",
-  "locationEmptyBody": "Placez un repère sur la carte pour enregistrer votre première adresse.",
-  "locationNamePlaceTitle": "Nommez ce lieu",
-  "locationNamePlaceBody": "Vous seul voyez ce nom. Les autres voient la ville tant qu’une livraison n’est pas payée.",
-  "locationLabelField": "Nom",
-  "locationLabelHint": "Maison, chez maman, le bureau",
-  "locationSavePlace": "Enregistrer ce lieu",
-  "locationPlaceSaved": "Lieu enregistré.",
-  "locationPreferredMeetingPoint": "Point de rencontre préféré",
-  "locationPreferredOptional": "Facultatif",
-  "locationFlexibleWithin": "Flexible dans {place}",
-  "@locationFlexibleWithin": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationPreferredValidation": "Le fournisseur cartographique vérifiera que ce point appartient à {place}.",
-  "@locationPreferredValidation": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "mapZoomIn": "Zoomer",
-  "mapZoomOut": "Dézoomer",
   "timelineTitle": "Progression",
   "timelineDone": "Terminé",
   "a11yStatusPrefix": "Statut",
@@ -2025,7 +1981,6 @@
   "updateParcelPickupTo": "Changer la remise pour {city}",
   "updateParcelDates": "Changer les dates de mon colis",
   "updateParcelToFit": "Mettre à jour mon colis pour qu’il corresponde",
-  "updateParcelMeetingPointNote": "Un point de rendez-vous choisi dans l’ancienne ville est supprimé.",
   "updateParcelOffersNote": "Toute offre déjà envoyée pour ce colis est retirée.",
   "updateParcelMoneyNote": "Votre prix, votre acompte et votre Boost restent inchangés.",
   "updateParcelConfirm": "Mettre à jour le colis",

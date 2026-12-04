@@ -1,8 +1,8 @@
 /// Light, dark, or whatever the phone is doing.
 ///
-/// "Match device" is the default and is listed first, because it is the answer
-/// for most people and the one that keeps working when they change their
-/// system setting later.
+/// The app starts light until the person chooses (see [ThemeModeController]);
+/// "Match device" stays offered for those who want the system setting to
+/// decide, including when they change it later.
 library;
 
 import 'package:flutter/material.dart';
