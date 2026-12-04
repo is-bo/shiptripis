@@ -45,7 +45,7 @@ correction can never land on the wrong place.
   `display_names` on place rows, and adds each reviewed name as a source-backed
   alternate name so search finds "Munich", "ميونخ" and "Algiers". A reviewed
   name equal to an existing alternate or the official name under the server's
-  `normalize_search_name` adds nothing (that function is copied into the tool,
+  `normalize_search_name` adds nothing, and a refreshed one drops its own row (that function is copied into the tool,
   named as the original, because the tool runs without Django).
 - **`--patch-manifest`.** The raw upstream sources are not in the repository, so
   the release manifest is regenerated from the shipped one: drop the derived
@@ -53,8 +53,8 @@ correction can never land on the wrong place.
   (now reading the reviewed overrides), record both reviewed files' SHA-256 in
   `sources`, and validate. Running it on its own output is byte-identical.
 
-The regenerated manifest holds 56,134 places (unchanged), 4,363 alternate names
-(+529 reviewed names, with Arabic cleaning) and 165 relationships: 161 primary
+The regenerated manifest holds 56,134 places (unchanged), 4,362 alternate names
+(+528 reviewed names, with Arabic cleaning) and 165 relationships: 161 primary
 served mappings plus four physical mappings. Of the 154 derived served
 mappings, 91 come from the reviewed override table and 63 resolve uniquely from
 source municipality context. `display_names` is present on 1,927 places: all
@@ -120,7 +120,7 @@ European places and 135 reviewed airports.
   staff API path not localized; a stored payload written during an Arabic
   request; the importer's column write and clear). The release-data test runs
   against the regenerated manifest (new SHA-256
-  `2c9dc85128b12726c515652db20787728555077ca2b969f92fb8d15742825f49`).
+  `7738c2adc8db639125c46583824cf439da8192c4fe19b0f6cfb804f5948a54fb`).
   `apps/locations/tests/test_airport_recommendations.py` asserted the old rule
   (official name with no language header) and now expects the reviewed English
   "Algiers". The route-matching canonical-route test passes unchanged.

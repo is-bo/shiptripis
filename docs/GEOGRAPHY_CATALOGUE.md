@@ -76,7 +76,7 @@ The normalizer records these URLs and versions in the generated manifest:
   unscheduled military/private/general-aviation fields are excluded.
 
 The verified manifest contains 56,134 places: 55,973 locality/admin rows plus
-the 161 airports, and 4,363 source-backed or explicitly reviewed alternate
+the 161 airports, and 4,362 source-backed or explicitly reviewed alternate
 names. In exact terms it
 contains DZ 69/1,541, FR 119/34,875, ES 71/8,132 and DE 417/10,749
 admin/locality records. Every airport has a canonical admin parent established

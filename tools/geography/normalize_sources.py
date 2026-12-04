@@ -1520,6 +1520,15 @@ def apply_reviewed_place_data(
         normalized = normalize_search_name(name)
         existing_row = alternate_by_source_id.get((REVIEWED_NAME_SOURCE, source_id))
         if existing_row is not None:
+            if (
+                normalized in in_use
+                and normalize_search_name(existing_row["name"]) != normalized
+            ):
+                # A refreshed review now equals a name the place already has:
+                # that row already finds it, and a second would collide.
+                manifest["alternate_names"].remove(existing_row)
+                del alternate_by_source_id[(REVIEWED_NAME_SOURCE, source_id)]
+                return
             # Re-running on the file's own output, or a refreshed review: keep
             # one row per reviewed name and refresh its text.
             existing_row["place_source"] = place["source"]

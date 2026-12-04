@@ -574,6 +574,26 @@ class ReviewedPlaceDataTests(unittest.TestCase):
             len(added),
         )
 
+    def test_a_refreshed_name_equal_to_an_existing_alternate_drops_its_row(self):
+        manifest = self._manifest()
+        names = self._names()
+        names["places"][1]["fr"] = "Paname"
+        self._apply(manifest, names=names)
+        self.assertIn(
+            "insee-cog-commune:75056:fr",
+            {row["source_id"] for row in manifest["alternate_names"]},
+        )
+
+        names["places"][1]["fr"] = "Paree"
+        self._apply(manifest, names=names)
+
+        paris_fr = [
+            row["name"]
+            for row in manifest["alternate_names"]
+            if row["place_source_id"] == "75056" and row["language"] == "fr"
+        ]
+        self.assertEqual(paris_fr, ["Paree"])
+
     def test_two_languages_of_the_same_name_add_one_search_row(self):
         manifest = self._manifest()
         names = self._names()

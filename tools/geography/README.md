@@ -84,7 +84,7 @@ is a hard normalizer error, not an airport display-name guess. The output gate
 also requires the exact country counts (DZ 31, FR 49, ES 42, DE 39) and one
 primary `served` mapping for every airport.
 
-The verified manifest contains 56,134 places, 4,363 source-backed or explicitly
+The verified manifest contains 56,134 places, 4,362 source-backed or explicitly
 reviewed alternate names and 165 airport/locality relationships: 161 primary
 served mappings plus
 four physical-context mappings. Thus all 161 active/selectable airports have a
