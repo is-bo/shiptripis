@@ -9,6 +9,7 @@
 /// - RTL / Localization verification.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/payout.dart';
@@ -557,6 +559,64 @@ void main() {
       expect(find.text('•••• 1234'), findsOneWidget);
       expect(find.text('•••• 5678'), findsOneWidget);
       expect(find.text('Update payout information'), findsOneWidget);
+    });
+
+    testWidgets('a running EUR action loads only its own button', (
+      tester,
+    ) async {
+      final pending = Completer<FakeResponse>();
+      final backend = FakeBackend()
+        ..handle(
+          'GET',
+          _methodsPath,
+          (_) => FakeResponse(
+            200,
+            payoutMethodsFixture(
+              eurState: 'setup_required',
+              eurActions: ['resume_eur_setup'],
+            ),
+          ),
+        )
+        ..handle(
+          'POST',
+          '$_methodsPath/stripe/onboarding',
+          (_) => pending.future,
+        );
+      await pumpRouted(
+        tester,
+        const PayoutMethodsScreen(),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+
+      AppButton button(String label) => tester.widget<AppButton>(
+        find.ancestor(of: find.text(label), matching: find.byType(AppButton)),
+      );
+      final resume = find.text('Resume setup');
+      await tester.ensureVisible(resume);
+      await tester.pumpAndSettle();
+      await tester.tap(resume);
+      await tester.pump();
+
+      final loading = tester.widget<AppButton>(
+        find.byWidgetPredicate((w) => w is AppButton && w.isLoading),
+      );
+      expect(loading.label, 'Resume setup');
+      final dzd = button('Update payout information');
+      expect(dzd.isLoading, isFalse);
+      expect(dzd.onPressed, isNotNull);
+
+      // A DZD tap while the EUR call runs is ignored, not queued.
+      await tester.tap(find.text('Update payout information'));
+      await tester.pump();
+      expect(find.byType(DzdSetupScreen), findsNothing);
+
+      pending.complete(const FakeResponse(409, {'code': 'conflict'}));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate((w) => w is AppButton && w.isLoading),
+        findsNothing,
+      );
     });
 
     testWidgets('selecting preference sends PATCH with exact wire fields', (
