@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: tracking after pickup, the same picture for sender and traveler (2026-12-04)
+
+- Each step of a carrying leg shows its scheduled time, the traveler's estimate (always labelled as an
+  estimate) and its confirmed time, on the city's clock. One traveler answer updates every sender on
+  the leg; questions follow the mode (boarded and landed, set off and arrived, port, left and arrived).
+- "I'm running late" sends a new expected time, "Ask me later" is a server snooze, and a push reminds
+  the traveler at each step. Nothing marks a parcel delivered. See the
+  [phase record](PHASE_R3E_TRACKING.md).
+
 ## Wassla round 3: the trip form, one question at a time (2026-12-04)
 
 - Creating or editing a trip is six steps: route, transport and times, what you carry, how much,

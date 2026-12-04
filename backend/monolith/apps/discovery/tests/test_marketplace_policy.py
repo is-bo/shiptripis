@@ -41,8 +41,10 @@ class DefaultsTests(SimpleTestCase):
                 policy.reminders.arrive_after_minutes,
                 policy.reminders.repeat_after_minutes,
                 policy.reminders.max_repeats,
+                policy.reminders.board_before_minutes,
+                policy.reminders.snooze_minutes,
             ),
-            (30, 60, 180, 2),
+            (30, 60, 180, 2, 20, 30),
         )
         self.assertEqual(policy.route_change.material_shift_minutes, 360)
 
@@ -96,6 +98,8 @@ class RefusalTests(SimpleTestCase):
             ("reminders", "arrive_after_minutes"): (5, 1_440),
             ("reminders", "repeat_after_minutes"): (15, 1_440),
             ("reminders", "max_repeats"): (0, 5),
+            ("reminders", "board_before_minutes"): (0, 120),
+            ("reminders", "snooze_minutes"): (5, 240),
             ("route_change", "material_shift_minutes"): (30, 10_080),
         }
         for (section, key), (low, high) in bounds.items():

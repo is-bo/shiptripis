@@ -18,7 +18,8 @@ section stands for::
                            "max_min_price_eur_cents": 50000},
       "reminders":        {"enabled": true, "depart_after_minutes": 30,
                            "arrive_after_minutes": 60, "repeat_after_minutes": 180,
-                           "max_repeats": 2},
+                           "max_repeats": 2, "board_before_minutes": 20,
+                           "snooze_minutes": 30},
       "route_change":     {"material_shift_minutes": 360},
       "offers":           {"response_deadline_enabled": true, "response_hours": 6,
                            "reminder_before_hours": 1}
@@ -77,6 +78,10 @@ class ReminderPolicy:
     arrive_after_minutes: int
     repeat_after_minutes: int
     max_repeats: int
+    #: A flight's departure question comes this long before departure.
+    board_before_minutes: int
+    #: "Ask me later" silences one question for this long.
+    snooze_minutes: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +187,12 @@ class MarketplacePolicy:
                     "repeat_after_minutes", 180, minimum=15, maximum=24 * 60
                 ),
                 max_repeats=reminders.integer("max_repeats", 2, minimum=0, maximum=5),
+                board_before_minutes=reminders.integer(
+                    "board_before_minutes", 20, minimum=0, maximum=120
+                ),
+                snooze_minutes=reminders.integer(
+                    "snooze_minutes", 30, minimum=5, maximum=240
+                ),
             ),
             route_change=RouteChangePolicy(
                 material_shift_minutes=route_change.integer(
@@ -216,6 +227,8 @@ _REMINDER_KEYS = frozenset(
         "arrive_after_minutes",
         "repeat_after_minutes",
         "max_repeats",
+        "board_before_minutes",
+        "snooze_minutes",
     }
 )
 _ROUTE_CHANGE_KEYS = frozenset({"material_shift_minutes"})

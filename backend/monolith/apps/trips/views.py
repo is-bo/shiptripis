@@ -12,6 +12,8 @@ Endpoints:
   PATCH /api/journeys/<id>/pricing                      — set or clear the price (owner)
   GET   /api/journeys/pricing-policy                    — is pricing on, and its bounds
   POST  /api/journeys/<journey_id>/legs/<leg_id>/proof  — upload a ticket proof
+  POST  /api/journeys/<journey_id>/legs/<leg_id>/estimate — the traveler's own new time
+  POST  /api/journeys/<journey_id>/legs/<leg_id>/progress/snooze — ask again later
 
 Browsing other members' trips is `GET /api/discovery/trips` (L2A).
 """
@@ -62,10 +64,12 @@ from .pricing import (
 )
 from .serializers import (
     JourneyCreateSerializer,
+    JourneyEstimateSerializer,
     JourneyListSerializer,
     JourneyLegProofSerializer,
     JourneyPricingSerializer,
     JourneyProgressReportSerializer,
+    JourneyProgressSnoozeSerializer,
     JourneySerializer,
     JourneyUpdateSerializer,
 )
@@ -73,8 +77,10 @@ from .progress import (
     ProgressError,
     pending_questions,
     progress_view,
+    report_estimate,
     report_progress,
     retract_progress,
+    snooze_question,
 )
 from .proofs import leg_requires_proof, proof_state_annotation
 from .schedule_changes import (
@@ -691,6 +697,48 @@ class JourneyLegProgressView(APIView):
             _progress_row(result.progress),
             status=status.HTTP_201_CREATED if result.created else status.HTTP_200_OK,
         )
+
+
+class JourneyLegEstimateView(APIView):
+    """`POST`: the traveler's own new departure or arrival time (R3)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request, journey_pk: int, leg_pk: int) -> Response:
+        get_object_or_404(Journey, pk=journey_pk)
+        body = JourneyEstimateSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            journey = report_estimate(
+                journey_id=journey_pk,
+                leg_id=leg_pk,
+                actor=request.user,
+                **body.validated_data,
+            )
+        except ProgressError as exc:
+            return _progress_refusal(exc)
+        return Response(progress_view(journey))
+
+
+class JourneyLegProgressSnoozeView(APIView):
+    """`POST`: ask the departure or arrival question again later (R3)."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request, journey_pk: int, leg_pk: int) -> Response:
+        get_object_or_404(Journey, pk=journey_pk)
+        body = JourneyProgressSnoozeSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            journey = snooze_question(
+                journey_id=journey_pk,
+                leg_id=leg_pk,
+                actor=request.user,
+                kind=body.validated_data["kind"],
+            )
+        except ProgressError as exc:
+            return _progress_refusal(exc)
+        return Response(progress_view(journey))
 
 
 class JourneyProgressRetractView(APIView):

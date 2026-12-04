@@ -8,7 +8,9 @@ from .views import (
     JourneyScheduleChangeWithdrawView,
     JourneyCancelView,
     JourneyDetailView,
+    JourneyLegEstimateView,
     JourneyLegProofCreateView,
+    JourneyLegProgressSnoozeView,
     JourneyListCreateView,
     JourneyPauseView,
     JourneyPricingPolicyView,
@@ -74,6 +76,16 @@ urlpatterns = [
         "journeys/<int:journey_pk>/legs/<int:leg_pk>/proof",
         JourneyLegProofCreateView.as_view(),
         name="journey-leg-proof-create",
+    ),
+    path(
+        "journeys/<int:journey_pk>/legs/<int:leg_pk>/estimate",
+        JourneyLegEstimateView.as_view(),
+        name="journey-leg-estimate",
+    ),
+    path(
+        "journeys/<int:journey_pk>/legs/<int:leg_pk>/progress/snooze",
+        JourneyLegProgressSnoozeView.as_view(),
+        name="journey-leg-progress-snooze",
     ),
     path(
         "journeys/<int:pk>/schedule-changes",
