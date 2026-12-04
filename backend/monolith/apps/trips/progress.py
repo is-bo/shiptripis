@@ -11,6 +11,11 @@ Reminders are a durable obligation, not an after-commit callback. Publishing a
 journey records one `ScheduledJob` per leg and kind (`schedule_leg_reminders`);
 `handle_leg_reminder` re-reads every gate when it runs and does nothing if the
 question is no longer worth asking.
+
+R3: the traveler may also state a new expected departure or arrival, and may
+silence one question for a while ("ask me later"). A stated estimate moves the
+moment a question becomes due; the contractual time (`planned_at`) never moves
+here -- only an accepted schedule change re-times the trip.
 """
 
 from __future__ import annotations
@@ -35,6 +40,10 @@ RETRACT_WINDOW = timedelta(minutes=10)
 EARLY_LIMIT = timedelta(hours=24)
 #: The server-authored label the sender reads on every projected report.
 SOURCE_TRAVELER_REPORTED = "traveler_reported"
+#: How stale a stated estimate may be before it is refused (R3).
+ESTIMATE_PAST_GRACE = timedelta(minutes=5)
+#: Beyond this past the contractual time, new trip times are the way to say it.
+ESTIMATE_MAX_AHEAD = timedelta(hours=48)
 
 REPORTABLE_STATUSES = (Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS)
 
@@ -47,6 +56,10 @@ TOO_EARLY = "progress_too_early"
 NOT_FOUND = "progress_not_found"
 RETRACT_CLOSED = "progress_retract_window_closed"
 HAS_FOLLOWUP = "progress_has_followup"
+ESTIMATE_CLOSED = "progress_estimate_closed"
+ESTIMATE_IN_PAST = "progress_estimate_in_past"
+ESTIMATE_TOO_LATE = "progress_estimate_too_late"
+ESTIMATE_ORDER = "progress_estimate_order"
 
 
 class ProgressError(RuntimeError):
@@ -69,11 +82,38 @@ def _refuse(code: str, message: str, http_status: int = 409, **extra) -> Progres
 
 
 def planned_at(leg: JourneyLeg, kind: str) -> datetime:
-    """The planned instant a report of ``kind`` is about."""
+    """The contractual instant a report of ``kind`` is about."""
 
     if kind == Kind.ARRIVED:
         return leg.arrive_at or leg.depart_at
     return leg.depart_at
+
+
+def expected_at(leg: JourneyLeg, kind: str) -> datetime:
+    """When the traveler now expects ``kind``: their estimate, else the contract."""
+
+    if kind == Kind.ARRIVED:
+        return leg.expected_arrive_at or planned_at(leg, Kind.ARRIVED)
+    return leg.expected_depart_at or planned_at(leg, Kind.DEPARTED)
+
+
+def due_at(leg: JourneyLeg, kind: str, *, policy=None) -> datetime | None:
+    """When a departure or arrival question becomes due. at_port is never asked.
+
+    A flight's departure question comes before the flight leaves: that is the
+    "have you boarded?" moment. Every other mode asks after the expected time.
+    """
+
+    policy = policy or marketplace_policy().reminders
+    if kind == Kind.DEPARTED:
+        if leg.mode == JourneyLeg.Mode.FLIGHT:
+            return expected_at(leg, kind) - timedelta(
+                minutes=policy.board_before_minutes
+            )
+        return expected_at(leg, kind) + timedelta(minutes=policy.depart_after_minutes)
+    if kind == Kind.ARRIVED:
+        return expected_at(leg, kind) + timedelta(minutes=policy.arrive_after_minutes)
+    return None
 
 
 def _live(legs: list[JourneyLeg]) -> dict[tuple[int, str], JourneyLegProgress]:
@@ -85,28 +125,56 @@ def _live(legs: list[JourneyLeg]) -> dict[tuple[int, str], JourneyLegProgress]:
     }
 
 
+def event_sequence(legs: list[JourneyLeg]) -> list[tuple[JourneyLeg, str]]:
+    """The journey's events in order: legs by position, each leg's kinds in turn."""
+
+    return [
+        (leg, kind)
+        for leg in legs
+        for kind in (
+            (Kind.AT_PORT, Kind.DEPARTED, Kind.ARRIVED)
+            if leg.mode == JourneyLeg.Mode.SEA
+            else (Kind.DEPARTED, Kind.ARRIVED)
+        )
+    ]
+
+
+def superseded_events(
+    legs: list[JourneyLeg],
+    live: dict[tuple[int, str], JourneyLegProgress],
+) -> set[tuple[int, str]]:
+    """Events a later live report makes unreachable: they can no longer be reported."""
+
+    superseded: set[tuple[int, str]] = set()
+    later_live = False
+    for leg, kind in reversed(event_sequence(legs)):
+        if later_live:
+            superseded.add((leg.pk, kind))
+        later_live = later_live or (leg.pk, kind) in live
+    return superseded
+
+
 def kind_blocker(
     leg: JourneyLeg,
     kind: str,
     *,
-    previous: JourneyLeg | None,
     live: dict[tuple[int, str], JourneyLegProgress],
+    superseded: set[tuple[int, str]],
 ) -> str | None:
-    """Why ``kind`` cannot be reported on ``leg`` yet, ignoring time. None if it can."""
+    """Why ``kind`` cannot be reported on ``leg`` yet, ignoring time. None if it can.
 
-    if kind == Kind.AT_PORT:
-        if leg.mode != JourneyLeg.Mode.SEA:
-            return KIND_NOT_ALLOWED
-        if (leg.pk, Kind.DEPARTED) in live:
-            return OUT_OF_ORDER
-        return None
-    if kind == Kind.DEPARTED:
-        if previous is not None and (previous.pk, Kind.ARRIVED) not in live:
-            return OUT_OF_ORDER
-        return None
-    if kind == Kind.ARRIVED:
-        return None if (leg.pk, Kind.DEPARTED) in live else OUT_OF_ORDER
-    return KIND_NOT_ALLOWED
+    The order is relaxed (R3): a forgotten step never blocks the next one. Any
+    event can be reported unless a later event is already live, which would
+    make this one out of order.
+    """
+
+    if kind not in (Kind.AT_PORT, Kind.DEPARTED, Kind.ARRIVED):
+        return KIND_NOT_ALLOWED
+    if kind == Kind.AT_PORT and leg.mode != JourneyLeg.Mode.SEA:
+        return KIND_NOT_ALLOWED
+    if (leg.pk, kind) in superseded:
+        return OUT_OF_ORDER
+    return None
 
 
 def _ordered_legs(journey_id: int) -> list[JourneyLeg]:
@@ -117,9 +185,38 @@ def _ordered_legs(journey_id: int) -> list[JourneyLeg]:
     )
 
 
-def _previous(legs: list[JourneyLeg], leg: JourneyLeg) -> JourneyLeg | None:
-    index = next(i for i, row in enumerate(legs) if row.pk == leg.pk)
-    return legs[index - 1] if index else None
+def current_question(
+    journey: Journey,
+    *,
+    now: datetime | None = None,
+    legs: list[JourneyLeg] | None = None,
+    live: dict[tuple[int, str], JourneyLegProgress] | None = None,
+    policy=None,
+) -> tuple[JourneyLeg, str] | None:
+    """The latest due, unreported, not-superseded question on a carrying leg.
+
+    One journey has at most one question at a time: the last one in the
+    sequence that is due. Snooze does not change it; it only silences Home.
+    """
+
+    now = now or timezone.now()
+    policy = policy or marketplace_policy().reminders
+    legs = legs if legs is not None else _ordered_legs(journey.pk)
+    live = live if live is not None else _live(legs)
+    superseded = superseded_events(legs, live)
+    carried: dict[int, bool] = {}
+    question = None
+    for leg, kind in event_sequence(legs):
+        if kind == Kind.AT_PORT or (leg.pk, kind) in live or (leg.pk, kind) in superseded:
+            continue
+        if leg.pk not in carried:
+            carried[leg.pk] = carries_funded_parcel(leg)
+        if not carried[leg.pk]:
+            continue
+        due = due_at(leg, kind, policy=policy)
+        if due is not None and due <= now:
+            question = (leg, kind)
+    return question
 
 
 # --- reporting ---------------------------------------------------------------
@@ -153,7 +250,9 @@ def report_progress(*, journey_id: int, leg_id: int, actor, kind: str) -> Report
     existing = live.get((leg.pk, kind))
     if existing is not None:
         return ReportResult(existing, created=False)
-    blocker = kind_blocker(leg, kind, previous=_previous(legs, leg), live=live)
+    blocker = kind_blocker(
+        leg, kind, live=live, superseded=superseded_events(legs, live)
+    )
     if blocker:
         raise _refuse(blocker, "This report does not fit the order of the trip.", kind=kind)
     at = timezone.now()
@@ -171,8 +270,8 @@ def report_progress(*, journey_id: int, leg_id: int, actor, kind: str) -> Report
     )
     _fan_out(progress, leg=leg, actor=actor)
     if kind == Kind.DEPARTED:
-        # The arrival question may already have been skipped as "not yet
-        # departed"; asking again is keyed to this report so it is a new chain.
+        # A fresh arrival chain keyed to this report, so an earlier arrival
+        # question that already ran stops at "schedule_changed" and this one asks.
         _schedule_one(leg, Kind.ARRIVED, attempt=0, after_report=progress.pk)
     return ReportResult(progress, created=True)
 
@@ -221,6 +320,178 @@ def _fan_out(progress: JourneyLegProgress, *, leg: JourneyLeg, actor) -> None:
         )
 
 
+# --- the traveler's own time (R3) --------------------------------------------
+
+
+def _stated_time(
+    leg: JourneyLeg, kind: str, value: datetime | None, *, now: datetime
+) -> datetime | None:
+    """Refuse an estimate too stale or too far past the contract; pass it through."""
+
+    if value is None:
+        return None
+    if value < now - ESTIMATE_PAST_GRACE:
+        raise _refuse(ESTIMATE_IN_PAST, "An estimate cannot be in the past.", kind=kind)
+    if value > planned_at(leg, kind) + ESTIMATE_MAX_AHEAD:
+        raise _refuse(
+            ESTIMATE_TOO_LATE,
+            "Something this late needs new trip times, not an estimate.",
+            kind=kind,
+        )
+    return value
+
+
+@transaction.atomic
+def report_estimate(
+    *,
+    journey_id: int,
+    leg_id: int,
+    actor,
+    expected_depart_at: datetime | None = None,
+    expected_arrive_at: datetime | None = None,
+) -> Journey:
+    """`POST /api/journeys/<id>/legs/<leg_id>/estimate` (R3).
+
+    The traveler's own new departure or arrival time, or both. It reaches
+    every funded parcel on the leg and re-times that question.
+    """
+
+    journey = Journey.objects.select_for_update(no_key=True).get(pk=journey_id)
+    if journey.traveler_id != getattr(actor, "pk", None):
+        raise _refuse(NOT_OWNED, "Only the journey owner can report an estimate.", 403)
+    if journey.status not in REPORTABLE_STATUSES:
+        raise _refuse(
+            NOT_REPORTABLE,
+            f"A journey in status '{journey.status}' takes no progress reports.",
+            status=journey.status,
+        )
+    legs = _ordered_legs(journey.pk)
+    leg = next((row for row in legs if row.pk == leg_id), None)
+    if leg is None:
+        raise _refuse(NOT_FOUND, "This leg is not part of the journey.", 404)
+
+    now = timezone.now()
+    live = _live(legs)
+    superseded = superseded_events(legs, live)
+    for kind, value in (
+        (Kind.DEPARTED, expected_depart_at),
+        (Kind.ARRIVED, expected_arrive_at),
+    ):
+        if value is not None and ((leg.pk, kind) in live or (leg.pk, kind) in superseded):
+            raise _refuse(
+                ESTIMATE_CLOSED,
+                "That moment already happened; its time can no longer be estimated.",
+                kind=kind,
+            )
+
+    departure = _stated_time(leg, Kind.DEPARTED, expected_depart_at, now=now)
+    arrival = _stated_time(leg, Kind.ARRIVED, expected_arrive_at, now=now)
+    reported_departure = live.get((leg.pk, Kind.DEPARTED))
+    departure_basis = (
+        departure
+        or (reported_departure.reported_at if reported_departure is not None else None)
+        or expected_at(leg, Kind.DEPARTED)
+    )
+    arrival_basis = arrival or expected_at(leg, Kind.ARRIVED)
+    if arrival_basis <= departure_basis:
+        raise _refuse(ESTIMATE_ORDER, "The arrival must be after the departure.")
+    # Saying the contractual time means "on schedule": NULL, not a copy.
+    stored_departure = None if departure == planned_at(leg, Kind.DEPARTED) else departure
+    stored_arrival = None if arrival == planned_at(leg, Kind.ARRIVED) else arrival
+    changed = [
+        kind
+        for kind, sent, stored, current in (
+            (Kind.DEPARTED, expected_depart_at, stored_departure, leg.expected_depart_at),
+            (Kind.ARRIVED, expected_arrive_at, stored_arrival, leg.expected_arrive_at),
+        )
+        if sent is not None and stored != current
+    ]
+    if not changed:
+        return journey
+
+    update_fields = ["estimate_reported_at", "updated_at"]
+    leg.estimate_reported_at = now
+    if Kind.DEPARTED in changed:
+        leg.expected_depart_at = stored_departure
+        leg.depart_ask_after = None
+        update_fields += ["expected_depart_at", "depart_ask_after"]
+    if Kind.ARRIVED in changed:
+        leg.expected_arrive_at = stored_arrival
+        leg.arrive_ask_after = None
+        update_fields += ["expected_arrive_at", "arrive_ask_after"]
+    leg.save(update_fields=update_fields)
+
+    _fan_out_estimate(leg, actor=actor, now=now)
+    for kind in changed:
+        _schedule_one(leg, kind, attempt=0)
+    return journey
+
+
+def _fan_out_estimate(leg: JourneyLeg, *, actor, now: datetime) -> None:
+    from apps.deals.lifecycle import record_event
+    from apps.deals.models import DealEvent
+
+    payload = {
+        "source": SOURCE_TRAVELER_REPORTED,
+        "leg_id": leg.pk,
+        "expected_depart_at": (
+            leg.expected_depart_at.isoformat() if leg.expected_depart_at else None
+        ),
+        "expected_arrive_at": (
+            leg.expected_arrive_at.isoformat() if leg.expected_arrive_at else None
+        ),
+        "reported_at": now.isoformat(),
+    }
+    for deal in _funded_deals(leg):
+        record_event(deal, DealEvent.Kind.TRAVELER_ESTIMATE, payload, actor_id=actor.pk)
+        redis_bus.publish_after_commit(
+            channels.DEAL_PROGRESS_REPORTED,
+            {**deal_resources(deal), "progress_kind": "estimate"},
+            targets=[deal.sender_id],
+            idempotency_key=f"estimate:{leg.pk}:{int(now.timestamp())}:{deal.pk}",
+        )
+
+
+@transaction.atomic
+def snooze_question(*, journey_id: int, leg_id: int, actor, kind: str) -> Journey:
+    """`POST .../progress/snooze`: ask one question again in a while (R3)."""
+
+    journey = Journey.objects.select_for_update(no_key=True).get(pk=journey_id)
+    if journey.traveler_id != getattr(actor, "pk", None):
+        raise _refuse(NOT_OWNED, "Only the journey owner can silence a question.", 403)
+    if journey.status not in REPORTABLE_STATUSES:
+        raise _refuse(
+            NOT_REPORTABLE,
+            f"A journey in status '{journey.status}' takes no progress reports.",
+            status=journey.status,
+        )
+    legs = _ordered_legs(journey.pk)
+    leg = next((row for row in legs if row.pk == leg_id), None)
+    if leg is None:
+        raise _refuse(NOT_FOUND, "This leg is not part of the journey.", 404)
+    if kind not in (Kind.DEPARTED, Kind.ARRIVED):
+        raise _refuse(
+            KIND_NOT_ALLOWED,
+            "Only a departure or an arrival can be asked again later.",
+            400,
+            kind=kind,
+        )
+    live = _live(legs)
+    if (leg.pk, kind) in live or (leg.pk, kind) in superseded_events(legs, live):
+        return journey
+    ask_after = timezone.now() + timedelta(
+        minutes=marketplace_policy().reminders.snooze_minutes
+    )
+    if kind == Kind.DEPARTED:
+        leg.depart_ask_after = ask_after
+        leg.save(update_fields=["depart_ask_after", "updated_at"])
+    else:
+        leg.arrive_ask_after = ask_after
+        leg.save(update_fields=["arrive_ask_after", "updated_at"])
+    _schedule_one(leg, kind, attempt=0, run_at=ask_after, snooze=ask_after)
+    return journey
+
+
 # --- retracting --------------------------------------------------------------
 
 
@@ -260,13 +531,15 @@ def _has_followup(
     legs: list[JourneyLeg],
     live: dict[tuple[int, str], JourneyLegProgress],
 ) -> bool:
-    if progress.kind == Kind.DEPARTED:
-        return (progress.leg_id, Kind.ARRIVED) in live
-    if progress.kind == Kind.ARRIVED:
-        ids = [row.pk for row in legs]
-        index = ids.index(progress.leg_id)
-        return index + 1 < len(ids) and (ids[index + 1], Kind.DEPARTED) in live
-    return False
+    """Whether any later event of the journey is live; that report depends on this one."""
+
+    sequence = event_sequence(legs)
+    index = next(
+        i
+        for i, (leg, kind) in enumerate(sequence)
+        if leg.pk == progress.leg_id and kind == progress.kind
+    )
+    return any((leg.pk, kind) in live for leg, kind in sequence[index + 1 :])
 
 
 def _record_retraction(progress: JourneyLegProgress, *, actor, at: datetime) -> None:
@@ -313,14 +586,15 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
     for row in JourneyLegProgress.objects.filter(leg__in=legs).order_by("reported_at", "pk"):
         reports.setdefault(row.leg_id, []).append(row)
     live = _live(legs)
+    superseded = superseded_events(legs, live)
     reportable = journey.status in REPORTABLE_STATUSES
+    policy = marketplace_policy().reminders
     out = []
-    for index, leg in enumerate(legs):
-        previous = legs[index - 1] if index else None
+    for leg in legs:
         actions = []
         for kind in (Kind.AT_PORT, Kind.DEPARTED, Kind.ARRIVED):
             if (leg.pk, kind) in live or kind_blocker(
-                leg, kind, previous=previous, live=live
+                leg, kind, live=live, superseded=superseded
             ):
                 continue
             available_at = planned_at(leg, kind) - EARLY_LIMIT
@@ -342,6 +616,15 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
                 ),
                 "depart_at": leg.depart_at,
                 "arrive_at": leg.arrive_at,
+                "expected_depart_at": leg.expected_depart_at,
+                "expected_arrive_at": leg.expected_arrive_at,
+                "estimate_reported_at": leg.estimate_reported_at,
+                "can_estimate_departure": reportable
+                and (leg.pk, Kind.DEPARTED) not in live
+                and (leg.pk, Kind.DEPARTED) not in superseded,
+                "can_estimate_arrival": reportable
+                and (leg.pk, Kind.ARRIVED) not in live
+                and (leg.pk, Kind.ARRIVED) not in superseded,
                 "reports": [
                     {
                         "id": row.pk,
@@ -360,7 +643,26 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
                 "next_actions": actions,
             }
         )
-    return {"journey_id": journey.pk, "status": journey.status, "legs": out}
+    question = current_question(
+        journey, now=now, legs=legs, live=live, policy=policy
+    )
+    return {
+        "journey_id": journey.pk,
+        "status": journey.status,
+        "current_question": _question_view(*question, now=now) if question else None,
+        "legs": out,
+    }
+
+
+def _question_view(leg: JourneyLeg, kind: str, *, now: datetime) -> dict:
+    ask_after = leg.depart_ask_after if kind == Kind.DEPARTED else leg.arrive_ask_after
+    return {
+        "leg_id": leg.pk,
+        "kind": kind,
+        "mode": leg.mode,
+        "expected_at": expected_at(leg, kind),
+        "snoozed_until": ask_after if ask_after is not None and ask_after > now else None,
+    }
 
 
 def carries_funded_parcel(leg: JourneyLeg) -> bool:
@@ -368,7 +670,11 @@ def carries_funded_parcel(leg: JourneyLeg) -> bool:
 
 
 def pending_questions(user, *, now: datetime | None = None) -> list[dict]:
-    """The reminder questions due for ``user`` right now (Home's "needs attention")."""
+    """The one question due for ``user`` on each journey right now (Home).
+
+    One journey asks one question at a time: the latest due one. A snoozed
+    question is skipped until its snooze ends.
+    """
 
     policy = marketplace_policy().reminders
     if not policy.enabled:
@@ -379,29 +685,27 @@ def pending_questions(user, *, now: datetime | None = None) -> list[dict]:
     for journey in journeys.order_by("pk"):
         legs = _ordered_legs(journey.pk)
         live = _live(legs)
-        for index, leg in enumerate(legs):
-            previous = legs[index - 1] if index else None
-            for kind, after in (
-                (Kind.DEPARTED, policy.depart_after_minutes),
-                (Kind.ARRIVED, policy.arrive_after_minutes),
-            ):
-                if (leg.pk, kind) in live or kind_blocker(
-                    leg, kind, previous=previous, live=live
-                ):
-                    continue
-                due = planned_at(leg, kind) + timedelta(minutes=after)
-                if now < due or not carries_funded_parcel(leg):
-                    continue
-                place = leg.origin_place if kind == Kind.DEPARTED else leg.destination_place
-                questions.append(
-                    {
-                        "journey_id": journey.pk,
-                        "leg_id": leg.pk,
-                        "kind": kind,
-                        "place_name": place.name if place else "",
-                        "planned_at": planned_at(leg, kind),
-                    }
-                )
+        question = current_question(
+            journey, now=now, legs=legs, live=live, policy=policy
+        )
+        if question is None:
+            continue
+        leg, kind = question
+        snoozed_until = leg.depart_ask_after if kind == Kind.DEPARTED else leg.arrive_ask_after
+        if snoozed_until is not None and snoozed_until > now:
+            continue
+        place = leg.origin_place if kind == Kind.DEPARTED else leg.destination_place
+        questions.append(
+            {
+                "journey_id": journey.pk,
+                "leg_id": leg.pk,
+                "kind": kind,
+                "mode": leg.mode,
+                "place_name": place.name if place else "",
+                "planned_at": planned_at(leg, kind),
+                "expected_at": expected_at(leg, kind),
+            }
+        )
     return questions
 
 
@@ -415,18 +719,20 @@ def _schedule_one(
     attempt: int,
     after_report: int | None = None,
     run_at: datetime | None = None,
+    snooze: datetime | None = None,
 ) -> None:
     from apps.finance.models import ScheduledJob
     from apps.finance.services import schedule_job
 
     policy = marketplace_policy().reminders
-    planned = planned_at(leg, kind)
+    expected = expected_at(leg, kind)
     if run_at is None:
-        after = policy.depart_after_minutes if kind == Kind.DEPARTED else policy.arrive_after_minutes
-        run_at = max(planned + timedelta(minutes=after), timezone.now())
-    key = f"leg_reminder:{leg.pk}:{kind}:{int(planned.timestamp())}:{attempt}"
+        run_at = max(due_at(leg, kind, policy=policy), timezone.now())
+    key = f"leg_reminder:{leg.pk}:{kind}:{int(expected.timestamp())}:{attempt}"
     if after_report is not None:
         key += f":after{after_report}"
+    if snooze is not None:
+        key += f":snooze{int(snooze.timestamp())}"
     schedule_job(
         kind=ScheduledJob.Kind.LEG_REMINDER,
         key=key,
@@ -434,9 +740,11 @@ def _schedule_one(
         payload={
             "leg_id": leg.pk,
             "kind": kind,
-            "planned_at": planned.isoformat(),
+            "planned_at": expected.isoformat(),
             "attempt": attempt,
             **({"after_report": after_report} if after_report is not None else {}),
+            # The snooze job asks again: its own event identity, not the first ask's.
+            **({"snooze_at": snooze.isoformat()} if snooze is not None else {}),
         },
     )
 
@@ -445,7 +753,7 @@ def schedule_leg_reminders(journey: Journey) -> None:
     """Record the first "departed" and "arrived" question of every leg.
 
     Call inside the transaction that publishes or re-times the journey.
-    Idempotent: the job key names the leg, kind and planned time, so calling it
+    Idempotent: the job key names the leg, kind and expected time, so calling it
     again with unchanged times adds nothing, and a changed time adds a new job
     while the old one finds the time moved and does nothing.
     """
@@ -488,9 +796,19 @@ def handle_leg_reminder(payload: dict) -> str:
         not isinstance(after_report, int) or isinstance(after_report, bool)
     ):
         raise PermanentJobError("leg_reminder after_report must be an id.", code="invalid_payload")
+    snooze_at = payload.get("snooze_at")
+    snooze_instant = None
+    if snooze_at is not None:
+        try:
+            snooze_instant = datetime.fromisoformat(snooze_at)
+        except (TypeError, ValueError):
+            raise PermanentJobError(
+                "leg_reminder snooze_at must be an instant.", code="invalid_payload"
+            ) from None
     policy = marketplace_policy().reminders
     if not policy.enabled:
         return "reminders_disabled"
+    now = timezone.now()
     with transaction.atomic():
         leg = (
             JourneyLeg.objects.select_related("journey")
@@ -502,17 +820,26 @@ def handle_leg_reminder(payload: dict) -> str:
         journey = leg.journey
         if journey.status not in REPORTABLE_STATUSES:
             return "journey_not_live"
-        if planned_at(leg, kind) != planned_instant:
+        if expected_at(leg, kind) != planned_instant:
             return "schedule_changed"
         if not carries_funded_parcel(leg):
             return "no_funded_parcel"
         legs = _ordered_legs(journey.pk)
         live = _live(legs)
-        if (leg.pk, kind) in live:
+        if (leg.pk, kind) in live or (leg.pk, kind) in superseded_events(legs, live):
             return "already_reported"
-        if kind_blocker(leg, kind, previous=_previous(legs, leg), live=live):
-            # The earlier question comes first; reporting it re-arms this one.
-            return "not_yet_askable"
+        question = current_question(
+            journey, now=now, legs=legs, live=live, policy=policy
+        )
+        if question is None or question[0].pk != leg.pk or question[1] != kind:
+            # A newer question replaced this one: stop the chain.
+            return "not_current"
+        ask_after = (
+            leg.depart_ask_after if kind == Kind.DEPARTED else leg.arrive_ask_after
+        )
+        if ask_after is not None and ask_after > now:
+            # "Ask me later": the snooze job asks when the silence ends.
+            return "snoozed"
         redis_bus.publish_after_commit(
             channels.JOURNEY_LEG_REMINDER,
             {
@@ -520,11 +847,17 @@ def handle_leg_reminder(payload: dict) -> str:
                 "leg_id": leg.pk,
                 "progress_kind": kind,
                 "attempt": attempt,
+                "mode": leg.mode,
             },
             targets=[journey.traveler_id],
             idempotency_key=(
                 f"leg_reminder:{leg.pk}:{kind}:{int(planned_instant.timestamp())}:{attempt}"
                 + (f":after{after_report}" if after_report is not None else "")
+                + (
+                    f":snooze{int(snooze_instant.timestamp())}"
+                    if snooze_instant is not None
+                    else ""
+                )
             ),
         )
         if attempt < policy.max_repeats:
@@ -533,6 +866,6 @@ def handle_leg_reminder(payload: dict) -> str:
                 kind,
                 attempt=attempt + 1,
                 after_report=after_report,
-                run_at=timezone.now() + timedelta(minutes=policy.repeat_after_minutes),
+                run_at=now + timedelta(minutes=policy.repeat_after_minutes),
             )
     return "notified"

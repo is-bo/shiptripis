@@ -136,15 +136,15 @@ class ProgressRulesTests(ProgressWorld, TestCase):
     def code(self, response):
         return response.json()["code"]
 
-    def test_the_trip_is_reported_in_order(self):
-        assert self.code(self.report(self.first, ARRIVED)) == "progress_out_of_order"
-        assert self.code(self.report(self.second, DEPARTED)) == "progress_out_of_order"
-
-        assert self.report(self.first, DEPARTED).status_code == 201
-        assert self.code(self.report(self.second, DEPARTED)) == "progress_out_of_order"
+    def test_landed_can_be_reported_without_boarded(self):
+        # R3 relaxed the order: a forgotten step never blocks the next one.
         assert self.report(self.first, ARRIVED).status_code == 201
-        assert self.code(self.report(self.second, ARRIVED)) == "progress_out_of_order"
+        # The earlier event is now unreachable: a later one is live.
+        assert self.code(self.report(self.first, DEPARTED)) == "progress_out_of_order"
+
+    def test_the_second_leg_can_depart_without_the_first_arriving(self):
         assert self.report(self.second, DEPARTED).status_code == 201
+        assert self.code(self.report(self.first, ARRIVED)) == "progress_out_of_order"
         assert self.report(self.second, ARRIVED).status_code == 201
 
     def test_at_the_port_is_for_a_sea_leg_only(self):
@@ -212,8 +212,9 @@ class ProgressRulesTests(ProgressWorld, TestCase):
         assert first["reports"][0]["can_retract"] is True
         assert [a["kind"] for a in first["next_actions"]] == [ARRIVED]
         assert first["next_actions"][0]["can_report_now"] is True
-        # The second leg cannot depart until the first has arrived.
-        assert second["next_actions"] == []
+        # R3: the second leg does not wait for the first one's arrival.
+        assert [a["kind"] for a in second["next_actions"]] == [DEPARTED, ARRIVED]
+        assert body["current_question"] is None
         assert client_for(self.sender).get(
             reverse("journeys-progress", args=(self.journey.pk,))
         ).status_code == 403
@@ -440,7 +441,8 @@ class ReminderHandlerTests(ProgressWorld, TestCase):
     def setUp(self):
         self.build_progress_world()
         activate_marketplace({})
-        self.go_back_in_time(72)
+        # The first leg's departure is already due; nothing later is.
+        self.go_back_in_time(73)
 
     def notified(self):
         return Notification.objects.filter(channel="journey.leg_reminder")
@@ -514,13 +516,14 @@ class ReminderHandlerTests(ProgressWorld, TestCase):
         self.retract(row)
         assert self.run_handler(self.first, DEPARTED) == "notified"
 
-    def test_the_arrival_question_waits_for_the_departure_and_is_re_armed_by_it(self):
-        assert self.run_handler(self.first, ARRIVED) == "not_yet_askable"
-        assert not self.notified().exists()
+    def test_the_arrival_question_is_re_armed_by_the_departure_report(self):
+        # R3 removed "not yet askable": only the latest due question asks.
+        self.go_back_in_time(80)  # both legs are now overdue
+        self.report(self.second, DEPARTED)
 
-        self.report(self.first, DEPARTED)
         rearmed = jobs().get(key__contains=":after")
         assert rearmed.payload["kind"] == ARRIVED
+        assert rearmed.payload["leg_id"] == self.second.pk
         assert handle_leg_reminder(rearmed.payload) == "notified"
 
     def test_a_deleted_leg_is_a_no_op(self):
@@ -580,26 +583,30 @@ class PendingQuestionsTests(ProgressWorld, TestCase):
     def test_nothing_is_due_before_the_planned_time_plus_the_delay(self):
         assert self.pending() == []
 
-    def test_a_late_departure_is_asked_with_the_city(self):
+    def test_the_latest_due_question_is_the_one_asked(self):
+        # R3: one journey asks one question, the last one due in the sequence.
         self.go_back_in_time(80)
         (question,) = self.pending()
 
         assert (question["journey_id"], question["leg_id"], question["kind"]) == (
             self.journey.pk,
-            self.first.pk,
-            DEPARTED,
+            self.second.pk,
+            ARRIVED,
         )
-        assert question["place_name"] == "Algiers"
+        assert question["place_name"] == "Constantine"
+        assert question["mode"] == DRIVE
+        assert question["expected_at"] == question["planned_at"]
 
-    def test_the_next_question_follows_the_answer(self):
-        self.go_back_in_time(80)
-        self.report(self.first, DEPARTED)
+    def test_the_next_question_appears_when_it_falls_due(self):
+        self.go_back_in_time(75)
         (question,) = self.pending()
-        assert (question["kind"], question["place_name"]) == (ARRIVED, "Sétif")
+        assert (question["leg_id"], question["kind"]) == (self.first.pk, ARRIVED)
 
-        self.report(self.first, ARRIVED)
+        assert self.report(self.first, ARRIVED).status_code == 201
+        self.go_back_in_time(1)  # an hour later: the second leg's departure is due
         (question,) = self.pending()
         assert (question["leg_id"], question["kind"]) == (self.second.pk, DEPARTED)
+        assert question["place_name"] == "Sétif"
 
     def test_a_leg_without_a_funded_parcel_is_never_asked(self):
         quiet = self.make_journey(

@@ -66,12 +66,15 @@ PARTY_VISIBLE_PAYLOAD_KEYS = frozenset(
         "arrival_policy_version",
         "starts_protection_window",
         "releases_delivery_code",
-        # L5A traveler progress: identifiers, a token and an ISO instant. `source`
-        # is the closed token "traveler_reported", the label the sender reads.
+        # L5A traveler progress and R3 estimates: identifiers, a token and ISO
+        # instants. `source` is the closed token "traveler_reported", the label
+        # the sender reads; an estimate carries the two expected instants.
         "source",
         "progress_id",
         "progress_kind",
         "leg_id",
+        "expected_depart_at",
+        "expected_arrive_at",
         # L9A problems and schedule changes: identifiers, closed sets of
         # server tokens, booleans and ISO instants. Never the reporter's note
         # and never a staff reason.

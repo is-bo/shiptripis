@@ -523,6 +523,17 @@ class JourneyLeg(models.Model):
     capacity_volume_l = models.PositiveIntegerField(null=True, blank=True)
     capacity_parcels = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    #: The traveler's own new departure time (R3); NULL means the contract stands.
+    expected_depart_at = models.DateTimeField(null=True, blank=True)
+    #: The traveler's own new arrival time (R3); NULL means the contract stands.
+    expected_arrive_at = models.DateTimeField(null=True, blank=True)
+    #: When the traveler last changed an estimate.
+    estimate_reported_at = models.DateTimeField(null=True, blank=True)
+    #: "Ask me later" silence for the departure question; NULL means no snooze.
+    depart_ask_after = models.DateTimeField(null=True, blank=True)
+    #: "Ask me later" silence for the arrival question; NULL means no snooze.
+    arrive_ask_after = models.DateTimeField(null=True, blank=True)
+
     # Mode-specific and provider-neutral route inputs. Matching/ranking is a
     # later phase; these fields preserve the route snapshot needed for it.
     distance_meters = models.PositiveBigIntegerField(null=True, blank=True)
