@@ -96,37 +96,36 @@ func (s *firebaseSender) Send(ctx context.Context, p FCMPayload) (SendResult, er
 		return SendResult{}, nil
 	}
 
+	// The notification block always shows: Android draws the plain reminder,
+	// which the app then replaces under AndroidTag with its buttoned one. A
+	// phone that blocks the app's background handler still shows the plain
+	// one, and a tap opens the question.
+	priority := "normal"
+	if p.AndroidTag != "" {
+		priority = "high"
+	}
 	msg := &messaging.MulticastMessage{
 		Tokens: p.Tokens,
 		Data:   p.Data,
-	}
-	if p.AndroidDataOnly {
-		// Android renders this push itself from Data (it carries the answer
-		// buttons), so there is deliberately no notification block: the data
-		// reaches the app's background handler. iOS has no such handler here,
-		// so it keeps a visible alert.
-		msg.Android = &messaging.AndroidConfig{
-			Priority:    "high",
-			CollapseKey: p.CollapseKey,
-		}
-		msg.APNS = &messaging.APNSConfig{
-			Payload: &messaging.APNSPayload{
-				Aps: &messaging.Aps{
-					Alert:    &messaging.ApsAlert{Title: p.Title, Body: p.Body},
-					Category: p.APNSCategory,
-				},
-			},
-		}
-	} else {
-		msg.Notification = &messaging.Notification{
+		Notification: &messaging.Notification{
 			Title: p.Title,
 			Body:  p.Body,
-		}
-		msg.Android = &messaging.AndroidConfig{
-			Priority:    "normal",
+		},
+		Android: &messaging.AndroidConfig{
+			Priority:    priority,
 			CollapseKey: p.CollapseKey,
 			Notification: &messaging.AndroidNotification{
 				ChannelID: p.AndroidChannelID,
+				Tag:       p.AndroidTag,
+			},
+		},
+	}
+	// The alert itself comes from the notification block above; this only
+	// names the iPhone's answer-button set.
+	if p.APNSCategory != "" {
+		msg.APNS = &messaging.APNSConfig{
+			Payload: &messaging.APNSPayload{
+				Aps: &messaging.Aps{Category: p.APNSCategory},
 			},
 		}
 	}

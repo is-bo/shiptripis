@@ -304,10 +304,6 @@ def report_progress(*, journey_id: int, leg_id: int, actor, kind: str) -> Report
         leg=leg, kind=kind, reported_by=actor, reported_at=at
     )
     _fan_out(progress, leg=leg, actor=actor)
-    if kind == Kind.DEPARTED:
-        # A fresh arrival chain keyed to this report, so an earlier arrival
-        # question that already ran stops at "schedule_changed" and this one asks.
-        _schedule_one(leg, Kind.ARRIVED, attempt=0, after_report=progress.pk)
     return ReportResult(progress, created=True)
 
 
@@ -761,7 +757,6 @@ def _schedule_one(
     kind: str,
     *,
     attempt: int,
-    after_report: int | None = None,
     run_at: datetime | None = None,
     snooze: datetime | None = None,
     job_tag: str = "",
@@ -774,8 +769,6 @@ def _schedule_one(
     if run_at is None:
         run_at = max(due_at(leg, kind, policy=policy), timezone.now())
     key = f"leg_reminder:{leg.pk}:{kind}:{int(expected.timestamp())}:{attempt}"
-    if after_report is not None:
-        key += f":after{after_report}"
     if snooze is not None:
         key += f":snooze{int(snooze.timestamp())}"
     if job_tag:
@@ -789,7 +782,6 @@ def _schedule_one(
             "kind": kind,
             "planned_at": expected.isoformat(),
             "attempt": attempt,
-            **({"after_report": after_report} if after_report is not None else {}),
             # The snooze job asks again: its own event identity, not the first ask's.
             **({"snooze_at": snooze.isoformat()} if snooze is not None else {}),
         },
@@ -851,11 +843,6 @@ def handle_leg_reminder(payload: dict) -> str:
             "leg_reminder needs leg_id, kind, planned_at and attempt.",
             code="invalid_payload",
         )
-    after_report = payload.get("after_report")
-    if after_report is not None and (
-        not isinstance(after_report, int) or isinstance(after_report, bool)
-    ):
-        raise PermanentJobError("leg_reminder after_report must be an id.", code="invalid_payload")
     snooze_at = payload.get("snooze_at")
     snooze_instant = None
     if snooze_at is not None:
@@ -912,7 +899,6 @@ def handle_leg_reminder(payload: dict) -> str:
             targets=[journey.traveler_id],
             idempotency_key=(
                 f"leg_reminder:{leg.pk}:{kind}:{int(planned_instant.timestamp())}:{attempt}"
-                + (f":after{after_report}" if after_report is not None else "")
                 + (
                     f":snooze{int(snooze_instant.timestamp())}"
                     if snooze_instant is not None
@@ -925,7 +911,6 @@ def handle_leg_reminder(payload: dict) -> str:
                 leg,
                 kind,
                 attempt=attempt + 1,
-                after_report=after_report,
                 run_at=now + timedelta(minutes=policy.repeat_after_minutes),
                 # A snoozed question repeats as its own chain, not the silenced one.
                 snooze=snooze_instant,

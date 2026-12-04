@@ -322,9 +322,10 @@ Future<void> shipTripFirebaseBackgroundHandler(RemoteMessage message) async {
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(options: options);
   }
-  // A reminder is data-only on Android and drawn by the app, with the answers
-  // its token allows. Every other payload is rendered by the OS. Authoritative
-  // inbox state is reconciled when the app resumes or the user taps.
+  // The OS shows a plain reminder first; here the app redraws it under the
+  // same tag with the answers its token allows, replacing it in place. Every
+  // other payload is rendered by the OS. Authoritative inbox state is
+  // reconciled when the app resumes or the user taps.
   if (defaultTargetPlatform == TargetPlatform.android) {
     final push = reminderPush(Map<String, String>.from(message.data));
     if (push != null) await showReminderPush(push);

@@ -1,10 +1,14 @@
 /// The traveler's trip reminder, answerable from the notification itself.
 ///
-/// The server sends `journey.leg_reminder` to Android as a data-only message
-/// (the OS shows nothing by itself) carrying an [ReminderPush]: a title, a
-/// body and the token its answers go back with. The notification is drawn here
-/// with three buttons. "Yes" and "Ask me later" answer in the plugin's
-/// background isolate; "I'm running late" opens the app on the delay sheet.
+/// The server sends `journey.leg_reminder` as an ordinary visible push, so
+/// Android shows a plain reminder even when the app cannot run in the
+/// background. Its data carries an [ReminderPush]: a title, a body, a tag and
+/// the token its answers go back with. The background handler redraws the
+/// notification with three buttons under the same tag and id 0, replacing the
+/// plain one. "Yes" and "Ask me later" answer in the plugin's background
+/// isolate; "I'm running late" opens the app on the delay sheet. If the app
+/// cannot draw the buttons, the plain reminder stays and a tap opens the
+/// question.
 ///
 /// iPhones get the same three answers on the server-rendered alert: the app
 /// registers them as native notification categories, and the native side
@@ -44,7 +48,7 @@ const _androidIcon = '@mipmap/ic_launcher';
 class ReminderPush {
   const ReminderPush({
     required this.data,
-    required this.notificationId,
+    required this.tag,
     required this.journeyId,
     required this.legId,
     required this.kind,
@@ -57,8 +61,9 @@ class ReminderPush {
 
   final Map<String, String> data;
 
-  /// The id the notification is shown under, so an answer replaces it.
-  final int notificationId;
+  /// The Android notification tag the system-drawn reminder carries; drawing
+  /// under it and id 0 replaces that notification in place.
+  final String tag;
   final int journeyId;
   final int legId;
   final ProgressKind kind;
@@ -79,8 +84,9 @@ class ReminderPush {
 }
 
 /// A reminder the app can answer, or null for any other push: another channel,
-/// an answer token or title missing, an id that cannot open a journey or leg,
-/// a step that is not leaving or arriving, or a mode the app does not know.
+/// an answer token, title or tag missing, an id that cannot open a journey or
+/// leg, a step that is not leaving or arriving, or a mode the app does not
+/// know.
 ReminderPush? reminderPush(Map<String, String> data) {
   if (data['channel'] != _channel) return null;
   int? positive(String key) {
@@ -90,6 +96,7 @@ ReminderPush? reminderPush(Map<String, String> data) {
 
   final answerToken = data['answer_token'] ?? '';
   final title = data['title'] ?? '';
+  final tag = data['notification_tag'] ?? '';
   final journeyId = positive('journey_id');
   final legId = positive('leg_id');
   final kind = switch (ProgressKind.parse(data['progress_kind'])) {
@@ -100,18 +107,16 @@ ReminderPush? reminderPush(Map<String, String> data) {
   final mode = TransportMode.parse(data['mode']);
   if (answerToken.isEmpty ||
       title.isEmpty ||
+      tag.isEmpty ||
       journeyId == null ||
       legId == null ||
       kind == null ||
       mode == TransportMode.unknown) {
     return null;
   }
-  final notificationId =
-      int.tryParse(data['notification_id'] ?? '') ??
-      ((data['event_id'] ?? '').hashCode & 0x7fffffff);
   return ReminderPush(
     data: Map.unmodifiable(data),
-    notificationId: notificationId,
+    tag: tag,
     journeyId: journeyId,
     legId: legId,
     kind: kind,
@@ -197,7 +202,7 @@ Future<void> configureReminderActions(Locale locale) async {
 /// Draws the reminder. Called from the Firebase background handler, so the app
 /// is not on screen; the foreground is left to the Home card.
 Future<void> showReminderPush(ReminderPush push) => _show(
-  id: push.notificationId,
+  tag: push.tag,
   title: push.title,
   body: push.body,
   payload: jsonEncode(push.data),
@@ -205,17 +210,18 @@ Future<void> showReminderPush(ReminderPush push) => _show(
 );
 
 Future<void> _show({
-  required int id,
+  required String tag,
   required String title,
   required String body,
   required String payload,
   List<AndroidNotificationAction> actions = const [],
-  bool replacing = false,
 }) async {
   final plugin = FlutterLocalNotificationsPlugin();
   await _ensureInitialized();
   await plugin.show(
-    id: id,
+    // Android identifies a notification by (tag, id): id 0 under the push's
+    // tag is the one Firebase showed, so this drawing replaces it.
+    id: 0,
     title: title,
     body: body,
     payload: payload,
@@ -224,9 +230,10 @@ Future<void> _show({
         _notificationChannelId,
         _notificationChannelName,
         actions: actions,
-        // The answer's line updates the reminder in place, without a second
-        // sound or vibration.
-        onlyAlertOnce: replacing,
+        tag: tag,
+        // This always replaces a visible notification (the plain reminder,
+        // then the app's own answer line); it must not alert a second time.
+        onlyAlertOnce: true,
       ),
     ),
   );
@@ -327,13 +334,7 @@ Future<void> _answer(String answer, String payload) async {
     await LocaleFormats.ensureInitialized();
     final locale = push.locale;
     final text = reminderOutcomeText(lookupL(locale), locale, outcome);
-    await _show(
-      id: push.notificationId,
-      title: push.title,
-      body: text,
-      payload: payload,
-      replacing: true,
-    );
+    await _show(tag: push.tag, title: push.title, body: text, payload: payload);
   } on Object {
     // A background answer has no screen to report to. Leaving the reminder as
     // it was is the honest outcome; tapping it still answers in the app.

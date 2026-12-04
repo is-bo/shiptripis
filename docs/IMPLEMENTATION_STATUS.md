@@ -3,7 +3,10 @@
 ## Wassla round 3: trip reminders reach the traveler (2026-12-04)
 
 - A parcel paid after its leg's question was due is now asked about: funding records the leg's
-  reminder jobs again, with the same event identity, so nothing is asked twice. See the
+  reminder jobs again, with the same event identity, so nothing is asked twice.
+- The reminder is an ordinary visible push on Android, so it shows even when the phone does not let
+  the app run in the background; the app replaces it with the one that has the buttons when it can.
+  The departure report no longer adds a second "Have you arrived?". See the
   [phase record](PHASE_R3H_REMINDER_DELIVERY.md).
 
 ## Wassla round 3: answering the trip reminder from the notification (2026-12-04)

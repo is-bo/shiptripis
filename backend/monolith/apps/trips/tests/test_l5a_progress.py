@@ -519,15 +519,17 @@ class ReminderHandlerTests(ProgressWorld, TestCase):
         self.retract(row)
         assert self.run_handler(self.first, DEPARTED) == "notified"
 
-    def test_the_arrival_question_is_re_armed_by_the_departure_report(self):
-        # R3 removed "not yet askable": only the latest due question asks.
+    def test_the_departure_report_adds_no_second_arrival_question(self):
+        # R3 asks whenever the arrival is due, whatever was reported before,
+        # so the departure report must not re-arm a duplicate arrival chain.
         self.go_back_in_time(80)  # both legs are now overdue
-        self.report(self.second, DEPARTED)
+        before = set(jobs().values_list("pk", flat=True))
 
-        rearmed = jobs().get(key__contains=":after")
-        assert rearmed.payload["kind"] == ARRIVED
-        assert rearmed.payload["leg_id"] == self.second.pk
-        assert handle_leg_reminder(rearmed.payload) == "notified"
+        assert self.report(self.second, DEPARTED).status_code == 201
+
+        assert set(jobs().values_list("pk", flat=True)) == before
+        assert handle_leg_reminder(payload_for(self.second, ARRIVED)) == "notified"
+        assert self.notified().count() == 1
 
     def test_a_deleted_leg_is_a_no_op(self):
         payload = payload_for(self.first, DEPARTED)
