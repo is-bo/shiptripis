@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -5579,15 +5580,6 @@ class LAr extends L {
       'أخبر المُرسِلين كيف تسير رحلتك. يظهر لهم أنك أرسلت التحديث، ولا يؤثر في أي دفعة.';
 
   @override
-  String get progressActionAtPort => 'أنا في الميناء';
-
-  @override
-  String get progressActionDeparted => 'لقد انطلقتُ';
-
-  @override
-  String get progressActionArrived => 'لقد وصلتُ';
-
-  @override
   String get progressReportedAtPort => 'في الميناء';
 
   @override
@@ -5595,6 +5587,24 @@ class LAr extends L {
 
   @override
   String get progressReportedArrived => 'وصلتَ';
+
+  @override
+  String get progressStepFlightDeparted => 'الصعود إلى الطائرة';
+
+  @override
+  String get progressStepFlightArrived => 'الهبوط';
+
+  @override
+  String get progressStepDriveDeparted => 'الانطلاق';
+
+  @override
+  String get progressStepDriveArrived => 'الوصول';
+
+  @override
+  String get progressStepSeaDeparted => 'مغادرة العبارة';
+
+  @override
+  String get progressStepSeaArrived => 'وصول العبارة';
 
   @override
   String progressAvailableFrom(String time) {
@@ -5666,6 +5676,54 @@ class LAr extends L {
   String get progressQuestionAtPortBare => 'هل أنت في الميناء؟';
 
   @override
+  String progressQuestionFlightDeparted(String place) {
+    return 'هل صعدت إلى طائرتك من $place؟';
+  }
+
+  @override
+  String get progressQuestionFlightDepartedBare => 'هل صعدت إلى طائرتك؟';
+
+  @override
+  String progressQuestionFlightArrived(String place) {
+    return 'هل هبطت في $place؟';
+  }
+
+  @override
+  String get progressQuestionFlightArrivedBare => 'هل هبطت؟';
+
+  @override
+  String progressQuestionDriveDeparted(String place) {
+    return 'هل انطلقت من $place؟';
+  }
+
+  @override
+  String get progressQuestionDriveDepartedBare => 'هل انطلقت؟';
+
+  @override
+  String progressQuestionDriveArrived(String place) {
+    return 'هل وصلت إلى $place؟';
+  }
+
+  @override
+  String get progressQuestionDriveArrivedBare => 'هل وصلت؟';
+
+  @override
+  String progressQuestionSeaDeparted(String place) {
+    return 'هل غادرت العبارة $place؟';
+  }
+
+  @override
+  String get progressQuestionSeaDepartedBare => 'هل غادرت العبارة؟';
+
+  @override
+  String progressQuestionSeaArrived(String place) {
+    return 'هل وصلت العبارة إلى $place؟';
+  }
+
+  @override
+  String get progressQuestionSeaArrivedBare => 'هل وصلت العبارة؟';
+
+  @override
   String get progressYesDeparted => 'نعم، انطلقتُ';
 
   @override
@@ -5675,26 +5733,156 @@ class LAr extends L {
   String get progressYesAtPort => 'نعم، أنا هنا';
 
   @override
-  String get progressNotYet => 'ليس بعد';
+  String get progressYesFlightDeparted => 'نعم، صعدت';
 
   @override
-  String get progressQuestionBody =>
-      'المُرسِلون الذين لديهم طرد على هذه المرحلة سيرون إجابتك مع إشارة إلى أنك أبلغتَ بها.';
+  String get progressYesFlightArrived => 'نعم، هبطت';
 
   @override
-  String get dealProgressAtPort => 'المسافر في الميناء';
+  String get progressYesDriveDeparted => 'نعم، انطلقت';
 
   @override
-  String get dealProgressDeparted => 'المسافر انطلق';
+  String get progressYesDriveArrived => 'نعم، وصلت';
 
   @override
-  String get dealProgressArrived => 'المسافر وصل';
+  String get progressYesSea => 'نعم';
 
   @override
-  String get dealProgressReportedBy => 'أبلغ به المسافر';
+  String progressEventConfirmed(String step, String time) {
+    return '$step في $time';
+  }
+
+  @override
+  String get progressEventConfirmedBy => 'أكّد ذلك المسافر';
+
+  @override
+  String progressEventEstimate(String time) {
+    return 'يُتوقع الآن $time';
+  }
+
+  @override
+  String progressEventEstimateNote(String scheduled) {
+    return 'تقدير المسافر · المخطط $scheduled';
+  }
+
+  @override
+  String progressEventDue(String time) {
+    return 'كان الموعد $time';
+  }
+
+  @override
+  String get progressEventDueNote => 'بانتظار تأكيد المسافر';
+
+  @override
+  String progressEventScheduled(String time) {
+    return 'المقرر $time';
+  }
+
+  @override
+  String progressEventNotReported(String step) {
+    return '$step: لم يُبلَّغ عنه';
+  }
+
+  @override
+  String progressCityTime(String time, String city) {
+    return '$time بتوقيت $city';
+  }
+
+  @override
+  String progressTimeScheduled(String time) {
+    return 'المقرر $time';
+  }
+
+  @override
+  String progressTimeEstimate(String time) {
+    return 'تقديرك: $time';
+  }
+
+  @override
+  String get progressQuestionNote => 'يُبلَّغ كل مُرسِل على هذه المرحلة.';
+
+  @override
+  String get progressAskLater => 'اسألني لاحقًا';
+
+  @override
+  String progressSnoozedUntil(String time) {
+    return 'سنعيد سؤالك في $time';
+  }
+
+  @override
+  String get progressRunningLate => 'أنا متأخر';
+
+  @override
+  String get progressDelayTitle => 'هل أنت متأخر؟';
+
+  @override
+  String get progressDelayQuestionBoard => 'متى تتوقع الصعود الآن؟';
+
+  @override
+  String get progressDelayQuestionLeave => 'متى تتوقع المغادرة الآن؟';
+
+  @override
+  String get progressDelayQuestionLand => 'متى تتوقع الهبوط الآن؟';
+
+  @override
+  String get progressDelayQuestionArrive => 'متى تتوقع الوصول الآن؟';
+
+  @override
+  String get progressDelayIn30 => 'بعد 30 دقيقة';
+
+  @override
+  String get progressDelayIn1Hour => 'بعد ساعة';
+
+  @override
+  String get progressDelayIn2Hours => 'بعد ساعتين';
+
+  @override
+  String get progressDelayOther => 'وقت آخر';
+
+  @override
+  String progressDelayNewTime(String time) {
+    return 'الوقت الجديد: $time';
+  }
+
+  @override
+  String get progressDelaySubmit => 'أبلغ مُرسِليّ';
+
+  @override
+  String get progressDelayNote =>
+      'سيراه كل مُرسِل لديه طرد على هذه المرحلة، مع الإشارة إلى أنه تقديرك.';
+
+  @override
+  String get progressDelayChangeTimes => 'تعديل مواعيد الرحلة';
+
+  @override
+  String get progressErrorEstimateClosed =>
+      'هذه الخطوة مكتملة بالفعل، لا يوجد ما يُعدَّل.';
+
+  @override
+  String get progressErrorEstimateInPast => 'اختر وقتًا في المستقبل.';
+
+  @override
+  String get progressErrorEstimateTooLate =>
+      'هذا يتجاوز 48 ساعة بعد الموعد المخطط. عدّل مواعيد الرحلة بدلًا من ذلك.';
+
+  @override
+  String get progressErrorEstimateOrder => 'يجب أن يكون الوصول بعد المغادرة.';
+
+  @override
+  String get trackingTitle => 'أين طردك';
+
+  @override
+  String get trackingSubtitle =>
+      'الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.';
+
+  @override
+  String get trackingUpdateTrip => 'تحديث رحلتك';
 
   @override
   String get notificationProgressReported => 'تحديث من المسافر';
+
+  @override
+  String get notificationProgressEstimate => 'حدّث مسافرُك الوقت المتوقع';
 
   @override
   String get notificationLegReminder => 'كيف تسير رحلتك؟';
