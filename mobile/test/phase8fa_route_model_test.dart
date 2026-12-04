@@ -102,11 +102,11 @@ const RouteCopy _copy = (
 /// not about blank fields.
 void _completeSegments(JourneyRouteDraft draft, {DateTime? from}) {
   final start = from ?? DateTime(2026, 10, 1, 8);
+  draft.sharedCapacity.text = '10.00';
   for (var i = 0; i < draft.segments.length; i++) {
     final segment = draft.segments[i];
     draft.setSegmentDeparture(i, start.add(Duration(hours: i * 6)));
     draft.setSegmentArrival(i, start.add(Duration(hours: i * 6 + 3)));
-    segment.capacity.text = '10.00';
     if (segment.mode.isFlight) segment.flightNumber.text = 'AH1006';
   }
 }
@@ -553,7 +553,8 @@ void main() {
       expect(draft.segments[0].mode, LegMode.drive);
       expect(draft.segments[1].mode, LegMode.flight);
       expect(draft.segments[1].flightNumber.text, 'AH1006');
-      expect(draft.segments[0].capacity.text, '12.00');
+      expect(draft.sharedCapacity.text, '12.00');
+      expect(draft.perLegCapacity, isFalse, reason: 'the legs agree');
       expect(draft.segments[0].departAt, isNotNull);
       addTearDown(draft.dispose);
     });
@@ -633,7 +634,7 @@ void main() {
         ..setOrigin(jijel)
         ..setDestination(algiers);
       addTearDown(draft.dispose);
-      draft.segments.first.capacity.text = '10.00';
+      draft.sharedCapacity.text = '10.00';
 
       for (final departure in [now.subtract(const Duration(seconds: 1)), now]) {
         draft.setSegmentDeparture(0, departure);
@@ -656,7 +657,7 @@ void main() {
       final draft = JourneyRouteDraft()
         ..setOrigin(jijel)
         ..setDestination(algiers);
-      draft.segments.first.capacity.text = '10.00';
+      draft.sharedCapacity.text = '10.00';
 
       expect(draft.issuesFor(0, _copy).depart, 'depart-required');
       expect(draft.isValid(_copy), isFalse);
@@ -679,9 +680,10 @@ void main() {
         ..setOrigin(jijel)
         ..setDestination(algiers);
       _completeSegments(draft);
-      draft.segments.first.capacity.text = '0.004';
+      draft.sharedCapacity.text = '0.004';
 
-      expect(draft.issuesFor(0, _copy).capacity, 'capacity');
+      expect(draft.sharedCapacityIssues(_copy).capacity, 'capacity');
+      expect(draft.isValid(_copy), isFalse);
       addTearDown(draft.dispose);
     });
 

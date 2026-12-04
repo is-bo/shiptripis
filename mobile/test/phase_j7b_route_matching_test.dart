@@ -431,7 +431,7 @@ void main() {
           ),
         );
       d.setSegmentDeparture(0, DateTime(2026, 10, 2, 10));
-      d.segments[0].capacity.text = '10';
+      d.sharedCapacity.text = '10';
       d.segments[0].flightNumber.text = 'AH1000';
       return d;
     }

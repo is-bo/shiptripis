@@ -162,10 +162,10 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 
 void _complete(JourneyRouteDraft draft) {
   final start = DateTime(2026, 10, 1, 8);
+  draft.sharedCapacity.text = '10.00';
   for (var i = 0; i < draft.segments.length; i++) {
     draft.setSegmentDeparture(i, start.add(Duration(hours: i * 6)));
     draft.setSegmentArrival(i, start.add(Duration(hours: i * 6 + 3)));
-    draft.segments[i].capacity.text = '10.00';
     if (draft.segments[i].mode.isFlight) {
       draft.segments[i].flightNumber.text = 'AH1006';
     }

@@ -574,6 +574,7 @@ class _HandoverRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final locale = Localizations.localeOf(context);
     final stop = draft.stops[index];
+    final window = draft.effectiveWindow(index);
     final windowError = showErrors
         ? draft.stopIssuesFor(index, routeCopyOf(context)).window
         : null;
@@ -591,17 +592,17 @@ class _HandoverRow extends StatelessWidget {
                   l.routeHandoverOptional,
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
-                if (stop.hasWindow)
+                if (window != null)
                   Text(
                     l.journeyHandoverWindow(
                       LocaleFormats.preciseDateTime(
                         locale,
-                        stop.windowStart!,
+                        window.start,
                         zone: stop.timeZone,
                       ),
                       LocaleFormats.preciseDateTime(
                         locale,
-                        stop.windowEnd!,
+                        window.end,
                         zone: stop.timeZone,
                       ),
                     ),
@@ -646,17 +647,21 @@ class _HandoverSheet extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, {required bool end}) async {
     final stop = draft.stops[index];
-    final current = end ? stop.windowEnd : stop.windowStart;
+    final window = draft.effectiveWindow(index);
+    final start = stop.windowStart ?? window?.start;
+    final endValue = stop.windowEnd ?? window?.end;
     final picked = await pickJourneyDateTime(
       context,
-      current ?? stop.windowStart ?? _suggestedTime(),
+      (end ? endValue : start) ?? _suggestedTime(),
       zone: stop.timeZone,
     );
     if (picked == null) return;
-    draft.setStopOptions(
+    // Picking a time makes this a custom window; a quick choice's other end
+    // becomes the absolute time that was on screen.
+    draft.setStopWindowCustom(
       index,
-      windowStart: end ? null : picked,
-      windowEnd: end ? picked : null,
+      start: end ? start : picked,
+      end: end ? picked : endValue,
     );
   }
 
@@ -670,6 +675,7 @@ class _HandoverSheet extends StatelessWidget {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final stop = draft.stops[index];
+    final window = draft.effectiveWindow(index);
 
     return AppSheet(
       title: l.routeHandoverSheetTitle(placeLabel(stop.place)),
@@ -681,6 +687,8 @@ class _HandoverSheet extends StatelessWidget {
         listenable: draft,
         builder: (context, _) {
           final issue = draft.stopIssuesFor(index, routeCopyOf(context)).window;
+          final start = stop.windowStart ?? window?.start;
+          final end = stop.windowEnd ?? window?.end;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -700,11 +708,11 @@ class _HandoverSheet extends StatelessWidget {
                 label: l.routeHandoverWindowFrom,
                 placeholder: l.journeyChooseDateTime,
                 icon: Icons.schedule_rounded,
-                value: stop.windowStart == null
+                value: start == null
                     ? null
                     : LocaleFormats.preciseDateTime(
                         locale,
-                        stop.windowStart!,
+                        start,
                         zone: stop.timeZone,
                       ),
                 onTap: () => _pick(context, end: false),
@@ -713,25 +721,26 @@ class _HandoverSheet extends StatelessWidget {
                 label: l.routeHandoverWindowTo,
                 placeholder: l.journeyChooseDateTime,
                 icon: Icons.schedule_rounded,
-                value: stop.windowEnd == null
+                value: end == null
                     ? null
                     : LocaleFormats.preciseDateTime(
                         locale,
-                        stop.windowEnd!,
+                        end,
                         zone: stop.timeZone,
                       ),
                 errorText: issue,
                 onTap: () => _pick(context, end: true),
               ),
-              if (stop.windowStart != null || stop.windowEnd != null)
+              if (stop.windowHours != null ||
+                  stop.windowStart != null ||
+                  stop.windowEnd != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: AppButton(
                     label: l.routeHandoverWindowClear,
                     variant: AppButtonVariant.tertiary,
                     expand: false,
-                    onPressed: () =>
-                        draft.setStopOptions(index, clearWindow: true),
+                    onPressed: () => draft.clearStopWindow(index),
                   ),
                 ),
               const SizedBox(height: AppSpace.lg),
@@ -864,12 +873,26 @@ class _SegmentBlock extends ConsumerWidget {
     final c = context.colors;
     final locale = Localizations.localeOf(context);
     final segment = draft.segments[index];
+    final copy = routeCopyOf(context);
     final issues = draft.issuesFor(
       index,
-      routeCopyOf(context),
+      copy,
       now: validateFutureDepartures ? DateTime.now() : null,
       pastDepartureError: l.validationDateInPast,
     );
+    // One capacity answers for every leg unless the traveller said the legs
+    // differ, so each leg's field edits the value that will really be sent.
+    final sharedIssues = draft.sharedCapacityIssues(copy);
+    final capacityError = !showErrors
+        ? null
+        : draft.perLegCapacity
+        ? issues.capacity
+        : sharedIssues.capacity;
+    final parcelsError = !showErrors
+        ? null
+        : draft.perLegCapacity
+        ? issues.parcels
+        : sharedIssues.parcels;
     // A time that already has a value can only still be wrong for chronology
     // or the past, so that error shows at once; a missing one waits for the
     // first submit, like every other required field.
@@ -1151,28 +1174,36 @@ class _SegmentBlock extends ConsumerWidget {
                   ),
                 ),
 
-              AppTextField(
-                label: l.journeyCapacity,
-                controller: segment.capacity,
-                isRequired: true,
-                enabled: enabled,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              // The shared capacity is asked once, on the first leg: one
+              // controller must not drive several fields at the same time.
+              if (draft.perLegCapacity || index == 0) ...[
+                AppTextField(
+                  label: l.journeyCapacity,
+                  controller: draft.perLegCapacity
+                      ? segment.capacity
+                      : draft.sharedCapacity,
+                  isRequired: true,
+                  enabled: enabled,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  errorText: capacityError,
+                  onChanged: (_) => draft.touch(),
+                  unit: l.requestWeightUnit,
                 ),
-                errorText: gated?.capacity,
-                onChanged: (_) => draft.touch(),
-                unit: l.requestWeightUnit,
-              ),
 
-              _MoreCapacity(
-                // Keyed on the leg so a reorder never hands one leg's open
-                // disclosure to another.
-                key: ObjectKey(segment),
-                segment: segment,
-                enabled: enabled,
-                parcelsError: gated?.parcels,
-                onChanged: draft.touch,
-              ),
+                _MoreCapacity(
+                  // Keyed on the leg so a reorder never hands one leg's open
+                  // disclosure to another.
+                  key: ObjectKey(segment),
+                  controller: draft.perLegCapacity
+                      ? segment.parcels
+                      : draft.sharedParcels,
+                  enabled: enabled,
+                  parcelsError: parcelsError,
+                  onChanged: draft.touch,
+                ),
+              ],
             ],
           ),
         ),
@@ -1349,18 +1380,18 @@ class _OtherDurationSheetState extends State<_OtherDurationSheet> {
   }
 }
 
-/// The optional per-leg parcel limit behind a disclosure: most people only
-/// ever type a weight, so it stays out of the way until asked for.
+/// The optional parcel limit behind a disclosure: most people only ever type
+/// a weight, so it stays out of the way until asked for.
 class _MoreCapacity extends StatefulWidget {
   const _MoreCapacity({
-    required this.segment,
+    required this.controller,
     required this.enabled,
     required this.onChanged,
     this.parcelsError,
     super.key,
   });
 
-  final RouteSegmentDraft segment;
+  final TextEditingController controller;
   final bool enabled;
   final String? parcelsError;
   final VoidCallback onChanged;
@@ -1370,7 +1401,7 @@ class _MoreCapacity extends StatefulWidget {
 }
 
 class _MoreCapacityState extends State<_MoreCapacity> {
-  late bool _open = widget.segment.hasExtraCapacity;
+  late bool _open = widget.controller.text.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -1406,7 +1437,7 @@ class _MoreCapacityState extends State<_MoreCapacity> {
           const SizedBox(height: AppSpace.md),
           AppTextField(
             label: l.routeParcelsLabel,
-            controller: widget.segment.parcels,
+            controller: widget.controller,
             enabled: widget.enabled,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],

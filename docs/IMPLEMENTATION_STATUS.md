@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: capacity typed once, quick pickup times, forms open at the top (2026-12-03)
+
+- A trip's capacity is entered once and sent on every leg; separate values per leg only when the
+  traveler says they differ. A stop's pickup time stays optional, with 1 h and 2 h quick choices
+  relative to the traveler's own times.
+- The parcel form opens every step at its top and scrolls a refused step to its first missing field.
+  See the [phase record](PHASE_R3C_FORMS_PART1.md).
+
 ## Wassla round 3: a trip between the parcel's two countries is a partial match (2026-12-03)
 
 - The extra distance comparisons in route alternatives now apply only to domestic parcels, so a trip
