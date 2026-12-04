@@ -9,19 +9,23 @@ list card or list row names cities only, and this module is the one home of
 that rule:
 
 - **Algeria:** the wilaya (`Alger Centre`, `Bab Ezzouar` and `Hydra` all read
-  `Alger`). Only a parent the catalogue records as a wilaya counts; a commune
+  `Alger`), in the reader's language (the wilaya's reviewed Arabic name for
+  Arabic). Only a parent the catalogue records as a wilaya counts; a commune
   without one names nothing rather than a daïra or its own name.
-- **Germany:** the name before the first comma. Destatis appends a status or
-  epithet after it (`Berlin, Stadt`, `München, Landeshauptstadt`,
+- **Germany:** the reviewed name for the reader's language when one is set,
+  else the name before the first comma. Destatis appends a status or epithet
+  after it (`Berlin, Stadt`, `München, Landeshauptstadt`,
   `Erkrath, Fundort des Neanderthalers, Stadt`), always as `", "` except in one
   row written without the space (`Ebstorf,Klosterflecken`), so the split is on
   the comma itself.
-- **Spain:** INE postposes the article (`Coruña, A`,
+- **Spain:** the reviewed name for the reader's language when one is set, else
+  today's cleanup: INE postposes the article (`Coruña, A`,
   `Palmas de Gran Canaria, Las`, `Alfàs del Pi, l'`); it moves to the front,
   part by part around the slash of an official bilingual name, which is kept
   (`Alacant/Alicante`). A comma that is not followed by an article is part of
   the name (`Saus, Camallera i Llampaies`) and stays.
-- **France and anywhere else:** the commune's own name.
+- **France and anywhere else:** the place's reviewed name for the reader's
+  language, else its own official name.
 - **An airport** reads as the city it serves. An airport with no active
   primary served mapping names nothing: it fails closed, exactly as
   `Place.resolve_matching_locality` does.
@@ -78,12 +82,18 @@ def city_name(place: Place | None) -> str:
     country = place.country_id
     if country == "DZ":
         parent = place.parent if place.parent_id else None
-        return parent.name if parent is not None and parent.admin_level == WILAYA else ""
+        return (
+            parent.display_name
+            if parent is not None and parent.admin_level == WILAYA
+            else ""
+        )
     if country == "DE":
-        return place.name.split(",", 1)[0].strip()
+        return place.localized_name or place.name.split(",", 1)[0].strip()
     if country == "ES":
-        return "/".join(_spanish_part(part) for part in place.name.split("/"))
-    return place.name
+        return place.localized_name or "/".join(
+            _spanish_part(part) for part in place.name.split("/")
+        )
+    return place.display_name
 
 
 def card_place(place: Place | None) -> dict | None:

@@ -208,10 +208,10 @@ class AdminRequestSerializer(serializers.ModelSerializer):
         source="delivery_location.public_label", read_only=True, allow_null=True
     )
     pickup_place_name = serializers.CharField(
-        source="pickup_place.display_label", read_only=True, allow_null=True
+        source="pickup_place.official_label", read_only=True, allow_null=True
     )
     delivery_place_name = serializers.CharField(
-        source="delivery_place.display_label", read_only=True, allow_null=True
+        source="delivery_place.official_label", read_only=True, allow_null=True
     )
 
     class Meta:
@@ -262,10 +262,10 @@ class AdminJourneyLegSerializer(serializers.ModelSerializer):
     origin = AdminLocationSerializer(read_only=True)
     destination = AdminLocationSerializer(read_only=True)
     origin_place_name = serializers.CharField(
-        source="origin_place.display_label", read_only=True, allow_null=True
+        source="origin_place.official_label", read_only=True, allow_null=True
     )
     destination_place_name = serializers.CharField(
-        source="destination_place.display_label", read_only=True, allow_null=True
+        source="destination_place.official_label", read_only=True, allow_null=True
     )
     proof_count = serializers.IntegerField(read_only=True)
     pending_proof_count = serializers.IntegerField(read_only=True)
@@ -300,10 +300,10 @@ class AdminJourneySerializer(serializers.ModelSerializer):
     start_location = AdminLocationSerializer(read_only=True)
     destination_location = AdminLocationSerializer(read_only=True)
     start_place_name = serializers.CharField(
-        source="start_place.display_label", read_only=True, allow_null=True
+        source="start_place.official_label", read_only=True, allow_null=True
     )
     destination_place_name = serializers.CharField(
-        source="destination_place.display_label", read_only=True, allow_null=True
+        source="destination_place.official_label", read_only=True, allow_null=True
     )
     legs = AdminJourneyLegSerializer(many=True, read_only=True)
 

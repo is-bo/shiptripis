@@ -2,7 +2,7 @@
 ///
 /// Phase 8C could only show a bare parent name, because the geography API did
 /// not serve the parent's `admin_level`. "Jijel" over "Jijel" told a reader
-/// nothing; "Jijel Wilaya" tells them the row is a commune inside a wilaya of
+/// nothing; "Jijel Province" tells them the row is a commune inside a wilaya of
 /// the same name. The tier is always the reviewed source's — a tier the
 /// catalogue does not name, or one this app has no phrasing for, falls back to
 /// the bare name rather than being inferred from the country.
@@ -58,7 +58,7 @@ void main() {
     tester,
   ) async {
     // Same name, different tier: the case that read as two copies of one word.
-    expect(await _context(tester, _place()), 'Jijel Wilaya');
+    expect(await _context(tester, _place()), 'Jijel Province');
   });
 
   testWidgets('each launch country gets its own tier word', (tester) async {

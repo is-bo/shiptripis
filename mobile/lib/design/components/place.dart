@@ -16,7 +16,7 @@
 ///   carries the same name (Jijel in Jijel, Sétif in Sétif) would otherwise
 ///   render as two stacked copies of one word, which reads as a choice
 ///   between two versions of the same place. The catalogue's parent tier
-///   separates them — "Jijel" over "Jijel Wilaya" — and where the source
+///   separates them — "Jijel" over "Jijel Province" — and where the source
 ///   records no tier, the country is shown instead.
 ///
 /// Nothing here decides matching. The catalogue's `matching_locality` is the
@@ -65,7 +65,7 @@ String placeLabel(CanonicalPlace place) {
 }
 
 /// The parent's name qualified by its own administrative tier — "Jijel
-/// Wilaya", "Nord department", "Madrid province".
+/// Province", "Nord department", "Madrid province".
 ///
 /// The tier is the catalogue's `parent_admin_level`, served from the reviewed
 /// source. A tier the catalogue does not name, or one this app has no phrasing
@@ -92,7 +92,7 @@ String placeContext(BuildContext context, CanonicalPlace place) {
   if (parent.isEmpty) return country;
   final tiered = parentTierLabel(l, parent, place.parentAdminLevel);
   // A parent that only repeats the name says nothing — unless its tier makes
-  // it a different thing: the commune Jijel sits inside Jijel Wilaya, and
+  // it a different thing: the commune Jijel sits inside Jijel Province, and
   // saying so is more use than falling back to "Algeria".
   if (_sameName(tiered, place.name)) return country;
   return tiered;

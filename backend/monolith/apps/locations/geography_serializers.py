@@ -14,6 +14,7 @@ class GeographyCountrySerializer(serializers.ModelSerializer):
 
 class GeographyPlaceSerializer(serializers.ModelSerializer):
     country_code = serializers.CharField(source="country.code", read_only=True)
+    name = serializers.CharField(source="display_name", read_only=True)
     display_label = serializers.CharField(read_only=True)
     time_zone = serializers.CharField(read_only=True)
     place_type_label = serializers.CharField(
@@ -21,7 +22,7 @@ class GeographyPlaceSerializer(serializers.ModelSerializer):
     )
     parent_id = serializers.IntegerField(read_only=True)
     parent_name = serializers.CharField(
-        source="parent.name", read_only=True, allow_null=True
+        source="parent.display_name", read_only=True, allow_null=True
     )
     # The parent's own tier, straight from the reviewed source (``wilaya``,
     # ``department``, ``province``, ``state``, ...).  A client can name the
@@ -99,12 +100,14 @@ class GeographyPlaceSerializer(serializers.ModelSerializer):
         locality = mapping.locality
         return {
             "id": locality.id,
-            "name": locality.name,
+            "name": locality.display_name,
             "display_label": locality.display_label,
             "place_type": locality.place_type,
             "admin_level": locality.admin_level,
             "parent_id": locality.parent_id,
-            "parent_name": locality.parent.name if locality.parent_id else None,
+            "parent_name": (
+                locality.parent.display_name if locality.parent_id else None
+            ),
             "parent_admin_level": (
                 locality.parent.admin_level if locality.parent_id else None
             ),
@@ -116,12 +119,12 @@ class GeographyPlaceSerializer(serializers.ModelSerializer):
             if obj.place_type == Place.PlaceType.AIRPORT
             else {
                 "id": obj.id,
-                "name": obj.name,
+                "name": obj.display_name,
                 "display_label": obj.display_label,
                 "place_type": obj.place_type,
                 "admin_level": obj.admin_level,
                 "parent_id": obj.parent_id,
-                "parent_name": obj.parent.name if obj.parent_id else None,
+                "parent_name": obj.parent.display_name if obj.parent_id else None,
                 "parent_admin_level": (
                     obj.parent.admin_level if obj.parent_id else None
                 ),
@@ -157,7 +160,7 @@ class GeographyPlaceSerializer(serializers.ModelSerializer):
             return None
         return {
             "id": context.id,
-            "name": context.name,
+            "name": context.display_name,
             "display_label": context.display_label,
         }
 

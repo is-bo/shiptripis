@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.utils import translation
 
 from .geography import normalize_search_name
 from .time_zones import time_zone_for
@@ -23,6 +24,10 @@ country_code_validator = RegexValidator(
     regex=r"^[A-Z]{2}$",
     message="Use an uppercase ISO 3166-1 alpha-2 country code.",
 )
+
+
+def _joined_label(name: str, parent_name: str | None) -> str:
+    return f"{name} · {parent_name}" if parent_name else name
 
 
 class Location(models.Model):
@@ -348,6 +353,11 @@ class Place(models.Model):
     source_id = models.CharField(max_length=160)
     source_version = models.CharField(max_length=96)
     name = models.CharField(max_length=255)
+    #: Reviewed names for the languages a reader expects (R3F). Blank means
+    #: the official name is what that reader sees.
+    name_ar = models.CharField(max_length=255, blank=True, default="")
+    name_fr = models.CharField(max_length=255, blank=True, default="")
+    name_en = models.CharField(max_length=255, blank=True, default="")
     normalized_name = models.CharField(max_length=255, editable=False)
     parent = models.ForeignKey(
         "self",
@@ -486,10 +496,38 @@ class Place(models.Model):
             raise ValidationError(errors)
 
     @property
+    def localized_name(self) -> str:
+        """The reviewed name for the active language, or empty when absent.
+
+        The one place the active language selects a name column: read-time
+        projections use it (or `display_name`) instead of `name`. Persisted
+        text never calls it.
+        """
+
+        language = (translation.get_language() or "")[:2]
+        if language in {"ar", "fr", "en"}:
+            return getattr(self, f"name_{language}")
+        return ""
+
+    @property
+    def display_name(self) -> str:
+        return self.localized_name or self.name
+
+    @property
     def display_label(self) -> str:
-        if self.parent_id and self.parent is not None:
-            return f"{self.name} · {self.parent.name}"
-        return self.name
+        parent = self.parent if self.parent_id else None
+        return _joined_label(
+            self.display_name, parent.display_name if parent is not None else None
+        )
+
+    @property
+    def official_label(self) -> str:
+        """The stable official label, for staff surfaces that never localize."""
+
+        parent = self.parent if self.parent_id else None
+        return _joined_label(
+            self.name, parent.name if parent is not None else None
+        )
 
     @property
     def time_zone(self) -> str | None:
@@ -551,7 +589,7 @@ class Place(models.Model):
         return locality
 
     def __str__(self) -> str:
-        return self.display_label
+        return self.official_label
 
 
 class PlaceAlternateName(models.Model):

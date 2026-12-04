@@ -413,7 +413,7 @@ void main() {
     );
 
     // Untiered, a same-named wilaya is only a duplicate. With the
-    // catalogue's tier it becomes "Jijel Wilaya" instead; that is covered
+    // catalogue's tier it becomes "Jijel Province" instead; that is covered
     // in test/design/place_tier_test.dart.
     // A commune whose wilaya actually adds information still shows it.
     expect(
