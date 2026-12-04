@@ -45,7 +45,9 @@ class PayoutMethodsScreen extends ConsumerStatefulWidget {
 class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
     with WidgetsBindingObserver {
   AccountSession? _hostedSession;
-  bool _isActionBusy = false;
+
+  /// The action running now: only its own button shows loading.
+  Object? _busyAction;
 
   @override
   void initState() {
@@ -123,11 +125,17 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
   }
 
   Future<void> _run(
+    Object key,
     Future<void> Function(PaymentRepository, AccountSession) action,
   ) async {
     final session = ref.read(accountSessionProvider);
-    if (_isActionBusy || session == null) return;
-    setState(() => _isActionBusy = true);
+    // One action at a time, and none on a summary still being re-read.
+    if (_busyAction != null ||
+        ref.read(payoutMethodsProvider).isLoading ||
+        session == null) {
+      return;
+    }
+    setState(() => _busyAction = key);
     try {
       await action(ref.read(paymentRepositoryProvider), session);
     } on Object catch (error) {
@@ -149,12 +157,12 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         AppSnack.failure(context, error);
       }
     } finally {
-      if (mounted) setState(() => _isActionBusy = false);
+      if (mounted) setState(() => _busyAction = null);
     }
   }
 
   Future<void> _choose(PayoutMethodsSummary shown, PayoutPreference choice) =>
-      _run((repo, session) async {
+      _run(choice, (repo, session) async {
         if (!shown.canChoose(choice)) return;
         final country = choice == PayoutPreference.dzdOnly
             ? null
@@ -183,7 +191,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
   );
 
   Future<void> _handleEurAction(PayoutMethodsSummary shown, String action) =>
-      _run((repo, session) async {
+      _run(action, (repo, session) async {
         final eur = shown.eur;
         if (!shown.setupAvailable || eur == null || !eur.can(action)) return;
         switch (action) {
@@ -245,8 +253,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
   Widget build(BuildContext context) {
     final l = L.of(context);
     final summaryAsync = ref.watch(payoutMethodsProvider);
-    final busy =
-        _isActionBusy || summaryAsync.isLoading || summaryAsync.hasError;
+    final busy = summaryAsync.hasError;
 
     return AppScaffold(
       topBar: AppTopBar(title: l.payoutMethodsTitle, showBack: true),
@@ -287,6 +294,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                 : _EurCard(
                     eur: eur,
                     isBusy: busy || !summary.setupAvailable,
+                    busyAction: _busyAction,
                     setupAvailable: summary.setupAvailable,
                     canConfigure: canConfigureEur,
                     onAction: (action) => _handleEurAction(summary, action),
@@ -303,6 +311,8 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     dzd: dzd,
                     setupAvailable: summary.setupAvailable,
                     isBusy: busy || !summary.setupAvailable,
+                    actionRunning: _busyAction != null,
+                    consentLoading: _busyAction == dzdChoice,
                     keepsEur: keepsEur,
                     onConsent:
                         !wantsDzd &&
@@ -468,6 +478,7 @@ class _EurCard extends StatelessWidget {
   const _EurCard({
     required this.eur,
     required this.isBusy,
+    required this.busyAction,
     required this.setupAvailable,
     required this.canConfigure,
     required this.onAction,
@@ -475,6 +486,7 @@ class _EurCard extends StatelessWidget {
 
   final EurPayoutMethod eur;
   final bool isBusy;
+  final Object? busyAction;
   final bool setupAvailable;
   final bool canConfigure;
   final ValueChanged<String> onAction;
@@ -590,6 +602,7 @@ class _EurCard extends StatelessWidget {
       label: label,
       variant: variant,
       icon: icon,
+      isLoading: busyAction == action,
       onPressed: isBusy ? null : () => onAction(action),
     );
   }
@@ -603,6 +616,8 @@ class _DzdCard extends StatelessWidget {
   const _DzdCard({
     required this.dzd,
     required this.isBusy,
+    required this.actionRunning,
+    required this.consentLoading,
     required this.setupAvailable,
     required this.keepsEur,
     this.onConsent,
@@ -610,6 +625,8 @@ class _DzdCard extends StatelessWidget {
 
   final DzdPayoutMethod dzd;
   final bool isBusy;
+  final bool actionRunning;
+  final bool consentLoading;
   final bool setupAvailable;
   final bool keepsEur;
   final VoidCallback? onConsent;
@@ -737,6 +754,7 @@ class _DzdCard extends StatelessWidget {
             AppButton(
               label: l.payoutDzdConsentAction,
               variant: AppButtonVariant.secondary,
+              isLoading: consentLoading,
               onPressed: isBusy ? null : onConsent,
             ),
           ],
@@ -765,7 +783,9 @@ class _DzdCard extends StatelessWidget {
       icon: icon,
       onPressed: isBusy
           ? null
-          : () => context.pushNamed(Routes.dzdProfileSetup),
+          : () {
+              if (!actionRunning) context.pushNamed(Routes.dzdProfileSetup);
+            },
     );
   }
 }
