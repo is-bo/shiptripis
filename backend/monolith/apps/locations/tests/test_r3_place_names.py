@@ -200,6 +200,16 @@ class DisplayNameTests(PlaceNamesFixture, TestCase):
                 self.assertEqual(row["name"], expected)
                 self.assertEqual(row["display_label"], expected)
 
+    def test_a_localized_answer_varies_on_the_language_and_staff_ones_do_not(self):
+        # The sea catalogue is publicly cached: a cache must not serve one
+        # language's names to another.
+        member = APIClient().get(
+            reverse("geography-sea-crossings"), HTTP_ACCEPT_LANGUAGE="ar"
+        )
+        self.assertIn("Accept-Language", member.headers.get("Vary", ""))
+        staff = APIClient().get("/api/admin/", HTTP_ACCEPT_LANGUAGE="ar")
+        self.assertNotIn("Accept-Language", staff.headers.get("Vary", ""))
+
     def test_an_unsupported_language_falls_back_to_the_official_name(self):
         response = APIClient().get(
             reverse("geography-places"),

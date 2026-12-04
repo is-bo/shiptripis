@@ -11,6 +11,7 @@ from django.conf import settings
 from django.db import connections
 from django.http import HttpRequest, HttpResponse
 from django.utils import translation
+from django.utils.cache import patch_vary_headers
 
 logger = logging.getLogger("shiptrip.request")
 performance_logger = logging.getLogger("shiptrip.performance")
@@ -67,7 +68,10 @@ class RequestLanguageMiddleware:
             return self.get_response(request)
         language = translation.get_language_from_request(request)
         with translation.override(language):
-            return self.get_response(request)
+            response = self.get_response(request)
+        # The same URL answers per language: no cache may reuse one for another.
+        patch_vary_headers(response, ("Accept-Language",))
+        return response
 
 
 class RequestIDMiddleware:
