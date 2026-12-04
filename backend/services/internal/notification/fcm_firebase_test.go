@@ -224,6 +224,82 @@ func TestFirebaseSenderSend(t *testing.T) {
 		}
 	})
 
+	t.Run("data-only push carries no notification block and keeps the iOS alert", func(t *testing.T) {
+		fake := &fakeMulticaster{resp: &messaging.BatchResponse{
+			SuccessCount: 2,
+			FailureCount: 0,
+			Responses: []*messaging.SendResponse{
+				{Success: true, MessageID: "m1"},
+				{Success: true, MessageID: "m2"},
+			},
+		}}
+		s := newTestSender(fake)
+		p := samplePayload()
+		p.AndroidDataOnly = true
+		p.CollapseKey = "shiptrip_activity"
+		p.APNSCategory = "wassla.reminder.DRIVE.departed"
+		if _, err := s.Send(ctx, p); err != nil {
+			t.Fatalf("Send = %v, want nil", err)
+		}
+		msg := fake.gotMsg
+		if msg.Notification != nil {
+			t.Fatalf("notification = %+v, want none for a data-only push", msg.Notification)
+		}
+		if msg.Android == nil || msg.Android.Priority != "high" {
+			t.Fatalf("android config = %+v, want high priority", msg.Android)
+		}
+		if msg.Android.Notification != nil {
+			t.Fatalf("android notification = %+v, want none so the app renders it", msg.Android.Notification)
+		}
+		if msg.Android.CollapseKey != "shiptrip_activity" {
+			t.Fatalf("collapse key = %q, want shiptrip_activity", msg.Android.CollapseKey)
+		}
+		if msg.APNS == nil || msg.APNS.Payload == nil || msg.APNS.Payload.Aps == nil || msg.APNS.Payload.Aps.Alert == nil {
+			t.Fatalf("apns = %+v, want a visible alert for iOS", msg.APNS)
+		}
+		if alert := msg.APNS.Payload.Aps.Alert; alert.Title != "hi" || alert.Body != "there" {
+			t.Fatalf("apns alert = %+v, want 'hi'/'there'", alert)
+		}
+		if got := msg.APNS.Payload.Aps.Category; got != "wassla.reminder.DRIVE.departed" {
+			t.Fatalf("apns category = %q, want wassla.reminder.DRIVE.departed", got)
+		}
+		if msg.Data["route"] != "/chat/7" {
+			t.Fatalf("data = %+v, want route '/chat/7'", msg.Data)
+		}
+	})
+
+	t.Run("without the flag the visible shape is unchanged", func(t *testing.T) {
+		fake := &fakeMulticaster{resp: &messaging.BatchResponse{
+			SuccessCount: 2,
+			FailureCount: 0,
+			Responses: []*messaging.SendResponse{
+				{Success: true, MessageID: "m1"},
+				{Success: true, MessageID: "m2"},
+			},
+		}}
+		s := newTestSender(fake)
+		p := samplePayload()
+		// A category on a normal push changes nothing: only the data-only
+		// shape has an APNs alert to carry it.
+		p.APNSCategory = "wassla.reminder.DRIVE.departed"
+		if _, err := s.Send(ctx, p); err != nil {
+			t.Fatalf("Send = %v, want nil", err)
+		}
+		msg := fake.gotMsg
+		if msg.Notification == nil || msg.Notification.Title != "hi" || msg.Notification.Body != "there" {
+			t.Fatalf("notification = %+v, want title 'hi' and body 'there'", msg.Notification)
+		}
+		if msg.Android == nil || msg.Android.Priority != "normal" {
+			t.Fatalf("android config = %+v, want normal priority", msg.Android)
+		}
+		if msg.Android.Notification == nil || msg.Android.Notification.ChannelID != "messages" {
+			t.Fatalf("android notification = %+v, want messages channel", msg.Android.Notification)
+		}
+		if msg.APNS != nil {
+			t.Fatalf("apns = %+v, want none without the flag", msg.APNS)
+		}
+	})
+
 	t.Run("per-token failures never log registration tokens", func(t *testing.T) {
 		var logs bytes.Buffer
 		fake := &fakeMulticaster{resp: &messaging.BatchResponse{
@@ -264,6 +340,29 @@ func TestTransientRetryPayload(t *testing.T) {
 	}
 	if _, err := subsetPayload(samplePayload(), []int{2}); err == nil {
 		t.Fatal("out-of-range retry index should fail")
+	}
+}
+
+// The stream contract: Django marks the leg-reminder push data-only, and the
+// worker must read that flag back off the entry.
+func TestDecodePayloadAndroidDataOnly(t *testing.T) {
+	raw := `{"event_id":"evt-9","user_id":7,"tokens":["tok"],"device_ids":[101],` +
+		`"token_fingerprints":["fp"],"session_ids":["sign-in"],` +
+		`"title":"Have you boarded your flight?","body":"Confirm it.",` +
+		`"android_data_only":true,"apns_category":"wassla.reminder.FLIGHT.departed",` +
+		`"data":{"answer_token":"signed-token","leg_id":"4"}}`
+	p, err := decodePayload(map[string]any{"payload": raw})
+	if err != nil {
+		t.Fatalf("decodePayload = %v, want nil", err)
+	}
+	if !p.AndroidDataOnly {
+		t.Fatal("android_data_only = false, want true")
+	}
+	if p.APNSCategory != "wassla.reminder.FLIGHT.departed" {
+		t.Fatalf("apns_category = %q, want wassla.reminder.FLIGHT.departed", p.APNSCategory)
+	}
+	if p.Data["answer_token"] != "signed-token" {
+		t.Fatalf("data = %+v, want the answer token", p.Data)
 	}
 }
 

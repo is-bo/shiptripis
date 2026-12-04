@@ -306,6 +306,51 @@ class JourneyLegProgress(models.Model):
         return f"Progress #{self.pk} {self.kind} on leg #{self.leg_id}"
 
 
+class JourneyLegReminderAnswer(models.Model):
+    """One leg-reminder push answered from a notification button (R3).
+
+    The push carries a server-signed capability naming this notification and
+    the phone it was sent to; answering it reports the step or snoozes the
+    question without opening the app. The row is the single-use record: one
+    row per notification id, and the unique index is what makes a replayed
+    token answer nothing. `notification_id` is a plain integer, not a foreign
+    key, so the record outlives an inbox purge.
+    """
+
+    class Answer(models.TextChoices):
+        YES = "yes", "Yes"
+        LATER = "later", "Ask me later"
+
+    class Result(models.TextChoices):
+        REPORTED = "reported", "Reported"
+        ALREADY_ANSWERED = "already_answered", "Already answered"
+        SNOOZED = "snoozed", "Snoozed"
+
+    notification_id = models.BigIntegerField(unique=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    device = models.ForeignKey(
+        "notifications.PushDevice",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="+",
+    )
+    leg = models.ForeignKey(
+        "trips.JourneyLeg", on_delete=models.CASCADE, related_name="+"
+    )
+    kind = models.CharField(max_length=10, choices=JourneyLegProgress.Kind.choices)
+    answer = models.CharField(max_length=8, choices=Answer.choices)
+    result = models.CharField(max_length=16, choices=Result.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "trips_journey_leg_reminder_answer"
+
+    def __str__(self) -> str:
+        return f"Reminder answer #{self.pk} {self.kind} ({self.result})"
+
+
 class JourneyScheduleChange(models.Model):
     """New times for an active journey, and the senders' answers (spec 12, L9A).
 

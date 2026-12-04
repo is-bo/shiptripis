@@ -10220,6 +10220,30 @@ abstract class L {
   /// **'I\'m running late'**
   String get progressRunningLate;
 
+  /// The reminder's answer reached the server. It replaces the reminder notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Done. Your senders can see it.'**
+  String get reminderAnswerSent;
+
+  /// The traveler asked the reminder to come back later. It replaces the reminder notification.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll ask you again at {time}.'**
+  String reminderAnswerSnoozed(String time);
+
+  /// The reminder was answered somewhere else already. It replaces the reminder notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Already answered. Open Wassla to see your trip.'**
+  String get reminderAnswerAlready;
+
+  /// The reminder's answer could not reach the server; tapping the notification opens the question.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t send your answer. Tap to answer in Wassla.'**
+  String get reminderAnswerFailed;
+
   /// No description provided for @progressDelayTitle.
   ///
   /// In en, this message translates to:

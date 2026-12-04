@@ -6005,6 +6005,23 @@ class LFr extends L {
   String get progressRunningLate => 'Je suis en retard';
 
   @override
+  String get reminderAnswerSent =>
+      'C\'est fait. Vos expéditeurs peuvent le voir.';
+
+  @override
+  String reminderAnswerSnoozed(String time) {
+    return 'Nous vous redemanderons à $time.';
+  }
+
+  @override
+  String get reminderAnswerAlready =>
+      'Déjà répondu. Ouvrez Wassla pour voir votre trajet.';
+
+  @override
+  String get reminderAnswerFailed =>
+      'Votre réponse n\'a pas pu être envoyée. Touchez pour répondre dans Wassla.';
+
+  @override
   String get progressDelayTitle => 'En retard ?';
 
   @override

@@ -5922,6 +5922,22 @@ class LAr extends L {
   String get progressRunningLate => 'أنا متأخر';
 
   @override
+  String get reminderAnswerSent => 'تم. يمكن لمُرسِلي الطرود رؤية ذلك.';
+
+  @override
+  String reminderAnswerSnoozed(String time) {
+    return 'سنسألك مجددًا عند $time.';
+  }
+
+  @override
+  String get reminderAnswerAlready =>
+      'تمت الإجابة مسبقًا. افتح Wassla لرؤية رحلتك.';
+
+  @override
+  String get reminderAnswerFailed =>
+      'تعذّر إرسال إجابتك. اضغط للإجابة في Wassla.';
+
+  @override
   String get progressDelayTitle => 'هل أنت متأخر؟';
 
   @override

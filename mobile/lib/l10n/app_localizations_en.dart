@@ -5940,6 +5940,22 @@ class LEn extends L {
   String get progressRunningLate => 'I\'m running late';
 
   @override
+  String get reminderAnswerSent => 'Done. Your senders can see it.';
+
+  @override
+  String reminderAnswerSnoozed(String time) {
+    return 'We\'ll ask you again at $time.';
+  }
+
+  @override
+  String get reminderAnswerAlready =>
+      'Already answered. Open Wassla to see your trip.';
+
+  @override
+  String get reminderAnswerFailed =>
+      'We couldn\'t send your answer. Tap to answer in Wassla.';
+
+  @override
   String get progressDelayTitle => 'Running late?';
 
   @override
