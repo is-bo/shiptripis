@@ -68,6 +68,7 @@ class JourneyDetailScreen extends ConsumerStatefulWidget {
     required this.journeyId,
     this.askLegId,
     this.askKind,
+    this.askLate = false,
     super.key,
   });
 
@@ -76,6 +77,10 @@ class JourneyDetailScreen extends ConsumerStatefulWidget {
   /// Set by a reminder: open the question for this leg as a sheet.
   final int? askLegId;
   final ProgressKind? askKind;
+
+  /// Set by the reminder's "I'm running late" button: the delay sheet opens
+  /// instead of the question, when the server allows a new time.
+  final bool askLate;
 
   @override
   ConsumerState<JourneyDetailScreen> createState() =>
@@ -98,11 +103,28 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
     for (final candidate in progress.legs) {
       if (candidate.legId == legId) leg = candidate;
     }
-    final offered = leg?.nextActions.any(
+    if (leg == null) return;
+    // "I'm running late" asks for a new time, not for the question. A reminder
+    // that outlived its estimate leaves the question as it always was.
+    if (widget.askLate &&
+        (leg.canEstimateDeparture || leg.canEstimateArrival)) {
+      final delayLeg = leg;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showDelaySheet(
+          context,
+          journeyId: widget.journeyId,
+          leg: delayLeg,
+          serverTime: progress.serverTime,
+        );
+      });
+      return;
+    }
+    final questionLeg = leg;
+    final offered = questionLeg.nextActions.any(
       (a) => a.kind == kind && a.canReportNow,
     );
-    if (leg == null || offered != true) return;
-    final questionLeg = leg;
+    if (!offered) return;
     final event = questionLeg.event(kind);
     final (zone, place) = kind == ProgressKind.arrived
         ? (questionLeg.destinationTimeZone, questionLeg.destinationName)

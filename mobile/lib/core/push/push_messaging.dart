@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'firebase_options.dart';
+import 'reminder_notifications.dart';
 
 enum PushPermission {
   unavailable,
@@ -101,6 +102,13 @@ class FirebasePushMessaging implements PushMessaging {
         badge: false,
         sound: false,
       );
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          await initializeReminderNotifications();
+        } on Object {
+          // Firebase push still works; only the reminder's buttons are lost.
+        }
+      }
       return FirebasePushMessaging(messaging);
     } on Object {
       return const DisabledPushMessaging(
@@ -119,9 +127,24 @@ class FirebasePushMessaging implements PushMessaging {
   Stream<PushMessage> get foregroundMessages =>
       FirebaseMessaging.onMessage.map(PushMessage.fromRemote);
 
+  /// Taps on a push, and taps on the app's own reminder notification: both
+  /// carry the same data, so the coordinator opens the same place.
   @override
-  Stream<PushMessage> get openedMessages =>
-      FirebaseMessaging.onMessageOpenedApp.map(PushMessage.fromRemote);
+  Stream<PushMessage> get openedMessages => Stream.multi((controller) {
+    final subscriptions = [
+      FirebaseMessaging.onMessageOpenedApp.listen(
+        (message) => controller.add(PushMessage.fromRemote(message)),
+      ),
+      reminderOpenedMessages.listen(
+        (data) => controller.add(PushMessage(data: data)),
+      ),
+    ];
+    controller.onCancel = () async {
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+    };
+  }, isBroadcast: true);
 
   @override
   Stream<String> get tokenRefresh => _messaging.onTokenRefresh;
@@ -132,7 +155,11 @@ class FirebasePushMessaging implements PushMessaging {
   @override
   Future<PushMessage?> initialMessage() async {
     final message = await _messaging.getInitialMessage();
-    return message == null ? null : PushMessage.fromRemote(message);
+    if (message != null) return PushMessage.fromRemote(message);
+    // A reminder that answered "I'm running late" or was tapped after the app
+    // was killed is only known to the local-notifications plugin.
+    final data = await reminderLaunchMessage();
+    return data == null ? null : PushMessage(data: data);
   }
 
   @override
@@ -286,12 +313,17 @@ final pushMessagingProvider = Provider<PushMessaging>(
 );
 
 @pragma('vm:entry-point')
-Future<void> shipTripFirebaseBackgroundHandler(RemoteMessage _) async {
+Future<void> shipTripFirebaseBackgroundHandler(RemoteMessage message) async {
   final options = ShipTripFirebaseOptions.current;
   if (options == null) return;
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(options: options);
   }
-  // Notification payloads are rendered by the OS. Authoritative inbox state
-  // is reconciled when the app resumes or the user taps the notification.
+  // A reminder is data-only on Android and drawn by the app, with the answers
+  // its token allows. Every other payload is rendered by the OS. Authoritative
+  // inbox state is reconciled when the app resumes or the user taps.
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    final push = reminderPush(Map<String, String>.from(message.data));
+    if (push != null) await showReminderPush(push);
+  }
 }

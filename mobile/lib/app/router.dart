@@ -558,9 +558,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => JourneyDetailScreen(
           journeyId: _id(state, 'id'),
-          // A reminder names the step it asks about.
+          // A reminder names the step it asks about, and its "I'm running
+          // late" button asks for the delay sheet.
           askLegId: int.tryParse(state.uri.queryParameters['leg'] ?? ''),
           askKind: ProgressKind.parse(state.uri.queryParameters['ask']),
+          askLate: state.uri.queryParameters['late'] == '1',
         ),
         routes: [
           GoRoute(
