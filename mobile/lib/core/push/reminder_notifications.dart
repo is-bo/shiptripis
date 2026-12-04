@@ -317,24 +317,23 @@ final class ReminderFailed extends ReminderOutcome {
 /// 4xx code, a server fault, an undecodable body — is a failure, never a
 /// success.
 ReminderOutcome parseReminderAnswer(int? status, Object? body) {
-  final map = body;
-  if (status != 200 || map is! Map) return const ReminderFailed();
-  return switch (map['result']) {
+  if (status != 200 || body is! Map) return const ReminderFailed();
+  return switch (body['result']) {
     'reported' => const ReminderReported(),
     'already_answered' => const ReminderAlreadyAnswered(),
-    'snoozed' => _snoozed(map['snoozed_until']),
+    'snoozed' => _snoozed(body['snoozed_until']),
     _ => const ReminderFailed(),
   };
 }
 
 /// A snooze without a readable instant cannot be worded to the traveler, so it
-/// is reported as what it visibly is: no confirmation.
+/// never claims one.
 ReminderOutcome _snoozed(Object? raw) {
   final until = raw is String ? DateTime.tryParse(raw) : null;
   return until == null ? const ReminderFailed() : ReminderSnoozed(until);
 }
 
-/// The replacement line for one answer, in the payer's language.
+/// The replacement line for one answer, in the traveler's language.
 String reminderOutcomeText(L l, Locale locale, ReminderOutcome outcome) =>
     switch (outcome) {
       ReminderReported() => l.reminderAnswerSent,
