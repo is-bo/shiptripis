@@ -99,17 +99,35 @@ func (s *firebaseSender) Send(ctx context.Context, p FCMPayload) (SendResult, er
 	msg := &messaging.MulticastMessage{
 		Tokens: p.Tokens,
 		Data:   p.Data,
-		Notification: &messaging.Notification{
+	}
+	if p.AndroidDataOnly {
+		// Android renders this push itself from Data (it carries the answer
+		// buttons), so there is deliberately no notification block: the data
+		// reaches the app's background handler. iOS has no such handler here,
+		// so it keeps a visible alert.
+		msg.Android = &messaging.AndroidConfig{
+			Priority:    "high",
+			CollapseKey: p.CollapseKey,
+		}
+		msg.APNS = &messaging.APNSConfig{
+			Payload: &messaging.APNSPayload{
+				Aps: &messaging.Aps{
+					Alert: &messaging.ApsAlert{Title: p.Title, Body: p.Body},
+				},
+			},
+		}
+	} else {
+		msg.Notification = &messaging.Notification{
 			Title: p.Title,
 			Body:  p.Body,
-		},
-		Android: &messaging.AndroidConfig{
+		}
+		msg.Android = &messaging.AndroidConfig{
 			Priority:    "normal",
 			CollapseKey: p.CollapseKey,
 			Notification: &messaging.AndroidNotification{
 				ChannelID: p.AndroidChannelID,
 			},
-		},
+		}
 	}
 
 	resp, err := s.client.SendEachForMulticast(ctx, msg)
