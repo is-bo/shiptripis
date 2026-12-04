@@ -20,6 +20,7 @@ from .views import (
     JourneyProgressRetractView,
     JourneyProgressView,
     JourneyPublishView,
+    JourneyReminderAnswerView,
     JourneyResumeView,
 )
 
@@ -56,6 +57,11 @@ urlpatterns = [
         "journeys/progress/pending",
         JourneyProgressPendingView.as_view(),
         name="journeys-progress-pending",
+    ),
+    path(
+        "journeys/reminder-answer",
+        JourneyReminderAnswerView.as_view(),
+        name="journey-reminder-answer",
     ),
     path(
         "journeys/<int:pk>/progress",

@@ -1136,3 +1136,10 @@ class JourneyProgressSnoozeSerializer(serializers.Serializer):
     """
 
     kind = serializers.CharField(allow_blank=True)
+
+
+class JourneyReminderAnswerSerializer(serializers.Serializer):
+    """`POST /api/journeys/reminder-answer`: a push button's signed answer (R3)."""
+
+    token = serializers.CharField(max_length=512)
+    answer = serializers.ChoiceField(choices=("yes", "later"))

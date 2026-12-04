@@ -33,7 +33,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
@@ -49,6 +49,7 @@ from apps.core.storage import (
     put_object,
     storage_for,
 )
+from apps.core.throttles import GuestRateThrottle
 from apps.locations.models import AirportLocalityMapping
 
 from .models import (
@@ -70,6 +71,7 @@ from .serializers import (
     JourneyPricingSerializer,
     JourneyProgressReportSerializer,
     JourneyProgressSnoozeSerializer,
+    JourneyReminderAnswerSerializer,
     JourneySerializer,
     JourneyUpdateSerializer,
 )
@@ -83,6 +85,7 @@ from .progress import (
     snooze_question,
 )
 from .proofs import leg_requires_proof, proof_state_annotation
+from .reminder_answers import ReminderAnswerError, answer_reminder
 from .schedule_changes import (
     ScheduleChangeError,
     change_view,
@@ -739,6 +742,36 @@ class JourneyLegProgressSnoozeView(APIView):
         except ProgressError as exc:
             return _progress_refusal(exc)
         return Response(progress_view(journey))
+
+
+class JourneyReminderAnswerView(APIView):
+    """`POST`: a reminder push's buttons answer without opening the app (R3).
+
+    The signed capability in the body is the authority, so no member token is
+    read: a stale Authorization header must not turn this into a 401. The
+    view is counted on the guest bucket, by address.
+    """
+
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    throttle_classes = (GuestRateThrottle,)
+
+    def post(self, request: Request) -> Response:
+        body = JourneyReminderAnswerSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        try:
+            result = answer_reminder(
+                token=body.validated_data["token"],
+                answer=body.validated_data["answer"],
+            )
+        except ReminderAnswerError as exc:
+            return Response(
+                {"code": exc.code, "detail": exc.message},
+                status=exc.http_status,
+            )
+        except ProgressError as exc:
+            return _progress_refusal(exc)
+        return Response(result)
 
 
 class JourneyProgressRetractView(APIView):
