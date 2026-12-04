@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -133,7 +134,9 @@ final effectiveLocaleProvider = Provider<Locale>((ref) {
   final chosen = ref.watch(localeProvider);
   if (chosen != null) return chosen;
 
-  final device = WidgetsBinding.instance.platformDispatcher.locales;
+  // The engine's dispatcher, not WidgetsBinding's: a repository may ask for
+  // the locale before the first frame exists (and tests have no binding).
+  final device = PlatformDispatcher.instance.locales;
   for (final candidate in device) {
     final match = supportedLocales
         .where((l) => l.languageCode == candidate.languageCode)

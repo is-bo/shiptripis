@@ -38,10 +38,15 @@ typedef Json = Map<String, dynamic>;
 /// that sign-in's bearer only. Once another sign-in (or none) is current, it
 /// sends nothing more and drops the answers of what it sent: [SessionEnded].
 class ApiClient {
-  ApiClient({required SessionCore session, required String? sid, Dio? dio})
-    : _session = session,
-      _sid = sid,
-      _dio = dio ?? Dio() {
+  ApiClient({
+    required SessionCore session,
+    required String? sid,
+    Dio? dio,
+    String Function()? acceptLanguage,
+  }) : _session = session,
+       _sid = sid,
+       _dio = dio ?? Dio(),
+       _acceptLanguage = acceptLanguage ?? _english {
     _dio.options = _dio.options.copyWith(
       baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: AppConfig.connectTimeout,
@@ -60,12 +65,20 @@ class ApiClient {
       // failure in `_send` instead.
       validateStatus: (s) => s != null && s < 500,
     );
-    _dio.interceptors.add(_AuthInterceptor(_dio, _session, sid));
+    _dio.interceptors.add(
+      _AuthInterceptor(_dio, _session, sid, _acceptLanguage),
+    );
   }
+
+  static String _english() => 'en';
 
   final Dio _dio;
   final SessionCore _session;
   final String? _sid;
+
+  /// The language the app is showing, read at send time so a switch applies
+  /// to the next request.
+  final String Function() _acceptLanguage;
 
   /// The bearer of this client's sign-in, while it is current: for the
   /// sockets, which do not go through Dio.
@@ -515,13 +528,16 @@ class _SharedRead {
 // ---------------------------------------------------------------------------
 
 class _AuthInterceptor extends Interceptor {
-  _AuthInterceptor(this._dio, this._session, this._sid);
+  _AuthInterceptor(this._dio, this._session, this._sid, this._acceptLanguage);
 
   final Dio _dio;
   final SessionCore _session;
 
   /// The sign-in of the client; null for a guest's.
   final String? _sid;
+
+  /// Every request states the language whose names it wants back.
+  final String Function() _acceptLanguage;
 
   /// Shared across every 401 in flight, so a burst of parallel requests
   /// rotates the refresh token once instead of racing and blacklisting it.
@@ -549,6 +565,7 @@ class _AuthInterceptor extends Interceptor {
   /// sent with anyone else's token.
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    options.headers['Accept-Language'] = _acceptLanguage();
     final sid = _sid;
     if (sid == null ||
         _isAuthEndpoint(options.path) ||

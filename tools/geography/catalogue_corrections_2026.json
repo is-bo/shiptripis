@@ -1,0 +1,143 @@
+{
+  "format_version": 1,
+  "about": "Reviewed corrections applied after normalization. Each row names the record by its stable source identity and states the official name it must currently carry, so a correction can never land on the wrong record. A row whose record already carries every corrected value is a no-op, so applying the file twice changes nothing.",
+  "commune_records": [
+    {
+      "source": "algeria-commune",
+      "source_id": "1213",
+      "expect_name": "El Ogla El Melha",
+      "name": "El Ogla",
+      "parent_source_id": "12",
+      "ar": "العقلة",
+      "evidence": "ONS CGN 2021 W/C 1213 = El Ogla, wilaya 12; point 35.1886, 7.4689 (current point within 1 km, kept); the supplement rows were cross-assigned: row 378 (postal 12015, wilaya 12) is El Ogla",
+      "metadata": {
+        "supplement_id": 378,
+        "supplement_postal_code": "12015"
+      }
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "1215",
+      "expect_name": "El Ogla",
+      "name": "El Ogla El Melha",
+      "parent_source_id": "62",
+      "ar": "العقلة المالحة",
+      "latitude": 35.12194,
+      "longitude": 7.95111,
+      "evidence": "ONS CGN 2021 W/C 1215 = El Ogla El Melha; JORADP 2026 moves it to wilaya 62 Bir El Ater; town point per Wikipedia (El Ogla el Malha); row 376 (postal 62013, wilaya 62) is El Ogla El Melha",
+      "metadata": {
+        "supplement_id": 376,
+        "supplement_postal_code": "62013"
+      }
+    }
+  ],
+  "commune_points": [
+    {
+      "source": "algeria-commune",
+      "source_id": "0104",
+      "expect_name": "Reggane",
+      "latitude": 26.7207,
+      "longitude": 0.1752,
+      "evidence": "town point; the supplied point is 474 km away"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "0323",
+      "expect_name": "El Haouita",
+      "latitude": 33.648333,
+      "longitude": 2.449722,
+      "ar": "الحويطة",
+      "evidence": "town point; the supplied point and Arabic name are El Haouaria in Tunisia"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "0324",
+      "expect_name": "Sidi Bouzid",
+      "latitude": 34.342778,
+      "longitude": 2.261389,
+      "evidence": "Sidi Bouzid (Laghouat); the supplied point is Sidi Bouzid in Tunisia"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "0561",
+      "expect_name": "Larbaa",
+      "latitude": 35.355278,
+      "longitude": 6.145,
+      "evidence": "Larbaa (Batna); the supplied point is Larbaa (Blida)"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "2113",
+      "expect_name": "Ouled Attia",
+      "latitude": 36.9944,
+      "longitude": 6.3413,
+      "evidence": "Ouled Attia (Skikda); the supplied point is 410 km away"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "4906",
+      "expect_name": "Deldoul",
+      "latitude": 28.7702173,
+      "longitude": 0.0518055,
+      "evidence": "Deldoul (Timimoun); the supplied point is the Djelfa homonym"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "5001",
+      "expect_name": "Bordj Badji Mokhtar",
+      "latitude": 21.3303,
+      "longitude": 0.954,
+      "evidence": "town point; the supplied point is 536 km away"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "5002",
+      "expect_name": "Timiaouine",
+      "latitude": 20.444722,
+      "longitude": 1.798611,
+      "evidence": "town point"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "5103",
+      "expect_name": "Besbes",
+      "latitude": 34.15,
+      "longitude": 4.9833,
+      "evidence": "Besbes (Ouled Djellal); the supplied point is the El Tarf homonym"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "5206",
+      "expect_name": "Tabalbala",
+      "latitude": 29.41005,
+      "longitude": -3.25261,
+      "evidence": "town point; the supplied point is 271 km away"
+    }
+  ],
+  "airport_parents": [
+    {
+      "iata": "BMW",
+      "parent_source": "algeria-wilaya",
+      "parent_source_id": "50",
+      "evidence": "Bordj Badji Mokhtar airport is in wilaya 50 Bordj Badji Mokhtar (national numbering; the ISO region number was imported)"
+    },
+    {
+      "iata": "ELG",
+      "parent_source": "algeria-wilaya",
+      "parent_source_id": "58",
+      "evidence": "El Golea airport is in wilaya 58 El Meniaa"
+    },
+    {
+      "iata": "INZ",
+      "parent_source": "algeria-wilaya",
+      "parent_source_id": "53",
+      "evidence": "In Salah airport is in wilaya 53 In Salah"
+    },
+    {
+      "iata": "TMX",
+      "parent_source": "algeria-wilaya",
+      "parent_source_id": "49",
+      "evidence": "Timimoun airport is in wilaya 49 Timimoun"
+    }
+  ]
+}

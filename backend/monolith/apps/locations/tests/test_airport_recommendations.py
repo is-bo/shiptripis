@@ -161,7 +161,9 @@ class NearbyAirportSearchTests(APITestCase):
         self.assertEqual(results[0]["source_id"], "1601")
         airport = next(row for row in results if row["iata_code"] == "ALG")
         self.assertEqual(airport["search_relation"], "serves_place")
-        self.assertEqual(airport["search_context"]["name"], "Alger Centre")
+        # R3F: no Accept-Language still means English, so the reader sees the
+        # reviewed English name of the commune.
+        self.assertEqual(airport["search_context"]["name"], "Algiers")
         self.assertEqual(
             airport["matching_locality"]["id"],
             Place.objects.get(source="algeria-commune", source_id="1601").id,

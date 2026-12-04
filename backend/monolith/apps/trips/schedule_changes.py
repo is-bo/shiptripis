@@ -1058,8 +1058,8 @@ def _legs_view(
             "leg_id": leg.pk,
             "position": leg.position,
             "mode": leg.mode,
-            "origin_name": leg.origin_place.name if leg.origin_place else "",
-            "destination_name": leg.destination_place.name
+            "origin_name": leg.origin_place.display_name if leg.origin_place else "",
+            "destination_name": leg.destination_place.display_name
             if leg.destination_place
             else "",
             "origin_time_zone": leg.origin_place.time_zone

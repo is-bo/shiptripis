@@ -272,6 +272,21 @@ class Command(BaseCommand):
                 place.place_type = place_type
                 place.source_version = version
                 place.name = _required(row, "name", version)
+                display_names = row.get("display_names")
+                if display_names is None:
+                    display_names = {}
+                elif not isinstance(display_names, dict) or any(
+                    not isinstance(value, str) for value in display_names.values()
+                ):
+                    raise CommandError(
+                        f"display_names must be an object of strings for "
+                        f"{source}:{source_id}."
+                    )
+                # Always assigned, so a name that disappeared from the
+                # catalogue is cleared rather than kept stale.
+                place.name_ar = display_names.get("ar", "")
+                place.name_fr = display_names.get("fr", "")
+                place.name_en = display_names.get("en", "")
                 place.admin_level = str(row.get("admin_level") or "")[:48]
                 place.latitude, place.longitude = _coordinates(row)
                 place.iata_code = str(row.get("iata_code") or "").upper()

@@ -201,7 +201,7 @@ def _public_place_summary(place: Place | None) -> dict | None:
     locality_id = _matching_locality_id(place)
     return {
         "id": place.pk,
-        "name": place.name,
+        "name": place.display_name,
         "display_label": place.display_label,
         "place_type": place.place_type,
         "country_code": place.country_id,

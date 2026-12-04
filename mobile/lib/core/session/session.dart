@@ -13,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_settings.dart' show effectiveLocaleProvider;
 import '../../data/auth_repository.dart';
 import '../../domain/account.dart';
 import '../../domain/communication_language.dart';
@@ -116,10 +117,17 @@ final apiClientProvider = Provider<ApiClient>(signInClient);
 /// [apiClientProvider]'s client, talking through [dio]: tests answer it in
 /// memory.
 ApiClient signInClient(Ref ref, [Dio? dio]) {
+  // The container, not this provider's Ref: a client rebuilt at boot still
+  // finishes the request it already sent, and reading the locale must not
+  // outlive the provider that built the client.
+  final container = ref.container;
   final client = ApiClient(
     session: ref.watch(sessionCoreProvider),
     sid: ref.watch(memberSignInProvider),
     dio: dio,
+    // The same resolved locale MaterialApp uses; read per request, so a
+    // language switch applies to the next one.
+    acceptLanguage: () => container.read(effectiveLocaleProvider).languageCode,
   );
   ref.onDispose(() => client.raw.close(force: true));
   return client;

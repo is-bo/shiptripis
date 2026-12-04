@@ -10,6 +10,8 @@ from contextlib import ExitStack
 from django.conf import settings
 from django.db import connections
 from django.http import HttpRequest, HttpResponse
+from django.utils import translation
+from django.utils.cache import patch_vary_headers
 
 logger = logging.getLogger("shiptrip.request")
 performance_logger = logging.getLogger("shiptrip.performance")
@@ -45,6 +47,31 @@ def _actor_class(request: HttpRequest) -> str:
         return "admin"
     user = getattr(request, "user", None)
     return "authenticated" if getattr(user, "is_authenticated", False) else "anonymous"
+
+
+class RequestLanguageMiddleware:
+    """Answer the member API in the language the caller asked for.
+
+    Only ``/api/`` requests are localized; the staff API (``/api/admin/...``)
+    and the staff console stay English with official place names. Only
+    read-time projections consult the active language (`Place.display_name`);
+    persisted text keeps the official name, so no stored payload changes with
+    a request header.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        path = request.path
+        if not path.startswith("/api/") or path.startswith("/api/admin/"):
+            return self.get_response(request)
+        language = translation.get_language_from_request(request)
+        with translation.override(language):
+            response = self.get_response(request)
+        # The same URL answers per language: no cache may reuse one for another.
+        patch_vary_headers(response, ("Accept-Language",))
+        return response
 
 
 class RequestIDMiddleware:

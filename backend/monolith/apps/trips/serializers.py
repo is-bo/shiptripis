@@ -838,16 +838,18 @@ class JourneyLegSerializer(serializers.ModelSerializer):
         locality = place.resolve_matching_locality()
         return {
             "id": place.pk,
-            "name": place.name,
+            "name": place.display_name,
             "display_label": place.display_label,
             "place_type": place.place_type,
             "iata_code": place.iata_code or None,
             "country_code": place.country_id,
-            "parent_name": place.parent.name
-            if place.parent_id and place.parent
-            else None,
+            "parent_name": (
+                place.parent.display_name if place.parent_id and place.parent else None
+            ),
             "matching_locality_id": locality.pk if locality else None,
-            "matching_locality_name": locality.name if locality else None,
+            "matching_locality_name": (
+                locality.display_name if locality else None
+            ),
             "time_zone": place.time_zone,
         }
 
@@ -1054,16 +1056,18 @@ class JourneySerializer(serializers.ModelSerializer):
         locality = place.resolve_matching_locality()
         return {
             "id": place.pk,
-            "name": place.name,
+            "name": place.display_name,
             "display_label": place.display_label,
             "place_type": place.place_type,
             "iata_code": place.iata_code or None,
             "country_code": place.country_id,
-            "parent_name": place.parent.name
-            if place.parent_id and place.parent
-            else None,
+            "parent_name": (
+                place.parent.display_name if place.parent_id and place.parent else None
+            ),
             "matching_locality_id": locality.pk if locality else None,
-            "matching_locality_name": locality.name if locality else None,
+            "matching_locality_name": (
+                locality.display_name if locality else None
+            ),
             "time_zone": place.time_zone,
         }
 
