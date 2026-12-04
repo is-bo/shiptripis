@@ -8,11 +8,15 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/components/sheets.dart';
+import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/progress.dart';
+import 'package:shiptrip/domain/transport_mode.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
@@ -167,28 +171,44 @@ void main() {
       expect(progress.legs.single.nextActions, isEmpty);
     });
 
-    test('a retraction removes the report from a deal timeline', () {
-      Map<String, dynamic> event(String kind, int id, {String? at}) => {
-        'kind': kind,
-        'created_at': '2026-12-02T10:05:00Z',
-        'payload': {
-          'source': 'traveler_reported',
-          'progress_id': id,
-          'progress_kind': 'departed',
-          'reported_at': ?at,
-        },
-      };
+    test('a funded deal carries its tracking legs, unknown steps dropped', () {
+      final deal = Deal.fromJson({
+        ...dealFixture(),
+        'tracking': [
+          {
+            'leg_id': 100,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'events': [
+              {
+                'kind': 'departed',
+                'scheduled_at': '2026-12-02T10:00:00Z',
+                'expected_at': null,
+                'confirmed_at': '2026-12-02T10:05:00Z',
+                'state': 'confirmed',
+              },
+              {
+                'kind': 'teleported',
+                'scheduled_at': '2026-12-02T12:00:00Z',
+                'state': 'confirmed',
+              },
+              {
+                'kind': 'arrived',
+                'scheduled_at': '2026-12-02T13:00:00Z',
+                'state': 'whenever',
+              },
+            ],
+          },
+        ],
+      });
 
-      final updates = DealProgressUpdate.fromTimeline([
-        event('traveler_progress', 5, at: '2026-12-02T10:05:00Z'),
-        event('traveler_progress', 6),
-        event('traveler_progress_retracted', 5),
-        {'kind': 'funded', 'payload': <String, dynamic>{}},
-      ]);
-
-      expect(updates.map((u) => u.progressId), [6]);
-      // No `reported_at` in the payload: the event's own time stands in.
-      expect(updates.single.reportedAt, isNotNull);
+      final leg = deal.tracking.single;
+      expect(leg.legId, 100);
+      expect(leg.mode, TransportMode.flight);
+      expect(leg.events.map((e) => e.kind), [ProgressKind.departed]);
+      expect(leg.events.single.isConfirmed, isTrue);
+      // A deal without a tracking block has nothing to draw.
+      expect(Deal.fromJson(dealFixture()).tracking, isEmpty);
     });
   });
 
@@ -288,7 +308,7 @@ void main() {
       final l = _l(tester);
 
       expect(find.text(l.progressTitle), findsOneWidget);
-      await tester.tap(find.text(l.progressActionDeparted));
+      await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
 
       final sent = backend.lastTo('POST', '/api/journeys/9/legs/100/progress');
@@ -312,7 +332,7 @@ void main() {
       await _pumpJourney(tester, backend);
       final l = _l(tester);
 
-      await tester.tap(find.text(l.progressActionDeparted));
+      await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
 
       expect(backend.to('POST', '/api/journeys/9/legs/100/progress'), isEmpty);
@@ -387,11 +407,11 @@ void main() {
           );
       await _pumpJourney(tester, backend);
       final l = _l(tester);
-      await tester.tap(find.text(l.progressActionDeparted));
+      await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
 
       // The button is back, ready for another honest attempt.
-      expect(find.text(l.progressActionDeparted), findsOneWidget);
+      expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
       expect(find.text(l.progressNeedsNetwork), findsWidgets);
     });
 
@@ -413,7 +433,7 @@ void main() {
           );
       await _pumpJourney(tester, backend);
       final l = _l(tester);
-      await tester.tap(find.text(l.progressActionDeparted));
+      await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
       expect(find.text(l.progressErrorTooEarly), findsOneWidget);
     });
@@ -426,7 +446,7 @@ void main() {
       );
       await _pumpJourney(tester, backend, locale: const Locale('ar'));
       final l = _l(tester);
-      expect(find.text(l.progressActionDeparted), findsOneWidget);
+      expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
       expect(
         Directionality.of(tester.element(find.byType(Scaffold).first)),
         TextDirection.rtl,
@@ -463,8 +483,18 @@ void main() {
         askKind: ProgressKind.departed,
       );
       final l = _l(tester);
-      expect(find.text(l.progressQuestionDeparted('Paris')), findsOneWidget);
-      expect(find.text(l.progressYesDeparted), findsOneWidget);
+      expect(
+        find.text(l.progressQuestionDriveDeparted('Paris')),
+        findsOneWidget,
+      );
+      // The sheet's answer; the stepper behind it offers the same step too.
+      expect(
+        find.descendant(
+          of: find.byType(AppSheet),
+          matching: find.text(l.progressYesDriveDeparted),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('an answered reminder shows the stepper and no sheet', (
@@ -489,26 +519,48 @@ void main() {
         askKind: ProgressKind.departed,
       );
       expect(
-        find.text(_l(tester).progressQuestionDeparted('Paris')),
+        find.text(_l(tester).progressQuestionDriveDeparted('Paris')),
         findsNothing,
       );
     });
 
-    testWidgets('"Yes" reports, "Not yet" only closes', (tester) async {
+    testWidgets('"Ask me later" asks the server to snooze', (tester) async {
       final backend =
           _journeyBackend(
-            _progress([
-              _leg(100, 0, 'Paris', 'Algiers', actions: [_action('departed')]),
-            ]),
-          )..on(
-            'POST',
-            '/api/journeys/9/legs/100/progress',
-            const FakeResponse(201, {
-              'id': 5,
-              'leg_id': 100,
-              'kind': 'departed',
-            }),
-          );
+              _progress([
+                _leg(
+                  100,
+                  0,
+                  'Paris',
+                  'Algiers',
+                  actions: [_action('departed')],
+                ),
+              ]),
+            )
+            ..on(
+              'POST',
+              '/api/journeys/9/legs/100/progress',
+              const FakeResponse(201, {
+                'id': 5,
+                'leg_id': 100,
+                'kind': 'departed',
+              }),
+            )
+            ..on(
+              'POST',
+              '/api/journeys/9/legs/100/progress/snooze',
+              const FakeResponse(200, {
+                'journey_id': 9,
+                'legs': <Object>[],
+                'current_question': {
+                  'leg_id': 100,
+                  'kind': 'departed',
+                  'mode': 'DRIVE',
+                  'expected_at': null,
+                  'snoozed_until': '2026-12-02T10:30:00Z',
+                },
+              }),
+            );
       await _pumpJourney(
         tester,
         backend,
@@ -517,10 +569,16 @@ void main() {
       );
       final l = _l(tester);
 
-      await tester.tap(find.text(l.progressNotYet));
+      await tester.tap(find.text(l.progressAskLater));
       await tester.pumpAndSettle();
+      expect(
+        backend
+            .lastTo('POST', '/api/journeys/9/legs/100/progress/snooze')
+            ?.body,
+        {'kind': 'departed'},
+      );
       expect(backend.to('POST', '/api/journeys/9/legs/100/progress'), isEmpty);
-      expect(find.text(l.progressQuestionDeparted('Paris')), findsNothing);
+      expect(find.text(l.progressQuestionDriveDeparted('Paris')), findsNothing);
     });
   });
 
@@ -543,6 +601,7 @@ void main() {
       'journey_id': 9,
       'leg_id': 100,
       'kind': 'departed',
+      'mode': 'DRIVE',
       'place_name': 'Paris',
       'planned_at': '2026-12-02T10:00:00Z',
     };
@@ -560,15 +619,31 @@ void main() {
       device: _tall,
     );
 
-    testWidgets('asks "Did you depart from Paris?"', (tester) async {
+    testWidgets('asks "Have you set off from Paris?"', (tester) async {
       await pumpHome(tester, home(questions: [question]));
       final l = _l(tester);
-      expect(find.text(l.progressQuestionDeparted('Paris')), findsOneWidget);
-      expect(find.text(l.progressYesDeparted), findsOneWidget);
-      expect(find.text(l.progressNotYet), findsOneWidget);
+      expect(
+        find.text(l.progressQuestionDriveDeparted('Paris')),
+        findsOneWidget,
+      );
+      expect(find.text(l.progressYesDriveDeparted), findsOneWidget);
+      expect(find.text(l.progressAskLater), findsOneWidget);
+      // The time the question is about, on the phone's clock: the payload
+      // carries no city zone.
+      expect(
+        find.text(
+          l.progressTimeScheduled(
+            LocaleFormats.time(
+              const Locale('en'),
+              DateTime.parse('2026-12-02T10:00:00Z').toLocal(),
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('"Yes, departed" reports it, and the question goes away', (
+    testWidgets('"Yes, I\'ve set off" reports it, and the question goes away', (
       tester,
     ) async {
       var answered = false;
@@ -590,31 +665,70 @@ void main() {
         );
       await pumpHome(tester, backend);
       final l = _l(tester);
-      await tester.tap(find.text(l.progressYesDeparted));
+      await tester.tap(find.text(l.progressYesDriveDeparted));
       await tester.pumpAndSettle();
       expect(
         backend.lastTo('POST', '/api/journeys/9/legs/100/progress')?.body,
         {'kind': 'departed'},
       );
-      expect(find.text(l.progressQuestionDeparted('Paris')), findsNothing);
+      expect(find.text(l.progressQuestionDriveDeparted('Paris')), findsNothing);
     });
 
-    testWidgets('"Not yet" hides it for now and tells the server nothing', (
+    testWidgets('"Ask me later" snoozes on the server and shows the time', (
       tester,
     ) async {
-      final backend = home(questions: [question]);
+      var snoozed = false;
+      final backend = home(questions: [question])
+        ..handle('POST', '/api/journeys/9/legs/100/progress/snooze', (_) {
+          snoozed = true;
+          return const FakeResponse(200, {
+            'journey_id': 9,
+            'legs': <Object>[],
+            'current_question': {
+              'leg_id': 100,
+              'kind': 'departed',
+              'mode': 'DRIVE',
+              'expected_at': null,
+              'snoozed_until': '2026-12-02T10:30:00Z',
+            },
+          });
+        })
+        ..handle(
+          'GET',
+          '/api/journeys/progress/pending',
+          (_) => FakeResponse(200, {
+            'results': snoozed ? <Object>[] : [question],
+          }),
+        );
       await pumpHome(tester, backend);
       final l = _l(tester);
-      await tester.tap(find.text(l.progressNotYet));
+      await tester.tap(find.text(l.progressAskLater));
       await tester.pumpAndSettle();
-      expect(find.text(l.progressQuestionDeparted('Paris')), findsNothing);
-      expect(backend.to('POST', '/api/journeys/9/legs/100/progress'), isEmpty);
+
+      expect(
+        backend
+            .lastTo('POST', '/api/journeys/9/legs/100/progress/snooze')
+            ?.body,
+        {'kind': 'departed'},
+      );
+      expect(find.text(l.progressQuestionDriveDeparted('Paris')), findsNothing);
+      expect(
+        find.text(
+          l.progressSnoozedUntil(
+            LocaleFormats.time(
+              const Locale('en'),
+              DateTime.parse('2026-12-02T10:30:00Z').toLocal(),
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('no question, no row', (tester) async {
       await pumpHome(tester, home());
       expect(
-        find.text(_l(tester).progressQuestionDeparted('Paris')),
+        find.text(_l(tester).progressQuestionDriveDeparted('Paris')),
         findsNothing,
       );
     });
@@ -645,40 +759,72 @@ void main() {
         locale: const Locale('ar'),
       );
       final l = _l(tester);
-      expect(find.text(l.progressQuestionDeparted('Paris')), findsOneWidget);
+      expect(
+        find.text(l.progressQuestionDriveDeparted('Paris')),
+        findsOneWidget,
+      );
     });
   });
 
   // -------------------------------------------------------------------------
   group("the sender's deal", () {
-    Map<String, dynamic> event(
-      int id,
+    Map<String, dynamic> step(
       String kind,
-      int progressId,
-      String progressKind,
-    ) => {
-      'id': id,
+      String state, {
+      String scheduled = '2026-12-02T13:00:00Z',
+      String? confirmed,
+      String? expected,
+    }) => {
       'kind': kind,
-      'actor_id': 99,
-      'created_at': '2026-12-02T10:05:00Z',
-      'payload': {
-        'source': 'traveler_reported',
-        'progress_id': progressId,
-        'progress_kind': progressKind,
-        'reported_at': '2026-12-02T10:05:00Z',
-      },
+      'scheduled_at': scheduled,
+      'expected_at': expected,
+      'confirmed_at': confirmed,
+      'state': state,
+    };
+
+    Map<String, dynamic> route() => {
+      'basis': 'funded_snapshot',
+      'journey_id': 9,
+      'legs': [
+        {
+          'leg_id': 100,
+          'position': 0,
+          'mode': 'FLIGHT',
+          'depart_at': '2026-12-02T10:00:00Z',
+          'arrive_at': '2026-12-02T13:00:00Z',
+          'origin': {
+            'kind': 'locality',
+            'name': 'Paris',
+            'display_label': 'Paris',
+            'time_zone': 'Europe/Paris',
+          },
+          'destination': {
+            'kind': 'locality',
+            'name': 'Algiers',
+            'display_label': 'Algiers',
+            'time_zone': 'Africa/Algiers',
+          },
+        },
+      ],
+      'handover_stops': <Object>[],
     };
 
     Future<void> pumpDeal(
-      WidgetTester tester,
-      List<Map<String, dynamic>> timeline,
-    ) async {
+      WidgetTester tester, {
+      List<Map<String, dynamic>>? tracking,
+      bool withRoute = true,
+    }) async {
       final backend = FakeBackend()
         ..on('GET', '/api/me', FakeResponse(200, meFixture()))
         ..on(
           'GET',
           '/api/deals/7',
-          FakeResponse(200, {...dealFixture(), 'timeline': timeline}),
+          FakeResponse(200, {
+            ...dealFixture(),
+            if (withRoute) 'route': route(),
+            'tracking': ?tracking,
+            'server_time': '2026-12-02T10:06:00Z',
+          }),
         );
       await pumpApp(
         tester,
@@ -689,28 +835,94 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows the traveler\'s update, marked as theirs', (
+    String at(String iso, {String zone = 'Europe/Paris'}) =>
+        LocaleFormats.dateTime(
+          const Locale('en'),
+          DateTime.parse(iso).toLocal(),
+          zone: zone,
+        );
+
+    testWidgets('shows the traveler\'s steps, marked as theirs', (
       tester,
     ) async {
-      await pumpDeal(tester, [event(1, 'traveler_progress', 5, 'departed')]);
+      await pumpDeal(
+        tester,
+        tracking: [
+          {
+            'leg_id': 100,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'events': [
+              step(
+                'departed',
+                'confirmed',
+                scheduled: '2026-12-02T10:00:00Z',
+                confirmed: '2026-12-02T10:05:00Z',
+              ),
+              step('arrived', 'pending'),
+            ],
+          },
+        ],
+      );
       final l = L.of(tester.element(find.byType(DealScreen)));
-      expect(find.text(l.dealProgressDeparted), findsOneWidget);
-      expect(find.text(l.dealProgressReportedBy), findsOneWidget);
+      expect(
+        find.text(
+          l.progressEventConfirmed(
+            l.progressStepFlightDeparted,
+            at('2026-12-02T10:05:00Z'),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.progressEventConfirmedBy), findsOneWidget);
+      // The planned arrival is on Algiers' clock, not Paris'.
+      expect(
+        find.text(
+          l.progressEventScheduled(
+            at('2026-12-02T13:00:00Z', zone: 'Africa/Algiers'),
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('a retracted update is not shown', (tester) async {
-      await pumpDeal(tester, [
-        event(1, 'traveler_progress', 5, 'departed'),
-        event(2, 'traveler_progress_retracted', 5, 'departed'),
-      ]);
+    testWidgets('a step never reported is not shown as confirmed', (
+      tester,
+    ) async {
+      await pumpDeal(
+        tester,
+        tracking: [
+          {
+            'leg_id': 100,
+            'position': 0,
+            'mode': 'FLIGHT',
+            'events': [
+              step(
+                'departed',
+                'not_reported',
+                scheduled: '2026-12-02T10:00:00Z',
+              ),
+              step('arrived', 'pending'),
+            ],
+          },
+        ],
+      );
       final l = L.of(tester.element(find.byType(DealScreen)));
-      expect(find.text(l.dealProgressDeparted), findsNothing);
+      expect(
+        find.text(l.progressEventNotReported(l.progressStepFlightDeparted)),
+        findsOneWidget,
+      );
+      expect(find.text(l.progressEventConfirmedBy), findsNothing);
     });
 
-    testWidgets('no updates, no lines', (tester) async {
-      await pumpDeal(tester, const []);
+    testWidgets('no tracking, no event lines', (tester) async {
+      await pumpDeal(tester);
       final l = L.of(tester.element(find.byType(DealScreen)));
-      expect(find.text(l.dealProgressReportedBy), findsNothing);
+      expect(find.text(l.progressEventConfirmedBy), findsNothing);
+      expect(
+        find.text(l.progressEventNotReported(l.progressStepFlightDeparted)),
+        findsNothing,
+      );
     });
   });
 }
