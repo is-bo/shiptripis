@@ -8,6 +8,13 @@
 - The parcel form opens every step at its top and scrolls a refused step to its first missing field.
   See the [phase record](PHASE_R3C_FORMS_PART1.md).
 
+## Wassla round 3: a trip between the parcel's two countries is a partial match (2026-12-03)
+
+- The extra distance comparisons in route alternatives now apply only to domestic parcels, so a trip
+  Algiers to Seville is offered to an Algiers to Barcelona parcel as a partial match (all 12 country
+  pairs tested). A new contract test proves a capacity typed once is never counted twice. See the
+  [phase record](PHASE_R3B_COUNTRY_MATCHING.md).
+
 ## Wassla round 3: dark mode kept, readable Transfer time, steady Home, no map (2026-12-03)
 
 - The appearance choice is stored on the phone and read with the language before the first frame.
