@@ -34,6 +34,17 @@ iPhone code ready for when the Apple developer account exists.
   the existing "Deliveries" channel. Taps and "I'm running late" reach the same open path as every
   push. Every other push is unchanged. The push data now also carries `leg_id` and `progress_kind`, so
   a tap opens the right question.
+- **iPhone (code ready, not testable yet).** The reminder keeps the alert the server sends and gains
+  the same three buttons: the push names a notification category per mode and step
+  (`wassla.reminder.<MODE>.<step>`), and the app registers the six categories with their words in the
+  app's language, at start and on every language change (channel `wassla/reminder_actions`). "Yes"
+  and "Ask me later" are answered by the app's native code without opening it (same endpoint, same
+  token, the alert replaced by the outcome line); "I'm running late" opens the app, and Firebase
+  reports the pressed button so it lands on the delay sheet. The app becomes the notification
+  delegate before the plugins start, and every other tap still reaches Firebase. None of this can be
+  compiled or run until the Apple developer account exists.
+- **Only the steps with buttons go data-only.** A reminder for a mode or step the app does not draw
+  stays an ordinary visible push, so Android can never receive a reminder it would not show.
 - **Dependency.** `flutter_local_notifications` ^22.3.3 (23.x needs Android Gradle plugin 9 and
   compileSdk 37, which this app's build does not use yet), with core library desugaring and its action
   receiver in the manifest.
@@ -47,7 +58,7 @@ iPhone code ready for when the Apple developer account exists.
 - Push stream entry for `journey.leg_reminder` with an inbox row: one entry per phone, data adds
   `answer_token`, `title`, `body`, `language`; payload flag `android_data_only`. Go `FCMPayload`
   gains `AndroidDataOnly`; `Send` then omits the notification block for Android and keeps an APNs
-  alert for iPhone.
+  alert for iPhone. The payload's `apns_category` (Go `APNSCategory`) becomes the alert's category.
 - `schema.sql` regenerated (the new table).
 
 ## Tests
@@ -57,15 +68,21 @@ iPhone code ready for when the Apple developer account exists.
   after a retraction; two phones; tampered, expired and wrong-channel tokens; signed-out phone, ended
   sign-in, another member's phone, disabled account; already reported and superseded steps; refusals
   that burn no token; the response allowlists; one data-only entry per phone with its own token, other
-  channels batched without a token, a reminder without an inbox row stays batched). Go:
-  `fcm_firebase_test.go` (data-only shape, unchanged shape, the flag decoded).
+  channels batched without a token, a reminder without an inbox row or for an unknown mode or step
+  stays batched, the iPhone category). Go: `fcm_firebase_test.go` (data-only shape with the category,
+  unchanged shape, the flag and category decoded).
 - App: `test/r3_reminder_answer_test.dart` (parsing and refusals of incomplete pushes; the three
   buttons and their labels for each mode and step in English, French and Arabic, and which ones keep
   the reminder up; the request with no sign-in; every outcome's line and that a refusal, a fault or a
   dead network never reads as sent; where a tap and the late button open; the journey opening the
-  delay sheet or the question).
+  delay sheet or the question; the iPhone configuration in English, French and Arabic, sent on
+  iPhone only, a refused or missing channel swallowed; the iPhone's "late" button read from the
+  push).
 
 ## Not tested here
 
 - No phone run yet: the notification itself, its buttons and the background answer need an Android
   build on a phone with push switched on. Building waits for Ismail.
+- The iPhone code (`ios/Runner/AppDelegate.swift`) has never been compiled: there is no Mac here. Its
+  first build, once the Apple account exists, may need small fixes; the launch from a closed app is
+  the part most worth checking on a real iPhone.

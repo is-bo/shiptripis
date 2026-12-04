@@ -6,7 +6,8 @@
   the reminder is replaced by what the server did; "I'm running late" opens the delay sheet. Each push
   carries a signed, single-use answer for that phone, checked and audited on the server, which
   answers through the same progress rules as the app.
-- Android draws the reminder itself from a data-only push. See the
+- Android draws the reminder itself from a data-only push. The iPhone code is ready (the same buttons
+  on the server's alert, answered natively) and untested until the Apple account exists. See the
   [phase record](PHASE_R3G_ANSWER_FROM_NOTIFICATION.md).
 
 ## Wassla round 3: place names in three languages and corrected place data (2026-12-04)
