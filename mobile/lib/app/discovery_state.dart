@@ -5,8 +5,9 @@
 ///
 /// * **Each section loads on its own.** Home watches these providers from
 ///   separate widgets, so one failing, or one switched off, never blanks the
-///   page, and a section scrolled far below the fold does not read until it is
-///   near the screen.
+///   page. Home builds every section on its first frame and keeps it mounted
+///   while the screen is open, so each read happens once per visit and never
+///   again just because a section scrolled out of view and back.
 /// * **They are `autoDispose` and tied to who is looking.** A listing goes
 ///   stale the moment the app is backgrounded, and the previous account's
 ///   cards must never survive a sign-out. The public reads (listings, people,

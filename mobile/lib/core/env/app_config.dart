@@ -37,31 +37,6 @@ abstract final class AppConfig {
     defaultValue: apiBaseUrl,
   );
 
-  /// Tile template for the map surface.
-  ///
-  /// Defaults to OpenStreetMap, which needs no credential and therefore keeps
-  /// the app buildable and testable before a production map contract exists.
-  /// OSM's public tiles are not licensed for production traffic; swapping this
-  /// define is the release-stage step, in the same class as the Stripe and
-  /// Chargily keys.
-  static const mapTileUrl = String.fromEnvironment(
-    'MAP_TILE_URL',
-    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  );
-
-  /// Attribution required by the active tile source.
-  static const mapAttribution = String.fromEnvironment(
-    'MAP_ATTRIBUTION',
-    defaultValue: '© OpenStreetMap contributors',
-  );
-
-  /// Sent as a tile-request User-Agent. OSM's policy requires a contactable
-  /// identifier rather than the default Dart one.
-  static const mapUserAgent = String.fromEnvironment(
-    'MAP_USER_AGENT',
-    defaultValue: 'eu.wassla.app',
-  );
-
   /// Google's Web client id, the audience of the ID token the server checks
   /// (it is one of the server's `GOOGLE_OAUTH_CLIENT_IDS`). Empty: no Google
   /// sign-in on any platform.

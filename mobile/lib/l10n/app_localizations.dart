@@ -4395,24 +4395,6 @@ abstract class L {
   /// **'Nearby airport · {distance} km'**
   String locationAirportNearbyDistance(String distance);
 
-  /// No description provided for @locationUseMap.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose on map'**
-  String get locationUseMap;
-
-  /// No description provided for @locationConfirmPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Use this point'**
-  String get locationConfirmPoint;
-
-  /// No description provided for @locationSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved places'**
-  String get locationSaved;
-
   /// No description provided for @locationPrivacyBeforeFunding.
   ///
   /// In en, this message translates to:
@@ -4532,168 +4514,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No airport here matches “{query}”. Try the city name, or the three-letter code.'**
   String locationSearchNoMatchAirports(String query);
-
-  /// No description provided for @locationPreferredExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'Travelers are matched on {place}. A preferred point only says where you would rather meet inside it.'**
-  String locationPreferredExplainer(String place);
-
-  /// No description provided for @locationPreferredFlexibleHint.
-  ///
-  /// In en, this message translates to:
-  /// **'No exact point needed'**
-  String get locationPreferredFlexibleHint;
-
-  /// No description provided for @locationAddPreferredPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a preferred point'**
-  String get locationAddPreferredPoint;
-
-  /// No description provided for @locationChangePreferredPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Change point'**
-  String get locationChangePreferredPoint;
-
-  /// No description provided for @locationRemovePreferredPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove preferred point'**
-  String get locationRemovePreferredPoint;
-
-  /// No description provided for @locationPreferredRemoved.
-  ///
-  /// In en, this message translates to:
-  /// **'Preferred point removed.'**
-  String get locationPreferredRemoved;
-
-  /// No description provided for @locationPreferredClearedByPlace.
-  ///
-  /// In en, this message translates to:
-  /// **'Preferred point removed — it belonged to the place you just changed.'**
-  String get locationPreferredClearedByPlace;
-
-  /// No description provided for @locationDecideLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Decide later'**
-  String get locationDecideLater;
-
-  /// No description provided for @locationPointInside.
-  ///
-  /// In en, this message translates to:
-  /// **'Point inside'**
-  String get locationPointInside;
-
-  /// No description provided for @locationDropPinHelpIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Move the map until the crosshair sits where you mean inside {place}, then confirm.'**
-  String locationDropPinHelpIn(String place);
-
-  /// No description provided for @locationNoCentre.
-  ///
-  /// In en, this message translates to:
-  /// **'We have no centre on file for {place}, so the map starts wide. Move it to the right area before you confirm.'**
-  String locationNoCentre(String place);
-
-  /// No description provided for @mapAttribution.
-  ///
-  /// In en, this message translates to:
-  /// **'Map data {attribution}'**
-  String mapAttribution(String attribution);
-
-  /// No description provided for @locationYourPlaces.
-  ///
-  /// In en, this message translates to:
-  /// **'Your places'**
-  String get locationYourPlaces;
-
-  /// No description provided for @locationEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No saved places yet'**
-  String get locationEmptyTitle;
-
-  /// No description provided for @locationEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Drop a pin on the map to save your first address.'**
-  String get locationEmptyBody;
-
-  /// No description provided for @locationNamePlaceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Name this place'**
-  String get locationNamePlaceTitle;
-
-  /// No description provided for @locationNamePlaceBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Only you see the label. Other people see the city until a delivery is paid for.'**
-  String get locationNamePlaceBody;
-
-  /// No description provided for @locationLabelField.
-  ///
-  /// In en, this message translates to:
-  /// **'Label'**
-  String get locationLabelField;
-
-  /// No description provided for @locationLabelHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Home, Mum\'s place, the office'**
-  String get locationLabelHint;
-
-  /// No description provided for @locationSavePlace.
-  ///
-  /// In en, this message translates to:
-  /// **'Save this place'**
-  String get locationSavePlace;
-
-  /// No description provided for @locationPlaceSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Place saved.'**
-  String get locationPlaceSaved;
-
-  /// No description provided for @locationPreferredMeetingPoint.
-  ///
-  /// In en, this message translates to:
-  /// **'Preferred meeting point'**
-  String get locationPreferredMeetingPoint;
-
-  /// No description provided for @locationPreferredOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional'**
-  String get locationPreferredOptional;
-
-  /// No description provided for @locationFlexibleWithin.
-  ///
-  /// In en, this message translates to:
-  /// **'Flexible within {place}'**
-  String locationFlexibleWithin(String place);
-
-  /// No description provided for @locationPreferredValidation.
-  ///
-  /// In en, this message translates to:
-  /// **'The map provider will verify that this point belongs to {place}.'**
-  String locationPreferredValidation(String place);
-
-  /// No description provided for @mapZoomIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom in'**
-  String get mapZoomIn;
-
-  /// No description provided for @mapZoomOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom out'**
-  String get mapZoomOut;
 
   /// No description provided for @timelineTitle.
   ///
@@ -9849,24 +9669,6 @@ abstract class L {
   /// **'Tell senders how your trip is going. They see your update marked as reported by you. It never moves a payment.'**
   String get progressIntro;
 
-  /// No description provided for @progressActionAtPort.
-  ///
-  /// In en, this message translates to:
-  /// **'I\'m at the port'**
-  String get progressActionAtPort;
-
-  /// No description provided for @progressActionDeparted.
-  ///
-  /// In en, this message translates to:
-  /// **'I\'ve departed'**
-  String get progressActionDeparted;
-
-  /// No description provided for @progressActionArrived.
-  ///
-  /// In en, this message translates to:
-  /// **'I\'ve arrived'**
-  String get progressActionArrived;
-
   /// No description provided for @progressReportedAtPort.
   ///
   /// In en, this message translates to:
@@ -9884,6 +9686,42 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Arrived'**
   String get progressReportedArrived;
+
+  /// No description provided for @progressStepFlightDeparted.
+  ///
+  /// In en, this message translates to:
+  /// **'Boarded'**
+  String get progressStepFlightDeparted;
+
+  /// No description provided for @progressStepFlightArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Landed'**
+  String get progressStepFlightArrived;
+
+  /// No description provided for @progressStepDriveDeparted.
+  ///
+  /// In en, this message translates to:
+  /// **'Set off'**
+  String get progressStepDriveDeparted;
+
+  /// No description provided for @progressStepDriveArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived'**
+  String get progressStepDriveArrived;
+
+  /// No description provided for @progressStepSeaDeparted.
+  ///
+  /// In en, this message translates to:
+  /// **'Ferry left'**
+  String get progressStepSeaDeparted;
+
+  /// No description provided for @progressStepSeaArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Ferry arrived'**
+  String get progressStepSeaArrived;
 
   /// When the report opens.
   ///
@@ -9993,6 +9831,78 @@ abstract class L {
   /// **'Are you at the port?'**
   String get progressQuestionAtPortBare;
 
+  /// Asks if the traveler boarded the flight leaving a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you boarded your flight from {place}?'**
+  String progressQuestionFlightDeparted(String place);
+
+  /// No description provided for @progressQuestionFlightDepartedBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you boarded your flight?'**
+  String get progressQuestionFlightDepartedBare;
+
+  /// Asks if the flight landed at a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you landed in {place}?'**
+  String progressQuestionFlightArrived(String place);
+
+  /// No description provided for @progressQuestionFlightArrivedBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you landed?'**
+  String get progressQuestionFlightArrivedBare;
+
+  /// Asks if a drive left a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you set off from {place}?'**
+  String progressQuestionDriveDeparted(String place);
+
+  /// No description provided for @progressQuestionDriveDepartedBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you set off?'**
+  String get progressQuestionDriveDepartedBare;
+
+  /// Asks if a drive reached a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you arrived in {place}?'**
+  String progressQuestionDriveArrived(String place);
+
+  /// No description provided for @progressQuestionDriveArrivedBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Have you arrived?'**
+  String get progressQuestionDriveArrivedBare;
+
+  /// Asks if the ferry left a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Has your ferry left {place}?'**
+  String progressQuestionSeaDeparted(String place);
+
+  /// No description provided for @progressQuestionSeaDepartedBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Has your ferry left?'**
+  String get progressQuestionSeaDepartedBare;
+
+  /// Asks if the ferry reached a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Has your ferry arrived in {place}?'**
+  String progressQuestionSeaArrived(String place);
+
+  /// No description provided for @progressQuestionSeaArrivedBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Has your ferry arrived?'**
+  String get progressQuestionSeaArrivedBare;
+
   /// No description provided for @progressYesDeparted.
   ///
   /// In en, this message translates to:
@@ -10011,47 +9921,275 @@ abstract class L {
   /// **'Yes, I\'m here'**
   String get progressYesAtPort;
 
-  /// No description provided for @progressNotYet.
+  /// No description provided for @progressYesFlightDeparted.
   ///
   /// In en, this message translates to:
-  /// **'Not yet'**
-  String get progressNotYet;
+  /// **'Yes, boarded'**
+  String get progressYesFlightDeparted;
 
-  /// No description provided for @progressQuestionBody.
+  /// No description provided for @progressYesFlightArrived.
   ///
   /// In en, this message translates to:
-  /// **'Senders with a parcel on this leg will see your answer, marked as reported by you.'**
-  String get progressQuestionBody;
+  /// **'Yes, landed'**
+  String get progressYesFlightArrived;
 
-  /// No description provided for @dealProgressAtPort.
+  /// No description provided for @progressYesDriveDeparted.
   ///
   /// In en, this message translates to:
-  /// **'Your traveler is at the port'**
-  String get dealProgressAtPort;
+  /// **'Yes, I\'ve set off'**
+  String get progressYesDriveDeparted;
 
-  /// No description provided for @dealProgressDeparted.
+  /// No description provided for @progressYesDriveArrived.
   ///
   /// In en, this message translates to:
-  /// **'Your traveler has departed'**
-  String get dealProgressDeparted;
+  /// **'Yes, I\'ve arrived'**
+  String get progressYesDriveArrived;
 
-  /// No description provided for @dealProgressArrived.
+  /// No description provided for @progressYesSea.
   ///
   /// In en, this message translates to:
-  /// **'Your traveler has arrived'**
-  String get dealProgressArrived;
+  /// **'Yes'**
+  String get progressYesSea;
 
-  /// No description provided for @dealProgressReportedBy.
+  /// A confirmed step with its time.
   ///
   /// In en, this message translates to:
-  /// **'Reported by the traveler'**
-  String get dealProgressReportedBy;
+  /// **'{step} at {time}'**
+  String progressEventConfirmed(String step, String time);
+
+  /// No description provided for @progressEventConfirmedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed by the traveler'**
+  String get progressEventConfirmedBy;
+
+  /// The traveler's estimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Now expected {time}'**
+  String progressEventEstimate(String time);
+
+  /// The estimate line's second line, with the planned time.
+  ///
+  /// In en, this message translates to:
+  /// **'Traveler\'s estimate · scheduled {scheduled}'**
+  String progressEventEstimateNote(String scheduled);
+
+  /// A step whose expected or scheduled time has passed.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {time}'**
+  String progressEventDue(String time);
+
+  /// No description provided for @progressEventDueNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the traveler to confirm'**
+  String get progressEventDueNote;
+
+  /// A step in the future with no estimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled {time}'**
+  String progressEventScheduled(String time);
+
+  /// A step the traveler never reported; never a warning.
+  ///
+  /// In en, this message translates to:
+  /// **'{step}: not reported'**
+  String progressEventNotReported(String step);
+
+  /// A clock time on a city's own clock.
+  ///
+  /// In en, this message translates to:
+  /// **'{time}, {city} time'**
+  String progressCityTime(String time, String city);
+
+  /// The time a question is about, planned.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled {time}'**
+  String progressTimeScheduled(String time);
+
+  /// The time a question is about, from the traveler's estimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your estimate: {time}'**
+  String progressTimeEstimate(String time);
+
+  /// No description provided for @progressQuestionNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Every sender on this leg is told.'**
+  String get progressQuestionNote;
+
+  /// No description provided for @progressAskLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask me later'**
+  String get progressAskLater;
+
+  /// When a snoozed question comes back.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll ask you again at {time}'**
+  String progressSnoozedUntil(String time);
+
+  /// No description provided for @progressRunningLate.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m running late'**
+  String get progressRunningLate;
+
+  /// No description provided for @progressDelayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Running late?'**
+  String get progressDelayTitle;
+
+  /// No description provided for @progressDelayQuestionBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'When do you now expect to board?'**
+  String get progressDelayQuestionBoard;
+
+  /// No description provided for @progressDelayQuestionLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'When do you now expect to leave?'**
+  String get progressDelayQuestionLeave;
+
+  /// No description provided for @progressDelayQuestionLand.
+  ///
+  /// In en, this message translates to:
+  /// **'When do you now expect to land?'**
+  String get progressDelayQuestionLand;
+
+  /// No description provided for @progressDelayQuestionArrive.
+  ///
+  /// In en, this message translates to:
+  /// **'When do you now expect to arrive?'**
+  String get progressDelayQuestionArrive;
+
+  /// No description provided for @progressDelayIn30.
+  ///
+  /// In en, this message translates to:
+  /// **'In 30 minutes'**
+  String get progressDelayIn30;
+
+  /// No description provided for @progressDelayIn1Hour.
+  ///
+  /// In en, this message translates to:
+  /// **'In 1 hour'**
+  String get progressDelayIn1Hour;
+
+  /// No description provided for @progressDelayIn2Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'In 2 hours'**
+  String get progressDelayIn2Hours;
+
+  /// No description provided for @progressDelayLate30.
+  ///
+  /// In en, this message translates to:
+  /// **'30 minutes late'**
+  String get progressDelayLate30;
+
+  /// No description provided for @progressDelayLate1Hour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour late'**
+  String get progressDelayLate1Hour;
+
+  /// No description provided for @progressDelayLate2Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'2 hours late'**
+  String get progressDelayLate2Hours;
+
+  /// No description provided for @progressDelayOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other time'**
+  String get progressDelayOther;
+
+  /// The chosen new time.
+  ///
+  /// In en, this message translates to:
+  /// **'New time: {time}'**
+  String progressDelayNewTime(String time);
+
+  /// No description provided for @progressDelaySubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell my senders'**
+  String get progressDelaySubmit;
+
+  /// No description provided for @progressDelayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Every sender with a parcel on this leg sees it, marked as your estimate.'**
+  String get progressDelayNote;
+
+  /// No description provided for @progressDelayChangeTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Change trip times'**
+  String get progressDelayChangeTimes;
+
+  /// No description provided for @progressErrorEstimateClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'That step is already done, so there is nothing to change.'**
+  String get progressErrorEstimateClosed;
+
+  /// No description provided for @progressErrorEstimateInPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time in the future.'**
+  String get progressErrorEstimateInPast;
+
+  /// No description provided for @progressErrorEstimateTooLate.
+  ///
+  /// In en, this message translates to:
+  /// **'This is more than 48 hours after the planned time. Change the trip times instead.'**
+  String get progressErrorEstimateTooLate;
+
+  /// No description provided for @progressErrorEstimateOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'The arrival must come after the departure.'**
+  String get progressErrorEstimateOrder;
+
+  /// No description provided for @trackingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where your parcel is'**
+  String get trackingTitle;
+
+  /// No description provided for @trackingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Times on each city\'s clock. Only the recipient\'s code marks it delivered.'**
+  String get trackingSubtitle;
+
+  /// No description provided for @trackingUpdateTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your trip'**
+  String get trackingUpdateTrip;
 
   /// No description provided for @notificationProgressReported.
   ///
   /// In en, this message translates to:
   /// **'Update from your traveler'**
   String get notificationProgressReported;
+
+  /// No description provided for @notificationProgressEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your traveler updated the expected time'**
+  String get notificationProgressEstimate;
 
   /// No description provided for @notificationLegReminder.
   ///
@@ -12164,12 +12302,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Update my parcel to fit'**
   String get updateParcelToFit;
-
-  /// updateParcelMeetingPointNote
-  ///
-  /// In en, this message translates to:
-  /// **'A meeting point you chose in the old city is removed.'**
-  String get updateParcelMeetingPointNote;
 
   /// updateParcelOffersNote
   ///

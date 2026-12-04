@@ -35,7 +35,6 @@ import '../domain/handover.dart';
 import '../domain/journey.dart';
 import '../domain/json.dart';
 import '../domain/kyc.dart';
-import '../domain/location.dart';
 import '../domain/notification.dart';
 import '../domain/offer.dart';
 import '../domain/payment.dart';
@@ -48,90 +47,6 @@ import '../domain/push.dart';
 import '../domain/rating.dart';
 import '../domain/reviews.dart';
 import '../domain/sea_crossings.dart';
-
-// ---------------------------------------------------------------------------
-// Locations
-// ---------------------------------------------------------------------------
-
-class LocationRepository {
-  const LocationRepository(this._api);
-
-  final ApiClient _api;
-
-  /// The caller's own saved places, plus the shared trusted airports.
-  ///
-  /// The response is a **mixed** array: the caller's own rows arrive in the
-  /// private shape with exact coordinates, the shared airports in the coarse
-  /// public one. [AppLocation.isExact] distinguishes them.
-  Future<List<AppLocation>> mine({CancelToken? cancelToken}) async {
-    final rows = await _api.getList('/api/locations', cancelToken: cancelToken);
-    return rows
-        .map(AppLocation.maybe)
-        .whereType<AppLocation>()
-        .toList(growable: false);
-  }
-
-  Future<AppLocation> byId(int id, {CancelToken? cancelToken}) async =>
-      AppLocation.fromJson(
-        await _api.getObject('/api/locations/$id', cancelToken: cancelToken),
-      );
-
-  /// Creates a place owned by the caller.
-  ///
-  /// `public_label`, `coarse_latitude` and `coarse_longitude` are derived
-  /// server-side and are rejected if sent, so they are absent here by design.
-  Future<AppLocation> create({
-    required LocationKind kind,
-    required String normalizedLabel,
-    required String privateLabel,
-    required String city,
-    required String countryCode,
-    required double latitude,
-    required double longitude,
-    String region = '',
-    LocationPrecision precision = LocationPrecision.unknown,
-    String? provider,
-    String? providerPlaceId,
-    String? airportIata,
-    int? canonicalPlaceId,
-  }) async => AppLocation.fromJson(
-    await _api.postObject(
-      '/api/locations',
-      body: {
-        'kind': _kindWire(kind),
-        'normalized_label': normalizedLabel,
-        'private_label': privateLabel,
-        'city': city,
-        'region': region,
-        'country_code': countryCode.toUpperCase(),
-        'latitude': latitude.toStringAsFixed(6),
-        'longitude': longitude.toStringAsFixed(6),
-        'precision': _precisionWire(precision),
-        if (provider != null && provider.isNotEmpty) 'provider': provider,
-        if (providerPlaceId != null && providerPlaceId.isNotEmpty)
-          'provider_place_id': providerPlaceId,
-        'canonical_place': ?canonicalPlaceId,
-        'airport': ?airportIata,
-      },
-    ),
-  );
-
-  static String _kindWire(LocationKind kind) => switch (kind) {
-    LocationKind.city => 'city',
-    LocationKind.exactAddress => 'exact_address',
-    LocationKind.mapPoint => 'map_point',
-    LocationKind.airport => 'airport',
-    LocationKind.publicMeetingPoint => 'public_meeting_point',
-    LocationKind.unknown => 'city',
-  };
-
-  static String _precisionWire(LocationPrecision precision) =>
-      switch (precision) {
-        LocationPrecision.unknown => 'unknown',
-        LocationPrecision.neighborhood => 'neighborhood',
-        _ => precision.name,
-      };
-}
 
 class GeographyRepository {
   const GeographyRepository(this._api);
@@ -485,6 +400,39 @@ class JourneyRepository {
     required int progressId,
   }) => _api.postVoid('/api/journeys/$journeyId/progress/$progressId/retract');
 
+  /// The traveler's new expected time for a leg. Before departure both times
+  /// are sent so the arrival follows the departure; afterwards only the
+  /// arrival. Answers with the whole progress view.
+  Future<JourneyProgress> reportEstimate({
+    required int journeyId,
+    required int legId,
+    DateTime? expectedDepartAt,
+    DateTime? expectedArriveAt,
+  }) async => JourneyProgress.fromJson(
+    await _api.postObject(
+      '/api/journeys/$journeyId/legs/$legId/estimate',
+      body: {
+        if (expectedDepartAt != null)
+          'expected_depart_at': expectedDepartAt.toUtc().toIso8601String(),
+        if (expectedArriveAt != null)
+          'expected_arrive_at': expectedArriveAt.toUtc().toIso8601String(),
+      },
+    ),
+  );
+
+  /// Stops the reminder for one step until the server asks again. Answers with
+  /// the whole progress view; `current_question.snoozed_until` says when.
+  Future<JourneyProgress> snoozeQuestion({
+    required int journeyId,
+    required int legId,
+    required ProgressKind kind,
+  }) async => JourneyProgress.fromJson(
+    await _api.postObject(
+      '/api/journeys/$journeyId/legs/$legId/progress/snooze',
+      body: {'kind': kind.wire},
+    ),
+  );
+
   // New times on a live journey (L9A). Needs the network; nothing is queued.
 
   Map<String, Object?> _changeBody(List<LegTimesInput> legs, String? reason) =>
@@ -616,8 +564,6 @@ class JourneyRepository {
 /// so this carries exactly the accepted set and nothing else.
 class DeliveryRequestDraft {
   const DeliveryRequestDraft({
-    this.pickupLocationId,
-    this.deliveryLocationId,
     this.pickupPlaceId,
     this.deliveryPlaceId,
     required this.readyWindowStart,
@@ -639,8 +585,6 @@ class DeliveryRequestDraft {
     this.postingDepositEurCents,
   });
 
-  final int? pickupLocationId;
-  final int? deliveryLocationId;
   final int? pickupPlaceId;
   final int? deliveryPlaceId;
   final DateTime readyWindowStart;
@@ -684,8 +628,6 @@ class DeliveryRequestDraft {
   Map<String, dynamic> toJson() => {
     if (pickupPlaceId != null) 'pickup_place_id': pickupPlaceId,
     if (deliveryPlaceId != null) 'delivery_place_id': deliveryPlaceId,
-    if (pickupLocationId != null) 'pickup_location_id': pickupLocationId,
-    if (deliveryLocationId != null) 'delivery_location_id': deliveryLocationId,
     'ready_window_start': readyWindowStart.toUtc().toIso8601String(),
     'ready_window_end': readyWindowEnd.toUtc().toIso8601String(),
     'deadline_at': deadlineAt.toUtc().toIso8601String(),
@@ -2306,10 +2248,6 @@ class KycRepository {
 // ---------------------------------------------------------------------------
 // Providers
 // ---------------------------------------------------------------------------
-
-final locationRepositoryProvider = Provider<LocationRepository>(
-  (ref) => LocationRepository(ref.watch(apiClientProvider)),
-);
 
 final geographyRepositoryProvider = Provider<GeographyRepository>(
   (ref) => GeographyRepository(ref.watch(apiClientProvider)),

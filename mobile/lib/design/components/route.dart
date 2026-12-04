@@ -17,6 +17,23 @@ import 'package:flutter/material.dart';
 import '../tokens.dart';
 import 'status.dart';
 
+/// What the traveler reported about a step at this stop: a confirmation, an
+/// estimate, a step that is due, or one that was never reported.
+@immutable
+class RouteStopNote {
+  const RouteStopNote({
+    required this.text,
+    required this.icon,
+    this.secondary,
+    this.tone = StatusTone.neutral,
+  });
+
+  final String text;
+  final String? secondary;
+  final StatusTone tone;
+  final IconData icon;
+}
+
 /// One stop on the line.
 @immutable
 class RouteStop {
@@ -24,6 +41,7 @@ class RouteStop {
     required this.label,
     this.detail,
     this.timeLabel,
+    this.notes = const [],
     this.isReached = false,
     this.isCurrent = false,
   });
@@ -38,6 +56,9 @@ class RouteStop {
 
   /// Formatted departure or arrival.
   final String? timeLabel;
+
+  /// What happened at this stop, one line per step. Read as one sentence each.
+  final List<RouteStopNote> notes;
 
   final bool isReached;
   final bool isCurrent;
@@ -205,11 +226,68 @@ class _StopRow extends StatelessWidget {
                         style: text.bodySmall?.copyWith(color: c.textTertiary),
                       ),
                     ),
+                  for (final note in stop.notes)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.xs),
+                      child: RouteNoteLine(note: note),
+                    ),
                 ],
               ),
             ),
           ),
           ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// One note line, with its icon and tone. Shared with the lifecycle timeline
+/// so a reported step reads the same wherever it appears.
+class RouteNoteLine extends StatelessWidget {
+  const RouteNoteLine({required this.note, super.key});
+
+  final RouteStopNote note;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final style = StatusStyle.of(context, note.tone);
+    final spoken = note.secondary == null
+        ? note.text
+        : '${note.text}. ${note.secondary}';
+
+    return Semantics(
+      label: spoken,
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(note.icon, size: 15, color: style.accent),
+          ),
+          const SizedBox(width: AppSpace.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  note.text,
+                  style: text.bodySmall?.copyWith(
+                    color: style.foreground,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (note.secondary != null)
+                  Text(
+                    note.secondary!,
+                    style: text.labelSmall?.copyWith(color: c.textSecondary),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

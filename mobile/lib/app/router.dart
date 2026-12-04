@@ -33,7 +33,6 @@ import 'package:go_router/go_router.dart';
 
 import '../core/session/session.dart';
 import '../domain/canonical_place.dart';
-import '../domain/location.dart';
 import '../domain/progress.dart';
 import '../domain/public_discovery.dart';
 import '../domain/reviews.dart';
@@ -69,7 +68,6 @@ import '../features/journeys/journey_edit_screen.dart';
 import '../features/journeys/leg_proof_screen.dart';
 import '../features/kyc/kyc_screen.dart';
 import '../features/location/canonical_place_picker_screen.dart';
-import '../features/location/location_picker_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/offers/negotiation_screen.dart';
 import '../features/onboarding/benefits_screen.dart';
@@ -151,7 +149,6 @@ abstract final class Routes {
 
   static const kyc = 'kyc';
   static const locationPicker = 'location-picker';
-  static const preferredLocationPicker = 'preferred-location-picker';
   static const guestPay = 'guest-pay';
 
   static const profileLanguage = 'profile-language';
@@ -710,20 +707,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: '/location/preferred',
-        name: Routes.preferredLocationPicker,
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
-          final place = state.extra;
-          if (place is! CanonicalPlace) return const RouteNotFoundScreen();
-          return LocationPickerScreen(
-            canonicalPlace: place,
-            title: state.uri.queryParameters['title'],
-          );
-        },
-      ),
-
-      GoRoute(
         path: '/profile/language',
         name: Routes.profileLanguage,
         parentNavigatorKey: rootNavigatorKey,
@@ -1056,15 +1039,6 @@ extension AppNavigation on BuildContext {
     Routes.locationPicker,
     queryParameters: {'title': ?title, if (airportOnly) 'airportOnly': 'true'},
     extra: LocationPickerArgs(current: current, airportsFor: airportsFor),
-  );
-
-  Future<AppLocation?> pickPreferredLocation(
-    CanonicalPlace place, {
-    String? title,
-  }) => pushNamed<AppLocation>(
-    Routes.preferredLocationPicker,
-    queryParameters: {'title': ?title},
-    extra: place,
   );
 }
 

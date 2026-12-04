@@ -332,11 +332,13 @@ SessionCore coreFor(
 
 /// The phone's own keys, in memory.
 class FakeTokenStore extends TokenStore {
-  FakeTokenStore({String? locale})
+  FakeTokenStore({String? locale, String? themeMode})
     : _locale = locale,
+      _themeMode = themeMode,
       super(const FlutterSecureStorage());
 
   String? _locale;
+  String? _themeMode;
   String? _roleContext;
   int _pushPermissionRequests = 0;
 
@@ -374,6 +376,15 @@ class FakeTokenStore extends TokenStore {
 
   @override
   Future<void> writeLocale(String? tag) async => _locale = tag;
+
+  @override
+  Future<String?> readThemeMode() async => _themeMode;
+
+  @override
+  Future<void> writeThemeMode(String mode) async => _themeMode = mode;
+
+  /// The appearance as stored, for a test that checks what was kept.
+  String? get storedThemeMode => _themeMode;
 
   @override
   Future<void> purgeLegacyArtifacts() async {}

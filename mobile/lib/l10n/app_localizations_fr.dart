@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1075,7 +1074,8 @@ class LFr extends L {
       locale: localeName,
       other:
           'Trajet mis à jour. $count justificatifs de vol repassent en vérification car ces vols ont changé.',
-      one: 'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
+      one:
+          'Trajet mis à jour. Un justificatif de vol repasse en vérification car ce vol a changé.',
     );
     return '$_temp0';
   }
@@ -2518,15 +2518,6 @@ class LFr extends L {
   }
 
   @override
-  String get locationUseMap => 'Choisir sur la carte';
-
-  @override
-  String get locationConfirmPoint => 'Utiliser ce point';
-
-  @override
-  String get locationSaved => 'Lieux enregistrés';
-
-  @override
   String get locationPrivacyBeforeFunding =>
       'Seule la ville est partagée tant que la livraison n’est pas payée.';
 
@@ -2599,102 +2590,6 @@ class LFr extends L {
   String locationSearchNoMatchAirports(String query) {
     return 'Aucun aéroport ici ne correspond à « $query ». Essayez le nom de la ville, ou le code à trois lettres.';
   }
-
-  @override
-  String locationPreferredExplainer(String place) {
-    return 'Les voyageurs sont mis en relation sur $place. Un point préféré indique seulement où vous préféreriez vous retrouver à l’intérieur.';
-  }
-
-  @override
-  String get locationPreferredFlexibleHint => 'Aucun point exact nécessaire';
-
-  @override
-  String get locationAddPreferredPoint => 'Ajouter un point préféré';
-
-  @override
-  String get locationChangePreferredPoint => 'Changer de point';
-
-  @override
-  String get locationRemovePreferredPoint => 'Retirer le point préféré';
-
-  @override
-  String get locationPreferredRemoved => 'Point préféré retiré.';
-
-  @override
-  String get locationPreferredClearedByPlace =>
-      'Point préféré retiré — il appartenait au lieu que vous venez de changer.';
-
-  @override
-  String get locationDecideLater => 'Décider plus tard';
-
-  @override
-  String get locationPointInside => 'Point à l’intérieur de';
-
-  @override
-  String locationDropPinHelpIn(String place) {
-    return 'Déplacez la carte jusqu’à ce que le repère central soit au bon endroit dans $place, puis confirmez.';
-  }
-
-  @override
-  String locationNoCentre(String place) {
-    return 'Nous n’avons pas de centre enregistré pour $place : la carte démarre donc en vue large. Déplacez-la vers la bonne zone avant de confirmer.';
-  }
-
-  @override
-  String mapAttribution(String attribution) {
-    return 'Données cartographiques $attribution';
-  }
-
-  @override
-  String get locationYourPlaces => 'Vos lieux';
-
-  @override
-  String get locationEmptyTitle => 'Aucun lieu enregistré pour le moment';
-
-  @override
-  String get locationEmptyBody =>
-      'Placez un repère sur la carte pour enregistrer votre première adresse.';
-
-  @override
-  String get locationNamePlaceTitle => 'Nommez ce lieu';
-
-  @override
-  String get locationNamePlaceBody =>
-      'Vous seul voyez ce nom. Les autres voient la ville tant qu’une livraison n’est pas payée.';
-
-  @override
-  String get locationLabelField => 'Nom';
-
-  @override
-  String get locationLabelHint => 'Maison, chez maman, le bureau';
-
-  @override
-  String get locationSavePlace => 'Enregistrer ce lieu';
-
-  @override
-  String get locationPlaceSaved => 'Lieu enregistré.';
-
-  @override
-  String get locationPreferredMeetingPoint => 'Point de rencontre préféré';
-
-  @override
-  String get locationPreferredOptional => 'Facultatif';
-
-  @override
-  String locationFlexibleWithin(String place) {
-    return 'Flexible dans $place';
-  }
-
-  @override
-  String locationPreferredValidation(String place) {
-    return 'Le fournisseur cartographique vérifiera que ce point appartient à $place.';
-  }
-
-  @override
-  String get mapZoomIn => 'Zoomer';
-
-  @override
-  String get mapZoomOut => 'Dézoomer';
 
   @override
   String get timelineTitle => 'Progression';
@@ -5762,15 +5657,6 @@ class LFr extends L {
       'Dites aux expéditeurs comment se passe votre trajet. Ils voient votre information indiquée comme signalée par vous. Elle ne déclenche jamais de paiement.';
 
   @override
-  String get progressActionAtPort => 'Je suis au port';
-
-  @override
-  String get progressActionDeparted => 'Je suis parti';
-
-  @override
-  String get progressActionArrived => 'Je suis arrivé';
-
-  @override
   String get progressReportedAtPort => 'Au port';
 
   @override
@@ -5778,6 +5664,24 @@ class LFr extends L {
 
   @override
   String get progressReportedArrived => 'Arrivé';
+
+  @override
+  String get progressStepFlightDeparted => 'Embarqué';
+
+  @override
+  String get progressStepFlightArrived => 'Atterri';
+
+  @override
+  String get progressStepDriveDeparted => 'Parti';
+
+  @override
+  String get progressStepDriveArrived => 'Arrivé';
+
+  @override
+  String get progressStepSeaDeparted => 'Départ du ferry';
+
+  @override
+  String get progressStepSeaArrived => 'Arrivée du ferry';
 
   @override
   String progressAvailableFrom(String time) {
@@ -5850,6 +5754,55 @@ class LFr extends L {
   String get progressQuestionAtPortBare => 'Êtes-vous au port ?';
 
   @override
+  String progressQuestionFlightDeparted(String place) {
+    return 'Avez-vous embarqué dans votre vol depuis $place ?';
+  }
+
+  @override
+  String get progressQuestionFlightDepartedBare =>
+      'Avez-vous embarqué dans votre vol ?';
+
+  @override
+  String progressQuestionFlightArrived(String place) {
+    return 'Avez-vous atterri à $place ?';
+  }
+
+  @override
+  String get progressQuestionFlightArrivedBare => 'Avez-vous atterri ?';
+
+  @override
+  String progressQuestionDriveDeparted(String place) {
+    return 'Êtes-vous parti de $place ?';
+  }
+
+  @override
+  String get progressQuestionDriveDepartedBare => 'Êtes-vous parti ?';
+
+  @override
+  String progressQuestionDriveArrived(String place) {
+    return 'Êtes-vous arrivé à $place ?';
+  }
+
+  @override
+  String get progressQuestionDriveArrivedBare => 'Êtes-vous arrivé ?';
+
+  @override
+  String progressQuestionSeaDeparted(String place) {
+    return 'Votre ferry a-t-il quitté $place ?';
+  }
+
+  @override
+  String get progressQuestionSeaDepartedBare => 'Votre ferry est-il parti ?';
+
+  @override
+  String progressQuestionSeaArrived(String place) {
+    return 'Votre ferry est-il arrivé à $place ?';
+  }
+
+  @override
+  String get progressQuestionSeaArrivedBare => 'Votre ferry est-il arrivé ?';
+
+  @override
   String get progressYesDeparted => 'Oui, je suis parti';
 
   @override
@@ -5859,26 +5812,173 @@ class LFr extends L {
   String get progressYesAtPort => 'Oui, je suis là';
 
   @override
-  String get progressNotYet => 'Pas encore';
+  String get progressYesFlightDeparted => 'Oui, embarqué';
 
   @override
-  String get progressQuestionBody =>
-      'Les expéditeurs qui ont un colis sur cette étape verront votre réponse, indiquée comme signalée par vous.';
+  String get progressYesFlightArrived => 'Oui, atterri';
 
   @override
-  String get dealProgressAtPort => 'Votre voyageur est au port';
+  String get progressYesDriveDeparted => 'Oui, je suis parti';
 
   @override
-  String get dealProgressDeparted => 'Votre voyageur est parti';
+  String get progressYesDriveArrived => 'Oui, je suis arrivé';
 
   @override
-  String get dealProgressArrived => 'Votre voyageur est arrivé';
+  String get progressYesSea => 'Oui';
 
   @override
-  String get dealProgressReportedBy => 'Signalé par le voyageur';
+  String progressEventConfirmed(String step, String time) {
+    return '$step à $time';
+  }
+
+  @override
+  String get progressEventConfirmedBy => 'Confirmé par le voyageur';
+
+  @override
+  String progressEventEstimate(String time) {
+    return 'Désormais prévu à $time';
+  }
+
+  @override
+  String progressEventEstimateNote(String scheduled) {
+    return 'Estimation du voyageur · prévu à $scheduled';
+  }
+
+  @override
+  String progressEventDue(String time) {
+    return 'Attendu à $time';
+  }
+
+  @override
+  String get progressEventDueNote =>
+      'En attente de la confirmation du voyageur';
+
+  @override
+  String progressEventScheduled(String time) {
+    return 'Prévu à $time';
+  }
+
+  @override
+  String progressEventNotReported(String step) {
+    return '$step : non signalé';
+  }
+
+  @override
+  String progressCityTime(String time, String city) {
+    return '$time, heure locale à $city';
+  }
+
+  @override
+  String progressTimeScheduled(String time) {
+    return 'Prévu à $time';
+  }
+
+  @override
+  String progressTimeEstimate(String time) {
+    return 'Votre estimation : $time';
+  }
+
+  @override
+  String get progressQuestionNote =>
+      'Tous les expéditeurs de cette étape sont informés.';
+
+  @override
+  String get progressAskLater => 'Plus tard';
+
+  @override
+  String progressSnoozedUntil(String time) {
+    return 'Nous vous le demanderons à nouveau à $time';
+  }
+
+  @override
+  String get progressRunningLate => 'Je suis en retard';
+
+  @override
+  String get progressDelayTitle => 'En retard ?';
+
+  @override
+  String get progressDelayQuestionBoard =>
+      'À quelle heure pensez-vous embarquer maintenant ?';
+
+  @override
+  String get progressDelayQuestionLeave =>
+      'À quelle heure pensez-vous partir maintenant ?';
+
+  @override
+  String get progressDelayQuestionLand =>
+      'À quelle heure pensez-vous atterrir maintenant ?';
+
+  @override
+  String get progressDelayQuestionArrive =>
+      'À quelle heure pensez-vous arriver maintenant ?';
+
+  @override
+  String get progressDelayIn30 => 'Dans 30 minutes';
+
+  @override
+  String get progressDelayIn1Hour => 'Dans 1 heure';
+
+  @override
+  String get progressDelayIn2Hours => 'Dans 2 heures';
+
+  @override
+  String get progressDelayLate30 => '30 minutes de retard';
+
+  @override
+  String get progressDelayLate1Hour => '1 heure de retard';
+
+  @override
+  String get progressDelayLate2Hours => '2 heures de retard';
+
+  @override
+  String get progressDelayOther => 'Autre heure';
+
+  @override
+  String progressDelayNewTime(String time) {
+    return 'Nouvelle heure : $time';
+  }
+
+  @override
+  String get progressDelaySubmit => 'Prévenir mes expéditeurs';
+
+  @override
+  String get progressDelayNote =>
+      'Tous les expéditeurs ayant un colis sur cette étape le verront, indiqué comme votre estimation.';
+
+  @override
+  String get progressDelayChangeTimes => 'Modifier les horaires du trajet';
+
+  @override
+  String get progressErrorEstimateClosed =>
+      'Cette étape est déjà faite, il n\'y a rien à modifier.';
+
+  @override
+  String get progressErrorEstimateInPast => 'Choisissez une heure future.';
+
+  @override
+  String get progressErrorEstimateTooLate =>
+      'Cela dépasse 48 heures après l\'heure prévue. Modifiez plutôt les horaires du trajet.';
+
+  @override
+  String get progressErrorEstimateOrder =>
+      'L\'arrivée doit être après le départ.';
+
+  @override
+  String get trackingTitle => 'Où est votre colis';
+
+  @override
+  String get trackingSubtitle =>
+      'Heures locales de chaque ville. Seul le code du destinataire marque la livraison.';
+
+  @override
+  String get trackingUpdateTrip => 'Mettre à jour votre trajet';
 
   @override
   String get notificationProgressReported => 'Nouvelle de votre voyageur';
+
+  @override
+  String get notificationProgressEstimate =>
+      'Votre voyageur a mis à jour l\'heure prévue';
 
   @override
   String get notificationLegReminder => 'Où en est votre trajet ?';
@@ -7183,10 +7283,6 @@ class LFr extends L {
   @override
   String get updateParcelToFit =>
       'Mettre à jour mon colis pour qu’il corresponde';
-
-  @override
-  String get updateParcelMeetingPointNote =>
-      'Un point de rendez-vous choisi dans l’ancienne ville est supprimé.';
 
   @override
   String get updateParcelOffersNote =>

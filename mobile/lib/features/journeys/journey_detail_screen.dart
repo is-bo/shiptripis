@@ -102,9 +102,11 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
       (a) => a.kind == kind && a.canReportNow,
     );
     if (leg == null || offered != true) return;
-    final place = kind == ProgressKind.arrived
-        ? leg.destinationName
-        : leg.originName;
+    final questionLeg = leg;
+    final event = questionLeg.event(kind);
+    final (zone, place) = kind == ProgressKind.arrived
+        ? (questionLeg.destinationTimeZone, questionLeg.destinationName)
+        : (questionLeg.originTimeZone, questionLeg.originName);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       showProgressQuestionSheet(
@@ -112,7 +114,13 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
         journeyId: widget.journeyId,
         legId: legId,
         kind: kind,
+        mode: questionLeg.mode,
         place: place,
+        zone: zone,
+        scheduledAt: event?.scheduledAt,
+        expectedAt: event?.expectedAt,
+        leg: questionLeg,
+        serverTime: progress.serverTime,
       );
     });
   }

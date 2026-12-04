@@ -23,7 +23,10 @@ import '../../design/components/navigation.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/notification.dart';
+import '../../domain/progress.dart';
+import '../../domain/transport_mode.dart';
 import '../../l10n/app_localizations.dart';
+import '../journeys/progress_actions.dart';
 
 final _notificationsQuery = FutureProvider.autoDispose
     .family<NotificationPage, ({int? accountId, bool history})>((
@@ -414,12 +417,16 @@ class _Row extends StatelessWidget {
         l.notificationFitsTrip,
         Icons.inventory_2_outlined,
       ),
-      NotificationChannel.dealProgressReported => (
-        l.notificationProgressReported,
-        Icons.flag_outlined,
-      ),
+      NotificationChannel.dealProgressReported =>
+        notification.isTravelerEstimate
+            ? (l.notificationProgressEstimate, Icons.schedule_rounded)
+            : (l.notificationProgressReported, Icons.flag_outlined),
       NotificationChannel.journeyLegReminder => (
-        l.notificationLegReminder,
+        switch ((notification.progressKind, notification.progressMode)) {
+          (final ProgressKind kind, final TransportMode mode) =>
+            progressQuestionLabel(l, mode, kind, ''),
+          _ => l.notificationLegReminder,
+        },
         Icons.flight_takeoff_rounded,
       ),
       NotificationChannel.dealProblemReported => (

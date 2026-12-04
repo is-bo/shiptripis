@@ -37,13 +37,6 @@ dependencies:
   # built on the manager `cached_network_image` already drives.
   flutter_cache_manager: ^3.4.1
 
-  # Maps. flutter_map needs no API key, which keeps V1 buildable and testable
-  # before a production map provider is contracted. It sits behind
-  # `core/geo/map_tile_source.dart` so swapping the tile source at release is
-  # a one-file change rather than a screen rewrite.
-  flutter_map: ^7.0.2
-  latlong2: ^0.9.1
-
   # Opening a hosted provider checkout. External application only: an
   # in-app webview for a card form is both a worse trust signal and a
   # PCI-scope problem we have no reason to take on.

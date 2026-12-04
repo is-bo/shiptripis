@@ -12,6 +12,7 @@ import 'core/media/avatar_cache.dart';
 import 'core/push/push_messaging.dart';
 import 'core/session/session.dart';
 import 'core/session/session_core.dart';
+import 'core/session/token_store.dart';
 
 Future<void> main() async {
   AppConfig.validate();
@@ -54,7 +55,13 @@ Future<void> main() async {
     },
   );
   AppLifecycleListener(onResume: session.resumed);
+
+  // The language and appearance the person chose, read before the first
+  // frame: a dark screen must not open light and switch. One store, whose
+  // instance every member's container shares, as the settings do.
+  final tokens = TokenStore();
   final settings = DeviceSettings();
+  await loadDeviceSettings(settings, tokens);
 
   runApp(
     MemberBoundary(
@@ -65,6 +72,7 @@ Future<void> main() async {
           pushMessagingProvider.overrideWithValue(pushMessaging),
           sessionCoreProvider.overrideWithValue(session),
           deviceSettingsProvider.overrideWithValue(settings),
+          tokenStoreProvider.overrideWithValue(tokens),
         ],
       ),
       child: const ShipTripApp(),

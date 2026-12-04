@@ -1188,9 +1188,6 @@
       }
     }
   },
-  "locationUseMap": "Choose on map",
-  "locationConfirmPoint": "Use this point",
-  "locationSaved": "Saved places",
   "locationPrivacyBeforeFunding": "Only the city is shared until the delivery is paid for.",
   "locationHiddenUntilFunded": "Exact address available after payment",
   "locationSearchEmptyTitle": "No results",
@@ -1239,75 +1236,6 @@
       }
     }
   },
-  "locationPreferredExplainer": "Travelers are matched on {place}. A preferred point only says where you would rather meet inside it.",
-  "@locationPreferredExplainer": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationPreferredFlexibleHint": "No exact point needed",
-  "locationAddPreferredPoint": "Add a preferred point",
-  "locationChangePreferredPoint": "Change point",
-  "locationRemovePreferredPoint": "Remove preferred point",
-  "locationPreferredRemoved": "Preferred point removed.",
-  "locationPreferredClearedByPlace": "Preferred point removed — it belonged to the place you just changed.",
-  "locationDecideLater": "Decide later",
-  "locationPointInside": "Point inside",
-  "locationDropPinHelpIn": "Move the map until the crosshair sits where you mean inside {place}, then confirm.",
-  "@locationDropPinHelpIn": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationNoCentre": "We have no centre on file for {place}, so the map starts wide. Move it to the right area before you confirm.",
-  "@locationNoCentre": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "mapAttribution": "Map data {attribution}",
-  "@mapAttribution": {
-    "placeholders": {
-      "attribution": {
-        "type": "String"
-      }
-    }
-  },
-  "locationYourPlaces": "Your places",
-  "locationEmptyTitle": "No saved places yet",
-  "locationEmptyBody": "Drop a pin on the map to save your first address.",
-  "locationNamePlaceTitle": "Name this place",
-  "locationNamePlaceBody": "Only you see the label. Other people see the city until a delivery is paid for.",
-  "locationLabelField": "Label",
-  "locationLabelHint": "Home, Mum's place, the office",
-  "locationSavePlace": "Save this place",
-  "locationPlaceSaved": "Place saved.",
-  "locationPreferredMeetingPoint": "Preferred meeting point",
-  "locationPreferredOptional": "Optional",
-  "locationFlexibleWithin": "Flexible within {place}",
-  "@locationFlexibleWithin": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "locationPreferredValidation": "The map provider will verify that this point belongs to {place}.",
-  "@locationPreferredValidation": {
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "mapZoomIn": "Zoom in",
-  "mapZoomOut": "Zoom out",
   "timelineTitle": "Progress",
   "timelineDone": "Done",
   "a11yStatusPrefix": "Status",
@@ -3090,12 +3018,15 @@
   "trackingNumberCopied": "Tracking number copied",
   "progressTitle": "Trip progress",
   "progressIntro": "Tell senders how your trip is going. They see your update marked as reported by you. It never moves a payment.",
-  "progressActionAtPort": "I'm at the port",
-  "progressActionDeparted": "I've departed",
-  "progressActionArrived": "I've arrived",
   "progressReportedAtPort": "At the port",
   "progressReportedDeparted": "Departed",
   "progressReportedArrived": "Arrived",
+  "progressStepFlightDeparted": "Boarded",
+  "progressStepFlightArrived": "Landed",
+  "progressStepDriveDeparted": "Set off",
+  "progressStepDriveArrived": "Arrived",
+  "progressStepSeaDeparted": "Ferry left",
+  "progressStepSeaArrived": "Ferry arrived",
   "progressAvailableFrom": "You can report this from {time}.",
   "@progressAvailableFrom": {
     "description": "When the report opens.",
@@ -3146,16 +3077,208 @@
     }
   },
   "progressQuestionAtPortBare": "Are you at the port?",
+  "progressQuestionFlightDeparted": "Have you boarded your flight from {place}?",
+  "@progressQuestionFlightDeparted": {
+    "description": "Asks if the traveler boarded the flight leaving a place.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "progressQuestionFlightDepartedBare": "Have you boarded your flight?",
+  "progressQuestionFlightArrived": "Have you landed in {place}?",
+  "@progressQuestionFlightArrived": {
+    "description": "Asks if the flight landed at a place.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "progressQuestionFlightArrivedBare": "Have you landed?",
+  "progressQuestionDriveDeparted": "Have you set off from {place}?",
+  "@progressQuestionDriveDeparted": {
+    "description": "Asks if a drive left a place.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "progressQuestionDriveDepartedBare": "Have you set off?",
+  "progressQuestionDriveArrived": "Have you arrived in {place}?",
+  "@progressQuestionDriveArrived": {
+    "description": "Asks if a drive reached a place.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "progressQuestionDriveArrivedBare": "Have you arrived?",
+  "progressQuestionSeaDeparted": "Has your ferry left {place}?",
+  "@progressQuestionSeaDeparted": {
+    "description": "Asks if the ferry left a place.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "progressQuestionSeaDepartedBare": "Has your ferry left?",
+  "progressQuestionSeaArrived": "Has your ferry arrived in {place}?",
+  "@progressQuestionSeaArrived": {
+    "description": "Asks if the ferry reached a place.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "progressQuestionSeaArrivedBare": "Has your ferry arrived?",
   "progressYesDeparted": "Yes, departed",
   "progressYesArrived": "Yes, arrived",
   "progressYesAtPort": "Yes, I'm here",
-  "progressNotYet": "Not yet",
-  "progressQuestionBody": "Senders with a parcel on this leg will see your answer, marked as reported by you.",
-  "dealProgressAtPort": "Your traveler is at the port",
-  "dealProgressDeparted": "Your traveler has departed",
-  "dealProgressArrived": "Your traveler has arrived",
-  "dealProgressReportedBy": "Reported by the traveler",
+  "progressYesFlightDeparted": "Yes, boarded",
+  "progressYesFlightArrived": "Yes, landed",
+  "progressYesDriveDeparted": "Yes, I've set off",
+  "progressYesDriveArrived": "Yes, I've arrived",
+  "progressYesSea": "Yes",
+  "progressEventConfirmed": "{step} at {time}",
+  "@progressEventConfirmed": {
+    "description": "A confirmed step with its time.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressEventConfirmedBy": "Confirmed by the traveler",
+  "progressEventEstimate": "Now expected {time}",
+  "@progressEventEstimate": {
+    "description": "The traveler's estimate.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressEventEstimateNote": "Traveler's estimate · scheduled {scheduled}",
+  "@progressEventEstimateNote": {
+    "description": "The estimate line's second line, with the planned time.",
+    "placeholders": {
+      "scheduled": {
+        "type": "String"
+      }
+    }
+  },
+  "progressEventDue": "Due {time}",
+  "@progressEventDue": {
+    "description": "A step whose expected or scheduled time has passed.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressEventDueNote": "Waiting for the traveler to confirm",
+  "progressEventScheduled": "Scheduled {time}",
+  "@progressEventScheduled": {
+    "description": "A step in the future with no estimate.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressEventNotReported": "{step}: not reported",
+  "@progressEventNotReported": {
+    "description": "A step the traveler never reported; never a warning.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "progressCityTime": "{time}, {city} time",
+  "@progressCityTime": {
+    "description": "A clock time on a city's own clock.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "progressTimeScheduled": "Scheduled {time}",
+  "@progressTimeScheduled": {
+    "description": "The time a question is about, planned.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressTimeEstimate": "Your estimate: {time}",
+  "@progressTimeEstimate": {
+    "description": "The time a question is about, from the traveler's estimate.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressQuestionNote": "Every sender on this leg is told.",
+  "progressAskLater": "Ask me later",
+  "progressSnoozedUntil": "We'll ask you again at {time}",
+  "@progressSnoozedUntil": {
+    "description": "When a snoozed question comes back.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressRunningLate": "I'm running late",
+  "progressDelayTitle": "Running late?",
+  "progressDelayQuestionBoard": "When do you now expect to board?",
+  "progressDelayQuestionLeave": "When do you now expect to leave?",
+  "progressDelayQuestionLand": "When do you now expect to land?",
+  "progressDelayQuestionArrive": "When do you now expect to arrive?",
+  "progressDelayIn30": "In 30 minutes",
+  "progressDelayIn1Hour": "In 1 hour",
+  "progressDelayIn2Hours": "In 2 hours",
+  "progressDelayLate30": "30 minutes late",
+  "progressDelayLate1Hour": "1 hour late",
+  "progressDelayLate2Hours": "2 hours late",
+  "progressDelayOther": "Other time",
+  "progressDelayNewTime": "New time: {time}",
+  "@progressDelayNewTime": {
+    "description": "The chosen new time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "progressDelaySubmit": "Tell my senders",
+  "progressDelayNote": "Every sender with a parcel on this leg sees it, marked as your estimate.",
+  "progressDelayChangeTimes": "Change trip times",
+  "progressErrorEstimateClosed": "That step is already done, so there is nothing to change.",
+  "progressErrorEstimateInPast": "Choose a time in the future.",
+  "progressErrorEstimateTooLate": "This is more than 48 hours after the planned time. Change the trip times instead.",
+  "progressErrorEstimateOrder": "The arrival must come after the departure.",
+  "trackingTitle": "Where your parcel is",
+  "trackingSubtitle": "Times on each city's clock. Only the recipient's code marks it delivered.",
+  "trackingUpdateTrip": "Update your trip",
   "notificationProgressReported": "Update from your traveler",
+  "notificationProgressEstimate": "Your traveler updated the expected time",
   "notificationLegReminder": "How is your trip going?",
   "problemsTitle": "Problems reported",
   "problemReportAction": "Report a problem",
@@ -3659,10 +3782,6 @@
   "updateParcelToFit": "Update my parcel to fit",
   "@updateParcelToFit": {
     "description": "updateParcelToFit"
-  },
-  "updateParcelMeetingPointNote": "A meeting point you chose in the old city is removed.",
-  "@updateParcelMeetingPointNote": {
-    "description": "updateParcelMeetingPointNote"
   },
   "updateParcelOffersNote": "Any offer you already sent for this parcel is withdrawn.",
   "@updateParcelOffersNote": {

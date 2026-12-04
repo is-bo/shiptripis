@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/app.dart';
+import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/api/api_exception.dart';
 import 'package:shiptrip/core/api/error_codes.dart';
@@ -254,6 +255,10 @@ Future<ProviderContainer> _boot(
   addTearDown(tester.view.reset);
 
   final tokens = store ?? _Store();
+  // As main() does: the stored language and appearance are read before the
+  // first frame.
+  final settings = DeviceSettings();
+  await loadDeviceSettings(settings, tokens);
   server.backend.session = coreFor(
     server.backend,
     signedIn: member,
@@ -266,6 +271,7 @@ Future<ProviderContainer> _boot(
       retry: appRetry,
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
+        deviceSettingsProvider.overrideWithValue(settings),
         sessionCoreProvider.overrideWithValue(server.backend.session),
         fakeApiClient(server.backend),
         notificationSocketProvider.overrideWithValue(

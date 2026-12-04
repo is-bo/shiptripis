@@ -801,7 +801,7 @@ class Deal {
     this.arrival,
     this.route,
     this.availableActions = const [],
-    this.progressUpdates = const [],
+    this.tracking = const [],
     this.serverTime,
     this.createdAt,
     this.updatedAt,
@@ -862,7 +862,9 @@ class Deal {
     availableActions: (json['available_actions'] as List<dynamic>? ?? const [])
         .whereType<String>()
         .toList(growable: false),
-    progressUpdates: DealProgressUpdate.fromTimeline(json['timeline']),
+    tracking:
+        (readObjectList(json['tracking']).map(TrackingLeg.fromJson).toList()
+          ..sort((a, b) => a.position.compareTo(b.position))),
     serverTime: readDate(json['server_time']),
     createdAt: readDate(json['created_at']),
     updatedAt: readDate(json['updated_at']),
@@ -873,10 +875,10 @@ class Deal {
   final int? matchId;
   final int? deliveryRequestId;
 
-  /// What the traveler said about the legs carrying this parcel, oldest
-  /// first, retractions already applied. Statements, not status: nothing in
+  /// The legs carrying this parcel, with the steps the server reports for
+  /// each. Empty until the deal is funded. Statements, not status: nothing in
   /// the deal moves because of them.
-  final List<DealProgressUpdate> progressUpdates;
+  final List<TrackingLeg> tracking;
 
   /// The parcel's number, shown to both parties.
   final String? trackingNumber;
