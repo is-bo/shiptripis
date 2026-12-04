@@ -1063,10 +1063,16 @@ def _alternative_stop_pairs(
 ) -> list[tuple]:
     """Ordered stop pairs in the parcel's two countries, closest first.
 
-    A boarding stop must lie nearer the parcel's origin than its destination,
-    and a drop-off stop nearer its destination than its origin, so a trip
-    heading the other way is never offered. The pair made of both parcel
-    cities is left to the exact evaluation.
+    Each stop must be in the parcel's country for its end of the route, and
+    the boarding stop must come before the drop-off. For a domestic parcel
+    that order alone would let a reversed trip through, so each stop must also
+    lie nearer the parcel's own end of the country than its other end: a
+    boarding stop nearer the origin than the destination, and a drop-off stop
+    nearer the destination than the origin. Between two countries each stop's
+    country already fixes the direction, so those comparisons would only hide
+    real trips whose stop is nearer the other end (Algiers -> Seville for an
+    Algiers -> Barcelona parcel). The pair made of both parcel cities is left
+    to the exact evaluation.
     """
 
     def locality(place: Place | None) -> Place | None:
@@ -1076,6 +1082,7 @@ def _alternative_stop_pairs(
     wanted_delivery = locality(delivery_request.delivery_place)
     if wanted_pickup is None or wanted_delivery is None:
         return []
+    domestic = wanted_pickup.country_id == wanted_delivery.country_id
     stops = [
         locality(place)
         for place in (legs[0].origin_place, *(leg.destination_place for leg in legs))
@@ -1090,7 +1097,9 @@ def _alternative_stop_pairs(
             continue
         to_pickup = _city_distance_meters(pickup, wanted_pickup)
         toward_delivery = _city_distance_meters(pickup, wanted_delivery)
-        if to_pickup is None or toward_delivery is None or to_pickup >= toward_delivery:
+        if to_pickup is None or toward_delivery is None:
+            continue
+        if domestic and to_pickup >= toward_delivery:
             continue
         for leave in range(board + 1, len(stops)):
             dropoff = stops[leave]
@@ -1107,7 +1116,7 @@ def _alternative_stop_pairs(
             if (
                 to_delivery is None
                 or toward_pickup is None
-                or to_delivery >= toward_pickup
+                or (domestic and to_delivery >= toward_pickup)
                 or (pickup.pk == wanted_pickup.pk and dropoff.pk == wanted_delivery.pk)
             ):
                 continue
