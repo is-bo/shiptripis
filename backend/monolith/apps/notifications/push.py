@@ -42,6 +42,7 @@ _SAFE_DATA_FIELDS = frozenset(
         "deal_id",
         "dispute_id",
         "journey_id",
+        "leg_id",
         "match_id",
         "message_id",
         "notification_id",
@@ -49,6 +50,7 @@ _SAFE_DATA_FIELDS = frozenset(
         "parcel_id",
         "payment_order_id",
         "problem_id",
+        "progress_kind",
         "proof_id",
         "request_id",
         "schedule_change_id",
@@ -963,14 +965,42 @@ def enqueue_fcm_for_event(
             user_devices[0].user.preferred_language
         )
         title, body = localized.get(language, localized["en"])
+        notification_id = notification_ids.get(user_id)
         data = _safe_data(
             channel=channel,
             event_id=event_id,
-            notification_id=notification_ids.get(user_id),
+            notification_id=notification_id,
             payload=payload,
         )
-        for offset in range(0, len(user_devices), _FCM_MAX_TOKENS):
-            batch = user_devices[offset : offset + _FCM_MAX_TOKENS]
+        if channel == channels.JOURNEY_LEG_REMINDER and notification_id is not None:
+            # One stream entry per phone: each carries its own signed answer
+            # token, which names that notification and that device. The token
+            # exists only here, never in the stored inbox payload.
+            from apps.trips.reminder_answers import mint_answer_token
+
+            batches = [
+                (
+                    [device],
+                    {
+                        **data,
+                        "answer_token": mint_answer_token(
+                            notification_id=notification_id, device_id=device.pk
+                        ),
+                        "title": title,
+                        "body": body,
+                        "language": language,
+                    },
+                )
+                for device in user_devices
+            ]
+            android_data_only = True
+        else:
+            batches = [
+                (user_devices[offset : offset + _FCM_MAX_TOKENS], data)
+                for offset in range(0, len(user_devices), _FCM_MAX_TOKENS)
+            ]
+            android_data_only = False
+        for batch, batch_data in batches:
             fcm_payload = {
                 "event_id": event_id,
                 "user_id": user_id,
@@ -986,7 +1016,8 @@ def enqueue_fcm_for_event(
                 "body": body,
                 "android_channel_id": android_channel,
                 "collapse_key": collapse_key,
-                "data": data,
+                "data": batch_data,
+                **({"android_data_only": True} if android_data_only else {}),
             }
             pending_entries.append(
                 {
