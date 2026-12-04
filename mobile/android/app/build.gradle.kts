@@ -35,6 +35,9 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications' scheduled-notification support calls
+        // java.time on every supported Android version.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -78,6 +81,10 @@ android {
 }
 
 dependencies {
+    // The desugared java APIs flutter_local_notifications needs, as its README
+    // names for this version.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+
     // Reads the EXIF orientation of a picked photo (all eight values) in
     // PhotoPrepare.kt. Named here because it is the app's own code that uses it.
     implementation("androidx.exifinterface:exifinterface:1.3.7")

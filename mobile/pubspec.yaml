@@ -61,6 +61,7 @@ dependencies:
   crypto: ^3.0.8
   package_info_plus: ^9.0.1
   timezone: ^0.11.2
+  flutter_local_notifications: ^23.0.4
 
 dev_dependencies:
   flutter_test:

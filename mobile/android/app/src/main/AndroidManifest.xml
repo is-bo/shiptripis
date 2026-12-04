@@ -50,6 +50,11 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="deliveries" />
+        <!-- flutter_local_notifications: receives the reminder's action buttons
+             ("Yes", "Ask me later") while the app is not in the foreground. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
