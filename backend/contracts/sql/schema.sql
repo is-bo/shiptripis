@@ -4,8 +4,8 @@
 
 \restrict DDKwDaqJfgBhcbNCyYaVRNf0xPimr1eZ5SiV6rAtnbhTrwXHoAYpBlqqEsYu6el
 
--- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
--- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+-- Dumped from database version 16.2
+-- Dumped by pg_dump version 16.2
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -3938,6 +3938,11 @@ CREATE TABLE public.trips_journey_leg (
     origin_place_id bigint,
     capacity_parcels smallint,
     capacity_volume_l integer,
+    arrive_ask_after timestamp with time zone,
+    depart_ask_after timestamp with time zone,
+    estimate_reported_at timestamp with time zone,
+    expected_arrive_at timestamp with time zone,
+    expected_depart_at timestamp with time zone,
     CONSTRAINT journey_leg_arrival_after_departure CHECK (((arrive_at IS NULL) OR (arrive_at > depart_at))),
     CONSTRAINT journey_leg_canonical_endpoints CHECK (((destination_place_id IS NOT NULL) AND (origin_place_id IS NOT NULL))),
     CONSTRAINT journey_leg_distinct_endpoints CHECK ((((origin_id IS NULL) OR (destination_id IS NULL) OR (NOT ((origin_id = destination_id) AND (origin_id IS NOT NULL) AND (destination_id IS NOT NULL)))) AND ((origin_place_id IS NULL) OR (destination_place_id IS NULL) OR (NOT ((origin_place_id = destination_place_id) AND (origin_place_id IS NOT NULL) AND (destination_place_id IS NOT NULL)))))),
