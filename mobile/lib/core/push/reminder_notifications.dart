@@ -126,10 +126,12 @@ List<AndroidNotificationAction> reminderActions(
   TransportMode mode,
   ProgressKind kind,
 ) => [
+  // "Yes" and "Ask me later" leave the reminder up until the server's answer
+  // replaces it, so a failed answer never makes the question disappear.
   AndroidNotificationAction(
     'yes',
     progressYesLabel(l, mode, kind),
-    showsUserInterface: false,
+    cancelNotification: false,
   ),
   AndroidNotificationAction(
     'late',
@@ -140,7 +142,7 @@ List<AndroidNotificationAction> reminderActions(
   AndroidNotificationAction(
     'later',
     l.progressAskLater,
-    showsUserInterface: false,
+    cancelNotification: false,
   ),
 ];
 
@@ -160,6 +162,7 @@ Future<void> _show({
   required String body,
   required String payload,
   List<AndroidNotificationAction> actions = const [],
+  bool replacing = false,
 }) async {
   final plugin = FlutterLocalNotificationsPlugin();
   await _ensureInitialized();
@@ -173,6 +176,9 @@ Future<void> _show({
         _notificationChannelId,
         _notificationChannelName,
         actions: actions,
+        // The answer's line updates the reminder in place, without a second
+        // sound or vibration.
+        onlyAlertOnce: replacing,
       ),
     ),
   );
@@ -278,6 +284,7 @@ Future<void> _answer(String answer, String payload) async {
       title: push.title,
       body: text,
       payload: payload,
+      replacing: true,
     );
   } on Object {
     // A background answer has no screen to report to. Leaving the reminder as

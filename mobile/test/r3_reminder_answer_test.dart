@@ -258,11 +258,13 @@ void main() {
             );
             expect(actions[0].title, progressYesLabel(l, mode, kind));
             expect(actions[0].showsUserInterface, isFalse);
+            expect(actions[0].cancelNotification, isFalse);
             expect(actions[1].title, l.progressRunningLate);
             expect(actions[1].showsUserInterface, isTrue);
             expect(actions[1].cancelNotification, isTrue);
             expect(actions[2].title, l.progressAskLater);
             expect(actions[2].showsUserInterface, isFalse);
+            expect(actions[2].cancelNotification, isFalse);
           }
         }
       }
