@@ -13,6 +13,7 @@ library;
 
 import 'json.dart';
 import 'progress.dart';
+import 'transport_mode.dart';
 
 /// The channels that actually produce inbox rows today.
 enum NotificationChannel {
@@ -253,6 +254,24 @@ class AppNotification {
   int? get legId => readInt(payload['leg_id']);
   ProgressKind? get progressKind =>
       ProgressKind.parse(payload['progress_kind']);
+
+  /// The transport a leg reminder is about, from the mode the server added to
+  /// the payload. Null when it is absent or unrecognised, so the row keeps its
+  /// generic wording rather than guessing.
+  TransportMode? get progressMode => switch (channel) {
+    NotificationChannel.journeyLegReminder => switch (TransportMode.parse(
+      payload['mode'],
+    )) {
+      TransportMode.unknown => null,
+      final mode => mode,
+    },
+    _ => null,
+  };
+
+  /// A `deal.progress_reported` row about a new expected time.
+  bool get isTravelerEstimate =>
+      channel == NotificationChannel.dealProgressReported &&
+      readString(payload['progress_kind']) == 'estimate';
 
   /// The discovery payloads name a request as `request_id`; the older parcel
   /// channels call the same thing `parcel_id`.

@@ -42,7 +42,6 @@ import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/components/timeline.dart';
-import '../../domain/progress.dart';
 import '../../domain/schedule_change.dart';
 import '../problems/problem_widgets.dart';
 import '../../design/layout/app_scaffold.dart';
@@ -52,6 +51,7 @@ import '../../domain/money_perspective.dart';
 import '../../domain/rating.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
+import 'tracking_card.dart';
 
 class DealScreen extends ConsumerWidget {
   const DealScreen({required this.dealId, super.key});
@@ -131,10 +131,7 @@ class DealScreen extends ConsumerWidget {
 
                 _PostPickupWaiting(deal: data, isSender: isSender),
 
-                _RouteSection(
-                  route: data.route,
-                  isFunded: data.fundedAt != null,
-                ),
+                _RouteSection(deal: data, isSender: isSender),
 
                 SectionHeader(title: l.timelineTitle),
                 LifecycleTimeline(
@@ -266,21 +263,6 @@ class DealScreen extends ConsumerWidget {
             ? () => context.openPickup(deal.id)
             : null,
       ),
-
-      // What the traveler reported about the trip. The sender's view only, and
-      // always labelled as the traveler's word.
-      if (isSender)
-        for (final update in deal.progressUpdates)
-          LifecycleStep(
-            label: switch (update.kind) {
-              ProgressKind.atPort => l.dealProgressAtPort,
-              ProgressKind.departed => l.dealProgressDeparted,
-              ProgressKind.arrived => l.dealProgressArrived,
-            },
-            state: LifecycleState.done,
-            timeLabel: at(update.reportedAt),
-            detail: l.dealProgressReportedBy,
-          ),
 
       LifecycleStep(
         label: l.dealStepDelivered,
@@ -644,25 +626,21 @@ class _ArrivalSectionState extends ConsumerState<_ArrivalSection> {
 }
 
 class _RouteSection extends StatelessWidget {
-  const _RouteSection({required this.route, required this.isFunded});
+  const _RouteSection({required this.deal, required this.isSender});
 
-  final DealRoute? route;
-
-  /// Whether the delivery is funded. A route is frozen at funding, so before
-  /// that there is nothing to show yet — which is a different fact from a
-  /// funded delivery that has no recorded route.
-  final bool isFunded;
+  final Deal deal;
+  final bool isSender;
 
   @override
   Widget build(BuildContext context) {
-    final r = route;
+    final route = deal.route;
     final l = L.of(context);
 
     // An absent route used to render nothing at all, which is indistinguishable
     // from the app failing to draw a route the server did send. Deliveries
     // funded before route snapshots existed legitimately have none, and they
     // now say so rather than leaving a silent gap in the screen.
-    if (r == null || r.legs.isEmpty) {
+    if (route == null || route.legs.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.xl),
         child: Column(
@@ -670,7 +648,7 @@ class _RouteSection extends StatelessWidget {
           children: [
             SectionHeader(title: l.routeTitle),
             InfoNotice(
-              message: isFunded
+              message: deal.isFunded
                   ? l.routeUnavailableFunded
                   : l.routeUnavailableBeforeFunding,
               icon: Icons.alt_route_rounded,
@@ -680,8 +658,80 @@ class _RouteSection extends StatelessWidget {
       );
     }
 
+    final tracking = deal.tracking;
+    final live = tracking.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            title: live ? l.trackingTitle : l.routeTitle,
+            subtitle: live ? l.trackingSubtitle : null,
+          ),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (route.basis == DealRouteBasis.fundedSnapshot) ...[
+                  StatusPill(
+                    label: l.routeBasisSnapshot,
+                    tone: StatusTone.neutral,
+                    icon: Icons.lock_outline_rounded,
+                    compact: true,
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                ] else if (route.basis == DealRouteBasis.liveJourney) ...[
+                  StatusPill(
+                    label: l.routeBasisLive,
+                    tone: StatusTone.neutral,
+                    icon: Icons.alt_route_rounded,
+                    compact: true,
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                ],
+                if (live)
+                  TrackingCard(
+                    route: route,
+                    tracking: tracking,
+                    serverTime: deal.serverTime,
+                  )
+                else
+                  _PlannedRouteLine(route: route),
+              ],
+            ),
+          ),
+          // The traveler's own trip, where a time or a step is changed; the
+          // sender has no journey to open.
+          if (live && !isSender && route.journeyId != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            AppButton(
+              label: l.trackingUpdateTrip,
+              icon: Icons.route_rounded,
+              variant: AppButtonVariant.tertiary,
+              onPressed: () => context.openJourney(route.journeyId!),
+            ),
+          ],
+          _HandoverDetails(route: route),
+        ],
+      ),
+    );
+  }
+}
+
+/// The route as planned, before the server reports any step: the one route
+/// motif with each stop's planned time.
+class _PlannedRouteLine extends StatelessWidget {
+  const _PlannedRouteLine({required this.route});
+
+  final DealRoute route;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final legs = r.legs;
+    final legs = route.legs;
 
     final stops = <RouteStop>[];
     final segments = <RouteSegment>[];
@@ -708,14 +758,9 @@ class _RouteSection extends StatelessWidget {
 
     for (var i = 0; i < legs.length; i++) {
       final leg = legs[i];
-      final modeLabel = switch (leg.mode) {
-        TransportMode.flight => l.routeFlightMode,
-        TransportMode.drive => l.routeDriveMode,
-        TransportMode.sea => l.routeSeaMode,
-        TransportMode.unknown => l.routeTitle,
-      };
-
-      segments.add(RouteSegment(mode: leg.mode, modeLabel: modeLabel));
+      segments.add(
+        RouteSegment(mode: leg.mode, modeLabel: trackingModeLabel(l, leg.mode)),
+      );
 
       final dest = leg.destination;
       stops.add(
@@ -737,41 +782,7 @@ class _RouteSection extends StatelessWidget {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(title: l.routeTitle),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (r.basis == DealRouteBasis.fundedSnapshot) ...[
-                  StatusPill(
-                    label: l.routeBasisSnapshot,
-                    tone: StatusTone.neutral,
-                    icon: Icons.lock_outline_rounded,
-                    compact: true,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                ] else if (r.basis == DealRouteBasis.liveJourney) ...[
-                  StatusPill(
-                    label: l.routeBasisLive,
-                    tone: StatusTone.neutral,
-                    icon: Icons.alt_route_rounded,
-                    compact: true,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-                ],
-                RouteLine(stops: stops, segments: segments),
-              ],
-            ),
-          ),
-          _HandoverDetails(route: r),
-        ],
-      ),
-    );
+    return RouteLine(stops: stops, segments: segments);
   }
 }
 
