@@ -645,9 +645,9 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
                 "leg_id": leg.pk,
                 "position": leg.position,
                 "mode": leg.mode,
-                "origin_name": leg.origin_place.name if leg.origin_place else "",
+                "origin_name": leg.origin_place.display_name if leg.origin_place else "",
                 "destination_name": (
-                    leg.destination_place.name if leg.destination_place else ""
+                    leg.destination_place.display_name if leg.destination_place else ""
                 ),
                 "origin_time_zone": (
                     leg.origin_place.time_zone if leg.origin_place else None
@@ -744,7 +744,7 @@ def pending_questions(user, *, now: datetime | None = None) -> list[dict]:
                 "leg_id": leg.pk,
                 "kind": kind,
                 "mode": leg.mode,
-                "place_name": place.name if place else "",
+                "place_name": place.display_name if place else "",
                 "time_zone": place.time_zone if place else None,
                 "planned_at": planned_at(leg, kind),
                 "expected_at": expected_at(leg, kind),

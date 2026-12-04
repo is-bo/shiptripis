@@ -40,7 +40,7 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 #: and that has to be a deliberate reviewed change with this constant updated in
 #: the same commit, not a quiet one that lands on a phone.
 REVIEWED_MANIFEST_SHA256 = (
-    "b29b4a0c6b2fbba75af951b7baf6672a79013d194b4674edaf6e740ac2a26d63"
+    "2c9dc85128b12726c515652db20787728555077ca2b969f92fb8d15742825f49"
 )
 
 #: The Phase 8B/8C reviewed coverage, per `docs/GEOGRAPHY_CATALOGUE.md`.

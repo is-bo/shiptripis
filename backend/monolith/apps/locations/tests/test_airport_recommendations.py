@@ -163,7 +163,7 @@ class NearbyAirportSearchTests(APITestCase):
         self.assertEqual(airport["search_relation"], "serves_place")
         # R3F: no Accept-Language still means English, so the reader sees the
         # reviewed English name of the commune.
-        self.assertEqual(airport["search_context"]["name"], "Algiers Centre")
+        self.assertEqual(airport["search_context"]["name"], "Algiers")
         self.assertEqual(
             airport["matching_locality"]["id"],
             Place.objects.get(source="algeria-commune", source_id="1601").id,
