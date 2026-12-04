@@ -910,6 +910,33 @@ void main() {
       expect(find.byIcon(Icons.flight_land_rounded), findsWidgets);
     });
 
+    testWidgets('the time reads on the city clock', (tester) async {
+      await pumpHome(
+        tester,
+        question: {
+          'journey_id': 9,
+          'leg_id': 100,
+          'kind': 'arrived',
+          'mode': 'FLIGHT',
+          'place_name': 'Algiers',
+          'time_zone': 'Africa/Algiers',
+          'planned_at': '2026-12-02T13:00:00Z',
+        },
+      );
+      final l = _l(tester);
+      expect(
+        find.text(
+          l.progressTimeScheduled(
+            l.progressCityTime(
+              _time('2026-12-02T13:00:00Z', zone: 'Africa/Algiers'),
+              'Algiers',
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a drive asks about setting off', (tester) async {
       await pumpHome(
         tester,

@@ -357,6 +357,7 @@ class PendingProgressQuestion {
     required this.kind,
     required this.mode,
     required this.placeName,
+    this.timeZone,
     this.plannedAt,
     this.expectedAt,
   });
@@ -372,6 +373,7 @@ class PendingProgressQuestion {
       kind: kind,
       mode: TransportMode.parse(json['mode']),
       placeName: readText(json['place_name']),
+      timeZone: readString(json['time_zone']),
       plannedAt: readDate(json['planned_at']),
       expectedAt: readDate(json['expected_at']),
     );
@@ -382,6 +384,9 @@ class PendingProgressQuestion {
   final ProgressKind kind;
   final TransportMode mode;
   final String placeName;
+
+  /// The IANA zone of [placeName], so the time reads on that city's clock.
+  final String? timeZone;
   final DateTime? plannedAt;
   final DateTime? expectedAt;
 }

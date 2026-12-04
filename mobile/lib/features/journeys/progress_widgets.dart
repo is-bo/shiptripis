@@ -392,7 +392,7 @@ class ProgressQuestion extends ConsumerStatefulWidget {
   final TransportMode mode;
   final String place;
 
-  /// The city's zone, when the caller knows it (the journey screen does).
+  /// The city's zone; without it the time is read on the phone's clock.
   final String? zone;
 
   /// The time the question is about: the traveler's estimate when there is
@@ -654,6 +654,7 @@ class ProgressQuestionCard extends ConsumerWidget {
               kind: question.kind,
               mode: question.mode,
               place: question.placeName,
+              zone: question.timeZone,
               scheduledAt: question.plannedAt,
               expectedAt: question.expectedAt,
               // The question disappears by itself once the server's list
