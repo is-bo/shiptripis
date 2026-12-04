@@ -109,6 +109,9 @@ Each round has a phase document (`docs/PHASE_<id>_*.md`) and an entry at the top
 
 **Next:** Ismail's phone test of `2e70883`, then fix what he finds (round 3), in the same workflow.
 
+**Round 4 (Astra's audit, should-fix items):** the build spec is `docs/ROUND4_BUILD_PLAN.md`. It
+starts when Ismail says "go" (2026-12-04).
+
 **On hold by Ismail (2026-12-01), start only when he says:**
 - A1: offer a route alert after an empty search and after posting.
 - L3: remove the old payment markers (legacy money markers). Brief: `docs/handoff/builders/L3.md`.
