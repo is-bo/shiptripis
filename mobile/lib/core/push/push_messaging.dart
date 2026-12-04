@@ -30,10 +30,13 @@ enum PushAvailability {
 class PushMessage {
   const PushMessage({required this.data, this.messageId});
 
-  factory PushMessage.fromRemote(RemoteMessage message) => PushMessage(
-    data: Map<String, String>.from(message.data),
-    messageId: message.messageId,
-  );
+  factory PushMessage.fromRemote(RemoteMessage message) {
+    final data = Map<String, String>.from(message.data);
+    // The iPhone reports the pressed notification button here; a plain tap
+    // has none or the default identifier. Only "late" changes the route.
+    if (message.actionIdentifier == 'late') data['action'] = 'late';
+    return PushMessage(data: data, messageId: message.messageId);
+  }
 
   final Map<String, String> data;
   final String? messageId;

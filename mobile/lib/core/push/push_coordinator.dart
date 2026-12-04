@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/app_settings.dart';
 import '../../app/route_transition_tracker.dart';
 import '../../app/router.dart';
 import '../api/api_exception.dart';
@@ -15,6 +16,7 @@ import '../live/live_updates.dart';
 import '../session/session.dart';
 import 'notification_socket.dart';
 import 'push_messaging.dart';
+import 'reminder_notifications.dart';
 
 @immutable
 class PushRuntimeState {
@@ -124,6 +126,13 @@ class PushCoordinator extends Notifier<PushRuntimeState>
       ..add(_messaging.openedMessages.listen(_openMessage));
     ref.listen<SessionState>(sessionProvider, (_, next) {
       _sessionChanged(next);
+    }, fireImmediately: true);
+    // The iPhone's reminder buttons are words, so they follow the app's
+    // language like every screen: registered as push comes up and again
+    // whenever the language changes. Android draws its own; the call is a
+    // no-op there.
+    ref.listen<Locale>(effectiveLocaleProvider, (_, locale) {
+      unawaited(configureReminderActions(locale));
     }, fireImmediately: true);
     final removeAccountRefresh = _live.register(
       const LiveResource.account(),

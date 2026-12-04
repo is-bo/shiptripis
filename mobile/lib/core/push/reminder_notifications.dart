@@ -6,8 +6,10 @@
 /// with three buttons. "Yes" and "Ask me later" answer in the plugin's
 /// background isolate; "I'm running late" opens the app on the delay sheet.
 ///
-/// iPhones keep the server-rendered alert, because their build needs an Apple
-/// account that does not exist yet: every path here is Android only.
+/// iPhones get the same three answers on the server-rendered alert: the app
+/// registers them as native notification categories, and the native side
+/// posts the answer itself. Every drawing and background path here is
+/// Android only; the iPhone's is in `AppDelegate.swift`.
 library;
 
 import 'dart:async';
@@ -16,6 +18,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, immutable;
+import 'package:flutter/services.dart'
+    show MethodChannel, MissingPluginException, PlatformException;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -145,6 +149,50 @@ List<AndroidNotificationAction> reminderActions(
     cancelNotification: false,
   ),
 ];
+
+/// The iPhone's action-button sets, in the app's language: one notification
+/// category per mode and step, plus the answer lines and the origin the
+/// answer is posted to. iOS shows the set the push's `apns_category` names.
+Map<String, Object> reminderActionsConfiguration(L l) => {
+  'apiBaseUrl': AppConfig.apiBaseUrl,
+  'categories': [
+    for (final mode in const [
+      TransportMode.flight,
+      TransportMode.drive,
+      TransportMode.sea,
+    ])
+      for (final kind in const [ProgressKind.departed, ProgressKind.arrived])
+        {
+          'id': 'wassla.reminder.${mode.wire}.${kind.wire}',
+          'yes': progressYesLabel(l, mode, kind),
+          'late': l.progressRunningLate,
+          'later': l.progressAskLater,
+        },
+  ],
+  'sent': l.reminderAnswerSent,
+  'snoozed': l.reminderAnswerSnoozed('{time}'),
+  'already': l.reminderAnswerAlready,
+  'failed': l.reminderAnswerFailed,
+};
+
+const _actionsChannel = MethodChannel('wassla/reminder_actions');
+
+/// Registers those categories natively, once per language. The buttons are an
+/// extra: a build without the channel, or one that refuses the arguments,
+/// loses them and nothing else.
+Future<void> configureReminderActions(Locale locale) async {
+  if (defaultTargetPlatform != TargetPlatform.iOS) return;
+  try {
+    await _actionsChannel.invokeMethod<void>(
+      'configure',
+      reminderActionsConfiguration(lookupL(locale)),
+    );
+  } on MissingPluginException {
+    // No native handler: the reminder still opens the app.
+  } on PlatformException {
+    // A refused configuration changes nothing the member can see.
+  }
+}
 
 /// Draws the reminder. Called from the Firebase background handler, so the app
 /// is not on screen; the foreground is left to the Home card.

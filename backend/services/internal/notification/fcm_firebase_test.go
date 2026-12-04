@@ -237,6 +237,7 @@ func TestFirebaseSenderSend(t *testing.T) {
 		p := samplePayload()
 		p.AndroidDataOnly = true
 		p.CollapseKey = "shiptrip_activity"
+		p.APNSCategory = "wassla.reminder.DRIVE.departed"
 		if _, err := s.Send(ctx, p); err != nil {
 			t.Fatalf("Send = %v, want nil", err)
 		}
@@ -259,6 +260,9 @@ func TestFirebaseSenderSend(t *testing.T) {
 		if alert := msg.APNS.Payload.Aps.Alert; alert.Title != "hi" || alert.Body != "there" {
 			t.Fatalf("apns alert = %+v, want 'hi'/'there'", alert)
 		}
+		if got := msg.APNS.Payload.Aps.Category; got != "wassla.reminder.DRIVE.departed" {
+			t.Fatalf("apns category = %q, want wassla.reminder.DRIVE.departed", got)
+		}
 		if msg.Data["route"] != "/chat/7" {
 			t.Fatalf("data = %+v, want route '/chat/7'", msg.Data)
 		}
@@ -274,7 +278,11 @@ func TestFirebaseSenderSend(t *testing.T) {
 			},
 		}}
 		s := newTestSender(fake)
-		if _, err := s.Send(ctx, samplePayload()); err != nil {
+		p := samplePayload()
+		// A category on a normal push changes nothing: only the data-only
+		// shape has an APNs alert to carry it.
+		p.APNSCategory = "wassla.reminder.DRIVE.departed"
+		if _, err := s.Send(ctx, p); err != nil {
 			t.Fatalf("Send = %v, want nil", err)
 		}
 		msg := fake.gotMsg
@@ -341,13 +349,17 @@ func TestDecodePayloadAndroidDataOnly(t *testing.T) {
 	raw := `{"event_id":"evt-9","user_id":7,"tokens":["tok"],"device_ids":[101],` +
 		`"token_fingerprints":["fp"],"session_ids":["sign-in"],` +
 		`"title":"Have you boarded your flight?","body":"Confirm it.",` +
-		`"android_data_only":true,"data":{"answer_token":"signed-token","leg_id":"4"}}`
+		`"android_data_only":true,"apns_category":"wassla.reminder.FLIGHT.departed",` +
+		`"data":{"answer_token":"signed-token","leg_id":"4"}}`
 	p, err := decodePayload(map[string]any{"payload": raw})
 	if err != nil {
 		t.Fatalf("decodePayload = %v, want nil", err)
 	}
 	if !p.AndroidDataOnly {
 		t.Fatal("android_data_only = false, want true")
+	}
+	if p.APNSCategory != "wassla.reminder.FLIGHT.departed" {
+		t.Fatalf("apns_category = %q, want wassla.reminder.FLIGHT.departed", p.APNSCategory)
 	}
 	if p.Data["answer_token"] != "signed-token" {
 		t.Fatalf("data = %+v, want the answer token", p.Data)
