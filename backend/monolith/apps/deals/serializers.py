@@ -213,6 +213,7 @@ class DealSerializer(serializers.ModelSerializer):
     activity_state = serializers.SerializerMethodField()
     arrival = serializers.SerializerMethodField()
     route = serializers.SerializerMethodField()
+    tracking = serializers.SerializerMethodField()
     available_actions = serializers.SerializerMethodField()
     server_time = serializers.SerializerMethodField()
 
@@ -256,6 +257,7 @@ class DealSerializer(serializers.ModelSerializer):
             "no_show",
             "arrival",
             "route",
+            "tracking",
             "available_actions",
             "server_time",
             "created_at",
@@ -417,6 +419,21 @@ class DealSerializer(serializers.ModelSerializer):
         from .route import funded_route
 
         return funded_route(deal=deal, viewer_id=self._viewer_id())
+
+    def get_tracking(self, deal: Deal) -> list[dict] | None:
+        """The live progress of the Deal's funded legs, for a Deal party only.
+
+        `None` before funding and for anybody who is not a party. See
+        `apps.deals.tracking` for exactly what is and is not in it.
+        """
+
+        from django.utils import timezone
+
+        from .tracking import tracking_for_deal
+
+        return tracking_for_deal(
+            deal=deal, viewer_id=self._viewer_id(), now=timezone.now()
+        )
 
 
 class DealRecipientWriteSerializer(serializers.Serializer):

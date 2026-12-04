@@ -54,6 +54,7 @@ _SAFE_DATA_FIELDS = frozenset(
         "schedule_change_id",
         "submission_id",
         "thread_id",
+        "mode",
     }
 )
 
@@ -595,6 +596,47 @@ _TICKET_PUSH_COPY: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
     },
 }
 
+#: R3. The leg reminder is worded for the mode and the moment it asks about:
+#: "Have you boarded?" is not "Have you set off?". No city, time or amount on
+#: the lock screen; the app reads those.
+_REMINDER_BODY = {
+    "en": "Confirm it so your senders can follow their parcel. Running late? Tell them the new time.",
+    "fr": "Confirmez-le pour que vos expéditeurs suivent leur colis. En retard ? Indiquez-leur la nouvelle heure.",
+    "ar": "أكّد ذلك ليتمكن مُرسِلو الطرود من متابعة طرودهم. تأخرت؟ أخبرهم بالموعد الجديد.",
+}
+_REMINDER_PUSH_COPY: dict[tuple[str, str], dict[str, tuple[str, str]]] = {
+    ("departed", "FLIGHT"): {
+        "en": ("Have you boarded your flight?", _REMINDER_BODY["en"]),
+        "fr": ("Avez-vous embarqué dans votre avion ?", _REMINDER_BODY["fr"]),
+        "ar": ("هل صعدت إلى طائرتك؟", _REMINDER_BODY["ar"]),
+    },
+    ("arrived", "FLIGHT"): {
+        "en": ("Have you landed?", _REMINDER_BODY["en"]),
+        "fr": ("Avez-vous atterri ?", _REMINDER_BODY["fr"]),
+        "ar": ("هل هبطت؟", _REMINDER_BODY["ar"]),
+    },
+    ("departed", "DRIVE"): {
+        "en": ("Have you set off?", _REMINDER_BODY["en"]),
+        "fr": ("Êtes-vous parti ?", _REMINDER_BODY["fr"]),
+        "ar": ("هل انطلقت؟", _REMINDER_BODY["ar"]),
+    },
+    ("arrived", "DRIVE"): {
+        "en": ("Have you arrived?", _REMINDER_BODY["en"]),
+        "fr": ("Êtes-vous arrivé ?", _REMINDER_BODY["fr"]),
+        "ar": ("هل وصلت؟", _REMINDER_BODY["ar"]),
+    },
+    ("departed", "SEA"): {
+        "en": ("Has your ferry left?", _REMINDER_BODY["en"]),
+        "fr": ("Votre ferry est-il parti ?", _REMINDER_BODY["fr"]),
+        "ar": ("هل غادرت العبّارة؟", _REMINDER_BODY["ar"]),
+    },
+    ("arrived", "SEA"): {
+        "en": ("Has your ferry arrived?", _REMINDER_BODY["en"]),
+        "fr": ("Votre ferry est-il arrivé ?", _REMINDER_BODY["fr"]),
+        "ar": ("هل وصلت العبّارة؟", _REMINDER_BODY["ar"]),
+    },
+}
+
 
 class PushBindingSuperseded(Exception):
     """A later operation on the installation was already applied, or the app's
@@ -909,6 +951,10 @@ def enqueue_fcm_for_event(
     if channel == channels.LEG_PROOF_STATUS_CHANGED:
         mode = str(payload.get("mode", "")).strip().upper()
         localized = _TICKET_PUSH_COPY.get((mode, status), localized)
+    if channel == channels.JOURNEY_LEG_REMINDER:
+        progress_kind = str(payload.get("progress_kind", "")).strip().lower()
+        mode = str(payload.get("mode", "")).strip().upper()
+        localized = _REMINDER_PUSH_COPY.get((progress_kind, mode), localized)
     pending_entries: list[dict[str, str]] = []
     for user_id, user_devices in by_user.items():
         if not _preference_allows(user_id, category, preferences):

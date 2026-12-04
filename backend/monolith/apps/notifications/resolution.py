@@ -3,7 +3,7 @@
 Action notifications follow their authoritative entities. Informational events
 remain in the inbox until viewed. History retains every row and original payload.
 """
-from django.db.models import BigIntegerField, BooleanField, Case, CharField, Exists, OuterRef, Q, Value, When
+from django.db.models import BigIntegerField, BooleanField, Case, CharField, Exists, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Cast
 from django.db.models.fields.json import KeyTextTransform
 from django.utils import timezone
@@ -20,7 +20,7 @@ def resolved_notifications(user, *, at=None):
     from apps.finance.models import Payout
     from apps.matching.models import Offer
     from apps.ratings.models import Rating
-    from apps.trips.models import JourneyLegProgress, JourneyScheduleChangeConsent
+    from apps.trips.models import JourneyLeg, JourneyLegProgress, JourneyScheduleChangeConsent
     from apps.ratings.services import review_window_open_q, with_review_deadline
     from apps.deals.lifecycle import IN_CARRIAGE_STATUSES
 
@@ -28,7 +28,15 @@ def resolved_notifications(user, *, at=None):
     rows = Notification.objects.filter(recipient=user)
     # Legacy payloads are untyped. Bound and validate IDs before casting so a
     # malformed historic event cannot break the entire inbox.
-    for name in ("deal_id", "match_id", "message_id", "offer_id", "leg_id", "schedule_change_id"):
+    for name in (
+        "deal_id",
+        "match_id",
+        "message_id",
+        "offer_id",
+        "leg_id",
+        "journey_id",
+        "schedule_change_id",
+    ):
         rows = rows.alias(**{f"_{name}": Case(
             When(**{f"payload__{name}__regex": r"^[1-9][0-9]{0,17}$"},
                  then=Cast(KeyTextTransform(name, "payload"), BigIntegerField())),
@@ -38,6 +46,18 @@ def resolved_notifications(user, *, at=None):
         leg_id=OuterRef("_leg_id"),
         kind=OuterRef("_progress_kind"),
         retracted_at__isnull=True,
+    )
+    # R3: a reminder is also answered when a later event of the same journey has
+    # a live report: a later kind on the same leg (an arrival), or any kind on a
+    # leg further along the trip. The notification leg's position is resolved on
+    # the outer row; OuterRef does not reach through a nested subquery.
+    leg_position = JourneyLeg.objects.filter(pk=OuterRef("_leg_id")).values("position")[:1]
+    superseded = JourneyLegProgress.objects.filter(
+        retracted_at__isnull=True,
+        leg__journey_id=OuterRef("_journey_id"),
+    ).filter(
+        Q(leg_id=OuterRef("_leg_id"), kind=JourneyLegProgress.Kind.ARRIVED)
+        | Q(leg__position__gt=OuterRef("_leg_position"))
     )
     # L9A: new times wait on this sender's answer only while their consent is
     # pending on a change that is still waiting.
@@ -72,6 +92,7 @@ def resolved_notifications(user, *, at=None):
     setup_pending = [str(p.public_reference) for p in payouts if
                      payout_attention(p, context=context)["block_reason"] in
                      ("payout_setup_required", "payout_profile_needs_attention")]
+    rows = rows.annotate(_leg_position=Subquery(leg_position))
     rows = rows.alias(_progress_kind=KeyTextTransform("progress_kind", "payload")).alias(
         _owned_deal=Exists(deals),
         _payment=Exists(deals.filter(activity_q("active"), sender=user, funded_at__isnull=True)),
@@ -84,6 +105,7 @@ def resolved_notifications(user, *, at=None):
         _delivery_code=Exists(deals.filter(sender=user, delivery_confirmed_at__isnull=True,
                                            funded_at__isnull=False).filter(activity_q("active"))),
         _leg_reported=Exists(reported.filter(leg__journey__traveler=user)),
+        _leg_superseded=Exists(superseded.filter(leg__journey__traveler=user)),
         _awaiting_answer=Exists(awaiting_answer),
         _chat=Exists(ChatMessage.objects.filter(pk=OuterRef("_message_id"), read_at__isnull=True)
                      .filter(Q(match__sender=user) | Q(match__traveler=user)).exclude(sender=user)),
@@ -95,7 +117,10 @@ def resolved_notifications(user, *, at=None):
     return rows.annotate(resolved=Case(
         When(channel__in=["offer.accepted", "payment.failed", "payment.required"], _owned_deal=True,
              then=~Q(_payment=True)),
-        When(channel="journey.leg_reminder", then=Q(_leg_reported=True)),
+        When(
+            channel="journey.leg_reminder",
+            then=Q(_leg_reported=True) | Q(_leg_superseded=True),
+        ),
         When(channel="journey.schedule_change_proposed", then=~Q(_awaiting_answer=True)),
         When(channel="deal.arrival_reported", then=~Q(_arrival=True)),
         When(channel__in=["rating.required", "rating.prompt"], then=~Q(_rating=True)),
