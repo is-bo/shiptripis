@@ -40,7 +40,7 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 #: and that has to be a deliberate reviewed change with this constant updated in
 #: the same commit, not a quiet one that lands on a phone.
 REVIEWED_MANIFEST_SHA256 = (
-    "4d11cbad0df3d2428f3f7d4c5ece7324f5083c75a8cafcf35a0efe1c03f266ee"
+    "b29b4a0c6b2fbba75af951b7baf6672a79013d194b4674edaf6e740ac2a26d63"
 )
 
 #: The Phase 8B/8C reviewed coverage, per `docs/GEOGRAPHY_CATALOGUE.md`.
@@ -92,7 +92,7 @@ class BundledManifestTests(TestCase):
 
         assert counted == REVIEWED_COUNTS
         assert len(self.manifest["places"]) == 56_134
-        assert len(self.manifest["alternate_names"]) == 3_834
+        assert len(self.manifest["alternate_names"]) == 4_363
         assert {row["code"] for row in self.manifest["countries"]} == {
             "DZ",
             "FR",

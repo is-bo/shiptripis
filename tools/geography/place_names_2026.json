@@ -1,0 +1,2212 @@
+{
+  "format_version": 1,
+  "about": "Reviewed display names. A field is given only where the name a reader of that language expects differs from the official catalogue name. 'checked' = an established exonym (Arabic Wikipedia title, French or English usage) or an official accented form; Arabic for Algerian communes comes from the catalogue itself and is not listed here. A town absent from this file shows its official spelling in every language.",
+  "places": [
+    {
+      "source": "algeria-wilaya",
+      "source_id": "16",
+      "official": "Alger",
+      "en": "Algiers",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "06",
+      "official": "Bejaia",
+      "fr": "Béjaïa",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "08",
+      "official": "Bechar",
+      "fr": "Béchar",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "19",
+      "official": "Setif",
+      "fr": "Sétif",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "20",
+      "official": "Saida",
+      "fr": "Saïda",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "22",
+      "official": "Sidi Bel Abbes",
+      "fr": "Sidi Bel Abbès",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "35",
+      "official": "Boumerdes",
+      "fr": "Boumerdès",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "44",
+      "official": "Ain Defla",
+      "fr": "Aïn Defla",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "45",
+      "official": "Naama",
+      "fr": "Naâma",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "46",
+      "official": "Ain Temouchent",
+      "fr": "Aïn Témouchent",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "47",
+      "official": "Ghardaia",
+      "fr": "Ghardaïa",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-wilaya",
+      "source_id": "52",
+      "official": "Beni Abbes",
+      "fr": "Béni Abbès",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "1601",
+      "official": "Alger Centre",
+      "en": "Algiers Centre",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "0601",
+      "official": "Bejaia",
+      "fr": "Béjaïa",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "0801",
+      "official": "Bechar",
+      "fr": "Béchar",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "1901",
+      "official": "Setif",
+      "fr": "Sétif",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "2001",
+      "official": "Saida",
+      "fr": "Saïda",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "2201",
+      "official": "Sidi Bel Abbes",
+      "fr": "Sidi Bel Abbès",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "3501",
+      "official": "Boumerdes",
+      "fr": "Boumerdès",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "4401",
+      "official": "Ain Defla",
+      "fr": "Aïn Defla",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "4501",
+      "official": "Naama",
+      "fr": "Naâma",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "4601",
+      "official": "Ain Temouchent",
+      "fr": "Aïn Témouchent",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "4701",
+      "official": "Ghardaia",
+      "fr": "Ghardaïa",
+      "review": "checked"
+    },
+    {
+      "source": "algeria-commune",
+      "source_id": "5201",
+      "official": "Beni Abbes",
+      "fr": "Béni Abbès",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "75056",
+      "official": "Paris",
+      "ar": "باريس",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "13055",
+      "official": "Marseille",
+      "ar": "مرسيليا",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "69123",
+      "official": "Lyon",
+      "ar": "ليون",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "31555",
+      "official": "Toulouse",
+      "ar": "تولوز",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "06088",
+      "official": "Nice",
+      "ar": "نيس",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "44109",
+      "official": "Nantes",
+      "ar": "نانت",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "34172",
+      "official": "Montpellier",
+      "ar": "مونبلييه",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "67482",
+      "official": "Strasbourg",
+      "ar": "ستراسبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "33063",
+      "official": "Bordeaux",
+      "ar": "بوردو",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "59350",
+      "official": "Lille",
+      "ar": "ليل",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "35238",
+      "official": "Rennes",
+      "ar": "رين",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "51454",
+      "official": "Reims",
+      "ar": "ريمس",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "42218",
+      "official": "Saint-Étienne",
+      "ar": "سانت إتيان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "76351",
+      "official": "Le Havre",
+      "ar": "لوهافر",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "83137",
+      "official": "Toulon",
+      "ar": "طولون",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "38185",
+      "official": "Grenoble",
+      "ar": "غرونوبل",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "21231",
+      "official": "Dijon",
+      "ar": "ديجون",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "49007",
+      "official": "Angers",
+      "ar": "أنجيه",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "30189",
+      "official": "Nîmes",
+      "ar": "نيم",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "69266",
+      "official": "Villeurbanne",
+      "ar": "فيلوربان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "63113",
+      "official": "Clermont-Ferrand",
+      "ar": "كليرمون فيران",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "72181",
+      "official": "Le Mans",
+      "ar": "لومان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "13001",
+      "official": "Aix-en-Provence",
+      "ar": "إكس أون بروفانس",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "29019",
+      "official": "Brest",
+      "ar": "بريست",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "37261",
+      "official": "Tours",
+      "ar": "تور",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "80021",
+      "official": "Amiens",
+      "ar": "أميان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "87085",
+      "official": "Limoges",
+      "ar": "ليموج",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "25056",
+      "official": "Besançon",
+      "ar": "بيزانسون",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "66136",
+      "official": "Perpignan",
+      "ar": "بربينيان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "57463",
+      "official": "Metz",
+      "ar": "ميتز",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "54395",
+      "official": "Nancy",
+      "ar": "نانسي",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "45234",
+      "official": "Orléans",
+      "ar": "أورليان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "76540",
+      "official": "Rouen",
+      "ar": "روان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "68224",
+      "official": "Mulhouse",
+      "ar": "مولوز",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "59512",
+      "official": "Roubaix",
+      "ar": "روبيه",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "59599",
+      "official": "Tourcoing",
+      "ar": "توركوان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "93066",
+      "official": "Saint-Denis",
+      "ar": "سان دوني",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "93048",
+      "official": "Montreuil",
+      "ar": "مونتروي",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "95018",
+      "official": "Argenteuil",
+      "ar": "أرجنتاي",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "84007",
+      "official": "Avignon",
+      "ar": "أفينيون",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "06029",
+      "official": "Cannes",
+      "ar": "كان",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "64445",
+      "official": "Pau",
+      "ar": "بو",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "64122",
+      "official": "Biarritz",
+      "ar": "بياريتز",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "2A004",
+      "official": "Ajaccio",
+      "ar": "أجاكسيو",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "2B033",
+      "official": "Bastia",
+      "ar": "باستيا",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "86194",
+      "official": "Poitiers",
+      "ar": "بواتييه",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "17300",
+      "official": "La Rochelle",
+      "ar": "لاروشيل",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "74010",
+      "official": "Annecy",
+      "ar": "آنسي",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "73065",
+      "official": "Chambéry",
+      "ar": "شامبيري",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "11069",
+      "official": "Carcassonne",
+      "ar": "كاركاسون",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "34032",
+      "official": "Béziers",
+      "ar": "بيزييه",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "60057",
+      "official": "Beauvais",
+      "ar": "بوفيه",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-commune",
+      "source_id": "26362",
+      "official": "Valence",
+      "ar": "فالنس",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "28079",
+      "official": "Madrid",
+      "ar": "مدريد",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "08019",
+      "official": "Barcelona",
+      "fr": "Barcelone",
+      "ar": "برشلونة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "46250",
+      "official": "València",
+      "en": "Valencia",
+      "fr": "Valence",
+      "ar": "فالنسيا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "41091",
+      "official": "Sevilla",
+      "en": "Seville",
+      "fr": "Séville",
+      "ar": "إشبيلية",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "50297",
+      "official": "Zaragoza",
+      "fr": "Saragosse",
+      "ar": "سرقسطة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "29067",
+      "official": "Málaga",
+      "fr": "Malaga",
+      "ar": "مالقة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "30030",
+      "official": "Murcia",
+      "fr": "Murcie",
+      "ar": "مرسية",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "07040",
+      "official": "Palma",
+      "fr": "Palma de Majorque",
+      "en": "Palma de Mallorca",
+      "ar": "بالما دي مايوركا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "35016",
+      "official": "Palmas de Gran Canaria, Las",
+      "ar": "لاس بالماس",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "48020",
+      "official": "Bilbao",
+      "ar": "بلباو",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "03014",
+      "official": "Alacant/Alicante",
+      "en": "Alicante",
+      "fr": "Alicante",
+      "ar": "أليكانتي",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "14021",
+      "official": "Córdoba",
+      "fr": "Cordoue",
+      "ar": "قرطبة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "47186",
+      "official": "Valladolid",
+      "ar": "بلد الوليد",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "36057",
+      "official": "Vigo",
+      "ar": "فيغو",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "33024",
+      "official": "Gijón",
+      "ar": "خيخون",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "03065",
+      "official": "Elx/Elche",
+      "en": "Elche",
+      "fr": "Elche",
+      "ar": "إلتشي",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "18087",
+      "official": "Granada",
+      "fr": "Grenade",
+      "ar": "غرناطة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "04013",
+      "official": "Almería",
+      "ar": "المرية",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "33044",
+      "official": "Oviedo",
+      "ar": "أوفييدو",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "15030",
+      "official": "Coruña, A",
+      "en": "A Coruña",
+      "fr": "La Corogne",
+      "ar": "لا كورونيا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "39075",
+      "official": "Santander",
+      "ar": "سانتاندير",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "31201",
+      "official": "Pamplona/Iruña",
+      "en": "Pamplona",
+      "fr": "Pampelune",
+      "ar": "بنبلونة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "20069",
+      "official": "Donostia/San Sebastián",
+      "en": "San Sebastián",
+      "fr": "Saint-Sébastien",
+      "ar": "سان سباستيان",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "01059",
+      "official": "Vitoria-Gasteiz",
+      "ar": "فيتوريا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "37274",
+      "official": "Salamanca",
+      "fr": "Salamanque",
+      "ar": "سلمنقة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "24089",
+      "official": "León",
+      "ar": "ليون",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "15078",
+      "official": "Santiago de Compostela",
+      "fr": "Saint-Jacques-de-Compostelle",
+      "ar": "سانتياغو دي كومبوستيلا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "17079",
+      "official": "Girona",
+      "fr": "Gérone",
+      "ar": "جيرونا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "25120",
+      "official": "Lleida",
+      "fr": "Lérida",
+      "ar": "لاردة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "11020",
+      "official": "Jerez de la Frontera",
+      "ar": "خيريز دي لا فرونتيرا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "06015",
+      "official": "Badajoz",
+      "ar": "بطليوس",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "12040",
+      "official": "Castelló de la Plana/Castellón de la Plana",
+      "en": "Castellón de la Plana",
+      "fr": "Castellón de la Plana",
+      "ar": "كاستيون دي لا بلانا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "07026",
+      "official": "Eivissa",
+      "en": "Ibiza",
+      "fr": "Ibiza",
+      "ar": "إيبيزا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "07032",
+      "official": "Maó",
+      "en": "Mahón",
+      "fr": "Mahón",
+      "ar": "ماهون",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "52001",
+      "official": "Melilla",
+      "ar": "مليلية",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "51001",
+      "official": "Ceuta",
+      "ar": "سبتة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "11012",
+      "official": "Cádiz",
+      "fr": "Cadix",
+      "ar": "قادس",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "45168",
+      "official": "Toledo",
+      "fr": "Tolède",
+      "ar": "طليطلة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "30016",
+      "official": "Cartagena",
+      "fr": "Carthagène",
+      "ar": "قرطاجنة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "21041",
+      "official": "Huelva",
+      "ar": "ولبة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "23050",
+      "official": "Jaén",
+      "ar": "جيان",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "43148",
+      "official": "Tarragona",
+      "fr": "Tarragone",
+      "ar": "طراغونة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "11004",
+      "official": "Algeciras",
+      "fr": "Algésiras",
+      "ar": "الجزيرة الخضراء",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "29069",
+      "official": "Marbella",
+      "ar": "مربلة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "09059",
+      "official": "Burgos",
+      "ar": "برغش",
+      "review": "checked"
+    },
+    {
+      "source": "ine-municipality",
+      "source_id": "02003",
+      "official": "Albacete",
+      "ar": "البسيط",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "11000000",
+      "official": "Berlin, Stadt",
+      "ar": "برلين",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "02000000",
+      "official": "Hamburg, Freie und Hansestadt",
+      "fr": "Hambourg",
+      "ar": "هامبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "09162000",
+      "official": "München, Landeshauptstadt",
+      "en": "Munich",
+      "fr": "Munich",
+      "ar": "ميونخ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05315000",
+      "official": "Köln, Stadt",
+      "en": "Cologne",
+      "fr": "Cologne",
+      "ar": "كولونيا",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "06412000",
+      "official": "Frankfurt am Main, Stadt",
+      "en": "Frankfurt",
+      "fr": "Francfort",
+      "ar": "فرانكفورت",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "08111000",
+      "official": "Stuttgart, Landeshauptstadt",
+      "ar": "شتوتغارت",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05111000",
+      "official": "Düsseldorf, Stadt",
+      "ar": "دوسلدورف",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "14713000",
+      "official": "Leipzig, Stadt",
+      "ar": "لايبزيغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05913000",
+      "official": "Dortmund, Stadt",
+      "ar": "دورتموند",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05113000",
+      "official": "Essen, Stadt",
+      "ar": "إسن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "04011000",
+      "official": "Bremen, Stadt",
+      "fr": "Brême",
+      "ar": "بريمن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "14612000",
+      "official": "Dresden, Stadt",
+      "fr": "Dresde",
+      "ar": "درسدن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "03241001",
+      "official": "Hannover, Landeshauptstadt",
+      "en": "Hanover",
+      "fr": "Hanovre",
+      "ar": "هانوفر",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "09564000",
+      "official": "Nürnberg",
+      "en": "Nuremberg",
+      "fr": "Nuremberg",
+      "ar": "نورنبيرغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05112000",
+      "official": "Duisburg, Stadt",
+      "ar": "دويسبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05911000",
+      "official": "Bochum, Stadt",
+      "ar": "بوخوم",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05124000",
+      "official": "Wuppertal, Stadt",
+      "ar": "فوبرتال",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05711000",
+      "official": "Bielefeld, Stadt",
+      "ar": "بيليفيلد",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05314000",
+      "official": "Bonn, Stadt",
+      "ar": "بون",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05515000",
+      "official": "Münster, Stadt",
+      "ar": "مونستر",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "08212000",
+      "official": "Karlsruhe, Stadt",
+      "ar": "كارلسروه",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "08222000",
+      "official": "Mannheim, Universitätsstadt",
+      "ar": "مانهايم",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "09761000",
+      "official": "Augsburg",
+      "fr": "Augsbourg",
+      "ar": "أوغسبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "06414000",
+      "official": "Wiesbaden, Landeshauptstadt",
+      "ar": "فيسبادن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05513000",
+      "official": "Gelsenkirchen, Stadt",
+      "ar": "غيلسنكيرشن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05116000",
+      "official": "Mönchengladbach, Stadt",
+      "ar": "مونشنغلادباخ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "03101000",
+      "official": "Braunschweig, Stadt",
+      "fr": "Brunswick",
+      "ar": "براونشفايغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "01002000",
+      "official": "Kiel, Landeshauptstadt",
+      "ar": "كيل",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "14511000",
+      "official": "Chemnitz, Stadt",
+      "ar": "كيمنتس",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05334002",
+      "official": "Aachen, Stadt",
+      "fr": "Aix-la-Chapelle",
+      "ar": "آخن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "15002000",
+      "official": "Halle (Saale), Stadt",
+      "ar": "هاله",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "15003000",
+      "official": "Magdeburg, Landeshauptstadt",
+      "fr": "Magdebourg",
+      "ar": "ماغدبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "08311000",
+      "official": "Freiburg im Breisgau, Stadt",
+      "en": "Freiburg",
+      "fr": "Fribourg-en-Brisgau",
+      "ar": "فرايبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05114000",
+      "official": "Krefeld, Stadt",
+      "ar": "كريفيلد",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "01003000",
+      "official": "Lübeck, Hansestadt",
+      "ar": "لوبيك",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05119000",
+      "official": "Oberhausen, Stadt",
+      "ar": "أوبرهاوزن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "16051000",
+      "official": "Erfurt, Stadt",
+      "ar": "إرفورت",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "07315000",
+      "official": "Mainz, Stadt",
+      "fr": "Mayence",
+      "ar": "ماينتس",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "13003000",
+      "official": "Rostock, Hanse- und Universitätsstadt",
+      "ar": "روستوك",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "06611000",
+      "official": "Kassel, documenta-Stadt",
+      "ar": "كاسل",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "05774032",
+      "official": "Paderborn, Stadt",
+      "ar": "بادربورن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "10041100",
+      "official": "Saarbrücken, Landeshauptstadt",
+      "fr": "Sarrebruck",
+      "ar": "زاربروكن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "12054000",
+      "official": "Potsdam, Stadt",
+      "ar": "بوتسدام",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "07314000",
+      "official": "Ludwigshafen am Rhein, Stadt",
+      "ar": "لودفيغسهافن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "08221000",
+      "official": "Heidelberg, Stadt",
+      "ar": "هايدلبرغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "09362000",
+      "official": "Regensburg",
+      "fr": "Ratisbonne",
+      "ar": "ريغنسبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "09663000",
+      "official": "Würzburg",
+      "fr": "Wurtzbourg",
+      "ar": "فورتسبورغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "06411000",
+      "official": "Darmstadt, Wissenschaftsstadt",
+      "ar": "دارمشتات",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "06413000",
+      "official": "Offenbach am Main, Stadt",
+      "ar": "أوفنباخ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "07111000",
+      "official": "Koblenz, Stadt",
+      "fr": "Coblence",
+      "ar": "كوبلنتس",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "07211000",
+      "official": "Trier, Stadt",
+      "fr": "Trèves",
+      "ar": "ترير",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-municipality",
+      "source_id": "08421000",
+      "official": "Ulm, Universitätsstadt",
+      "ar": "أولم",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "11",
+      "official": "Île-de-France",
+      "ar": "إيل دو فرانس",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "93",
+      "official": "Provence-Alpes-Côte d'Azur",
+      "ar": "بروفانس ألب كوت دازور",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "84",
+      "official": "Auvergne-Rhône-Alpes",
+      "ar": "أوفيرنيا رون ألب",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "76",
+      "official": "Occitanie",
+      "ar": "أوكسيتانيا",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "75",
+      "official": "Nouvelle-Aquitaine",
+      "ar": "آكيتين الجديدة",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "32",
+      "official": "Hauts-de-France",
+      "ar": "أو دو فرانس",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "44",
+      "official": "Grand Est",
+      "ar": "الشرق الكبير",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "53",
+      "official": "Bretagne",
+      "en": "Brittany",
+      "ar": "بريتاني",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "52",
+      "official": "Pays de la Loire",
+      "ar": "بلاد اللوار",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "28",
+      "official": "Normandie",
+      "en": "Normandy",
+      "ar": "نورماندي",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "24",
+      "official": "Centre-Val de Loire",
+      "ar": "سنتر فال دو لوار",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "27",
+      "official": "Bourgogne-Franche-Comté",
+      "ar": "بورغونيا فرانش كونتيه",
+      "review": "checked"
+    },
+    {
+      "source": "insee-cog-region",
+      "source_id": "94",
+      "official": "Corse",
+      "en": "Corsica",
+      "ar": "كورسيكا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "01",
+      "official": "Andalucía",
+      "en": "Andalusia",
+      "fr": "Andalousie",
+      "ar": "الأندلس",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "09",
+      "official": "Cataluña",
+      "en": "Catalonia",
+      "fr": "Catalogne",
+      "ar": "كتالونيا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "10",
+      "official": "Comunitat Valenciana",
+      "en": "Valencian Community",
+      "fr": "Communauté valencienne",
+      "ar": "منطقة فالنسيا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "13",
+      "official": "Comunidad de Madrid",
+      "en": "Community of Madrid",
+      "fr": "Communauté de Madrid",
+      "ar": "منطقة مدريد",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "05",
+      "official": "Canarias",
+      "en": "Canary Islands",
+      "fr": "Îles Canaries",
+      "ar": "جزر الكناري",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "04",
+      "official": "Illes Balears",
+      "en": "Balearic Islands",
+      "fr": "Îles Baléares",
+      "ar": "جزر البليار",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "16",
+      "official": "País Vasco",
+      "en": "Basque Country",
+      "fr": "Pays basque",
+      "ar": "إقليم الباسك",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "12",
+      "official": "Galicia",
+      "fr": "Galice",
+      "ar": "غاليسيا",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "14",
+      "official": "Región de Murcia",
+      "en": "Region of Murcia",
+      "fr": "Région de Murcie",
+      "ar": "منطقة مرسية",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "18",
+      "official": "Ceuta",
+      "ar": "سبتة",
+      "review": "checked"
+    },
+    {
+      "source": "ine-autonomous-community",
+      "source_id": "19",
+      "official": "Melilla",
+      "ar": "مليلية",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-state",
+      "source_id": "09",
+      "official": "Bayern",
+      "en": "Bavaria",
+      "fr": "Bavière",
+      "ar": "بافاريا",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-state",
+      "source_id": "05",
+      "official": "Nordrhein-Westfalen",
+      "en": "North Rhine-Westphalia",
+      "fr": "Rhénanie-du-Nord-Westphalie",
+      "ar": "شمال الراين وستفاليا",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-state",
+      "source_id": "08",
+      "official": "Baden-Württemberg",
+      "fr": "Bade-Wurtemberg",
+      "ar": "بادن-فورتمبيرغ",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-state",
+      "source_id": "06",
+      "official": "Hessen",
+      "en": "Hesse",
+      "fr": "Hesse",
+      "ar": "هسن",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-state",
+      "source_id": "03",
+      "official": "Niedersachsen",
+      "en": "Lower Saxony",
+      "fr": "Basse-Saxe",
+      "ar": "ساكسونيا السفلى",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-state",
+      "source_id": "11",
+      "official": "Berlin",
+      "ar": "برلين",
+      "review": "checked"
+    },
+    {
+      "source": "destatis-state",
+      "source_id": "02",
+      "official": "Hamburg",
+      "fr": "Hambourg",
+      "ar": "هامبورغ",
+      "review": "checked"
+    }
+  ],
+  "airports": [
+    {
+      "iata": "BJA",
+      "fr": "Aéroport de Béjaïa – Soummam-Abane-Ramdane",
+      "ar": "مطار بجاية عبان رمضان"
+    },
+    {
+      "iata": "ALG",
+      "fr": "Aéroport d'Alger – Houari-Boumédiène",
+      "ar": "مطار الجزائر هواري بومدين"
+    },
+    {
+      "iata": "DJG",
+      "fr": "Aéroport de Djanet – Tiska",
+      "ar": "مطار جانت تيسكا"
+    },
+    {
+      "iata": "VVZ",
+      "fr": "Aéroport d'Illizi – Takhamalt",
+      "ar": "مطار إليزي تاخمالت"
+    },
+    {
+      "iata": "QSF",
+      "fr": "Aéroport de Sétif – Aïn Arnat",
+      "ar": "مطار سطيف عين أرنات"
+    },
+    {
+      "iata": "TMR",
+      "fr": "Aéroport de Tamanrasset – Aguenar",
+      "ar": "مطار تمنراست أقنار"
+    },
+    {
+      "iata": "GJL",
+      "fr": "Aéroport de Jijel – Ferhat-Abbas",
+      "ar": "مطار جيجل فرحات عباس"
+    },
+    {
+      "iata": "MZW",
+      "fr": "Aéroport de Mécheria",
+      "ar": "مطار مشرية"
+    },
+    {
+      "iata": "AAE",
+      "fr": "Aéroport d'Annaba – Rabah-Bitat",
+      "ar": "مطار عنابة رابح بيطاط"
+    },
+    {
+      "iata": "CZL",
+      "fr": "Aéroport de Constantine – Mohamed-Boudiaf",
+      "ar": "مطار قسنطينة محمد بوضياف"
+    },
+    {
+      "iata": "TEE",
+      "fr": "Aéroport de Tébessa – Cheikh-Larbi-Tébessi",
+      "ar": "مطار تبسة الشيخ العربي التبسي"
+    },
+    {
+      "iata": "BLJ",
+      "fr": "Aéroport de Batna – Mostefa-Ben-Boulaïd",
+      "ar": "مطار باتنة مصطفى بن بولعيد"
+    },
+    {
+      "iata": "TIN",
+      "fr": "Aéroport de Tindouf",
+      "ar": "مطار تندوف"
+    },
+    {
+      "iata": "CFK",
+      "fr": "Aéroport de Chlef",
+      "ar": "مطار الشلف"
+    },
+    {
+      "iata": "TLM",
+      "fr": "Aéroport de Tlemcen – Zenata-Messali-El-Hadj",
+      "ar": "مطار تلمسان زناتة مصالي الحاج"
+    },
+    {
+      "iata": "ORN",
+      "fr": "Aéroport d'Oran – Ahmed-Ben-Bella",
+      "ar": "مطار وهران أحمد بن بلة"
+    },
+    {
+      "iata": "CBH",
+      "fr": "Aéroport de Béchar",
+      "ar": "مطار بشار"
+    },
+    {
+      "iata": "EBH",
+      "fr": "Aéroport d'El Bayadh",
+      "ar": "مطار البيض"
+    },
+    {
+      "iata": "BMW",
+      "fr": "Aéroport de Bordj Badji Mokhtar",
+      "ar": "مطار برج باجي مختار"
+    },
+    {
+      "iata": "AZR",
+      "fr": "Aéroport d'Adrar – Touat",
+      "ar": "مطار أدرار توات"
+    },
+    {
+      "iata": "BSK",
+      "fr": "Aéroport de Biskra – Mohamed-Khider",
+      "ar": "مطار بسكرة محمد خيضر"
+    },
+    {
+      "iata": "ELG",
+      "fr": "Aéroport d'El Meniaa",
+      "ar": "مطار المنيعة"
+    },
+    {
+      "iata": "GHA",
+      "fr": "Aéroport de Ghardaïa – Moufdi-Zakaria",
+      "ar": "مطار غرداية مفدي زكرياء"
+    },
+    {
+      "iata": "HME",
+      "fr": "Aéroport de Hassi Messaoud – Krim-Belkacem",
+      "ar": "مطار حاسي مسعود كريم بلقاسم"
+    },
+    {
+      "iata": "INZ",
+      "fr": "Aéroport d'In Salah",
+      "ar": "مطار عين صالح"
+    },
+    {
+      "iata": "TGR",
+      "fr": "Aéroport de Touggourt – Sidi-Mahdi",
+      "ar": "مطار تقرت سيدي مهدي"
+    },
+    {
+      "iata": "LOO",
+      "fr": "Aéroport de Laghouat – Moulay-Ahmed-Medeghri",
+      "ar": "مطار الأغواط مولاي أحمد مدغري"
+    },
+    {
+      "iata": "ELU",
+      "en": "El Oued Guemar Airport",
+      "fr": "Aéroport d'El Oued – Guemar",
+      "ar": "مطار الوادي قمار"
+    },
+    {
+      "iata": "TMX",
+      "fr": "Aéroport de Timimoun",
+      "ar": "مطار تيميمون"
+    },
+    {
+      "iata": "OGX",
+      "fr": "Aéroport d'Ouargla – Aïn Beïda",
+      "ar": "مطار ورقلة عين البيضاء"
+    },
+    {
+      "iata": "IAM",
+      "fr": "Aéroport d'In Amenas – Zarzaïtine",
+      "ar": "مطار عين أمناس زرزايتين"
+    },
+    {
+      "iata": "BER",
+      "fr": "Aéroport de Berlin-Brandebourg",
+      "ar": "مطار برلين براندنبورغ"
+    },
+    {
+      "iata": "DRS",
+      "fr": "Aéroport de Dresde",
+      "ar": "مطار درسدن"
+    },
+    {
+      "iata": "ERF",
+      "fr": "Aéroport d'Erfurt-Weimar",
+      "ar": "مطار إرفورت فايمار"
+    },
+    {
+      "iata": "FRA",
+      "fr": "Aéroport de Francfort",
+      "ar": "مطار فرانكفورت"
+    },
+    {
+      "iata": "FMO",
+      "fr": "Aéroport de Münster-Osnabrück",
+      "ar": "مطار مونستر أوسنابروك"
+    },
+    {
+      "iata": "HAM",
+      "fr": "Aéroport de Hambourg",
+      "ar": "مطار هامبورغ"
+    },
+    {
+      "iata": "CGN",
+      "fr": "Aéroport de Cologne-Bonn",
+      "ar": "مطار كولونيا بون"
+    },
+    {
+      "iata": "DUS",
+      "fr": "Aéroport de Düsseldorf",
+      "ar": "مطار دوسلدورف"
+    },
+    {
+      "iata": "MUC",
+      "fr": "Aéroport de Munich",
+      "ar": "مطار ميونخ"
+    },
+    {
+      "iata": "NUE",
+      "fr": "Aéroport de Nuremberg",
+      "ar": "مطار نورنبيرغ"
+    },
+    {
+      "iata": "LEJ",
+      "fr": "Aéroport de Leipzig-Halle",
+      "ar": "مطار لايبزيغ هاله"
+    },
+    {
+      "iata": "SCN",
+      "fr": "Aéroport de Sarrebruck",
+      "ar": "مطار زاربروكن"
+    },
+    {
+      "iata": "STR",
+      "fr": "Aéroport de Stuttgart",
+      "ar": "مطار شتوتغارت"
+    },
+    {
+      "iata": "HAJ",
+      "fr": "Aéroport de Hanovre",
+      "ar": "مطار هانوفر"
+    },
+    {
+      "iata": "BRE",
+      "fr": "Aéroport de Brême",
+      "ar": "مطار بريمن"
+    },
+    {
+      "iata": "HHN",
+      "fr": "Aéroport de Francfort-Hahn",
+      "ar": "مطار فرانكفورت هان"
+    },
+    {
+      "iata": "MHG",
+      "fr": "Aéroport de Mannheim",
+      "ar": "مطار مانهايم"
+    },
+    {
+      "iata": "LBC",
+      "fr": "Aéroport de Lübeck",
+      "ar": "مطار لوبيك"
+    },
+    {
+      "iata": "FMM",
+      "fr": "Aéroport de Memmingen"
+    },
+    {
+      "iata": "PAD",
+      "fr": "Aéroport de Paderborn-Lippstadt",
+      "ar": "مطار بادربورن ليبشتات"
+    },
+    {
+      "iata": "NRN",
+      "fr": "Aéroport de Weeze"
+    },
+    {
+      "iata": "DTM",
+      "fr": "Aéroport de Dortmund",
+      "ar": "مطار دورتموند"
+    },
+    {
+      "iata": "FDH",
+      "fr": "Aéroport de Friedrichshafen"
+    },
+    {
+      "iata": "FKB",
+      "fr": "Aéroport de Karlsruhe-Baden-Baden",
+      "ar": "مطار كارلسروه بادن بادن"
+    },
+    {
+      "iata": "KSF",
+      "fr": "Aéroport de Kassel",
+      "ar": "مطار كاسل"
+    },
+    {
+      "iata": "RLG",
+      "fr": "Aéroport de Rostock-Laage",
+      "ar": "مطار روستوك لاغه"
+    },
+    {
+      "iata": "FUE",
+      "fr": "Aéroport de Fuerteventura",
+      "ar": "مطار فويرتيفنتورا"
+    },
+    {
+      "iata": "GMZ",
+      "fr": "Aéroport de La Gomera",
+      "ar": "مطار لا غوميرا"
+    },
+    {
+      "iata": "VDE",
+      "fr": "Aéroport d'El Hierro",
+      "ar": "مطار إل هييرو"
+    },
+    {
+      "iata": "SPC",
+      "fr": "Aéroport de La Palma",
+      "ar": "مطار لا بالما"
+    },
+    {
+      "iata": "LPA",
+      "fr": "Aéroport de Grande Canarie",
+      "ar": "مطار غران كناريا"
+    },
+    {
+      "iata": "ACE",
+      "fr": "Aéroport de Lanzarote",
+      "ar": "مطار لانزاروت"
+    },
+    {
+      "iata": "TFS",
+      "fr": "Aéroport de Tenerife-Sud",
+      "ar": "مطار تينيريفي الجنوبي"
+    },
+    {
+      "iata": "TFN",
+      "fr": "Aéroport de Tenerife-Nord",
+      "ar": "مطار تينيريفي الشمالي"
+    },
+    {
+      "iata": "MLN",
+      "fr": "Aéroport de Melilla",
+      "ar": "مطار مليلية"
+    },
+    {
+      "iata": "ALC",
+      "fr": "Aéroport d'Alicante-Elche",
+      "ar": "مطار أليكانتي إلتشي"
+    },
+    {
+      "iata": "LEI",
+      "fr": "Aéroport d'Almería",
+      "ar": "مطار المرية"
+    },
+    {
+      "iata": "OVD",
+      "fr": "Aéroport des Asturies",
+      "ar": "مطار أستورياس"
+    },
+    {
+      "iata": "ODB",
+      "fr": "Aéroport de Cordoue",
+      "ar": "مطار قرطبة"
+    },
+    {
+      "iata": "BIO",
+      "fr": "Aéroport de Bilbao",
+      "ar": "مطار بلباو"
+    },
+    {
+      "iata": "BCN",
+      "fr": "Aéroport de Barcelone-El Prat",
+      "ar": "مطار برشلونة إل برات"
+    },
+    {
+      "iata": "BJZ",
+      "fr": "Aéroport de Badajoz",
+      "ar": "مطار بطليوس"
+    },
+    {
+      "iata": "CDT",
+      "fr": "Aéroport de Castellón",
+      "ar": "مطار كاستيون"
+    },
+    {
+      "iata": "LCG",
+      "fr": "Aéroport de La Corogne",
+      "ar": "مطار لا كورونيا"
+    },
+    {
+      "iata": "ILD",
+      "fr": "Aéroport de Lérida-Alguaire",
+      "ar": "مطار لاردة"
+    },
+    {
+      "iata": "GRO",
+      "fr": "Aéroport de Gérone",
+      "ar": "مطار جيرونا"
+    },
+    {
+      "iata": "GRX",
+      "fr": "Aéroport de Grenade-Jaén",
+      "ar": "مطار غرناطة جيان"
+    },
+    {
+      "iata": "IBZ",
+      "fr": "Aéroport d'Ibiza",
+      "ar": "مطار إيبيزا"
+    },
+    {
+      "iata": "XRY",
+      "fr": "Aéroport de Jerez",
+      "ar": "مطار خيريز"
+    },
+    {
+      "iata": "LEN",
+      "fr": "Aéroport de León",
+      "ar": "مطار ليون"
+    },
+    {
+      "iata": "MAD",
+      "fr": "Aéroport de Madrid-Barajas",
+      "ar": "مطار مدريد باراخاس"
+    },
+    {
+      "iata": "AGP",
+      "fr": "Aéroport de Malaga",
+      "ar": "مطار مالقة"
+    },
+    {
+      "iata": "MAH",
+      "fr": "Aéroport de Minorque",
+      "ar": "مطار منورقة"
+    },
+    {
+      "iata": "RMU",
+      "fr": "Aéroport de Murcie",
+      "ar": "مطار مرسية"
+    },
+    {
+      "iata": "PMI",
+      "fr": "Aéroport de Palma de Majorque",
+      "ar": "مطار بالما دي مايوركا"
+    },
+    {
+      "iata": "PNA",
+      "fr": "Aéroport de Pampelune",
+      "ar": "مطار بنبلونة"
+    },
+    {
+      "iata": "REU",
+      "fr": "Aéroport de Reus"
+    },
+    {
+      "iata": "SLM",
+      "fr": "Aéroport de Salamanque",
+      "ar": "مطار سلمنقة"
+    },
+    {
+      "iata": "EAS",
+      "fr": "Aéroport de Saint-Sébastien",
+      "ar": "مطار سان سباستيان"
+    },
+    {
+      "iata": "SCQ",
+      "fr": "Aéroport de Saint-Jacques-de-Compostelle",
+      "ar": "مطار سانتياغو دي كومبوستيلا"
+    },
+    {
+      "iata": "VLC",
+      "fr": "Aéroport de Valence",
+      "ar": "مطار فالنسيا"
+    },
+    {
+      "iata": "VLL",
+      "fr": "Aéroport de Valladolid",
+      "ar": "مطار بلد الوليد"
+    },
+    {
+      "iata": "VIT",
+      "fr": "Aéroport de Vitoria",
+      "ar": "مطار فيتوريا"
+    },
+    {
+      "iata": "VGO",
+      "fr": "Aéroport de Vigo",
+      "ar": "مطار فيغو"
+    },
+    {
+      "iata": "SDR",
+      "fr": "Aéroport de Santander",
+      "ar": "مطار سانتاندير"
+    },
+    {
+      "iata": "ZAZ",
+      "fr": "Aéroport de Saragosse",
+      "ar": "مطار سرقسطة"
+    },
+    {
+      "iata": "SVQ",
+      "fr": "Aéroport de Séville",
+      "ar": "مطار إشبيلية"
+    },
+    {
+      "iata": "BOD",
+      "fr": "Aéroport de Bordeaux-Mérignac",
+      "ar": "مطار بوردو ميرينياك"
+    },
+    {
+      "iata": "LRH",
+      "fr": "Aéroport de La Rochelle-Île de Ré",
+      "ar": "مطار لاروشيل"
+    },
+    {
+      "iata": "PIS",
+      "fr": "Aéroport de Poitiers-Biard",
+      "ar": "مطار بواتييه"
+    },
+    {
+      "iata": "LIG",
+      "fr": "Aéroport de Limoges",
+      "ar": "مطار ليموج"
+    },
+    {
+      "iata": "TLS",
+      "fr": "Aéroport de Toulouse-Blagnac",
+      "ar": "مطار تولوز بلانياك"
+    },
+    {
+      "iata": "PUF",
+      "fr": "Aéroport de Pau-Pyrénées",
+      "ar": "مطار بو"
+    },
+    {
+      "iata": "LDE",
+      "fr": "Aéroport de Tarbes-Lourdes-Pyrénées",
+      "ar": "مطار تارب لورد"
+    },
+    {
+      "iata": "BIQ",
+      "fr": "Aéroport de Biarritz",
+      "ar": "مطار بياريتز"
+    },
+    {
+      "iata": "ETZ",
+      "fr": "Aéroport de Metz-Nancy-Lorraine",
+      "ar": "مطار ميتز نانسي"
+    },
+    {
+      "iata": "BIA",
+      "fr": "Aéroport de Bastia-Poretta",
+      "ar": "مطار باستيا"
+    },
+    {
+      "iata": "AJA",
+      "fr": "Aéroport d'Ajaccio",
+      "ar": "مطار أجاكسيو"
+    },
+    {
+      "iata": "CMF",
+      "fr": "Aéroport de Chambéry",
+      "ar": "مطار شامبيري"
+    },
+    {
+      "iata": "CFE",
+      "fr": "Aéroport de Clermont-Ferrand",
+      "ar": "مطار كليرمون فيران"
+    },
+    {
+      "iata": "LYS",
+      "fr": "Aéroport de Lyon-Saint-Exupéry",
+      "ar": "مطار ليون سانت إكزوبيري"
+    },
+    {
+      "iata": "NCY",
+      "fr": "Aéroport d'Annecy",
+      "ar": "مطار آنسي"
+    },
+    {
+      "iata": "GNB",
+      "fr": "Aéroport de Grenoble-Alpes-Isère",
+      "ar": "مطار غرونوبل"
+    },
+    {
+      "iata": "CCF",
+      "fr": "Aéroport de Carcassonne",
+      "ar": "مطار كاركاسون"
+    },
+    {
+      "iata": "MRS",
+      "fr": "Aéroport de Marseille-Provence",
+      "ar": "مطار مرسيليا بروفانس"
+    },
+    {
+      "iata": "NCE",
+      "fr": "Aéroport de Nice-Côte d'Azur",
+      "ar": "مطار نيس كوت دازور"
+    },
+    {
+      "iata": "PGF",
+      "fr": "Aéroport de Perpignan",
+      "ar": "مطار بربينيان"
+    },
+    {
+      "iata": "MPL",
+      "fr": "Aéroport de Montpellier",
+      "ar": "مطار مونبلييه"
+    },
+    {
+      "iata": "BZR",
+      "fr": "Aéroport de Béziers",
+      "ar": "مطار بيزييه"
+    },
+    {
+      "iata": "AVN",
+      "fr": "Aéroport d'Avignon",
+      "ar": "مطار أفينيون"
+    },
+    {
+      "iata": "BVA",
+      "fr": "Aéroport de Beauvais",
+      "ar": "مطار بوفيه"
+    },
+    {
+      "iata": "TUF",
+      "fr": "Aéroport de Tours",
+      "ar": "مطار تور"
+    },
+    {
+      "iata": "CDG",
+      "fr": "Aéroport de Paris-Charles-de-Gaulle",
+      "ar": "مطار باريس شارل ديغول"
+    },
+    {
+      "iata": "ORY",
+      "fr": "Aéroport de Paris-Orly",
+      "ar": "مطار باريس أورلي"
+    },
+    {
+      "iata": "LIL",
+      "fr": "Aéroport de Lille",
+      "ar": "مطار ليل"
+    },
+    {
+      "iata": "BES",
+      "fr": "Aéroport de Brest",
+      "ar": "مطار بريست"
+    },
+    {
+      "iata": "DOL",
+      "fr": "Aéroport de Deauville"
+    },
+    {
+      "iata": "CFR",
+      "fr": "Aéroport de Caen-Carpiquet"
+    },
+    {
+      "iata": "RNS",
+      "fr": "Aéroport de Rennes",
+      "ar": "مطار رين"
+    },
+    {
+      "iata": "NTE",
+      "fr": "Aéroport de Nantes-Atlantique",
+      "ar": "مطار نانت"
+    },
+    {
+      "iata": "BSL",
+      "fr": "EuroAirport Bâle-Mulhouse",
+      "ar": "مطار بازل مولوز"
+    },
+    {
+      "iata": "SXB",
+      "fr": "Aéroport de Strasbourg",
+      "ar": "مطار ستراسبورغ"
+    },
+    {
+      "iata": "TLN",
+      "fr": "Aéroport de Toulon-Hyères",
+      "ar": "مطار طولون"
+    },
+    {
+      "iata": "FNI",
+      "fr": "Aéroport de Nîmes",
+      "ar": "مطار نيم"
+    }
+  ]
+}

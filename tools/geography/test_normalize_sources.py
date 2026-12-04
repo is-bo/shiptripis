@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import importlib.util
@@ -158,6 +159,510 @@ class AirportPolicyTests(unittest.TestCase):
 
         self.assertEqual(manifest["alternate_names"][0]["name"], "Algiers")
         self.assertEqual(manifest["alternate_names"][0]["place_source_id"], "1601")
+
+
+class ReviewedPlaceDataTests(unittest.TestCase):
+    """The two reviewed files, and the read/search projections they drive."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+
+    def _write(self, name: str, payload) -> Path:
+        path = self.root / name
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def _manifest(self):
+        return {
+            "format_version": 1,
+            "sources": [],
+            "countries": [],
+            "places": [
+                {
+                    "source": "algeria-wilaya",
+                    "source_id": "12",
+                    "country_code": "DZ",
+                    "place_type": "admin_region",
+                    "name": "Bouira",
+                    "admin_level": "wilaya",
+                },
+                {
+                    "source": "algeria-wilaya",
+                    "source_id": "62",
+                    "country_code": "DZ",
+                    "place_type": "admin_region",
+                    "name": "Bir El Ater",
+                    "admin_level": "wilaya",
+                },
+                {
+                    "source": "algeria-commune",
+                    "source_id": "1213",
+                    "country_code": "DZ",
+                    "place_type": "locality",
+                    "name": "El Ogla El Melha",
+                    "parent_source": "algeria-wilaya",
+                    "parent_source_id": "62",
+                    "latitude": 35.1833322,
+                    "longitude": 7.4579122,
+                    "metadata": {
+                        "supplement_id": 376,
+                        "supplement_postal_code": "62013",
+                    },
+                },
+                {
+                    "source": "algeria-commune",
+                    "source_id": "1215",
+                    "country_code": "DZ",
+                    "place_type": "locality",
+                    "name": "El Ogla",
+                    "parent_source": "algeria-wilaya",
+                    "parent_source_id": "12",
+                    "latitude": 35.1833322,
+                    "longitude": 7.4579122,
+                    "metadata": {
+                        "supplement_id": 378,
+                        "supplement_postal_code": "12015",
+                    },
+                },
+                {
+                    "source": "algeria-commune",
+                    "source_id": "0323",
+                    "country_code": "DZ",
+                    "place_type": "locality",
+                    "name": "El Haouita",
+                    "parent_source": "algeria-wilaya",
+                    "parent_source_id": "03",
+                    "latitude": 37.0505755,
+                    "longitude": 10.9904863,
+                    "metadata": {},
+                },
+                {
+                    "source": "insee-cog-commune",
+                    "source_id": "75056",
+                    "country_code": "FR",
+                    "place_type": "locality",
+                    "name": "Paris",
+                    "parent_source": "insee-cog-region",
+                    "parent_source_id": "11",
+                    "metadata": {},
+                },
+                {
+                    "source": "ourairports",
+                    "source_id": "2050",
+                    "country_code": "DZ",
+                    "place_type": "airport",
+                    "name": "Houari Boumediene Airport",
+                    "parent_source": "algeria-wilaya",
+                    "parent_source_id": "16",
+                    "iata_code": "ALG",
+                    "metadata": {},
+                },
+                {
+                    "source": "ourairports",
+                    "source_id": "9999",
+                    "country_code": "FR",
+                    "place_type": "airport",
+                    "name": "Somewhere Airport",
+                    "parent_source": "insee-cog-region",
+                    "parent_source_id": "11",
+                    "iata_code": "SOM",
+                    "metadata": {},
+                },
+            ],
+            "alternate_names": [
+                {
+                    "place_source": "algeria-commune",
+                    "place_source_id": "1213",
+                    "name": "العقلة",
+                    "language": "ar",
+                    "source": "algeria-coordinate-supplement-ar",
+                    "source_id": "commune:1213:ar",
+                    "source_version": "2026",
+                },
+                {
+                    "place_source": "algeria-commune",
+                    "place_source_id": "1215",
+                    "name": "العقلة",
+                    "language": "ar",
+                    "source": "algeria-coordinate-supplement-ar",
+                    "source_id": "commune:1215:ar",
+                    "source_version": "2026",
+                },
+                {
+                    "place_source": "algeria-commune",
+                    "place_source_id": "0323",
+                    "name": "الهوارية",
+                    "language": "ar",
+                    "source": "algeria-coordinate-supplement-ar",
+                    "source_id": "commune:0323:ar",
+                    "source_version": "2026",
+                },
+                {
+                    "place_source": "insee-cog-commune",
+                    "place_source_id": "75056",
+                    "name": "Paree",
+                    "language": "fr",
+                    "source": "insee-cog-commune-alt",
+                    "source_id": "75056:fr",
+                    "source_version": "2026",
+                },
+                {
+                    "place_source": "algeria-wilaya",
+                    "place_source_id": "12",
+                    "name": "البويرة القديمة",
+                    "language": "ar",
+                    "source": "algeria-coordinate-supplement-ar",
+                    "source_id": "wilaya:12:ar",
+                    "source_version": "2026",
+                },
+            ],
+            "airport_mappings": [],
+        }
+
+    def _corrections(self):
+        return {
+            "commune_records": [
+                {
+                    "source": "algeria-commune",
+                    "source_id": "1213",
+                    "expect_name": "El Ogla El Melha",
+                    "name": "El Ogla",
+                    "parent_source_id": "12",
+                    "ar": "العقلة",
+                    "metadata": {
+                        "supplement_id": 378,
+                        "supplement_postal_code": "12015",
+                    },
+                },
+                {
+                    "source": "algeria-commune",
+                    "source_id": "1215",
+                    "expect_name": "El Ogla",
+                    "name": "El Ogla El Melha",
+                    "parent_source_id": "62",
+                    "ar": "العقلة المالحة",
+                    "latitude": 35.12194,
+                    "longitude": 7.95111,
+                    "metadata": {
+                        "supplement_id": 376,
+                        "supplement_postal_code": "62013",
+                    },
+                },
+            ],
+            "commune_points": [
+                {
+                    "source": "algeria-commune",
+                    "source_id": "0323",
+                    "expect_name": "El Haouita",
+                    "latitude": 33.648333,
+                    "longitude": 2.449722,
+                    "ar": "الحويطة",
+                }
+            ],
+            "airport_parents": [
+                {
+                    "iata": "ALG",
+                    "parent_source": "algeria-wilaya",
+                    "parent_source_id": "16",
+                }
+            ],
+        }
+
+    def _names(self):
+        return {
+            "places": [
+                {
+                    "source": "algeria-wilaya",
+                    "source_id": "12",
+                    "official": "Bouira",
+                    "en": "Bouira Province",
+                    "ar": "البويرة",
+                    "review": "checked",
+                },
+                {
+                    "source": "insee-cog-commune",
+                    "source_id": "75056",
+                    "official": "Paris",
+                    "ar": "باريس",
+                    "review": "checked",
+                },
+            ],
+            "airports": [
+                {
+                    "iata": "ALG",
+                    "fr": "Aéroport d'Alger – Houari-Boumédiène",
+                    "ar": "مطار الجزائر هواري بومدين",
+                }
+            ],
+        }
+
+    def _apply(self, manifest, corrections=None, names=None):
+        corrections_path = self._write(
+            "corrections.json", corrections if corrections is not None else self._corrections()
+        )
+        names_path = self._write("names.json", names if names is not None else self._names())
+        normalizer.apply_reviewed_place_data(manifest, corrections_path, names_path)
+        return corrections_path, names_path
+
+    def _place(self, manifest, source, source_id):
+        return next(
+            row
+            for row in manifest["places"]
+            if row["source"] == source and row["source_id"] == source_id
+        )
+
+    def _alternate(self, manifest, source_id):
+        return next(
+            row for row in manifest["alternate_names"] if row["source_id"] == source_id
+        )
+
+    def test_a_commune_record_correction_applies_every_field(self):
+        manifest = self._manifest()
+
+        self._apply(manifest)
+
+        swapped = self._place(manifest, "algeria-commune", "1213")
+        self.assertEqual(swapped["name"], "El Ogla")
+        self.assertEqual(swapped["parent_source_id"], "12")
+        self.assertEqual(swapped["metadata"]["supplement_id"], 378)
+        self.assertEqual(swapped["metadata"]["supplement_postal_code"], "12015")
+        self.assertEqual(
+            self._alternate(manifest, "commune:1213:ar")["name"], "العقلة"
+        )
+        other = self._place(manifest, "algeria-commune", "1215")
+        self.assertEqual(other["name"], "El Ogla El Melha")
+        self.assertEqual(other["parent_source_id"], "62")
+        self.assertEqual((other["latitude"], other["longitude"]), (35.12194, 7.95111))
+        self.assertEqual(
+            self._alternate(manifest, "commune:1215:ar")["name"],
+            "العقلة المالحة",
+        )
+
+    def test_a_commune_point_correction_moves_the_town_and_its_arabic_name(self):
+        manifest = self._manifest()
+
+        self._apply(manifest)
+
+        place = self._place(manifest, "algeria-commune", "0323")
+        self.assertEqual(
+            (place["latitude"], place["longitude"]), (33.648333, 2.449722)
+        )
+        self.assertEqual(
+            self._alternate(manifest, "commune:0323:ar")["name"], "الحويطة"
+        )
+
+    def test_an_airport_parent_correction_reparents_by_iata(self):
+        manifest = self._manifest()
+
+        self._apply(manifest)
+
+        airport = self._place(manifest, "ourairports", "2050")
+        self.assertEqual(
+            (airport["parent_source"], airport["parent_source_id"]),
+            ("algeria-wilaya", "16"),
+        )
+
+    def test_a_row_pointed_at_the_wrong_record_is_refused(self):
+        manifest = self._manifest()
+        corrections = self._corrections()
+        corrections["commune_records"][0]["expect_name"] = "Somewhere Else"
+
+        with self.assertRaisesRegex(ValueError, "expects 'Somewhere Else'"):
+            self._apply(manifest, corrections=corrections)
+
+    def test_a_reviewed_name_for_the_wrong_record_is_refused(self):
+        manifest = self._manifest()
+        names = self._names()
+        names["places"][0]["official"] = "Not Bouira"
+
+        with self.assertRaisesRegex(ValueError, "expects 'Not Bouira'"):
+            self._apply(manifest, names=names)
+
+    def test_applying_twice_changes_nothing(self):
+        manifest = self._manifest()
+        self._apply(manifest)
+        first = json.dumps(manifest, ensure_ascii=False, sort_keys=True)
+        names_path = self.root / "names.json"
+        corrections_path = self.root / "corrections.json"
+
+        normalizer.apply_reviewed_place_data(manifest, corrections_path, names_path)
+
+        self.assertEqual(json.dumps(manifest, ensure_ascii=False, sort_keys=True), first)
+
+    def test_arabic_names_are_cleaned_of_marks_tatweel_and_qaf_variants(self):
+        cases = (
+            ("سطيف‎", "سطيف"),
+            ("سطيف‏؜​", "سطيف"),
+            ("النــعـامـة", "النعامة"),
+            ("الڨبة", "القبة"),
+            ("  عين   دفلة  ", "عين دفلة"),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw):
+                self.assertEqual(normalizer.clean_arabic_name(raw), expected)
+
+    def test_display_names_come_from_the_supplement_and_the_review_wins(self):
+        manifest = self._manifest()
+        self._apply(manifest)
+
+        # DZ places take their Arabic name from the cleaned supplement row.
+        self.assertEqual(
+            self._place(manifest, "algeria-commune", "1213")["display_names"],
+            {"ar": "العقلة"},
+        )
+        # A reviewed name is set on top of the supplement.
+        wilaya = self._place(manifest, "algeria-wilaya", "12")
+        self.assertEqual(
+            wilaya["display_names"],
+            {"ar": "البويرة", "en": "Bouira Province"},
+        )
+        # A reviewed non-DZ place carries only the languages it has.
+        self.assertEqual(
+            self._place(manifest, "insee-cog-commune", "75056")["display_names"],
+            {"ar": "باريس"},
+        )
+        # Airports are matched by IATA.
+        self.assertEqual(
+            self._place(manifest, "ourairports", "2050")["display_names"],
+            {"ar": "مطار الجزائر هواري بومدين", "fr": "Aéroport d'Alger – Houari-Boumédiène"},
+        )
+        # A place with no reviewed name and no supplement has no key.
+        self.assertNotIn(
+            "display_names", self._place(manifest, "ourairports", "9999")
+        )
+
+    def test_reviewed_names_become_alternates_once_and_are_skipped_when_equal(self):
+        manifest = self._manifest()
+        names = self._names()
+        # A name equal to an existing alternate, and one equal to the official
+        # name, are already findable: neither adds a row.
+        names["places"][1]["fr"] = "Paree"
+        names["places"][0]["fr"] = "Bouira"
+        names["airports"][0]["en"] = "Houari Boumediene Airport"
+
+        self._apply(manifest, names=names)
+
+        added = [
+            row
+            for row in manifest["alternate_names"]
+            if row["source"] == normalizer.REVIEWED_NAME_SOURCE
+        ]
+        self.assertEqual(
+            {row["source_id"] for row in added},
+            {
+                "algeria-wilaya:12:en",
+                "algeria-wilaya:12:ar",
+                "insee-cog-commune:75056:ar",
+                "airport:ALG:fr",
+                "airport:ALG:ar",
+            },
+        )
+
+        names_path = self.root / "names.json"
+        corrections_path = self.root / "corrections.json"
+        normalizer.apply_reviewed_place_data(manifest, corrections_path, names_path)
+        self.assertEqual(
+            len(
+                [
+                    row
+                    for row in manifest["alternate_names"]
+                    if row["source"] == normalizer.REVIEWED_NAME_SOURCE
+                ]
+            ),
+            len(added),
+        )
+
+    def test_two_languages_of_the_same_name_add_one_search_row(self):
+        manifest = self._manifest()
+        names = self._names()
+        names["airports"][0]["en"] = "Algiers Airport"
+        names["airports"][0]["fr"] = "Algiers Airport"
+
+        self._apply(manifest, names=names)
+
+        rows = [
+            row
+            for row in manifest["alternate_names"]
+            if row["name"] == "Algiers Airport"
+        ]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["language"], "en")
+
+    def test_patch_mode_rederives_served_mappings_and_is_idempotent(self):
+        manifest = {
+            "format_version": 1,
+            "generated_at": "2026-09-01",
+            "sources": [],
+            "countries": [],
+            "places": [
+                {
+                    "source": "commune",
+                    "source_id": "1",
+                    "country_code": "FR",
+                    "place_type": "locality",
+                    "name": "Paris",
+                    "metadata": {},
+                },
+                {
+                    "source": "ourairports",
+                    "source_id": "9999",
+                    "country_code": "FR",
+                    "place_type": "airport",
+                    "name": "Somewhere Airport",
+                    "iata_code": "SOM",
+                    "metadata": {"municipality_hint": "Paris"},
+                },
+            ],
+            "alternate_names": [],
+            "airport_mappings": [
+                {
+                    "airport_source": "ourairports",
+                    "airport_source_id": "9999",
+                    "locality_source": "commune",
+                    "locality_source_id": "1",
+                    "relationship_type": "served",
+                    "is_primary": True,
+                    "source": "shiptrip-airport-locality-review",
+                    "source_id": "ourairports:9999:served-derived",
+                    "source_version": "2026",
+                    "metadata": {"review_basis": "stale"},
+                }
+            ],
+        }
+        manifest_path = self.root / "tiny.json"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        corrections_path = self._write(
+            "corrections.json", {"commune_records": [], "commune_points": [], "airport_parents": []}
+        )
+        names_path = self._write("names.json", {"places": [], "airports": []})
+        args = argparse.Namespace(patch_manifest=str(manifest_path))
+
+        with (
+            mock.patch.object(normalizer, "validate_manifest"),
+            mock.patch.object(normalizer, "REVIEWED_CORRECTIONS_PATH", corrections_path),
+            mock.patch.object(normalizer, "REVIEWED_PLACE_NAMES_PATH", names_path),
+        ):
+            first = normalizer.patch_manifest(args)
+            manifest_path.write_text(json.dumps(first), encoding="utf-8")
+            second = normalizer.patch_manifest(args)
+
+        mappings = first["airport_mappings"]
+        self.assertEqual(len(mappings), 1)
+        self.assertEqual(mappings[0]["source_id"], "ourairports:9999:served-derived")
+        self.assertEqual(
+            (mappings[0]["locality_source"], mappings[0]["locality_source_id"]),
+            ("commune", "1"),
+        )
+        self.assertEqual(
+            mappings[0]["metadata"]["review_basis"],
+            "reviewed_source_municipality_context",
+        )
+        self.assertEqual(
+            first["sources"][-1]["file"], names_path.name
+        )
+        self.assertEqual(second, first)
 
 
 class CoordinateSupplementTests(unittest.TestCase):

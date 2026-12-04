@@ -13,8 +13,10 @@ identity.
 - `locations.Place` is a stable selectable administrative region, locality /
   commune, or airport. Its database primary key is immutable; `(source,
   source_id)` is the importer natural key. It stores country, parent, canonical
-  name, normalized name, optional reliable coordinates, active state, source
-  version and airport identifiers (IATA/ICAO/type/passenger-use) when relevant.
+  name, reviewed `name_ar`/`name_fr`/`name_en` (blank when the official name is
+  what that reader sees), normalized name, optional reliable coordinates,
+  active state, source version and airport identifiers
+  (IATA/ICAO/type/passenger-use) when relevant.
 - `locations.PlaceAlternateName` stores source-backed language variants only;
   the importer does not fabricate translations.
 - `locations.AirportLocalityMapping` explicitly links an airport to a useful
@@ -74,7 +76,7 @@ The normalizer records these URLs and versions in the generated manifest:
   unscheduled military/private/general-aviation fields are excluded.
 
 The verified manifest contains 56,134 places: 55,973 locality/admin rows plus
-the 161 airports, and 3,834 source-backed or explicitly reviewed alternate
+the 161 airports, and 4,363 source-backed or explicitly reviewed alternate
 names. In exact terms it
 contains DZ 69/1,541, FR 119/34,875, ES 71/8,132 and DE 417/10,749
 admin/locality records. Every airport has a canonical admin parent established
@@ -82,17 +84,31 @@ through reviewed ISO-region crosswalks. Phase 8C produces 165 inspectable
 mappings: exactly 161 active primary `SERVED` mappings (one for every selectable
 airport) and four additional physical-locality mappings. The reviewed mapping
 file seeds seven high-impact served-city policies (ALG, CDG, ORY, BCN, MAD, FRA
-and MUC) plus the four physical contexts. Of the remaining 154 airports, 81 use
+and MUC) plus the four physical contexts. Of the remaining 154 airports, 91 use
 the maintained stable-OurAirports-ID source-context override table for
-commercial semantics or ambiguous municipality nomenclature, and 73 resolve
-uniquely from authoritative source municipality context. Airport display-name
-parsing is never used as a fallback.
+commercial semantics or ambiguous municipality nomenclature (R3F moved 25 of
+them to the city travellers name), and 63 resolve uniquely from authoritative
+source municipality context. Airport display-name parsing is never used as a
+fallback.
+
+R3F adds two reviewed files beside the tool. `catalogue_corrections_2026.json`
+fixes the swapped El Ogla commune pair, eleven town points hundreds of
+kilometres off, four Algerian airport wilayas and their Arabic names;
+`place_names_2026.json` supplies checked English, French and Arabic names for
+206 places and 135 airports. They become `display_names` on the place and
+language-tagged search alternates. A European place without a checked Arabic
+name shows its official spelling and is listed in
+[PLACE_NAMES_ARABIC_REVIEW.md](PLACE_NAMES_ARABIC_REVIEW.md). Each reviewed
+file's SHA-256 is recorded in the manifest's `sources`.
 
 ## Repeatable update process
 
 `tools/geography/normalize_sources.py` performs an operator-triggered download
 from a fixed host allow-list (or consumes locally reviewed source files) and
-builds one normalized JSON manifest. The Django command
+builds one normalized JSON manifest. `--patch-manifest` refreshes the shipped
+manifest from itself (the raw upstream sources are not in the repository): it
+drops the derived served mappings, applies the two reviewed files, derives the
+mappings again and validates. The Django command
 `manage.py import_geography --manifest <path>` imports it transactionally and
 idempotently. Existing rows are updated by source identity, so renames preserve
 internal IDs; additions are inserted; obsolete rows can be marked inactive
@@ -175,17 +191,20 @@ changes an identity, or makes two nearby localities compatible.
 
 The owner's rule (fix plan P2, 2026-11-24): **cards show cities; detail pages
 show the catalogue place; the exact location only after funding.**
-`Place.display_label` is `"<name> · <parent name>"`, and the parent is an
-administrative area, not a city: `Alger Centre · Alger`, `Paris · Paris`,
-`Berlin, Stadt · Berlin, Stadt`. A card or list row names cities only, through
-one function, `apps/locations/city_names.py` `city_name(place)`:
+`Place.display_label` is `"<display name> · <parent display name>"`, and the
+parent is an administrative area, not a city: `Alger Centre · Alger`,
+`Paris · Paris`, `Berlin, Stadt · Berlin, Stadt`. R3F makes the display name
+the reviewed name for the reader's language: an Arabic reader sees
+`الجزائر الوسطى · الجزائر`, an English reader of München sees `Munich`. A blank
+reviewed name falls back to the official one. A card or list row names cities
+only, through one function, `apps/locations/city_names.py` `city_name(place)`:
 
 | Country | Rule | Catalogue row → card name |
 | --- | --- | --- |
-| Algeria | the wilaya: the commune's parent, only when the catalogue records it as a `wilaya`; otherwise nothing (owner decision Q1) | `Alger Centre`, `Bab Ezzouar` → `Alger`; `Tamanghasset` → `Tamanrasset` |
-| Germany | the name before the first comma; Destatis appends a status or epithet after `", "`, and one row omits the space (`Ebstorf,Klosterflecken` → `Ebstorf`) | `Berlin, Stadt` → `Berlin`; `Halle (Saale), Stadt` → `Halle (Saale)`; `Erkrath, Fundort des Neanderthalers, Stadt` → `Erkrath` |
-| Spain | a postposed article moves to the front, part by part around the slash of a bilingual name; a comma before anything else is part of the name | `Coruña, A` → `A Coruña`; `Alfàs del Pi, l'` → `l'Alfàs del Pi`; `Vila Joiosa, la/Villajoyosa` → `la Vila Joiosa/Villajoyosa`; `Alacant/Alicante` and `Saus, Camallera i Llampaies` unchanged |
-| France and any other | the commune's own name | `Paris`, `Lyon` |
+| Algeria | the wilaya, in the reader's language: the commune's parent, only when the catalogue records it as a `wilaya`; otherwise nothing (owner decision Q1) | `Alger Centre`, `Bab Ezzouar` → `Alger` (`الجزائر` in Arabic); `Tamanghasset` → `Tamanrasset` |
+| Germany | the reviewed name for the reader's language when set; else the name before the first comma. Destatis appends a status or epithet after `", "`, and one row omits the space (`Ebstorf,Klosterflecken` → `Ebstorf`) | `München, Landeshauptstadt` → `München` (`Munich` in English); `Berlin, Stadt` → `Berlin`; `Erkrath, Fundort des Neanderthalers, Stadt` → `Erkrath` |
+| Spain | the reviewed name for the reader's language when set; else a postposed article moves to the front, part by part around the slash of a bilingual name; a comma before anything else is part of the name | `Coruña, A` → `A Coruña` (`لا كورونيا` in Arabic); `Alfàs del Pi, l'` → `l'Alfàs del Pi`; `Vila Joiosa, la/Villajoyosa` → `la Vila Joiosa/Villajoyosa`; `Alacant/Alicante` and `Saus, Camallera i Llampaies` unchanged |
+| France and any other | the reviewed name for the reader's language, else the commune's own name | `Paris`, `Lyon` (`باريس` in Arabic) |
 
 An airport reads as the city it serves; an airport with no active primary
 served mapping names nothing, failing closed as `resolve_matching_locality`
@@ -200,11 +219,14 @@ place with `card_place`: every name field is the city, and the catalogue place
 wins over a preferred map point). Catalogue ids stay, because filters, the
 "post for this route" pre-fill and matching identity need them.
 
-Detail pages keep `display_label`: journey and request detail, the negotiation
-screen's proposal, the schedule-change view, the sender's quote, the staff
-explain and console, the place picker, the owner's own payloads, the funded
-deal's route (`apps/deals/route.py`) and every stored snapshot. Names keep the
-catalogue's spelling in English, French and Arabic.
+Detail pages keep `display_label`, now in the reader's language: journey and
+request detail, the negotiation screen's proposal, the schedule-change view,
+the sender's quote, the place picker, the owner's own payloads and the funded
+deal's route (`apps/deals/route.py`, which resolves current names, not stored
+labels). Stored payloads and snapshots hold place ids, never labels; where a
+name is written into a model field (the legacy `Airport.name` and
+`Location.public_label`) it stays the official one. Staff surfaces use
+`Place.official_label` and are never localized.
 
 ## Limitations and review points
 

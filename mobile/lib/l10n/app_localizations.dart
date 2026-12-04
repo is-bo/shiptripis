@@ -4332,7 +4332,7 @@ abstract class L {
   /// No description provided for @placeTierWilaya.
   ///
   /// In en, this message translates to:
-  /// **'{name} Wilaya'**
+  /// **'{name} Province'**
   String placeTierWilaya(String name);
 
   /// No description provided for @placeTierDepartment.

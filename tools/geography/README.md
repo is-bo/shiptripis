@@ -9,6 +9,14 @@ pipeline is:
 3. Review the generated manifest and any airport locality mapping additions.
 4. Run `python backend/monolith/manage.py import_geography --manifest <manifest.json> --deactivate-missing` with the deployment's Django settings.
 
+The raw upstream sources are not in the repository and a full rebuild would pull
+unreviewed upstream changes. The release manifest is therefore refreshed from
+the shipped one with `--patch-manifest <shipped.json.gz> --output <new.json.gz>
+--gzip`: it drops the derived served mappings, applies the two reviewed files
+below, derives the served mappings again, records both files' SHA-256 in
+`sources`, and runs the same validation. Running it on its own output changes
+nothing.
+
 The importer is transactional and idempotent. `(source, source_id)` is the
 natural identity; renames update the existing row and preserve its internal
 primary key. Records absent from an explicitly refreshed source are retained
@@ -67,14 +75,16 @@ municipality text remains metadata and never becomes a locality identity.
 `airport_locality_mappings_2026.json` contains seven separately inspectable
 high-impact served-city policies (ALG, CDG, ORY, BCN, MAD, FRA and MUC) and
 four distinct physical-locality relationships. Of the other 154 selectable
-airports, 81 use the maintained stable-ID source-context override table for
-commercial semantics or ambiguous municipality nomenclature, and 73 resolve
-uniquely from source municipality context. An ambiguous or missing resolution
+airports, 91 use the maintained stable-ID source-context override table for
+commercial semantics or ambiguous municipality nomenclature (R3F moved 25 of
+them from the host village to the city travellers name, and made HHN serve
+Lautzenhausen rather than Frankfurt), and 63 resolve uniquely from source
+municipality context. An ambiguous or missing resolution
 is a hard normalizer error, not an airport display-name guess. The output gate
 also requires the exact country counts (DZ 31, FR 49, ES 42, DE 39) and one
 primary `served` mapping for every airport.
 
-The verified manifest contains 56,134 places, 3,834 source-backed or explicitly
+The verified manifest contains 56,134 places, 4,363 source-backed or explicitly
 reviewed alternate names and 165 airport/locality relationships: 161 primary
 served mappings plus
 four physical-context mappings. Thus all 161 active/selectable airports have a
@@ -89,6 +99,31 @@ does not carry. The normalizer projects these as ordinary alternate-name rows
 with mapping provenance. ALG currently contributes the OurAirports/reviewed
 English `Algiers` alias to Alger Centre. This field is opt-in: airport display
 names and raw municipality hints are never parsed into aliases automatically.
+
+## Reviewed names and corrections (R3F, 2026-12-04)
+
+Two reviewed files sit beside this tool and are applied by
+`apply_reviewed_place_data`, both at the end of a full build and by
+`--patch-manifest`:
+
+- `catalogue_corrections_2026.json` fixes a swapped Algerian commune pair, town
+  points hundreds of kilometres off, four Algerian airport wilayas and the
+  Arabic names that travelled with them. A row states the name its record must
+  carry (`expect_name`) or already carries (the corrected value), so a row can
+  never land on the wrong record; applying the file twice changes nothing.
+- `place_names_2026.json` holds checked English, French and Arabic names for 206
+  places and 135 airports. A language key exists only where a reader of that
+  language expects a different name from the official one. The names become
+  `display_names` on the place (the server's read-time projection) and
+  language-tagged alternate names for search, so "Munich", "ميونخ" and
+  "Algiers" find the same record. A reviewed name equal to an existing
+  alternate or the official name under the server's search normalization adds
+  nothing.
+
+Arabic alternate names are cleaned of tatweel and the invisible direction marks
+the Algerian supplement carries. A European place with no checked Arabic name
+shows its official spelling and is listed in
+`docs/PLACE_NAMES_ARABIC_REVIEW.md` for a native speaker.
 
 The runtime rule is intentionally small: a locality matches itself and an
 airport matches its single active primary served locality. Preferred exact
@@ -110,7 +145,7 @@ associations and matching mappings are unchanged.
 Downloads are still not committed as migrations, and the normalizer's raw
 source files are still not committed at all. From Phase 8E the *reviewed
 output* is: `backend/monolith/apps/locations/data/geography_manifest_2026.json.gz`
-is the manifest above, gzipped deterministically (28.2 MB of JSON, 1.05 MB
+is the manifest above, gzipped deterministically (34.0 MB of JSON, 1.50 MB
 packed), and it ships inside the container image.
 
 That reverses the earlier "keep it entirely out of the release" position, for

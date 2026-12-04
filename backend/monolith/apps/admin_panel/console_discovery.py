@@ -36,7 +36,7 @@ class ProfileVisibilityForm(ConsoleForm):
 
 
 def _city(place) -> str:
-    return place.display_label if place is not None else "—"
+    return place.official_label if place is not None else "—"
 
 
 def _profile_summary(person, caps, source):

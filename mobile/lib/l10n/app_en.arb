@@ -1106,7 +1106,7 @@
   "locationSearchTitle": "Choose a place",
   "locationSearchHint": "Search localities and airports",
   "locationSearchStart": "Type a locality, municipality, commune, or airport",
-  "placeTierWilaya": "{name} Wilaya",
+  "placeTierWilaya": "{name} Province",
   "@placeTierWilaya": {
     "placeholders": {
       "name": {

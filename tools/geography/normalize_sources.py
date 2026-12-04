@@ -197,6 +197,17 @@ ONS_NAME_ALIASES = {
     "hassi gara": "HASSI EL GARA",
 }
 
+#: The reviewed files that adjust the normalized catalogue after the upstream
+#: sources are parsed. They live beside this tool, and their digests are
+#: recorded in the manifest's ``sources`` list.
+REVIEWED_CORRECTIONS_PATH = Path(__file__).with_name("catalogue_corrections_2026.json")
+REVIEWED_PLACE_NAMES_PATH = Path(__file__).with_name("place_names_2026.json")
+
+#: The review file's alternate names carry this source, and its source ids
+#: name the place and language directly (``<source>:<id>:<lang>`` for a
+#: place, ``airport:<iata>:<lang>`` for an airport).
+REVIEWED_NAME_SOURCE = "shiptrip-place-names-review"
+
 SPAIN_AUTONOMOUS_COMMUNITIES = {
     "AN": ("01", "Andalucía"),
     "AR": ("02", "Aragón"),
@@ -312,6 +323,46 @@ def _name_key(value: str) -> str:
     text = "".join(char for char in text if unicodedata.category(char) != "Mn")
     text = re.sub(r"[^a-z0-9]+", " ", text)
     return " ".join(text.split())
+
+
+#: Copied from `apps/locations/geography.py: normalize_search_name`, because
+#: this tool runs without Django. It must stay identical: a reviewed name is
+#: skipped when the server's search index would already carry it, so the two
+#: normalizations cannot drift. (`_name_key` above is not that function — it
+#: drops Arabic letters entirely and must never compare Arabic names.)
+_SEARCH_PUNCTUATION = re.compile(
+    r"['`´‘’‛“”–—−_-]+"
+)
+_SEARCH_WHITESPACE = re.compile(r"\s+")
+
+
+def normalize_search_name(value: str) -> str:
+    text = unicodedata.normalize("NFKD", str(value or "")).casefold()
+    text = "".join(char for char in text if unicodedata.category(char) != "Mn")
+    text = _SEARCH_PUNCTUATION.sub(" ", text)
+    text = "".join(
+        " " if unicodedata.category(char).startswith("P") else char for char in text
+    )
+    return _SEARCH_WHITESPACE.sub(" ", text).strip()
+
+
+#: Arabic tatweel and invisible direction/zero-width marks the Algerian
+#: supplement leaves inside names; none of them is part of the name.
+_ARABIC_REMOVALS = str.maketrans(
+    {
+        "ـ": None,  # tatweel
+        "‎": None,  # left-to-right mark
+        "‏": None,  # right-to-left mark
+        "؜": None,  # Arabic letter mark
+        "​": None,  # zero-width space
+        "ڨ": "ق",  # Qaf with three dots -> ق
+    }
+)
+
+
+def clean_arabic_name(value: str) -> str:
+    text = unicodedata.normalize("NFKC", str(value)).translate(_ARABIC_REMOVALS)
+    return _SEARCH_WHITESPACE.sub(" ", text).strip()
 
 
 def _pdf_reader(path: Path):
@@ -1025,90 +1076,100 @@ def load_airport_mappings(path: Path, manifest: dict[str, Any]) -> None:
 # exception inspectable and repeatable rather than guessing from display text.
 AIRPORT_LOCALITY_OVERRIDES: dict[str, tuple[str, str]] = {
     # Algeria (source municipality labels and accented spellings)
-    "2056": ("algeria-commune", "1101"),  # Tamanrasset
-    "2057": ("algeria-commune", "1805"),  # Taher
+    "2056": ("algeria-commune", "1101"),  # Tamanghasset
+    "2057": ("algeria-commune", "1801"),  # Jijel
     "2058": ("algeria-commune", "4502"),  # Mechria
     "2062": ("algeria-commune", "1201"),  # Tebessa
+    "2070": ("algeria-commune", "1301"),  # Tlemcen
+    "2071": ("algeria-commune", "3101"),  # Oran
     "2077": ("algeria-commune", "5801"),  # El Meniaa
-    "2083": ("algeria-commune", "3906"),  # Guemar
+    "2078": ("algeria-commune", "4701"),  # Ghardaia
+    "2083": ("algeria-commune", "3901"),  # El Oued
     # Germany (airport municipality is not always the commercial city)
     "301881": ("destatis-municipality", "11000000"),  # Berlin
-    "2210": ("destatis-municipality", "14612000"),
-    "2211": ("destatis-municipality", "16051000"),
-    "2214": ("destatis-municipality", "02000000"),
-    "2213": ("destatis-municipality", "05566012"),
-    "2216": ("destatis-municipality", "05315000"),
-    "2217": ("destatis-municipality", "05111000"),
-    "2219": ("destatis-municipality", "09564000"),
-    "2220": ("destatis-municipality", "14730270"),
-    "2221": ("destatis-municipality", "10041100"),
-    "2222": ("destatis-municipality", "08111000"),
-    "2224": ("destatis-municipality", "03241001"),
-    "2225": ("destatis-municipality", "04011000"),
-    "2227": ("destatis-municipality", "06412000"),  # HHN serves Frankfurt
-    "2228": ("destatis-municipality", "08222000"),
-    "2236": ("destatis-municipality", "01003000"),
-    "2244": ("destatis-municipality", "05774016"),
-    "2247": ("destatis-municipality", "05913000"),
-    "2256": ("destatis-municipality", "08435016"),
-    "2288": ("destatis-municipality", "03402000"),
-    "28751": ("destatis-municipality", "03455021"),
-    "28614": ("destatis-municipality", "03452013"),
-    "2291": ("destatis-municipality", "03457002"),
-    "2292": ("destatis-municipality", "03452020"),
-    "28588": ("destatis-municipality", "03455020"),
-    "2739": ("destatis-municipality", "13072062"),
+    "2210": ("destatis-municipality", "14612000"),  # Dresden
+    "2211": ("destatis-municipality", "16051000"),  # Erfurt
+    "2214": ("destatis-municipality", "02000000"),  # Hamburg
+    "2213": ("destatis-municipality", "05515000"),  # Münster
+    "2216": ("destatis-municipality", "05315000"),  # Köln
+    "2217": ("destatis-municipality", "05111000"),  # Düsseldorf
+    "2219": ("destatis-municipality", "09564000"),  # Nürnberg
+    "2220": ("destatis-municipality", "14713000"),  # Leipzig
+    "2221": ("destatis-municipality", "10041100"),  # Saarbrücken
+    "2222": ("destatis-municipality", "08111000"),  # Stuttgart
+    "2224": ("destatis-municipality", "03241001"),  # Hannover
+    "2225": ("destatis-municipality", "04011000"),  # Bremen
+    "2227": ("destatis-municipality", "07140082"),  # Lautzenhausen, not Frankfurt
+    "2228": ("destatis-municipality", "08222000"),  # Mannheim
+    "2236": ("destatis-municipality", "01003000"),  # Lübeck
+    "2244": ("destatis-municipality", "05774032"),  # Paderborn
+    "2247": ("destatis-municipality", "05913000"),  # Dortmund
+    "2256": ("destatis-municipality", "08435016"),  # Friedrichshafen
+    "2270": ("destatis-municipality", "08212000"),  # Karlsruhe
+    "2285": ("destatis-municipality", "06611000"),  # Kassel
+    "2288": ("destatis-municipality", "03402000"),  # Emden
+    "28751": ("destatis-municipality", "03455021"),  # Wangerooge
+    "28614": ("destatis-municipality", "03452013"),  # Juist
+    "28668": ("destatis-municipality", "03452019"),  # Norden, not Norddeich
+    "2291": ("destatis-municipality", "03457002"),  # Borkum
+    "2292": ("destatis-municipality", "03452020"),  # Norderney
+    "28588": ("destatis-municipality", "03455020"),  # Wangerland
+    "2739": ("destatis-municipality", "13003000"),  # Rostock
     # Spain (island/airport and commercial city nomenclature)
-    "3077": ("ine-municipality", "35003"),
-    "3078": ("ine-municipality", "38003"),
-    "3079": ("ine-municipality", "38048"),
-    "3080": ("ine-municipality", "38037"),
-    "3081": ("ine-municipality", "35016"),
-    "3082": ("ine-municipality", "35018"),
-    "3083": ("ine-municipality", "38017"),
-    "3084": ("ine-municipality", "38023"),
-    "3997": ("ine-municipality", "03014"),
-    "3999": ("ine-municipality", "33016"),
-    "300859": ("ine-municipality", "12040"),
-    "4011": ("ine-municipality", "18087"),
-    "4013": ("ine-municipality", "07026"),
-    "4018": ("ine-municipality", "24189"),
-    "4020": ("ine-municipality", "29067"),
-    "4021": ("ine-municipality", "07032"),
-    "308134": ("ine-municipality", "30030"),
-    "4035": ("ine-municipality", "07040"),
-    "4025": ("ine-municipality", "31201"),
-    "4039": ("ine-municipality", "25203"),
-    "4042": ("ine-municipality", "46250"),
-    "4045": ("ine-municipality", "01059"),
-    "4049": ("ine-municipality", "41091"),
+    "3077": ("ine-municipality", "35017"),  # Puerto del Rosario
+    "3078": ("ine-municipality", "38036"),  # San Sebastián de la Gomera
+    "3079": ("ine-municipality", "38048"),  # Valverde
+    "3080": ("ine-municipality", "38037"),  # Santa Cruz de la Palma
+    "3081": ("ine-municipality", "35016"),  # Palmas de Gran Canaria, Las
+    "3082": ("ine-municipality", "35004"),  # Arrecife
+    "3083": ("ine-municipality", "38017"),  # Granadilla de Abona
+    "3084": ("ine-municipality", "38023"),  # San Cristóbal de La Laguna
+    "3997": ("ine-municipality", "03014"),  # Alacant/Alicante
+    "3999": ("ine-municipality", "33044"),  # Oviedo
+    "300859": ("ine-municipality", "12040"),  # Castellón de la Plana
+    "4007": ("ine-municipality", "15030"),  # A Coruña
+    "4011": ("ine-municipality", "18087"),  # Granada
+    "4013": ("ine-municipality", "07026"),  # Eivissa
+    "4018": ("ine-municipality", "24089"),  # León
+    "4020": ("ine-municipality", "29067"),  # Málaga
+    "4021": ("ine-municipality", "07032"),  # Maó
+    "308134": ("ine-municipality", "30030"),  # Murcia
+    "4035": ("ine-municipality", "07040"),  # Palma
+    "4037": ("ine-municipality", "20069"),  # Donostia/San Sebastián
+    "4025": ("ine-municipality", "31201"),  # Pamplona/Iruña
+    "4039": ("ine-municipality", "25203"),  # Seu d'Urgell, La
+    "4042": ("ine-municipality", "46250"),  # València
+    "4045": ("ine-municipality", "01059"),  # Vitoria-Gasteiz
+    "4049": ("ine-municipality", "41091"),  # Sevilla
     # France (commercial served city overrides and ambiguous names)
-    "4060": ("insee-cog-commune", "33063"),
-    "4064": ("insee-cog-commune", "17300"),
-    "4065": ("insee-cog-commune", "86194"),
-    "4067": ("insee-cog-commune", "87085"),
-    "4070": ("insee-cog-commune", "31555"),
-    "4071": ("insee-cog-commune", "64445"),
-    "4073": ("insee-cog-commune", "65440"),
-    "4082": ("insee-cog-commune", "81065"),
-    "4086": ("insee-cog-commune", "12202"),
-    "28820": ("insee-cog-commune", "29155"),
-    "4111": ("insee-cog-commune", "43062"),
-    "4137": ("insee-cog-commune", "69123"),
-    "4155": ("insee-cog-commune", "13055"),
-    "4156": ("insee-cog-commune", "06088"),
-    "4158": ("insee-cog-commune", "66136"),
-    "4161": ("insee-cog-commune", "34172"),
-    "4163": ("insee-cog-commune", "84007"),
-    "4169": ("insee-cog-commune", "60057"),
-    "4179": ("insee-cog-commune", "37261"),
-    "4206": ("insee-cog-commune", "29019"),
-    "4218": ("insee-cog-commune", "35281"),
-    "4221": ("insee-cog-commune", "44109"),
-    "4226": ("insee-cog-commune", "68297"),
-    "29001": ("insee-cog-commune", "19031"),
-    "4241": ("insee-cog-commune", "83137"),
-    "4242": ("insee-cog-commune", "30189"),
+    "4060": ("insee-cog-commune", "33063"),  # Bordeaux
+    "4064": ("insee-cog-commune", "17300"),  # La Rochelle
+    "4065": ("insee-cog-commune", "86194"),  # Poitiers
+    "4067": ("insee-cog-commune", "87085"),  # Limoges
+    "4070": ("insee-cog-commune", "31555"),  # Toulouse
+    "4071": ("insee-cog-commune", "64445"),  # Pau
+    "4073": ("insee-cog-commune", "65440"),  # Tarbes
+    "4082": ("insee-cog-commune", "81065"),  # Castres
+    "4086": ("insee-cog-commune", "12202"),  # Rodez
+    "28820": ("insee-cog-commune", "29155"),  # Quimper
+    "4111": ("insee-cog-commune", "43157"),  # Le Puy-en-Velay
+    "4120": ("insee-cog-commune", "57463"),  # Metz
+    "4137": ("insee-cog-commune", "69123"),  # Lyon
+    "4155": ("insee-cog-commune", "13055"),  # Marseille
+    "4156": ("insee-cog-commune", "06088"),  # Nice
+    "4158": ("insee-cog-commune", "66136"),  # Perpignan
+    "4161": ("insee-cog-commune", "34172"),  # Montpellier
+    "4163": ("insee-cog-commune", "84007"),  # Avignon
+    "4169": ("insee-cog-commune", "60057"),  # Beauvais
+    "4179": ("insee-cog-commune", "37261"),  # Tours
+    "4202": ("insee-cog-commune", "59350"),  # Lille
+    "4206": ("insee-cog-commune", "29019"),  # Brest
+    "4218": ("insee-cog-commune", "35238"),  # Rennes
+    "4221": ("insee-cog-commune", "44109"),  # Nantes
+    "4226": ("insee-cog-commune", "68224"),  # Mulhouse
+    "29001": ("insee-cog-commune", "19031"),  # Brive-la-Gaillarde
+    "4241": ("insee-cog-commune", "83137"),  # Toulon
+    "4242": ("insee-cog-commune", "30189"),  # Nîmes
 }
 
 
@@ -1249,6 +1310,279 @@ def add_reviewed_served_locality_aliases(manifest: dict[str, Any]) -> None:
                     },
                 }
             )
+
+
+def _reviewed_row_key(row: dict[str, Any]) -> tuple[str, str]:
+    return str(row["source"]), str(row["source_id"])
+
+
+def _reviewed_place(
+    place_by_key: dict[tuple[str, str], dict[str, Any]], row: dict[str, Any]
+) -> dict[str, Any]:
+    place = place_by_key.get(_reviewed_row_key(row))
+    if place is None:
+        raise ValueError(
+            f"Reviewed data names an unknown place: "
+            f"{row['source']}:{row['source_id']}"
+        )
+    return place
+
+
+def _set_reviewed_arabic_name(
+    alternate_by_source_id: dict[tuple[str, str], dict[str, Any]],
+    *,
+    commune_source_id: str,
+    name: str,
+    correction: dict[str, Any],
+) -> None:
+    key = (
+        "algeria-coordinate-supplement-ar",
+        f"commune:{commune_source_id}:ar",
+    )
+    alternate = alternate_by_source_id.get(key)
+    if alternate is None:
+        raise ValueError(
+            f"Reviewed correction for {correction['source']}:"
+            f"{correction['source_id']} has no Arabic alternate name to replace"
+        )
+    alternate["name"] = name
+
+
+def apply_reviewed_place_data(
+    manifest: dict[str, Any],
+    corrections_path: Path,
+    names_path: Path,
+) -> None:
+    """Apply the two reviewed files and project searchable display names.
+
+    ``catalogue_corrections_2026.json`` fixes identity-adjacent catalogue errors
+    (a swapped commune pair, town points hundreds of kilometres off, airports
+    under the wrong wilaya). Each row names its record by stable source
+    identity and states the name it must carry, so a row can never land on the
+    wrong record; a row whose record already carries the corrected values is a
+    no-op, which makes a second application change nothing.
+
+    ``place_names_2026.json`` carries reviewed English, French and Arabic
+    names. They become ``display_names`` on the place (the read-time
+    projection) and source-backed alternate names (the search index). Nothing
+    here invents a translation: a row is present only where a reviewer checked
+    the name.
+    """
+
+    corrections = json.loads(Path(corrections_path).read_text(encoding="utf-8"))
+    reviewed = json.loads(Path(names_path).read_text(encoding="utf-8"))
+    places = manifest["places"]
+    place_by_key = {(row["source"], str(row["source_id"])): row for row in places}
+    alternate_by_source_id = {
+        (row.get("source"), row.get("source_id")): row
+        for row in manifest["alternate_names"]
+    }
+
+    for row in corrections.get("commune_records", []):
+        place = _reviewed_place(place_by_key, row)
+        corrected_name = row.get("name", place["name"])
+        if place["name"] not in {row["expect_name"], corrected_name}:
+            raise ValueError(
+                f"Reviewed correction for {row['source']}:{row['source_id']} "
+                f"expects {row['expect_name']!r}, found {place['name']!r}"
+            )
+        place["name"] = corrected_name
+        if "parent_source_id" in row:
+            place["parent_source"] = row.get(
+                "parent_source", place.get("parent_source")
+            )
+            place["parent_source_id"] = str(row["parent_source_id"])
+        for key in ("latitude", "longitude"):
+            if key in row:
+                place[key] = row[key]
+        if isinstance(row.get("metadata"), dict):
+            place.setdefault("metadata", {}).update(row["metadata"])
+        if row.get("ar"):
+            _set_reviewed_arabic_name(
+                alternate_by_source_id,
+                commune_source_id=str(row["source_id"]),
+                name=row["ar"],
+                correction=row,
+            )
+
+    for row in corrections.get("commune_points", []):
+        place = _reviewed_place(place_by_key, row)
+        if place["name"] != row["expect_name"]:
+            raise ValueError(
+                f"Reviewed point correction for {row['source']}:{row['source_id']} "
+                f"expects {row['expect_name']!r}, found {place['name']!r}"
+            )
+        place["latitude"] = row["latitude"]
+        place["longitude"] = row["longitude"]
+        if row.get("ar"):
+            _set_reviewed_arabic_name(
+                alternate_by_source_id,
+                commune_source_id=str(row["source_id"]),
+                name=row["ar"],
+                correction=row,
+            )
+
+    airports_by_iata: dict[str, list[dict[str, Any]]] = {}
+    for place in places:
+        if place["place_type"] == "airport" and place.get("iata_code"):
+            airports_by_iata.setdefault(place["iata_code"], []).append(place)
+    for row in corrections.get("airport_parents", []):
+        matches = airports_by_iata.get(row["iata"], [])
+        if len(matches) != 1:
+            raise ValueError(
+                f"Reviewed airport correction for {row['iata']} found "
+                f"{len(matches)} airports"
+            )
+        matches[0]["parent_source"] = row["parent_source"]
+        matches[0]["parent_source_id"] = str(row["parent_source_id"])
+
+    for row in manifest["alternate_names"]:
+        if str(row.get("language") or "").casefold() == "ar":
+            cleaned = clean_arabic_name(row["name"])
+            if not cleaned:
+                raise ValueError(
+                    f"Arabic alternate name {row['source']}:{row['source_id']} "
+                    "is empty after cleaning"
+                )
+            row["name"] = cleaned
+
+    reviewed_places = {_reviewed_row_key(row): row for row in reviewed.get("places", [])}
+    reviewed_airports = {
+        row["iata"].upper(): row for row in reviewed.get("airports", [])
+    }
+    for key, row in reviewed_places.items():
+        place = place_by_key.get(key)
+        if place is None:
+            raise ValueError(f"Reviewed name names an unknown place: {key[0]}:{key[1]}")
+        if place["name"] != row["official"]:
+            raise ValueError(
+                f"Reviewed name for {key[0]}:{key[1]} expects "
+                f"{row['official']!r}, found {place['name']!r}"
+            )
+    for iata in reviewed_airports:
+        if len(airports_by_iata.get(iata, [])) != 1:
+            raise ValueError(
+                f"Reviewed name for airport {iata} does not match exactly one airport"
+            )
+
+    arabic_alternates: dict[tuple[str, str], str] = {}
+    for row in manifest["alternate_names"]:
+        if str(row.get("language") or "").casefold() == "ar":
+            arabic_alternates.setdefault(
+                (row.get("place_source"), str(row.get("place_source_id"))),
+                row["name"],
+            )
+
+    def display_names(place: dict[str, Any], row: dict[str, Any] | None) -> dict:
+        names: dict[str, str] = {}
+        if place["country_code"] == "DZ" and place["place_type"] in {
+            "admin_region",
+            "locality",
+        }:
+            arabic = arabic_alternates.get(
+                (place["source"], str(place["source_id"]))
+            )
+            if arabic:
+                names["ar"] = arabic
+        for language in ("ar", "fr", "en"):
+            value = str((row or {}).get(language) or "").strip()
+            if value:
+                names[language] = value
+        return names
+
+    for place in places:
+        row = (
+            reviewed_airports.get(place["iata_code"].upper())
+            if place["place_type"] == "airport" and place.get("iata_code")
+            else reviewed_places.get((place["source"], str(place["source_id"])))
+        )
+        names = display_names(place, row)
+        if names:
+            place["display_names"] = names
+        else:
+            place.pop("display_names", None)
+
+    existing_names: dict[tuple[str, str], set[str]] = {}
+    for row in manifest["alternate_names"]:
+        key = (row.get("place_source"), str(row.get("place_source_id")))
+        existing_names.setdefault(key, set()).add(normalize_search_name(row["name"]))
+    for key, place in place_by_key.items():
+        existing_names.setdefault(key, set()).add(normalize_search_name(place["name"]))
+
+    def add_reviewed_name(
+        place: dict[str, Any],
+        language: str,
+        name: str,
+        source_id: str,
+    ) -> None:
+        key = (place["source"], str(place["source_id"]))
+        in_use = existing_names.setdefault(key, set())
+        normalized = normalize_search_name(name)
+        existing_row = alternate_by_source_id.get((REVIEWED_NAME_SOURCE, source_id))
+        if existing_row is not None:
+            # Re-running on the file's own output, or a refreshed review: keep
+            # one row per reviewed name and refresh its text.
+            existing_row["place_source"] = place["source"]
+            existing_row["place_source_id"] = place["source_id"]
+            existing_row["language"] = language
+            existing_row["name"] = name
+            in_use.add(normalized)
+            return
+        if normalized in in_use:
+            return
+        row = {
+            "place_source": place["source"],
+            "place_source_id": place["source_id"],
+            "name": name,
+            "language": language,
+            "source": REVIEWED_NAME_SOURCE,
+            "source_id": source_id,
+            "source_version": YEAR,
+        }
+        manifest["alternate_names"].append(row)
+        alternate_by_source_id[(REVIEWED_NAME_SOURCE, source_id)] = row
+        in_use.add(normalized)
+
+    for row in reviewed.get("places", []):
+        place = _reviewed_place(place_by_key, row)
+        for language in ("en", "fr", "ar"):
+            name = str(row.get(language) or "").strip()
+            if name:
+                add_reviewed_name(
+                    place,
+                    language,
+                    name,
+                    f"{row['source']}:{row['source_id']}:{language}",
+                )
+    for iata, row in reviewed_airports.items():
+        airport = airports_by_iata[iata][0]
+        for language in ("en", "fr", "ar"):
+            name = str(row.get(language) or "").strip()
+            if name:
+                add_reviewed_name(
+                    airport, language, name, f"airport:{iata}:{language}"
+                )
+
+    entries = [
+        {
+            "name": "ShipTrip reviewed catalogue corrections",
+            "file": Path(corrections_path).name,
+            "role": "reviewed corrections to the normalized catalogue",
+            "sha256": _sha256(Path(corrections_path)),
+        },
+        {
+            "name": "ShipTrip reviewed place names",
+            "file": Path(names_path).name,
+            "role": "reviewed English, French and Arabic display names",
+            "sha256": _sha256(Path(names_path)),
+        },
+    ]
+    reviewed_files = {entry["file"] for entry in entries}
+    manifest["sources"] = [
+        row
+        for row in manifest.get("sources", [])
+        if row.get("file") not in reviewed_files
+    ] + entries
 
 
 # --- Official coordinate supplements -----------------------------------------
@@ -1750,6 +2084,9 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         )
     derive_airport_mappings(manifest)
     add_reviewed_served_locality_aliases(manifest)
+    apply_reviewed_place_data(
+        manifest, REVIEWED_CORRECTIONS_PATH, REVIEWED_PLACE_NAMES_PATH
+    )
     validate_manifest(manifest)
     return manifest
 
@@ -1773,6 +2110,35 @@ def supplement_coordinates(args: argparse.Namespace) -> dict[str, Any]:
         raw = gzip.decompress(raw)
     manifest = json.loads(raw.decode("utf-8"))
     apply_coordinate_supplements(source_dir, manifest)
+    manifest["generated_at"] = date.today().isoformat()
+    validate_manifest(manifest)
+    return manifest
+
+
+def patch_manifest(args: argparse.Namespace) -> dict[str, Any]:
+    """Apply the reviewed files to an already-normalized manifest.
+
+    The raw upstream sources are not in the repository, and a full rebuild
+    would pull unreviewed upstream changes. This path changes only what the two
+    reviewed files change: it drops the derived served mappings and derives
+    them again so the reviewed overrides take effect, then records the reviewed
+    files' digests. Running it on its own output changes nothing.
+    """
+
+    path = Path(args.patch_manifest)
+    raw = path.read_bytes()
+    if raw[:2] == bytes((0x1F, 0x8B)):
+        raw = gzip.decompress(raw)
+    manifest = json.loads(raw.decode("utf-8"))
+    manifest["airport_mappings"] = [
+        row
+        for row in manifest["airport_mappings"]
+        if not str(row.get("source_id", "")).endswith(":served-derived")
+    ]
+    apply_reviewed_place_data(
+        manifest, REVIEWED_CORRECTIONS_PATH, REVIEWED_PLACE_NAMES_PATH
+    )
+    derive_airport_mappings(manifest)
     manifest["generated_at"] = date.today().isoformat()
     validate_manifest(manifest)
     return manifest
@@ -1807,8 +2173,19 @@ def main() -> None:
         action="store_true",
         help="Write the output gzipped with mtime 0, as the release bundles it",
     )
+    parser.add_argument(
+        "--patch-manifest",
+        metavar="MANIFEST",
+        help=(
+            "Apply the two reviewed files (and the reviewed served-city "
+            "overrides) to an already-normalized manifest (plain or .gz), "
+            "leaving every other identity, name and mapping as reviewed."
+        ),
+    )
     args = parser.parse_args()
-    if args.supplement_coordinates:
+    if args.patch_manifest:
+        manifest = patch_manifest(args)
+    elif args.supplement_coordinates:
         manifest = supplement_coordinates(args)
     else:
         manifest = build(args)

@@ -2442,7 +2442,7 @@ class LEn extends L {
 
   @override
   String placeTierWilaya(String name) {
-    return '$name Wilaya';
+    return '$name Province';
   }
 
   @override

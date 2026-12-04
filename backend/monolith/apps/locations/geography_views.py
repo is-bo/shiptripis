@@ -426,7 +426,7 @@ def _port_card(place: Place) -> dict:
 
     return {
         "id": place.pk,
-        "name": place.name,
+        "name": place.display_name,
         "display_label": place.display_label,
         "country_code": place.country_id,
     }

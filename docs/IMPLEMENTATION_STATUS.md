@@ -1,5 +1,17 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: place names in three languages and corrected place data (2026-12-04)
+
+- The catalogue carries reviewed English, French and Arabic names beside the official one. The member
+  API answers in the request's `Accept-Language`; cards, search, routes, parcels and trips show the
+  reader's name, a blank reviewed name falls back to the official one, and the staff console keeps
+  official names. Persisted payloads keep the official name.
+- The app sends its shown language on every request; the English tier label is "Province".
+- The reviewed correction file fixes the swapped El Ogla pair, 11 wrong town points, four Algerian
+  airport wilayas, and 25 airports now serve the city travellers name. Arabic alternate names are
+  cleaned. Places without a checked Arabic name are listed in `PLACE_NAMES_ARABIC_REVIEW.md`.
+  See the [phase record](PHASE_R3F_PLACE_NAMES.md).
+
 ## Wassla round 3: a trip between the parcel's two countries is a partial match (2026-12-03)
 
 - The extra distance comparisons in route alternatives now apply only to domestic parcels, so a trip

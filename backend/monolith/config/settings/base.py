@@ -123,6 +123,9 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # R3F: the member API answers in the caller's language; every other path
+    # (staff console, staff API) keeps the default language and official names.
+    "apps.core.middleware.RequestLanguageMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # L14, spec 19.1: no page under /admin/ answers before the second step.

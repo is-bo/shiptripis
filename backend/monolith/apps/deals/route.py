@@ -174,12 +174,14 @@ def _place_summary(place) -> dict | None:
     return {
         "kind": "place",
         "id": place.pk,
-        "name": place.name,
+        "name": place.display_name,
         "display_label": place.display_label,
         "place_type": place.place_type,
         "iata_code": place.iata_code or None,
         "country_code": place.country_id,
-        "parent_name": place.parent.name if place.parent_id and place.parent else None,
+        "parent_name": (
+            place.parent.display_name if place.parent_id and place.parent else None
+        ),
         "time_zone": place.time_zone,
     }
 

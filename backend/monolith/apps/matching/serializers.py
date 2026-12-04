@@ -266,7 +266,7 @@ class _MatchParcelMini(serializers.Serializer):
             place = delivery.pickup_place
             return {
                 "id": place.pk,
-                "name": place.name,
+                "name": place.display_name,
                 "display_label": place.display_label,
                 "place_type": place.place_type,
                 "country_code": place.country_id,
@@ -284,7 +284,7 @@ class _MatchParcelMini(serializers.Serializer):
             place = delivery.delivery_place
             return {
                 "id": place.pk,
-                "name": place.name,
+                "name": place.display_name,
                 "display_label": place.display_label,
                 "place_type": place.place_type,
                 "country_code": place.country_id,
