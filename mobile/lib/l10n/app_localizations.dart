@@ -10089,6 +10089,24 @@ abstract class L {
   /// **'In 2 hours'**
   String get progressDelayIn2Hours;
 
+  /// No description provided for @progressDelayLate30.
+  ///
+  /// In en, this message translates to:
+  /// **'30 minutes late'**
+  String get progressDelayLate30;
+
+  /// No description provided for @progressDelayLate1Hour.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour late'**
+  String get progressDelayLate1Hour;
+
+  /// No description provided for @progressDelayLate2Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'2 hours late'**
+  String get progressDelayLate2Hours;
+
   /// No description provided for @progressDelayOther.
   ///
   /// In en, this message translates to:

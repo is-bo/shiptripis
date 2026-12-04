@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -5835,6 +5834,15 @@ class LAr extends L {
 
   @override
   String get progressDelayIn2Hours => 'بعد ساعتين';
+
+  @override
+  String get progressDelayLate30 => 'تأخير 30 دقيقة';
+
+  @override
+  String get progressDelayLate1Hour => 'تأخير ساعة';
+
+  @override
+  String get progressDelayLate2Hours => 'تأخير ساعتين';
 
   @override
   String get progressDelayOther => 'وقت آخر';

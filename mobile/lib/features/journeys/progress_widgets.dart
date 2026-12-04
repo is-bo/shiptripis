@@ -884,10 +884,23 @@ class _DelaySheetState extends ConsumerState<_DelaySheet> {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
+    // Counted from the planned time while it is still ahead, so the label
+    // says how late; once it has passed, counted from now.
+    final base = _base;
+    final late = base == _planned;
     final choices = [
-      (l.progressDelayIn30, _base.add(const Duration(minutes: 30))),
-      (l.progressDelayIn1Hour, _base.add(const Duration(hours: 1))),
-      (l.progressDelayIn2Hours, _base.add(const Duration(hours: 2))),
+      (
+        late ? l.progressDelayLate30 : l.progressDelayIn30,
+        base.add(const Duration(minutes: 30)),
+      ),
+      (
+        late ? l.progressDelayLate1Hour : l.progressDelayIn1Hour,
+        base.add(const Duration(hours: 1)),
+      ),
+      (
+        late ? l.progressDelayLate2Hours : l.progressDelayIn2Hours,
+        base.add(const Duration(hours: 2)),
+      ),
     ];
 
     return AppSheet(

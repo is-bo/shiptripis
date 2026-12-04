@@ -3254,6 +3254,9 @@
   "progressDelayIn30": "In 30 minutes",
   "progressDelayIn1Hour": "In 1 hour",
   "progressDelayIn2Hours": "In 2 hours",
+  "progressDelayLate30": "30 minutes late",
+  "progressDelayLate1Hour": "1 hour late",
+  "progressDelayLate2Hours": "2 hours late",
   "progressDelayOther": "Other time",
   "progressDelayNewTime": "New time: {time}",
   "@progressDelayNewTime": {

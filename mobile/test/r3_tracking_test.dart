@@ -1065,7 +1065,7 @@ void main() {
       expect(find.text(l.progressDelayTitle), findsOneWidget);
       expect(find.text(l.progressDelayQuestionBoard), findsOneWidget);
 
-      await tester.tap(find.text(l.progressDelayIn30));
+      await tester.tap(find.text(l.progressDelayLate30));
       await tester.pumpAndSettle();
       expect(
         find.text(
@@ -1137,7 +1137,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.progressDelayQuestionLand), findsOneWidget);
 
-      await tester.tap(find.text(l.progressDelayIn1Hour));
+      await tester.tap(find.text(l.progressDelayLate1Hour));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelaySubmit));
       await tester.pumpAndSettle();
@@ -1161,9 +1161,9 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final (label, iso) in [
-        (l.progressDelayIn30, '2026-12-02T10:30:00Z'),
-        (l.progressDelayIn1Hour, '2026-12-02T11:00:00Z'),
-        (l.progressDelayIn2Hours, '2026-12-02T12:00:00Z'),
+        (l.progressDelayLate30, '2026-12-02T10:30:00Z'),
+        (l.progressDelayLate1Hour, '2026-12-02T11:00:00Z'),
+        (l.progressDelayLate2Hours, '2026-12-02T12:00:00Z'),
       ]) {
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
@@ -1176,6 +1176,50 @@ void main() {
           findsOneWidget,
         );
       }
+    });
+
+    testWidgets('once the planned time has passed, choices count from now', (
+      tester,
+    ) async {
+      final backend = _journeyBackend(
+        _progress([
+          _leg(
+            100,
+            0,
+            'Paris',
+            'Algiers',
+            mode: 'FLIGHT',
+            fromZone: 'Europe/Paris',
+            toZone: 'Africa/Algiers',
+            canEstimateDeparture: true,
+            events: [
+              _event('departed', 'pending', scheduled: '2026-12-02T10:00:00Z'),
+              _event('arrived', 'pending', scheduled: '2026-12-02T13:00:00Z'),
+            ],
+          ),
+        ], serverTime: '2026-12-02T10:17:00Z'),
+      );
+      await _pumpJourney(tester, backend);
+      final l = _l(tester);
+
+      await tester.tap(find.text(l.progressRunningLate));
+      await tester.pumpAndSettle();
+      expect(find.text(l.progressDelayLate30), findsNothing);
+
+      // 10:17 rounds up to 10:20; "in 30 minutes" is 10:50.
+      await tester.tap(find.text(l.progressDelayIn30));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          l.progressDelayNewTime(
+            l.progressCityTime(
+              _time('2026-12-02T10:50:00Z', zone: 'Europe/Paris'),
+              'Paris',
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('"Other time" uses the app\'s date and time pickers', (
@@ -1244,7 +1288,7 @@ void main() {
 
       await tester.tap(find.text(l.progressRunningLate));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l.progressDelayIn30));
+      await tester.tap(find.text(l.progressDelayLate30));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.progressDelaySubmit));
       await tester.pumpAndSettle();
