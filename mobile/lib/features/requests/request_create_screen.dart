@@ -417,6 +417,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   final _anchors = <String, GlobalKey>{};
   final _focusNodes = <String, FocusNode>{};
 
+  /// The page's one scroll view. Owned here so a step change can put the new
+  /// step back at its top, where its first question is.
+  final _scroll = ScrollController();
+
   CanonicalPlace? _pickup;
   CanonicalPlace? _delivery;
   ItemCategory? _category;
@@ -583,6 +587,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _declaredValue.dispose();
     _handlingNotes.dispose();
     _reward.dispose();
+    _scroll.dispose();
     for (final node in _focusNodes.values) {
       node.dispose();
     }
@@ -1395,6 +1400,20 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _step = target;
       _bouncedBySubmit = false;
     });
+    _jumpToTop();
+  }
+
+  /// Puts a newly shown step at its top, and lets go of the keyboard the old
+  /// step was using.
+  ///
+  /// Only ever called after a step change the user asked for. A refused Next
+  /// or Post keeps the scroll where [announceAndFocusFirstProblem] sends it.
+  void _jumpToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+      FocusManager.instance.primaryFocus?.unfocus();
+    });
   }
 
   void _next() {
@@ -1411,6 +1430,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     }
     if (_step < _lastStep) {
       setState(() => _step++);
+      _jumpToTop();
       if (_step == _lastStep) {
         _fetchPricingQuote();
       }
@@ -1801,61 +1821,68 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     return DismissKeyboardOnTap(
       child: AppScaffold(
         topBar: AppTopBar(title: l.requestCreateTitle, showBack: true),
-        body: ListView(
+        // One scroll view that lays out every child, step or not. A lazy one
+        // forgets the fields a step has scrolled past, and an error on one of
+        // them then has nothing to scroll back to.
+        body: SingleChildScrollView(
+          controller: _scroll,
           padding: AppScrollPadding.pageWithFooter(context),
-          children: [
-            AppStepIndicator(
-              currentIndex: _step,
-              steps: [
-                l.requestStepRoute,
-                l.requestStepParcel,
-                l.requestStepTiming,
-                l.requestStepReview,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppStepIndicator(
+                currentIndex: _step,
+                steps: [
+                  l.requestStepRoute,
+                  l.requestStepParcel,
+                  l.requestStepTiming,
+                  l.requestStepReview,
+                ],
+                onStepTapped: _goBackToStep,
+              ),
+              const SizedBox(height: AppSpace.xl),
+
+              // What the form kept from the last visit. Start over is the
+              // only way to decline it: carrying on from the restored answers
+              // is what the notice is for.
+              if (_restoredDraft) ...[
+                InfoNotice(
+                  message: l.requestDraftKept,
+                  icon: Icons.history_rounded,
+                  actionLabel: l.actionStartOver,
+                  onAction: _startOver,
+                ),
+                const SizedBox(height: AppSpace.lg),
               ],
-              onStepTapped: _goBackToStep,
-            ),
-            const SizedBox(height: AppSpace.xl),
 
-            // What the form kept from the last visit. Start over is the only
-            // way to decline it: carrying on from the restored answers is
-            // what the notice is for.
-            if (_restoredDraft) ...[
-              InfoNotice(
-                message: l.requestDraftKept,
-                icon: Icons.history_rounded,
-                actionLabel: l.actionStartOver,
-                onAction: _startOver,
-              ),
-              const SizedBox(height: AppSpace.lg),
+              if (unclaimed.isNotEmpty) ...[
+                InfoNotice(
+                  message: unclaimed.join('\n'),
+                  tone: StatusTone.bad,
+                  icon: Icons.error_outline_rounded,
+                ),
+                const SizedBox(height: AppSpace.lg),
+              ],
+
+              // The explanation for a jump the user did not ask for. Without
+              // it a rejected Post simply teleports them backwards.
+              if (_bouncedBySubmit) ...[
+                InfoNotice(
+                  message: l.formServerRefusedOnStep,
+                  tone: StatusTone.bad,
+                  icon: Icons.report_problem_outlined,
+                ),
+                const SizedBox(height: AppSpace.lg),
+              ],
+
+              ...switch (_step) {
+                0 => _routeStep(l),
+                1 => _parcelStep(l),
+                2 => _timingStep(l),
+                _ => _reviewStep(l),
+              },
             ],
-
-            if (unclaimed.isNotEmpty) ...[
-              InfoNotice(
-                message: unclaimed.join('\n'),
-                tone: StatusTone.bad,
-                icon: Icons.error_outline_rounded,
-              ),
-              const SizedBox(height: AppSpace.lg),
-            ],
-
-            // The explanation for a jump the user did not ask for. Without it
-            // a rejected Post simply teleports them backwards.
-            if (_bouncedBySubmit) ...[
-              InfoNotice(
-                message: l.formServerRefusedOnStep,
-                tone: StatusTone.bad,
-                icon: Icons.report_problem_outlined,
-              ),
-              const SizedBox(height: AppSpace.lg),
-            ],
-
-            ...switch (_step) {
-              0 => _routeStep(l),
-              1 => _parcelStep(l),
-              2 => _timingStep(l),
-              _ => _reviewStep(l),
-            },
-          ],
+          ),
         ),
         footer: Column(
           mainAxisSize: MainAxisSize.min,

@@ -985,9 +985,6 @@ class LFr extends L {
       'Vous ne pouvez pas faire d’offre ici. Si l’un de ces expéditeurs vous choisit, son offre arrivera dans Livraisons.';
 
   @override
-  String get routeStopsTitle => 'Vos arrêts';
-
-  @override
   String get routeStopsHelp =>
       'Indiquez votre départ, votre arrivée et vos arrêts en chemin. Nous en déduisons les tronçons.';
 
@@ -5310,32 +5307,10 @@ class LFr extends L {
       'Saisissez un nombre entier de colis entre 1 et 10 000.';
 
   @override
-  String get routeHandoverAction => 'Options de remise';
-
-  @override
-  String get routeHandoverOptional =>
-      'Facultatif : ajoutez un horaire de rencontre ou une note.';
-
-  @override
-  String routeHandoverSheetTitle(String stop) {
-    return 'Remise à $stop';
-  }
-
-  @override
-  String get routeHandoverWindowTitle => 'Plage horaire';
-
-  @override
-  String get routeHandoverWindowHelp =>
-      'Facultatif. Quand vous pouvez retrouver quelqu\'un à cet arrêt.';
-
-  @override
   String get routeHandoverWindowFrom => 'De';
 
   @override
   String get routeHandoverWindowTo => 'Jusqu\'à';
-
-  @override
-  String get routeHandoverWindowClear => 'Supprimer la plage horaire';
 
   @override
   String get routeHandoverNoteLabel => 'Note';
@@ -5381,6 +5356,131 @@ class LFr extends L {
 
   @override
   String get routeMaxParcelAnyHelp => 'Aucune limite de taille';
+
+  @override
+  String get journeyStepRoute => 'Trajet';
+
+  @override
+  String get journeyStepLegs => 'Transport et horaires';
+
+  @override
+  String get journeyStepCarry => 'Ce que vous transportez';
+
+  @override
+  String get journeyStepCapacity => 'Capacité';
+
+  @override
+  String get journeyStepPickup => 'Horaires de remise';
+
+  @override
+  String get journeyStepReview => 'Vérification';
+
+  @override
+  String journeyStepProgress(int step, int total, String title) {
+    return 'Étape $step sur $total · $title';
+  }
+
+  @override
+  String get journeyRouteWhere => 'Où allez-vous ?';
+
+  @override
+  String get journeyRouteQuestion => 'Comment y allez-vous ?';
+
+  @override
+  String get journeyRouteDirect => 'Direct';
+
+  @override
+  String get journeyRouteWithStops => 'Avec des arrêts en route';
+
+  @override
+  String get journeyRouteDirectTitle => 'Aller directement ?';
+
+  @override
+  String journeyRouteRemoveStops(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'les $count arrêts',
+      one: 'l’arrêt',
+    );
+    return 'Retirer $_temp0 en route ?';
+  }
+
+  @override
+  String get journeyRouteRemoveStopsAction => 'Retirer';
+
+  @override
+  String get journeyCapacityTitle => 'Combien pouvez-vous transporter ?';
+
+  @override
+  String get journeyCapacityHelp =>
+      'Une seule capacité pour tout le trajet. Un colis n’occupe de la place que sur les étapes qu’il parcourt.';
+
+  @override
+  String get journeyCapacityPerLeg =>
+      'Ma capacité diffère sur certaines étapes';
+
+  @override
+  String get journeyCapacityPerLegHelp =>
+      'Indiquez un poids pour chaque étape.';
+
+  @override
+  String get journeyPickupIntro =>
+      'Facultatif. Sans horaire ici, vous conviendrez d’un moment avec l’expéditeur dans le chat.';
+
+  @override
+  String get journeyPickupRolePickup => 'Prise en charge';
+
+  @override
+  String get journeyPickupRoleDropoff => 'Remise';
+
+  @override
+  String get journeyPickupRoleBoth => 'Prise en charge et remise';
+
+  @override
+  String get journeyPickupOneHourBefore => '1 h avant mon départ';
+
+  @override
+  String get journeyPickupTwoHoursBefore => '2 h avant mon départ';
+
+  @override
+  String get journeyPickupOneHourAfter => '1 h après mon arrivée';
+
+  @override
+  String get journeyPickupTwoHoursAfter => '2 h après mon arrivée';
+
+  @override
+  String get journeyPickupOtherTimes => 'Autres horaires';
+
+  @override
+  String get journeyPickupNoWindow =>
+      'Aucun horaire : vous conviendrez d’un moment dans le chat.';
+
+  @override
+  String get journeyPickupWindowRemove => 'Retirer';
+
+  @override
+  String journeyPickupWindowSameDay(
+    String city,
+    String from,
+    String to,
+    String date,
+  ) {
+    return 'Les expéditeurs peuvent vous retrouver à $city de $from à $to, le $date (heure de $city)';
+  }
+
+  @override
+  String journeyPickupWindow(String city, String from, String to) {
+    return 'Les expéditeurs peuvent vous retrouver à $city de $from à $to (heure de $city)';
+  }
+
+  @override
+  String get journeyReviewTitle => 'Vérifiez votre trajet';
+
+  @override
+  String journeyReviewLegTimes(String departs, String arrives) {
+    return '$departs → $arrives';
+  }
 
   @override
   String get journeyPauseAction => 'Mettre en pause';

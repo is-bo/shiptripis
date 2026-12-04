@@ -1845,12 +1845,6 @@ abstract class L {
   /// **'You can\'t offer on these. If one of these senders picks you, their offer arrives in Deliveries.'**
   String get journeyMatchesInfoBody;
 
-  /// No description provided for @routeStopsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your stops'**
-  String get routeStopsTitle;
-
   /// No description provided for @routeStopsHelp.
   ///
   /// In en, this message translates to:
@@ -9111,36 +9105,6 @@ abstract class L {
   /// **'Enter a whole number of parcels from 1 to 10,000.'**
   String get routeParcelsInvalid;
 
-  /// No description provided for @routeHandoverAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Handover options'**
-  String get routeHandoverAction;
-
-  /// No description provided for @routeHandoverOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional: add a meeting time or a note.'**
-  String get routeHandoverOptional;
-
-  /// Title of the sheet for one stop's handover options.
-  ///
-  /// In en, this message translates to:
-  /// **'Handover at {stop}'**
-  String routeHandoverSheetTitle(String stop);
-
-  /// No description provided for @routeHandoverWindowTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Time window'**
-  String get routeHandoverWindowTitle;
-
-  /// No description provided for @routeHandoverWindowHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional. When you can meet at this stop.'**
-  String get routeHandoverWindowHelp;
-
   /// No description provided for @routeHandoverWindowFrom.
   ///
   /// In en, this message translates to:
@@ -9152,12 +9116,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Until'**
   String get routeHandoverWindowTo;
-
-  /// No description provided for @routeHandoverWindowClear.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove time window'**
-  String get routeHandoverWindowClear;
 
   /// No description provided for @routeHandoverNoteLabel.
   ///
@@ -9236,6 +9194,209 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No size limit'**
   String get routeMaxParcelAnyHelp;
+
+  /// No description provided for @journeyStepRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get journeyStepRoute;
+
+  /// No description provided for @journeyStepLegs.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport and times'**
+  String get journeyStepLegs;
+
+  /// No description provided for @journeyStepCarry.
+  ///
+  /// In en, this message translates to:
+  /// **'What you carry'**
+  String get journeyStepCarry;
+
+  /// No description provided for @journeyStepCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Capacity'**
+  String get journeyStepCapacity;
+
+  /// No description provided for @journeyStepPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup times'**
+  String get journeyStepPickup;
+
+  /// No description provided for @journeyStepReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get journeyStepReview;
+
+  /// Where the traveller is in the journey form, written out because six steps hide their labels on a narrow phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {total} · {title}'**
+  String journeyStepProgress(int step, int total, String title);
+
+  /// No description provided for @journeyRouteWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Where are you going?'**
+  String get journeyRouteWhere;
+
+  /// No description provided for @journeyRouteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'How do you get there?'**
+  String get journeyRouteQuestion;
+
+  /// No description provided for @journeyRouteDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get journeyRouteDirect;
+
+  /// No description provided for @journeyRouteWithStops.
+  ///
+  /// In en, this message translates to:
+  /// **'With stops on the way'**
+  String get journeyRouteWithStops;
+
+  /// No description provided for @journeyRouteDirectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go direct?'**
+  String get journeyRouteDirectTitle;
+
+  /// Asks before removing the stops between the two ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the {count, plural, =1{stop} other{{count} stops}} on the way?'**
+  String journeyRouteRemoveStops(int count);
+
+  /// No description provided for @journeyRouteRemoveStopsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get journeyRouteRemoveStopsAction;
+
+  /// No description provided for @journeyCapacityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How much can you carry?'**
+  String get journeyCapacityTitle;
+
+  /// No description provided for @journeyCapacityHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'One capacity for the whole trip. A parcel only uses space on the legs it travels.'**
+  String get journeyCapacityHelp;
+
+  /// No description provided for @journeyCapacityPerLeg.
+  ///
+  /// In en, this message translates to:
+  /// **'My capacity is different on some legs'**
+  String get journeyCapacityPerLeg;
+
+  /// No description provided for @journeyCapacityPerLegHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a weight for each leg.'**
+  String get journeyCapacityPerLegHelp;
+
+  /// No description provided for @journeyPickupIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Without a time here, the sender and you agree on one in the chat.'**
+  String get journeyPickupIntro;
+
+  /// No description provided for @journeyPickupRolePickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup'**
+  String get journeyPickupRolePickup;
+
+  /// No description provided for @journeyPickupRoleDropoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop-off'**
+  String get journeyPickupRoleDropoff;
+
+  /// No description provided for @journeyPickupRoleBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup and drop-off'**
+  String get journeyPickupRoleBoth;
+
+  /// No description provided for @journeyPickupOneHourBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'1 h before I leave'**
+  String get journeyPickupOneHourBefore;
+
+  /// No description provided for @journeyPickupTwoHoursBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'2 h before I leave'**
+  String get journeyPickupTwoHoursBefore;
+
+  /// No description provided for @journeyPickupOneHourAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'1 h after I arrive'**
+  String get journeyPickupOneHourAfter;
+
+  /// No description provided for @journeyPickupTwoHoursAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'2 h after I arrive'**
+  String get journeyPickupTwoHoursAfter;
+
+  /// No description provided for @journeyPickupOtherTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Other times'**
+  String get journeyPickupOtherTimes;
+
+  /// No description provided for @journeyPickupNoWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'No time set: you\'ll agree on one in the chat.'**
+  String get journeyPickupNoWindow;
+
+  /// No description provided for @journeyPickupWindowRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get journeyPickupWindowRemove;
+
+  /// A stop's meeting window when it starts and ends on the same day.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders can meet you in {city} from {from} to {to}, {date} ({city} time)'**
+  String journeyPickupWindowSameDay(
+    String city,
+    String from,
+    String to,
+    String date,
+  );
+
+  /// A stop's meeting window when it spans more than one day.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders can meet you in {city} from {from} to {to} ({city} time)'**
+  String journeyPickupWindow(String city, String from, String to);
+
+  /// No description provided for @journeyReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your journey'**
+  String get journeyReviewTitle;
+
+  /// One leg's departure and arrival on the review step.
+  ///
+  /// In en, this message translates to:
+  /// **'{departs} → {arrives}'**
+  String journeyReviewLegTimes(String departs, String arrives);
 
   /// No description provided for @journeyPauseAction.
   ///

@@ -1,5 +1,29 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: the trip form, one question at a time (2026-12-04)
+
+- Creating or editing a trip is six steps: route, transport and times, what you carry, how much,
+  optional pickup times, review. Next checks only the step on screen and scrolls to the first missing
+  field; each step opens at its top; Back and Android back keep every answer.
+- Pickup times are asked only at stops where a carried route starts or ends. The single trip page,
+  its route section and the handover sheet are removed. See the
+  [phase record](PHASE_R3D_STEP_FORMS.md).
+
+## Wassla round 3: capacity typed once, quick pickup times, forms open at the top (2026-12-03)
+
+- A trip's capacity is entered once and sent on every leg; separate values per leg only when the
+  traveler says they differ. A stop's pickup time stays optional, with 1 h and 2 h quick choices
+  relative to the traveler's own times.
+- The parcel form opens every step at its top and scrolls a refused step to its first missing field.
+  See the [phase record](PHASE_R3C_FORMS_PART1.md).
+
+## Wassla round 3: a trip between the parcel's two countries is a partial match (2026-12-03)
+
+- The extra distance comparisons in route alternatives now apply only to domestic parcels, so a trip
+  Algiers to Seville is offered to an Algiers to Barcelona parcel as a partial match (all 12 country
+  pairs tested). A new contract test proves a capacity typed once is never counted twice. See the
+  [phase record](PHASE_R3B_COUNTRY_MATCHING.md).
+
 ## Wassla round 3: dark mode kept, readable Transfer time, steady Home, no map (2026-12-03)
 
 - The appearance choice is stored on the phone and read with the language before the first frame.

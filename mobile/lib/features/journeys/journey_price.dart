@@ -187,6 +187,10 @@ class JourneyPriceFields extends StatelessWidget {
     required this.policy,
     required this.enabled,
     required this.showErrors,
+    this.perKgKey,
+    this.minimumKey,
+    this.perKgFocus,
+    this.minimumFocus,
     super.key,
   });
 
@@ -197,6 +201,13 @@ class JourneyPriceFields extends StatelessWidget {
   /// Local errors stay hidden until the first submit; a server refusal shows
   /// at once.
   final bool showErrors;
+
+  /// Where the form scrolls to and puts the cursor when the price is what
+  /// blocks the save.
+  final Key? perKgKey;
+  final Key? minimumKey;
+  final FocusNode? perKgFocus;
+  final FocusNode? minimumFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -216,25 +227,33 @@ class JourneyPriceFields extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: AppSpace.md),
-            AppAmountField(
-              label: l.journeyPricePerKgLabel,
-              controller: draft.perKg,
-              isRequired: false,
-              enabled: enabled,
-              errorText: priceIssueText(
-                context,
-                draft.perKgRefusal ?? (showErrors ? local.perKg : null),
+            KeyedSubtree(
+              key: perKgKey,
+              child: AppAmountField(
+                label: l.journeyPricePerKgLabel,
+                controller: draft.perKg,
+                focusNode: perKgFocus,
+                isRequired: false,
+                enabled: enabled,
+                errorText: priceIssueText(
+                  context,
+                  draft.perKgRefusal ?? (showErrors ? local.perKg : null),
+                ),
               ),
             ),
             const SizedBox(height: AppSpace.md),
-            AppAmountField(
-              label: l.journeyPriceMinimumLabel,
-              controller: draft.minimum,
-              isRequired: false,
-              enabled: enabled,
-              errorText: priceIssueText(
-                context,
-                draft.minimumRefusal ?? (showErrors ? local.minimum : null),
+            KeyedSubtree(
+              key: minimumKey,
+              child: AppAmountField(
+                label: l.journeyPriceMinimumLabel,
+                controller: draft.minimum,
+                focusNode: minimumFocus,
+                isRequired: false,
+                enabled: enabled,
+                errorText: priceIssueText(
+                  context,
+                  draft.minimumRefusal ?? (showErrors ? local.minimum : null),
+                ),
               ),
             ),
           ],
@@ -253,12 +272,20 @@ class JourneyPriceSection extends ConsumerWidget {
     required this.draft,
     required this.enabled,
     required this.showErrors,
+    this.perKgKey,
+    this.minimumKey,
+    this.perKgFocus,
+    this.minimumFocus,
     super.key,
   });
 
   final JourneyPriceDraft draft;
   final bool enabled;
   final bool showErrors;
+  final Key? perKgKey;
+  final Key? minimumKey;
+  final FocusNode? perKgFocus;
+  final FocusNode? minimumFocus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -277,6 +304,10 @@ class JourneyPriceSection extends ConsumerWidget {
           policy: policy,
           enabled: enabled,
           showErrors: showErrors,
+          perKgKey: perKgKey,
+          minimumKey: minimumKey,
+          perKgFocus: perKgFocus,
+          minimumFocus: minimumFocus,
         ),
       ],
     );
