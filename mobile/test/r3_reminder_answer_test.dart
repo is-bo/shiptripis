@@ -1,7 +1,8 @@
 /// R3: the trip reminder answered from the notification.
 ///
-/// The server sends the reminder to Android as data, with a token. The app
-/// draws the notification, posts the answer itself, and never reads "sent"
+/// The server sends the reminder as a visible push whose data carries a tag
+/// and a token. Android shows the plain reminder; the app redraws it under
+/// that tag with the buttons, posts the answer itself, and never reads "sent"
 /// into anything the server did not report. "I'm running late" opens the app
 /// on the delay sheet. These tests pin the parse, the three answers, the
 /// request and its reading, and the two places the push opens.
@@ -48,7 +49,7 @@ Map<String, String> _data({
   String? legId = '100',
   String? kind = 'departed',
   String? mode = 'FLIGHT',
-  String? notificationId = '41',
+  String? tag = 'wassla.reminder.41',
   String? eventId = 'event-1',
   String? language = 'en',
 }) => {
@@ -60,7 +61,7 @@ Map<String, String> _data({
   'leg_id': ?legId,
   'progress_kind': ?kind,
   'mode': ?mode,
-  'notification_id': ?notificationId,
+  'notification_tag': ?tag,
   'event_id': ?eventId,
   'language': ?language,
 };
@@ -207,7 +208,7 @@ void main() {
     test('a full payload parses into the question it asks', () {
       final push = reminderPush(_data())!;
 
-      expect(push.notificationId, 41);
+      expect(push.tag, 'wassla.reminder.41');
       expect(push.journeyId, 9);
       expect(push.legId, 100);
       expect(push.kind, ProgressKind.departed);
@@ -216,11 +217,6 @@ void main() {
       expect(push.title, 'Have you boarded your flight from Paris?');
       expect(push.body, 'Tap an answer.');
       expect(push.locale, _en);
-    });
-
-    test('a missing notification id falls back to the event', () {
-      final push = reminderPush(_data(notificationId: null))!;
-      expect(push.notificationId, 'event-1'.hashCode & 0x7fffffff);
     });
 
     test('the push language picks the buttons, an unknown one is English', () {
@@ -236,6 +232,9 @@ void main() {
       expect(reminderPush(_data(answerToken: '')), isNull);
       expect(reminderPush(_data(title: null)), isNull);
       expect(reminderPush(_data(title: '')), isNull);
+      // Without a tag the app cannot replace the system-drawn notification.
+      expect(reminderPush(_data(tag: null)), isNull);
+      expect(reminderPush(_data(tag: '')), isNull);
       expect(reminderPush(_data(kind: 'at_port')), isNull);
       expect(reminderPush(_data(kind: 'teleported')), isNull);
       expect(reminderPush(_data(legId: null)), isNull);

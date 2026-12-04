@@ -224,7 +224,7 @@ func TestFirebaseSenderSend(t *testing.T) {
 		}
 	})
 
-	t.Run("data-only push carries no notification block and keeps the iOS alert", func(t *testing.T) {
+	t.Run("a tagged reminder is the visible push the app replaces", func(t *testing.T) {
 		fake := &fakeMulticaster{resp: &messaging.BatchResponse{
 			SuccessCount: 2,
 			FailureCount: 0,
@@ -235,30 +235,37 @@ func TestFirebaseSenderSend(t *testing.T) {
 		}}
 		s := newTestSender(fake)
 		p := samplePayload()
-		p.AndroidDataOnly = true
+		p.AndroidTag = "wassla.reminder.5"
 		p.CollapseKey = "shiptrip_activity"
 		p.APNSCategory = "wassla.reminder.DRIVE.departed"
 		if _, err := s.Send(ctx, p); err != nil {
 			t.Fatalf("Send = %v, want nil", err)
 		}
 		msg := fake.gotMsg
-		if msg.Notification != nil {
-			t.Fatalf("notification = %+v, want none for a data-only push", msg.Notification)
+		if msg.Notification == nil || msg.Notification.Title != "hi" || msg.Notification.Body != "there" {
+			t.Fatalf("notification = %+v, want the visible title and body", msg.Notification)
 		}
 		if msg.Android == nil || msg.Android.Priority != "high" {
 			t.Fatalf("android config = %+v, want high priority", msg.Android)
 		}
-		if msg.Android.Notification != nil {
-			t.Fatalf("android notification = %+v, want none so the app renders it", msg.Android.Notification)
+		if msg.Android.Notification == nil {
+			t.Fatal("android notification = nil, want the block Android draws")
+		}
+		if got := msg.Android.Notification.Tag; got != "wassla.reminder.5" {
+			t.Fatalf("android tag = %q, want wassla.reminder.5", got)
+		}
+		if got := msg.Android.Notification.ChannelID; got != "messages" {
+			t.Fatalf("android channel = %q, want messages", got)
 		}
 		if msg.Android.CollapseKey != "shiptrip_activity" {
 			t.Fatalf("collapse key = %q, want shiptrip_activity", msg.Android.CollapseKey)
 		}
-		if msg.APNS == nil || msg.APNS.Payload == nil || msg.APNS.Payload.Aps == nil || msg.APNS.Payload.Aps.Alert == nil {
-			t.Fatalf("apns = %+v, want a visible alert for iOS", msg.APNS)
+		if msg.APNS == nil || msg.APNS.Payload == nil || msg.APNS.Payload.Aps == nil {
+			t.Fatalf("apns = %+v, want the category for iOS", msg.APNS)
 		}
-		if alert := msg.APNS.Payload.Aps.Alert; alert.Title != "hi" || alert.Body != "there" {
-			t.Fatalf("apns alert = %+v, want 'hi'/'there'", alert)
+		// The alert is the notification block's; APNs only names the buttons.
+		if alert := msg.APNS.Payload.Aps.Alert; alert != nil {
+			t.Fatalf("apns alert = %+v, want none (the notification block supplies it)", alert)
 		}
 		if got := msg.APNS.Payload.Aps.Category; got != "wassla.reminder.DRIVE.departed" {
 			t.Fatalf("apns category = %q, want wassla.reminder.DRIVE.departed", got)
@@ -268,7 +275,7 @@ func TestFirebaseSenderSend(t *testing.T) {
 		}
 	})
 
-	t.Run("without the flag the visible shape is unchanged", func(t *testing.T) {
+	t.Run("an untagged push is the ordinary visible shape", func(t *testing.T) {
 		fake := &fakeMulticaster{resp: &messaging.BatchResponse{
 			SuccessCount: 2,
 			FailureCount: 0,
@@ -278,11 +285,7 @@ func TestFirebaseSenderSend(t *testing.T) {
 			},
 		}}
 		s := newTestSender(fake)
-		p := samplePayload()
-		// A category on a normal push changes nothing: only the data-only
-		// shape has an APNs alert to carry it.
-		p.APNSCategory = "wassla.reminder.DRIVE.departed"
-		if _, err := s.Send(ctx, p); err != nil {
+		if _, err := s.Send(ctx, samplePayload()); err != nil {
 			t.Fatalf("Send = %v, want nil", err)
 		}
 		msg := fake.gotMsg
@@ -295,8 +298,11 @@ func TestFirebaseSenderSend(t *testing.T) {
 		if msg.Android.Notification == nil || msg.Android.Notification.ChannelID != "messages" {
 			t.Fatalf("android notification = %+v, want messages channel", msg.Android.Notification)
 		}
+		if msg.Android.Notification.Tag != "" {
+			t.Fatalf("android tag = %q, want none", msg.Android.Notification.Tag)
+		}
 		if msg.APNS != nil {
-			t.Fatalf("apns = %+v, want none without the flag", msg.APNS)
+			t.Fatalf("apns = %+v, want none without a category", msg.APNS)
 		}
 	})
 
@@ -343,20 +349,21 @@ func TestTransientRetryPayload(t *testing.T) {
 	}
 }
 
-// The stream contract: Django marks the leg-reminder push data-only, and the
-// worker must read that flag back off the entry.
-func TestDecodePayloadAndroidDataOnly(t *testing.T) {
+// The stream contract: Django tags the leg-reminder push with the
+// notification the app replaces, and the worker must read the tag back off
+// the entry.
+func TestDecodePayloadAndroidTag(t *testing.T) {
 	raw := `{"event_id":"evt-9","user_id":7,"tokens":["tok"],"device_ids":[101],` +
 		`"token_fingerprints":["fp"],"session_ids":["sign-in"],` +
 		`"title":"Have you boarded your flight?","body":"Confirm it.",` +
-		`"android_data_only":true,"apns_category":"wassla.reminder.FLIGHT.departed",` +
+		`"android_tag":"wassla.reminder.9","apns_category":"wassla.reminder.FLIGHT.departed",` +
 		`"data":{"answer_token":"signed-token","leg_id":"4"}}`
 	p, err := decodePayload(map[string]any{"payload": raw})
 	if err != nil {
 		t.Fatalf("decodePayload = %v, want nil", err)
 	}
-	if !p.AndroidDataOnly {
-		t.Fatal("android_data_only = false, want true")
+	if p.AndroidTag != "wassla.reminder.9" {
+		t.Fatalf("android_tag = %q, want wassla.reminder.9", p.AndroidTag)
 	}
 	if p.APNSCategory != "wassla.reminder.FLIGHT.departed" {
 		t.Fatalf("apns_category = %q, want wassla.reminder.FLIGHT.departed", p.APNSCategory)

@@ -14,7 +14,7 @@ single-use. What this suite pins:
   disabled account are refused with their stable codes;
 * a step already answered or superseded is answered as such, changing nothing;
 * a progress refusal passes through and burns no token;
-* the push is one data-only entry per phone, each with its own token, and the
+* the push is one tagged entry per phone, each with its own token, and the
   inbox payload never holds one; and
 * the answer payload is exactly its allowlist.
 """
@@ -477,7 +477,7 @@ class ReminderPushTests(TestCase):
             )
         return count, recorder
 
-    def test_each_phone_gets_its_own_data_only_entry_and_token(self):
+    def test_each_phone_gets_its_own_tagged_entry_and_token(self):
         note = self.reminder("evt-reminder")
         count, recorder = self.enqueue(note)
 
@@ -486,8 +486,11 @@ class ReminderPushTests(TestCase):
         assert len(entries) == 2
         by_device = {entry["device_ids"][0]: entry for entry in entries}
         assert set(by_device) == {self.phone.pk, self.tablet.pk}
+        android_tag = f"wassla.reminder.{note.pk}"
         for device_id, entry in by_device.items():
-            assert entry["android_data_only"] is True
+            # The app redraws the system notification under this tag.
+            assert entry["android_tag"] == android_tag
+            assert entry["data"]["notification_tag"] == android_tag
             # The iPhone registers its three buttons under this category id.
             assert entry["apns_category"] == "wassla.reminder.DRIVE.departed"
             assert len(entry["tokens"]) == 1
@@ -521,9 +524,10 @@ class ReminderPushTests(TestCase):
         assert count == 1
         entry = json.loads(recorder.entries[0][1]["payload"])
         assert entry["device_ids"] == [self.phone.pk, self.tablet.pk]
-        assert "android_data_only" not in entry
+        assert "android_tag" not in entry
         assert "apns_category" not in entry
         assert "answer_token" not in entry["data"]
+        assert "notification_tag" not in entry["data"]
         assert "title" not in entry["data"]
 
     def test_an_unknown_mode_or_step_stays_an_ordinary_push(self):
@@ -548,9 +552,10 @@ class ReminderPushTests(TestCase):
             assert count == 1
             entry = json.loads(recorder.entries[0][1]["payload"])
             assert entry["device_ids"] == [self.phone.pk, self.tablet.pk]
-            assert "android_data_only" not in entry
+            assert "android_tag" not in entry
             assert "apns_category" not in entry
             assert "answer_token" not in entry["data"]
+            assert "notification_tag" not in entry["data"]
 
     def test_a_reminder_without_an_inbox_row_stays_batched(self):
         # The notification row was purged: no id to bind a token to, so the
@@ -575,6 +580,7 @@ class ReminderPushTests(TestCase):
         assert count == 1
         entry = json.loads(recorder.entries[0][1]["payload"])
         assert entry["device_ids"] == [self.phone.pk, self.tablet.pk]
-        assert "android_data_only" not in entry
+        assert "android_tag" not in entry
         assert "apns_category" not in entry
         assert "answer_token" not in entry["data"]
+        assert "notification_tag" not in entry["data"]

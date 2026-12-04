@@ -975,8 +975,8 @@ def enqueue_fcm_for_event(
         if (
             channel == channels.JOURNEY_LEG_REMINDER
             and notification_id is not None
-            # Only a step the app draws with buttons goes data-only: any other
-            # would reach Android with nothing to show it.
+            # Only a step the app draws with buttons carries a tag: the app
+            # replaces the system-drawn notification with its own buttoned one.
             and (progress_kind, mode) in _REMINDER_PUSH_COPY
         ):
             # One stream entry per phone: each carries its own signed answer
@@ -984,6 +984,7 @@ def enqueue_fcm_for_event(
             # exists only here, never in the stored inbox payload.
             from apps.trips.reminder_answers import mint_answer_token
 
+            android_tag = f"wassla.reminder.{notification_id}"
             batches = [
                 (
                     [device],
@@ -995,11 +996,11 @@ def enqueue_fcm_for_event(
                         "title": title,
                         "body": body,
                         "language": language,
+                        "notification_tag": android_tag,
                     },
                 )
                 for device in user_devices
             ]
-            android_data_only = True
             # iOS registers one action-button set per category, so the entry
             # names the one this reminder's mode and step use.
             apns_category = f"wassla.reminder.{mode}.{progress_kind}"
@@ -1008,7 +1009,7 @@ def enqueue_fcm_for_event(
                 (user_devices[offset : offset + _FCM_MAX_TOKENS], data)
                 for offset in range(0, len(user_devices), _FCM_MAX_TOKENS)
             ]
-            android_data_only = False
+            android_tag = None
             apns_category = None
         for batch, batch_data in batches:
             fcm_payload = {
@@ -1027,7 +1028,7 @@ def enqueue_fcm_for_event(
                 "android_channel_id": android_channel,
                 "collapse_key": collapse_key,
                 "data": batch_data,
-                **({"android_data_only": True} if android_data_only else {}),
+                **({"android_tag": android_tag} if android_tag else {}),
                 **({"apns_category": apns_category} if apns_category else {}),
             }
             pending_entries.append(
