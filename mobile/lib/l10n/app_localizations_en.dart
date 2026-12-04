@@ -970,9 +970,6 @@ class LEn extends L {
       'You can\'t offer on these. If one of these senders picks you, their offer arrives in Deliveries.';
 
   @override
-  String get routeStopsTitle => 'Your stops';
-
-  @override
   String get routeStopsHelp =>
       'Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.';
 
@@ -5252,31 +5249,10 @@ class LEn extends L {
       'Enter a whole number of parcels from 1 to 10,000.';
 
   @override
-  String get routeHandoverAction => 'Handover options';
-
-  @override
-  String get routeHandoverOptional => 'Optional: add a meeting time or a note.';
-
-  @override
-  String routeHandoverSheetTitle(String stop) {
-    return 'Handover at $stop';
-  }
-
-  @override
-  String get routeHandoverWindowTitle => 'Time window';
-
-  @override
-  String get routeHandoverWindowHelp =>
-      'Optional. When you can meet at this stop.';
-
-  @override
   String get routeHandoverWindowFrom => 'From';
 
   @override
   String get routeHandoverWindowTo => 'Until';
-
-  @override
-  String get routeHandoverWindowClear => 'Remove time window';
 
   @override
   String get routeHandoverNoteLabel => 'Note';
@@ -5321,6 +5297,129 @@ class LEn extends L {
 
   @override
   String get routeMaxParcelAnyHelp => 'No size limit';
+
+  @override
+  String get journeyStepRoute => 'Route';
+
+  @override
+  String get journeyStepLegs => 'Transport and times';
+
+  @override
+  String get journeyStepCarry => 'What you carry';
+
+  @override
+  String get journeyStepCapacity => 'Capacity';
+
+  @override
+  String get journeyStepPickup => 'Pickup times';
+
+  @override
+  String get journeyStepReview => 'Review';
+
+  @override
+  String journeyStepProgress(int step, int total, String title) {
+    return 'Step $step of $total · $title';
+  }
+
+  @override
+  String get journeyRouteWhere => 'Where are you going?';
+
+  @override
+  String get journeyRouteQuestion => 'How do you get there?';
+
+  @override
+  String get journeyRouteDirect => 'Direct';
+
+  @override
+  String get journeyRouteWithStops => 'With stops on the way';
+
+  @override
+  String get journeyRouteDirectTitle => 'Go direct?';
+
+  @override
+  String journeyRouteRemoveStops(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stops',
+      one: 'stop',
+    );
+    return 'Remove the $_temp0 on the way?';
+  }
+
+  @override
+  String get journeyRouteRemoveStopsAction => 'Remove';
+
+  @override
+  String get journeyCapacityTitle => 'How much can you carry?';
+
+  @override
+  String get journeyCapacityHelp =>
+      'One capacity for the whole trip. A parcel only uses space on the legs it travels.';
+
+  @override
+  String get journeyCapacityPerLeg => 'My capacity is different on some legs';
+
+  @override
+  String get journeyCapacityPerLegHelp => 'Set a weight for each leg.';
+
+  @override
+  String get journeyPickupIntro =>
+      'Optional. Without a time here, the sender and you agree on one in the chat.';
+
+  @override
+  String get journeyPickupRolePickup => 'Pickup';
+
+  @override
+  String get journeyPickupRoleDropoff => 'Drop-off';
+
+  @override
+  String get journeyPickupRoleBoth => 'Pickup and drop-off';
+
+  @override
+  String get journeyPickupOneHourBefore => '1 h before I leave';
+
+  @override
+  String get journeyPickupTwoHoursBefore => '2 h before I leave';
+
+  @override
+  String get journeyPickupOneHourAfter => '1 h after I arrive';
+
+  @override
+  String get journeyPickupTwoHoursAfter => '2 h after I arrive';
+
+  @override
+  String get journeyPickupOtherTimes => 'Other times';
+
+  @override
+  String get journeyPickupNoWindow =>
+      'No time set: you\'ll agree on one in the chat.';
+
+  @override
+  String get journeyPickupWindowRemove => 'Remove';
+
+  @override
+  String journeyPickupWindowSameDay(
+    String city,
+    String from,
+    String to,
+    String date,
+  ) {
+    return 'Senders can meet you in $city from $from to $to, $date ($city time)';
+  }
+
+  @override
+  String journeyPickupWindow(String city, String from, String to) {
+    return 'Senders can meet you in $city from $from to $to ($city time)';
+  }
+
+  @override
+  String get journeyReviewTitle => 'Check your journey';
+
+  @override
+  String journeyReviewLegTimes(String departs, String arrives) {
+    return '$departs → $arrives';
+  }
 
   @override
   String get journeyPauseAction => 'Pause journey';

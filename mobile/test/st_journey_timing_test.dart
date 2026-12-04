@@ -20,8 +20,9 @@ import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/tokens.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/features/common/formatters.dart' show formatDuration;
+import 'package:shiptrip/features/journeys/journey_form.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
-import 'package:shiptrip/features/journeys/journey_route_editor.dart';
+import 'package:shiptrip/features/journeys/journey_route_steps.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart' show stubPlacePicker;
@@ -82,16 +83,19 @@ Future<void> _pumpEditor(
   List<CanonicalPlace> places = const [],
 }) async {
   addTearDown(draft.dispose);
+  final anchors = JourneyAnchors();
+  addTearDown(anchors.dispose);
   await pumpApp(
     tester,
     Scaffold(
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.gutter),
-          child: JourneyRouteEditor(
+          child: JourneyLegsStep(
             draft: draft,
             enabled: true,
             showErrors: false,
+            anchors: anchors,
           ),
         ),
       ),
@@ -107,7 +111,7 @@ Future<void> _pumpEditor(
 }
 
 L _l(WidgetTester tester) =>
-    L.of(tester.element(find.byType(JourneyRouteEditor)));
+    L.of(tester.element(find.byType(JourneyLegsStep)));
 
 /// A chip by its label, inside leg [leg]'s card.
 Finder _chip(String label, {required int leg}) => find.descendant(
@@ -152,10 +156,11 @@ void main() {
       findsOneWidget,
     );
 
-    // "Continue the trip" adds Lyon past the old destination.
-    final l = _l(tester);
-    await tester.tap(find.widgetWithText(AppButton, l.routeContinueTrip));
+    // The stop is added on the route step; the leg it creates is timed here,
+    // on its own step.
+    draft.appendStop(_lyon);
     await tester.pumpAndSettle();
+    final l = _l(tester);
 
     expect(draft.stops.map((stop) => stop.place.name), [
       'Oran',
@@ -206,7 +211,7 @@ void main() {
       find.text(
         l.routeCalculatedFrom(
           formatDuration(
-            tester.element(find.byType(JourneyRouteEditor)),
+            tester.element(find.byType(JourneyLegsStep)),
             const Duration(hours: 3, minutes: 20),
           ),
         ),
@@ -256,7 +261,7 @@ void main() {
     );
     await _pumpEditor(tester, draft);
     final l = _l(tester);
-    final context = tester.element(find.byType(JourneyRouteEditor));
+    final context = tester.element(find.byType(JourneyLegsStep));
 
     await tester.tap(_chip('2h', leg: 0));
     await tester.pumpAndSettle();
@@ -337,7 +342,7 @@ void main() {
       locale: const Locale('ar'),
       device: _phone360,
     );
-    final context = tester.element(find.byType(JourneyRouteEditor));
+    final context = tester.element(find.byType(JourneyLegsStep));
     final l = L.of(context);
 
     expect(Directionality.of(context), TextDirection.rtl);

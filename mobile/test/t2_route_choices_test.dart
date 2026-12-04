@@ -18,15 +18,17 @@ import 'package:shiptrip/domain/journey.dart';
 import 'package:shiptrip/domain/transport_rules.dart' show LegMode;
 import 'package:shiptrip/features/journeys/journey_create_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
+import 'package:shiptrip/features/journeys/journey_form.dart';
+import 'package:shiptrip/features/journeys/journey_form_steps.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
-import 'package:shiptrip/features/journeys/journey_route_editor.dart';
-import 'package:shiptrip/features/journeys/journey_route_section.dart';
+import 'package:shiptrip/features/journeys/journey_route_steps.dart';
 import 'package:shiptrip/features/location/canonical_place_picker_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart' show stubPlacePicker;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/journey_form_walk.dart';
 
 const _tallPhone = DeviceProfile(
   name: 'tall phone (360x1600)',
@@ -371,11 +373,7 @@ void main() {
           body: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: JourneyRouteSection(
-                draft: draft,
-                enabled: true,
-                showErrors: false,
-              ),
+              child: JourneyCarryStep(draft: draft, enabled: true),
             ),
           ),
         ),
@@ -391,7 +389,7 @@ void main() {
         ..setOrigin(jijel)
         ..setDestination(paris);
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyRouteSection)));
+      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
       expect(find.text(l.routeOfferedTitle), findsNothing);
     });
 
@@ -400,7 +398,7 @@ void main() {
     ) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyRouteSection)));
+      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
 
       expect(find.text(l.routeOfferedTitle), findsOneWidget);
       expect(
@@ -422,7 +420,7 @@ void main() {
     ) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyRouteSection)));
+      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
 
       await _tapVisible(tester, find.text(l.routePresetInternational));
 
@@ -443,7 +441,7 @@ void main() {
     testWidgets('a manual change selects Custom', (tester) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyRouteSection)));
+      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
 
       await _tapVisible(
         tester,
@@ -464,7 +462,7 @@ void main() {
     testWidgets('the last pair on is locked and says why', (tester) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
-      final l = L.of(tester.element(find.byType(JourneyRouteSection)));
+      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
 
       draft.setRouteEnabled(0, 1, enabled: false);
       draft.setRouteEnabled(0, 2, enabled: false);
@@ -599,16 +597,19 @@ void main() {
       JourneyRouteDraft draft,
     ) async {
       addTearDown(draft.dispose);
+      final anchors = JourneyAnchors();
+      addTearDown(anchors.dispose);
       await pumpApp(
         tester,
         Scaffold(
           body: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: JourneyRouteEditor(
+              child: JourneyLegsStep(
                 draft: draft,
                 enabled: true,
                 showErrors: false,
+                anchors: anchors,
               ),
             ),
           ),

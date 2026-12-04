@@ -965,9 +965,6 @@ class LAr extends L {
       'لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في التوصيلات.';
 
   @override
-  String get routeStopsTitle => 'محطاتك';
-
-  @override
   String get routeStopsHelp =>
       'أضف نقطة الانطلاق والوصول وأي محطة في الطريق. نحن نستنتج المراحل بينها.';
 
@@ -5240,31 +5237,10 @@ class LAr extends L {
       'أدخل عددًا صحيحًا من الطرود بين 1 و10,000.';
 
   @override
-  String get routeHandoverAction => 'خيارات التسليم';
-
-  @override
-  String get routeHandoverOptional => 'اختياري: أضف وقت لقاء أو ملاحظة.';
-
-  @override
-  String routeHandoverSheetTitle(String stop) {
-    return 'التسليم في $stop';
-  }
-
-  @override
-  String get routeHandoverWindowTitle => 'فترة زمنية';
-
-  @override
-  String get routeHandoverWindowHelp =>
-      'اختياري. متى يمكنك اللقاء في هذه المحطة.';
-
-  @override
   String get routeHandoverWindowFrom => 'من';
 
   @override
   String get routeHandoverWindowTo => 'حتى';
-
-  @override
-  String get routeHandoverWindowClear => 'إزالة الفترة الزمنية';
 
   @override
   String get routeHandoverNoteLabel => 'ملاحظة';
@@ -5308,6 +5284,129 @@ class LAr extends L {
 
   @override
   String get routeMaxParcelAnyHelp => 'بلا حد للحجم';
+
+  @override
+  String get journeyStepRoute => 'المسار';
+
+  @override
+  String get journeyStepLegs => 'الوسيلة والأوقات';
+
+  @override
+  String get journeyStepCarry => 'ما تحمله';
+
+  @override
+  String get journeyStepCapacity => 'السعة';
+
+  @override
+  String get journeyStepPickup => 'أوقات الاستلام';
+
+  @override
+  String get journeyStepReview => 'المراجعة';
+
+  @override
+  String journeyStepProgress(int step, int total, String title) {
+    return 'الخطوة $step من $total · $title';
+  }
+
+  @override
+  String get journeyRouteWhere => 'إلى أين أنت ذاهب؟';
+
+  @override
+  String get journeyRouteQuestion => 'كيف ستصل؟';
+
+  @override
+  String get journeyRouteDirect => 'مباشرة';
+
+  @override
+  String get journeyRouteWithStops => 'مع محطات في الطريق';
+
+  @override
+  String get journeyRouteDirectTitle => 'السفر مباشرة؟';
+
+  @override
+  String journeyRouteRemoveStops(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count محطات',
+      one: 'محطة واحدة',
+    );
+    return 'هل تريد إزالة $_temp0 من الطريق؟';
+  }
+
+  @override
+  String get journeyRouteRemoveStopsAction => 'إزالة';
+
+  @override
+  String get journeyCapacityTitle => 'كم يمكنك أن تحمل؟';
+
+  @override
+  String get journeyCapacityHelp =>
+      'سعة واحدة للرحلة كاملة. الطرد لا يشغل حيزًا إلا في المقاطع التي ينتقل فيها.';
+
+  @override
+  String get journeyCapacityPerLeg => 'سعتي مختلفة في بعض المقاطع';
+
+  @override
+  String get journeyCapacityPerLegHelp => 'حدّد الوزن لكل مقطع.';
+
+  @override
+  String get journeyPickupIntro =>
+      'اختياري. دون وقت هنا، تتفق أنت والمرسل على موعد في المحادثة.';
+
+  @override
+  String get journeyPickupRolePickup => 'استلام';
+
+  @override
+  String get journeyPickupRoleDropoff => 'تسليم';
+
+  @override
+  String get journeyPickupRoleBoth => 'استلام وتسليم';
+
+  @override
+  String get journeyPickupOneHourBefore => 'قبل مغادرتي بساعة';
+
+  @override
+  String get journeyPickupTwoHoursBefore => 'قبل مغادرتي بساعتين';
+
+  @override
+  String get journeyPickupOneHourAfter => 'بعد وصولي بساعة';
+
+  @override
+  String get journeyPickupTwoHoursAfter => 'بعد وصولي بساعتين';
+
+  @override
+  String get journeyPickupOtherTimes => 'أوقات أخرى';
+
+  @override
+  String get journeyPickupNoWindow =>
+      'لم يُحدَّد وقت: ستتفقان على موعد في المحادثة.';
+
+  @override
+  String get journeyPickupWindowRemove => 'إزالة';
+
+  @override
+  String journeyPickupWindowSameDay(
+    String city,
+    String from,
+    String to,
+    String date,
+  ) {
+    return 'يمكن للمرسلين مقابلتك في $city من $from إلى $to، $date (بتوقيت $city)';
+  }
+
+  @override
+  String journeyPickupWindow(String city, String from, String to) {
+    return 'يمكن للمرسلين مقابلتك في $city من $from إلى $to (بتوقيت $city)';
+  }
+
+  @override
+  String get journeyReviewTitle => 'راجع رحلتك';
+
+  @override
+  String journeyReviewLegTimes(String departs, String arrives) {
+    return '$departs ← $arrives';
+  }
 
   @override
   String get journeyPauseAction => 'إيقاف الرحلة مؤقتًا';
