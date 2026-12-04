@@ -513,6 +513,8 @@ class DealEvent(models.Model):
             "traveler_progress_retracted",
             "Traveler retracted a progress report",
         )
+        # --- R3 tracking: the traveler's own new time (a statement) ---
+        TRAVELER_ESTIMATE = "traveler_estimate", "Traveler changed a time estimate"
         # --- L9A problem reports and schedule changes (never a status) ---
         PROBLEM_REPORTED = "problem_reported", "Problem reported"
         PROBLEM_ACKNOWLEDGED = "problem_acknowledged", "Problem acknowledged by staff"

@@ -76,10 +76,10 @@ const RouteCopy _copy = (
 
 void _complete(JourneyRouteDraft draft) {
   final start = DateTime(2026, 10, 1, 8);
+  draft.sharedCapacity.text = '10.00';
   for (var i = 0; i < draft.segments.length; i++) {
     draft.setSegmentDeparture(i, start.add(Duration(hours: i * 6)));
     draft.setSegmentArrival(i, start.add(Duration(hours: i * 6 + 3)));
-    draft.segments[i].capacity.text = '10.00';
     if (draft.segments[i].mode.isFlight) {
       draft.segments[i].flightNumber.text = 'AH1006';
     }
@@ -385,6 +385,7 @@ void main() {
       addTearDown(draft.dispose);
       draft.setSegmentMode(1, LegMode.sea);
       _complete(draft);
+      draft.setPerLegCapacity(true);
       draft.segments[1].parcels.text = '4';
 
       final legs = draft.toLegDrafts();
@@ -399,6 +400,7 @@ void main() {
       final draft = _lilleToConstantine();
       addTearDown(draft.dispose);
       _complete(draft);
+      draft.setPerLegCapacity(true);
       expect(draft.isValid(_copy), isTrue);
 
       draft.segments[0].parcels.text = '0';
@@ -414,9 +416,9 @@ void main() {
       final draft = _lilleToConstantine();
       addTearDown(draft.dispose);
       _complete(draft);
-      draft.segments[0].capacity.text = '20000.00';
+      draft.sharedCapacity.text = '20000.00';
       expect(draft.isValid(_copy), isTrue);
-      draft.segments[0].capacity.text = '20000.01';
+      draft.sharedCapacity.text = '20000.01';
       expect(draft.isValid(_copy), isFalse);
     });
   });
@@ -448,21 +450,21 @@ void main() {
       // Stop 1 is reached at 11:00 and left at 14:00.
       expect(draft.stopIssuesFor(1, _copy).window, isNull);
 
-      draft.setStopOptions(1, windowStart: DateTime(2026, 10, 1, 11, 30));
+      draft.setStopWindowCustom(1, start: DateTime(2026, 10, 1, 11, 30));
       expect(draft.stopIssuesFor(1, _copy).window, 'window-incomplete');
 
-      draft.setStopOptions(1, windowEnd: DateTime(2026, 10, 1, 11, 0));
+      draft.setStopWindowCustom(1, end: DateTime(2026, 10, 1, 11, 0));
       expect(draft.stopIssuesFor(1, _copy).window, 'window-order');
 
-      draft.setStopOptions(1, windowEnd: DateTime(2026, 10, 1, 15, 0));
+      draft.setStopWindowCustom(1, end: DateTime(2026, 10, 1, 15, 0));
       expect(draft.stopIssuesFor(1, _copy).window, 'window-outside');
       expect(draft.isValid(_copy), isFalse);
 
-      draft.setStopOptions(1, windowEnd: DateTime(2026, 10, 1, 13, 30));
+      draft.setStopWindowCustom(1, end: DateTime(2026, 10, 1, 13, 30));
       expect(draft.stopIssuesFor(1, _copy).window, isNull);
       expect(draft.isValid(_copy), isTrue);
 
-      draft.setStopOptions(1, clearWindow: true);
+      draft.clearStopWindow(1);
       expect(draft.toStopDrafts(), isEmpty);
     });
 

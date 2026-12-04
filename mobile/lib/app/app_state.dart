@@ -286,36 +286,17 @@ final _pendingProgressQuery = FutureProvider.autoDispose
 
 /// "Did you depart from {city}?", for Home. Read only when the traveler has a
 /// live journey, so a sender's Home makes no extra request. A failure is an
-/// empty list: Home must never fail because a reminder could not load.
+/// empty list: Home must never fail because a reminder could not load. A
+/// snoozed question is already left out by the server.
 final pendingProgressProvider =
     Provider.autoDispose<List<PendingProgressQuestion>>((ref) {
       final accountId = _watchAccountId(ref);
       if (accountId == null || ref.watch(activeJourneysProvider).isEmpty) {
         return const [];
       }
-      final dismissed = ref.watch(dismissedProgressQuestionsProvider);
       final pending = _projectLiveQuery(ref, _pendingProgressQuery(accountId));
-      return [
-        for (final question in pending.value ?? const [])
-          if (!dismissed.contains((question.legId, question.kind))) question,
-      ];
+      return pending.value ?? const [];
     });
-
-/// Questions the traveler answered "Not yet" to, for this app session only.
-/// The server keeps asking on its own schedule; this just stops Home nagging
-/// with the answer already given.
-final dismissedProgressQuestionsProvider =
-    NotifierProvider<DismissedProgressQuestions, Set<(int, ProgressKind)>>(
-      DismissedProgressQuestions.new,
-    );
-
-class DismissedProgressQuestions extends Notifier<Set<(int, ProgressKind)>> {
-  @override
-  Set<(int, ProgressKind)> build() => const {};
-
-  void dismiss(int legId, ProgressKind kind) =>
-      state = {...state, (legId, kind)};
-}
 
 /// The journeys a traveller can actually receive proposals on.
 final activeJourneysProvider = Provider.autoDispose<List<Journey>>((ref) {

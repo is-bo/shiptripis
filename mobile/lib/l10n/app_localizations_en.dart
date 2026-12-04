@@ -970,9 +970,6 @@ class LEn extends L {
       'You can\'t offer on these. If one of these senders picks you, their offer arrives in Deliveries.';
 
   @override
-  String get routeStopsTitle => 'Your stops';
-
-  @override
   String get routeStopsHelp =>
       'Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.';
 
@@ -5252,31 +5249,10 @@ class LEn extends L {
       'Enter a whole number of parcels from 1 to 10,000.';
 
   @override
-  String get routeHandoverAction => 'Handover options';
-
-  @override
-  String get routeHandoverOptional => 'Optional: add a meeting time or a note.';
-
-  @override
-  String routeHandoverSheetTitle(String stop) {
-    return 'Handover at $stop';
-  }
-
-  @override
-  String get routeHandoverWindowTitle => 'Time window';
-
-  @override
-  String get routeHandoverWindowHelp =>
-      'Optional. When you can meet at this stop.';
-
-  @override
   String get routeHandoverWindowFrom => 'From';
 
   @override
   String get routeHandoverWindowTo => 'Until';
-
-  @override
-  String get routeHandoverWindowClear => 'Remove time window';
 
   @override
   String get routeHandoverNoteLabel => 'Note';
@@ -5321,6 +5297,129 @@ class LEn extends L {
 
   @override
   String get routeMaxParcelAnyHelp => 'No size limit';
+
+  @override
+  String get journeyStepRoute => 'Route';
+
+  @override
+  String get journeyStepLegs => 'Transport and times';
+
+  @override
+  String get journeyStepCarry => 'What you carry';
+
+  @override
+  String get journeyStepCapacity => 'Capacity';
+
+  @override
+  String get journeyStepPickup => 'Pickup times';
+
+  @override
+  String get journeyStepReview => 'Review';
+
+  @override
+  String journeyStepProgress(int step, int total, String title) {
+    return 'Step $step of $total · $title';
+  }
+
+  @override
+  String get journeyRouteWhere => 'Where are you going?';
+
+  @override
+  String get journeyRouteQuestion => 'How do you get there?';
+
+  @override
+  String get journeyRouteDirect => 'Direct';
+
+  @override
+  String get journeyRouteWithStops => 'With stops on the way';
+
+  @override
+  String get journeyRouteDirectTitle => 'Go direct?';
+
+  @override
+  String journeyRouteRemoveStops(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stops',
+      one: 'stop',
+    );
+    return 'Remove the $_temp0 on the way?';
+  }
+
+  @override
+  String get journeyRouteRemoveStopsAction => 'Remove';
+
+  @override
+  String get journeyCapacityTitle => 'How much can you carry?';
+
+  @override
+  String get journeyCapacityHelp =>
+      'One capacity for the whole trip. A parcel only uses space on the legs it travels.';
+
+  @override
+  String get journeyCapacityPerLeg => 'My capacity is different on some legs';
+
+  @override
+  String get journeyCapacityPerLegHelp => 'Set a weight for each leg.';
+
+  @override
+  String get journeyPickupIntro =>
+      'Optional. Without a time here, the sender and you agree on one in the chat.';
+
+  @override
+  String get journeyPickupRolePickup => 'Pickup';
+
+  @override
+  String get journeyPickupRoleDropoff => 'Drop-off';
+
+  @override
+  String get journeyPickupRoleBoth => 'Pickup and drop-off';
+
+  @override
+  String get journeyPickupOneHourBefore => '1 h before I leave';
+
+  @override
+  String get journeyPickupTwoHoursBefore => '2 h before I leave';
+
+  @override
+  String get journeyPickupOneHourAfter => '1 h after I arrive';
+
+  @override
+  String get journeyPickupTwoHoursAfter => '2 h after I arrive';
+
+  @override
+  String get journeyPickupOtherTimes => 'Other times';
+
+  @override
+  String get journeyPickupNoWindow =>
+      'No time set: you\'ll agree on one in the chat.';
+
+  @override
+  String get journeyPickupWindowRemove => 'Remove';
+
+  @override
+  String journeyPickupWindowSameDay(
+    String city,
+    String from,
+    String to,
+    String date,
+  ) {
+    return 'Senders can meet you in $city from $from to $to, $date ($city time)';
+  }
+
+  @override
+  String journeyPickupWindow(String city, String from, String to) {
+    return 'Senders can meet you in $city from $from to $to ($city time)';
+  }
+
+  @override
+  String get journeyReviewTitle => 'Check your journey';
+
+  @override
+  String journeyReviewLegTimes(String departs, String arrives) {
+    return '$departs → $arrives';
+  }
 
   @override
   String get journeyPauseAction => 'Pause journey';
@@ -5596,15 +5695,6 @@ class LEn extends L {
       'Tell senders how your trip is going. They see your update marked as reported by you. It never moves a payment.';
 
   @override
-  String get progressActionAtPort => 'I\'m at the port';
-
-  @override
-  String get progressActionDeparted => 'I\'ve departed';
-
-  @override
-  String get progressActionArrived => 'I\'ve arrived';
-
-  @override
   String get progressReportedAtPort => 'At the port';
 
   @override
@@ -5612,6 +5702,24 @@ class LEn extends L {
 
   @override
   String get progressReportedArrived => 'Arrived';
+
+  @override
+  String get progressStepFlightDeparted => 'Boarded';
+
+  @override
+  String get progressStepFlightArrived => 'Landed';
+
+  @override
+  String get progressStepDriveDeparted => 'Set off';
+
+  @override
+  String get progressStepDriveArrived => 'Arrived';
+
+  @override
+  String get progressStepSeaDeparted => 'Ferry left';
+
+  @override
+  String get progressStepSeaArrived => 'Ferry arrived';
 
   @override
   String progressAvailableFrom(String time) {
@@ -5683,6 +5791,55 @@ class LEn extends L {
   String get progressQuestionAtPortBare => 'Are you at the port?';
 
   @override
+  String progressQuestionFlightDeparted(String place) {
+    return 'Have you boarded your flight from $place?';
+  }
+
+  @override
+  String get progressQuestionFlightDepartedBare =>
+      'Have you boarded your flight?';
+
+  @override
+  String progressQuestionFlightArrived(String place) {
+    return 'Have you landed in $place?';
+  }
+
+  @override
+  String get progressQuestionFlightArrivedBare => 'Have you landed?';
+
+  @override
+  String progressQuestionDriveDeparted(String place) {
+    return 'Have you set off from $place?';
+  }
+
+  @override
+  String get progressQuestionDriveDepartedBare => 'Have you set off?';
+
+  @override
+  String progressQuestionDriveArrived(String place) {
+    return 'Have you arrived in $place?';
+  }
+
+  @override
+  String get progressQuestionDriveArrivedBare => 'Have you arrived?';
+
+  @override
+  String progressQuestionSeaDeparted(String place) {
+    return 'Has your ferry left $place?';
+  }
+
+  @override
+  String get progressQuestionSeaDepartedBare => 'Has your ferry left?';
+
+  @override
+  String progressQuestionSeaArrived(String place) {
+    return 'Has your ferry arrived in $place?';
+  }
+
+  @override
+  String get progressQuestionSeaArrivedBare => 'Has your ferry arrived?';
+
+  @override
   String get progressYesDeparted => 'Yes, departed';
 
   @override
@@ -5692,26 +5849,178 @@ class LEn extends L {
   String get progressYesAtPort => 'Yes, I\'m here';
 
   @override
-  String get progressNotYet => 'Not yet';
+  String get progressYesFlightDeparted => 'Yes, boarded';
 
   @override
-  String get progressQuestionBody =>
-      'Senders with a parcel on this leg will see your answer, marked as reported by you.';
+  String get progressYesFlightArrived => 'Yes, landed';
 
   @override
-  String get dealProgressAtPort => 'Your traveler is at the port';
+  String get progressYesDriveDeparted => 'Yes, I\'ve set off';
 
   @override
-  String get dealProgressDeparted => 'Your traveler has departed';
+  String get progressYesDriveArrived => 'Yes, I\'ve arrived';
 
   @override
-  String get dealProgressArrived => 'Your traveler has arrived';
+  String get progressYesSea => 'Yes';
 
   @override
-  String get dealProgressReportedBy => 'Reported by the traveler';
+  String progressEventConfirmed(String step, String time) {
+    return '$step at $time';
+  }
+
+  @override
+  String get progressEventConfirmedBy => 'Confirmed by the traveler';
+
+  @override
+  String get progressEventConfirmedByYou => 'Confirmed by you';
+
+  @override
+  String progressEventEstimate(String time) {
+    return 'Now expected $time';
+  }
+
+  @override
+  String progressEventEstimateNote(String scheduled) {
+    return 'Traveler\'s estimate · scheduled $scheduled';
+  }
+
+  @override
+  String progressEventEstimateNoteYou(String scheduled) {
+    return 'Your estimate · scheduled $scheduled';
+  }
+
+  @override
+  String progressEventDue(String time) {
+    return 'Due $time';
+  }
+
+  @override
+  String get progressEventDueNote => 'Waiting for the traveler to confirm';
+
+  @override
+  String get progressEventDueNoteYou => 'Waiting for you to confirm';
+
+  @override
+  String progressEventScheduled(String time) {
+    return 'Scheduled $time';
+  }
+
+  @override
+  String progressEventNotReported(String step) {
+    return '$step: not reported';
+  }
+
+  @override
+  String progressCityTime(String time, String city) {
+    return '$time, $city time';
+  }
+
+  @override
+  String progressTimeScheduled(String time) {
+    return 'Scheduled $time';
+  }
+
+  @override
+  String progressTimeEstimate(String time) {
+    return 'Your estimate: $time';
+  }
+
+  @override
+  String get progressQuestionNote => 'Every sender on this leg is told.';
+
+  @override
+  String get progressAskLater => 'Ask me later';
+
+  @override
+  String progressSnoozedUntil(String time) {
+    return 'We\'ll ask you again at $time';
+  }
+
+  @override
+  String get progressRunningLate => 'I\'m running late';
+
+  @override
+  String get progressDelayTitle => 'Running late?';
+
+  @override
+  String get progressDelayQuestionBoard => 'When do you now expect to board?';
+
+  @override
+  String get progressDelayQuestionLeave => 'When do you now expect to leave?';
+
+  @override
+  String get progressDelayQuestionLand => 'When do you now expect to land?';
+
+  @override
+  String get progressDelayQuestionArrive => 'When do you now expect to arrive?';
+
+  @override
+  String get progressDelayIn30 => 'In 30 minutes';
+
+  @override
+  String get progressDelayIn1Hour => 'In 1 hour';
+
+  @override
+  String get progressDelayIn2Hours => 'In 2 hours';
+
+  @override
+  String get progressDelayLate30 => '30 minutes late';
+
+  @override
+  String get progressDelayLate1Hour => '1 hour late';
+
+  @override
+  String get progressDelayLate2Hours => '2 hours late';
+
+  @override
+  String get progressDelayOther => 'Other time';
+
+  @override
+  String progressDelayNewTime(String time) {
+    return 'New time: $time';
+  }
+
+  @override
+  String get progressDelaySubmit => 'Tell my senders';
+
+  @override
+  String get progressDelayNote =>
+      'Every sender with a parcel on this leg sees it, marked as your estimate.';
+
+  @override
+  String get progressDelayChangeTimes => 'Change trip times';
+
+  @override
+  String get progressErrorEstimateClosed =>
+      'That step is already done, so there is nothing to change.';
+
+  @override
+  String get progressErrorEstimateInPast => 'Choose a time in the future.';
+
+  @override
+  String get progressErrorEstimateTooLate =>
+      'This is more than 48 hours after the planned time. Change the trip times instead.';
+
+  @override
+  String get progressErrorEstimateOrder =>
+      'The arrival must come after the departure.';
+
+  @override
+  String get trackingTitle => 'Where your parcel is';
+
+  @override
+  String get trackingSubtitle =>
+      'Times on each city\'s clock. Only the recipient\'s code marks it delivered.';
+
+  @override
+  String get trackingUpdateTrip => 'Update your trip';
 
   @override
   String get notificationProgressReported => 'Update from your traveler';
+
+  @override
+  String get notificationProgressEstimate =>
+      'Your traveler updated the expected time';
 
   @override
   String get notificationLegReminder => 'How is your trip going?';

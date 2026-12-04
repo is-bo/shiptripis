@@ -400,6 +400,39 @@ class JourneyRepository {
     required int progressId,
   }) => _api.postVoid('/api/journeys/$journeyId/progress/$progressId/retract');
 
+  /// The traveler's new expected time for a leg. Before departure both times
+  /// are sent so the arrival follows the departure; afterwards only the
+  /// arrival. Answers with the whole progress view.
+  Future<JourneyProgress> reportEstimate({
+    required int journeyId,
+    required int legId,
+    DateTime? expectedDepartAt,
+    DateTime? expectedArriveAt,
+  }) async => JourneyProgress.fromJson(
+    await _api.postObject(
+      '/api/journeys/$journeyId/legs/$legId/estimate',
+      body: {
+        if (expectedDepartAt != null)
+          'expected_depart_at': expectedDepartAt.toUtc().toIso8601String(),
+        if (expectedArriveAt != null)
+          'expected_arrive_at': expectedArriveAt.toUtc().toIso8601String(),
+      },
+    ),
+  );
+
+  /// Stops the reminder for one step until the server asks again. Answers with
+  /// the whole progress view; `current_question.snoozed_until` says when.
+  Future<JourneyProgress> snoozeQuestion({
+    required int journeyId,
+    required int legId,
+    required ProgressKind kind,
+  }) async => JourneyProgress.fromJson(
+    await _api.postObject(
+      '/api/journeys/$journeyId/legs/$legId/progress/snooze',
+      body: {'kind': kind.wire},
+    ),
+  );
+
   // New times on a live journey (L9A). Needs the network; nothing is queued.
 
   Map<String, Object?> _changeBody(List<LegTimesInput> legs, String? reason) =>

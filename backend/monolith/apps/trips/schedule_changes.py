@@ -743,7 +743,24 @@ def _apply(
         if not changed:
             continue
         leg.depart_at, leg.arrive_at = times.depart_at, times.arrive_at
-        leg.save(update_fields=["depart_at", "arrive_at", "updated_at"])
+        # The new contractual times replace the traveler's own estimate (R3).
+        leg.expected_depart_at = None
+        leg.expected_arrive_at = None
+        leg.estimate_reported_at = None
+        leg.depart_ask_after = None
+        leg.arrive_ask_after = None
+        leg.save(
+            update_fields=[
+                "depart_at",
+                "arrive_at",
+                "expected_depart_at",
+                "expected_arrive_at",
+                "estimate_reported_at",
+                "depart_ask_after",
+                "arrive_ask_after",
+                "updated_at",
+            ]
+        )
         # A ticket evidences a departure and an arrival: a re-timed ticket
         # leg goes back to staff review, exactly as a route edit sends it.
         if leg_requires_proof(leg):

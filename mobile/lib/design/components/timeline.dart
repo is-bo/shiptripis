@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 
 import '../tokens.dart';
 import 'primitives.dart';
+import 'route.dart';
 import 'status.dart';
 
 enum LifecycleState {
@@ -47,6 +48,7 @@ class LifecycleStep {
     required this.state,
     this.detail,
     this.timeLabel,
+    this.notes = const [],
     this.actionLabel,
     this.onAction,
   });
@@ -60,6 +62,10 @@ class LifecycleStep {
 
   /// Formatted timestamp for a completed step.
   final String? timeLabel;
+
+  /// What was reported about this step, one line per event, in the same words
+  /// and tones the route motif uses.
+  final List<RouteStopNote> notes;
 
   /// The action that advances this step. Only ever on a [waitingOnYou] step.
   final String? actionLabel;
@@ -246,6 +252,11 @@ class _StepRow extends StatelessWidget {
                       ),
                     ),
                   ],
+                  for (final note in step.notes)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.xs),
+                      child: RouteNoteLine(note: note),
+                    ),
                   if (step.actionLabel != null && step.onAction != null) ...[
                     const SizedBox(height: AppSpace.md),
                     AppButton(

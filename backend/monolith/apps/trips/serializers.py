@@ -1113,3 +1113,30 @@ class JourneyProgressReportSerializer(serializers.Serializer):
     """`POST /api/journeys/<id>/legs/<leg_id>/progress`."""
 
     kind = serializers.ChoiceField(choices=JourneyLegProgress.Kind.choices)
+
+
+class JourneyEstimateSerializer(serializers.Serializer):
+    """`POST /api/journeys/<id>/legs/<leg_id>/estimate`: a new expected time."""
+
+    expected_depart_at = serializers.DateTimeField(required=False)
+    expected_arrive_at = serializers.DateTimeField(required=False)
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError(
+                {
+                    "code": "progress_estimate_empty",
+                    "detail": "Send a departure estimate, an arrival estimate, or both.",
+                }
+            )
+        return attrs
+
+
+class JourneyProgressSnoozeSerializer(serializers.Serializer):
+    """`POST .../progress/snooze`: ask one question again later.
+
+    The kind is validated by the service so any wrong value answers the stable
+    `progress_kind_not_allowed` code, not a serializer error.
+    """
+
+    kind = serializers.CharField(allow_blank=True)

@@ -11,6 +11,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/journey_form_walk.dart';
 
 Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 20 && !done(); i++) {
@@ -61,7 +62,7 @@ void main() {
         ..setDestination(_place(2, 'Algiers'));
       draft.setSegmentDeparture(0, now.add(const Duration(days: 2)));
       draft.setSegmentArrival(0, now.add(const Duration(days: 2, hours: 2)));
-      draft.segments.first.capacity.text = '10.00';
+      draft.sharedCapacity.text = '10.00';
       final release = Completer<void>();
       var calls = 0;
       final backend = FakeBackend()
@@ -77,6 +78,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
+      await journeyAdvance(tester, l, 5);
       final save = find.text(l.journeySaveDraft);
       final action = tester
           .widget<FilledButton>(
