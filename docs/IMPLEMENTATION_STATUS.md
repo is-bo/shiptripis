@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Wassla round 3: answering the trip reminder from the notification (2026-12-04)
+
+- The trip reminder has three buttons. "Yes" and "Ask me later" answer without opening the app, and
+  the reminder is replaced by what the server did; "I'm running late" opens the delay sheet. Each push
+  carries a signed, single-use answer for that phone, checked and audited on the server, which
+  answers through the same progress rules as the app.
+- Android draws the reminder itself from a data-only push. See the
+  [phase record](PHASE_R3G_ANSWER_FROM_NOTIFICATION.md).
+
 ## Wassla round 3: place names in three languages and corrected place data (2026-12-04)
 
 - The catalogue carries reviewed English, French and Arabic names beside the official one. The member
