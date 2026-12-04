@@ -26,7 +26,7 @@ import '../../domain/journey.dart';
 import '../../domain/schedule_change.dart';
 import '../../l10n/app_localizations.dart';
 import 'journey_labels.dart';
-import 'journey_route_editor.dart' show pickJourneyDateTime;
+import 'journey_route_steps.dart' show pickJourneyDateTime;
 import 'schedule_change_widgets.dart';
 
 class ChangeTimesScreen extends ConsumerStatefulWidget {

@@ -3,8 +3,8 @@
 /// The owner's real-device QA found a journey that, once configured, could not
 /// be changed at all — the only way to fix a wrong stop was to cancel and
 /// start again. This screen is the answer, and it deliberately reuses the
-/// create screen's [JourneyRouteEditor] rather than growing a second route
-/// form: two forms for one route is how they drift apart.
+/// create screen's [JourneyForm] rather than growing a second route form: two
+/// forms for one route is how they drift apart.
 ///
 /// ## What it will not do
 ///
@@ -35,17 +35,14 @@ import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
-import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
-import '../../design/tokens.dart';
 import '../../domain/journey.dart';
 import '../../l10n/app_localizations.dart';
 import 'journey_create_screen.dart'
     show journeyRouteFailure, showRouteRefusalOnLeg;
+import 'journey_form.dart';
 import 'journey_price.dart';
 import 'journey_route_draft.dart';
-import 'journey_route_editor.dart' show routeCopyOf;
-import 'journey_route_section.dart';
 
 class JourneyEditScreen extends ConsumerStatefulWidget {
   const JourneyEditScreen({required this.journeyId, super.key});
@@ -66,22 +63,7 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
   int? _seededFrom;
 
   bool _busy = false;
-  bool _showErrors = false;
   FieldErrorMap _fieldErrors = const FieldErrorMap.empty();
-
-  static const _claimedFields = {
-    'start_place_id',
-    'destination_place_id',
-    'legs',
-    'stops',
-    'excluded_routes',
-    'refused_categories',
-    'accepts_fragile',
-    'max_parcel_size',
-    'notes',
-    'price_per_kg_eur_cents',
-    'min_price_eur_cents',
-  };
 
   @override
   void dispose() {
@@ -101,20 +83,13 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
     _seededFrom = journey.id;
   }
 
-  Future<void> _save(Journey journey) async {
+  /// Performs the update. The form has already validated every step; a
+  /// refusal goes back to it so it can open the step that owns it.
+  Future<ApiException?> _save(Journey journey) async {
     final draft = _draft;
     final price = _price;
     final l = L.of(context);
-    if (draft == null || price == null) return;
-    final policy = ref.read(travelerPricingPolicyProvider).value;
-    // The price is checked only while its fields are on screen. Off, or not
-    // yet answered, the stored price goes back exactly as it was: a route
-    // edit that left it out would clear it.
-    final priceOk = policy?.enabled != true || price.isValid(policy);
-    if (!draft.isValid(routeCopyOf(context)) || !priceOk) {
-      setState(() => _showErrors = true);
-      return;
-    }
+    if (draft == null || price == null) return null;
 
     // Warn before the write, not after it. A traveller who is about to send
     // an approved boarding pass back to the review queue should decide that
@@ -126,12 +101,11 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
         body: l.journeyEditProofWarningBody,
         confirmLabel: l.journeySaveChanges,
       );
-      if (!confirmed || !mounted) return;
+      if (!confirmed || !mounted) return null;
     }
 
     setState(() {
       _busy = true;
-      _showErrors = true;
       _fieldErrors = const FieldErrorMap.empty();
     });
 
@@ -152,7 +126,7 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
             price: price.price,
           );
 
-      if (!mounted) return;
+      if (!mounted) return null;
       ref.invalidate(journeyDetailProvider(journey.id));
       refreshVolatileState(ref);
       final change = result.change;
@@ -163,20 +137,23 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
             : l.journeyEditSaved,
       );
       context.pop();
+      return null;
     } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _fieldErrors = FieldErrorMap.from(error));
-      showRouteRefusalOnLeg(draft, error);
-      if (!price.showRefusal(error)) {
-        AppSnack.failure(
-          context,
-          error,
-          fallback: journeyRouteFailure(context, error),
-        );
+      if (mounted) {
+        setState(() => _fieldErrors = FieldErrorMap.from(error));
+        showRouteRefusalOnLeg(draft, error);
+        if (!price.showRefusal(error)) {
+          AppSnack.failure(
+            context,
+            error,
+            fallback: journeyRouteFailure(context, error),
+          );
+        }
+        // The world moved under the form: the journey went live, or a sender
+        // proposed. Re-reading is the only honest recovery.
+        if (error.isStale) ref.invalidate(journeyDetailProvider(journey.id));
       }
-      // The world moved under the form: the journey went live, or a sender
-      // proposed. Re-reading is the only honest recovery.
-      if (error.isStale) ref.invalidate(journeyDetailProvider(journey.id));
+      return error;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -232,80 +209,45 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
     final l = L.of(context);
     final journey = ref.watch(journeyDetailProvider(widget.journeyId));
 
-    return AppScaffold(
-      topBar: AppTopBar(title: l.journeyEditTitle, showBack: true),
-      body: AsyncView<Journey>(
-        value: journey,
-        onRetry: () => ref.invalidate(journeyDetailProvider(widget.journeyId)),
-        loading: () => ListView(
+    return AsyncView<Journey>(
+      value: journey,
+      onRetry: () => ref.invalidate(journeyDetailProvider(widget.journeyId)),
+      loading: () => AppScaffold(
+        topBar: AppTopBar(title: l.journeyEditTitle, showBack: true),
+        body: ListView(
           padding: AppScrollPadding.page(context),
           children: const [SkeletonDetail()],
         ),
-        data: (data) {
-          if (!data.canEdit) return _Blocked(journey: data);
-          _seed(data);
-          final draft = _draft!;
-          final price = _price!;
-          final unclaimed = _fieldErrors.unclaimed(_claimedFields);
-
-          return DismissKeyboardOnTap(
-            child: ListView(
-              padding: AppScrollPadding.pageWithFooter(context),
-              children: [
-                if (unclaimed.isNotEmpty) ...[
-                  InfoNotice(
-                    message: unclaimed.join('\n'),
-                    tone: StatusTone.bad,
-                    icon: Icons.error_outline_rounded,
-                  ),
-                  const SizedBox(height: AppSpace.xl),
-                ],
-
-                if (data.legsNeedingProof.isNotEmpty ||
-                    data.legs.any((leg) => leg.proofs.isNotEmpty)) ...[
-                  InfoNotice(
-                    message: l.journeyEditProofNotice,
-                    icon: Icons.verified_user_outlined,
-                  ),
-                  const SizedBox(height: AppSpace.xl),
-                ],
-
-                JourneyRouteSection(
-                  draft: draft,
-                  enabled: !_busy,
-                  showErrors: _showErrors,
-                ),
-
-                JourneyPriceSection(
-                  draft: price,
-                  enabled: !_busy,
-                  showErrors: _showErrors,
-                ),
-
-                const SizedBox(height: AppSpace.xl),
-                AppTextField(
-                  label: l.journeyNotesLabel,
-                  controller: _notes,
-                  hint: l.journeyNotesHint,
-                  enabled: !_busy,
-                  maxLines: 3,
-                  minLines: 2,
-                  maxLength: 500,
-                  textCapitalization: TextCapitalization.sentences,
-                  errorText: _fieldErrors['notes'],
-                ),
-              ],
-            ),
-          );
-        },
       ),
-      footer: (journey.value?.canEdit ?? false)
-          ? AppButton(
-              label: l.journeySaveChanges,
-              isLoading: _busy,
-              onPressed: _busy ? null : () => _save(journey.value!),
-            )
-          : null,
+      data: (data) {
+        if (!data.canEdit) {
+          return AppScaffold(
+            topBar: AppTopBar(title: l.journeyEditTitle, showBack: true),
+            body: _Blocked(journey: data),
+          );
+        }
+        _seed(data);
+        final proofed =
+            data.legsNeedingProof.isNotEmpty ||
+            data.legs.any((leg) => leg.proofs.isNotEmpty);
+        return JourneyForm(
+          title: l.journeyEditTitle,
+          draft: _draft!,
+          price: _price!,
+          notes: _notes,
+          busy: _busy,
+          isEditing: true,
+          saveLabel: l.journeySaveChanges,
+          fieldErrors: _fieldErrors,
+          header: proofed
+              ? InfoNotice(
+                  message: l.journeyEditProofNotice,
+                  icon: Icons.verified_user_outlined,
+                )
+              : null,
+          onSave: () => _save(data),
+        );
+      },
     );
   }
 }

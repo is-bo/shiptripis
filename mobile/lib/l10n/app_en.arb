@@ -356,7 +356,6 @@
   "journeyErrorHasFundedDeal": "A paid delivery is riding on this journey. Sort that delivery out first.",
   "journeyMatchesInfoTitle": "Senders make the first move",
   "journeyMatchesInfoBody": "You can't offer on these. If one of these senders picks you, their offer arrives in Deliveries.",
-  "routeStopsTitle": "Your stops",
   "routeStopsHelp": "Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.",
   "routeStopLabel": "Stop",
   "routeAddStopHere": "Add a stop here",
@@ -2809,22 +2808,8 @@
   "routeCapacityMoreHelp": "Optional. Leave a box empty to set no limit.",
   "routeParcelsLabel": "Number of parcels",
   "routeParcelsInvalid": "Enter a whole number of parcels from 1 to 10,000.",
-  "routeHandoverAction": "Handover options",
-  "routeHandoverOptional": "Optional: add a meeting time or a note.",
-  "routeHandoverSheetTitle": "Handover at {stop}",
-  "@routeHandoverSheetTitle": {
-    "description": "Title of the sheet for one stop's handover options.",
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "routeHandoverWindowTitle": "Time window",
-  "routeHandoverWindowHelp": "Optional. When you can meet at this stop.",
   "routeHandoverWindowFrom": "From",
   "routeHandoverWindowTo": "Until",
-  "routeHandoverWindowClear": "Remove time window",
   "routeHandoverNoteLabel": "Note",
   "routeHandoverNoteHint": "For example: meet at the café by the ferry terminal.",
   "routeHandoverNoteSeen": "Only you see this until a delivery that uses this stop is paid for. Then the sender of that delivery sees it too.",
@@ -2838,6 +2823,103 @@
   "routeMaxParcelLabel": "Biggest parcel I accept",
   "routeMaxParcelAny": "Any size",
   "routeMaxParcelAnyHelp": "No size limit",
+  "journeyStepRoute": "Route",
+  "journeyStepLegs": "Transport and times",
+  "journeyStepCarry": "What you carry",
+  "journeyStepCapacity": "Capacity",
+  "journeyStepPickup": "Pickup times",
+  "journeyStepReview": "Review",
+  "journeyStepProgress": "Step {step} of {total} · {title}",
+  "@journeyStepProgress": {
+    "description": "Where the traveller is in the journey form, written out because six steps hide their labels on a narrow phone.",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyRouteWhere": "Where are you going?",
+  "journeyRouteQuestion": "How do you get there?",
+  "journeyRouteDirect": "Direct",
+  "journeyRouteWithStops": "With stops on the way",
+  "journeyRouteDirectTitle": "Go direct?",
+  "journeyRouteRemoveStops": "Remove the {count, plural, =1{stop} other{{count} stops}} on the way?",
+  "@journeyRouteRemoveStops": {
+    "description": "Asks before removing the stops between the two ends.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journeyRouteRemoveStopsAction": "Remove",
+  "journeyCapacityTitle": "How much can you carry?",
+  "journeyCapacityHelp": "One capacity for the whole trip. A parcel only uses space on the legs it travels.",
+  "journeyCapacityPerLeg": "My capacity is different on some legs",
+  "journeyCapacityPerLegHelp": "Set a weight for each leg.",
+  "journeyPickupIntro": "Optional. Without a time here, the sender and you agree on one in the chat.",
+  "journeyPickupRolePickup": "Pickup",
+  "journeyPickupRoleDropoff": "Drop-off",
+  "journeyPickupRoleBoth": "Pickup and drop-off",
+  "journeyPickupOneHourBefore": "1 h before I leave",
+  "journeyPickupTwoHoursBefore": "2 h before I leave",
+  "journeyPickupOneHourAfter": "1 h after I arrive",
+  "journeyPickupTwoHoursAfter": "2 h after I arrive",
+  "journeyPickupOtherTimes": "Other times",
+  "journeyPickupNoWindow": "No time set: you'll agree on one in the chat.",
+  "journeyPickupWindowRemove": "Remove",
+  "journeyPickupWindowSameDay": "Senders can meet you in {city} from {from} to {to}, {date} ({city} time)",
+  "@journeyPickupWindowSameDay": {
+    "description": "A stop's meeting window when it starts and ends on the same day.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyPickupWindow": "Senders can meet you in {city} from {from} to {to} ({city} time)",
+  "@journeyPickupWindow": {
+    "description": "A stop's meeting window when it spans more than one day.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "journeyReviewTitle": "Check your journey",
+  "journeyReviewLegTimes": "{departs} → {arrives}",
+  "@journeyReviewLegTimes": {
+    "description": "One leg's departure and arrival on the review step.",
+    "placeholders": {
+      "departs": {
+        "type": "String"
+      },
+      "arrives": {
+        "type": "String"
+      }
+    }
+  },
   "journeyPauseAction": "Pause journey",
   "journeyPauseConfirmTitle": "Pause this journey?",
   "journeyPauseConfirmBody": "Senders stop finding it and nobody can start a new offer on it. Deliveries already paid for carry on, and an offer already pending can't be accepted until you resume.",

@@ -1279,6 +1279,7 @@ class AppStepIndicator extends StatelessWidget {
     required this.steps,
     required this.currentIndex,
     this.onStepTapped,
+    this.maxTappableIndex,
     super.key,
   });
 
@@ -1288,6 +1289,16 @@ class AppStepIndicator extends StatelessWidget {
   /// Allows going back to a completed step. Forward navigation stays with the
   /// form's own validation.
   final ValueChanged<int>? onStepTapped;
+
+  /// The highest step a forward tap may reach, for a form whose answers are
+  /// already complete — the edit screen. Null keeps the rule that only
+  /// earlier steps can be returned to.
+  final int? maxTappableIndex;
+
+  bool _tappable(int index) =>
+      onStepTapped != null &&
+      index != currentIndex &&
+      (index < currentIndex || index <= (maxTappableIndex ?? -1));
 
   @override
   Widget build(BuildContext context) {
@@ -1305,22 +1316,17 @@ class AppStepIndicator extends StatelessWidget {
             children: [
               for (var i = 0; i < steps.length; i++)
                 Expanded(
-                  // Only a completed step can be returned to, so only a
-                  // completed step gets an identity of its own. Wrapping the
-                  // whole row in `ExcludeSemantics` announced the progress
-                  // correctly and threw the back-navigation away with it.
+                  // Only a step the form offers gets an identity of its own.
+                  // Wrapping the whole row in `ExcludeSemantics` announced the
+                  // progress correctly and threw the navigation away with it.
                   child: Semantics(
-                    button: i < currentIndex && onStepTapped != null,
-                    label: i < currentIndex && onStepTapped != null
-                        ? steps[i]
-                        : null,
-                    onTap: i < currentIndex && onStepTapped != null
-                        ? () => onStepTapped!.call(i)
-                        : null,
+                    button: _tappable(i),
+                    label: _tappable(i) ? steps[i] : null,
+                    onTap: _tappable(i) ? () => onStepTapped!.call(i) : null,
                     child: ExcludeSemantics(
                       child: GestureDetector(
-                        onTap: i < currentIndex
-                            ? () => onStepTapped?.call(i)
+                        onTap: _tappable(i)
+                            ? () => onStepTapped!.call(i)
                             : null,
                         behavior: HitTestBehavior.opaque,
                         child: Padding(
