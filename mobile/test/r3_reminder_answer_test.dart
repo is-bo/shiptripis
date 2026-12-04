@@ -12,11 +12,17 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show MethodCall, MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/env/app_config.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
+import 'package:shiptrip/core/push/push_messaging.dart';
 import 'package:shiptrip/core/push/reminder_notifications.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/domain/progress.dart';
@@ -31,6 +37,7 @@ import 'support/harness.dart';
 
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 const _en = Locale('en');
+const _actionsChannel = MethodChannel('wassla/reminder_actions');
 
 Map<String, String> _data({
   String channel = 'journey.leg_reminder',
@@ -193,6 +200,7 @@ Future<void> _pumpReminder(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(LocaleFormats.ensureInitialized);
 
   group('the reminder push', () {
@@ -268,6 +276,132 @@ void main() {
           }
         }
       }
+    });
+  });
+
+  group('the iPhone answer buttons', () {
+    test('every mode and step has a category, worded in the app language', () {
+      for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
+        final l = lookupL(locale);
+        final configuration = reminderActionsConfiguration(l);
+
+        expect(configuration['apiBaseUrl'], AppConfig.apiBaseUrl);
+        expect(configuration['sent'], l.reminderAnswerSent);
+        expect(configuration['snoozed'], l.reminderAnswerSnoozed('{time}'));
+        // The placeholder is kept literally: iOS fills it with the time.
+        expect('${configuration['snoozed']}', contains('{time}'));
+        expect(configuration['already'], l.reminderAnswerAlready);
+        expect(configuration['failed'], l.reminderAnswerFailed);
+
+        final categories = (configuration['categories']! as List<Object>)
+            .cast<Map<String, Object>>();
+        expect(
+          [for (final category in categories) category['id']],
+          [
+            'wassla.reminder.FLIGHT.departed',
+            'wassla.reminder.FLIGHT.arrived',
+            'wassla.reminder.DRIVE.departed',
+            'wassla.reminder.DRIVE.arrived',
+            'wassla.reminder.SEA.departed',
+            'wassla.reminder.SEA.arrived',
+          ],
+        );
+        for (final mode in const [
+          TransportMode.flight,
+          TransportMode.drive,
+          TransportMode.sea,
+        ]) {
+          for (final kind in const [
+            ProgressKind.departed,
+            ProgressKind.arrived,
+          ]) {
+            final category = categories.firstWhere(
+              (entry) =>
+                  entry['id'] == 'wassla.reminder.${mode.wire}.${kind.wire}',
+            );
+            expect(category['yes'], progressYesLabel(l, mode, kind));
+            expect(category['late'], l.progressRunningLate);
+            expect(category['later'], l.progressAskLater);
+          }
+        }
+      }
+    });
+
+    test('the iPhone reports its pressed button on the message', () {
+      RemoteMessage message({String? action}) => RemoteMessage(
+        data: const {'channel': 'journey.leg_reminder', 'journey_id': '9'},
+        actionIdentifier: action,
+      );
+
+      expect(
+        PushMessage.fromRemote(message(action: 'late')).data['action'],
+        'late',
+      );
+      // A plain tap has no identifier, or the default one: it opens the
+      // question, never the delay sheet.
+      for (final action in const [
+        null,
+        'com.apple.UNNotificationDefaultActionIdentifier',
+      ]) {
+        expect(
+          PushMessage.fromRemote(
+            message(action: action),
+          ).data.containsKey('action'),
+          isFalse,
+        );
+      }
+    });
+
+    test('the configuration is sent to the iPhone channel only', () async {
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(_actionsChannel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(_actionsChannel, null);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await configureReminderActions(const Locale('fr'));
+      expect(calls, isEmpty);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await configureReminderActions(const Locale('fr'));
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'configure');
+      expect(
+        calls.single.arguments,
+        reminderActionsConfiguration(lookupL(const Locale('fr'))),
+      );
+    });
+
+    test('a refused configuration is swallowed', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(_actionsChannel, (call) async {
+        throw PlatformException(code: 'bad_arguments');
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(_actionsChannel, null);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await expectLater(
+        configureReminderActions(const Locale('en')),
+        completes,
+      );
+
+      // A build without the channel answers nothing at all.
+      messenger.setMockMethodCallHandler(_actionsChannel, null);
+      await expectLater(
+        configureReminderActions(const Locale('en')),
+        completes,
+      );
     });
   });
 
