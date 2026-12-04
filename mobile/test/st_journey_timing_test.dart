@@ -110,8 +110,7 @@ Future<void> _pumpEditor(
   await tester.pumpAndSettle();
 }
 
-L _l(WidgetTester tester) =>
-    L.of(tester.element(find.byType(JourneyLegsStep)));
+L _l(WidgetTester tester) => L.of(tester.element(find.byType(JourneyLegsStep)));
 
 /// A chip by its label, inside leg [leg]'s card.
 Finder _chip(String label, {required int leg}) => find.descendant(

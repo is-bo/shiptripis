@@ -231,83 +231,84 @@ void main() {
   // -------------------------------------------------------------------------
   group('building Lille to Constantine', () {
     for (final locale in const ['en', 'ar']) {
-      testWidgets('on a 360 px phone in $locale, with the ferry in the middle', (
-        tester,
-      ) async {
-        final (backend, draft) = await _pumpCreate(
-          tester,
-          crossings: FakeResponse(200, _crossings()),
-          locale: Locale(locale),
-        );
-        final l = _l(tester);
-
-        // The ferry is offered on step 2, on the Marseille → Algiers leg,
-        // next to flight.
-        await journeyWalkTo(tester, l, 2);
-        final ferry = find.text(l.journeyModeSea);
-        await _scrollTo(tester, ferry);
-        expect(ferry, findsOneWidget);
-        await tester.tap(ferry);
-        await tester.pumpAndSettle();
-        expect(draft.segments[1].mode, LegMode.sea);
-        expect(find.text(l.routeSeaTicketNote), findsOneWidget);
-
-        // Nothing overflows and nothing scrolls sideways, all the way down.
-        for (var i = 0; i < 12; i++) {
-          await tester.drag(
-            find.byType(Scrollable).first,
-            const Offset(0, -400),
+      testWidgets(
+        'on a 360 px phone in $locale, with the ferry in the middle',
+        (tester) async {
+          final (backend, draft) = await _pumpCreate(
+            tester,
+            crossings: FakeResponse(200, _crossings()),
+            locale: Locale(locale),
           );
-          await tester.pump();
-        }
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(
-          find.byWidgetPredicate(
-            // A text field scrolls its own line sideways; the page must not.
-            (w) =>
-                w is Scrollable &&
-                w.axis == Axis.horizontal &&
-                w.restorationId != 'editable',
-          ),
-          findsNothing,
-        );
+          final l = _l(tester);
 
-        // The review step's last field clears the pinned Save button once the
-        // step is scrolled to its end.
-        await journeyWalkTo(tester, l, 6);
-        for (var i = 0; i < 12; i++) {
-          await tester.drag(
-            find.byType(Scrollable).first,
-            const Offset(0, -400),
+          // The ferry is offered on step 2, on the Marseille → Algiers leg,
+          // next to flight.
+          await journeyWalkTo(tester, l, 2);
+          final ferry = find.text(l.journeyModeSea);
+          await _scrollTo(tester, ferry);
+          expect(ferry, findsOneWidget);
+          await tester.tap(ferry);
+          await tester.pumpAndSettle();
+          expect(draft.segments[1].mode, LegMode.sea);
+          expect(find.text(l.routeSeaTicketNote), findsOneWidget);
+
+          // Nothing overflows and nothing scrolls sideways, all the way down.
+          for (var i = 0; i < 12; i++) {
+            await tester.drag(
+              find.byType(Scrollable).first,
+              const Offset(0, -400),
+            );
+            await tester.pump();
+          }
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            find.byWidgetPredicate(
+              // A text field scrolls its own line sideways; the page must not.
+              (w) =>
+                  w is Scrollable &&
+                  w.axis == Axis.horizontal &&
+                  w.restorationId != 'editable',
+            ),
+            findsNothing,
           );
-          await tester.pump();
-        }
-        await tester.pumpAndSettle();
-        final notes = find.byType(AppTextField).last;
-        final save = find.widgetWithText(AppButton, l.journeySaveDraft);
-        expect(
-          tester.getRect(notes).bottom,
-          lessThanOrEqualTo(tester.getRect(save).top + 0.5),
-        );
 
-        // And the save puts the ferry on the wire with its cities.
-        backend.handle(
-          'POST',
-          '/api/journeys',
-          (_) => FakeResponse(201, _journey()),
-        );
-        await journeySubmit(tester, l.journeySaveDraft);
-        final sent = backend.lastTo('POST', '/api/journeys')!.body;
-        final legs = (sent['legs'] as List).cast<Map<String, dynamic>>();
-        expect(legs.map((x) => x['mode']), ['DRIVE', 'SEA', 'DRIVE']);
-        expect(legs[1]['origin_place_id'], _marseille.id);
-        expect(legs[1]['destination_place_id'], _algiers.id);
-        expect(legs[1]['flight_number'], '');
-        expect(sent['stops'], isEmpty);
-        expect(sent['refused_categories'], isEmpty);
-        expect(sent['accepts_fragile'], isTrue);
-      });
+          // The review step's last field clears the pinned Save button once the
+          // step is scrolled to its end.
+          await journeyWalkTo(tester, l, 6);
+          for (var i = 0; i < 12; i++) {
+            await tester.drag(
+              find.byType(Scrollable).first,
+              const Offset(0, -400),
+            );
+            await tester.pump();
+          }
+          await tester.pumpAndSettle();
+          final notes = find.byType(AppTextField).last;
+          final save = find.widgetWithText(AppButton, l.journeySaveDraft);
+          expect(
+            tester.getRect(notes).bottom,
+            lessThanOrEqualTo(tester.getRect(save).top + 0.5),
+          );
+
+          // And the save puts the ferry on the wire with its cities.
+          backend.handle(
+            'POST',
+            '/api/journeys',
+            (_) => FakeResponse(201, _journey()),
+          );
+          await journeySubmit(tester, l.journeySaveDraft);
+          final sent = backend.lastTo('POST', '/api/journeys')!.body;
+          final legs = (sent['legs'] as List).cast<Map<String, dynamic>>();
+          expect(legs.map((x) => x['mode']), ['DRIVE', 'SEA', 'DRIVE']);
+          expect(legs[1]['origin_place_id'], _marseille.id);
+          expect(legs[1]['destination_place_id'], _algiers.id);
+          expect(legs[1]['flight_number'], '');
+          expect(sent['stops'], isEmpty);
+          expect(sent['refused_categories'], isEmpty);
+          expect(sent['accepts_fragile'], isTrue);
+        },
+      );
     }
 
     testWidgets(
@@ -493,10 +494,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(draft.stops[0].windowHours, 2);
       final window = draft.effectiveWindow(0)!;
-      expect(draft.segments[0].departAt!.difference(window.start), const Duration(hours: 2));
+      expect(
+        draft.segments[0].departAt!.difference(window.start),
+        const Duration(hours: 2),
+      );
       expect(window.end, draft.segments[0].departAt);
 
-      final note = find.widgetWithText(AppTextField, l.routeHandoverNoteLabel).first;
+      final note = find
+          .widgetWithText(AppTextField, l.routeHandoverNoteLabel)
+          .first;
       await _scrollTo(tester, note);
       await tester.enterText(note, 'Café by the terminal');
       await tester.pumpAndSettle();
@@ -529,10 +535,9 @@ void main() {
 
         // With a 300 px keyboard up, a stop's note scrolls clear of the
         // pinned button rather than hiding under it.
-        final note = find.widgetWithText(
-          AppTextField,
-          l.routeHandoverNoteLabel,
-        ).first;
+        final note = find
+            .widgetWithText(AppTextField, l.routeHandoverNoteLabel)
+            .first;
         await tester.ensureVisible(note);
         await tester.pumpAndSettle();
         // A further drag brings the whole field above the pinned button.
