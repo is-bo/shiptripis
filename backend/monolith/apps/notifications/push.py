@@ -972,7 +972,13 @@ def enqueue_fcm_for_event(
             notification_id=notification_id,
             payload=payload,
         )
-        if channel == channels.JOURNEY_LEG_REMINDER and notification_id is not None:
+        if (
+            channel == channels.JOURNEY_LEG_REMINDER
+            and notification_id is not None
+            # Only a step the app draws with buttons goes data-only: any other
+            # would reach Android with nothing to show it.
+            and (progress_kind, mode) in _REMINDER_PUSH_COPY
+        ):
             # One stream entry per phone: each carries its own signed answer
             # token, which names that notification and that device. The token
             # exists only here, never in the stored inbox payload.
@@ -995,13 +1001,8 @@ def enqueue_fcm_for_event(
             ]
             android_data_only = True
             # iOS registers one action-button set per category, so the entry
-            # names the one this reminder's mode and step use. Only a step the
-            # app knows has buttons.
-            apns_category = (
-                f"wassla.reminder.{mode}.{progress_kind}"
-                if (progress_kind, mode) in _REMINDER_PUSH_COPY
-                else None
-            )
+            # names the one this reminder's mode and step use.
+            apns_category = f"wassla.reminder.{mode}.{progress_kind}"
         else:
             batches = [
                 (user_devices[offset : offset + _FCM_MAX_TOKENS], data)
