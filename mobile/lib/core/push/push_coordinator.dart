@@ -783,14 +783,16 @@ String? pushLocation(Map<String, String> data) {
   }
   if (channel == 'journey.leg_reminder') {
     // The traveler's own journey, with the question for that leg. A payload
-    // missing the leg or the step still opens the journey.
+    // missing the leg or the step still opens the journey. The notification's
+    // "I'm running late" button asks for the delay sheet instead of the
+    // question.
     final journeyId = positive('journey_id');
     if (journeyId == null) return '/notifications';
     final leg = positive('leg_id');
     final ask = ProgressKind.parse(data['progress_kind']);
-    return leg == null || ask == null
-        ? '/journeys/$journeyId'
-        : '/journeys/$journeyId?leg=$leg&ask=${ask.wire}';
+    if (leg == null || ask == null) return '/journeys/$journeyId';
+    final late = data['action'] == 'late' ? '&late=1' : '';
+    return '/journeys/$journeyId?leg=$leg&ask=${ask.wire}$late';
   }
   final disputeId = positive('dispute_id');
   if (disputeId != null) return '/disputes/$disputeId';
