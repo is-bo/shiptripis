@@ -28,10 +28,12 @@ import 'package:shiptrip/features/shell/app_shell.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
-/// Cold start to a settled Home. Measured at 8 with Home's matches and
-/// listings above the member's own content; it is a budget, not a per-row
-/// fan-out allowance.
-const _coldStartBudget = 8;
+/// Cold start to a settled Home. Measured at 11 since R3: Home builds every
+/// section on the first frame, so people, the opt-in card and the member's own
+/// requests are read up front instead of on first scroll, and none of them is
+/// ever read again on the way back. It is a budget, not a per-row fan-out
+/// allowance.
+const _coldStartBudget = 11;
 
 /// A resume after a real absence. Measured at 5 after K5.
 const _resumeBudget = 6;
@@ -311,19 +313,15 @@ void main() {
       lessThanOrEqualTo(_coldStartBudget),
       reason: 'cold start sent ${cold.map((r) => r.path).toList()}',
     );
-    // L2B/UI: Home's discovery sections are lazy list children. Matches and
-    // the listings sit above the member's own content, so a member with live
-    // deliveries has both on the first screen and both are read; people and
-    // the opt-in card wait until the member scrolls to them.
+    // R3: Home builds every section on the first frame, so all four discovery
+    // reads are made once at cold start and never again on the way back.
     final discovery = cold.where((r) => r.path.startsWith('/api/discovery'));
-    expect(
-      discovery.map((r) => r.path).toSet().difference({
-        '/api/discovery/matches',
-        '/api/discovery/trips',
-      }),
-      isEmpty,
-      reason: 'cold start read ${discovery.map((r) => r.path).toList()}',
-    );
+    expect(discovery.map((r) => r.path).toSet(), {
+      '/api/discovery/matches',
+      '/api/discovery/trips',
+      '/api/discovery/people',
+      '/api/discovery/profile/me',
+    }, reason: 'cold start read ${discovery.map((r) => r.path).toList()}');
     final lists = _dealLists(cold);
     expect(lists, hasLength(1), reason: 'one current-Deal read, one page');
     expect(lists.single.query['scope'], 'current');

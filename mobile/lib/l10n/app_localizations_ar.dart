@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1057,7 +1056,8 @@ class LAr extends L {
       many: 'تم تحديث الرحلة. أُعيد $count إثباتاً إلى المراجعة.',
       few: 'تم تحديث الرحلة. أُعيدت $count إثباتات إلى المراجعة.',
       two: 'تم تحديث الرحلة. أُعيد إثباتا رحلتين إلى المراجعة.',
-      one: 'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
+      one:
+          'تم تحديث الرحلة. أُعيد إثبات رحلة واحدة إلى المراجعة لأن الرحلة تغيّرت.',
       zero: 'تم تحديث الرحلة.',
     );
     return '$_temp0';
@@ -2491,15 +2491,6 @@ class LAr extends L {
   }
 
   @override
-  String get locationUseMap => 'اختر من الخريطة';
-
-  @override
-  String get locationConfirmPoint => 'استخدم هذه النقطة';
-
-  @override
-  String get locationSaved => 'الأماكن المحفوظة';
-
-  @override
   String get locationPrivacyBeforeFunding =>
       'لا تُشارَك سوى المدينة إلى أن يُدفع ثمن التوصيل.';
 
@@ -2571,101 +2562,6 @@ class LAr extends L {
   String locationSearchNoMatchAirports(String query) {
     return 'لا يوجد مطار هنا يطابق «$query». جرّب اسم المدينة، أو الرمز المكوّن من ثلاثة أحرف.';
   }
-
-  @override
-  String locationPreferredExplainer(String place) {
-    return 'تتم مطابقة المسافرين على $place. أما النقطة المفضلة فتحدد فقط المكان الذي تفضّل اللقاء فيه داخلها.';
-  }
-
-  @override
-  String get locationPreferredFlexibleHint => 'لا حاجة إلى نقطة دقيقة';
-
-  @override
-  String get locationAddPreferredPoint => 'أضف نقطة مفضلة';
-
-  @override
-  String get locationChangePreferredPoint => 'غيّر النقطة';
-
-  @override
-  String get locationRemovePreferredPoint => 'أزل النقطة المفضلة';
-
-  @override
-  String get locationPreferredRemoved => 'أُزيلت النقطة المفضلة.';
-
-  @override
-  String get locationPreferredClearedByPlace =>
-      'أُزيلت النقطة المفضلة — كانت تابعة للمكان الذي غيّرته للتو.';
-
-  @override
-  String get locationDecideLater => 'قرّر لاحقًا';
-
-  @override
-  String get locationPointInside => 'نقطة داخل';
-
-  @override
-  String locationDropPinHelpIn(String place) {
-    return 'حرّك الخريطة حتى تستقر علامة التصويب في المكان المقصود داخل $place، ثم أكّد.';
-  }
-
-  @override
-  String locationNoCentre(String place) {
-    return 'لا يوجد لدينا مركز مسجَّل لـ $place، لذا تبدأ الخريطة بعرض واسع. حرّكها إلى المنطقة الصحيحة قبل التأكيد.';
-  }
-
-  @override
-  String mapAttribution(String attribution) {
-    return 'بيانات الخريطة $attribution';
-  }
-
-  @override
-  String get locationYourPlaces => 'أماكنك';
-
-  @override
-  String get locationEmptyTitle => 'لا توجد أماكن محفوظة بعد';
-
-  @override
-  String get locationEmptyBody => 'ضع دبوسًا على الخريطة لحفظ عنوانك الأول.';
-
-  @override
-  String get locationNamePlaceTitle => 'سمِّ هذا المكان';
-
-  @override
-  String get locationNamePlaceBody =>
-      'أنت فقط من يرى هذا الاسم. يرى الآخرون المدينة فقط إلى حين دفع ثمن التوصيل.';
-
-  @override
-  String get locationLabelField => 'الاسم';
-
-  @override
-  String get locationLabelHint => 'المنزل، بيت الوالدة، المكتب';
-
-  @override
-  String get locationSavePlace => 'احفظ هذا المكان';
-
-  @override
-  String get locationPlaceSaved => 'تم حفظ المكان.';
-
-  @override
-  String get locationPreferredMeetingPoint => 'نقطة اللقاء المفضلة';
-
-  @override
-  String get locationPreferredOptional => 'اختياري';
-
-  @override
-  String locationFlexibleWithin(String place) {
-    return 'مرن داخل $place';
-  }
-
-  @override
-  String locationPreferredValidation(String place) {
-    return 'سيتحقق مزود الخرائط من أن هذه النقطة تقع ضمن $place.';
-  }
-
-  @override
-  String get mapZoomIn => 'تكبير';
-
-  @override
-  String get mapZoomOut => 'تصغير';
 
   @override
   String get timelineTitle => 'التقدّم';
@@ -7065,10 +6961,6 @@ class LAr extends L {
 
   @override
   String get updateParcelToFit => 'تحديث طردي ليتوافق';
-
-  @override
-  String get updateParcelMeetingPointNote =>
-      'تُحذف نقطة اللقاء التي اخترتها في المدينة السابقة.';
 
   @override
   String get updateParcelOffersNote => 'يُسحب أي عرض أرسلته لهذا الطرد.';

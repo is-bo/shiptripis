@@ -1268,10 +1268,6 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
         ),
     ];
 
-    final cityChanged =
-        changes.containsKey('pickup_place_id') ||
-        changes.containsKey('delivery_place_id');
-
     return AppSheet(
       title: l.updateParcelTitle,
       footer: Column(
@@ -1305,7 +1301,6 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
           const SizedBox(height: AppSpace.md),
           InfoNotice(
             message: [
-              if (cityChanged) l.updateParcelMeetingPointNote,
               l.updateParcelOffersNote,
               l.updateParcelMoneyNote,
             ].join('\n'),

@@ -420,8 +420,6 @@ RequestFormDraft _draft({
 }) => RequestFormDraft(
   pickup: pickup,
   delivery: delivery,
-  pickupPreferred: null,
-  deliveryPreferred: null,
   category: null,
   title: title,
   weight: '',
@@ -610,6 +608,47 @@ void main() {
       expect(body['fragile'], isFalse);
       // The form no longer asks for a description, so none is sent.
       expect(body.containsKey('description'), isFalse);
+    });
+
+    testWidgets('the form offers no meeting point and a posted parcel sends '
+        'no preferred point id', (tester) async {
+      final backend = _postingBackend(category: 'small_box');
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        device: _tall,
+        seed: _seed(
+          category: ItemCategory.smallBox,
+          declaredValue: '50.00',
+          lengthCm: '30',
+          widthCm: '20',
+          heightCm: '10',
+        ),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+
+      // The route step: the two places, and nothing that picks an exact
+      // point or opens a map.
+      await tester.tap(find.text(l.requestStepRoute));
+      await tester.pumpAndSettle();
+      expect(find.text(l.requestPickupLocation), findsOneWidget);
+      expect(find.text('Preferred meeting point'), findsNothing);
+      expect(find.text('Add a preferred point'), findsNothing);
+      expect(find.byIcon(Icons.map_outlined), findsNothing);
+
+      // Forward again through the validated steps, back to the review.
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.text(l.actionNext));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(l.requestReviewTitle), findsOneWidget);
+      await _post(tester, l, backend);
+
+      final body = backend.lastTo('POST', _createPath)!.body;
+      expect(body.containsKey('pickup_location_id'), isFalse);
+      expect(body.containsKey('delivery_location_id'), isFalse);
     });
 
     testWidgets('a declared value of zero is accepted for documents and '

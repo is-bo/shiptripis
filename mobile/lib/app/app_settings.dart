@@ -1,7 +1,8 @@
 /// Device-level app settings: language and appearance.
 ///
-/// Both are stored, both default to following the device, and both apply
-/// without a restart.
+/// Both are stored and both apply without a restart. The language follows the
+/// device until the person chooses one; the appearance starts light until
+/// they choose, as [ThemeModeController] explains.
 library;
 
 import 'dart:async';
@@ -12,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/format/locale_formats.dart';
 import '../core/session/session.dart';
+import '../core/session/token_store.dart';
 import '../l10n/app_localizations.dart';
 
 /// The languages ShipTrip ships. All three are launch languages, not
@@ -35,11 +37,39 @@ class DeviceSettings {
   /// `null` means "follow the device".
   Locale? locale;
 
-  /// Whether the stored language has been read into [locale], or a choice
-  /// made since has overtaken that read.
-  bool localeRead = false;
-
+  /// Light until the person chooses; see [ThemeModeController].
   ThemeMode themeMode = ThemeMode.light;
+}
+
+/// A keystore that never answers must not hold the first frame.
+const _storedReadBudget = Duration(seconds: 2);
+
+/// Reads the phone's stored language and appearance into [settings], before
+/// the first frame, so a dark screen never starts light.
+///
+/// A missing, unknown or unreadable value means the default: the language
+/// follows the device and the appearance stays light.
+Future<void> loadDeviceSettings(
+  DeviceSettings settings,
+  TokenStore store,
+) async {
+  Future<String?> read(Future<String?> Function() value) async {
+    try {
+      return await value().timeout(_storedReadBudget);
+    } on Object {
+      return null;
+    }
+  }
+
+  final language = await read(store.readLocale);
+  final appearance = await read(store.readThemeMode);
+  settings
+    ..locale = supportedLocales
+        .where((locale) => locale.languageCode == language)
+        .firstOrNull
+    ..themeMode =
+        ThemeMode.values.where((mode) => mode.name == appearance).firstOrNull ??
+        ThemeMode.light;
 }
 
 /// The one [DeviceSettings]. `main()` passes its own into every member's
@@ -57,25 +87,10 @@ class LocaleController extends Notifier<Locale?> {
   DeviceSettings get _settings => ref.read(deviceSettingsProvider);
 
   @override
-  Locale? build() {
-    if (!_settings.localeRead) unawaited(_hydrate());
-    return _settings.locale;
-  }
-
-  Future<void> _hydrate() async {
-    final tag = await ref.read(tokenStoreProvider).readLocale();
-    if (!ref.mounted || _settings.localeRead) return;
-    _settings.localeRead = true;
-    if (tag == null || tag.isEmpty) return;
-    final match = supportedLocales
-        .where((l) => l.languageCode == tag)
-        .firstOrNull;
-    if (match != null) state = _settings.locale = match;
-  }
+  Locale? build() => _settings.locale;
 
   /// Pass null to go back to following the device.
   void set(Locale? locale) {
-    _settings.localeRead = true;
     state = _settings.locale = locale;
     unawaited(ref.read(tokenStoreProvider).writeLocale(locale?.languageCode));
   }
@@ -100,8 +115,13 @@ class ThemeModeController extends Notifier<ThemeMode> {
   @override
   ThemeMode build() => ref.read(deviceSettingsProvider).themeMode;
 
-  void set(ThemeMode mode) =>
-      state = ref.read(deviceSettingsProvider).themeMode = mode;
+  /// The screen changes now; the choice is written behind the phone's other
+  /// writes, in the order made.
+  void set(ThemeMode mode) {
+    ref.read(deviceSettingsProvider).themeMode = mode;
+    state = mode;
+    unawaited(ref.read(tokenStoreProvider).writeThemeMode(mode.name));
+  }
 }
 
 /// Resolves the locale actually in force, for the code that formats money and

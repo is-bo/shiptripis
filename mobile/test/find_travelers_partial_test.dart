@@ -429,11 +429,8 @@ void main() {
       // Old from the request summary, new from the trip's own difference.
       expect(find.text('Jijel'), findsOneWidget);
       expect(find.text('Constantine'), findsOneWidget);
-      // One notice carries the consequences, one line each.
-      expect(
-        find.textContaining('A meeting point you chose in the old city'),
-        findsOneWidget,
-      );
+      // One notice carries the consequences, one line each. Senders choose no
+      // meeting point since R3, so only these two remain.
       expect(
         find.textContaining('Any offer you already sent for this parcel'),
         findsOneWidget,
