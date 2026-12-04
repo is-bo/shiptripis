@@ -28,12 +28,16 @@ class TrackingCard extends StatelessWidget {
   const TrackingCard({
     required this.route,
     required this.tracking,
+    required this.byYou,
     this.serverTime,
     super.key,
   });
 
   final DealRoute route;
   final List<TrackingLeg> tracking;
+
+  /// The traveler reading their own trip: "Confirmed by you".
+  final bool byYou;
 
   /// The server's clock, so "due" never depends on the phone alone.
   final DateTime? serverTime;
@@ -69,16 +73,38 @@ class TrackingCard extends StatelessWidget {
         ),
         mode: leg.mode,
         now: now,
+        byYou: byYou,
         originTimeZone: leg.origin?.timeZone,
         destinationTimeZone: leg.destination?.timeZone,
       );
     }
 
+    // A step the server no longer waits for (confirmed, or skipped because a
+    // later one was) is behind the parcel.
+    bool passed(int legIndex, bool Function(ProgressKind) kinds) =>
+        byLegId[route.legs[legIndex].legId]?.events.any(
+          (event) =>
+              kinds(event.kind) && event.state != ProgressEventState.pending,
+        ) ??
+        false;
+    bool arrived(int legIndex) =>
+        passed(legIndex, (kind) => kind == ProgressKind.arrived);
+    bool left(int legIndex) => passed(
+      legIndex,
+      (kind) => kind == ProgressKind.departed || kind == ProgressKind.arrived,
+    );
+    bool reached(int stop) =>
+        (stop > 0 && arrived(stop - 1)) ||
+        (stop < route.legs.length && passed(stop, (_) => true));
+
     // N legs join N+1 stops. An intermediate stop shows the arrival that got
-    // there and the departure that left it, in that order.
+    // there and the departure that left it, in that order. The parcel is at
+    // the last stop it reached until it leaves; between stops none is current.
     final stops = <RouteStop>[
       for (var i = 0; i <= route.legs.length; i++)
         RouteStop(
+          isReached: reached(i),
+          isCurrent: reached(i) && !(i < route.legs.length && left(i)),
           label: place(
             i == 0 ? route.legs.first.origin : route.legs[i - 1].destination,
           ),
@@ -99,8 +125,12 @@ class TrackingCard extends StatelessWidget {
     ];
 
     final segments = <RouteSegment>[
-      for (final leg in route.legs)
-        RouteSegment(mode: leg.mode, modeLabel: trackingModeLabel(l, leg.mode)),
+      for (var i = 0; i < route.legs.length; i++)
+        RouteSegment(
+          mode: route.legs[i].mode,
+          modeLabel: trackingModeLabel(l, route.legs[i].mode),
+          isTraversed: arrived(i),
+        ),
     ];
 
     return RouteLine(stops: stops, segments: segments);

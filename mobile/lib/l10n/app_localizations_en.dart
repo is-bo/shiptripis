@@ -5872,6 +5872,9 @@ class LEn extends L {
   String get progressEventConfirmedBy => 'Confirmed by the traveler';
 
   @override
+  String get progressEventConfirmedByYou => 'Confirmed by you';
+
+  @override
   String progressEventEstimate(String time) {
     return 'Now expected $time';
   }
@@ -5882,12 +5885,20 @@ class LEn extends L {
   }
 
   @override
+  String progressEventEstimateNoteYou(String scheduled) {
+    return 'Your estimate · scheduled $scheduled';
+  }
+
+  @override
   String progressEventDue(String time) {
     return 'Due $time';
   }
 
   @override
   String get progressEventDueNote => 'Waiting for the traveler to confirm';
+
+  @override
+  String get progressEventDueNoteYou => 'Waiting for you to confirm';
 
   @override
   String progressEventScheduled(String time) {

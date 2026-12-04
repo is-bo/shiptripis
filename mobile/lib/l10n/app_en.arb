@@ -3240,6 +3240,7 @@
     }
   },
   "progressEventConfirmedBy": "Confirmed by the traveler",
+  "progressEventConfirmedByYou": "Confirmed by you",
   "progressEventEstimate": "Now expected {time}",
   "@progressEventEstimate": {
     "description": "The traveler's estimate.",
@@ -3258,6 +3259,15 @@
       }
     }
   },
+  "progressEventEstimateNoteYou": "Your estimate · scheduled {scheduled}",
+  "@progressEventEstimateNoteYou": {
+    "description": "The estimate line's second line on the traveler's own trip, with the planned time.",
+    "placeholders": {
+      "scheduled": {
+        "type": "String"
+      }
+    }
+  },
   "progressEventDue": "Due {time}",
   "@progressEventDue": {
     "description": "A step whose expected or scheduled time has passed.",
@@ -3268,6 +3278,7 @@
     }
   },
   "progressEventDueNote": "Waiting for the traveler to confirm",
+  "progressEventDueNoteYou": "Waiting for you to confirm",
   "progressEventScheduled": "Scheduled {time}",
   "@progressEventScheduled": {
     "description": "A step in the future with no estimate.",

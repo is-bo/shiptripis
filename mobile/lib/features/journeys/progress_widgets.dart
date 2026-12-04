@@ -208,6 +208,7 @@ class _JourneyProgressSectionState
             leg.events,
             mode: leg.mode,
             now: now,
+            byYou: true,
             originTimeZone: leg.originTimeZone,
             destinationTimeZone: leg.destinationTimeZone,
           ),

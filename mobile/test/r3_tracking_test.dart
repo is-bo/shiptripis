@@ -13,6 +13,7 @@ import 'package:shiptrip/core/api/api_exception.dart';
 import 'package:shiptrip/core/api/error_codes.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/session/session.dart';
+import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/progress.dart';
@@ -603,6 +604,141 @@ void main() {
       expect(find.text(l.trackingUpdateTrip), findsOneWidget);
     });
 
+    // Two legs: the first flown and landed, the second's departure overdue.
+    Map<String, dynamic> twoLegDeal({bool travelerView = false}) => _dealJson(
+      travelerView: travelerView,
+      legs: [
+        _routeLeg(
+          100,
+          0,
+          'FLIGHT',
+          'Paris',
+          'Algiers',
+          'Europe/Paris',
+          'Africa/Algiers',
+        ),
+        _routeLeg(
+          200,
+          1,
+          'DRIVE',
+          'Algiers',
+          'Oran',
+          'Africa/Algiers',
+          'Africa/Algiers',
+        ),
+      ],
+      tracking: [
+        _trackingLeg(100, 0, 'FLIGHT', [
+          _event(
+            'departed',
+            'confirmed',
+            scheduled: '2026-12-02T07:00:00Z',
+            confirmed: '2026-12-02T07:05:00Z',
+          ),
+          _event(
+            'arrived',
+            'confirmed',
+            scheduled: '2026-12-02T09:00:00Z',
+            confirmed: '2026-12-02T09:10:00Z',
+          ),
+        ]),
+        _trackingLeg(200, 1, 'DRIVE', [
+          _event('departed', 'pending', scheduled: '2026-12-02T10:00:00Z'),
+          _event(
+            'arrived',
+            'pending',
+            scheduled: '2026-12-02T14:00:00Z',
+            expected: '2026-12-02T15:00:00Z',
+          ),
+        ]),
+      ],
+    );
+    String estimateAt(String iso) => _at(iso, zone: 'Africa/Algiers');
+
+    testWidgets('the traveler reads their own steps as "you"', (tester) async {
+      await _pumpDeal(tester, twoLegDeal(travelerView: true));
+      final l = _dealL(tester);
+
+      expect(find.text(l.progressEventConfirmedByYou), findsNWidgets(2));
+      expect(find.text(l.progressEventDueNoteYou), findsOneWidget);
+      expect(
+        find.text(
+          l.progressEventEstimateNoteYou(estimateAt('2026-12-02T14:00:00Z')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.progressEventConfirmedBy), findsNothing);
+      expect(find.text(l.progressEventDueNote), findsNothing);
+      expect(
+        find.text(
+          l.progressEventEstimateNote(estimateAt('2026-12-02T14:00:00Z')),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the sender reads the same steps about the traveler', (
+      tester,
+    ) async {
+      await _pumpDeal(tester, twoLegDeal());
+      final l = _dealL(tester);
+
+      expect(find.text(l.progressEventConfirmedBy), findsNWidgets(2));
+      expect(find.text(l.progressEventDueNote), findsOneWidget);
+      expect(
+        find.text(
+          l.progressEventEstimateNote(estimateAt('2026-12-02T14:00:00Z')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l.progressEventConfirmedByYou), findsNothing);
+      expect(find.text(l.progressEventDueNoteYou), findsNothing);
+    });
+
+    testWidgets('the parcel sits at the last stop reached until it leaves', (
+      tester,
+    ) async {
+      await _pumpDeal(tester, twoLegDeal());
+      final line = tester.widget<RouteLine>(find.byType(RouteLine));
+
+      expect(
+        [for (final stop in line.stops) stop.isReached],
+        [true, true, false],
+      );
+      expect(
+        [for (final stop in line.stops) stop.isCurrent],
+        [false, true, false],
+      );
+      expect(
+        [for (final segment in line.segments) segment.isTraversed],
+        [true, false],
+      );
+    });
+
+    testWidgets('in the air, no stop is current', (tester) async {
+      await _pumpDeal(
+        tester,
+        _dealJson(
+          tracking: [
+            _trackingLeg(100, 0, 'FLIGHT', [
+              _event(
+                'departed',
+                'confirmed',
+                scheduled: '2026-12-02T10:00:00Z',
+                confirmed: '2026-12-02T10:05:00Z',
+              ),
+              _event('arrived', 'pending', scheduled: '2026-12-02T13:00:00Z'),
+            ]),
+          ],
+        ),
+      );
+      final line = tester.widget<RouteLine>(find.byType(RouteLine));
+
+      expect([for (final stop in line.stops) stop.isReached], [true, false]);
+      expect([for (final stop in line.stops) stop.isCurrent], [false, false]);
+      expect(line.segments.single.isTraversed, isFalse);
+    });
+
     testWidgets('the sender has no trip to update', (tester) async {
       await _pumpDeal(
         tester,
@@ -688,6 +824,10 @@ void main() {
 
       expect(find.text(l.progressYesFlightArrived), findsOneWidget);
       expect(find.text(l.progressYesDriveDeparted), findsNothing);
+      expect(find.text(l.progressEventConfirmedByYou), findsOneWidget);
+      expect(find.text(l.progressEventDueNoteYou), findsOneWidget);
+      expect(find.text(l.progressEventConfirmedBy), findsNothing);
+      expect(find.text(l.progressEventDueNote), findsNothing);
 
       await tester.tap(find.text(l.progressYesFlightArrived));
       await tester.pumpAndSettle();

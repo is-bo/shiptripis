@@ -5854,6 +5854,9 @@ class LAr extends L {
   String get progressEventConfirmedBy => 'أكّد ذلك المسافر';
 
   @override
+  String get progressEventConfirmedByYou => 'تم التأكيد من طرفك';
+
+  @override
   String progressEventEstimate(String time) {
     return 'يُتوقع الآن $time';
   }
@@ -5864,12 +5867,20 @@ class LAr extends L {
   }
 
   @override
+  String progressEventEstimateNoteYou(String scheduled) {
+    return 'تقديرك · المخطط $scheduled';
+  }
+
+  @override
   String progressEventDue(String time) {
     return 'كان الموعد $time';
   }
 
   @override
   String get progressEventDueNote => 'بانتظار تأكيد المسافر';
+
+  @override
+  String get progressEventDueNoteYou => 'بانتظار تأكيدك';
 
   @override
   String progressEventScheduled(String time) {

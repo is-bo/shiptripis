@@ -695,6 +695,7 @@ class _RouteSection extends StatelessWidget {
                   TrackingCard(
                     route: route,
                     tracking: tracking,
+                    byYou: !isSender,
                     serverTime: deal.serverTime,
                   )
                 else

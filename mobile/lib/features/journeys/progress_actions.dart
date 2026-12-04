@@ -162,13 +162,15 @@ String progressQuestionTimeLine(
 ///
 /// [now] is the server's clock when the payload carries one, so "due" is never
 /// decided by the phone alone. A never-reported step is muted: it is history,
-/// not a problem.
+/// not a problem. [byYou] is the traveler reading their own trip: "Confirmed
+/// by you", not "by the traveler".
 List<RouteStopNote> trackingEventNotes(
   L l,
   Locale locale,
   Iterable<TrackingEvent> events, {
   required TransportMode mode,
   required DateTime now,
+  required bool byYou,
   String? originTimeZone,
   String? destinationTimeZone,
 }) => [
@@ -179,6 +181,7 @@ List<RouteStopNote> trackingEventNotes(
       event,
       mode: mode,
       now: now,
+      byYou: byYou,
       originTimeZone: originTimeZone,
       destinationTimeZone: destinationTimeZone,
     ),
@@ -190,6 +193,7 @@ RouteStopNote? _eventNote(
   TrackingEvent event, {
   required TransportMode mode,
   required DateTime now,
+  required bool byYou,
   String? originTimeZone,
   String? destinationTimeZone,
 }) {
@@ -207,7 +211,9 @@ RouteStopNote? _eventNote(
       final when = event.confirmedAt ?? expected ?? scheduled;
       return RouteStopNote(
         text: when == null ? step : l.progressEventConfirmed(step, at(when)),
-        secondary: l.progressEventConfirmedBy,
+        secondary: byYou
+            ? l.progressEventConfirmedByYou
+            : l.progressEventConfirmedBy,
         tone: StatusTone.good,
         icon: Icons.check_circle_outline_rounded,
       );
@@ -223,6 +229,8 @@ RouteStopNote? _eventNote(
           text: l.progressEventEstimate(at(expected)),
           secondary: scheduled == null
               ? null
+              : byYou
+              ? l.progressEventEstimateNoteYou(at(scheduled))
               : l.progressEventEstimateNote(at(scheduled)),
           tone: StatusTone.action,
           icon: Icons.schedule_rounded,
@@ -231,7 +239,7 @@ RouteStopNote? _eventNote(
       if (due != null && !due.isAfter(now)) {
         return RouteStopNote(
           text: l.progressEventDue(at(due)),
-          secondary: l.progressEventDueNote,
+          secondary: byYou ? l.progressEventDueNoteYou : l.progressEventDueNote,
           tone: StatusTone.action,
           icon: Icons.hourglass_top_rounded,
         );

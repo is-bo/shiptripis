@@ -5935,6 +5935,9 @@ class LFr extends L {
   String get progressEventConfirmedBy => 'Confirmé par le voyageur';
 
   @override
+  String get progressEventConfirmedByYou => 'Confirmé par vous';
+
+  @override
   String progressEventEstimate(String time) {
     return 'Désormais prévu à $time';
   }
@@ -5945,6 +5948,11 @@ class LFr extends L {
   }
 
   @override
+  String progressEventEstimateNoteYou(String scheduled) {
+    return 'Votre estimation · prévu à $scheduled';
+  }
+
+  @override
   String progressEventDue(String time) {
     return 'Attendu à $time';
   }
@@ -5952,6 +5960,9 @@ class LFr extends L {
   @override
   String get progressEventDueNote =>
       'En attente de la confirmation du voyageur';
+
+  @override
+  String get progressEventDueNoteYou => 'En attente de votre confirmation';
 
   @override
   String progressEventScheduled(String time) {

@@ -10124,6 +10124,12 @@ abstract class L {
   /// **'Confirmed by the traveler'**
   String get progressEventConfirmedBy;
 
+  /// No description provided for @progressEventConfirmedByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed by you'**
+  String get progressEventConfirmedByYou;
+
   /// The traveler's estimate.
   ///
   /// In en, this message translates to:
@@ -10136,6 +10142,12 @@ abstract class L {
   /// **'Traveler\'s estimate · scheduled {scheduled}'**
   String progressEventEstimateNote(String scheduled);
 
+  /// The estimate line's second line on the traveler's own trip, with the planned time.
+  ///
+  /// In en, this message translates to:
+  /// **'Your estimate · scheduled {scheduled}'**
+  String progressEventEstimateNoteYou(String scheduled);
+
   /// A step whose expected or scheduled time has passed.
   ///
   /// In en, this message translates to:
@@ -10147,6 +10159,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Waiting for the traveler to confirm'**
   String get progressEventDueNote;
+
+  /// No description provided for @progressEventDueNoteYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you to confirm'**
+  String get progressEventDueNoteYou;
 
   /// A step in the future with no estimate.
   ///
