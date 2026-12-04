@@ -595,6 +595,10 @@ type FCMPayload struct {
 	// notification block, so the app's background handler receives it; iOS
 	// still gets a visible alert built from Title and Body.
 	AndroidDataOnly bool `json:"android_data_only,omitempty"`
+	// APNSCategory names the iPhone action-button set the app registered
+	// under that id (UNNotificationCategory); set only on a data-only push,
+	// whose iOS alert carries it.
+	APNSCategory string `json:"apns_category,omitempty"`
 	// Data is the FCM `data` payload — opaque key/value pairs the app
 	// uses for in-app routing (e.g. open the right chat thread).
 	Data map[string]string `json:"data,omitempty"`

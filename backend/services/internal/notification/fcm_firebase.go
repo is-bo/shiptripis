@@ -112,7 +112,8 @@ func (s *firebaseSender) Send(ctx context.Context, p FCMPayload) (SendResult, er
 		msg.APNS = &messaging.APNSConfig{
 			Payload: &messaging.APNSPayload{
 				Aps: &messaging.Aps{
-					Alert: &messaging.ApsAlert{Title: p.Title, Body: p.Body},
+					Alert:    &messaging.ApsAlert{Title: p.Title, Body: p.Body},
+					Category: p.APNSCategory,
 				},
 			},
 		}
