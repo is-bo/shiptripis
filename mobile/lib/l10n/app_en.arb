@@ -3339,6 +3339,27 @@
     }
   },
   "progressRunningLate": "I'm running late",
+  "reminderAnswerSent": "Done. Your senders can see it.",
+  "@reminderAnswerSent": {
+    "description": "The reminder's answer reached the server. It replaces the reminder notification."
+  },
+  "reminderAnswerSnoozed": "We'll ask you again at {time}.",
+  "@reminderAnswerSnoozed": {
+    "description": "The traveler asked the reminder to come back later. It replaces the reminder notification.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderAnswerAlready": "Already answered. Open Wassla to see your trip.",
+  "@reminderAnswerAlready": {
+    "description": "The reminder was answered somewhere else already. It replaces the reminder notification."
+  },
+  "reminderAnswerFailed": "We couldn't send your answer. Tap to answer in Wassla.",
+  "@reminderAnswerFailed": {
+    "description": "The reminder's answer could not reach the server; tapping the notification opens the question."
+  },
   "progressDelayTitle": "Running late?",
   "progressDelayQuestionBoard": "When do you now expect to board?",
   "progressDelayQuestionLeave": "When do you now expect to leave?",
