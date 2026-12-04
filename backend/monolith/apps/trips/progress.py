@@ -764,6 +764,7 @@ def _schedule_one(
     after_report: int | None = None,
     run_at: datetime | None = None,
     snooze: datetime | None = None,
+    job_tag: str = "",
 ) -> None:
     from apps.finance.models import ScheduledJob
     from apps.finance.services import schedule_job
@@ -777,6 +778,8 @@ def _schedule_one(
         key += f":after{after_report}"
     if snooze is not None:
         key += f":snooze{int(snooze.timestamp())}"
+    if job_tag:
+        key += f":{job_tag}"
     schedule_job(
         kind=ScheduledJob.Kind.LEG_REMINDER,
         key=key,
@@ -805,6 +808,19 @@ def schedule_leg_reminders(journey: Journey) -> None:
     for leg in JourneyLeg.objects.filter(journey=journey):
         _schedule_one(leg, Kind.DEPARTED, attempt=0)
         _schedule_one(leg, Kind.ARRIVED, attempt=0)
+
+
+def schedule_funded_leg_reminders(leg_ids) -> None:
+    """Re-arm each leg's questions now that a parcel on it is funded.
+
+    The publish-time job may already have run and stopped at
+    "no_funded_parcel". The payload stays the publish-time one, so the shared
+    event identity means a question already asked is never asked twice.
+    """
+
+    for leg in JourneyLeg.objects.filter(pk__in=leg_ids):
+        _schedule_one(leg, Kind.DEPARTED, attempt=0, job_tag="funded")
+        _schedule_one(leg, Kind.ARRIVED, attempt=0, job_tag="funded")
 
 
 def handle_leg_reminder(payload: dict) -> str:
