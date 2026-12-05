@@ -19,6 +19,7 @@ DEEP = ("#032534", "#082640", "#1E677A", "#F8F6F1", "#FFCD28", "#FFCD28")
 # Layout shifts the phone and route slightly from panel to panel.
 PANELS = (
     (NIGHT, 15, 0, False),
+    (IVORY, -10, -220, True),
     (GOLD, -21, -155, True),
     (DEEP, 12, -326, False),
     (IVORY, -18, 50, True),

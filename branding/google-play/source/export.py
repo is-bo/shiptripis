@@ -24,8 +24,9 @@ SRGB = PngImagePlugin.PngInfo()
 SRGB.add(b"sRGB", bytes([0]))
 PHONE_SIZE = (1080, 1920)
 MAX_PHONE_BYTES = 8_000_000
+REVIEW_SIZE = (2300, 2052)
 SCENES = (
-    "01-discovery", "02-parcel", "03-trip", "04-negotiation",
+    "01-discovery", "01a-trip-preview", "02-parcel", "03-trip", "04-negotiation",
     "05-verification", "06-messaging", "07-progress",
 )
 
@@ -76,7 +77,7 @@ def frame_phone(capture, locale, caption, scene):
 
 
 def screenshot_sheet(icon, feature, framed):
-    sheet = Image.new("RGB", (2024, 2052), IVORY)
+    sheet = Image.new("RGB", REVIEW_SIZE, IVORY)
     draw = ImageDraw.Draw(sheet)
     font = str(FONTS / "DMSans-Variable.ttf")
     title = ImageFont.truetype(font, 50)
@@ -86,7 +87,7 @@ def screenshot_sheet(icon, feature, framed):
     draw.text((38, 28), "Wassla  /  Google Play graphics", MIDNIGHT, font=title)
     sheet.paste(icon.resize((202, 202), Image.Resampling.LANCZOS).convert("RGB"), (38, 117))
     sheet.paste(feature.resize((414, 202), Image.Resampling.LANCZOS).convert("RGB"), (270, 117))
-    draw.text((737, 152), "21 phone graphics", MIDNIGHT, font=heading)
+    draw.text((737, 152), f"{len(framed)} phone graphics", MIDNIGHT, font=heading)
     draw.text((737, 198), "Real Flutter screens rendered with synthetic test data", MIDNIGHT, font=label)
     draw.text((737, 235), "English, French and Arabic  ·  Captions pending GP4 review", MIDNIGHT, font=label)
 
@@ -97,7 +98,8 @@ def screenshot_sheet(icon, feature, framed):
             x = 38 + col * 280
             thumb = framed[locale, scene].resize((264, 469), Image.Resampling.LANCZOS)
             sheet.paste(thumb, (x, y + 48))
-            draw.text((x, y + 525), scene[3:].capitalize(), MIDNIGHT, font=label)
+            name = scene.split("-", 1)[1].replace("-", " ").capitalize()
+            draw.text((x, y + 525), name, MIDNIGHT, font=label)
     return sheet
 
 
@@ -136,7 +138,7 @@ def main():
             path = args.output / locale / "phone-screenshots" / f"{scene}.png"
             write_png(phone, path, "RGB", PHONE_SIZE, MAX_PHONE_BYTES)
         write_png(screenshot_sheet(icon, feature, framed), args.output / "review/contact-sheet.png",
-                  "RGB", (2024, 2052))
+                  "RGB", REVIEW_SIZE)
 
 
 if __name__ == "__main__":

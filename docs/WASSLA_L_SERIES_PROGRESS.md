@@ -1258,7 +1258,7 @@ city's own; the technical admin cannot edit a trip's routes or biggest parcel. N
 
 ### Google Play graphics (2026-12-05)
 
-- The icon, feature graphic and 21 localized Flutter screenshots are in the
+- The icon, feature graphic and 24 localized Flutter screenshots are in the
   [phase record](PHASE_PLAY_GRAPHICS.md). The owner approved widget-test rendering with
   synthetic data. Compare captions with approved GP4 copy before submission.
 

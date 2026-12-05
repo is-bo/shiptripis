@@ -6,9 +6,13 @@
       "caption": "Un trajet adapté\nà votre colis",
       "alt": "Trois trajets de France vers l’Algérie avec photos des voyageurs, dates de départ et poids disponible."
     },
+    "01a-trip-preview": {
+      "caption": "Étapes et\nhoraires",
+      "alt": "Le détail montre le trajet routier de Paris à Lyon, la correspondance et le vol vers Alger, avec les horaires locaux."
+    },
     "02-parcel": {
       "caption": "Créez une\ndemande d’envoi",
-      "alt": "Le formulaire affiche les options photo, une description des vêtements et le poids du colis."
+      "alt": "Le formulaire montre une photo du pull et de l’écharpe dans un carton, ainsi que la description du colis."
     },
     "03-trip": {
       "caption": "Ajoutez\nvotre trajet",
