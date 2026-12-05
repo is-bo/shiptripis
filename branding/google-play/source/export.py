@@ -1,4 +1,4 @@
-"""Render Wassla's Play Store graphics and optionally frame Android captures."""
+"""Render Wassla's Play Store graphics and optionally frame in-app screenshots."""
 
 import argparse
 from io import BytesIO
@@ -92,7 +92,7 @@ def frame_phone(capture, header):
     size = capture.size
     require(capture.format == "PNG" and 1080 <= size[0] < size[1] <= 3840
             and 1920 <= size[1] <= size[0] * 2.3,
-            f"Expected a portrait Android PNG at 1080 x 1920 or larger: {capture.filename}")
+            f"Expected a portrait PNG at 1080 x 1920 or larger: {capture.filename}")
     phone = Image.new("RGB", PHONE_SIZE, NAVY)
     phone.paste(header, (0, 0))
     display = ImageOps.contain(capture.convert("RGB"), (968, 1620), Image.Resampling.LANCZOS)
@@ -104,43 +104,36 @@ def frame_phone(capture, header):
     return phone
 
 
-def review_sheet(icon, feature, headers):
-    sheet = Image.new("RGB", (2024, 1056), IVORY)
+def screenshot_sheet(icon, feature, framed):
+    sheet = Image.new("RGB", (2024, 2052), IVORY)
     draw = ImageDraw.Draw(sheet)
     font = str(FONTS / "DMSans-Variable.ttf")
     title = ImageFont.truetype(font, 50)
-    heading = ImageFont.truetype(font, 27)
-    label = ImageFont.truetype(font, 21)
+    heading = ImageFont.truetype(font, 28)
+    label = ImageFont.truetype(font, 22)
 
-    draw.text((38, 27), "Wassla  /  Google Play graphics", MIDNIGHT, font=title)
-    draw.text((38, 109), "App icon  ·  512 × 512", MIDNIGHT, font=heading)
-    draw.text((418, 109), "Feature graphic  ·  1024 × 500", MIDNIGHT, font=heading)
-    sheet.paste(icon.resize((332, 332), Image.Resampling.LANCZOS).convert("RGB"), (38, 152))
-    sheet.paste(feature.resize((680, 332), Image.Resampling.LANCZOS).convert("RGB"), (418, 152))
+    draw.text((38, 28), "Wassla  /  Google Play graphics", MIDNIGHT, font=title)
+    sheet.paste(icon.resize((202, 202), Image.Resampling.LANCZOS).convert("RGB"), (38, 117))
+    sheet.paste(feature.resize((414, 202), Image.Resampling.LANCZOS).convert("RGB"), (270, 117))
+    draw.text((737, 152), "21 phone graphics", MIDNIGHT, font=heading)
+    draw.text((737, 198), "Real Flutter screens rendered with synthetic test data", MIDNIGHT, font=label)
+    draw.text((737, 235), "English, French and Arabic  ·  Captions pending GP4 review", MIDNIGHT, font=label)
 
-    draw.rounded_rectangle((1156, 152, 1986, 484), radius=16, fill=MIDNIGHT)
-    draw.text((1190, 198), "PHONE SCREENSHOTS", YELLOW, font=heading)
-    draw.text((1190, 252), "7 screens per language", IVORY, font=title)
-    draw.text((1190, 333), "English, French and Arabic captions below", IVORY, font=heading)
-    draw.text((1190, 394), "Android captures pending  ·  Captions await GP4 review",
-              IVORY, font=heading)
-
-    draw.text((38, 537), "Caption proofs", MIDNIGHT, font=heading)
-    for col, scene in enumerate(SCENES):
-        x = 38 + col * 280
-        draw.text((x, 610), scene[3:].capitalize(), MIDNIGHT, font=label)
-        for row, locale in enumerate(headers):
-            y = 645 + row * 125
-            thumb = headers[locale][scene].resize((264, 61), Image.Resampling.LANCZOS)
-            sheet.paste(thumb, (x, y))
-            draw.text((x, y + 67), locale.upper(), MIDNIGHT, font=label)
+    for row, (locale, language) in enumerate((("en", "English"), ("fr", "French"), ("ar", "Arabic"))):
+        y = 354 + row * 563
+        draw.text((38, y), language, MIDNIGHT, font=heading)
+        for col, scene in enumerate(SCENES):
+            x = 38 + col * 280
+            thumb = framed[locale, scene].resize((264, 469), Image.Resampling.LANCZOS)
+            sheet.paste(thumb, (x, y + 48))
+            draw.text((x, y + 525), scene[3:].capitalize(), MIDNIGHT, font=label)
     return sheet
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=PACKAGE)
-    parser.add_argument("--captures", type=Path, help="Folder containing en, fr and ar Android PNGs")
+    parser.add_argument("--captures", type=Path, help="Folder containing en, fr and ar source PNGs")
     args = parser.parse_args()
     require(not args.captures or not args.output.resolve().is_relative_to(REPO),
             "Choose a staging output outside the repository when framing raw captures.")
@@ -172,9 +165,8 @@ def main():
         for (locale, scene), phone in framed.items():
             path = args.output / locale / "phone-screenshots" / f"{scene}.png"
             write_png(phone, path, "RGB", PHONE_SIZE, MAX_PHONE_BYTES)
-    else:
-        write_png(review_sheet(icon, feature, headers), args.output / "review/contact-sheet.png",
-                  "RGB", (2024, 1056))
+        write_png(screenshot_sheet(icon, feature, framed), args.output / "review/contact-sheet.png",
+                  "RGB", (2024, 2052))
 
 
 if __name__ == "__main__":

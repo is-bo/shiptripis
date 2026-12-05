@@ -4,15 +4,15 @@
   "phone_screenshots": {
     "01-discovery": {
       "caption": "Find a trip for your parcel",
-      "alt": "Wassla Home shows upcoming trips for the chosen route from France to Algeria."
+      "alt": "The discovery screen lists upcoming trips from France to Algeria, with route, departure and available weight."
     },
     "02-parcel": {
       "caption": "Post a parcel request",
-      "alt": "The parcel form shows the route and parcel details for a new request."
+      "alt": "The parcel form shows photo controls, a clothing description and the parcel's weight."
     },
     "03-trip": {
       "caption": "Add a trip you’re taking",
-      "alt": "The trip form shows stops and a flight or road leg for an upcoming journey."
+      "alt": "The trip form shows a road leg, transport options and the departure time."
     },
     "04-negotiation": {
       "caption": "Agree on a price",

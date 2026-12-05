@@ -4,15 +4,15 @@
   "phone_screenshots": {
     "01-discovery": {
       "caption": "Trouvez un trajet adapté",
-      "alt": "L’accueil affiche les prochains trajets pour l’itinéraire sélectionné entre la France et l’Algérie."
+      "alt": "Les trajets à venir de la France vers l’Algérie affichent l’itinéraire, le départ et le poids disponible."
     },
     "02-parcel": {
       "caption": "Créez une demande d’envoi",
-      "alt": "Le formulaire d’envoi présente le trajet et les détails du colis pour une nouvelle demande."
+      "alt": "Le formulaire affiche les options photo, une description des vêtements et le poids du colis."
     },
     "03-trip": {
       "caption": "Ajoutez votre trajet",
-      "alt": "Le formulaire de trajet montre les étapes et un segment en avion ou par la route."
+      "alt": "Le formulaire affiche une étape par la route, les modes de transport et l’heure de départ."
     },
     "04-negotiation": {
       "caption": "Convenez d’un prix",
