@@ -1,0 +1,38 @@
+{
+  "app_icon_alt": "Wassla’s ivory and yellow W on a navy square.",
+  "feature_graphic_alt": "Wassla’s wordmark beside a yellow parcel and a curved delivery route.",
+  "phone_screenshots": {
+    "01-discovery": {
+      "caption": "Find a trip\nfor your parcel",
+      "alt": "Three upcoming trips from France to Algeria with traveler photos, routes, departure dates and space left."
+    },
+    "01a-trip-preview": {
+      "caption": "See every\nstop and time",
+      "alt": "Trip details show the drive from Paris to Lyon, the transfer and the flight to Algiers, with local times."
+    },
+    "02-parcel": {
+      "caption": "Post a\nparcel request",
+      "alt": "The parcel form shows a photo of a sweater and scarf in a box and the parcel description."
+    },
+    "03-trip": {
+      "caption": "Add a trip\nyou’re taking",
+      "alt": "The trip form shows a road leg, transport options and the departure time."
+    },
+    "04-negotiation": {
+      "caption": "Agree on\na price",
+      "alt": "An offer screen shows a traveler’s counter-offer and options for replying."
+    },
+    "05-verification": {
+      "caption": "Traveler\nidentity checks",
+      "alt": "The traveler’s identity check screen explains the verification required before publishing a trip."
+    },
+    "06-messaging": {
+      "caption": "Coordinate\nin chat",
+      "alt": "A delivery chat shows the sender and traveler coordinating their pickup."
+    },
+    "07-progress": {
+      "caption": "Follow your\nparcel’s progress",
+      "alt": "The delivery timeline shows the parcel’s progress after pickup."
+    }
+  }
+}

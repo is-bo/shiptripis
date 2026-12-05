@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs>
+    <linearGradient id="field" x1="0%" y1="0%" x2="94%" y2="100%">
+      <stop id="field-start" stop-color="#021E33"/>
+      <stop id="field-end" offset="1" stop-color="#042D49"/>
+    </linearGradient>
+    <radialGradient id="pool" cx="53%" cy="65%" r="62%">
+      <stop id="pool-color" stop-color="#2382A3" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#2382A3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rail" x1="0%" y1="12%" x2="100%" y2="91%">
+      <stop stop-color="#92A7B4"/>
+      <stop offset=".16" stop-color="#445765"/>
+      <stop offset=".37" stop-color="#172832"/>
+      <stop offset=".70" stop-color="#314552"/>
+      <stop offset=".92" stop-color="#0D1822"/>
+      <stop offset="1" stop-color="#5E7180"/>
+    </linearGradient>
+    <linearGradient id="rim-light" x1="0%" y1="3%" x2="100%" y2="100%">
+      <stop stop-color="#D0DCE2"/>
+      <stop offset=".40" stop-color="#587584"/>
+      <stop offset=".72" stop-color="#203240"/>
+      <stop offset="1" stop-color="#8499A7"/>
+    </linearGradient>
+    <filter id="ambient-shadow" x="-60%" y="-30%" width="230%" height="165%">
+      <feGaussianBlur stdDeviation="49"/>
+    </filter>
+    <filter id="contact-shadow" x="-45%" y="-30%" width="200%" height="165%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <clipPath id="glass">
+      <rect id="glass-area" rx="39"/>
+    </clipPath>
+  </defs>
+
+  <g id="background">
+    <rect width="1080" height="1920" fill="url(#field)"/>
+    <rect width="1080" height="1920" fill="url(#pool)"/>
+
+    <!-- Route geometry, based on the stops and arcs in the Wassla identity. -->
+    <g id="route">
+      <path id="sweep" d="M-230 1580 C-72 1146 658 972 1035 1265 S1288 1702 1460 1130"
+            fill="none" stroke-width="276" stroke-linecap="round" opacity=".12"/>
+      <g id="contours" fill="none" stroke-width="1.6" opacity=".20">
+        <path d="M-320 1490 C-38 958 662 881 1033 1171 S1295 1672 1455 1145"/>
+        <path d="M-325 1444 C-69 960 615 835 1019 1111 S1314 1612 1450 1083"/>
+        <path d="M-319 1390 C-64 913 585 791 1002 1053 S1333 1514 1455 1019"/>
+        <path d="M-318 1584 C-91 1104 582 982 1000 1273 S1303 1791 1455 1262"/>
+        <path d="M-250 1690 C-22 1229 563 1025 979 1321 S1313 1842 1455 1325"/>
+      </g>
+      <path id="travel-line" d="M-145 1464 C-55 1325 -14 1276 58 1235 C230 1128 490 1108 635 1160 C807 1213 919 1340 1018 1412 Q1091 1466 1182 1505"
+            fill="none" stroke-width="5" stroke-linecap="round"/>
+      <g id="stops" stroke-width="3.5">
+        <circle cx="58" cy="1235" r="25" fill="none" opacity=".40"/>
+        <circle cx="58" cy="1235" r="11"/>
+        <circle cx="1018" cy="1412" r="24" fill="none" opacity=".40"/>
+        <circle cx="1018" cy="1412" r="10"/>
+      </g>
+    </g>
+  </g>
+
+  <g id="hardware">
+    <rect id="ambient" rx="78" fill="#00101E" opacity=".37" filter="url(#ambient-shadow)"/>
+    <rect id="contact" rx="65" fill="#041624" opacity=".36" filter="url(#contact-shadow)"/>
+    <g id="buttons" fill="url(#rail)" stroke="#101F2A" stroke-width="1.5">
+      <rect id="upper-button" width="11" height="99" rx="4"/>
+      <rect id="lower-button" width="11" height="103" rx="4"/>
+      <rect id="power-button" width="11" height="146" rx="4"/>
+    </g>
+    <rect id="shell" rx="67" fill="url(#rail)" stroke="#0D1B23" stroke-width="2"/>
+    <rect id="rim" rx="64" fill="none" stroke="url(#rim-light)" stroke-width="3"/>
+    <rect id="bezel" rx="51" fill="#101921" stroke="#0D1319" stroke-width="2"/>
+    <image id="capture" clip-path="url(#glass)"/>
+    <rect id="glass-edge" rx="39" fill="none" stroke="#040C15" stroke-width="1.5" opacity=".65"/>
+  </g>
+
+  <g id="caption">
+    <text id="line-one" x="76" y="207" font-family="Fraunces" font-weight="600" font-size="107"/>
+    <text id="line-two" x="76" y="318" font-family="Fraunces" font-weight="600" font-size="107"/>
+  </g>
+  <svg id="mark" x="898" y="58" width="104" height="50" viewBox="165 483 1260 610"/>
+</svg>

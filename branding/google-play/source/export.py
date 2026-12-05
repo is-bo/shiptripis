@@ -1,0 +1,145 @@
+"""Render Wassla's Play Store graphics and optionally frame in-app screenshots."""
+
+import argparse
+from io import BytesIO
+import json
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
+from resvg_py import svg_to_bytes
+
+from phone_layout import by_id, compose
+
+SOURCE = Path(__file__).resolve().parent
+PACKAGE = SOURCE.parent
+REPO = PACKAGE.parents[1]
+FONTS = REPO / "mobile/assets/fonts"
+SVG = "{http://www.w3.org/2000/svg}"
+ET.register_namespace("", SVG[1:-1])
+
+MIDNIGHT = "#021E33"
+IVORY = "#F8F6F1"
+SRGB = PngImagePlugin.PngInfo()
+SRGB.add(b"sRGB", bytes([0]))
+PHONE_SIZE = (1080, 1920)
+MAX_PHONE_BYTES = 8_000_000
+REVIEW_SIZE = (2300, 2052)
+SCENES = (
+    "01-discovery", "01a-trip-preview", "02-parcel", "03-trip", "04-negotiation",
+    "05-verification", "06-messaging", "07-progress",
+)
+
+
+def render(svg, font=None):
+    return Image.open(BytesIO(svg_to_bytes(
+        svg_string=ET.tostring(svg, encoding="unicode"),
+        skip_system_fonts=True,
+        font_files=[str(font)] if font else [],
+    ))).convert("RGBA")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def write_png(image, path, mode, size, limit=None):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.convert(mode).save(path, optimize=True, pnginfo=SRGB)
+    with Image.open(path) as exported:
+        exported.verify()
+    with Image.open(path) as exported:
+        require((exported.format, exported.mode, exported.size) == ("PNG", mode, size),
+                f"Unexpected PNG format or dimensions: {path}")
+        require(exported.info.get("srgb") == 0, f"Missing sRGB tag: {path}")
+        if mode == "RGBA":
+            require(exported.getchannel("A").getextrema() == (255, 255),
+                    f"The app icon must be full bleed: {path}")
+    byte_count = path.stat().st_size
+    require(limit is None or byte_count <= limit, f"PNG is too large: {path}")
+    print(f"{path} | {size[0]} x {size[1]} | {mode} PNG | {byte_count:,} bytes")
+
+
+def frame_phone(capture, locale, caption, scene):
+    svg, family = compose(
+        SOURCE / "phone-graphic.svg", PACKAGE.parent / "wassla/02_app_icon",
+        capture, locale, caption, SCENES.index(scene),
+    )
+    font = FONTS / f"{family}-Variable.ttf"
+    text_layer = ET.Element(f"{SVG}svg", svg.attrib)
+    text_layer.append(by_id(svg, "caption"))
+    bounds = render(text_layer, font).getbbox()
+    require(bounds and bounds[0] >= 60 and bounds[2] <= 1020 and
+            bounds[1] >= 107 and bounds[3] <= 366,
+            f"{locale} caption does not fit: {caption!r}")
+    return render(svg, font).convert("RGB")
+
+
+def screenshot_sheet(icon, feature, framed):
+    sheet = Image.new("RGB", REVIEW_SIZE, IVORY)
+    draw = ImageDraw.Draw(sheet)
+    font = str(FONTS / "DMSans-Variable.ttf")
+    title = ImageFont.truetype(font, 50)
+    heading = ImageFont.truetype(font, 28)
+    label = ImageFont.truetype(font, 22)
+
+    draw.text((38, 28), "Wassla  /  Google Play graphics", MIDNIGHT, font=title)
+    sheet.paste(icon.resize((202, 202), Image.Resampling.LANCZOS).convert("RGB"), (38, 117))
+    sheet.paste(feature.resize((414, 202), Image.Resampling.LANCZOS).convert("RGB"), (270, 117))
+    draw.text((737, 152), f"{len(framed)} phone graphics", MIDNIGHT, font=heading)
+    draw.text((737, 198), "Real Flutter screens rendered with synthetic test data", MIDNIGHT, font=label)
+    draw.text((737, 235), "English, French and Arabic  ·  Captions pending GP4 review", MIDNIGHT, font=label)
+
+    for row, (locale, language) in enumerate((("en", "English"), ("fr", "French"), ("ar", "Arabic"))):
+        y = 354 + row * 563
+        draw.text((38, y), language, MIDNIGHT, font=heading)
+        for col, scene in enumerate(SCENES):
+            x = 38 + col * 280
+            thumb = framed[locale, scene].resize((264, 469), Image.Resampling.LANCZOS)
+            sheet.paste(thumb, (x, y + 48))
+            name = scene.split("-", 1)[1].replace("-", " ").capitalize()
+            draw.text((x, y + 525), name, MIDNIGHT, font=label)
+    return sheet
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=PACKAGE)
+    parser.add_argument("--captures", type=Path, help="Folder containing en, fr and ar source PNGs")
+    args = parser.parse_args()
+    require(not args.captures or not args.output.resolve().is_relative_to(REPO),
+            "Choose a staging output outside the repository when framing raw captures.")
+
+    localized = {}
+    for locale in ("en", "fr", "ar"):
+        copy = json.loads((PACKAGE / locale / "copy.json").read_text(encoding="utf-8"))
+        shots = copy["phone_screenshots"]
+        require(tuple(shots) == SCENES, f"Unexpected screenshot slots for {locale}")
+        alt_texts = [copy["app_icon_alt"], copy["feature_graphic_alt"]]
+        alt_texts.extend(shot["alt"] for shot in shots.values())
+        require(all(0 < len(alt) <= 140 for alt in alt_texts), f"Invalid alt text for {locale}")
+        localized[locale] = shots
+
+    if args.captures:
+        # Validate and frame the complete set before writing any store screenshots.
+        framed = {}
+        for locale, scenes in localized.items():
+            for scene, shot in scenes.items():
+                with Image.open(args.captures / locale / f"{scene}.png") as capture:
+                    framed[locale, scene] = frame_phone(capture, locale, shot["caption"], scene)
+
+    icon = render(ET.parse(SOURCE / "app-icon.svg").getroot())
+    feature = render(ET.parse(SOURCE / "feature-graphic.svg").getroot())
+    write_png(icon, args.output / "shared/app-icon/wassla.png", "RGBA", (512, 512), 1_024_000)
+    write_png(feature, args.output / "shared/feature-graphic/wassla.png", "RGB", (1024, 500))
+    if args.captures:
+        for (locale, scene), phone in framed.items():
+            path = args.output / locale / "phone-screenshots" / f"{scene}.png"
+            write_png(phone, path, "RGB", PHONE_SIZE, MAX_PHONE_BYTES)
+        write_png(screenshot_sheet(icon, feature, framed), args.output / "review/contact-sheet.png",
+                  "RGB", REVIEW_SIZE)
+
+
+if __name__ == "__main__":
+    main()
