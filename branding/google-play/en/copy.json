@@ -1,0 +1,34 @@
+{
+  "app_icon_alt": "Wassla’s ivory and yellow W on a navy square.",
+  "feature_graphic_alt": "Wassla’s wordmark beside a yellow parcel and a curved delivery route.",
+  "phone_screenshots": {
+    "01-discovery": {
+      "caption": "Find a trip for your parcel",
+      "alt": "Wassla Home shows upcoming trips for the chosen route from France to Algeria."
+    },
+    "02-parcel": {
+      "caption": "Post a parcel request",
+      "alt": "The parcel form shows the route and parcel details for a new request."
+    },
+    "03-trip": {
+      "caption": "Add a trip you’re taking",
+      "alt": "The trip form shows stops and a flight or road leg for an upcoming journey."
+    },
+    "04-negotiation": {
+      "caption": "Agree on a price",
+      "alt": "An offer screen shows a traveler’s counter-offer and options for replying."
+    },
+    "05-verification": {
+      "caption": "Traveler identity checks",
+      "alt": "The traveler’s identity check screen explains the verification required before publishing a trip."
+    },
+    "06-messaging": {
+      "caption": "Coordinate in chat",
+      "alt": "A delivery chat shows the sender and traveler coordinating their pickup."
+    },
+    "07-progress": {
+      "caption": "Follow delivery progress",
+      "alt": "The delivery timeline shows the parcel’s progress after pickup."
+    }
+  }
+}

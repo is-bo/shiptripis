@@ -1256,6 +1256,12 @@ Only the traveler's own wrong codes count toward the lockout; a nearby airport i
 city's own; the technical admin cannot edit a trip's routes or biggest parcel. No migration. See the
 [phase record](PHASE_BOOKINGS_LAUNCH_BLOCKERS.md).
 
+### Google Play graphics (2026-12-05)
+
+- Icon, feature graphic, three-language caption proofs and capture handoff are in the
+  [phase record](PHASE_PLAY_GRAPHICS.md). Store screenshots await Android capture in a synthetic
+  test environment. Compare captions with approved GP4 copy before submission.
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

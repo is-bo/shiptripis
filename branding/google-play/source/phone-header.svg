@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="248" viewBox="0 0 1080 248">
+  <defs>
+    <linearGradient id="canvas" x2="1" y2="0">
+      <stop stop-color="#021E33"/>
+      <stop offset="1" stop-color="#042D49"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="248" fill="url(#canvas)"/>
+  <g id="route" transform="translate(0 0)">
+    <path d="M74 190h83l27-18h66" fill="none" stroke="#FFCD28" stroke-width="3"/>
+    <circle cx="74" cy="190" r="5" fill="#FFCD28"/>
+    <circle cx="250" cy="172" r="5" fill="#042D49" stroke="#FFCD28" stroke-width="3"/>
+  </g>
+  <text id="caption" x="74" y="132" fill="#F8F6F1" font-size="70"
+        font-weight="600" font-family="Fraunces">Caption</text>
+</svg>

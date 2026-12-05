@@ -1,5 +1,11 @@
 # Waçla V1 Implementation Status
 
+## Wassla Google Play graphics (2026-12-05)
+
+- Store icon, feature graphic, editable artwork and a three-language caption proof are ready for
+  owner review. Phone captures and GP4 copy review are pending. See the
+  [phase record](PHASE_PLAY_GRAPHICS.md).
+
 ## Wassla round 3: trip reminders reach the traveler (2026-12-04)
 
 - A parcel paid after its leg's question was due is now asked about: funding records the leg's

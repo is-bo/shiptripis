@@ -1,0 +1,34 @@
+{
+  "app_icon_alt": "Le W ivoire et jaune de Wassla sur un carré bleu marine.",
+  "feature_graphic_alt": "Le logo Wassla à côté d’un colis jaune et d’un itinéraire en courbe.",
+  "phone_screenshots": {
+    "01-discovery": {
+      "caption": "Trouvez un trajet adapté",
+      "alt": "L’accueil affiche les prochains trajets pour l’itinéraire sélectionné entre la France et l’Algérie."
+    },
+    "02-parcel": {
+      "caption": "Créez une demande d’envoi",
+      "alt": "Le formulaire d’envoi présente le trajet et les détails du colis pour une nouvelle demande."
+    },
+    "03-trip": {
+      "caption": "Ajoutez votre trajet",
+      "alt": "Le formulaire de trajet montre les étapes et un segment en avion ou par la route."
+    },
+    "04-negotiation": {
+      "caption": "Convenez d’un prix",
+      "alt": "L’écran de l’offre affiche la contre-proposition du voyageur et les options de réponse."
+    },
+    "05-verification": {
+      "caption": "Vérification des voyageurs",
+      "alt": "L’écran explique la vérification d’identité requise avant la publication d’un trajet."
+    },
+    "06-messaging": {
+      "caption": "Échangez par message",
+      "alt": "L’expéditeur et le voyageur organisent la remise du colis dans la messagerie."
+    },
+    "07-progress": {
+      "caption": "Suivez votre livraison",
+      "alt": "La chronologie présente l’avancement de la livraison après la prise en charge du colis."
+    }
+  }
+}
