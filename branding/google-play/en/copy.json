@@ -4,7 +4,7 @@
   "phone_screenshots": {
     "01-discovery": {
       "caption": "Find a trip\nfor your parcel",
-      "alt": "The discovery screen lists upcoming trips from France to Algeria, with route, departure and available weight."
+      "alt": "Three upcoming trips from France to Algeria with traveler photos, routes, departure dates and space left."
     },
     "02-parcel": {
       "caption": "Post a\nparcel request",

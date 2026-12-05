@@ -29,13 +29,16 @@ submission. GP4 wording and final listing approval remain with Ismail.
 
 | File stem | Screen and synthetic state |
 | --- | --- |
-| `01-discovery` | Trips leaving soon shows three trips from France to Algeria. |
+| `01-discovery` | Trips leaving soon shows Paris to Algiers, Lyon to Oran and Marseille to Constantine with synthetic traveler portraits and different departure dates. |
 | `02-parcel` | Send a parcel shows a clothing description, weight and photo controls. |
 | `03-trip` | Add a journey shows the first road leg and its timing controls. |
 | `04-negotiation` | Offer history shows a traveler’s counter-offer and response controls. |
 | `05-verification` | Identity check explains verification and shows empty document-upload controls. |
 | `06-messaging` | A delivery chat shows a short synthetic pickup conversation. |
 | `07-progress` | A parcel after pickup shows a confirmed boarding step and scheduled arrival. |
+
+The discovery portrait PNGs and generation prompts are in [demo-avatars](source/demo-avatars/README.md).
+The portraits were generated for these examples and served locally through the app’s avatar component.
 
 All 21 renders passed the local widget harness. The export checks cover dimensions, PNG mode,
 an sRGB tag and file size. The review sheet covers the rendered captions, privacy and app
