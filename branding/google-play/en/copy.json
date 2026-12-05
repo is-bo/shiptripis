@@ -3,31 +3,31 @@
   "feature_graphic_alt": "Wassla’s wordmark beside a yellow parcel and a curved delivery route.",
   "phone_screenshots": {
     "01-discovery": {
-      "caption": "Find a trip for your parcel",
+      "caption": "Find a trip\nfor your parcel",
       "alt": "The discovery screen lists upcoming trips from France to Algeria, with route, departure and available weight."
     },
     "02-parcel": {
-      "caption": "Post a parcel request",
+      "caption": "Post a\nparcel request",
       "alt": "The parcel form shows photo controls, a clothing description and the parcel's weight."
     },
     "03-trip": {
-      "caption": "Add a trip you’re taking",
+      "caption": "Add a trip\nyou’re taking",
       "alt": "The trip form shows a road leg, transport options and the departure time."
     },
     "04-negotiation": {
-      "caption": "Agree on a price",
+      "caption": "Agree on\na price",
       "alt": "An offer screen shows a traveler’s counter-offer and options for replying."
     },
     "05-verification": {
-      "caption": "Traveler identity checks",
+      "caption": "Traveler\nidentity checks",
       "alt": "The traveler’s identity check screen explains the verification required before publishing a trip."
     },
     "06-messaging": {
-      "caption": "Coordinate in chat",
+      "caption": "Coordinate\nin chat",
       "alt": "A delivery chat shows the sender and traveler coordinating their pickup."
     },
     "07-progress": {
-      "caption": "Follow delivery progress",
+      "caption": "Follow your\nparcel’s progress",
       "alt": "The delivery timeline shows the parcel’s progress after pickup."
     }
   }

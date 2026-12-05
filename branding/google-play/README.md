@@ -15,7 +15,8 @@ Use both shared graphics for all three languages.
 The captions and alt text are in [English](en/copy.json), [French](fr/copy.json) and
 [Arabic](ar/copy.json). The captions are drafts pending a comparison with approved GP4 copy.
 Latin captions use Fraunces. Arabic captions use Noto Sans Arabic with right-aligned text
-and a mirrored route accent.
+and a mirrored route accent. The real app render fills the glass of an unbranded handset.
+The campaign uses navy, yellow and ivory backgrounds with a route line behind the handset.
 
 ## Screenshot provenance
 
@@ -43,8 +44,8 @@ directionality across all three languages.
 ## Edit and export
 
 The [editable SVGs and exporter](source/) use the repository’s bundled fonts. The icon and
-feature SVGs open directly in a vector editor. Edit `phone-header.svg` for framing and the
-localized JSON files for captions. The review ZIP includes the unframed Flutter PNGs in `raw/`,
+feature SVGs open directly in a vector editor. Edit `phone-graphic.svg` for the handset and the route artwork, `phone_layout.py` for the locale
+and scene placements, and the localized JSON files for caption line breaks. The review ZIP includes the unframed Flutter PNGs in `raw/`,
 organized by locale, so that captions and framing can be regenerated without fetching application
 data.
 
@@ -68,5 +69,6 @@ full Flutter viewport visible and use only synthetic test data.
 - Feature graphic. 1024 × 500, JPEG or opaque 24-bit PNG. [Play Console graphic requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en#feature_graphic)
 - Phone screenshots. 2–8 images per locale, opaque 24-bit PNG or JPEG, up to 8 MB each, 320–3840 px
   per side, with the long side at most 2.3 times the short side. The seven 1080 × 1920 images per
-  locale meet the count, size and 9:16 aspect guidance. The caption header takes 13% of the canvas.
-  [Play Console screenshot requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en#screenshots)
+  locale meet the count, size and 9:16 aspect guidance. The two-line captions stay in the upper fifth of the canvas. Google recommends avoiding
+  device imagery. The requested handset treatment uses an unbranded frame and the ZIP retains
+  unframed source PNGs. [Play Console screenshot requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en#screenshots)

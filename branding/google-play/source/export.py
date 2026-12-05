@@ -6,8 +6,10 @@ import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps, PngImagePlugin
+from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 from resvg_py import svg_to_bytes
+
+from phone_layout import by_id, compose
 
 SOURCE = Path(__file__).resolve().parent
 PACKAGE = SOURCE.parent
@@ -17,19 +19,15 @@ SVG = "{http://www.w3.org/2000/svg}"
 ET.register_namespace("", SVG[1:-1])
 
 MIDNIGHT = "#021E33"
-NAVY = "#042D49"
 IVORY = "#F8F6F1"
-YELLOW = "#FFCD28"
 SRGB = PngImagePlugin.PngInfo()
 SRGB.add(b"sRGB", bytes([0]))
 PHONE_SIZE = (1080, 1920)
-HEADER_HEIGHT = 248
 MAX_PHONE_BYTES = 8_000_000
 SCENES = (
     "01-discovery", "02-parcel", "03-trip", "04-negotiation",
     "05-verification", "06-messaging", "07-progress",
 )
-
 
 
 def render(svg, font=None):
@@ -62,46 +60,19 @@ def write_png(image, path, mode, size, limit=None):
     print(f"{path} | {size[0]} x {size[1]} | {mode} PNG | {byte_count:,} bytes")
 
 
-def phone_header(locale, caption):
-    svg = ET.parse(SOURCE / "phone-header.svg").getroot()
-    text = svg.find(f"{SVG}text")
-    text.text = caption
-    font = FONTS / "Fraunces-Variable.ttf"
-    if locale == "ar":
-        text.attrib.update({
-            "x": "1006", "direction": "rtl", "font-family": "Noto Sans Arabic",
-            "font-size": "65", "text-anchor": "end",
-        })
-        svg.find(f"{SVG}g").set("transform", "translate(1080) scale(-1 1)")
-        font = FONTS / "NotoSansArabic-Variable.ttf"
-    # Check the rendered glyph bounds using the same font and layout as the export.
-    background = svg.find(f"{SVG}rect")
-    motif = svg.find(f"{SVG}g")
-    svg.remove(background)
-    svg.remove(motif)
-    bounds = render(svg, font).getbbox()
-    require(bounds and bounds[0] >= 48 and bounds[2] <= 1032 and
-            bounds[1] >= 37 and bounds[3] <= 163,
-            f"{locale} caption does not fit the header: {caption}")
-    svg.insert(1, background)
-    svg.insert(2, motif)
+def frame_phone(capture, locale, caption, scene):
+    svg, family = compose(
+        SOURCE / "phone-graphic.svg", PACKAGE.parent / "wassla/02_app_icon",
+        capture, locale, caption, SCENES.index(scene),
+    )
+    font = FONTS / f"{family}-Variable.ttf"
+    text_layer = ET.Element(f"{SVG}svg", svg.attrib)
+    text_layer.append(by_id(svg, "caption"))
+    bounds = render(text_layer, font).getbbox()
+    require(bounds and bounds[0] >= 60 and bounds[2] <= 1020 and
+            bounds[1] >= 107 and bounds[3] <= 366,
+            f"{locale} caption does not fit: {caption!r}")
     return render(svg, font).convert("RGB")
-
-
-def frame_phone(capture, header):
-    size = capture.size
-    require(capture.format == "PNG" and 1080 <= size[0] < size[1] <= 3840
-            and 1920 <= size[1] <= size[0] * 2.3,
-            f"Expected a portrait PNG at 1080 x 1920 or larger: {capture.filename}")
-    phone = Image.new("RGB", PHONE_SIZE, NAVY)
-    phone.paste(header, (0, 0))
-    display = ImageOps.contain(capture.convert("RGB"), (968, 1620), Image.Resampling.LANCZOS)
-    x = (PHONE_SIZE[0] - display.width) // 2
-    y = HEADER_HEIGHT + 16
-    ImageDraw.Draw(phone).rectangle((x - 2, y - 2, x + display.width + 1, y + display.height + 1),
-                                    outline="#436379", width=2)
-    phone.paste(display, (x, y))
-    return phone
 
 
 def screenshot_sheet(icon, feature, framed):
@@ -138,7 +109,7 @@ def main():
     require(not args.captures or not args.output.resolve().is_relative_to(REPO),
             "Choose a staging output outside the repository when framing raw captures.")
 
-    headers = {}
+    localized = {}
     for locale in ("en", "fr", "ar"):
         copy = json.loads((PACKAGE / locale / "copy.json").read_text(encoding="utf-8"))
         shots = copy["phone_screenshots"]
@@ -146,16 +117,15 @@ def main():
         alt_texts = [copy["app_icon_alt"], copy["feature_graphic_alt"]]
         alt_texts.extend(shot["alt"] for shot in shots.values())
         require(all(0 < len(alt) <= 140 for alt in alt_texts), f"Invalid alt text for {locale}")
-        headers[locale] = {scene: phone_header(locale, shot["caption"])
-                           for scene, shot in shots.items()}
+        localized[locale] = shots
 
     if args.captures:
         # Validate and frame the complete set before writing any store screenshots.
         framed = {}
-        for locale, scenes in headers.items():
-            for scene, header in scenes.items():
+        for locale, scenes in localized.items():
+            for scene, shot in scenes.items():
                 with Image.open(args.captures / locale / f"{scene}.png") as capture:
-                    framed[locale, scene] = frame_phone(capture, header)
+                    framed[locale, scene] = frame_phone(capture, locale, shot["caption"], scene)
 
     icon = render(ET.parse(SOURCE / "app-icon.svg").getroot())
     feature = render(ET.parse(SOURCE / "feature-graphic.svg").getroot())

@@ -3,31 +3,31 @@
   "feature_graphic_alt": "Le logo Wassla à côté d’un colis jaune et d’un itinéraire en courbe.",
   "phone_screenshots": {
     "01-discovery": {
-      "caption": "Trouvez un trajet adapté",
+      "caption": "Un trajet adapté\nà votre colis",
       "alt": "Les trajets à venir de la France vers l’Algérie affichent l’itinéraire, le départ et le poids disponible."
     },
     "02-parcel": {
-      "caption": "Créez une demande d’envoi",
+      "caption": "Créez une\ndemande d’envoi",
       "alt": "Le formulaire affiche les options photo, une description des vêtements et le poids du colis."
     },
     "03-trip": {
-      "caption": "Ajoutez votre trajet",
+      "caption": "Ajoutez\nvotre trajet",
       "alt": "Le formulaire affiche une étape par la route, les modes de transport et l’heure de départ."
     },
     "04-negotiation": {
-      "caption": "Convenez d’un prix",
+      "caption": "Convenez\nd’un prix",
       "alt": "L’écran de l’offre affiche la contre-proposition du voyageur et les options de réponse."
     },
     "05-verification": {
-      "caption": "Vérification des voyageurs",
+      "caption": "Vérification\ndes voyageurs",
       "alt": "L’écran explique la vérification d’identité requise avant la publication d’un trajet."
     },
     "06-messaging": {
-      "caption": "Échangez par message",
+      "caption": "Échangez\npar message",
       "alt": "L’expéditeur et le voyageur organisent la remise du colis dans la messagerie."
     },
     "07-progress": {
-      "caption": "Suivez votre livraison",
+      "caption": "Suivez\nvotre livraison",
       "alt": "La chronologie présente l’avancement de la livraison après la prise en charge du colis."
     }
   }
