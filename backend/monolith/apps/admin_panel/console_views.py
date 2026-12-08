@@ -726,6 +726,8 @@ def users(request):
         queryset = queryset.filter(is_active=True, is_banned=False)
     elif account == "restricted":
         queryset = queryset.filter(Q(is_active=False) | Q(is_banned=True))
+    elif account == "deletion":
+        queryset = queryset.filter(deletion_requests__status="open")
     page_obj = _page(request, queryset)
     rows = []
     kyc_labels = dict(KycSubmission.Status.choices)
@@ -784,7 +786,11 @@ def users(request):
         page_obj=page_obj,
         empty_title="No users found",
         empty_text="Try a different name, email or account filter.",
-        filter_choices=(("active", "Active"), ("restricted", "Restricted")),
+        filter_choices=(
+            ("active", "Active"),
+            ("restricted", "Restricted"),
+            ("deletion", "Deletion requested"),
+        ),
         search_placeholder="Search name or email",
     )
 

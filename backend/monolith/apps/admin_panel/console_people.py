@@ -51,6 +51,8 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.deletion import blockers_for
+from apps.accounts.models import AccountDeletionRequest
 from apps.core.admin_display import format_eur, humanize_action, humanize_object
 from apps.deals.activity import ACTIVE, ACTIVITY_STATES, CANCELLED, COMPLETED, activity_q
 from apps.deals.models import Deal, DealTermsSnapshot
@@ -486,6 +488,27 @@ def _payout_readiness(person):
     }
 
 
+def _deletion_request(person):
+    """The person's latest deletion request and what still blocks it now."""
+
+    record = (
+        AccountDeletionRequest.objects.filter(user=person)
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+    if record is None:
+        return None
+    return {
+        "reference": record.reference,
+        "open": record.status == AccountDeletionRequest.Status.OPEN,
+        "state": record.get_status_display(),
+        "tone": "bad" if record.status == AccountDeletionRequest.Status.OPEN else "mute",
+        "requested_at": record.created_at,
+        "completed_at": record.completed_at,
+        "blockers": [code.replace("_", " ") for code in blockers_for(person)],
+    }
+
+
 def build_overview(request, person, caps, header, source):
     facts, attention = [], []
 
@@ -596,6 +619,7 @@ def build_overview(request, person, caps, header, source):
         "issues": issues,
         "deals": deals,
         "uses": uses,
+        "deletion": _deletion_request(person),
     }
 
 

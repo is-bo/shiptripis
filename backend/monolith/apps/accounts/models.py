@@ -354,3 +354,67 @@ class UserBlock(models.Model):
 
     def __str__(self) -> str:
         return f"UserBlock({self.blocker_id} blocks {self.blocked_id})"
+
+
+#: The characters a deletion reference may use: no 0/O, 1/I or L, so a
+#: reference read aloud or copied by hand cannot become another one.
+DELETION_REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+
+def new_deletion_reference() -> str:
+    """A short human-readable reference for an account deletion request."""
+
+    return "DEL-" + "".join(
+        secrets.choice(DELETION_REFERENCE_ALPHABET) for _ in range(8)
+    )
+
+
+class AccountDeletionRequest(models.Model):
+    """A member asked to delete their account while a blocker still stands.
+
+    It keeps the reference the app and the console show, and the blockers as
+    they were last seen; `apps.accounts.deletion` refreshes them on every
+    repeat and completes the row in the transaction that erases the account.
+    A deletion with no prior request creates no row.
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        COMPLETED = "completed", "Completed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="deletion_requests",
+    )
+    reference = models.CharField(
+        max_length=16, unique=True, default=new_deletion_reference
+    )
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.OPEN
+    )
+    #: The blocker codes (`apps.accounts.deletion.BLOCKERS`) last seen.
+    blockers = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "accounts_deletion_request"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user",),
+                condition=models.Q(status="open"),
+                name="accounts_deletion_request_one_open",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="open", completed_at__isnull=True)
+                    | models.Q(status="completed", completed_at__isnull=False)
+                ),
+                name="accounts_deletion_request_completed_at",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.reference} ({self.status})"

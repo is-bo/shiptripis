@@ -101,6 +101,7 @@ class AccountDeletionTests(AcceptanceWorld, TestCase):
                 "blockers": [],
                 "password_required": True,
                 "apple_authorization_required": False,
+                "request": None,
             },
         )
 

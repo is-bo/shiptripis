@@ -41,7 +41,12 @@ from django.db.models import Q
 from django.utils import timezone
 
 from . import apple_revoke, photos, sessions
-from .models import EmailVerificationCode, OAuthIdentity, PasswordResetCode
+from .models import (
+    AccountDeletionRequest,
+    EmailVerificationCode,
+    OAuthIdentity,
+    PasswordResetCode,
+)
 
 #: An open request: posted (or waiting for its deposit) and not yet closed.
 BLOCKER_REQUESTS = "open_requests"
@@ -105,6 +110,7 @@ class DeletionCheck:
     blockers: tuple[str, ...]
     password_required: bool
     apple_authorization_required: bool
+    request: AccountDeletionRequest | None
 
 
 def blockers_for(user) -> tuple[str, ...]:
@@ -163,11 +169,20 @@ def hold_active_member(user_id: int) -> bool:
     )
 
 
+def open_request(user) -> AccountDeletionRequest | None:
+    """The member's open deletion request, if a blocked attempt opened one."""
+
+    return AccountDeletionRequest.objects.filter(
+        user=user, status=AccountDeletionRequest.Status.OPEN
+    ).first()
+
+
 def check(user) -> DeletionCheck:
     return DeletionCheck(
         blockers=blockers_for(user),
         password_required=user.has_usable_password(),
         apple_authorization_required=has_apple_identity(user),
+        request=open_request(user),
     )
 
 
@@ -186,7 +201,7 @@ def delete_account(user, *, password: str = "", apple_authorization_code: str = 
         raise AccountDeletionRefused("password_incorrect", 400)
     blockers = blockers_for(user)
     if blockers:
-        raise AccountDeletionRefused("account_deletion_blocked", 409, blockers=list(blockers))
+        raise _blocked(user, blockers)
     apple_subject = (
         OAuthIdentity.objects.filter(user=user, provider=OAuthIdentity.Provider.APPLE)
         .values_list("subject", flat=True)
@@ -204,6 +219,7 @@ def delete_account(user, *, password: str = "", apple_authorization_code: str = 
         except apple_revoke.AppleRevokeUnavailable as exc:
             raise AccountDeletionRefused("apple_revoke_unavailable", 503) from exc
 
+    refusal = None
     with transaction.atomic():
         locked = (
             get_user_model()
@@ -215,10 +231,44 @@ def delete_account(user, *, password: str = "", apple_authorization_code: str = 
             raise AccountDeletionRefused("account_deleted", 410)
         blockers = blockers_for(locked)
         if blockers:
-            raise AccountDeletionRefused(
-                "account_deletion_blocked", 409, blockers=list(blockers)
-            )
-        _erase(locked)
+            # Raised after the atomic block commits the request it keeps.
+            refusal = _record_blocked(locked, blockers)
+        else:
+            _erase(locked)
+    if refusal is not None:
+        raise refusal
+
+
+def _blocked(user, blockers) -> AccountDeletionRefused:
+    """Record the member's blocked attempt, then build the refusal.
+
+    The member row is locked the way deletion locks it, so two blocked
+    attempts share one request and a deletion committing meanwhile wins.
+    """
+
+    with transaction.atomic():
+        if not hold_active_member(user.pk):
+            return AccountDeletionRefused("account_deleted", 410)
+        return _record_blocked(user, blockers)
+
+
+def _record_blocked(user, blockers) -> AccountDeletionRefused:
+    """Get or create the user's open request with these blockers; lock held."""
+
+    codes = list(blockers)
+    request = open_request(user)
+    if request is None:
+        request = AccountDeletionRequest.objects.create(user=user, blockers=codes)
+    else:
+        request.blockers = codes
+        request.save(update_fields=("blockers", "updated_at"))
+    return AccountDeletionRefused(
+        "account_deletion_blocked",
+        409,
+        blockers=codes,
+        request_reference=request.reference,
+        requested_at=request.created_at.isoformat(),
+    )
 
 
 def _erase(user) -> None:
@@ -233,6 +283,13 @@ def _erase(user) -> None:
     from apps.notifications.outbox import cancel_message
 
     sessions.write_password(user, None)
+    AccountDeletionRequest.objects.filter(
+        user=user, status=AccountDeletionRequest.Status.OPEN
+    ).update(
+        status=AccountDeletionRequest.Status.COMPLETED,
+        completed_at=timezone.now(),
+        updated_at=timezone.now(),
+    )
     PushDevice.objects.filter(user=user).delete()
     Notification.objects.filter(recipient=user).delete()
     NotificationPreference.objects.filter(user=user).delete()

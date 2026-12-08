@@ -348,8 +348,14 @@ class AnswerTests(TestCase):
         assert readable == {"person", "request", "journey", "deal", "dispute", "problem"}
         queues = {row["code"]: row["count_only"] for row in guide["may_read"]["queues"]}
         # L16 adds "Changes waiting for your confirmation" to every work list:
-        # the admin's own, a count and a link only.
-        assert queues == {"disputes": False, "problems": False, "helper_changes": True}
+        # the admin's own, a count and a link only. A3 adds the deletion
+        # requests Support can act on, a count and a link to People.
+        assert queues == {
+            "disputes": False,
+            "problems": False,
+            "deletion_requests": True,
+            "helper_changes": True,
+        }
         assert len(guide["rules"]) >= 5
 
 
