@@ -64,3 +64,13 @@ pause a journey but not a parcel request.
   on your own; report bodies per kind; block confirms, calls and refreshes; guests sign in first;
   refusals show the designed copy; Arabic at a small phone. Whole app suite 2461 passed.
 - `test_guest_access.py` updated for the new routes; K7 query budget `admin.overview` 22 to 23.
+
+## Screens (360 px)
+
+| Screen | English | Arabic |
+| --- | --- | --- |
+| Trip details with the menu | [en](screenshots/play-a/a2-1-trip-details-en.png) | [ar](screenshots/play-a/a2-1-trip-details-ar.png) |
+| Report or block | [en](screenshots/play-a/a2-2-menu-en.png) | [ar](screenshots/play-a/a2-2-menu-ar.png) |
+| Report sheet | [en](screenshots/play-a/a2-3-report-sheet-en.png) | [ar](screenshots/play-a/a2-3-report-sheet-ar.png) |
+| Block confirmation | [en](screenshots/play-a/a2-4-block-confirm-en.png) | [ar](screenshots/play-a/a2-4-block-confirm-ar.png) |
+| Person page with the menu | [en](screenshots/play-a/a2-5-person-page-en.png) | [ar](screenshots/play-a/a2-5-person-page-ar.png) |
