@@ -6793,7 +6793,7 @@ class LAr extends L {
       'نُعلمك عندما تتوافق رحلة أو طرد مع هذا المسار.';
 
   @override
-  String get accountReasonReportTitle => 'أنشئ حسابك\nللإبلاغ عن تقييم.';
+  String get accountReasonReportTitle => 'أنشئ حسابك\nللإبلاغ عن هذا المحتوى.';
 
   @override
   String get accountReasonReportBody =>
@@ -7003,6 +7003,47 @@ class LAr extends L {
 
   @override
   String get chatReportSent => 'شكرًا. سيراجعه فريق Wassla.';
+
+  @override
+  String get listingSafetyMenu => 'الإبلاغ أو الحظر';
+
+  @override
+  String get listingReportProfileTitle => 'الإبلاغ عن هذا الملف';
+
+  @override
+  String get listingReportTripTitle => 'الإبلاغ عن هذه الرحلة';
+
+  @override
+  String get listingReportRequestTitle => 'الإبلاغ عن هذا الطلب';
+
+  @override
+  String get listingReportSubtitle =>
+      'يراجع فريق Wassla كل بلاغ خلال يوم واحد. لا يُخبَر صاحب المحتوى بمن أبلغ عنه.';
+
+  @override
+  String get listingReportReasonProhibited => 'مادة محظورة أو خطرة';
+
+  @override
+  String get listingReportReasonFake => 'مزيف أو مضلّل';
+
+  @override
+  String get listingReportAlsoBlockDetail =>
+      'لن يرى أحدكما رحلات الآخر أو طلباته أو ملفه، ولن تتمكنا من بدء توصيل جديد معًا.';
+
+  @override
+  String listingBlockConfirmTitle(String name) {
+    return 'هل تريد حظر $name؟';
+  }
+
+  @override
+  String get listingBlockConfirmBody =>
+      'لن يرى أحدكما رحلات الآخر أو طلباته أو ملفه، ولن تتمكنا من بدء توصيل جديد معًا. يستمر التوصيل المدفوع مسبقًا. يمكنك إلغاء الحظر من الملف > الأشخاص المحظورون.';
+
+  @override
+  String get listingOwnContent => 'لا يمكنك الإبلاغ عن إعلانك أو حظره.';
+
+  @override
+  String get listingGone => 'هذا الإعلان لم يعد متاحًا.';
 
   @override
   String get chatMessageRemoved => 'أزالتها Wassla';

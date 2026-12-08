@@ -1,0 +1,80 @@
+{% extends "admin/base_site.html" %}
+{% load shiptrip_admin %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{% url 'admin_console:requests' %}">Delivery requests</a> &rsaquo; <span class="st-tracking-number">{{ tracking_number }}</span></div>{% endblock %}
+
+{% block content %}
+<main class="st-console">
+  <header class="st-page-head">
+    <div>
+      <p class="st-eyebrow">Marketplace request &middot; <span class="st-tracking-number">{{ tracking_number }}</span></p>
+      <h1>{{ delivery_request.title|default:"Delivery request" }}</h1>
+      <p>{{ summary }} &middot; posted {{ delivery_request.created_at|date:"d M Y, H:i" }} by {% person_link delivery_request.sender %}.</p>
+    </div>
+    <div class="st-page-aside">
+      {% if visibility.hidden %}<span class="st-chip st-bad">Hidden by staff</span>{% endif %}
+      <span class="st-chip st-{{ delivery_request.status|status_tone }}">{{ delivery_request.get_status_display }}</span>
+    </div>
+  </header>
+
+  {% if visibility.hidden or visibility.action %}
+  <section class="st-card{% if visibility.hidden %} st-decision-card{% endif %}" id="st-request-visibility">
+    <p class="st-eyebrow">Availability</p>
+    {% if visibility.hidden %}
+      <h2>Hidden by staff</h2>
+      <p>Out of discovery and out of matching since {{ visibility.at|date:"d M Y, H:i" }}. Its status, deposit and payments are unchanged, and funded deals are not affected. The sender is told only to contact support and does not see the reason below.</p>
+      <p><strong>Reason (internal):</strong> {{ visibility.reason }}</p>
+    {% else %}
+      <h2>Listed for travelers</h2>
+      <p>A staff hide takes the request out of every discovery surface and refuses new offers, interest and matches until it is lifted. Its status, deposit and payments are not changed, and funded deals are not affected.</p>
+    {% endif %}
+    {% if visibility.action %}
+    <div class="st-split-actions"><a class="button{% if visibility.action.name == 'hide' %} st-button-danger{% endif %}" href="{% url 'admin_console:request-visibility' delivery_request.pk visibility.action.name %}">{{ visibility.action.label }}</a></div>
+    {% elif delivery_request.sender_id == request.user.pk %}
+    <p class="st-muted">This is your own request; another staff member decides it.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="st-card">
+    <p class="st-eyebrow">Route</p>
+    <h2>Where the parcel goes</h2>
+    {% include "admin/console/_route.html" with nodes=route_nodes %}
+    <p class="st-muted">{{ route }}</p>
+  </section>
+
+  <div class="st-grid st-grid-main">
+    <section class="st-card">
+      <p class="st-eyebrow">The parcel</p>
+      <h2>What the sender asked for</h2>
+      <dl class="st-facts">
+        <div><dt>Tracking number</dt><dd class="st-tracking-number">{{ tracking_number }}</dd></div>
+        <div><dt>Category</dt><dd>{{ delivery_request.get_category_display|default:"—" }}</dd></div>
+        <div><dt>Weight</dt><dd>{{ delivery_request.actual_weight_kg|default:"—" }} kg</dd></div>
+        <div><dt>Fragile</dt><dd>{% if delivery_request.fragile %}Yes{% else %}No{% endif %}</dd></div>
+        <div><dt>Ready</dt><dd>{{ delivery_request.ready_window_start|date:"d M Y, H:i"|default:"—" }} &rarr; {{ delivery_request.ready_window_end|date:"d M Y, H:i"|default:"—" }}</dd></div>
+        <div><dt>Deliver by</dt><dd>{{ delivery_request.deadline_at|date:"d M Y, H:i"|default:"—" }}</dd></div>
+        <div><dt>Reward</dt><dd>{{ delivery_request.traveler_reward_eur_cents|eur }}</dd></div>
+        <div><dt>Boost</dt><dd>{{ delivery_request.boost_eur_cents|eur }}</dd></div>
+        <div><dt>State</dt><dd>{{ delivery_request.get_status_display }}</dd></div>
+        <div><dt>Created</dt><dd>{{ delivery_request.created_at|date:"d M Y, H:i" }}</dd></div>
+      </dl>
+    </section>
+
+    <aside>
+      <section class="st-card">
+        <p class="st-eyebrow">Sender</p>
+        <h2>Who is sending</h2>
+        <div class="st-identity">
+          <span class="st-avatar" aria-hidden="true">{{ delivery_request.sender.full_name|default:delivery_request.sender.email|slice:":1"|upper }}</span>
+          <div class="st-identity-body">
+            <strong>{% person_link delivery_request.sender %}</strong>
+            <span>{{ delivery_request.sender.email }}</span>
+          </div>
+        </div>
+        <p>{{ delivery_request.description|default:"No description." }}</p>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}

@@ -34,6 +34,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.blocks import not_blocked_with
 from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.marketplace_policy import (
@@ -69,6 +70,7 @@ from .listings import (
 )
 from .matches import sender_matches, traveler_matches
 from .places import PlaceNotFound, place_ids_for_locality, resolve_locality
+from .reports import block_target, file_report
 from .profiles import (
     PROFILE_CONSENT_VERSION,
     ROLE_SENDER,
@@ -85,7 +87,9 @@ from .profiles import (
 from .serializers import (
     AlertCreateSerializer,
     InterestCreateSerializer,
+    ListingBlockCreateSerializer,
     ListingQuerySerializer,
+    ListingReportCreateSerializer,
     MatchesQuerySerializer,
     PeopleQuerySerializer,
     ProfileUpdateSerializer,
@@ -232,7 +236,9 @@ class TripsView(_PublicDiscoveryView):
         departing_after = max(at, values.get("departing_after") or at)
         queryset = listable_journeys(at=at, sea_legs_enabled=policy.sea_legs_enabled)
         if (viewer_id := _viewer_id(request)) is not None:
-            queryset = queryset.exclude(traveler_id=viewer_id)
+            queryset = queryset.exclude(traveler_id=viewer_id).filter(
+                not_blocked_with(viewer_id, "traveler_id")
+            )
         queryset = (
             # With an origin, "departing after" is about the pickup stop's own
             # leg; the trip may have started earlier somewhere else.
@@ -263,7 +269,9 @@ class RequestsView(_PublicDiscoveryView):
             return _refusal(exc)
         queryset = listable_requests(at=at)
         if (viewer_id := _viewer_id(request)) is not None:
-            queryset = queryset.exclude(sender_id=viewer_id)
+            queryset = queryset.exclude(sender_id=viewer_id).filter(
+                not_blocked_with(viewer_id, "sender_id")
+            )
         queryset = queryset.filter(request_route_q(route)).order_by("-created_at", "-pk")
         if departing_after := values.get("departing_after"):
             # "Ready to leave on or after": the parcel can still be handed over then.
@@ -300,6 +308,56 @@ class InterestView(_MemberDiscoveryView):
         )
 
 
+class ListingReportView(_MemberDiscoveryView):
+    """`POST /api/discovery/reports`: report a public profile, trip or request.
+
+    The answer is only `{"reported": true}`: a report never echoes another
+    member's reports, and a repeat answers 200 without a second row.
+    """
+
+    def post(self, request: Request) -> Response:
+        body = ListingReportCreateSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        try:
+            _report, created = file_report(
+                kind=data["kind"],
+                public_id=data.get("public_id"),
+                target_id=data.get("id"),
+                reporter=request.user,
+                reason=data["reason"],
+                note=data.get("note", ""),
+            )
+        except (DiscoveryError, *_UNAVAILABLE) as exc:
+            return _refusal(exc)
+        return Response(
+            {"reported": True},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class ListingBlockView(_MemberDiscoveryView):
+    """`POST /api/discovery/blocks`: block the owner of a listing. 204, idempotent.
+
+    Lifting the block stays on `DELETE /api/me/blocks/<user_id>`.
+    """
+
+    def post(self, request: Request) -> Response:
+        body = ListingBlockCreateSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        data = body.validated_data
+        try:
+            block_target(
+                kind=data["kind"],
+                public_id=data.get("public_id"),
+                target_id=data.get("id"),
+                blocker=request.user,
+            )
+        except (DiscoveryError, *_UNAVAILABLE) as exc:
+            return _refusal(exc)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class PeopleView(_PublicDiscoveryView):
     """`GET /api/discovery/people?role=`: visible members on the other side."""
 
@@ -333,7 +391,10 @@ class PersonView(_PublicDiscoveryView):
             return _refusal(exc)
         if not policy.discovery.profiles_enabled:
             return Response({"state": STATE_DISABLED})
-        profile = visible_profiles().filter(public_id=public_id).first()
+        profile = visible_profiles().filter(public_id=public_id)
+        if (viewer_id := _viewer_id(request)) is not None:
+            profile = profile.filter(not_blocked_with(viewer_id, "user_id"))
+        profile = profile.first()
         if profile is None:
             return Response(
                 {"code": "profile_not_found", "detail": "This profile is not available."},
@@ -399,7 +460,11 @@ class PersonReviewsView(_PublicDiscoveryView):
             return _refusal(exc)
         if not policy.discovery.profiles_enabled:
             return Response(_DISABLED_REVIEWS)
-        profile = visible_profiles().filter(public_id=public_id).only("user_id").first()
+        viewer_id = _viewer_id(request)
+        profile = visible_profiles().filter(public_id=public_id)
+        if viewer_id is not None:
+            profile = profile.filter(not_blocked_with(viewer_id, "user_id"))
+        profile = profile.only("user_id").first()
         if profile is None:
             return Response(
                 {"code": "profile_not_found", "detail": "This profile is not available."},
@@ -409,7 +474,7 @@ class PersonReviewsView(_PublicDiscoveryView):
             _reviews_page(
                 profile.user_id,
                 side=None,
-                viewer_id=_viewer_id(request),
+                viewer_id=viewer_id,
                 values=query.validated_data,
                 at=at,
             )

@@ -37,7 +37,6 @@ import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
-import '../../design/components/forms.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
@@ -47,6 +46,7 @@ import '../../design/tokens.dart';
 import '../../domain/chat.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/report_sheet.dart';
 import 'chat_copy.dart';
 import 'chat_thread_controller.dart';
 
@@ -183,8 +183,19 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
     final l = L.of(context);
     final sent = await showAppSheet<bool>(
       context,
-      builder: (_) => _ReportSheet(
+      builder: (_) => ReportSheet<ChatReportReason>(
+        title: l.chatReportTitle,
+        subtitle: l.chatReportSubtitle,
+        reasons: [
+          for (final reason in ChatReportReason.values)
+            ReportOption(
+              value: reason,
+              label: chatReportReasonLabel(l, reason),
+            ),
+        ],
         canBlock: !(controller.eligibility?.blockedByMe ?? false),
+        alsoBlockTitle: l.chatReportAlsoBlock,
+        alsoBlockDetail: l.chatReportAlsoBlockDetail,
         onSubmit: (reason, note, alsoBlock) => controller.report(
           message,
           reason: reason,
@@ -746,175 +757,4 @@ class _CodeWarning extends StatelessWidget {
       icon: Icons.shield_outlined,
     ),
   );
-}
-
-/// Reporting one received message: a reason, an optional note, and whether
-/// to block the sender in the same step. Pops `true` once the server took it.
-class _ReportSheet extends StatefulWidget {
-  const _ReportSheet({required this.canBlock, required this.onSubmit});
-
-  /// False when the viewer already blocks the sender.
-  final bool canBlock;
-  final Future<void> Function(
-    ChatReportReason reason,
-    String note,
-    bool alsoBlock,
-  )
-  onSubmit;
-
-  @override
-  State<_ReportSheet> createState() => _ReportSheetState();
-}
-
-class _ReportSheetState extends State<_ReportSheet> {
-  final _note = TextEditingController();
-  ChatReportReason? _reason;
-  bool _alsoBlock = false;
-  bool _busy = false;
-  bool _missingReason = false;
-  Object? _error;
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final reason = _reason;
-    if (reason == null) {
-      setState(() => _missingReason = true);
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await widget.onSubmit(reason, _note.text, widget.canBlock && _alsoBlock);
-      if (mounted) Navigator.of(context).pop(true);
-    } on Object catch (error) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = error;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return AppSheet(
-      title: l.chatReportTitle,
-      subtitle: l.chatReportSubtitle,
-      footer: AppButton(
-        label: l.chatReportSend,
-        onPressed: _busy ? null : _submit,
-        isLoading: _busy,
-        expand: true,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l.chatReportReasonLabel, style: text.titleSmall),
-          const SizedBox(height: AppSpace.sm),
-          for (final reason in ChatReportReason.values)
-            _ReasonRow(
-              label: chatReportReasonLabel(l, reason),
-              selected: reason == _reason,
-              onTap: _busy
-                  ? null
-                  : () => setState(() {
-                      _reason = reason;
-                      _missingReason = false;
-                    }),
-            ),
-          if (_missingReason)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xs),
-              child: Text(
-                l.chatReportChooseReason,
-                style: text.bodySmall?.copyWith(color: c.danger),
-              ),
-            ),
-          const SizedBox(height: AppSpace.lg),
-          AppTextField(
-            label: l.chatReportNoteLabel,
-            controller: _note,
-            maxLines: 4,
-            minLines: 2,
-            maxLength: 500,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.sentences,
-          ),
-          if (widget.canBlock) ...[
-            const SizedBox(height: AppSpace.sm),
-            AppCheckTile(
-              value: _alsoBlock,
-              onChanged: (value) {
-                if (!_busy) setState(() => _alsoBlock = value);
-              },
-              title: l.chatReportAlsoBlock,
-              subtitle: l.chatReportAlsoBlockDetail,
-            ),
-          ],
-          if (_error case final error?) ...[
-            const SizedBox(height: AppSpace.md),
-            InlineFailure(error: error),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ReasonRow extends StatelessWidget {
-  const _ReasonRow({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      button: true,
-      label: label,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadius.rSm,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSpace.minTapTarget),
-            child: Row(
-              children: [
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  color: selected ? c.brandInk : c.textTertiary,
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(child: Text(label, style: text.bodyLarge)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

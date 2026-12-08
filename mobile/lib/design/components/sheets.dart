@@ -67,6 +67,7 @@ class AppSheet extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.footer,
+    this.actions = const [],
     this.showClose = true,
     this.scrollable = true,
     super.key,
@@ -76,6 +77,9 @@ class AppSheet extends StatelessWidget {
   final String? subtitle;
   final Widget child;
   final Widget? footer;
+
+  /// Secondary actions beside the close button, such as an overflow menu.
+  final List<Widget> actions;
   final bool showClose;
 
   /// False when the child brings its own scroll view (a long list).
@@ -144,6 +148,7 @@ class AppSheet extends StatelessWidget {
                   ],
                 ),
               ),
+              ...actions,
               if (showClose)
                 AppIconButton(
                   icon: Icons.close_rounded,
@@ -287,6 +292,9 @@ Future<bool> confirmAction(
     builder: (dialogContext) {
       final c = dialogContext.colors;
       return AlertDialog(
+        // A long consequence at large text on a small phone must scroll
+        // rather than overflow behind the buttons.
+        scrollable: true,
         title: Text(title),
         content: Column(
           mainAxisSize: MainAxisSize.min,

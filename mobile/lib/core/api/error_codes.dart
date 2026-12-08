@@ -279,6 +279,11 @@ class ApiErrorCode {
     'route_alert_limit_reached',
   );
 
+  /// A2 listing reports and blocks. `not_found` is the one answer for a
+  /// listing that is no longer public, whichever of the three kinds it was.
+  static const ownContent = ApiErrorCode('own_content');
+  static const listingNotFound = ApiErrorCode('not_found');
+
   // ---------------------------------------------------------------------------
   // Deal lifecycle
   // ---------------------------------------------------------------------------

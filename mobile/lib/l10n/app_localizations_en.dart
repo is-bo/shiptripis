@@ -6810,8 +6810,7 @@ class LEn extends L {
       'We tell you when a trip or a parcel matches this route.';
 
   @override
-  String get accountReasonReportTitle =>
-      'Create your account\nto report a review.';
+  String get accountReasonReportTitle => 'Create your account\nto report this.';
 
   @override
   String get accountReasonReportBody =>
@@ -7027,6 +7026,47 @@ class LEn extends L {
 
   @override
   String get chatReportSent => 'Thanks. Wassla’s team will review it.';
+
+  @override
+  String get listingSafetyMenu => 'Report or block';
+
+  @override
+  String get listingReportProfileTitle => 'Report this profile';
+
+  @override
+  String get listingReportTripTitle => 'Report this trip';
+
+  @override
+  String get listingReportRequestTitle => 'Report this request';
+
+  @override
+  String get listingReportSubtitle =>
+      'Wassla’s team reviews every report within a day. The person is not told who reported them.';
+
+  @override
+  String get listingReportReasonProhibited => 'Prohibited or dangerous item';
+
+  @override
+  String get listingReportReasonFake => 'Fake or misleading';
+
+  @override
+  String get listingReportAlsoBlockDetail =>
+      'You won’t see each other’s trips, requests or profile, and you can’t start a new delivery together.';
+
+  @override
+  String listingBlockConfirmTitle(String name) {
+    return 'Block $name?';
+  }
+
+  @override
+  String get listingBlockConfirmBody =>
+      'You won’t see each other’s trips, requests or profile, and you can’t start a new delivery together. Deliveries already paid continue. You can unblock in Profile > Blocked people.';
+
+  @override
+  String get listingOwnContent => 'You can’t report or block your own listing.';
+
+  @override
+  String get listingGone => 'This listing is no longer available.';
 
   @override
   String get chatMessageRemoved => 'Removed by Wassla';

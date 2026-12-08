@@ -1263,6 +1263,13 @@ Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A1. `User.terms_version` and appe
 `TermsAcceptedToWrite` (403 `terms_required`) on every new action; guest checkout needs the box.
 App: box on sign-up and guest pay, `/auth/terms` held by the router's redirect. Operator details on
 the legal pages are still empty (Ismail). See the [phase record](PHASE_A1_TERMS.md).
+### Play closed testing A2: report and block on public surfaces
+
+Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A2. `POST /api/discovery/reports` and `/blocks`;
+discovery feeds and profiles leave out blocked members both ways; staff hide and show parcel
+requests (`manage_requests`, audited); "Reported listings" queue (`review_safety`) and Work list row.
+App menu on person, trip and request details; chat's report sheet shared. Migrations
+`discovery.0003`, `parcels.0016`. See the [phase record](PHASE_A2_REPORT_BLOCK.md).
 
 ## Questions for Ismail
 

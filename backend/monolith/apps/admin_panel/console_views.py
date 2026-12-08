@@ -1425,7 +1425,12 @@ def delivery_requests(request):
     rows = [
         {
             "cells": (
-                ref_cell(tracking.for_request(item), parcel_summary(item)),
+                ref_cell(
+                    tracking.for_request(item),
+                    parcel_summary(item),
+                    href=reverse("admin_console:request-detail", args=(item.pk,)),
+                    opens_row=True,
+                ),
                 text_cell(
                     item.sender.full_name or item.sender.email,
                     item.sender.email,

@@ -7,6 +7,12 @@
   who have not accepted the current version are held on a Terms screen, and the server refuses
   anything new until they accept. Legal texts stay drafts. See the
   [phase record](PHASE_A1_TERMS.md).
+## Google Play closed testing A2: report and block on profiles, trips and requests (2026-12-08)
+
+- Members can report or block from a person's page, a trip and a parcel request, not only from chat.
+  A block takes both members out of each other's feeds and profile; guests still see everything.
+  Staff decide reports in a "Reported listings" queue and can now hide a parcel request (with a
+  reason and an audit row). See the [phase record](PHASE_A2_REPORT_BLOCK.md).
 
 ## Wassla round 3: trip reminders reach the traveler (2026-12-04)
 
