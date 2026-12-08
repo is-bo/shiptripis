@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.db.models import (
+    CharField,
     Count,
     Exists,
     F,
@@ -37,8 +38,9 @@ from django.db.models import (
     Q,
     QuerySet,
     Subquery,
+    Value,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Cast, Coalesce, Concat
 from django.urls import reverse
 from django.utils import timezone
 
@@ -188,11 +190,12 @@ def _measure_chat_reports(admin=None):
 
 
 def _measure_listing_reports(admin=None):
-    # One row per reported listing (a kind and a target id).
-    open_reports = ListingReport.objects.filter(status=ListingReport.Status.OPEN)
-    count = open_reports.values("kind", "target_id").distinct().count()
-    oldest = open_reports.aggregate(oldest=Min("created_at"))["oldest"]
-    return count, oldest
+    # One row per reported listing (a kind and a target id), in one query.
+    totals = ListingReport.objects.filter(status=ListingReport.Status.OPEN).aggregate(
+        count=Count(Concat("kind", Value(":"), Cast("target_id", CharField())), distinct=True),
+        oldest=Min("created_at"),
+    )
+    return totals["count"], totals["oldest"]
 
 
 def _payout_methods(admin=None):
