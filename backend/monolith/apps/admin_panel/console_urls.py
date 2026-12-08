@@ -4,6 +4,8 @@ from apps.locations.sea_crossings import MANAGE_CROSSINGS_PERMISSION
 from apps.problems.services import VIEW_PROBLEMS_PERMISSION
 from apps.chat.moderation import MODERATE_PERMISSION as CHAT_MODERATE_PERMISSION
 from apps.ratings.moderation import MODERATE_PERMISSION
+from apps.discovery.reports import MODERATE_PERMISSION as LISTING_MODERATE_PERMISSION
+from apps.parcels.moderation import PERMISSION as REQUEST_HIDE_PERMISSION
 from apps.accounts.photos import MODERATE_PERMISSION as PHOTO_MODERATE_PERMISSION
 
 from apps.admin_helper import console as helper_console
@@ -21,6 +23,8 @@ from .console_people import person_profile
 from .console_photos import photo_remove
 from .console_problems import deal_no_show, problem_detail, problems
 from .console_chat_reports import chat_report_detail, chat_reports
+from .console_listing_reports import listing_report_detail, listing_reports
+from .console_requests import request_detail, request_visibility
 from .console_reviews import review_detail, reviews
 from .console_payout_reviews import (
     payout_review_detail,
@@ -190,7 +194,29 @@ urlpatterns = [
         capability_required(CHAT_MODERATE_PERMISSION)(chat_report_detail),
         name="chat-report-detail",
     ),
+    # A2. Public profiles, trips and requests members reported, decided by Trust.
+    path(
+        "trust/listing-reports/",
+        capability_required(LISTING_MODERATE_PERMISSION)(listing_reports),
+        name="listing-reports",
+    ),
+    path(
+        "trust/listing-reports/<slug:kind>/<int:target_id>/",
+        capability_required(LISTING_MODERATE_PERMISSION)(listing_report_detail),
+        name="listing-report-detail",
+    ),
     path("marketplace/requests/", views.delivery_requests, name="requests"),
+    path(
+        "marketplace/requests/<int:pk>/",
+        request_detail,
+        name="request-detail",
+    ),
+    # A2. Hide or show a request, the mirror of the journey pause.
+    path(
+        "marketplace/requests/<int:pk>/<slug:action>/",
+        capability_required(REQUEST_HIDE_PERMISSION)(request_visibility),
+        name="request-visibility",
+    ),
     path("marketplace/journeys/", views.journeys, name="journeys"),
     path("marketplace/journeys/<int:pk>/", views.journey_detail, name="journey-detail"),
     path(

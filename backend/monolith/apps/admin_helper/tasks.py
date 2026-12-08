@@ -181,6 +181,23 @@ TASKS: tuple[Task, ...] = (
         route="admin_console:chat-reports",
         covers=("chat-reports", "chat-report-detail"),
     ),
+    Task(
+        code="moderate_listing_report",
+        title="Decide a reported public profile, trip or parcel request",
+        asks=(
+            "Someone reported a public listing. What do I do?",
+            "How do I close reports about a trip?",
+        ),
+        steps=(
+            "Open Verification, then Reported listings. The targets with open reports are first; act within a day.",
+            "Open a listing and read the reports about it. The person reported is never told who reported.",
+            "Choose Dismiss the reports or Mark actioned, write the reason and confirm. Every open report of that listing closes together.",
+            "If the listing itself must come down, hide the profile or the request, or pause the trip, on its own console page.",
+        ),
+        permission=("review_safety",),
+        route="admin_console:listing-reports",
+        covers=("listing-reports", "listing-report-detail"),
+    ),
     # --- marketplace --------------------------------------------------------------
     Task(
         code="find_request",
@@ -193,7 +210,23 @@ TASKS: tuple[Task, ...] = (
         ),
         permission=("view_requests",),
         route="admin_console:requests",
-        covers=("requests",),
+        covers=("requests", "request-detail"),
+    ),
+    Task(
+        code="hide_request",
+        title="Hide or show a parcel request",
+        asks=(
+            "How do I take a request out of discovery?",
+            "How do I show a hidden request again?",
+        ),
+        steps=(
+            "Open the request from Marketplace, then Delivery requests.",
+            "Press Hide request (or Show request again on a request staff hid).",
+            "Write the reason: the sender does not see it. The request's status, deposit and payments are not changed, and paid deliveries are not affected.",
+        ),
+        permission=("manage_requests",),
+        route="admin_console:requests",
+        covers=("request-visibility",),
     ),
     Task(
         code="look_at_journey",

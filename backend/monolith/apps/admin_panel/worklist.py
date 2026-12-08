@@ -43,6 +43,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.chat.models import ChatMessageReport
+from apps.discovery.models import ListingReport
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, PaymentRefund, Payout, ScheduledJob
 from apps.finance.operations import payment_attention_queryset
@@ -186,6 +187,14 @@ def _measure_chat_reports(admin=None):
     return totals["count"], totals["oldest"]
 
 
+def _measure_listing_reports(admin=None):
+    # One row per reported listing (a kind and a target id).
+    open_reports = ListingReport.objects.filter(status=ListingReport.Status.OPEN)
+    count = open_reports.values("kind", "target_id").distinct().count()
+    oldest = open_reports.aggregate(oldest=Min("created_at"))["oldest"]
+    return count, oldest
+
+
 def _payout_methods(admin=None):
     from .console_payout_reviews import awaiting_review
 
@@ -320,6 +329,19 @@ QUEUES: tuple[_Queue, ...] = (
         severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
         measure=_measure_chat_reports,
         # A count and a link only: chat contents never reach the AI helper.
+    ),
+    _Queue(
+        code="listing_reports",
+        permission=("review_safety",),
+        title="Reported listings",
+        hint="Members reported public profiles, trips or requests.",
+        next_step="Open each reported listing, read the reports, then dismiss them or mark them actioned.",
+        route="admin_console:listing-reports",
+        query="status=open",
+        # The stores ask for objectionable content to be acted on within a day.
+        severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
+        measure=_measure_listing_reports,
+        # A count and a link only: reported people's words never reach the helper.
     ),
     _Queue(
         code="payout_methods",

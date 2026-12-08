@@ -1,8 +1,9 @@
 """The guest read API (plan EGS, decision 10, Part B items 5 and 6).
 
 Six discovery reads are public: a guest, a caller without an account, gets
-exactly what a member who owns nothing gets, switches included. The five
-endpoints about the caller still answer 401 to a guest and write nothing.
+exactly what a member who owns nothing gets, switches included. The member
+endpoints about the caller, including reporting and blocking a public listing,
+still answer 401 to a guest and write nothing.
 """
 
 from __future__ import annotations
@@ -19,10 +20,17 @@ from rest_framework.test import APIClient
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.accounts.models import UserBlock
 from apps.core.throttles import GuestRateThrottle
 from apps.discovery import urls as discovery_urls
 from apps.discovery import views
-from apps.discovery.models import PublicProfile, PublicProfileRoute, RouteAlert, TravelerInterest
+from apps.discovery.models import (
+    ListingReport,
+    PublicProfile,
+    PublicProfileRoute,
+    RouteAlert,
+    TravelerInterest,
+)
 from apps.ratings.tests.test_l13a_reviews import ReviewsWorld
 
 from .support import DiscoveryWorld, activate_marketplace, client_for
@@ -38,6 +46,8 @@ PUBLIC_READS = {
 MEMBER_ENDPOINTS = {
     "MatchesView",
     "InterestView",
+    "ListingReportView",
+    "ListingBlockView",
     "OwnProfileView",
     "AlertsView",
     "AlertDetailView",
@@ -158,6 +168,8 @@ class GuestMemberEndpointTests(DiscoveryWorld, TestCase):
             list(TravelerInterest.objects.values().order_by("pk")),
             list(PublicProfile.objects.values().order_by("pk")),
             list(PublicProfileRoute.objects.values().order_by("pk")),
+            list(ListingReport.objects.values().order_by("pk")),
+            list(UserBlock.objects.values().order_by("pk")),
         )
 
     def test_every_member_endpoint_refuses_a_guest_and_writes_nothing(self):
@@ -179,6 +191,16 @@ class GuestMemberEndpointTests(DiscoveryWorld, TestCase):
             ("get", reverse("discovery-alerts"), {}),
             ("post", reverse("discovery-alerts"), {"watches": "trips", **route}),
             ("delete", reverse("discovery-alert", args=(self.alert.pk,)), {}),
+            (
+                "post",
+                reverse("discovery-reports"),
+                {"kind": "trip", "id": self.journey.pk, "reason": "spam"},
+            ),
+            (
+                "post",
+                reverse("discovery-blocks"),
+                {"kind": "trip", "id": self.journey.pk},
+            ),
         ]
         before = self.state()
         for method, url, body in calls:
