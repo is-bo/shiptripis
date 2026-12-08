@@ -7,8 +7,8 @@
   chat and notification sockets. The KYC service answered 401 before reading the photos, which the
   phone saw as a dropped connection. Go now reads the string (`pkg/auth`), with a test on the exact
   payload Django issues.
-- The app also renews an access token that expires within a minute before any upload, and a replay
-  after a 401 sends a copy of the form (a form body can be sent only once).
+- The app also renews an access token that expires within a minute before any upload (an upload
+  is still never resent by itself after a 401; the member presses Retry, rule P3B).
 
 ## Google Play closed testing A1: Terms of Service and 18+ recorded (2026-12-08)
 

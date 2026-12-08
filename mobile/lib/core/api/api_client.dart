@@ -648,9 +648,6 @@ class _AuthInterceptor extends Interceptor {
     if (access == null) return handler.reject(_ended(request));
     request.extra['st.retried'] = true;
     request.headers['Authorization'] = 'Bearer $access';
-    // A form's body can be sent once; the replay needs its own.
-    final data = request.data;
-    if (data is FormData) request.data = data.clone();
     try {
       handler.resolve(await _dio.fetch<dynamic>(request));
     } on DioException catch (error) {

@@ -368,30 +368,6 @@ void main() {
         'Bearer $access',
       );
     });
-
-    test(
-      'refused with a 401 is replayed with its form after renewal',
-      () async {
-        final backend = await signedInWith(fakeToken('sid-a', 'access'));
-        var uploads = 0;
-        backend.handle(
-          'POST',
-          '/upload',
-          (_) => ++uploads == 1
-              ? const FakeResponse(401)
-              : const FakeResponse(201, {'ok': true}),
-        );
-        final api = apiClientFor(backend);
-        addTearDown(() => api.raw.close(force: true));
-
-        expect(await api.upload('/upload', form: form()), {'ok': true});
-
-        final sent = backend.to('POST', '/upload');
-        expect(sent, hasLength(2));
-        expect(sent.last.body['front__filename'], 'front.jpg');
-        expect(backend.to('POST', '/api/auth/refresh'), hasLength(1));
-      },
-    );
   });
 }
 
