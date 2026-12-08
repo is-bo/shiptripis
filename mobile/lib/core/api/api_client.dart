@@ -578,13 +578,26 @@ class _AuthInterceptor extends Interceptor {
   /// current: a request of a sign-in that ended is refused here rather than
   /// sent with anyone else's token.
   @override
-  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     options.headers['Accept-Language'] = _acceptLanguage();
     final sid = _sid;
     if (sid == null ||
         _isAuthEndpoint(options.path) ||
         _isGuestEndpoint(options.path)) {
       return handler.next(options);
+    }
+    // A server refusing an upload's expired token cuts it off mid-body, so
+    // the phone never reads the 401 that would renew it: renew first.
+    final signIn = _session.current;
+    final current = _session.accessFor(sid);
+    if (options.data is FormData &&
+        signIn != null &&
+        current != null &&
+        _expiresSoon(current)) {
+      await _refreshOnce(sid, signIn.refresh);
     }
     final access = _session.accessFor(sid);
     if (access == null) return handler.reject(_ended(options));
@@ -648,6 +661,12 @@ class _AuthInterceptor extends Interceptor {
         ),
       );
     }
+  }
+
+  static bool _expiresSoon(String access) {
+    final expiry = SessionCore.expiryOf(access);
+    return expiry != null &&
+        DateTime.now().isAfter(expiry.subtract(const Duration(minutes: 1)));
   }
 
   static DioException _ended(RequestOptions request) => DioException(

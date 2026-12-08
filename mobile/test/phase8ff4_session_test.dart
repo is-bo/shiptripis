@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/api/api_exception.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
+import 'package:shiptrip/domain/account.dart';
 
 import 'support/fake_api.dart';
 
@@ -291,6 +293,80 @@ void main() {
       expect(storage.record!.current, isNull);
       expect(storage.record!.ended.single.sid, 'sid-a');
       expect(backend.to('POST', '/api/auth/refresh'), hasLength(1));
+    });
+  });
+
+  // A server that refuses an upload's expired token closes the connection
+  // mid-body, so the phone never reads the 401: the photos of an ID check
+  // picked over more than five minutes failed as "no connection".
+  group('an upload', () {
+    String accessExpiringIn(Duration left) {
+      final exp = DateTime.now().add(left).millisecondsSinceEpoch ~/ 1000;
+      final claims = {'sid': 'sid-a', 'kind': 'access', 'exp': exp};
+      return 'h.${base64Url.encode(utf8.encode(jsonEncode(claims)))}.s';
+    }
+
+    Future<FakeBackend> signedInWith(String access) async {
+      final backend = FakeBackend()
+        ..on('POST', '/upload', const FakeResponse(201, {'ok': true}))
+        ..on(
+          'POST',
+          '/api/auth/refresh',
+          FakeResponse(200, {'access': fakeToken('sid-a', 'rotated')}),
+        );
+      final record = SessionRecord(
+        current: SignIn(
+          sid: 'sid-a',
+          account: Account.fromJson(meFixture()),
+          access: access,
+          refresh: fakeToken('sid-a'),
+        ),
+        ended: const [],
+      ).encode();
+      backend.session = coreFor(
+        backend,
+        storage: MemoryStorage({SessionCore.recordKey: record}),
+      );
+      await backend.session.load();
+      return backend;
+    }
+
+    FormData form() => FormData.fromMap({
+      'front': MultipartFile.fromBytes([1, 2, 3], filename: 'front.jpg'),
+    });
+
+    test('renews a token about to expire before sending', () async {
+      final backend = await signedInWith(
+        accessExpiringIn(const Duration(seconds: 30)),
+      );
+      final api = apiClientFor(backend);
+      addTearDown(() => api.raw.close(force: true));
+
+      expect(await api.upload('/upload', form: form()), {'ok': true});
+
+      expect(backend.requests.map((r) => r.path), [
+        '/api/auth/refresh',
+        '/upload',
+      ]);
+      expect(
+        backend.to('POST', '/upload').single.headers['Authorization'],
+        'Bearer ${fakeToken('sid-a', 'rotated')}',
+      );
+    });
+
+    test('sends a token with time left as it is', () async {
+      final access = accessExpiringIn(const Duration(minutes: 4));
+      final backend = await signedInWith(access);
+      final api = apiClientFor(backend);
+      addTearDown(() => api.raw.close(force: true));
+
+      await api.upload('/upload', form: form());
+
+      expect(backend.to('POST', '/api/auth/refresh'), isEmpty);
+      expect(
+        backend.to('POST', '/upload').single.headers['Authorization'],
+        'Bearer $access',
+      );
     });
   });
 }

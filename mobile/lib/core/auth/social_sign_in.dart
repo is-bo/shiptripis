@@ -31,6 +31,7 @@ import '../../domain/communication_language.dart';
 import '../api/api_exception.dart';
 import '../env/app_config.dart';
 import '../session/session.dart';
+import '../session/session_core.dart';
 import '../time/clock.dart';
 
 enum SocialProvider { google, apple }
@@ -412,23 +413,9 @@ class SocialAuth {
   /// Whether a JWT's `exp` leaves at least [_tokenMargin]. Read only to
   /// decide whether a retry may reuse it; the server verifies the token.
   bool _stillValid(String token) {
-    final parts = token.split('.');
-    if (parts.length != 3) return false;
-    try {
-      final payload = jsonDecode(
-        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
-      );
-      final exp = payload is Map ? payload['exp'] : null;
-      if (exp is! num) return false;
-      final expiry = DateTime.fromMillisecondsSinceEpoch(
-        exp.toInt() * 1000,
-        isUtc: true,
-      );
-      final now = _ref.read(clockProvider)();
-      return expiry.difference(now) > _tokenMargin;
-    } on FormatException {
-      return false;
-    }
+    final expiry = SessionCore.expiryOf(token);
+    return expiry != null &&
+        expiry.difference(_ref.read(clockProvider)()) > _tokenMargin;
   }
 }
 
