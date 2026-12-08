@@ -26,6 +26,7 @@ import '../../design/tokens.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
+import '../common/listing_safety.dart';
 import '../common/traveler_candidate_card.dart';
 import '../reviews/review_widgets.dart';
 import 'discovery_actions.dart';
@@ -45,9 +46,25 @@ class PersonScreen extends ConsumerWidget {
         !lookup.hasValue &&
         error is ApiException &&
         error.code == ApiErrorCode.profileNotFound;
+    final page = switch (lookup.value) {
+      PersonFound(:final page) => page,
+      _ => null,
+    };
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.personTitle, showBack: true),
+      topBar: AppTopBar(
+        title: l.personTitle,
+        showBack: true,
+        actions: [
+          // The menu needs the person's name for the block confirmation, and
+          // there is nothing to report until the server has answered.
+          if (page != null && !isOwnProfile(ref, profileId))
+            ListingSafetyMenu(
+              target: ListingTarget.profile(profileId),
+              name: page.profile.person.displayName,
+            ),
+        ],
+      ),
       body: gone
           ? AppEmptyState(
               title: l.personGoneTitle,

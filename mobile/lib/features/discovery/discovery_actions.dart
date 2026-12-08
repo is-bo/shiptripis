@@ -37,6 +37,7 @@ import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../common/formatters.dart';
+import '../common/listing_safety.dart';
 import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
 import '../common/trip_details.dart';
@@ -397,6 +398,13 @@ class _TripPreviewSheet extends ConsumerWidget {
     return AppSheet(
       title: l.tripDetailsTitle,
       subtitle: l.tripPreviewSubtitle,
+      actions: [
+        if (!isOwnJourney(ref, card.journeyId))
+          ListingSafetyMenu(
+            target: ListingTarget.trip(card.journeyId),
+            name: card.traveler.displayName,
+          ),
+      ],
       footer: !canAct
           ? null
           : AppButton(
@@ -697,6 +705,13 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
 
     return AppSheet(
       title: card.title,
+      actions: [
+        if (!isOwnRequest(ref, card.requestId))
+          ListingSafetyMenu(
+            target: ListingTarget.request(card.requestId),
+            name: card.sender,
+          ),
+      ],
       footer: footer,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

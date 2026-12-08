@@ -6880,7 +6880,7 @@ class LFr extends L {
 
   @override
   String get accountReasonReportTitle =>
-      'Créez votre compte\npour signaler un avis.';
+      'Créez votre compte\npour signaler ce contenu.';
 
   @override
   String get accountReasonReportBody =>
@@ -7097,6 +7097,48 @@ class LFr extends L {
 
   @override
   String get chatReportSent => 'Merci. L’équipe Wassla va l’examiner.';
+
+  @override
+  String get listingSafetyMenu => 'Signaler ou bloquer';
+
+  @override
+  String get listingReportProfileTitle => 'Signaler ce profil';
+
+  @override
+  String get listingReportTripTitle => 'Signaler ce trajet';
+
+  @override
+  String get listingReportRequestTitle => 'Signaler cette demande';
+
+  @override
+  String get listingReportSubtitle =>
+      'L’équipe Wassla examine chaque signalement sous 24 heures. La personne ne sait pas qui l’a signalée.';
+
+  @override
+  String get listingReportReasonProhibited => 'Objet interdit ou dangereux';
+
+  @override
+  String get listingReportReasonFake => 'Faux ou trompeur';
+
+  @override
+  String get listingReportAlsoBlockDetail =>
+      'Vous ne verrez plus les trajets, demandes ni le profil de l’autre, et vous ne pouvez plus commencer une nouvelle livraison ensemble.';
+
+  @override
+  String listingBlockConfirmTitle(String name) {
+    return 'Bloquer $name ?';
+  }
+
+  @override
+  String get listingBlockConfirmBody =>
+      'Vous ne verrez plus les trajets, demandes ni le profil de l’autre, et vous ne pouvez plus commencer une nouvelle livraison ensemble. Les livraisons déjà payées continuent. Vous pouvez débloquer depuis Profil > Personnes bloquées.';
+
+  @override
+  String get listingOwnContent =>
+      'Vous ne pouvez ni signaler ni bloquer votre propre annonce.';
+
+  @override
+  String get listingGone => 'Cette annonce n’est plus disponible.';
 
   @override
   String get chatMessageRemoved => 'Supprimé par Wassla';
