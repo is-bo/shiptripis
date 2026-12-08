@@ -374,6 +374,50 @@ class RequestCard {
 }
 
 // ---------------------------------------------------------------------------
+// Reporting and blocking a public listing (A2)
+// ---------------------------------------------------------------------------
+
+/// The three public listings a member may report or block.
+enum ListingKind {
+  profile,
+  trip,
+  request;
+
+  String get wire => name;
+}
+
+/// One public listing, as the server names it: a profile by its public id, a
+/// trip or a request by its own id.
+class ListingTarget {
+  const ListingTarget._(this.kind, {this.publicId, this.id});
+
+  const ListingTarget.profile(String publicId)
+    : this._(ListingKind.profile, publicId: publicId);
+
+  const ListingTarget.trip(int id) : this._(ListingKind.trip, id: id);
+
+  const ListingTarget.request(int id) : this._(ListingKind.request, id: id);
+
+  final ListingKind kind;
+  final String? publicId;
+  final int? id;
+}
+
+/// The server's report reasons for a public listing, in its own order. Chat
+/// has no [prohibited] or [fake]: a message carries no item.
+enum ListingReportReason {
+  spam,
+  harassment,
+  scam,
+  inappropriate,
+  prohibited,
+  fake,
+  other;
+
+  String get code => name;
+}
+
+// ---------------------------------------------------------------------------
 // Matches for you
 // ---------------------------------------------------------------------------
 

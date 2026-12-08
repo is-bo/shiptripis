@@ -684,11 +684,13 @@ class TravelerPanel extends StatelessWidget {
                               color: c.onSuccessSoft,
                             ),
                             const SizedBox(width: 3),
-                            Text(
-                              l.findTravelersIdentityVerified,
-                              style: text.labelSmall?.copyWith(
-                                color: c.onSuccessSoft,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Text(
+                                l.findTravelersIdentityVerified,
+                                style: text.labelSmall?.copyWith(
+                                  color: c.onSuccessSoft,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],

@@ -232,6 +232,89 @@ class TravelerInterest(models.Model):
         ]
 
 
+class ListingReport(models.Model):
+    """A member reported a public profile, trip or parcel request (A2).
+
+    The target is one of the three public listings, identified by its own id
+    for its kind: a `PublicProfile` pk, a `Journey` pk or a `DeliveryRequest`
+    pk. Staff decide every open report of one target together
+    (`apps.discovery.reports`): dismiss it, or mark it actioned. The reporter
+    is never named to the person reported.
+    """
+
+    class Kind(models.TextChoices):
+        PROFILE = "profile", "Profile"
+        TRIP = "trip", "Trip"
+        REQUEST = "request", "Request"
+
+    class Reason(models.TextChoices):
+        SPAM = "spam", "Spam or advertising"
+        HARASSMENT = "harassment", "Harassment or threats"
+        SCAM = "scam", "Scam or fraud"
+        INAPPROPRIATE = "inappropriate", "Offensive or sexual content"
+        PROHIBITED = "prohibited", "Prohibited or dangerous item"
+        FAKE = "fake", "Fake or misleading"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        #: Staff looked and left the listing as it was.
+        DISMISSED = "dismissed", "Dismissed"
+        #: Staff acted on the listing.
+        ACTIONED = "actioned", "Actioned"
+
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    target_id = models.PositiveBigIntegerField()
+    #: The owner of the reported listing.
+    subject = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="listing_reports"
+    )
+    reason = models.CharField(max_length=16, choices=Reason.choices)
+    note = models.CharField(max_length=500, blank=True, default="")
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.OPEN, db_index=True
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.CharField(max_length=500, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "discovery_listing_report"
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reporter", "kind", "target_id"],
+                name="disc_listing_report_once",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(status="open", decided_at__isnull=True)
+                    | (~Q(status="open") & Q(decided_at__isnull=False))
+                ),
+                name="disc_listing_report_decided_when_closed",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["status", "created_at"],
+                name="disc_listing_report_queue_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"ListingReport#{self.pk} {self.kind}:{self.target_id} {self.status}"
+
+
 class TripFitAlert(models.Model):
     """One trip-fit alert sent: a new request really fits this journey (spec 17.2).
 

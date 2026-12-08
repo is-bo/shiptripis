@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Google Play closed testing A2: report and block on profiles, trips and requests (2026-12-08)
+
+- Members can report or block from a person's page, a trip and a parcel request, not only from chat.
+  A block takes both members out of each other's feeds and profile; guests still see everything.
+  Staff decide reports in a "Reported listings" queue and can now hide a parcel request (with a
+  reason and an audit row). See the [phase record](PHASE_A2_REPORT_BLOCK.md).
+
 ## Wassla round 3: trip reminders reach the traveler (2026-12-04)
 
 - A parcel paid after its leg's question was due is now asked about: funding records the leg's

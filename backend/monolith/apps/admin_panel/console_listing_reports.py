@@ -1,0 +1,356 @@
+"""Reported public listings in the console (A2).
+
+One queue of the public profiles, trips and parcel requests members reported,
+the targets with open reports first. A target's page shows every report about
+it with its reporter (the person reported is never told who reported), and the
+two decisions, each with a required reason that is audited and stays internal.
+The rules live in `apps.discovery.reports`; these views collect reasons and
+show outcomes. Hiding a listing is the listing's own console action.
+"""
+
+from __future__ import annotations
+
+from django import forms
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Max, Min, Q
+from django.http import Http404
+from django.shortcuts import redirect
+from django.urls import reverse
+
+from apps.discovery.errors import DiscoveryError
+from apps.discovery.models import ListingReport, PublicProfile
+from apps.discovery.reports import (
+    ACTION_ACTIONED,
+    ACTION_DISMISS,
+    ACTIONS,
+    MODERATE_PERMISSION,
+    decide,
+)
+from apps.parcels import tracking
+from apps.parcels.models import DeliveryRequest
+from apps.trips.models import Journey
+
+from .console_forms import ConsoleForm
+from .console_presenters import age_label, text_cell
+from .models import AdminAuditLog
+from .permissions import has_admin_permission
+from .utils import admin_url, bounded_query_text, positive_page
+
+User = get_user_model()
+
+STATE_OPEN = "open"
+STATE_DECIDED = "decided"
+QUEUE_QUERY = {
+    "q": bounded_query_text,
+    "status": frozenset({STATE_OPEN, STATE_DECIDED}),
+    "page": positive_page,
+}
+
+DECISIONS = {
+    ACTION_DISMISS: (
+        "Dismiss the reports",
+        "The listing stays as it is.",
+        "The reports are dismissed. The listing is unchanged.",
+    ),
+    ACTION_ACTIONED: (
+        "Mark actioned",
+        "The open reports close as actioned. Hide the listing or suspend the member "
+        "separately if that is what the report needs.",
+        "The reports are marked actioned.",
+    ),
+}
+
+
+class DecisionForm(ConsoleForm):
+    reason = forms.CharField(
+        max_length=500,
+        label="Reason",
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Recorded in the audit log and kept internal: members never see it.",
+    )
+
+
+def _queue(request):
+    from .console_views import _search
+
+    queryset = ListingReport.objects.all()
+    status = request.GET.get("status", "")
+    if status == STATE_OPEN:
+        queryset = queryset.filter(status=ListingReport.Status.OPEN)
+    elif status == STATE_DECIDED:
+        queryset = queryset.exclude(status=ListingReport.Status.OPEN)
+    queryset = _search(
+        queryset,
+        request,
+        ("subject__email", "subject__full_name", "reporter__email"),
+    )
+    groups = queryset.values("kind", "target_id").annotate(
+        report_count=Count("pk"),
+        open_report_count=Count("pk", filter=Q(status=ListingReport.Status.OPEN)),
+        last_reported_at=Max("created_at"),
+        subject_id=Min("subject_id"),
+    )
+    if status == STATE_DECIDED:
+        return groups.order_by("-last_reported_at", "-kind", "-target_id")
+    # Open reports first, the longest waiting at the top; then the rest.
+    return groups.order_by("-open_report_count", "last_reported_at", "kind", "target_id")
+
+
+def _reasons_by_target(keys) -> dict[tuple[str, int], list[str]]:
+    """Each target's report reasons, most frequent first, in one query."""
+
+    if not keys:
+        return {}
+    condition = Q()
+    for kind, target_id in keys:
+        condition |= Q(kind=kind, target_id=target_id)
+    labels = dict(ListingReport.Reason.choices)
+    reasons: dict[tuple[str, int], list[str]] = {}
+    rows = (
+        ListingReport.objects.filter(condition)
+        .values("kind", "target_id", "reason")
+        .annotate(n=Count("pk"))
+        .order_by("kind", "target_id", "-n", "reason")
+    )
+    for row in rows:
+        label = labels[row["reason"]]
+        bucket = reasons.setdefault((row["kind"], row["target_id"]), [])
+        bucket.append(f"{label} ×{row['n']}" if row["n"] > 1 else label)
+    return reasons
+
+
+def _target_labels(keys) -> dict[tuple[str, int], str]:
+    """The target's name, read in bulk for one page of the queue."""
+
+    ids = {kind: set() for kind in ListingReport.Kind.values}
+    for kind, target_id in keys:
+        ids[kind].add(target_id)
+    profiles = set(
+        PublicProfile.objects.filter(pk__in=ids[ListingReport.Kind.PROFILE]).values_list(
+            "pk", flat=True
+        )
+    )
+    journeys = set(
+        Journey.objects.filter(pk__in=ids[ListingReport.Kind.TRIP]).values_list(
+            "pk", flat=True
+        )
+    )
+    requests = dict(
+        DeliveryRequest.objects.filter(pk__in=ids[ListingReport.Kind.REQUEST]).values_list(
+            "pk", "tracking_number"
+        )
+    )
+    labels: dict[tuple[str, int], str] = {}
+    for kind, target_id in keys:
+        if kind == ListingReport.Kind.PROFILE:
+            labels[(kind, target_id)] = (
+                "Public profile" if target_id in profiles else f"Profile {target_id} (removed)"
+            )
+        elif kind == ListingReport.Kind.TRIP:
+            labels[(kind, target_id)] = (
+                f"Journey {target_id}"
+                if target_id in journeys
+                else f"Journey {target_id} (removed)"
+            )
+        else:
+            number = requests.get(target_id)
+            labels[(kind, target_id)] = (
+                f"Request {number}" if number else f"Request {target_id} (removed)"
+            )
+    return labels
+
+
+def _state_cell(row) -> dict:
+    count = row["open_report_count"]
+    if count:
+        return {
+            "primary": f"{count} open report{'s' if count != 1 else ''}",
+            "kind": "status",
+            "tone": "attn",
+        }
+    return {"primary": "Reports decided", "kind": "status", "tone": "mute"}
+
+
+def listing_reports(request):
+    from .console_views import _page, _person_link, _table
+
+    page_obj = _page(request, _queue(request))
+    keys = [(row["kind"], row["target_id"]) for row in page_obj.object_list]
+    reasons = _reasons_by_target(keys)
+    labels = _target_labels(keys)
+    users = User.objects.in_bulk({row["subject_id"] for row in page_obj.object_list})
+    rows = []
+    for row in page_obj.object_list:
+        key = (row["kind"], row["target_id"])
+        subject = users[row["subject_id"]]
+        count = row["report_count"]
+        rows.append(
+            {
+                "cells": (
+                    text_cell(
+                        labels[key],
+                        ListingReport.Kind(row["kind"]).label,
+                        href=admin_url(
+                            request,
+                            "admin_console:listing-report-detail",
+                            route_kwargs={"kind": row["kind"], "target_id": row["target_id"]},
+                            preserve_query=QUEUE_QUERY,
+                        ),
+                        opens_row=True,
+                        kind="strong",
+                        aria_label=f"Open the reports about {labels[key]}",
+                    ),
+                    text_cell(
+                        subject.full_name or subject.email,
+                        subject.email,
+                        href=_person_link(request, subject, "listing-reports"),
+                    ),
+                    text_cell(
+                        f"{count} report{'s' if count != 1 else ''}",
+                        ", ".join(reasons.get(key, ())),
+                    ),
+                    text_cell(f"{age_label(row['last_reported_at'])} ago"),
+                    _state_cell(row),
+                )
+            }
+        )
+    status = request.GET.get("status", "")
+    return _table(
+        request,
+        title="Reported listings",
+        description=(
+            "Public profiles, trips and parcel requests members reported. Targets with "
+            "open reports come first; act on each within a day. The person reported is "
+            "never told who reported."
+        ),
+        eyebrow="Trust",
+        columns=("Listing", "Member", "Reports", "Last report", "State"),
+        rows=rows,
+        page_obj=page_obj,
+        empty_title=(
+            "No listing is waiting" if status == STATE_OPEN else "No reported listings found"
+        ),
+        empty_text="When a member reports a public listing, it appears here.",
+        filter_choices=((STATE_OPEN, "Open reports"), (STATE_DECIDED, "Decided")),
+        search_placeholder="Search member or reporter",
+    )
+
+
+def _target_detail(kind: str, target_id: int, subject) -> dict:
+    """The target's own console page, if it still exists."""
+
+    if kind == ListingReport.Kind.PROFILE:
+        profile = PublicProfile.objects.filter(pk=target_id).first()
+        return {
+            "label": "Public profile",
+            "url": (
+                reverse("admin_console:user-detail", args=(subject.pk,)) + "?tab=discovery"
+            ),
+            "exists": profile is not None,
+        }
+    if kind == ListingReport.Kind.TRIP:
+        exists = Journey.objects.filter(pk=target_id).exists()
+        return {
+            "label": f"Journey {target_id}",
+            "url": reverse("admin_console:journey-detail", args=(target_id,)) if exists else "",
+            "exists": exists,
+        }
+    delivery_request = DeliveryRequest.objects.filter(pk=target_id).first()
+    return {
+        "label": (
+            f"Request {tracking.for_request(delivery_request)}"
+            if delivery_request
+            else f"Request {target_id}"
+        ),
+        "url": (
+            reverse("admin_console:request-detail", args=(target_id,))
+            if delivery_request
+            else ""
+        ),
+        "exists": delivery_request is not None,
+    }
+
+
+def listing_report_detail(request, kind: str, target_id: int):
+    from .console_views import _operation_error, _render
+
+    if kind not in ListingReport.Kind.values:
+        raise Http404
+    reports = list(
+        ListingReport.objects.filter(kind=kind, target_id=target_id)
+        .select_related("subject", "reporter", "decided_by")
+        .order_by("-created_at", "-pk")
+    )
+    if not reports:
+        raise Http404
+    subject = reports[0].subject
+    open_reports = sum(
+        1 for report in reports if report.status == ListingReport.Status.OPEN
+    )
+    may_moderate = has_admin_permission(request.user, MODERATE_PERMISSION)
+
+    action = request.POST.get("action", "") if request.method == "POST" else ""
+    forms_by_action = {
+        key: DecisionForm(request.POST if action == key else None, prefix=key)
+        for key in ACTIONS
+    }
+    if action:
+        if action not in ACTIONS:
+            raise Http404
+        if not may_moderate:
+            raise PermissionDenied
+        form = forms_by_action[action]
+        if form.is_valid():
+            try:
+                decide(
+                    kind=kind,
+                    target_id=target_id,
+                    actor=request.user,
+                    action=action,
+                    reason=form.cleaned_data["reason"],
+                )
+            except DiscoveryError as exc:
+                _operation_error(request, "Deciding on the reported listing", exc)
+            else:
+                messages.success(request, DECISIONS[action][2])
+                return redirect(
+                    "admin_console:listing-report-detail", kind=kind, target_id=target_id
+                )
+
+    decisions = [
+        {
+            "action": key,
+            "title": DECISIONS[key][0],
+            "help": DECISIONS[key][1],
+            "form": forms_by_action[key],
+            "danger": key == ACTION_ACTIONED,
+        }
+        for key in ACTIONS
+        if may_moderate and open_reports
+    ]
+    audits = []
+    if has_admin_permission(request.user, "view_audit_log"):
+        audits = AdminAuditLog.objects.filter(
+            target_type="discovery.listingreport", target_id=f"{kind}:{target_id}"
+        ).select_related("actor")[:20]
+    return _render(
+        request,
+        "admin/console/listing_report_detail.html",
+        {
+            "title": f"Reported listing · {ListingReport.Kind(kind).label} {target_id}",
+            "kind": kind,
+            "kind_label": ListingReport.Kind(kind).label,
+            "target": _target_detail(kind, target_id, subject),
+            "subject": subject,
+            "reports": reports,
+            "open_reports": open_reports,
+            "may_moderate": may_moderate,
+            "decisions": decisions,
+            "audits": audits,
+            "queue_url": admin_url(
+                request, "admin_console:listing-reports", preserve_query=QUEUE_QUERY
+            ),
+        },
+    )

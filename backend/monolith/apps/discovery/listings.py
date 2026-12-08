@@ -326,6 +326,7 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
             targets,
             kind=ParcelRequest.Kind.DELIVERY,
             status=ParcelRequest.Status.OPEN,
+            hidden_at__isnull=True,
             sender__is_active=True,
             sender__is_banned=False,
             deadline_at__gt=at,

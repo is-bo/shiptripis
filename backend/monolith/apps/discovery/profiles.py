@@ -18,6 +18,7 @@ from django.db.models import Exists, F, OuterRef, Prefetch, Q, QuerySet, Subquer
 from django.db.models.functions import Greatest
 from django.utils import timezone
 
+from apps.accounts.blocks import not_blocked_with
 from apps.accounts.photos import public_photo
 from apps.kyc.models import KycSubmission
 from apps.matching.find_travelers import first_name
@@ -111,7 +112,9 @@ def people(
     usual = PublicProfileRoute.objects.filter(profile_id=OuterRef("pk"))
     queryset = visible_profiles()
     if viewer_id is not None:
-        queryset = queryset.exclude(user_id=viewer_id)
+        queryset = queryset.exclude(user_id=viewer_id).filter(
+            not_blocked_with(viewer_id, "user_id")
+        )
     queryset = queryset.alias(
         has_activity=Exists(activity), has_usual_route=Exists(usual)
     ).filter(Q(has_activity=True) | Q(has_usual_route=True))

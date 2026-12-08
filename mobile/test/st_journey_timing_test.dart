@@ -254,9 +254,14 @@ void main() {
     final draft = JourneyRouteDraft()
       ..setOrigin(_marseille)
       ..setDestination(_lyon);
+    // A day ahead of the real clock: the arrival picker offers no past date.
+    final day = DateTime.now().add(const Duration(days: 30));
     draft.setSegmentDeparture(
       0,
-      PlaceClock.instant('Europe/Paris', DateTime(2026, 12, 6, 9)),
+      PlaceClock.instant(
+        'Europe/Paris',
+        DateTime(day.year, day.month, day.day, 9),
+      ),
     );
     await _pumpEditor(tester, draft);
     final l = _l(tester);

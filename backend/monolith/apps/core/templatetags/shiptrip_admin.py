@@ -149,6 +149,13 @@ NAVIGATION = (
                 ("moderate_chat",),
                 ("chat-reports", "chat-report-detail"),
             ),
+            # A2. Public profiles, trips and requests members reported.
+            (
+                "Reported listings",
+                "admin_console:listing-reports",
+                ("review_safety",),
+                ("listing-reports", "listing-report-detail"),
+            ),
         ),
     ),
     (
@@ -158,7 +165,7 @@ NAVIGATION = (
                 "Delivery requests",
                 "admin_console:requests",
                 ("view_requests",),
-                ("requests",),
+                ("requests", "request-detail", "request-visibility"),
             ),
             (
                 "Journeys",
