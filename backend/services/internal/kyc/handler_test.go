@@ -305,6 +305,30 @@ func TestSubmit_HappyPathCreated(t *testing.T) {
 	}
 }
 
+// Android's photo picker re-saves a PNG as JPEG under its .png name, and the
+// app labels the part from that name: the bytes decide, and it is stored as
+// the JPEG it is.
+func TestSubmit_TypeComesFromTheBytesNotTheLabel(t *testing.T) {
+	store := &fakeStore{}
+	rec := &stubRecorder{out: RecordSubmissionOutput{SubmissionID: 3, Created: true, Status: StatusPending}}
+	h := newHandler(store, rec)
+	h.Validator = testValidator(t)
+	front := jpeg(fieldFront, 100)
+	front.filename, front.contentType = "scaled_1000134376.png", "image/png"
+
+	req := multipartReq(t, accessToken(t, 42), string(DocumentPassport), validIdemKey,
+		[]imagePart{front, jpeg(fieldSelfie, 100)})
+	rr := httptest.NewRecorder()
+	h.handleSubmit(rr, req)
+
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.HasSuffix(rec.gotIn.FrontImageKey, "-front.jpg") {
+		t.Errorf("front key = %q, want a .jpg object", rec.gotIn.FrontImageKey)
+	}
+}
+
 func TestSubmit_ExistingReturns200(t *testing.T) {
 	store := &fakeStore{}
 	rec := &stubRecorder{out: RecordSubmissionOutput{SubmissionID: 7, Created: false, Status: StatusPending}}
