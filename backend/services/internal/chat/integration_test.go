@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -78,7 +79,7 @@ func itRedis(t *testing.T) (*redisbus.Client, *redis.Client) {
 func itToken(t *testing.T, userID int64) string {
 	t.Helper()
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"user_id": userID,
+		"user_id": strconv.FormatInt(userID, 10),
 		"role":    "sender",
 		"typ":     "access",
 		"jti":     fmt.Sprintf("it-jti-%d", userID),

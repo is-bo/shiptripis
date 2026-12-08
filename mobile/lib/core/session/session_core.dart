@@ -208,14 +208,27 @@ class SessionCore extends ChangeNotifier {
 
   /// The server's id of the sign-in [token] belongs to, or null.
   static String? sidOf(String token) {
+    final sid = _claims(token)?['sid'];
+    return sid is String && sid.isNotEmpty ? sid : null;
+  }
+
+  /// When [token] expires, or null when it states no expiry. Read only to
+  /// renew it in time; the server verifies the token.
+  static DateTime? expiryOf(String token) {
+    final exp = _claims(token)?['exp'];
+    return exp is num
+        ? DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000, isUtc: true)
+        : null;
+  }
+
+  static Map<dynamic, dynamic>? _claims(String token) {
     final parts = token.split('.');
     if (parts.length != 3) return null;
     try {
       final payload = jsonDecode(
         utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
       );
-      final sid = payload is Map ? payload['sid'] : null;
-      return sid is String && sid.isNotEmpty ? sid : null;
+      return payload is Map ? payload : null;
     } on FormatException {
       return null;
     }

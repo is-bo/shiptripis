@@ -25,10 +25,11 @@ type Validator struct {
 }
 
 // Claims mirrors the SimpleJWT payload Django emits.
-// `UserID` is the integer PK (Django's BigAutoField) — never a string.
+// `UserID` is the integer PK (Django's BigAutoField), which SimpleJWT 5.5
+// writes as a JSON string ("18").
 // `Type` distinguishes access (`access`) from refresh (`refresh`) tokens.
 type Claims struct {
-	UserID int64  `json:"user_id"`
+	UserID int64  `json:"user_id,string"`
 	Role   string `json:"role"`
 	Type   string `json:"typ"`
 	jwt.RegisteredClaims

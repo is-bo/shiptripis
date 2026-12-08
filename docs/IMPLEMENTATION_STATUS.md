@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Fix: the ID check upload failed with "check your internet connection" (2026-12-08)
+
+- Since the 2026-12-03 dependency upgrade (SimpleJWT 5.5.1) Django writes `user_id` in tokens as a
+  string. The Go services read it as a number and refused every token: the ID check upload, and the
+  chat and notification sockets. The KYC service answered 401 before reading the photos, which the
+  phone saw as a dropped connection. Go now reads the string (`pkg/auth`), with a test on the exact
+  payload Django issues.
+- The app also renews an access token that expires within a minute before any upload, and a replay
+  after a 401 sends a copy of the form (a form body can be sent only once).
+
 ## Google Play closed testing A1: Terms of Service and 18+ recorded (2026-12-08)
 
 - Sign-up, social sign-up and guest payment carry one required box ("I am 18 or older and I accept

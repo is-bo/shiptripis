@@ -81,6 +81,29 @@ func TestValidate_AcceptsValidAccessToken(t *testing.T) {
 	}
 }
 
+// The payload exactly as Django's SimpleJWT 5.5 issues it: user_id is a
+// string. Reading it as a number refused every member's token (ID check
+// uploads, chat and notification sockets).
+func TestValidate_AcceptsDjangoStringUserID(t *testing.T) {
+	v := newValidator(t)
+	now := time.Now()
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"user_id": "18", "role": "both", "typ": "access", "sid": "s",
+		"jti": "j", "iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	}).SignedString([]byte(testSecret))
+	if err != nil {
+		t.Fatalf("sign: %v", err)
+	}
+
+	got, err := v.Validate(tok)
+	if err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if got.UserID != 18 {
+		t.Fatalf("user_id = %d, want 18", got.UserID)
+	}
+}
+
 func TestValidate_RejectsWrongSecret(t *testing.T) {
 	v := newValidator(t)
 	tok := signToken(t, validClaims(time.Now()), nil, []byte("different-secret"))

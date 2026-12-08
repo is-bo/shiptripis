@@ -53,7 +53,7 @@ func testValidator(t *testing.T) *auth.Validator {
 func signedToken(t *testing.T, secret string, claims jwt.MapClaims) string {
 	t.Helper()
 	base := jwt.MapClaims{
-		"user_id": float64(42),
+		"user_id": "42",
 		"role":    "sender",
 		"typ":     "access",
 		"jti":     "test-jti",
@@ -217,7 +217,7 @@ func TestUpgrade_PopulatesClaims(t *testing.T) {
 	})
 
 	ws, _, err := dial(t, srv, "Bearer "+signedToken(t, testSecret, jwt.MapClaims{
-		"user_id": float64(4242), "role": "traveler",
+		"user_id": "4242", "role": "traveler",
 	}))
 	if err != nil {
 		t.Fatalf("dial: %v", err)
@@ -695,7 +695,7 @@ func TestUpgrade_RefusesATokenWithoutExpiry(t *testing.T) {
 	v := testValidator(t)
 	srv := upgradeServer(t, v, func(c *Conn) { c.Close(websocket.StatusNormalClosure, "") })
 	base := jwt.MapClaims{
-		"user_id": float64(42), "role": "sender", "typ": "access", "jti": "no-exp",
+		"user_id": "42", "role": "sender", "typ": "access", "jti": "no-exp",
 		"iat": time.Now().Unix(),
 	}
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, base).SignedString([]byte(testSecret))
