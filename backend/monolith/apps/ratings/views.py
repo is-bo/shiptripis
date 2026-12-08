@@ -29,6 +29,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.deals.lifecycle import DealLifecycleError
@@ -112,7 +113,7 @@ class DealRatingsView(APIView):
     by path before it routes by method.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         """Submit the caller's rating of their counterparty, once.

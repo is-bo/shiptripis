@@ -2773,8 +2773,29 @@ class LEn extends L {
   String get authVerifyDone => 'Email verified';
 
   @override
-  String get authTermsNotice =>
-      'By creating an account you accept the Terms and the Privacy Policy.';
+  String get authTermsStamp => 'The fine print';
+
+  @override
+  String get authTermsHeadline => 'One last\nstep.';
+
+  @override
+  String get authTermsBody =>
+      'To keep using Wassla, confirm you are 18 or older and accept our Terms.';
+
+  @override
+  String get authTermsAcceptPrefix => 'I am 18 or older and I accept the ';
+
+  @override
+  String get authTermsAcceptAnd => ' and the ';
+
+  @override
+  String get authTermsAcceptEnd => '.';
+
+  @override
+  String get authTermsAccept => 'Accept and continue';
+
+  @override
+  String get authTermsRequired => 'Tick the box to accept the Terms.';
 
   @override
   String get authVerifyNoCode =>

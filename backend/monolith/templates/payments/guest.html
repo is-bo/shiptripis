@@ -72,6 +72,14 @@ Its look -- tokens, faces, header and language switch -- is the shared
       </div>
       {% endif %}
 
+      <div class="field{% if terms_error %} invalid{% endif %}">
+        <label class="check" for="accept_terms">
+          <input type="checkbox" id="accept_terms" name="accept_terms" value="1" required{% if terms_error %} aria-invalid="true" aria-describedby="terms-error" autofocus{% endif %}>
+          <span>{{ terms_label }}</span>
+        </label>
+        {% if terms_error %}<p class="error" id="terms-error" role="alert">{{ terms_error }}</p>{% endif %}
+      </div>
+
       <button type="submit" class="pay"><span>{{ pay_label }}</span><span class="arrow" aria-hidden="true">→</span></button>
       <p class="handoff">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>

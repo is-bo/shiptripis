@@ -128,6 +128,10 @@ ApiClient signInClient(Ref ref, [Dio? dio]) {
     // The same resolved locale MaterialApp uses; read per request, so a
     // language switch applies to the next one.
     acceptLanguage: () => container.read(effectiveLocaleProvider).languageCode,
+    // A refused new action means the Terms version moved on. Re-reading the
+    // account is enough: the router's one redirect opens the Terms screen.
+    onTermsRequired: () =>
+        unawaited(container.read(sessionProvider.notifier).refreshAccount()),
   );
   ref.onDispose(() => client.raw.close(force: true));
   return client;
@@ -412,6 +416,16 @@ class SessionController extends Notifier<SessionState> {
       preferredLanguage: preferredLanguage,
     ),
   );
+
+  /// Records the 18-or-older declaration and acceptance of the published
+  /// Terms. The server's answer is the member payload, so the account is
+  /// updated from it: the router's redirect then lets the member go on.
+  Future<void> acceptTerms() async {
+    final session = state;
+    if (session is! SessionSignedIn) return;
+    final account = await _auth.acceptTerms();
+    await _core.updateAccount(session.sid, account);
+  }
 
   /// Changes the language ShipTrip writes to this account in.
   ///

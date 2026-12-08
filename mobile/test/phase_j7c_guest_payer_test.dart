@@ -334,6 +334,19 @@ void main() {
 
       await tester.tap(find.text('Stripe'));
       await tester.pump();
+      // Pay is refused until the required Terms box is ticked.
+      final terms = find.byType(Checkbox);
+      if (terms.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          terms,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
+      await tester.ensureVisible(terms);
+      await tester.pump();
+      await tester.tap(terms);
+      await tester.pump();
       await tester.tap(find.byType(FilledButton));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 50));

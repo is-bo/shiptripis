@@ -44,6 +44,7 @@ class Account:
                 "phone": phone,
                 "wilaya": "16",
                 "preferred_language": "fr",
+                "accept_terms": True,
             },
             format="json",
         )

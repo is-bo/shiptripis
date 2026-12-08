@@ -52,6 +52,22 @@ FakeBackend _guestBackend({FakeHandler? checkout, FakeHandler? quote}) =>
         checkout ?? _checkoutResponse,
       );
 
+/// Ticks the required Terms box: nothing may be paid before it.
+Future<void> _acceptTerms(WidgetTester tester) async {
+  final box = find.byType(Checkbox);
+  if (box.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      box,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(box);
+  await tester.pumpAndSettle();
+  await tester.tap(box);
+  await tester.pump();
+}
+
 void main() {
   testWidgets('C1 guest refusal refreshes to one generic unavailable state', (
     tester,
@@ -82,6 +98,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
     await tester.tap(find.text('Stripe'));
     await tester.pump();
+    await _acceptTerms(tester);
     await tester.tap(find.text('Pay €42.00'));
     await tester.pumpAndSettle();
     expect(
@@ -97,6 +114,39 @@ void main() {
         (request) => request.headers.containsKey('Authorization'),
       ),
       isEmpty,
+    );
+  });
+
+  testWidgets('Pay stays refused until the Terms box is ticked, and the '
+      'checkout carries the acceptance', (tester) async {
+    final backend = _guestBackend(
+      checkout: (_) => const FakeResponse(503, {'code': 'payment_unavailable'}),
+    );
+    await pumpApp(
+      tester,
+      const GuestPayScreen(token: 'opaque'),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
+    await tester.tap(find.text('Stripe'));
+    await tester.pump();
+
+    final pay = find.text('Pay €42.00');
+    FilledButton button() => tester.widget<FilledButton>(
+      find.ancestor(of: pay, matching: find.byType(FilledButton)),
+    );
+    expect(button().onPressed, isNull);
+    expect(backend.to('POST', '/api/payments/guest/opaque/checkout'), isEmpty);
+
+    await _acceptTerms(tester);
+    expect(button().onPressed, isNotNull);
+    await tester.tap(pay);
+    await tester.pumpAndSettle();
+
+    expect(
+      backend.lastTo('POST', '/api/payments/guest/opaque/checkout')!.body,
+      containsPair('accept_terms', true),
     );
   });
 
@@ -121,6 +171,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
     await tester.tap(find.text('Stripe'));
     await tester.pump();
+    await _acceptTerms(tester);
 
     final pay = find.text('Pay €42.00');
     final action = tester
@@ -173,6 +224,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
     await tester.tap(find.text('Stripe'));
     await tester.pump();
+    await _acceptTerms(tester);
 
     await tester.tap(find.text('Pay €42.00'));
     await tester.pumpAndSettle();
@@ -237,6 +289,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
     await tester.tap(find.text('Stripe'));
     await tester.pump();
+    await _acceptTerms(tester);
     await tester.tap(find.text('Pay €42.00'));
     await tester.pumpAndSettle();
 
@@ -276,6 +329,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'payer@example.eu');
     await tester.tap(find.text('Stripe'));
     await tester.pump();
+    await _acceptTerms(tester);
     await tester.tap(find.text('Pay €42.00'));
     await tester.pump(const Duration(milliseconds: 50));
     container.invalidate(guestPaymentViewProvider('opaque'));
@@ -345,7 +399,11 @@ void main() {
 
       expect(
         backend.lastTo('POST', '/api/payments/guest/opaque/checkout')!.body,
-        {'provider': 'stripe', 'email': 'payer@example.eu'},
+        {
+          'provider': 'stripe',
+          'email': 'payer@example.eu',
+          'accept_terms': true,
+        },
       );
     });
 
@@ -367,8 +425,8 @@ void main() {
         final body = backend
             .lastTo('POST', '/api/payments/guest/opaque/checkout')!
             .body;
-        expect(body, {'provider': 'stripe'});
-        expect(body.keys, containsAll(<String>['provider']));
+        expect(body, {'provider': 'stripe', 'accept_terms': true});
+        expect(body.keys, containsAll(<String>['provider', 'accept_terms']));
         expect(body.keys, isNot(contains('deal_id')));
         expect(body.keys, isNot(contains('recipient')));
         expect(body.keys, isNot(contains('communication_language')));
@@ -395,6 +453,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField), 'not-an-email');
       await tester.tap(find.text('Stripe'));
       await tester.pump();
+      await _acceptTerms(tester);
       await tester.enterText(find.byType(TextFormField), 'not-an-email');
       await tester.tap(find.text('Pay €42.00'));
       await tester.pump();

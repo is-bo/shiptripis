@@ -334,44 +334,51 @@ class SocialAuth {
 
   /// Signs in with Google. False when the person cancelled, or when another
   /// sign-in was already under way: the attempt is reserved before the
-  /// provider's sheet opens.
-  Future<bool> google(CommunicationLanguage language) =>
-      _session.signInWith(() async {
-        final credential = await _provider.google();
-        if (credential == null) return null;
-        return _auth.signInWithGoogle(
-          idToken: credential.idToken,
-          preferredLanguage: language,
-        );
-      });
+  /// provider's sheet opens. [acceptTerms] is true only from the sign-up
+  /// screen with its box ticked.
+  Future<bool> google(
+    CommunicationLanguage language, {
+    bool acceptTerms = false,
+  }) => _session.signInWith(() async {
+    final credential = await _provider.google();
+    if (credential == null) return null;
+    return _auth.signInWithGoogle(
+      idToken: credential.idToken,
+      preferredLanguage: language,
+      acceptTerms: acceptTerms,
+    );
+  });
 
   /// Signs in with Apple. False when the person cancelled, or when another
   /// sign-in was already under way.
-  Future<bool> apple(CommunicationLanguage language) =>
-      _session.signInWith(() async {
-        final credential = await _appleCredential();
-        if (credential == null) return null;
-        _keptApple = credential;
-        _keptAppleUsable = true;
-        try {
-          final signIn = await _auth.signInWithApple(
-            identityToken: credential.identityToken,
-            nonce: credential.rawNonce,
-            fullName: credential.fullName,
-            preferredLanguage: language,
-          );
-          _keptApple = null;
-          _keptAppleUsable = false;
-          return signIn;
-        } on ApiException catch (error) {
-          _keptAppleUsable =
-              error.isRetryable || error.kind == ApiFailureKind.rateLimited;
-          rethrow;
-        } on Object {
-          _keptAppleUsable = false;
-          rethrow;
-        }
-      });
+  Future<bool> apple(
+    CommunicationLanguage language, {
+    bool acceptTerms = false,
+  }) => _session.signInWith(() async {
+    final credential = await _appleCredential();
+    if (credential == null) return null;
+    _keptApple = credential;
+    _keptAppleUsable = true;
+    try {
+      final signIn = await _auth.signInWithApple(
+        identityToken: credential.identityToken,
+        nonce: credential.rawNonce,
+        fullName: credential.fullName,
+        preferredLanguage: language,
+        acceptTerms: acceptTerms,
+      );
+      _keptApple = null;
+      _keptAppleUsable = false;
+      return signIn;
+    } on ApiException catch (error) {
+      _keptAppleUsable =
+          error.isRetryable || error.kind == ApiFailureKind.rateLimited;
+      rethrow;
+    } on Object {
+      _keptAppleUsable = false;
+      rethrow;
+    }
+  });
 
   Future<AppleCredential?> _appleCredential() async {
     final kept = _keptApple;

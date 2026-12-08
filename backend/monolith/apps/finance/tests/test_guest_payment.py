@@ -270,7 +270,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
         assert "restart" not in GuestCheckoutCreateSerializer().fields
         response = self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "stripe"},
+            {"accept_terms": "1", "provider": "stripe"},
             format="json",
         )
 
@@ -289,7 +289,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_payment_funds_the_senders_deal(self):
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "stripe"},
+            {"accept_terms": "1", "provider": "stripe"},
             format="json",
         )
         attempt = PaymentAttempt.objects.get(order=self.order)
@@ -307,7 +307,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_link_is_single_use(self):
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "stripe"},
+            {"accept_terms": "1", "provider": "stripe"},
             format="json",
         )
         attempt = PaymentAttempt.objects.get(order=self.order)
@@ -322,7 +322,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
     def test_a_guest_cannot_choose_the_amount(self):
         response = self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "stripe", "amount_eur_cents": 1},
+            {"accept_terms": "1", "provider": "stripe", "amount_eur_cents": 1},
             format="json",
         )
 
@@ -336,7 +336,7 @@ class GuestCheckoutTests(GuestPaymentTestCase):
 
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "stripe"},
+            {"accept_terms": "1", "provider": "stripe"},
             format="json",
         )
 
@@ -405,7 +405,7 @@ class GuestAuthorityDenialTests(GuestPaymentTestCase):
     def test_paying_does_not_add_the_guest_to_the_deal(self):
         self.guest.post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "stripe"},
+            {"accept_terms": "1", "provider": "stripe"},
             format="json",
         )
         attempt = PaymentAttempt.objects.get(order=self.order)
@@ -504,7 +504,7 @@ class CheckoutRecheckTests(GuestPaymentTestCase):
         ):
             response = self.guest.post(
                 reverse("finance-guest-checkout", args=[self.token]),
-                {"provider": "stripe"},
+                {"accept_terms": "1", "provider": "stripe"},
                 format="json",
             )
 
@@ -611,7 +611,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
 
         first = self.guest.post(
             self.endpoint,
-            {"provider": "stripe", "email": "aunt@example.com"},
+            {"accept_terms": "1", "provider": "stripe", "email": "aunt@example.com"},
             format="json",
         )
         assert first.status_code == 201
@@ -620,7 +620,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         for email in ("aunt@example.com", "Aunt@Example.com", "stranger@example.com"):
             with self.subTest(email):
                 again = APIClient().post(
-                    self.endpoint, {"provider": "stripe", "email": email}, format="json"
+                    self.endpoint, {"accept_terms": "1", "provider": "stripe", "email": email}, format="json"
                 )
                 assert again.status_code == 201
                 assert set(again.data) == set(first.data)
@@ -640,7 +640,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
                 with self.subTest(error=type(error).__name__, who=who.__name__):
                     with self.assertRaises(CheckoutInProgress):
                         who()
-        response = APIClient().post(self.endpoint, {"provider": "stripe"}, format="json")
+        response = APIClient().post(self.endpoint, {"accept_terms": "1", "provider": "stripe"}, format="json")
 
         assert response.status_code == 409
         assert response.data["code"] == "checkout_in_progress"
@@ -980,7 +980,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
             MockGateway, "create_checkout", new=owner_pays_meanwhile
         ):
             response = self.guest.post(
-                self.endpoint, {"provider": "stripe"}, format="json"
+                self.endpoint, {"accept_terms": "1", "provider": "stripe"}, format="json"
             )
 
         assert response.status_code == 409
@@ -993,7 +993,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         assert owner_attempt.payer_id == self.scenario.sender.pk
         self.assert_only_payable(owner_attempt)
 
-        retry = self.guest.post(self.endpoint, {"provider": "stripe"}, format="json")
+        retry = self.guest.post(self.endpoint, {"accept_terms": "1", "provider": "stripe"}, format="json")
 
         assert retry.status_code == 201
         assert not MockGateway.is_payable(owner_attempt.provider_session_id)
@@ -1127,7 +1127,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
             format="json",
         )
         assert own.status_code == 201 and own.data["checkout_url"]
-        theirs = self.guest.post(self.endpoint, {"provider": "stripe"}, format="json")
+        theirs = self.guest.post(self.endpoint, {"accept_terms": "1", "provider": "stripe"}, format="json")
         assert theirs.status_code == 201
 
         detail = owner.get(reverse("finance-order-detail", args=[reference]))
@@ -1324,7 +1324,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         with mock.patch.object(MockGateway, "create_checkout", new=recording):
             api = self.guest.post(
                 self.endpoint,
-                {"provider": "stripe", "email": "someone@example.com"},
+                {"accept_terms": "1", "provider": "stripe", "email": "someone@example.com"},
                 format="json",
             )
             self.start("someone@example.com")
@@ -2177,7 +2177,7 @@ class OpenCheckoutTests(GuestPaymentTestCase):
 
         page = Client().post(
             f"/pay/guest/{self.token}?lang=en",
-            {"provider": "stripe", "lang": "en"},
+            {"accept_terms": "1", "provider": "stripe", "lang": "en"},
             secure=True,
         )
 

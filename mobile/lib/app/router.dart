@@ -20,11 +20,12 @@
 ///
 /// ## Guarding
 ///
-/// One redirect, driven by [SessionState]. It answers three questions and no
-/// more: are we still restoring, is there a session, and is this a place a
-/// guest may look at ([isPublicLocation]). Per-screen auth checks are not
-/// used — they scatter the rule and always miss a case. What a guest may look
-/// at but not *do* is asked at the action, by `ensureAccount`.
+/// One redirect, driven by [SessionState]. It answers four questions and no
+/// more: are we still restoring, is there a session, has the member accepted
+/// the Terms ([TermsScreen]), and is this a place a guest may look at
+/// ([isPublicLocation]). Per-screen auth checks are not used — they scatter
+/// the rule and always miss a case. What a guest may look at but not *do* is
+/// asked at the action, by `ensureAccount`.
 library;
 
 import 'package:flutter/material.dart';
@@ -41,6 +42,7 @@ import '../features/auth/account_name_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/auth/sign_up_screen.dart';
+import '../features/auth/terms_screen.dart';
 import '../features/auth/verify_email_screen.dart';
 import '../features/chat/chat_list_screen.dart';
 import '../features/chat/chat_thread_screen.dart';
@@ -104,6 +106,7 @@ abstract final class Routes {
   static const forgotPassword = 'forgot-password';
   static const verifyEmail = 'verify-email';
   static const accountName = 'account-name';
+  static const terms = 'terms';
 
   static const home = 'home';
   static const deliveries = 'deliveries';
@@ -250,6 +253,22 @@ String? _redirectFor(SessionState session, Uri uri) {
   if (location == '/auth/verify-email' || location == '/auth/name') {
     return null;
   }
+  // A member who has not accepted the Terms is held on `/auth/terms` from
+  // anywhere else, except the guest payment link, which they may pay. Once
+  // accepted this rule stops applying, so the auth branch below sends them on
+  // to `next`, or Home.
+  if (session is SessionSignedIn && !session.account.termsAccepted) {
+    if (location == '/auth/terms' || location.startsWith('/guest/pay/')) {
+      return null;
+    }
+    final next = isSafePostLoginLocation(uri.toString())
+        ? uri.toString()
+        : null;
+    return Uri(
+      path: '/auth/terms',
+      queryParameters: {'next': ?next},
+    ).toString();
+  }
   if (isAccountFlowLocation(uri)) return null;
   if (location == '/splash' || location.startsWith('/auth/')) {
     final next = uri.queryParameters['next'];
@@ -367,6 +386,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: Routes.accountName,
         builder: (context, state) =>
             AccountNameScreen(flow: AccountFlow.of(state)),
+      ),
+      // Not an account-flow screen: it must not close itself for a signed-in
+      // member, because that member is exactly who it is for.
+      GoRoute(
+        path: '/auth/terms',
+        name: Routes.terms,
+        builder: (context, state) => const TermsScreen(),
       ),
 
       // ---- Guest payment: anonymous, outside the shell ----

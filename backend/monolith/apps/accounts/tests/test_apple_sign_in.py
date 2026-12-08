@@ -345,7 +345,7 @@ class AppleSignInViewTests(APITestCase):
         opened = APIClient().post(
             SIGN_UP,
             {"email": EMAIL, "password": PASSWORD, "full_name": "Whoever Typed This",
-             "phone": "+213555111444", "preferred_language": "fr"},
+             "phone": "+213555111444", "preferred_language": "fr", "accept_terms": True},
             format="json",
         )
         self.assertEqual(opened.status_code, 201, opened.data)

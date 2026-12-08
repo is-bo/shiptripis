@@ -300,7 +300,7 @@ class GuestPaymentEmailTests(TestCase):
     def test_enabled_guest_checkout_requires_receipt_email(self):
         response = APIClient().post(
             reverse("finance-guest-checkout", args=[self.issued.token]),
-            {"provider": "stripe"},
+            {"accept_terms": "1", "provider": "stripe"},
             format="json",
         )
 
@@ -323,7 +323,7 @@ class GuestPaymentEmailTests(TestCase):
 
         response = APIClient().post(
             endpoint,
-            {"provider": "stripe", "email": "guest-payer@example.test"},
+            {"accept_terms": "1", "provider": "stripe", "email": "guest-payer@example.test"},
             format="json",
         )
         self.assertEqual(response.status_code, 201)

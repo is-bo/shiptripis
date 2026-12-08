@@ -621,3 +621,7 @@ msgstr "Nous avons besoin d’un nouvel envoi de votre billet d’avion"
 
 msgid "Please read the reason below and upload the ticket again."
 msgstr "Lisez le motif ci-dessous et envoyez de nouveau le billet."
+
+#, python-format
+msgid "Wassla uses your name and email only to deliver this parcel. Privacy notice: %(url)s"
+msgstr "Wassla utilise votre nom et votre e-mail uniquement pour livrer ce colis. Politique de confidentialité : %(url)s"

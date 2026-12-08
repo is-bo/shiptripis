@@ -37,6 +37,11 @@ class ApiErrorCode {
     'email_verification_required',
   );
 
+  /// Starting something new needs the Terms version published now accepted.
+  /// The session account is read again so the router can open the Terms
+  /// screen.
+  static const termsRequired = ApiErrorCode('terms_required');
+
   // ---------------------------------------------------------------------------
   // Sign-in and the profile
   // ---------------------------------------------------------------------------

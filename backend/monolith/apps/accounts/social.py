@@ -34,6 +34,7 @@ from __future__ import annotations
 from django.db import IntegrityError, transaction
 from rest_framework import status
 
+from . import terms
 from .models import OAuthIdentity, User
 from .sessions import write_password
 
@@ -75,7 +76,8 @@ def sign_in_with_identity(
     ``email_verified`` must be the boolean ``True`` for the email to link or
     open an account; the verifiers already refuse anything else. ``data`` is
     the sign-in body: ``preferred_language``, and optionally ``phone`` and
-    ``wilaya``, used only for a new or claimed account. Raises
+    ``wilaya``, used only for a new or claimed account, and ``accept_terms``,
+    recorded as the account's acceptance whichever account it is. Raises
     `SocialSignInRefused`.
     """
 
@@ -93,7 +95,7 @@ def sign_in_with_identity(
     while True:
         try:
             with transaction.atomic():
-                return _sign_in_once(
+                user = _sign_in_once(
                     provider=provider,
                     label=label,
                     subject=subject,
@@ -102,6 +104,10 @@ def sign_in_with_identity(
                     name=name,
                     data=data,
                 )
+                # The box was ticked before the provider button.
+                if data.get("accept_terms"):
+                    terms.accept_for_member(user)
+                return user
         except IntegrityError:
             # A concurrent sign-in committed the account or the identity this
             # attempt was inserting. Everything this attempt wrote is gone;
@@ -206,7 +212,8 @@ def _claim_unconfirmed_account(user: User, *, name: str, data: dict) -> None:
     password stops working, every session and push device ends, and what the
     unproven person typed is replaced (the name from the provider; phone,
     wilaya and language from this sign-in; the phone flag cleared). The owner
-    can set a password again through the reset email.
+    can set a password again through the reset email. The unproven person's
+    Terms acceptance does not bind the owner either: they accept for themselves.
     """
 
     write_password(user, None)
@@ -216,6 +223,7 @@ def _claim_unconfirmed_account(user: User, *, name: str, data: dict) -> None:
     user.preferred_language = data["preferred_language"]
     user.is_phone_verified = False
     user.is_email_verified = True
+    user.terms_version = ""
     user.save(
         update_fields=(
             "full_name",
@@ -224,5 +232,6 @@ def _claim_unconfirmed_account(user: User, *, name: str, data: dict) -> None:
             "preferred_language",
             "is_phone_verified",
             "is_email_verified",
+            "terms_version",
         )
     )

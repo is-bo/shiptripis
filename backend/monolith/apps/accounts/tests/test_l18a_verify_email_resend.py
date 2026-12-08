@@ -74,6 +74,7 @@ class ResendVerificationTests(TestCase):
                 "full_name": "Sign Up",
                 "phone": "+213555111333",
                 "wilaya": "16",
+                "accept_terms": True,
             },
             format="json",
         )

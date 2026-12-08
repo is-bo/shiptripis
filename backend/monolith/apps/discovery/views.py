@@ -35,6 +35,7 @@ from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.blocks import not_blocked_with
+from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.marketplace_policy import (
     InvalidMarketplacePolicy,
@@ -281,6 +282,8 @@ class RequestsView(_PublicDiscoveryView):
 
 class InterestView(_MemberDiscoveryView):
     """`POST /api/discovery/requests/<id>/interest`: "I can carry this"."""
+
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         body = InterestCreateSerializer(data=request.data)
