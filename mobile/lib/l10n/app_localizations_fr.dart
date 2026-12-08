@@ -2796,8 +2796,30 @@ class LFr extends L {
   String get authVerifyDone => 'E-mail vérifié';
 
   @override
-  String get authTermsNotice =>
-      'En créant un compte, vous acceptez les Conditions d’utilisation et la Politique de confidentialité.';
+  String get authTermsStamp => 'Les conditions';
+
+  @override
+  String get authTermsHeadline => 'Une dernière\nétape.';
+
+  @override
+  String get authTermsBody =>
+      'Pour continuer à utiliser Wassla, confirmez que vous avez 18 ans ou plus et acceptez nos Conditions.';
+
+  @override
+  String get authTermsAcceptPrefix => 'J’ai 18 ans ou plus et j’accepte les ';
+
+  @override
+  String get authTermsAcceptAnd => ' et la ';
+
+  @override
+  String get authTermsAcceptEnd => '.';
+
+  @override
+  String get authTermsAccept => 'J’accepte et je continue';
+
+  @override
+  String get authTermsRequired =>
+      'Cochez la case pour accepter les Conditions.';
 
   @override
   String get authVerifyNoCode =>

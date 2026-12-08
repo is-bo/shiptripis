@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.throttles import GuestRateThrottle
 from apps.discovery import urls as discovery_urls
 from apps.discovery import views
@@ -208,7 +209,13 @@ class GuestMemberEndpointTests(DiscoveryWorld, TestCase):
             self.assertNotIn(AnonRateThrottle, view.throttle_classes, view.__name__)
             self.assertEqual(view.throttle_scope, "matching_discovery", view.__name__)
         for view in member:
-            self.assertEqual(view.permission_classes, (IsAuthenticated,), view.__name__)
+            # Showing interest starts something new, so it also needs the Terms (A1).
+            expected = (
+                (IsAuthenticated, TermsAcceptedToWrite)
+                if view is views.InterestView
+                else (IsAuthenticated,)
+            )
+            self.assertEqual(view.permission_classes, expected, view.__name__)
             self.assertEqual(view.throttle_scope, "matching_discovery", view.__name__)
 
     def test_a_bad_or_expired_token_on_a_public_read_is_refused_not_read_as_a_guest(self):

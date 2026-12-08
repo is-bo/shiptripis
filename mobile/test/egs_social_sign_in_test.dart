@@ -1245,7 +1245,7 @@ void main() {
           find.widgetWithText(AppButton, _ar.accountGateEmail),
         ),
         ('/auth/sign-in', SignInScreen, find.text(_ar.authForgotPassword)),
-        ('/auth/sign-up', SignUpScreen, find.text(_ar.authTermsNotice)),
+        ('/auth/sign-up', SignUpScreen, find.text(_ar.authTermsAcceptPrefix)),
       ]) {
         router.push(location);
         await _settle(tester, 10);

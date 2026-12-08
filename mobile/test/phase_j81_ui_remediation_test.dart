@@ -155,6 +155,7 @@ ProviderContainer _profileContainer({
         wilaya: '',
         role: AccountRole.both,
         preferredLanguage: CommunicationLanguage.english,
+        termsAccepted: true,
         isEmailVerified: true,
         isPhoneVerified: false,
         isKycVerified: true,

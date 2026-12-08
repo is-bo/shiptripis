@@ -58,6 +58,9 @@ class AuthRepository {
         'phone': phone.trim(),
         if (wilaya != null && wilaya.trim().isNotEmpty) 'wilaya': wilaya.trim(),
         'preferred_language': preferredLanguage.wire,
+        // The form refuses to submit until the box is ticked; the server
+        // records the Terms version published at this moment.
+        'accept_terms': true,
       },
     ),
   );
@@ -65,13 +68,22 @@ class AuthRepository {
   /// [preferredLanguage] is used only when the sign-in creates a fresh
   /// account; the server ignores it for an account that already exists, so a
   /// returning user keeps whatever they chose.
+  ///
+  /// [acceptTerms] is true only when the sign-up screen's box is ticked. The
+  /// key is then omitted: a sign-in without it makes an account that accepts
+  /// from the Terms screen before acting.
   Future<SignIn> signInWithGoogle({
     required String idToken,
     required CommunicationLanguage preferredLanguage,
+    bool acceptTerms = false,
   }) async => _authenticate(
     await _api.postObject(
       '/api/auth/oauth/google',
-      body: {'id_token': idToken, 'preferred_language': preferredLanguage.wire},
+      body: {
+        'id_token': idToken,
+        'preferred_language': preferredLanguage.wire,
+        if (acceptTerms) 'accept_terms': true,
+      },
     ),
   );
 
@@ -83,6 +95,7 @@ class AuthRepository {
     required String nonce,
     required String fullName,
     required CommunicationLanguage preferredLanguage,
+    bool acceptTerms = false,
   }) async => _authenticate(
     await _api.postObject(
       '/api/auth/oauth/apple',
@@ -91,6 +104,7 @@ class AuthRepository {
         'nonce': nonce,
         if (fullName.isNotEmpty) 'full_name': fullName,
         'preferred_language': preferredLanguage.wire,
+        if (acceptTerms) 'accept_terms': true,
       },
     ),
   );
@@ -103,6 +117,13 @@ class AuthRepository {
   /// live event the read in flight could predate.
   Future<Account> me({bool fresh = false}) async => Account.fromJson(
     await _api.getObject('/api/me', share: true, fresh: fresh),
+  );
+
+  /// Records the 18-or-older declaration and acceptance of the Terms version
+  /// published now. The server answers the member payload with
+  /// `terms_accepted` true.
+  Future<Account> acceptTerms() async => Account.fromJson(
+    await _api.postObject('/api/me/terms', body: {'accept_terms': true}),
   );
 
   /// The profile's writable fields.

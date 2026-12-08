@@ -30,6 +30,7 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/terms_check_tile.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({this.flow = AccountFlow.none, super.key});
@@ -41,15 +42,24 @@ class SignUpScreen extends ConsumerStatefulWidget {
 }
 
 class _SignUpScreenState extends ConsumerState<SignUpScreen> {
-  static const _claimedFields = {'full_name', 'email', 'password', 'phone'};
+  static const _claimedFields = {
+    'full_name',
+    'email',
+    'password',
+    'phone',
+    'accept_terms',
+  };
 
   final _formKey = GlobalKey<FormState>();
+  final _termsKey = GlobalKey();
   final _fullName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _phone = TextEditingController();
 
   bool _obscure = true;
+  bool _acceptedTerms = false;
+  String? _termsError;
   FieldErrorMap _errors = const FieldErrorMap.empty();
 
   @override
@@ -64,6 +74,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   Future<void> _submit() async {
     final formOk = _formKey.currentState?.validate() ?? false;
     if (!formOk) return;
+    if (!_acceptedTerms) {
+      setState(() => _termsError = L.of(context).authTermsRequired);
+      final tile = _termsKey.currentContext;
+      if (tile != null) {
+        await Scrollable.ensureVisible(
+          tile,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 200),
+        );
+      }
+      return;
+    }
 
     setState(() => _errors = const FieldErrorMap.empty());
 
@@ -98,7 +120,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       );
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => _errors = FieldErrorMap.from(error));
+      setState(() {
+        _errors = FieldErrorMap.from(error);
+        _termsError = _errors['accept_terms'];
+      });
       if (_errors.isEmpty) AppSnack.failure(context, error);
     } on SessionNotSaved catch (error) {
       if (mounted) AppSnack.failure(context, error);
@@ -133,7 +158,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 ),
                 const SizedBox(height: AppSpace.lg),
               ],
-              SocialSignInButtons(flow: widget.flow, showOrDivider: true),
+              SocialSignInButtons(
+                flow: widget.flow,
+                showOrDivider: true,
+                acceptTerms: _acceptedTerms,
+              ),
               AppTextField(
                 label: l.authFullName,
                 controller: _fullName,
@@ -183,11 +212,14 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 validator: validators.required,
               ),
               const SizedBox(height: AppSpace.sm),
-              Text(
-                l.authTermsNotice,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: c.textTertiary),
+              TermsCheckTile(
+                key: _termsKey,
+                value: _acceptedTerms,
+                errorText: _termsError,
+                onChanged: (accepted) => setState(() {
+                  _acceptedTerms = accepted;
+                  if (accepted) _termsError = null;
+                }),
               ),
             ],
           ),

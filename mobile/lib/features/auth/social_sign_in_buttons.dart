@@ -36,6 +36,7 @@ class SocialSignInButtons extends ConsumerStatefulWidget {
   const SocialSignInButtons({
     required this.flow,
     this.showOrDivider = false,
+    this.acceptTerms = false,
     super.key,
   });
 
@@ -43,6 +44,11 @@ class SocialSignInButtons extends ConsumerStatefulWidget {
 
   /// An "or" line under the buttons, where an email form follows them.
   final bool showOrDivider;
+
+  /// True on the sign-up screen once its Terms box is ticked; the provider
+  /// request then carries `accept_terms`. False everywhere else, including
+  /// sign-in, where nothing is sent.
+  final bool acceptTerms;
 
   @override
   ConsumerState<SocialSignInButtons> createState() =>
@@ -66,8 +72,14 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
       final signedIn = await AccountGateScreen.finishingHere(
         context,
         () => switch (provider) {
-          SocialProvider.google => auth.google(language),
-          SocialProvider.apple => auth.apple(language),
+          SocialProvider.google => auth.google(
+            language,
+            acceptTerms: widget.acceptTerms,
+          ),
+          SocialProvider.apple => auth.apple(
+            language,
+            acceptTerms: widget.acceptTerms,
+          ),
         },
       );
       if (signedIn && mounted) finishSignIn(context, widget.flow);

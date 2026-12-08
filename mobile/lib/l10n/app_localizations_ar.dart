@@ -2776,8 +2776,29 @@ class LAr extends L {
   String get authVerifyDone => 'تم التحقق من البريد الإلكتروني';
 
   @override
-  String get authTermsNotice =>
-      'بإنشائك حسابًا، فإنك توافق على شروط الخدمة وسياسة الخصوصية.';
+  String get authTermsStamp => 'الشروط';
+
+  @override
+  String get authTermsHeadline => 'خطوة\nأخيرة.';
+
+  @override
+  String get authTermsBody =>
+      'لمواصلة استخدام Wassla، أكّد أن عمرك 18 عامًا أو أكثر وأنك توافق على شروطنا.';
+
+  @override
+  String get authTermsAcceptPrefix => 'عمري 18 عامًا أو أكثر وأوافق على ';
+
+  @override
+  String get authTermsAcceptAnd => ' و';
+
+  @override
+  String get authTermsAcceptEnd => '.';
+
+  @override
+  String get authTermsAccept => 'أوافق وأتابع';
+
+  @override
+  String get authTermsRequired => 'حدّد المربع لقبول الشروط.';
 
   @override
   String get authVerifyNoCode =>

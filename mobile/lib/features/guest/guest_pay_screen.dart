@@ -39,6 +39,7 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/terms_check_tile.dart';
 
 final guestPaymentViewProvider = FutureProvider.autoDispose
     .family<GuestPaymentView, String>((ref, token) async {
@@ -70,6 +71,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   PaymentProviderId? _selected;
+  bool _acceptedTerms = false;
   bool _busy = false;
   bool _handedOff = false;
 
@@ -81,6 +83,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
     if (widget.token == oldWidget.token) return;
     _email.clear();
     _selected = null;
+    _acceptedTerms = false;
     _busy = false;
     _handedOff = false;
   }
@@ -92,7 +95,7 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
   }
 
   Future<void> _pay() async {
-    if (_busy || _handedOff) return;
+    if (_busy || _handedOff || !_acceptedTerms) return;
     final current = ref.read(guestPaymentViewProvider(widget.token));
     final view = current.value;
     final provider = _selected;
@@ -207,9 +210,12 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
                       email: _email,
                       view: data,
                       selected: _selected,
+                      acceptedTerms: _acceptedTerms,
                       onRefresh: _checkAgain,
                       onSelect: (provider) =>
                           setState(() => _selected = provider),
+                      onTermsChanged: (accepted) =>
+                          setState(() => _acceptedTerms = accepted),
                     ),
           };
           if (!view.hasError) return content;
@@ -244,7 +250,9 @@ class _GuestPayScreenState extends ConsumerState<GuestPayScreen> {
               // what keeps that a coincidence rather than an assumption.
               label: _payLabel(context, l, view.value, _selected),
               isLoading: _busy,
-              onPressed: _busy || view.isLoading || !picked ? null : _pay,
+              onPressed: _busy || view.isLoading || !picked || !_acceptedTerms
+                  ? null
+                  : _pay,
             ),
     );
   }
@@ -291,16 +299,20 @@ class _PayForm extends StatelessWidget {
     required this.email,
     required this.view,
     required this.selected,
+    required this.acceptedTerms,
     required this.onSelect,
     required this.onRefresh,
+    required this.onTermsChanged,
   });
 
   final GlobalKey<FormState> formKey;
   final TextEditingController email;
   final GuestPaymentView view;
   final PaymentProviderId? selected;
+  final bool acceptedTerms;
   final ValueChanged<PaymentProviderId> onSelect;
   final VoidCallback onRefresh;
+  final ValueChanged<bool> onTermsChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +400,9 @@ class _PayForm extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
           ],
 
+          // The server records the 18-or-older declaration and this version
+          // of the Terms for the payer of this link.
+          TermsCheckTile(value: acceptedTerms, onChanged: onTermsChanged),
           const SizedBox(height: AppSpace.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

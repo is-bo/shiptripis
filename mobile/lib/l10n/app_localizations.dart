@@ -4839,11 +4839,53 @@ abstract class L {
   /// **'Email verified'**
   String get authVerifyDone;
 
-  /// No description provided for @authTermsNotice.
+  /// No description provided for @authTermsStamp.
   ///
   /// In en, this message translates to:
-  /// **'By creating an account you accept the Terms and the Privacy Policy.'**
-  String get authTermsNotice;
+  /// **'The fine print'**
+  String get authTermsStamp;
+
+  /// No description provided for @authTermsHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'One last\nstep.'**
+  String get authTermsHeadline;
+
+  /// No description provided for @authTermsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To keep using Wassla, confirm you are 18 or older and accept our Terms.'**
+  String get authTermsBody;
+
+  /// No description provided for @authTermsAcceptPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'I am 18 or older and I accept the '**
+  String get authTermsAcceptPrefix;
+
+  /// No description provided for @authTermsAcceptAnd.
+  ///
+  /// In en, this message translates to:
+  /// **' and the '**
+  String get authTermsAcceptAnd;
+
+  /// No description provided for @authTermsAcceptEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'.'**
+  String get authTermsAcceptEnd;
+
+  /// No description provided for @authTermsAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept and continue'**
+  String get authTermsAccept;
+
+  /// No description provided for @authTermsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick the box to accept the Terms.'**
+  String get authTermsRequired;
 
   /// No description provided for @authVerifyNoCode.
   ///

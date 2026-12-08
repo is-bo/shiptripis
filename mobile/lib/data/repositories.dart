@@ -1484,6 +1484,10 @@ class PaymentRepository {
   /// Starts the anonymous hosted checkout. The email is a receipt destination
   /// only; it never becomes a ShipTrip identity and does not expand guest
   /// permissions. The server requires it when transactional email is enabled.
+  ///
+  /// `accept_terms` is the screen's required box: it records the payer's
+  /// 18-or-older declaration and acceptance of the published Terms for this
+  /// link, and the server refuses the checkout without it.
   Future<GuestCheckout> guestCheckout({
     required String token,
     required PaymentProviderId provider,
@@ -1494,6 +1498,7 @@ class PaymentRepository {
       body: {
         'provider': provider.wire,
         if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        'accept_terms': true,
       },
     ),
   );
