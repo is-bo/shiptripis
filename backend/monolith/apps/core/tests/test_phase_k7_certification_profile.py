@@ -342,7 +342,7 @@ QUERY_CEILINGS = {
     "shared.my_ratings": 8,
     "shared.deal_disputes": 12,
     "shared.dispute_detail": 16,
-    "admin.overview": 22,  # K3
+    "admin.overview": 23,  # K3; +1 for the A3 Work list row "Account deletion requests"
     "admin.people": 8,  # K3
     "admin.person_detail": 30,  # K3
     "admin.finance_overview": 35,  # K3
