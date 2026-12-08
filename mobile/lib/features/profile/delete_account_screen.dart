@@ -353,7 +353,11 @@ class _SavedRequestNotice extends StatelessWidget {
       request.requestedAt,
     );
     return InfoNotice(
-      message: l.deleteAccountRequestSaved(request.reference, date),
+      // Isolated left to right, so Arabic does not split the reference at its dash.
+      message: l.deleteAccountRequestSaved(
+        '\u2066${request.reference}\u2069',
+        date,
+      ),
       icon: Icons.bookmark_added_outlined,
       actionLabel: l.deleteAccountCopyReference,
       onAction: () => _copy(context),

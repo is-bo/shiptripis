@@ -435,7 +435,7 @@ void main() {
       await _openDeletion(tester, server);
 
       final notice = _en.deleteAccountRequestSaved(
-        _DeletionServer.requestReference,
+        '\u2066${_DeletionServer.requestReference}\u2069',
         LocaleFormats.dayMonth(
           const Locale('en'),
           DateTime.parse(_DeletionServer.requestedAt).toLocal(),
@@ -471,7 +471,7 @@ void main() {
       expect(
         find.text(
           _en.deleteAccountRequestSaved(
-            _DeletionServer.requestReference,
+            '\u2066${_DeletionServer.requestReference}\u2069',
             LocaleFormats.dayMonth(
               const Locale('en'),
               DateTime.parse(_DeletionServer.requestedAt).toLocal(),

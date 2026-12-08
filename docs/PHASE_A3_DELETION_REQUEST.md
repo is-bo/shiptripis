@@ -46,3 +46,10 @@ nothing blocks it. Staff see the request and help close what is open.
   notice fits a 360 px phone in Arabic.
 - `test/st_journey_timing_test.dart`: the arrival-picker test picked a fixed date that is now in the
   past; it uses a date 30 days ahead of the real clock (same fix in A1 and A2).
+
+## Screens (360 px)
+
+| Saved request on the delete screen | [en](screenshots/play-a/a3-deletion-request-en.png) | [ar](screenshots/play-a/a3-deletion-request-ar.png) |
+| --- | --- | --- |
+
+The reference is isolated left to right, so Arabic keeps `DEL-…` and the date in order.
