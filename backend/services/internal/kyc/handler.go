@@ -361,17 +361,22 @@ func (h *Handler) uploadImage(
 	if header.Size <= 0 || header.Size > MaxImageBytes {
 		return "", errBadSize
 	}
-	contentType := header.Header.Get("Content-Type")
-	ext, ok := allowedContentTypes[contentType]
-	if !ok {
-		return "", errBadType
-	}
-
 	f, err := header.Open()
 	if err != nil {
 		return "", fmt.Errorf("open part: %w", err)
 	}
 	defer func() { _ = f.Close() }()
+	// The bytes decide the type, not the declared label: Android's photo
+	// picker re-saves a PNG as JPEG under its .png name, and the app labels
+	// the part from that name.
+	contentType, err := sniffContentType(f)
+	if err != nil {
+		return "", err
+	}
+	ext, ok := allowedContentTypes[contentType]
+	if !ok {
+		return "", errBadType
+	}
 	if err := validateImageContent(f, contentType); err != nil {
 		return "", err
 	}
@@ -384,20 +389,21 @@ func (h *Handler) uploadImage(
 	return key, nil
 }
 
-func validateImageContent(f multipart.File, declaredContentType string) error {
+func sniffContentType(f multipart.File) (string, error) {
 	var sniff [512]byte
 	n, err := f.Read(sniff[:])
 	if err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("read image signature: %w", err)
-	}
-	if http.DetectContentType(sniff[:n]) != declaredContentType {
-		return errBadContent
+		return "", fmt.Errorf("read image signature: %w", err)
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("reset image after signature: %w", err)
+		return "", fmt.Errorf("reset image after signature: %w", err)
 	}
+	return http.DetectContentType(sniff[:n]), nil
+}
+
+func validateImageContent(f multipart.File, contentType string) error {
 	decoded, format, err := image.DecodeConfig(f)
-	if err != nil || format != allowedImageFormats[declaredContentType] {
+	if err != nil || format != allowedImageFormats[contentType] {
 		return errBadContent
 	}
 	if decoded.Width <= 0 || decoded.Height <= 0 || int64(decoded.Width)*int64(decoded.Height) > MaxImagePixels {
@@ -407,7 +413,7 @@ func validateImageContent(f multipart.File, declaredContentType string) error {
 		return fmt.Errorf("reset image before full validation: %w", err)
 	}
 	fullyDecoded, fullFormat, err := image.Decode(f)
-	if err != nil || fullFormat != allowedImageFormats[declaredContentType] {
+	if err != nil || fullFormat != allowedImageFormats[contentType] {
 		return errBadContent
 	}
 	fullBounds := fullyDecoded.Bounds()

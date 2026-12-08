@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Fix: a PNG chosen for the ID check was refused (2026-12-08)
+
+- Android's photo picker (quality 92) re-saves a PNG without transparency as JPEG but keeps the
+  `.png` name, and the app labels the part from the name. The KYC service compared the bytes with
+  that label and answered 415 "invalid image content". It now takes the type from the bytes (JPEG
+  or PNG only, still fully decoded) and stores the object under the true type.
+
 ## Fix: the ID check upload failed with "check your internet connection" (2026-12-08)
 
 - Since the 2026-12-03 dependency upgrade (SimpleJWT 5.5.1) Django writes `user_id` in tokens as a
