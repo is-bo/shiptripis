@@ -43,10 +43,12 @@ class ApiClient {
     required String? sid,
     Dio? dio,
     String Function()? acceptLanguage,
+    void Function()? onTermsRequired,
   }) : _session = session,
        _sid = sid,
        _dio = dio ?? Dio(),
-       _acceptLanguage = acceptLanguage ?? _english {
+       _acceptLanguage = acceptLanguage ?? _english,
+       _onTermsRequired = onTermsRequired {
     _dio.options = _dio.options.copyWith(
       baseUrl: AppConfig.apiBaseUrl,
       connectTimeout: AppConfig.connectTimeout,
@@ -79,6 +81,11 @@ class ApiClient {
   /// The language the app is showing, read at send time so a switch applies
   /// to the next request.
   final String Function() _acceptLanguage;
+
+  /// Runs once per refused response that needs the current Terms accepted:
+  /// the session account is read again, which moves the router to the Terms
+  /// screen. One handler, not one per screen.
+  final void Function()? _onTermsRequired;
 
   /// The bearer of this client's sign-in, while it is current: for the
   /// sockets, which do not go through Dio.
@@ -398,7 +405,14 @@ class ApiClient {
         if (_sid != null && !_current) throw SessionEnded();
         final status = response.statusCode ?? 0;
         if (status >= 200 && status < 300) return response;
-        throw ApiException.fromResponse(response);
+        final failure = ApiException.fromResponse(response);
+        if (_sid != null && failure.code == ApiErrorCode.termsRequired) {
+          // After this answer, not inside it: the caller's failure goes out
+          // first, then the account read opens the Terms screen.
+          final onTermsRequired = _onTermsRequired;
+          if (onTermsRequired != null) scheduleMicrotask(onTermsRequired);
+        }
+        throw failure;
       } on ApiException {
         rethrow;
       } catch (error, stack) {

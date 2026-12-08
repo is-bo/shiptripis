@@ -18,7 +18,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.notifications.models import OutboundMessage
 from apps.notifications.outbox import cancel_message, enqueue_secret_message
 
-from . import deletion, photos
+from . import deletion, photos, terms
+from .permissions import TermsAcceptedToWrite
 from .authentication import MemberJWTAuthentication
 from .apple import AppleAuthError, AppleAuthUnavailable, verify_identity_token
 from .google import GoogleAuthError, GoogleAuthUnavailable, verify_id_token
@@ -40,6 +41,7 @@ from .serializers import (
     PasswordResetRequestSerializer,
     SignInSerializer,
     SignUpSerializer,
+    TermsAcceptSerializer,
     VerifyEmailSerializer,
 )
 from .social import SocialSignInRefused, sign_in_with_identity
@@ -507,7 +509,7 @@ class MePhotoView(APIView):
     always take their photo down.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
     parser_classes = (MultiPartParser,)
 
     def get_throttles(self):
@@ -538,6 +540,20 @@ class MePhotoView(APIView):
         except photos.PhotoRefused as exc:
             return Response(exc.payload, status=exc.status)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TermsAcceptView(APIView):
+    """POST /api/me/terms — "I am 18 or older and accept the Terms" (`apps.accounts.terms`).
+
+    Answers the member payload, `terms_accepted` now true. A repeat is a no-op.
+    """
+
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request: Request) -> Response:
+        TermsAcceptSerializer(data=request.data).is_valid(raise_exception=True)
+        terms.accept_for_member(request.user)
+        return Response(MeSerializer(request.user).data)
 
 
 class AccountDeletionView(APIView):

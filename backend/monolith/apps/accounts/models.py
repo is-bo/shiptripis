@@ -47,6 +47,11 @@ class User(AbstractUser):
     #: (`apps.accounts.sessions.end_all_sessions`). A sign-in is issued only
     #: while the count is still the one its credentials were checked under.
     session_epoch = models.PositiveIntegerField(default=0)
+    #: The Terms version the owner of the account last accepted
+    #: (`apps.accounts.terms`). Blank until they accept; emptied when a
+    #: provider owner claims an unconfirmed account, whose earlier acceptance
+    #: was never proven to be theirs.
+    terms_version = models.CharField(max_length=32, blank=True, default="")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
@@ -354,6 +359,64 @@ class UserBlock(models.Model):
 
     def __str__(self) -> str:
         return f"UserBlock({self.blocker_id} blocks {self.blocked_id})"
+
+
+class TermsAcceptance(models.Model):
+    """One acceptance of the Terms, with the age declaration (`apps.accounts.terms`).
+
+    Written once, never edited: the evidence of who accepted which version,
+    in which language and when. A member accepts as an account; a guest payer
+    accepts for the payment link they pay with, under the email they gave.
+    Which operator a version names is in that version's published text.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    guest_link = models.ForeignKey(
+        "finance.GuestPaymentLink",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    guest_email = models.EmailField(max_length=254, blank=True, default="")
+    version = models.CharField(max_length=32)
+    language = models.CharField(max_length=2, choices=CommunicationLanguage.choices)
+    #: The person declared they are 18 or older; the one checkbox says both.
+    adult_declared = models.BooleanField(default=True)
+    accepted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "accounts_terms_acceptance"
+        ordering = ("-accepted_at", "-id")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(user__isnull=False, guest_link__isnull=True)
+                    | models.Q(user__isnull=True, guest_link__isnull=False)
+                ),
+                name="accounts_terms_member_or_guest",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(adult_declared=True),
+                name="accounts_terms_adult_declared",
+            ),
+            models.UniqueConstraint(
+                fields=("guest_link", "version"),
+                condition=models.Q(guest_link__isnull=False),
+                name="accounts_terms_guest_once",
+            ),
+        ]
+        indexes = [models.Index(fields=("user", "-accepted_at"), name="accounts_terms_user_idx")]
+
+    def __str__(self) -> str:
+        who = f"user={self.user_id}" if self.user_id else f"guest_link={self.guest_link_id}"
+        return f"TermsAcceptance({who} v{self.version})"
 
 
 #: The characters a deletion reference may use: no 0/O, 1/I or L, so a

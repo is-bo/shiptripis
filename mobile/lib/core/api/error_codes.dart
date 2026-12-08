@@ -37,6 +37,11 @@ class ApiErrorCode {
     'email_verification_required',
   );
 
+  /// Starting something new needs the Terms version published now accepted.
+  /// The session account is read again so the router can open the Terms
+  /// screen.
+  static const termsRequired = ApiErrorCode('terms_required');
+
   // ---------------------------------------------------------------------------
   // Sign-in and the profile
   // ---------------------------------------------------------------------------
@@ -273,6 +278,11 @@ class ApiErrorCode {
   static const routeAlertLimitReached = ApiErrorCode(
     'route_alert_limit_reached',
   );
+
+  /// A2 listing reports and blocks. `not_found` is the one answer for a
+  /// listing that is no longer public, whichever of the three kinds it was.
+  static const ownContent = ApiErrorCode('own_content');
+  static const listingNotFound = ApiErrorCode('not_found');
 
   // ---------------------------------------------------------------------------
   // Deal lifecycle

@@ -66,6 +66,10 @@ RETURN_CONTEXTS: dict[str, tuple[tuple[str, str], ...]] = {
         ("Verification", "admin_console:verification"),
         ("Reported chat messages", "admin_console:chat-reports"),
     ),
+    "listing-reports": (
+        ("Verification", "admin_console:verification"),
+        ("Reported listings", "admin_console:listing-reports"),
+    ),
     "payouts": (("Finance", "admin_console:finance-dashboard"), ("Payouts", "admin_console:payouts")),
 }
 

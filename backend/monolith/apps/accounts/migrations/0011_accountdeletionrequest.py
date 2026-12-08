@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("accounts", "0009_sign_in_session_previous_refresh_jti"),
+        ("accounts", "0010_terms_acceptance"),
     ]
 
     operations = [

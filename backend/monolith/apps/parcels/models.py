@@ -283,6 +283,17 @@ class DeliveryRequest(ParcelRequest):
     no_prohibited_goods = models.BooleanField(default=False)
     declared_value_is_accurate = models.BooleanField(default=False)
     customs_responsibilities_understood = models.BooleanField(default=False)
+    #: Staff hid the request from discovery; its status, deposit and payments
+    #: are untouched (A2, `apps.parcels.moderation`).
+    hidden_at = models.DateTimeField(null=True, blank=True)
+    hidden_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    hidden_reason = models.CharField(max_length=500, blank=True, default="")
 
     class Meta:
         db_table = "parcels_delivery"

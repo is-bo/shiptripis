@@ -4,6 +4,8 @@ from .views import (
     AlertDetailView,
     AlertsView,
     InterestView,
+    ListingBlockView,
+    ListingReportView,
     MatchesView,
     OwnProfileView,
     PeopleView,
@@ -39,6 +41,8 @@ urlpatterns = [
         PersonReviewsView.as_view(),
         name="discovery-person-reviews",
     ),
+    path("discovery/reports", ListingReportView.as_view(), name="discovery-reports"),
+    path("discovery/blocks", ListingBlockView.as_view(), name="discovery-blocks"),
     path("discovery/profile/me", OwnProfileView.as_view(), name="discovery-profile-me"),
     path("discovery/alerts", AlertsView.as_view(), name="discovery-alerts"),
     path(

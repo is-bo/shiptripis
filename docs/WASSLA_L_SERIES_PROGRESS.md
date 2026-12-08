@@ -1256,12 +1256,27 @@ Only the traveler's own wrong codes count toward the lockout; a nearby airport i
 city's own; the technical admin cannot edit a trip's routes or biggest parcel. No migration. See the
 [phase record](PHASE_BOOKINGS_LAUNCH_BLOCKERS.md).
 
+### Play closed testing A1: Terms and 18+ record
+
+Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A1. `User.terms_version` and append-only
+`TermsAcceptance` (`accounts.0010`), `terms.CURRENT_VERSION = "2026-12-08"`; `POST /api/me/terms`;
+`TermsAcceptedToWrite` (403 `terms_required`) on every new action; guest checkout needs the box.
+App: box on sign-up and guest pay, `/auth/terms` held by the router's redirect. Operator details on
+the legal pages are still empty (Ismail). See the [phase record](PHASE_A1_TERMS.md).
+### Play closed testing A2: report and block on public surfaces
+
+Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A2. `POST /api/discovery/reports` and `/blocks`;
+discovery feeds and profiles leave out blocked members both ways; staff hide and show parcel
+requests (`manage_requests`, audited); "Reported listings" queue (`review_safety`) and Work list row.
+App menu on person, trip and request details; chat's report sheet shared. Migrations
+`discovery.0003`, `parcels.0016`. See the [phase record](PHASE_A2_REPORT_BLOCK.md).
+
 ### Play closed testing A3: deletion request record
 
 Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A3. A blocked deletion keeps one open
 `AccountDeletionRequest` (reference, blockers) shown to the member with a copyable reference and to
 staff on the person page, a People filter and the Work list (`view_users`); the successful deletion
-completes it. Migration `accounts.0010`. See the [phase record](PHASE_A3_DELETION_REQUEST.md).
+completes it. Migration `accounts.0011`. See the [phase record](PHASE_A3_DELETION_REQUEST.md).
 
 ## Questions for Ismail
 

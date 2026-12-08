@@ -414,6 +414,12 @@ def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:
             )
         ),
         facts=_facts({"tracking_number": context.get("tracking_number", "")}),
+        # A recipient has no account: this is where they learn how their data is used.
+        footnote=_(
+            "Wassla uses your name and email only to deliver this parcel. "
+            "Privacy notice: %(url)s"
+        )
+        % {"url": "https://wassla.eu/privacy"},
     )
 
 

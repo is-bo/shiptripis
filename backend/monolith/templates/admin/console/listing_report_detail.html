@@ -1,0 +1,86 @@
+{% extends "admin/base_site.html" %}
+{% load shiptrip_admin %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin_console:overview' %}">Operations</a> &rsaquo; <a href="{{ queue_url }}">Reported listings</a> &rsaquo; {{ kind_label }} {{ target.label }}</div>{% endblock %}
+
+{% block content %}
+<main class="st-console">
+  <header class="st-page-head">
+    <div>
+      <p class="st-eyebrow">Trust &middot; reported {{ kind_label|lower }}</p>
+      <h1>{{ target.label }}</h1>
+      <p>Listed by {% person_link subject "listing-reports" %} ({{ subject.email }}).</p>
+    </div>
+    <div class="st-page-aside">
+      {% if open_reports %}
+        <span class="st-chip st-attn">{{ open_reports }} open report{{ open_reports|pluralize }}</span>
+      {% else %}
+        <span class="st-chip st-mute">Reports decided</span>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="st-alert st-alert-info">
+    <strong>Staff only</strong>
+    <span>The person reported is never told who reported. Every decision closes all the target’s open reports together, with a reason that is audited and stays internal. Hiding a listing is the listing’s own console action.</span>
+  </div>
+
+  <section class="st-card">
+    <p class="st-eyebrow">The listing</p>
+    <h2>What was reported</h2>
+    <dl class="st-facts">
+      <div><dt>Kind</dt><dd>{{ kind_label }}</dd></div>
+      <div><dt>Listed by</dt><dd>{% person_link subject "listing-reports" %}<small>{{ subject.email }}</small></dd></div>
+      <div><dt>Open the listing</dt><dd>{% if target.url %}<a href="{{ target.url }}">{{ target.label }}</a>{% else %}{{ target.label }} &mdash; no longer available{% endif %}</dd></div>
+    </dl>
+  </section>
+
+  <section class="st-card">
+    <p class="st-eyebrow">Reports &middot; staff only</p>
+    <h2>{{ reports|length }} report{{ reports|length|pluralize }}</h2>
+    <ol class="st-timeline">
+      {% for report in reports %}
+      <li>
+        <strong>{{ report.get_reason_display }} &middot; {{ report.get_status_display }}</strong>
+        <span>{{ report.created_at|date:"d M Y, H:i" }} &middot; {% person_link report.reporter "listing-reports" %} ({{ report.reporter.email }}){% if report.decided_at %} &middot; decided {{ report.decided_at|date:"d M Y, H:i" }} by {{ report.decided_by.email|default:"—" }}{% endif %}</span>
+        {% if report.note %}<span class="st-muted">“{{ report.note }}”</span>{% endif %}
+        {% if report.decision_reason %}<span class="st-muted">Reason: “{{ report.decision_reason }}”</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  {% if decisions %}
+  <div class="st-grid st-grid-2">
+    {% for decision in decisions %}
+    <section class="st-card">
+      <p class="st-eyebrow">Audited action</p>
+      <h2>{{ decision.title }}</h2>
+      <p class="st-muted">{{ decision.help }} Its {{ open_reports }} open report{{ open_reports|pluralize }} {{ open_reports|pluralize:"is,are" }} closed with this decision.</p>
+      <form method="post" class="st-form">{% csrf_token %}
+        <input type="hidden" name="action" value="{{ decision.action }}">
+        {{ decision.form.as_p }}
+        <div class="st-split-actions"><span class="st-spacer"></span><button type="submit"{% if decision.danger %} class="st-button-danger"{% endif %}>{{ decision.title }}</button></div>
+      </form>
+    </section>
+    {% endfor %}
+  </div>
+  {% elif not may_moderate %}
+  <p class="st-muted">You can read these reports but not decide on them.</p>
+  {% else %}
+  <p class="st-muted">There is nothing open to decide on this listing.</p>
+  {% endif %}
+
+  {% if audits %}
+  <section class="st-card">
+    <p class="st-eyebrow">Audit</p>
+    <h2>Staff decisions on this listing</h2>
+    <ol class="st-timeline">
+      {% for audit in audits %}
+      <li><strong>{{ audit.action|admin_action }}</strong><span>{{ audit.created_at|date:"d M Y, H:i" }} &middot; {{ audit.actor.email|default:"System" }} &middot; {{ audit.reason }}</span></li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

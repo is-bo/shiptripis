@@ -383,7 +383,7 @@ class ReceiptEmailTests(_BalanceCase):
         # Even a hand-crafted POST carrying an address does not get it stored.
         posted = browser().post(
             self.page,
-            {"provider": "stripe", "email": "someone@example.com"},
+            {"accept_terms": "1", "provider": "stripe", "email": "someone@example.com"},
             **SHELL_SUBMIT,
         )
         assert posted.status_code == 302
@@ -403,7 +403,7 @@ class ReceiptEmailTests(_BalanceCase):
 
         payer = browser()
         missing = payer.post(
-            self.page, {"provider": "stripe", "email": ""}, **SHELL_SUBMIT
+            self.page, {"accept_terms": "1", "provider": "stripe", "email": ""}, **SHELL_SUBMIT
         )
         assert missing.status_code == 400
         assert "Enter a valid email address" in missing.content.decode()
@@ -412,7 +412,7 @@ class ReceiptEmailTests(_BalanceCase):
         assert not PaymentAttempt.objects.filter(order=self.order).exists()
 
         typo = payer.post(
-            self.page, {"provider": "stripe", "email": "aunt@"}, **SHELL_SUBMIT
+            self.page, {"accept_terms": "1", "provider": "stripe", "email": "aunt@"}, **SHELL_SUBMIT
         )
         assert typo.status_code == 400
         # What they typed is kept so they can fix it rather than retype it.
@@ -421,7 +421,7 @@ class ReceiptEmailTests(_BalanceCase):
 
         ok = payer.post(
             self.page,
-            {"provider": "stripe", "email": " aunt@example.com "},
+            {"accept_terms": "1", "provider": "stripe", "email": " aunt@example.com "},
             **SHELL_SUBMIT,
         )
         assert ok.status_code == 302
@@ -433,7 +433,7 @@ class ReceiptEmailTests(_BalanceCase):
     def test_the_app_checkout_applies_the_same_rule(self):
         res = APIClient().post(
             reverse("finance-guest-checkout", args=[self.token]),
-            {"provider": "stripe"},
+            {"accept_terms": "1", "provider": "stripe"},
             format="json",
         )
         assert res.status_code == 400
@@ -545,7 +545,7 @@ class PublicPageTests(_BalanceCase):
             side_effect=ProviderError("provider down"),
         ):
             res = browser().post(
-                self.page, {"provider": "stripe", "lang": "en"}, **SHELL_SUBMIT
+                self.page, {"accept_terms": "1", "provider": "stripe", "lang": "en"}, **SHELL_SUBMIT
             )
         assert res.status_code == 503
         assert "Payment is unavailable for this link" in res.content.decode()
@@ -553,7 +553,7 @@ class PublicPageTests(_BalanceCase):
 
     def test_the_page_hands_off_to_the_provider_without_touching_the_amount(self):
         res = browser().post(
-            self.page, {"provider": "stripe", "amount_eur_cents": "1"}, **SHELL_SUBMIT
+            self.page, {"accept_terms": "1", "provider": "stripe", "amount_eur_cents": "1"}, **SHELL_SUBMIT
         )
         assert res.status_code == 302
         attempt = PaymentAttempt.objects.get(order=self.order)
@@ -596,7 +596,7 @@ class BrowserCheckoutTests(_BalanceCase):
 
         return (client or browser()).post(
             path or self.page,
-            {"provider": "stripe", "lang": "en", **(data or {})},
+            {"accept_terms": "1", "provider": "stripe", "lang": "en", **(data or {})},
             **(headers or SHELL_SUBMIT),
         )
 
@@ -1018,7 +1018,7 @@ class BrowserCheckoutTests(_BalanceCase):
                 side_effect=RuntimeError("session store down"),
             ):
                 from_middleware = failing.post(
-                    self.page, {"provider": "stripe"}, **SHELL_SUBMIT
+                    self.page, {"accept_terms": "1", "provider": "stripe"}, **SHELL_SUBMIT
                 )
 
         for name, response in {"view": from_view, "middleware": from_middleware}.items():

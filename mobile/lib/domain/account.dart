@@ -65,6 +65,7 @@ class Account {
     required this.wilaya,
     required this.role,
     required this.preferredLanguage,
+    required this.termsAccepted,
     required this.isEmailVerified,
     required this.isPhoneVerified,
     required this.isKycVerified,
@@ -86,6 +87,9 @@ class Account {
     // nothing and keeps the selector out of an impossible state if an older
     // deployment omits the key entirely.
     preferredLanguage: CommunicationLanguage.parse(json['preferred_language']),
+    // The server's answer, and only it: a payload without the key means the
+    // Terms are not accepted.
+    termsAccepted: readBool(json['terms_accepted']),
     isEmailVerified: readBool(json['is_email_verified']),
     isPhoneVerified: readBool(json['is_phone_verified']),
     isKycVerified: readBool(json['is_kyc_verified']),
@@ -108,6 +112,7 @@ class Account {
     'wilaya': wilaya,
     'role': role.name,
     'preferred_language': preferredLanguage.wire,
+    'terms_accepted': termsAccepted,
     'is_email_verified': isEmailVerified,
     'is_phone_verified': isPhoneVerified,
     'is_kyc_verified': isKycVerified,
@@ -126,6 +131,11 @@ class Account {
   /// The language ShipTrip writes to this account in. Distinct from the app's
   /// interface language, which is a device setting and never leaves the phone.
   final CommunicationLanguage preferredLanguage;
+
+  /// Whether the account accepted the Terms version published now, with the
+  /// 18-or-older declaration. False holds a member on the Terms screen before
+  /// anything new is started.
+  final bool termsAccepted;
 
   final bool isEmailVerified;
   final bool isPhoneVerified;

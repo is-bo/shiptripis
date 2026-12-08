@@ -4839,11 +4839,53 @@ abstract class L {
   /// **'Email verified'**
   String get authVerifyDone;
 
-  /// No description provided for @authTermsNotice.
+  /// No description provided for @authTermsStamp.
   ///
   /// In en, this message translates to:
-  /// **'By creating an account you accept the Terms and the Privacy Policy.'**
-  String get authTermsNotice;
+  /// **'The fine print'**
+  String get authTermsStamp;
+
+  /// No description provided for @authTermsHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'One last\nstep.'**
+  String get authTermsHeadline;
+
+  /// No description provided for @authTermsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To keep using Wassla, confirm you are 18 or older and accept our Terms.'**
+  String get authTermsBody;
+
+  /// No description provided for @authTermsAcceptPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'I am 18 or older and I accept the '**
+  String get authTermsAcceptPrefix;
+
+  /// No description provided for @authTermsAcceptAnd.
+  ///
+  /// In en, this message translates to:
+  /// **' and the '**
+  String get authTermsAcceptAnd;
+
+  /// No description provided for @authTermsAcceptEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'.'**
+  String get authTermsAcceptEnd;
+
+  /// No description provided for @authTermsAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept and continue'**
+  String get authTermsAccept;
+
+  /// No description provided for @authTermsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick the box to accept the Terms.'**
+  String get authTermsRequired;
 
   /// No description provided for @authVerifyNoCode.
   ///
@@ -11627,7 +11669,7 @@ abstract class L {
   /// No description provided for @accountReasonReportTitle.
   ///
   /// In en, this message translates to:
-  /// **'Create your account\nto report a review.'**
+  /// **'Create your account\nto report this.'**
   String get accountReasonReportTitle;
 
   /// No description provided for @accountReasonReportBody.
@@ -12007,6 +12049,78 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Thanks. Wassla’s team will review it.'**
   String get chatReportSent;
+
+  /// No description provided for @listingSafetyMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Report or block'**
+  String get listingSafetyMenu;
+
+  /// No description provided for @listingReportProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this profile'**
+  String get listingReportProfileTitle;
+
+  /// No description provided for @listingReportTripTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this trip'**
+  String get listingReportTripTitle;
+
+  /// No description provided for @listingReportRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this request'**
+  String get listingReportRequestTitle;
+
+  /// No description provided for @listingReportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla’s team reviews every report within a day. The person is not told who reported them.'**
+  String get listingReportSubtitle;
+
+  /// No description provided for @listingReportReasonProhibited.
+  ///
+  /// In en, this message translates to:
+  /// **'Prohibited or dangerous item'**
+  String get listingReportReasonProhibited;
+
+  /// No description provided for @listingReportReasonFake.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake or misleading'**
+  String get listingReportReasonFake;
+
+  /// No description provided for @listingReportAlsoBlockDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'You won’t see each other’s trips, requests or profile, and you can’t start a new delivery together.'**
+  String get listingReportAlsoBlockDetail;
+
+  /// No description provided for @listingBlockConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String listingBlockConfirmTitle(String name);
+
+  /// No description provided for @listingBlockConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You won’t see each other’s trips, requests or profile, and you can’t start a new delivery together. Deliveries already paid continue. You can unblock in Profile > Blocked people.'**
+  String get listingBlockConfirmBody;
+
+  /// No description provided for @listingOwnContent.
+  ///
+  /// In en, this message translates to:
+  /// **'You can’t report or block your own listing.'**
+  String get listingOwnContent;
+
+  /// No description provided for @listingGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This listing is no longer available.'**
+  String get listingGone;
 
   /// No description provided for @chatMessageRemoved.
   ///

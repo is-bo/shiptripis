@@ -853,7 +853,7 @@ class TravelerCurrencyTests(PolicyTestCase):
             assert unavailable["Referrer-Policy"] == "no-referrer"
         with mock.patch.object(StripeGateway, "create_checkout") as create:
             denied = browser.post(
-                reverse("finance-guest-checkout", args=[token]), {"provider": "stripe"},
+                reverse("finance-guest-checkout", args=[token]), {"accept_terms": "1", "provider": "stripe"},
                 format="json",
             )
         assert denied.status_code == 409

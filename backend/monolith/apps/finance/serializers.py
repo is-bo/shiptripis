@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.accounts.terms import TERMS_REQUIRED
 from apps.core.languages import CommunicationLanguage
 from apps.parcels import tracking
 
@@ -499,6 +500,15 @@ class GuestCheckoutCreateSerializer(CheckoutCreateSerializer):
         allow_blank=True,
         default="",
     )
+    #: The ticked box "I am 18 or older and accept the Terms" (`apps.accounts.terms`).
+    accept_terms = serializers.BooleanField()
+
+    def validate_accept_terms(self, value: bool) -> bool:
+        if value is not True:
+            raise serializers.ValidationError(
+                "Confirm you are 18 or older and accept the Terms.", code=TERMS_REQUIRED
+            )
+        return value
 
     def validate(self, attrs: dict) -> dict:
         attrs = super().validate(attrs)

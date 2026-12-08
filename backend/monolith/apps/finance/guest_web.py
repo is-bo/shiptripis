@@ -40,9 +40,11 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonRes
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
+from django.utils.html import format_html
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
+from apps.accounts.terms import TERMS_URL, accept_for_guest
 from apps.core.business_settings import NoActiveBusinessSettings
 
 from .policy import InvalidPaymentPolicy
@@ -81,6 +83,9 @@ COPY: dict[str, dict[str, str]] = {
             "due. It doesn't create an account."
         ),
         "email_error": "Enter a valid email address so we can send your receipt.",
+        "terms_label": "I am 18 or older and I accept the {terms}.",
+        "terms_link": "Terms of Service",
+        "terms_error": "Tick this box to continue.",
         "pay": "Pay {amount}",
         "pay_generic": "Continue to payment",
         "handoff": (
@@ -132,6 +137,9 @@ COPY: dict[str, dict[str, str]] = {
             "remboursement vous est dû. Aucun compte n’est créé."
         ),
         "email_error": "Saisissez une adresse e-mail valide pour recevoir votre reçu.",
+        "terms_label": "J’ai 18 ans ou plus et j’accepte les {terms}.",
+        "terms_link": "Conditions d’utilisation",
+        "terms_error": "Cochez cette case pour continuer.",
         "pay": "Payer {amount}",
         "pay_generic": "Continuer vers le paiement",
         "handoff": (
@@ -185,6 +193,9 @@ COPY: dict[str, dict[str, str]] = {
             "لك أي حساب."
         ),
         "email_error": "أدخل بريدًا إلكترونيًا صالحًا لنرسل إليك الإيصال.",
+        "terms_label": "عمري 18 سنة أو أكثر وأوافق على {terms}.",
+        "terms_link": "شروط الاستخدام",
+        "terms_error": "حدِّد هذا المربع للمتابعة.",
         "pay": "ادفع {amount}",
         "pay_generic": "المتابعة إلى الدفع",
         "handoff": (
@@ -486,6 +497,7 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
     email_required = payload["receipt_email_required"]
     email = ""
     email_error = ""
+    terms_error = ""
     status = 200
     chosen = providers[0]["provider"]
     if request.method == "POST":
@@ -502,9 +514,13 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
         else:
             # Never collected when nothing would be sent to it.
             email = ""
-        if email_error and state == "in_progress":
+        if request.POST.get("accept_terms") != "1":
+            terms_error = t["terms_error"]
+            status = 400
+        if (email_error or terms_error) and state == "in_progress":
             return _in_progress(request, lang, status=409)
-        if not email_error:
+        if not (email_error or terms_error):
+            accept_for_guest(link, email=email, language=lang)
             try:
                 session = start_checkout(
                     order_id=link.order_id,
@@ -559,6 +575,15 @@ def guest_payment_page(request: HttpRequest, token: str) -> HttpResponse:
             "email_required": email_required,
             "email": email,
             "email_error": email_error,
+            "terms_label": format_html(
+                t["terms_label"],
+                terms=format_html(
+                    '<a href="{}" target="_blank" rel="noopener">{}</a>',
+                    TERMS_URL,
+                    t["terms_link"],
+                ),
+            ),
+            "terms_error": terms_error,
             # The figure is isolated left-to-right inside the sentence so an
             # Arabic button reads "42,50 €" exactly as the headline does.
             "pay_label": (

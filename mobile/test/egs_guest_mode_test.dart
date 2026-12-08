@@ -323,6 +323,22 @@ Finder _field(String label) => find.descendant(
 
 Finder _button(String label) => find.widgetWithText(AppButton, label);
 
+/// Ticks the required Terms box on the sign-up form.
+Future<void> _acceptTerms(WidgetTester tester) async {
+  final box = find.byType(Checkbox);
+  if (box.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      box,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+  }
+  await tester.ensureVisible(box);
+  await _settle(tester, 3);
+  await tester.tap(box);
+  await _settle(tester, 3);
+}
+
 Finder _hero() => find.byWidgetPredicate(
   (w) => w is AppButton && w.variant == AppButtonVariant.hero,
   description: 'the hero button',
@@ -673,10 +689,15 @@ void main() {
       await tester.enterText(_field(_en.authEmail), 'sender@example.com');
       await tester.enterText(_field(_en.authPassword), 'correct horse battery');
       await tester.enterText(_field(_en.authPhone), '+213555000111');
+      await _acceptTerms(tester);
       await tester.tap(_button(_en.authSignUp));
       await _settle(tester);
 
       expect(server.posts('/api/auth/sign-up'), hasLength(1));
+      expect(
+        server.posts('/api/auth/sign-up').single.body['accept_terms'],
+        isTrue,
+      );
       expect(find.byType(VerifyEmailScreen), findsOneWidget);
       expect(find.byType(JourneyCreateScreen), findsNothing);
 
@@ -714,6 +735,7 @@ void main() {
       await tester.enterText(_field(_en.authEmail), 'sender@example.com');
       await tester.enterText(_field(_en.authPassword), 'correct horse battery');
       await tester.enterText(_field(_en.authPhone), '+213555000111');
+      await _acceptTerms(tester);
       await tester.tap(_button(_en.authSignUp));
       await _settle(tester);
       expect(find.byType(VerifyEmailScreen), findsOneWidget);

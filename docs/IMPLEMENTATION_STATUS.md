@@ -1,5 +1,19 @@
 # Waçla V1 Implementation Status
 
+## Google Play closed testing A1: Terms of Service and 18+ recorded (2026-12-08)
+
+- Sign-up, social sign-up and guest payment carry one required box ("I am 18 or older and I accept
+  the Terms"); the server records who accepted which version, when and in which language. Members
+  who have not accepted the current version are held on a Terms screen, and the server refuses
+  anything new until they accept. Legal texts stay drafts. See the
+  [phase record](PHASE_A1_TERMS.md).
+## Google Play closed testing A2: report and block on profiles, trips and requests (2026-12-08)
+
+- Members can report or block from a person's page, a trip and a parcel request, not only from chat.
+  A block takes both members out of each other's feeds and profile; guests still see everything.
+  Staff decide reports in a "Reported listings" queue and can now hide a parcel request (with a
+  reason and an audit row). See the [phase record](PHASE_A2_REPORT_BLOCK.md).
+
 ## Google Play closed testing A3: a blocked account deletion is kept for staff (2026-12-08)
 
 - When something is still open, deleting the account now saves a deletion request with a reference

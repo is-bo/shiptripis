@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.db.models import (
+    CharField,
     Count,
     Exists,
     F,
@@ -37,13 +38,15 @@ from django.db.models import (
     Q,
     QuerySet,
     Subquery,
+    Value,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Cast, Coalesce, Concat
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import AccountDeletionRequest
 from apps.chat.models import ChatMessageReport
+from apps.discovery.models import ListingReport
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, PaymentRefund, Payout, ScheduledJob
 from apps.finance.operations import payment_attention_queryset
@@ -183,6 +186,15 @@ def _measure_chat_reports(admin=None):
     # oldest of them all.
     totals = _chat_reports().aggregate(
         count=Count("message_id", distinct=True), oldest=Min("created_at")
+    )
+    return totals["count"], totals["oldest"]
+
+
+def _measure_listing_reports(admin=None):
+    # One row per reported listing (a kind and a target id), in one query.
+    totals = ListingReport.objects.filter(status=ListingReport.Status.OPEN).aggregate(
+        count=Count(Concat("kind", Value(":"), Cast("target_id", CharField())), distinct=True),
+        oldest=Min("created_at"),
     )
     return totals["count"], totals["oldest"]
 
@@ -330,6 +342,19 @@ QUEUES: tuple[_Queue, ...] = (
         severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
         measure=_measure_chat_reports,
         # A count and a link only: chat contents never reach the AI helper.
+    ),
+    _Queue(
+        code="listing_reports",
+        permission=("review_safety",),
+        title="Reported listings",
+        hint="Members reported public profiles, trips or requests.",
+        next_step="Open each reported listing, read the reports, then dismiss them or mark them actioned.",
+        route="admin_console:listing-reports",
+        query="status=open",
+        # The stores ask for objectionable content to be acted on within a day.
+        severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
+        measure=_measure_listing_reports,
+        # A count and a link only: reported people's words never reach the helper.
     ),
     _Queue(
         code="deletion_requests",

@@ -543,6 +543,7 @@ Map<String, dynamic> meFixture({
   Object? preferredLanguage = 'en',
   int id = 42,
   Map<String, dynamic>? photo,
+  bool termsAccepted = true,
 }) => {
   'id': id,
   'email': 'sender@example.com',
@@ -551,6 +552,7 @@ Map<String, dynamic> meFixture({
   'wilaya': '16',
   'role': 'both',
   'preferred_language': preferredLanguage,
+  'terms_accepted': termsAccepted,
   'is_phone_verified': true,
   'is_email_verified': true,
   'is_kyc_verified': true,

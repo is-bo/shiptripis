@@ -8,10 +8,18 @@ from apps.core.languages import (
 )
 from apps.kyc.models import KycSubmission
 
-from . import photos
+from . import photos, terms
 from .models import User
 from .sessions import write_password
 from .wilayas import WILAYA_CODES
+
+
+def _must_accept(value: bool) -> bool:
+    if value is not True:
+        raise serializers.ValidationError(
+            "Confirm you are 18 or older and accept the Terms.", code=terms.TERMS_REQUIRED
+        )
+    return value
 
 
 class SignUpSerializer(serializers.Serializer):
@@ -37,6 +45,9 @@ class SignUpSerializer(serializers.Serializer):
         required=False,
         default=CommunicationLanguage.ENGLISH,
     )
+    #: The ticked box "I am 18 or older and accept the Terms"; the server
+    #: records the version published now (`apps.accounts.terms`).
+    accept_terms = serializers.BooleanField(validators=[_must_accept])
 
     def validate_email(self, value: str) -> str:
         normalized = value.lower().strip()
@@ -66,6 +77,7 @@ class SignUpSerializer(serializers.Serializer):
         )
         write_password(user, validated_data["password"])
         user.save()
+        terms.accept_for_member(user)
         return user
 
 
@@ -94,6 +106,10 @@ class SignInSerializer(serializers.Serializer):
 
 class _SocialSignInSerializer(serializers.Serializer):
     """What a Google or Apple sign-in may add to a new or claimed account."""
+
+    #: True when the person ticked the Terms box before tapping the provider
+    #: button; without it the account accepts from the app before acting.
+    accept_terms = serializers.BooleanField(required=False, default=False)
 
     phone = serializers.CharField(required=False, allow_blank=True, max_length=32)
     wilaya = serializers.CharField(required=False, allow_blank=True, max_length=2)
@@ -127,6 +143,10 @@ class AppleSignInSerializer(_SocialSignInSerializer):
     full_name = serializers.CharField(
         required=False, allow_blank=True, max_length=120, default=""
     )
+
+
+class TermsAcceptSerializer(serializers.Serializer):
+    accept_terms = serializers.BooleanField(validators=[_must_accept])
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
@@ -166,6 +186,7 @@ class MeSerializer(serializers.ModelSerializer):
     kyc_rejection_reason = serializers.SerializerMethodField()
     preferred_language = serializers.SerializerMethodField()
     photo = serializers.SerializerMethodField()
+    terms_accepted = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -183,6 +204,7 @@ class MeSerializer(serializers.ModelSerializer):
             "kyc_status",
             "kyc_rejection_reason",
             "photo",
+            "terms_accepted",
             "date_joined",
         )
         read_only_fields = fields
@@ -218,6 +240,9 @@ class MeSerializer(serializers.ModelSerializer):
 
     def get_photo(self, obj: User) -> dict | None:
         return photos.own_photo(obj)
+
+    def get_terms_accepted(self, obj: User) -> bool:
+        return terms.has_accepted(obj)
 
 
 #: The answer to a name change once a name is set (`PATCH /api/me`, 400).

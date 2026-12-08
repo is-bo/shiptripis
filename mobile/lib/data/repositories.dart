@@ -42,6 +42,7 @@ import '../domain/payout.dart';
 import '../domain/pricing.dart';
 import '../domain/problems.dart';
 import '../domain/progress.dart';
+import '../domain/public_discovery.dart' show ListingTarget;
 import '../domain/schedule_change.dart';
 import '../domain/push.dart';
 import '../domain/rating.dart';
@@ -1484,6 +1485,10 @@ class PaymentRepository {
   /// Starts the anonymous hosted checkout. The email is a receipt destination
   /// only; it never becomes a ShipTrip identity and does not expand guest
   /// permissions. The server requires it when transactional email is enabled.
+  ///
+  /// `accept_terms` is the screen's required box: it records the payer's
+  /// 18-or-older declaration and acceptance of the published Terms for this
+  /// link, and the server refuses the checkout without it.
   Future<GuestCheckout> guestCheckout({
     required String token,
     required PaymentProviderId provider,
@@ -1494,6 +1499,7 @@ class PaymentRepository {
       body: {
         'provider': provider.wire,
         if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        'accept_terms': true,
       },
     ),
   );
@@ -2154,6 +2160,43 @@ class ChatRepository {
 }
 
 // ---------------------------------------------------------------------------
+// Reporting and blocking public listings (A2)
+// ---------------------------------------------------------------------------
+
+class ListingSafetyRepository {
+  const ListingSafetyRepository(this._api);
+
+  final ApiClient _api;
+
+  /// Reports one public profile, trip or request. A second report of the same
+  /// listing answers 200 without a second row. The reason is a server code.
+  Future<void> report({
+    required ListingTarget target,
+    required String reason,
+    String note = '',
+  }) => _api.postVoid(
+    '/api/discovery/reports',
+    body: {
+      'kind': target.kind.wire,
+      'public_id': ?target.publicId,
+      'id': ?target.id,
+      'reason': reason,
+      'note': note.trim(),
+    },
+  );
+
+  /// Blocks the owner of one public listing. Idempotent.
+  Future<void> block(ListingTarget target) => _api.postVoid(
+    '/api/discovery/blocks',
+    body: {
+      'kind': target.kind.wire,
+      'public_id': ?target.publicId,
+      'id': ?target.id,
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Boosts
 // ---------------------------------------------------------------------------
 
@@ -2303,6 +2346,10 @@ final pushRepositoryProvider = Provider<PushRepository>(
 
 final chatRepositoryProvider = Provider<ChatRepository>(
   (ref) => ChatRepository(ref.watch(apiClientProvider)),
+);
+
+final listingSafetyRepositoryProvider = Provider<ListingSafetyRepository>(
+  (ref) => ListingSafetyRepository(ref.watch(apiClientProvider)),
 );
 
 final boostRepositoryProvider = Provider<BoostRepository>(

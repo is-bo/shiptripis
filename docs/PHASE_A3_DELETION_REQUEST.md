@@ -13,7 +13,7 @@ asked.
 
 ## What changed
 
-- `AccountDeletionRequest` (`accounts.0010`): reference `DEL-` + 8 characters, status open or
+- `AccountDeletionRequest` (`accounts.0011`): reference `DEL-` + 8 characters, status open or
   completed, the blocker codes of the last attempt, created, updated and completed times. At most one
   open request per member (partial unique constraint).
 - A blocked deletion (`deletion.delete_account`) creates the open request, or refreshes its blockers,
@@ -40,7 +40,7 @@ nothing blocks it. Staff see the request and help close what is open.
   counts open requests for `view_users` and links the People filter, and hides the row without it; the
   person page shows the request.
 - `test_l15_api.py`: the helper's Work list fixture lists the new row.
-- K7 query budget: `admin.overview` 22 to 23 for the new Work list row.
+- K3 and K7 query budgets: `admin.overview` 23 to 24 for the new Work list row (A2 added the other one).
 - App: `test/store_report_block_delete_test.dart`: an open request is shown with its reference and
   copy action when the screen opens; a deletion blocked by something new shows the saved request; the
   notice fits a 360 px phone in Arabic.

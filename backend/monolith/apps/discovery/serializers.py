@@ -5,7 +5,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from .listings import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from .models import MAX_USUAL_ROUTES, RouteAlert
+from .models import MAX_USUAL_ROUTES, ListingReport, RouteAlert
 from .profiles import ROLE_SENDER, ROLE_TRAVELER
 
 ROLE_CHOICES = (ROLE_SENDER, ROLE_TRAVELER)
@@ -73,3 +73,38 @@ class AlertCreateSerializer(serializers.Serializer):
 
 class InterestCreateSerializer(serializers.Serializer):
     journey_id = serializers.IntegerField(min_value=1)
+
+
+class ListingTargetSerializer(serializers.Serializer):
+    """A public profile by its public id, or a trip/request by its id."""
+
+    kind = serializers.ChoiceField(choices=ListingReport.Kind.choices)
+    public_id = serializers.UUIDField(required=False)
+    id = serializers.IntegerField(min_value=1, required=False)
+
+    def validate(self, attrs):
+        profile = attrs["kind"] == ListingReport.Kind.PROFILE
+        if profile and "public_id" not in attrs:
+            raise serializers.ValidationError(
+                {"public_id": "A profile is identified by its public id."}
+            )
+        if not profile and "id" not in attrs:
+            raise serializers.ValidationError(
+                {"id": "A trip or request is identified by its id."}
+            )
+        if profile and "id" in attrs or not profile and "public_id" in attrs:
+            raise serializers.ValidationError(
+                "Send only the identifier that belongs to the kind."
+            )
+        return attrs
+
+
+class ListingReportCreateSerializer(ListingTargetSerializer):
+    reason = serializers.ChoiceField(choices=ListingReport.Reason.choices)
+    note = serializers.CharField(
+        required=False, allow_blank=True, max_length=500, default=""
+    )
+
+
+class ListingBlockCreateSerializer(ListingTargetSerializer):
+    """Blocking a listing's owner carries no reason; only the target."""

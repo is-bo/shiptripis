@@ -33,6 +33,7 @@ const _presentationKeys = {
   'wilaya',
   'role',
   'preferred_language',
+  'terms_accepted',
   'is_email_verified',
   'is_phone_verified',
   'is_kyc_verified',

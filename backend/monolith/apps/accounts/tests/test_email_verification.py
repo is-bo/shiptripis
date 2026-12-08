@@ -22,6 +22,7 @@ SIGN_UP_PAYLOAD = {
     "password": "Sup3rStrongPass!",
     "phone": "+213555111222",
     "wilaya": "16",
+    "accept_terms": True,
 }
 
 

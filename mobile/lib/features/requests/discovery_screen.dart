@@ -39,8 +39,10 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart';
+import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
+import '../common/listing_safety.dart';
 import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart';
 import '../common/trip_details.dart';
@@ -529,6 +531,10 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
         candidate: candidate,
         requestSummary: state.requestSummary,
         requestId: requestId,
+        // The blocked traveler disappears from this list; re-read it so the
+        // sender is not left with a row the server no longer shows.
+        onBlocked: () =>
+            ref.read(findTravelersControllerProvider(requestId)).refresh(),
       ),
     );
 
@@ -934,6 +940,7 @@ class _TripDetailSheet extends StatelessWidget {
     required this.candidate,
     required this.requestSummary,
     required this.requestId,
+    this.onBlocked,
   });
 
   final TravelerCandidate candidate;
@@ -942,6 +949,9 @@ class _TripDetailSheet extends StatelessWidget {
   /// The sender's own open request: it lets the server answer this trip's
   /// reviews even when public listings are off.
   final int requestId;
+
+  /// Re-reads the list behind the sheet once its traveler is blocked.
+  final VoidCallback? onBlocked;
 
   @override
   Widget build(BuildContext context) {
@@ -986,6 +996,13 @@ class _TripDetailSheet extends StatelessWidget {
 
     return AppSheet(
       title: l.tripDetailsTitle,
+      actions: [
+        ListingSafetyMenu(
+          target: ListingTarget.trip(candidate.journeyId),
+          name: traveler.displayName,
+          onBlocked: onBlocked,
+        ),
+      ],
       footer: canPropose
           ? Column(
               mainAxisSize: MainAxisSize.min,

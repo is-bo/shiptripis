@@ -127,7 +127,7 @@ class CheckoutGateTableTests(StatesAndEvents):
                     APIClient()
                     .post(
                         reverse("finance-guest-checkout", args=[token]),
-                        {"provider": "stripe"},
+                        {"accept_terms": "1", "provider": "stripe"},
                         format="json",
                     )
                     .status_code

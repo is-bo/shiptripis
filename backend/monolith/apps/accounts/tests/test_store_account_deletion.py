@@ -196,6 +196,7 @@ class AccountDeletionTests(AcceptanceWorld, TestCase):
                 "password": "Another-strong-pass-7",
                 "full_name": "Nadia Again",
                 "phone": "+213555000222",
+                "accept_terms": True,
             },
             format="json",
         )

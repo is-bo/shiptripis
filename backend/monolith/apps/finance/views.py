@@ -33,6 +33,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
+from apps.accounts.permissions import TermsAcceptedToWrite
+from apps.accounts.terms import accept_for_guest
 from apps.admin_panel.staff_api import StaffAPIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
@@ -278,7 +280,7 @@ class PaymentOrderDetailView(APIView):
 class PaymentCheckoutView(APIView):
     """Open a hosted checkout for an obligation the caller owns."""
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "payment_checkout"
 
@@ -446,6 +448,11 @@ class GuestCheckoutView(APIView):
         serializer.is_valid(raise_exception=True)
         try:
             link = resolve_guest_link(token)
+            accept_for_guest(
+                link,
+                email=serializer.validated_data["email"],
+                language=link.communication_language,
+            )
             session = start_checkout(
                 order_id=link.order_id,
                 provider=serializer.validated_data["provider"],

@@ -39,6 +39,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.core.pagination import paginated_array_response
 from apps.core.storage import (
     ImageRejected,
@@ -176,7 +177,7 @@ def _journey_queryset(*, include_proofs: bool = True):
 class JourneyListCreateView(APIView):
     """List the caller's journeys or create a new nested-leg draft."""
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
     throttle_scope = "journey_routes"
 
     def get_throttles(self):
@@ -334,7 +335,7 @@ class JourneyDetailView(APIView):
 
 
 class JourneyPublishView(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         journey = get_object_or_404(Journey, pk=pk)

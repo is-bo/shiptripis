@@ -611,6 +611,8 @@ def evaluate_compatibility(
     check("journey_active", journey.status in (Journey.Status.ACTIVE, Journey.Status.IN_PROGRESS))
     # Spec 5.7: a paused journey accepts no new offers, whoever paused it.
     check("journey_not_paused", journey.paused_at is None)
+    # A staff-hidden request takes no new proposal, interest or match.
+    check("request_not_hidden", delivery_request.hidden_at is None)
     accounts_eligible = all(
         (
             delivery_request.sender.is_active,

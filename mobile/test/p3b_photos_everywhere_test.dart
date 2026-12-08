@@ -311,6 +311,7 @@ void main() {
       wilaya: '',
       role: AccountRole.both,
       preferredLanguage: CommunicationLanguage.french,
+      termsAccepted: true,
       isEmailVerified: true,
       isPhoneVerified: false,
       isKycVerified: true,

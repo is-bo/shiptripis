@@ -326,7 +326,7 @@ class GuestPageRaceTests(FinanceConcurrencyTestCase):
         try:
             return Client(enforce_csrf_checks=True).post(
                 self.page,
-                {"provider": "stripe", "lang": "en"},
+                {"accept_terms": "1", "provider": "stripe", "lang": "en"},
                 secure=True,
                 HTTP_ORIGIN="null",
             )

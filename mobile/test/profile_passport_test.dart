@@ -28,6 +28,7 @@ Account _account({
   wilaya: '',
   role: AccountRole.both,
   preferredLanguage: CommunicationLanguage.french,
+  termsAccepted: true,
   isEmailVerified: verified,
   isPhoneVerified: false,
   isKycVerified: verified,

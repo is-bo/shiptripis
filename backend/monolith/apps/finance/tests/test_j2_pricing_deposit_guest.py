@@ -621,7 +621,7 @@ class GuestPayerTests(TestCase):
         browser = Client(enforce_csrf_checks=True)
         posted = browser.post(
             f"/pay/guest/{issued.token}",
-            {"provider": "stripe", "email": "neighbour@example.com"},
+            {"accept_terms": "1", "provider": "stripe", "email": "neighbour@example.com"},
             secure=True,
             HTTP_ORIGIN="null",
         )
@@ -638,7 +638,7 @@ class GuestPayerTests(TestCase):
         # A rail the page did not offer is refused rather than passed through.
         refused = browser.post(
             f"/pay/guest/{issued.token}",
-            {"provider": "chargily", "email": "neighbour@example.com"},
+            {"accept_terms": "1", "provider": "chargily", "email": "neighbour@example.com"},
             secure=True,
             HTTP_ORIGIN="null",
         )
