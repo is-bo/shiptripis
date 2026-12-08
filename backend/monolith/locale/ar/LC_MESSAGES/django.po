@@ -621,3 +621,7 @@ msgstr "نحتاج إلى إعادة رفع تذكرة الطيران"
 
 msgid "Please read the reason below and upload the ticket again."
 msgstr "يرجى قراءة السبب أدناه وإعادة رفع التذكرة."
+
+#, python-format
+msgid "Wassla uses your name and email only to deliver this parcel. Privacy notice: %(url)s"
+msgstr "تستخدم Wassla اسمك وبريدك الإلكتروني لتوصيل هذا الطرد فقط. إشعار الخصوصية: %(url)s"

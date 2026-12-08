@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.admin_panel.permissions import CanViewMatches
 from apps.admin_panel.staff_api import StaffAPIView
 from apps.finance.services import FundingRefused
@@ -132,7 +133,7 @@ def _request_for_owner(*, pk: int, user):
 
 
 class SenderProposeV1View(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request) -> Response:
         serializer = SenderProposeV1Serializer(data=request.data)
@@ -166,7 +167,7 @@ class SenderProposeV1View(APIView):
 
 
 class CounterOfferV1View(APIView):
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         serializer = CounterOfferV1Serializer(data=request.data)
@@ -196,7 +197,7 @@ class CounterOfferV1View(APIView):
 class RaiseOfferV1View(APIView):
     """The sender replaces their own waiting offer with a strictly higher one."""
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         serializer = CounterOfferV1Serializer(data=request.data)
@@ -233,7 +234,7 @@ class OfferAcceptV1View(APIView):
     `offer_economics_confirmation_required`. Both are 409 and neither commits.
     """
 
-    permission_classes = (IsAuthenticated,)
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
         serializer = OfferAcceptV1Serializer(data=request.data)

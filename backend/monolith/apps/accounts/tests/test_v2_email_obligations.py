@@ -24,6 +24,7 @@ def test_signup_rolls_back_the_account_and_capability_if_outbox_creation_fails(c
                     "password": "Strong-account-482!",
                     "phone": "+213555123456",
                     "preferred_language": "ar",
+                    "accept_terms": True,
                 },
             )
     assert not User.objects.filter(email="signup@example.invalid").exists()

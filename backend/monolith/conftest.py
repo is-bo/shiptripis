@@ -97,6 +97,38 @@ def _a_loaded_user_is_saved_by_name():
         pytest.fail(f"an existing user was saved without update_fields at {found}")
 
 
+# -- A1: members in tests have accepted the Terms ---------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _members_have_accepted_the_terms(request):
+    """A user a test creates has accepted the current Terms (`apps.accounts.terms`).
+
+    Every test written before the Terms rule acts for such a member. A test of
+    the rule itself starts from a member who has not, with
+    ``@pytest.mark.terms_unaccepted``.
+    """
+
+    if request.node.get_closest_marker("terms_unaccepted"):
+        yield
+        return
+    from django.contrib.auth import get_user_model
+    from django.db.models.signals import pre_save
+
+    from apps.accounts.terms import CURRENT_VERSION
+
+    def accepted(sender, instance, **kwargs):
+        if instance._state.adding and not instance.terms_version:
+            instance.terms_version = CURRENT_VERSION
+
+    user_model = get_user_model()
+    pre_save.connect(accepted, sender=user_model, weak=False)
+    try:
+        yield
+    finally:
+        pre_save.disconnect(accepted, sender=user_model)
+
+
 @pytest.fixture
 def simulated_stripe():
     """Keep the payment workflow real and substitute only Stripe's network adapter."""
@@ -124,6 +156,9 @@ def pytest_addoption(parser) -> None:
 
 
 def pytest_configure(config) -> None:
+    config.addinivalue_line(
+        "markers", "terms_unaccepted: the test's members have not accepted the Terms"
+    )
     value = config.getoption("--shard")
     try:
         shard = test_shards.parse_shard(value) if value else None

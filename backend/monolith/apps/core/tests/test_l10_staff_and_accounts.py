@@ -364,6 +364,7 @@ class AccountClaimTests(TestCase):
                 "phone": "+213555111444",
                 "wilaya": "16",
                 "preferred_language": "fr",
+                "accept_terms": True,
             },
             format="json",
         )

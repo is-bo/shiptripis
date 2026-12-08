@@ -15,6 +15,7 @@ from .views import (
     SignInView,
     SignOutView,
     SignUpView,
+    TermsAcceptView,
     VerifyEmailView,
 )
 
@@ -48,4 +49,5 @@ urlpatterns = [
     path("me", MeView.as_view(), name="me"),
     path("me/photo", MePhotoView.as_view(), name="me-photo"),
     path("me/deletion", AccountDeletionView.as_view(), name="me-deletion"),
+    path("me/terms", TermsAcceptView.as_view(), name="me-terms"),
 ]

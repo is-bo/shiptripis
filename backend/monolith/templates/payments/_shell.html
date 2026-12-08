@@ -253,6 +253,9 @@ and `content`, which is the one card.
     }
     html[dir="rtl"] input[type="email"] { text-align: right; }
     .field.invalid input { border-color: var(--danger); }
+    .check { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; color: var(--text-secondary); font-size: .92rem; line-height: 1.45; cursor: pointer; }
+    .check input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--ink); }
+    .check a { color: var(--ink); }
     .hint { margin: 8px 0 0; color: var(--text-tertiary); font-size: .82rem; }
     .error {
       margin: 8px 0 0;
