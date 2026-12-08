@@ -22,11 +22,13 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
+import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/session/session.dart';
@@ -47,6 +49,8 @@ final L _en = lookupL(const Locale('en'));
 final L _ar = lookupL(const Locale('ar'));
 
 void main() {
+  setUpAll(LocaleFormats.ensureInitialized);
+
   group('reporting and blocking in a chat', () {
     testWidgets('a received message is reported, with a reason, and the '
         'sender blocked in the same step', (tester) async {
@@ -413,6 +417,100 @@ void main() {
       expect(find.text(_en.deleteAccountBlockerRequests), findsOneWidget);
       expect(find.text(_en.deleteAccountAction), findsNothing);
       expect(find.text(_en.deleteAccountPasswordLabel), findsNothing);
+      // No saved request in the answer: nothing to say about one.
+      expect(find.text(_en.deleteAccountCopyReference), findsNothing);
+    });
+
+    testWidgets('an open request is shown when the screen opens, and its '
+        'reference can be copied', (tester) async {
+      final server = _DeletionServer()
+        ..blockers = ['open_requests']
+        ..request = {
+          'reference': _DeletionServer.requestReference,
+          'requested_at': _DeletionServer.requestedAt,
+          'blockers': ['open_requests'],
+        };
+      final copied = <String>[];
+      _stubClipboard(tester, copied);
+      await _openDeletion(tester, server);
+
+      final notice = _en.deleteAccountRequestSaved(
+        _DeletionServer.requestReference,
+        LocaleFormats.dayMonth(
+          const Locale('en'),
+          DateTime.parse(_DeletionServer.requestedAt).toLocal(),
+        ),
+      );
+      expect(find.text(notice), findsOneWidget);
+      expect(
+        find.textContaining(_DeletionServer.requestReference),
+        findsOneWidget,
+      );
+      expect(find.text(_en.deleteAccountBlockerRequests), findsOneWidget);
+
+      await tester.tap(find.text(_en.deleteAccountCopyReference));
+      await tester.pumpAndSettle();
+      expect(copied, [_DeletionServer.requestReference]);
+      expect(find.text(_en.deleteAccountReferenceCopied), findsOneWidget);
+    });
+
+    testWidgets('a deletion blocked by something that opened since the screen '
+        'read the check says the request is saved', (tester) async {
+      final server = _DeletionServer();
+      await _openDeletion(tester, server);
+      // Something opened after the check was read: the POST is refused with
+      // the request it kept.
+      server.blockers = ['open_requests'];
+
+      await tester.enterText(_passwordField(), server.password);
+      await tester.tap(find.text(_en.deleteAccountAction));
+      await _settle(tester);
+      await tester.tap(find.text(_en.deleteAccountConfirm));
+      await _settle(tester);
+
+      expect(
+        find.text(
+          _en.deleteAccountRequestSaved(
+            _DeletionServer.requestReference,
+            LocaleFormats.dayMonth(
+              const Locale('en'),
+              DateTime.parse(_DeletionServer.requestedAt).toLocal(),
+            ),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(_en.deleteAccountBlockerRequests), findsOneWidget);
+      expect(find.text(_en.deleteAccountAction), findsNothing);
+    });
+
+    testWidgets('the saved request fits a small phone in Arabic', (
+      tester,
+    ) async {
+      final server = _DeletionServer()
+        ..blockers = ['open_deliveries']
+        ..request = {
+          'reference': _DeletionServer.requestReference,
+          'requested_at': _DeletionServer.requestedAt,
+          'blockers': ['open_deliveries'],
+        };
+      await _openDeletion(
+        tester,
+        server,
+        locale: 'ar',
+        size: const Size(320, 640),
+      );
+      await tester.scrollUntilVisible(
+        find.text(_ar.deleteAccountCopyReference),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.textContaining(_DeletionServer.requestReference),
+        findsOneWidget,
+      );
+      expect(find.text(_ar.deleteAccountCopyReference), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     // S-4: the member's screens end with the account; the next tree opens on
@@ -673,11 +771,20 @@ class _DeletionServer {
           'blockers': blockers,
           'password_required': passwordRequired,
           'apple_authorization_required': appleRequired,
+          'request': request,
         }),
       )
       ..handle('POST', path, (request) {
         if (passwordRequired && request.body['password'] != password) {
           return const FakeResponse(400, {'code': 'password_incorrect'});
+        }
+        if (blockers.isNotEmpty) {
+          return FakeResponse(409, {
+            'code': 'account_deletion_blocked',
+            'blockers': blockers,
+            'request_reference': requestReference,
+            'requested_at': requestedAt,
+          });
         }
         deleted = true;
         return const FakeResponse(204, <String, dynamic>{});
@@ -688,9 +795,12 @@ class _DeletionServer {
   }
 
   static const path = '/api/me/deletion';
+  static const requestReference = 'DEL-AB12CD34';
+  static const requestedAt = '2026-12-08T10:00:00Z';
 
   final backend = FakeBackend();
   List<String> blockers = const [];
+  Map<String, dynamic>? request;
   bool passwordRequired = true;
   bool appleRequired = false;
   bool deleted = false;
@@ -719,6 +829,24 @@ Future<void> _settle(WidgetTester tester, [int frames = 30]) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+void _stubClipboard(WidgetTester tester, List<String> copied) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    },
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
 }
 
 Finder _passwordField() => find.descendant(

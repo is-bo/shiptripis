@@ -7155,6 +7155,17 @@ class LFr extends L {
       'Votre compte pourra être supprimé quand plus rien ne sera en cours.';
 
   @override
+  String deleteAccountRequestSaved(String reference, String date) {
+    return 'Votre demande de suppression est enregistrée (référence $reference, $date). Terminez ou annulez ce qui est listé ci-dessous, puis revenez ici pour supprimer votre compte. Notre équipe peut voir votre demande.';
+  }
+
+  @override
+  String get deleteAccountCopyReference => 'Copier la référence';
+
+  @override
+  String get deleteAccountReferenceCopied => 'Référence copiée';
+
+  @override
   String get deleteAccountBlockerDeliveries =>
       'Une livraison qui n’est pas terminée';
 

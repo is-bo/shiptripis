@@ -7064,6 +7064,17 @@ class LEn extends L {
       'Your account can be deleted once nothing is still open.';
 
   @override
+  String deleteAccountRequestSaved(String reference, String date) {
+    return 'Your deletion request is saved (reference $reference, $date). Finish or cancel what is listed below, then come back here to delete your account. Our team can see your request.';
+  }
+
+  @override
+  String get deleteAccountCopyReference => 'Copy reference';
+
+  @override
+  String get deleteAccountReferenceCopied => 'Reference copied';
+
+  @override
   String get deleteAccountBlockerDeliveries =>
       'A delivery that hasn’t finished';
 

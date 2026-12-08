@@ -3793,6 +3793,19 @@
   "deleteAccountKeptBody": "The records other people and the law rely on stay, without your contact details: past deliveries, payments, payouts, ID check decisions, reviews, disputes and chat messages.",
   "deleteAccountBlockedTitle": "Finish these first",
   "deleteAccountBlockedBody": "Your account can be deleted once nothing is still open.",
+  "deleteAccountRequestSaved": "Your deletion request is saved (reference {reference}, {date}). Finish or cancel what is listed below, then come back here to delete your account. Our team can see your request.",
+  "@deleteAccountRequestSaved": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAccountCopyReference": "Copy reference",
+  "deleteAccountReferenceCopied": "Reference copied",
   "deleteAccountBlockerDeliveries": "A delivery that hasn’t finished",
   "deleteAccountBlockerDisputes": "A dispute that is still open",
   "deleteAccountBlockerPayouts": "A payout that hasn’t reached you yet",
