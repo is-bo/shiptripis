@@ -147,7 +147,7 @@ def test_finance_and_admin_routes_have_explicit_query_ceilings(configured_h4):  
             {},
             30,
         ),
-        "Admin Overview": (reverse("admin_console:overview"), {}, 22),
+        "Admin Overview": (reverse("admin_console:overview"), {}, 23),  # +1: the A3 Work list row "Account deletion requests"
         "Disputes": (reverse("admin_console:disputes"), {}, 10),
     }
 
