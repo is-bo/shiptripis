@@ -1256,6 +1256,13 @@ Only the traveler's own wrong codes count toward the lockout; a nearby airport i
 city's own; the technical admin cannot edit a trip's routes or biggest parcel. No migration. See the
 [phase record](PHASE_BOOKINGS_LAUNCH_BLOCKERS.md).
 
+### Play closed testing A3: deletion request record
+
+Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A3. A blocked deletion keeps one open
+`AccountDeletionRequest` (reference, blockers) shown to the member with a copyable reference and to
+staff on the person page, a People filter and the Work list (`view_users`); the successful deletion
+completes it. Migration `accounts.0010`. See the [phase record](PHASE_A3_DELETION_REQUEST.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

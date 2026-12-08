@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Google Play closed testing A3: a blocked account deletion is kept for staff (2026-12-08)
+
+- When something is still open, deleting the account now saves a deletion request with a reference
+  (`DEL-…`) that the member sees and can copy in the app, and staff see on the person page, in a
+  People filter and on the Work list. The member still finishes the deletion in the app once nothing
+  blocks it; that deletion marks the request completed. See the
+  [phase record](PHASE_A3_DELETION_REQUEST.md).
+
 ## Wassla round 3: trip reminders reach the traveler (2026-12-04)
 
 - A parcel paid after its leg's question was due is now asked about: funding records the leg's
