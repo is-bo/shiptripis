@@ -89,6 +89,14 @@
         <p class="st-eyebrow">Account</p>
         <dl class="st-facts">
           <div><dt>Status</dt><dd><span class="st-chip st-{{ header.account.tone }}">{{ header.account.label }}</span></dd></div>
+          {% if body.deletion %}
+          <div><dt>Deletion request</dt><dd>
+            <strong>{{ body.deletion.reference }}</strong>
+            <span class="st-chip st-{{ body.deletion.tone }}">{{ body.deletion.state }}</span>
+            <small>Requested {{ body.deletion.requested_at|date:"d M Y, H:i" }}{% if body.deletion.completed_at %} &middot; completed {{ body.deletion.completed_at|date:"d M Y, H:i" }}{% endif %}</small>
+            {% if body.deletion.blockers %}<small>Waiting on: {{ body.deletion.blockers|join:", " }}.</small>{% elif body.deletion.open %}<small>Nothing stands in the way now.</small>{% endif %}
+          </dd></div>
+          {% endif %}
           <div><dt>Marketplace role</dt><dd>{{ header.role }}</dd></div>
           <div><dt>Uses Wassla as</dt><dd>{% if body.uses %}{{ body.uses|join:" and " }}{% else %}No marketplace activity yet{% endif %}</dd></div>
           <div><dt>Joined</dt><dd>{{ header.joined|date:"d M Y, H:i" }}</dd></div>

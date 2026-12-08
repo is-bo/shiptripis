@@ -575,11 +575,21 @@ class AccountDeletionView(APIView):
 
     def get(self, request: Request) -> Response:
         result = deletion.check(request.user)
+        open_request = result.request
         return Response(
             {
                 "blockers": list(result.blockers),
                 "password_required": result.password_required,
                 "apple_authorization_required": result.apple_authorization_required,
+                "request": (
+                    {
+                        "reference": open_request.reference,
+                        "requested_at": open_request.created_at.isoformat(),
+                        "blockers": open_request.blockers,
+                    }
+                    if open_request is not None
+                    else None
+                ),
             }
         )
 

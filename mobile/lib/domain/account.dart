@@ -191,6 +191,29 @@ enum AccountDeletionBlocker {
   );
 }
 
+/// A blocked deletion the server kept, so the team can see it.
+class AccountDeletionRequest {
+  const AccountDeletionRequest({
+    required this.reference,
+    required this.requestedAt,
+  });
+
+  /// Null unless both the reference and the moment are usable.
+  static AccountDeletionRequest? tryParse(
+    Object? reference,
+    Object? requestedAt,
+  ) {
+    final value = readString(reference)?.trim();
+    final when = readDate(requestedAt);
+    if (value == null || value.isEmpty || when == null) return null;
+    return AccountDeletionRequest(reference: value, requestedAt: when);
+  }
+
+  /// The reference the member and the team quote.
+  final String reference;
+  final DateTime requestedAt;
+}
+
 /// `GET /api/me/deletion`: whether the account can be deleted now, and what
 /// the confirmation needs.
 class AccountDeletionCheck {
@@ -198,19 +221,28 @@ class AccountDeletionCheck {
     required this.blockers,
     required this.passwordRequired,
     required this.appleAuthorizationRequired,
+    required this.request,
   });
 
-  factory AccountDeletionCheck.fromJson(Map<String, dynamic> json) =>
-      AccountDeletionCheck(
-        blockers: [
-          for (final raw in (json['blockers'] as List? ?? const []))
-            AccountDeletionBlocker.parse(raw),
-        ],
-        passwordRequired: readBool(json['password_required']),
-        appleAuthorizationRequired: readBool(
-          json['apple_authorization_required'],
-        ),
-      );
+  factory AccountDeletionCheck.fromJson(Map<String, dynamic> json) {
+    final rawRequest = json['request'];
+    return AccountDeletionCheck(
+      blockers: [
+        for (final raw in (json['blockers'] as List? ?? const []))
+          AccountDeletionBlocker.parse(raw),
+      ],
+      passwordRequired: readBool(json['password_required']),
+      appleAuthorizationRequired: readBool(
+        json['apple_authorization_required'],
+      ),
+      request: rawRequest is Map
+          ? AccountDeletionRequest.tryParse(
+              rawRequest['reference'],
+              rawRequest['requested_at'],
+            )
+          : null,
+    );
+  }
 
   /// In the order to show them. Empty when nothing stands in the way.
   final List<AccountDeletionBlocker> blockers;
@@ -218,6 +250,9 @@ class AccountDeletionCheck {
 
   /// The account signs in with Apple, so deleting it asks Apple first.
   final bool appleAuthorizationRequired;
+
+  /// The saved request behind a blocked deletion, if there is one.
+  final AccountDeletionRequest? request;
 
   bool get canDelete => blockers.isEmpty;
 }

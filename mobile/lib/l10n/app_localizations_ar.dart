@@ -7101,6 +7101,17 @@ class LAr extends L {
       'يمكن حذف حسابك عندما لا يبقى شيء مفتوح.';
 
   @override
+  String deleteAccountRequestSaved(String reference, String date) {
+    return 'طلب حذف حسابك محفوظ (المرجع $reference، $date). أنهِ أو ألغِ ما هو مذكور أدناه، ثم عُد إلى هنا لحذف حسابك. يمكن لفريقنا الاطلاع على طلبك.';
+  }
+
+  @override
+  String get deleteAccountCopyReference => 'نسخ المرجع';
+
+  @override
+  String get deleteAccountReferenceCopied => 'تم نسخ المرجع';
+
+  @override
   String get deleteAccountBlockerDeliveries => 'توصيل لم ينتهِ بعد';
 
   @override

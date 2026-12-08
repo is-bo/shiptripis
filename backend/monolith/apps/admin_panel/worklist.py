@@ -44,6 +44,7 @@ from django.db.models.functions import Cast, Coalesce, Concat
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models import AccountDeletionRequest
 from apps.chat.models import ChatMessageReport
 from apps.discovery.models import ListingReport
 from apps.disputes.models import Dispute
@@ -198,6 +199,15 @@ def _measure_listing_reports(admin=None):
     return totals["count"], totals["oldest"]
 
 
+def _deletion_requests(admin=None):
+    return _since(
+        AccountDeletionRequest.objects.filter(
+            status=AccountDeletionRequest.Status.OPEN
+        ),
+        F("created_at"),
+    )
+
+
 def _payout_methods(admin=None):
     from .console_payout_reviews import awaiting_review
 
@@ -345,6 +355,19 @@ QUEUES: tuple[_Queue, ...] = (
         severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
         measure=_measure_listing_reports,
         # A count and a link only: reported people's words never reach the helper.
+    ),
+    _Queue(
+        code="deletion_requests",
+        permission=("view_users",),
+        title="Account deletion requests",
+        hint="Members asked to delete their accounts while something open still stands in the way.",
+        next_step="Open each person, read what blocks the deletion, and see it through so they can delete the account.",
+        route="admin_console:users",
+        query="status=deletion",
+        # A store obligation and a member waiting: urgent after 24 hours.
+        severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
+        rows=_deletion_requests,
+        # A count and a link only: the console person page carries the detail.
     ),
     _Queue(
         code="payout_methods",

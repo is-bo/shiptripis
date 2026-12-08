@@ -12218,6 +12218,24 @@ abstract class L {
   /// **'Your account can be deleted once nothing is still open.'**
   String get deleteAccountBlockedBody;
 
+  /// No description provided for @deleteAccountRequestSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your deletion request is saved (reference {reference}, {date}). Finish or cancel what is listed below, then come back here to delete your account. Our team can see your request.'**
+  String deleteAccountRequestSaved(String reference, String date);
+
+  /// No description provided for @deleteAccountCopyReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy reference'**
+  String get deleteAccountCopyReference;
+
+  /// No description provided for @deleteAccountReferenceCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference copied'**
+  String get deleteAccountReferenceCopied;
+
   /// No description provided for @deleteAccountBlockerDeliveries.
   ///
   /// In en, this message translates to:

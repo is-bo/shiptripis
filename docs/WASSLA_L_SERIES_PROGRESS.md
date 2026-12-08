@@ -1271,6 +1271,13 @@ requests (`manage_requests`, audited); "Reported listings" queue (`review_safety
 App menu on person, trip and request details; chat's report sheet shared. Migrations
 `discovery.0003`, `parcels.0016`. See the [phase record](PHASE_A2_REPORT_BLOCK.md).
 
+### Play closed testing A3: deletion request record
+
+Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A3. A blocked deletion keeps one open
+`AccountDeletionRequest` (reference, blockers) shown to the member with a copyable reference and to
+staff on the person page, a People filter and the Work list (`view_users`); the successful deletion
+completes it. Migration `accounts.0011`. See the [phase record](PHASE_A3_DELETION_REQUEST.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

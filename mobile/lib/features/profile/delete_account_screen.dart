@@ -9,6 +9,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,6 +17,7 @@ import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/auth/social_sign_in.dart';
+import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -47,6 +49,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   bool _obscure = true;
   bool _busy = false;
   String? _passwordError;
+
+  /// The request a 409 reported, until the refreshed check carries it.
+  AccountDeletionRequest? _savedRequest;
 
   @override
   void dispose() {
@@ -111,8 +116,16 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final code = error.code;
     if (code == ApiErrorCode.passwordIncorrect) {
       setState(() => _passwordError = l.deleteAccountPasswordIncorrect);
-    } else if (code == ApiErrorCode.accountDeletionBlocked ||
-        code == ApiErrorCode.appleAuthorizationRequired) {
+    } else if (code == ApiErrorCode.accountDeletionBlocked) {
+      // The server kept the attempt: say so, and read the list again.
+      setState(
+        () => _savedRequest = AccountDeletionRequest.tryParse(
+          error.extras['request_reference'],
+          error.extras['requested_at'],
+        ),
+      );
+      ref.invalidate(accountDeletionCheckProvider);
+    } else if (code == ApiErrorCode.appleAuthorizationRequired) {
       // Something changed since the screen read it: read it again.
       ref.invalidate(accountDeletionCheckProvider);
       AppSnack.info(context, l.deleteAccountChanged);
@@ -154,7 +167,11 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               if (!value.canDelete)
                 _Blockers(
                   blockers: value.blockers,
-                  onRefresh: () => ref.invalidate(accountDeletionCheckProvider),
+                  request: value.request ?? _savedRequest,
+                  onRefresh: () {
+                    setState(() => _savedRequest = null);
+                    ref.invalidate(accountDeletionCheckProvider);
+                  },
                 )
               else if (appleBlocked)
                 _AppleElsewhere()
@@ -234,9 +251,14 @@ class _Explanation extends StatelessWidget {
 
 /// What has to be finished first, each worded with where to finish it.
 class _Blockers extends StatelessWidget {
-  const _Blockers({required this.blockers, required this.onRefresh});
+  const _Blockers({
+    required this.blockers,
+    required this.request,
+    required this.onRefresh,
+  });
 
   final List<AccountDeletionBlocker> blockers;
+  final AccountDeletionRequest? request;
   final VoidCallback onRefresh;
 
   @override
@@ -246,6 +268,10 @@ class _Blockers extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (request != null) ...[
+          _SavedRequestNotice(request: request!),
+          const SizedBox(height: AppSpace.md),
+        ],
         InfoNotice(
           title: l.deleteAccountBlockedTitle,
           message: l.deleteAccountBlockedBody,
@@ -303,6 +329,40 @@ class _Blockers extends StatelessWidget {
         AccountDeletionBlocker.activeJourneys => l.deleteAccountBlockerJourneys,
         AccountDeletionBlocker.unknown => l.deleteAccountBlockerOther,
       };
+}
+
+/// The saved request behind a blocked deletion, with its copyable reference.
+class _SavedRequestNotice extends StatelessWidget {
+  const _SavedRequestNotice({required this.request});
+
+  final AccountDeletionRequest request;
+
+  Future<void> _copy(BuildContext context) async {
+    final l = L.of(context);
+    await Clipboard.setData(ClipboardData(text: request.reference));
+    if (context.mounted) {
+      AppSnack.success(context, l.deleteAccountReferenceCopied);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final date = LocaleFormats.dayMonth(
+      Localizations.localeOf(context),
+      request.requestedAt,
+    );
+    return InfoNotice(
+      // Isolated left to right, so Arabic does not split the reference at its dash.
+      message: l.deleteAccountRequestSaved(
+        '\u2066${request.reference}\u2069',
+        date,
+      ),
+      icon: Icons.bookmark_added_outlined,
+      actionLabel: l.deleteAccountCopyReference,
+      onAction: () => _copy(context),
+    );
+  }
 }
 
 /// An account that signs in with Apple, on a phone that cannot ask Apple.
