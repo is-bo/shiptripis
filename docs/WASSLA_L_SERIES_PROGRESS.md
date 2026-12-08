@@ -1256,6 +1256,14 @@ Only the traveler's own wrong codes count toward the lockout; a nearby airport i
 city's own; the technical admin cannot edit a trip's routes or biggest parcel. No migration. See the
 [phase record](PHASE_BOOKINGS_LAUNCH_BLOCKERS.md).
 
+### Play closed testing A1: Terms and 18+ record
+
+Scope `docs/WASSLA_FINAL_DEVELOPMENT_SCOPE.md` A1. `User.terms_version` and append-only
+`TermsAcceptance` (`accounts.0010`), `terms.CURRENT_VERSION = "2026-12-08"`; `POST /api/me/terms`;
+`TermsAcceptedToWrite` (403 `terms_required`) on every new action; guest checkout needs the box.
+App: box on sign-up and guest pay, `/auth/terms` held by the router's redirect. Operator details on
+the legal pages are still empty (Ismail). See the [phase record](PHASE_A1_TERMS.md).
+
 ## Questions for Ismail
 
 | Asked | Question | Answer |

@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Google Play closed testing A1: Terms of Service and 18+ recorded (2026-12-08)
+
+- Sign-up, social sign-up and guest payment carry one required box ("I am 18 or older and I accept
+  the Terms"); the server records who accepted which version, when and in which language. Members
+  who have not accepted the current version are held on a Terms screen, and the server refuses
+  anything new until they accept. Legal texts stay drafts. See the
+  [phase record](PHASE_A1_TERMS.md).
+
 ## Wassla round 3: trip reminders reach the traveler (2026-12-04)
 
 - A parcel paid after its leg's question was due is now asked about: funding records the leg's
