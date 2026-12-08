@@ -172,6 +172,7 @@ def _staff_reason(reason: str) -> str:
 def decide(*, kind: str, target_id: int, actor, action: str, reason: str) -> int:
     """Apply one staff decision to every open report of one target. Audited."""
 
+    from apps.admin_panel.permissions import refuse_own_subject
     from apps.admin_panel.services import record_admin_action
 
     if action not in ACTIONS:
@@ -179,17 +180,19 @@ def decide(*, kind: str, target_id: int, actor, action: str, reason: str) -> int
     _require_moderator(actor)
     reason = _staff_reason(reason)
     with transaction.atomic():
-        open_ids = list(
+        open_reports = list(
             ListingReport.objects.select_for_update()
             .filter(kind=kind, target_id=target_id, status=ListingReport.Status.OPEN)
-            .values_list("pk", flat=True)
+            .values_list("pk", "subject_id")
         )
-        if not open_ids:
+        if not open_reports:
             raise DiscoveryError(
                 "moderation_unchanged",
                 "There are no open reports on this listing.",
                 status=409,
             )
+        refuse_own_subject(actor.pk, *(subject for _, subject in open_reports))
+        open_ids = [pk for pk, _ in open_reports]
         at = timezone.now()
         closed_as = (
             ListingReport.Status.DISMISSED

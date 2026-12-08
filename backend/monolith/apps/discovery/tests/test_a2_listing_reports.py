@@ -549,6 +549,19 @@ class ListingReportConsoleTests(ListingWorld, TestCase):
             ListingReport.Status.DISMISSED,
         )
 
+    def test_staff_cannot_decide_reports_about_their_own_listing(self):
+        self.traveler.is_staff = True
+        self.traveler.save(update_fields=["is_staff"])
+        assign_admin_roles(self.traveler, ["trust_verification"])
+        self.assertEqual(self.decide(self.console(self.traveler), "dismiss").status_code, 403)
+        self.assertEqual(
+            ListingReport.objects.get(kind="trip", target_id=self.journey.pk).status,
+            ListingReport.Status.OPEN,
+        )
+        self.assertFalse(
+            AdminAuditLog.objects.filter(action="discovery.listing_reports_dismissed").exists()
+        )
+
     def test_staff_without_review_safety_cannot_read_or_decide(self):
         client = self.console(self.ops)
         self.assertEqual(

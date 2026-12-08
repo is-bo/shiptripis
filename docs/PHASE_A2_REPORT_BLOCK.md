@@ -31,7 +31,8 @@ pause a journey but not a parcel request.
   their own request.
 - Console: a "Reported listings" queue and detail page (`review_safety`) grouping open reports by
   target, linking to the profile, journey or request page, with Dismiss and Mark actioned (reason
-  required, one audit row for all the target's open reports). A new request detail page carries the
+  required, one audit row for all the target's open reports; never on a report about the staff
+  member's own listing). A new request detail page carries the
   hide and show actions. The Work list counts targets with open reports (one query).
 - The admin helper lists the new pages and treats the two new member POST routes as never callable.
 
@@ -53,12 +54,12 @@ pause a journey but not a parcel request.
 
 ## Tests
 
-- `apps/discovery/tests/test_a2_listing_reports.py` (25): reports per kind and repeats; own content,
+- `apps/discovery/tests/test_a2_listing_reports.py` (26): reports per kind and repeats; own content,
   hidden or unknown targets, guests, unknown reasons and mismatched identifiers refused; blocks from
   each kind, idempotent, own and unknown refused; no report echoes another member's; a block hides the
   two members from each other in every feed and on the profile but not from guests; hiding a request
   takes it out of listings and matching until shown; capability, own-case and reason rules for staff on
-  both pages; queue, detail and Work list; a report and a block leave the deal and payments untouched.
+  both pages, and staff never decide reports about their own listing; queue, detail and Work list; a report and a block leave the deal and payments untouched.
 - App `test/a2_report_block_test.dart` (11): menu on someone else's profile, trip and request and not
   on your own; report bodies per kind; block confirms, calls and refreshes; guests sign in first;
   refusals show the designed copy; Arabic at a small phone. Whole app suite 2461 passed.
