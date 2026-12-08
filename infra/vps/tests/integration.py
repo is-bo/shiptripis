@@ -234,7 +234,7 @@ print(json.dumps(statuses))
         assert attempts(False, 1) == [400]
         passed.append("Distinct client IP throttles and spoofed forwarded-header rejection through both proxies")
         # Actual TLS + HTTP/1.1 upgrade; no provider or account write needed.
-        token = jwt.encode({"user_id": 999999, "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
+        token = jwt.encode({"user_id": "999999", "typ": "access", "role": "sender", "exp": int(time.time()) + 60}, payload["JWT_HS256_SECRET"], algorithm="HS256")
         context = ssl.create_default_context(cafile=str(ca))
         for path in ("/ws/chat", "/ws/notifications"):
             with socket.create_connection(("127.0.0.1", 18443), timeout=10) as raw:
