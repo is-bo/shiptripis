@@ -11828,6 +11828,12 @@ abstract class L {
   /// **'We couldn’t sign you in with Google. Try again.'**
   String get socialGoogleFailed;
 
+  /// Second line under a failed Google sign-in: the provider's own words, untranslated.
+  ///
+  /// In en, this message translates to:
+  /// **'Google’s reason: {reason}'**
+  String socialProviderReason(String reason);
+
   /// No description provided for @socialAppleFailed.
   ///
   /// In en, this message translates to:

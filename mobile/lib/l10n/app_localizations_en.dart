@@ -6905,6 +6905,11 @@ class LEn extends L {
       'We couldn’t sign you in with Google. Try again.';
 
   @override
+  String socialProviderReason(String reason) {
+    return 'Google’s reason: $reason';
+  }
+
+  @override
   String get socialAppleFailed =>
       'We couldn’t sign you in with Apple. Try again.';
 

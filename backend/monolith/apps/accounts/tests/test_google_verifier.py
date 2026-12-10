@@ -115,3 +115,19 @@ class GoogleRefusalTextTests(APITestCase):
                     resp = self.post()
                 self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
                 self.assertEqual(resp.data, {"detail": detail})
+
+    def test_the_refusal_reason_is_logged(self):
+        with patch.object(
+            google.id_token,
+            "verify_oauth2_token",
+            return_value={"aud": "someone-else", "iss": "https://accounts.google.com"},
+        ):
+            with self.assertLogs("apps.accounts.views", level="WARNING") as logs:
+                self.client.post(
+                    reverse("auth-oauth-google"), {"id_token": self.TOKEN}, format="json"
+                )
+        self.assertEqual(
+            logs.output,
+            ["WARNING:apps.accounts.views:Google sign-in refused: "
+             "The Google ID token is not for this app."],
+        )

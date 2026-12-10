@@ -1954,6 +1954,7 @@
   "socialContinueWithGoogle": "المتابعة باستخدام Google",
   "socialOr": "أو",
   "socialGoogleFailed": "تعذّر تسجيل دخولك عبر Google. أعد المحاولة.",
+  "socialProviderReason": "السبب الذي ذكرته Google: {reason}",
   "socialAppleFailed": "تعذّر تسجيل دخولك عبر Apple. أعد المحاولة.",
   "socialGoogleUnavailable": "تسجيل الدخول عبر Google غير متاح حاليًا.",
   "socialAppleUnavailable": "تسجيل الدخول عبر Apple غير متاح حاليًا.",

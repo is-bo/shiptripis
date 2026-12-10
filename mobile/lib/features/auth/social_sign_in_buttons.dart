@@ -83,8 +83,14 @@ class _SocialSignInButtonsState extends ConsumerState<SocialSignInButtons> {
         },
       );
       if (signedIn && mounted) finishSignIn(context, widget.flow);
-    } on SocialSignInFailure {
-      if (mounted) setState(() => _error = _failed(provider));
+    } on SocialSignInFailure catch (failure) {
+      if (!mounted) return;
+      final reason = failure.reason?.trim() ?? '';
+      setState(
+        () => _error = reason.isEmpty
+            ? _failed(provider)
+            : '${_failed(provider)}\n${L.of(context).socialProviderReason(reason)}',
+      );
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = _describe(provider, error));
     } on SessionNotSaved catch (error) {
