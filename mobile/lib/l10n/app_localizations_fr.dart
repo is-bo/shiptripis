@@ -6997,6 +6997,11 @@ class LFr extends L {
       'La connexion avec Google n’a pas abouti. Réessayez.';
 
   @override
+  String socialProviderReason(String reason) {
+    return 'Motif donné par Google : $reason';
+  }
+
+  @override
   String get socialAppleFailed =>
       'La connexion avec Apple n’a pas abouti. Réessayez.';
 

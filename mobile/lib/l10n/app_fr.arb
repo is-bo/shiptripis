@@ -1954,6 +1954,7 @@
   "socialContinueWithGoogle": "Continuer avec Google",
   "socialOr": "ou",
   "socialGoogleFailed": "La connexion avec Google n’a pas abouti. Réessayez.",
+  "socialProviderReason": "Motif donné par Google : {reason}",
   "socialAppleFailed": "La connexion avec Apple n’a pas abouti. Réessayez.",
   "socialGoogleUnavailable": "La connexion avec Google n’est pas disponible pour le moment.",
   "socialAppleUnavailable": "La connexion avec Apple n’est pas disponible pour le moment.",

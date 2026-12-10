@@ -6884,6 +6884,11 @@ class LAr extends L {
       'تعذّر تسجيل دخولك عبر Google. أعد المحاولة.';
 
   @override
+  String socialProviderReason(String reason) {
+    return 'السبب الذي ذكرته Google: $reason';
+  }
+
+  @override
   String get socialAppleFailed => 'تعذّر تسجيل دخولك عبر Apple. أعد المحاولة.';
 
   @override

@@ -3740,6 +3740,15 @@
   "socialContinueWithGoogle": "Continue with Google",
   "socialOr": "or",
   "socialGoogleFailed": "We couldn’t sign you in with Google. Try again.",
+  "socialProviderReason": "Google’s reason: {reason}",
+  "@socialProviderReason": {
+    "description": "Second line under a failed Google sign-in: the provider's own words, untranslated.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "socialAppleFailed": "We couldn’t sign you in with Apple. Try again.",
   "socialGoogleUnavailable": "Sign in with Google is not available right now.",
   "socialAppleUnavailable": "Sign in with Apple is not available right now.",

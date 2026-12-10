@@ -27,6 +27,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shiptrip/app/app_settings.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/auth/social_sign_in.dart';
@@ -446,6 +447,47 @@ void main() {
       expect(body['preferred_language'], 'en');
 
       await _shutdown(tester);
+    });
+  });
+
+  group('Google\'s "canceled"', () {
+    GoogleSignInException canceled(String? description) =>
+        GoogleSignInException(
+          code: GoogleSignInExceptionCode.canceled,
+          description: description,
+        );
+
+    test('the person closing the sheet is a cancel', () {
+      expect(isGoogleUserCancel(canceled(null)), isTrue);
+      expect(
+        isGoogleUserCancel(canceled('activity is cancelled by the user.')),
+        isTrue,
+      );
+      expect(isGoogleUserCancel(canceled('[16] Cancelled by user.')), isTrue);
+      expect(
+        isGoogleUserCancel(
+          const GoogleSignInException(
+            code: GoogleSignInExceptionCode.interrupted,
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('Google refusing the app after an account is picked is a failure', () {
+      expect(
+        isGoogleUserCancel(canceled('[16] Account reauth failed.')),
+        isFalse,
+      );
+      expect(
+        isGoogleUserCancel(
+          const GoogleSignInException(
+            code: GoogleSignInExceptionCode.providerConfigurationError,
+            description: 'Developer console is not set up correctly.',
+          ),
+        ),
+        isFalse,
+      );
     });
   });
 
@@ -1060,6 +1102,34 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text(_en.socialGoogleFailed), findsOneWidget);
+      expect(container.read(sessionProvider), isA<SessionSignedOut>());
+
+      await _shutdown(tester);
+    });
+
+    testWidgets('Google\'s own reason is shown under the failure', (
+      tester,
+    ) async {
+      final social = FakeSocialSignIn()
+        ..googleAnswers[0] = () => throw const SocialSignInFailure(
+          SocialProvider.google,
+          'canceled',
+          reason: '[16] Account reauth failed.',
+        );
+      final server = _Server();
+      final container = await _boot(tester, server, social: social);
+
+      await _openGate(tester);
+      await _tap(tester, _google());
+
+      expect(
+        find.text(
+          '${_en.socialGoogleFailed}\n'
+          '${_en.socialProviderReason('[16] Account reauth failed.')}',
+        ),
+        findsOneWidget,
+      );
+      expect(server.posts('/api/auth/oauth/google'), isEmpty);
       expect(container.read(sessionProvider), isA<SessionSignedOut>());
 
       await _shutdown(tester);

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 
 import jwt
@@ -45,6 +46,8 @@ from .serializers import (
     VerifyEmailSerializer,
 )
 from .social import SocialSignInRefused, sign_in_with_identity
+
+logger = logging.getLogger(__name__)
 
 #: The answer to a provider sign-in that cannot be checked right now (503):
 #: the provider is not configured on this server, or could not be reached.
@@ -280,6 +283,8 @@ class GoogleSignInView(APIView):
         try:
             claims = verify_id_token(s.validated_data["id_token"])
         except GoogleAuthError as exc:
+            # Fixed text only (google.py): which check refused, never the token.
+            logger.warning("Google sign-in refused: %s", exc)
             return Response(
                 {"detail": str(exc)}, status=status.HTTP_401_UNAUTHORIZED
             )

@@ -79,13 +79,28 @@ class AppleCredential {
 /// The provider could not give a credential (misconfigured, no UI, a
 /// platform error). Cancelling is not a failure: it answers `null`.
 class SocialSignInFailure implements Exception {
-  const SocialSignInFailure(this.provider, this.cause);
+  const SocialSignInFailure(this.provider, this.cause, {this.reason});
 
   final SocialProvider provider;
   final Object cause;
 
+  /// The provider's own words for the failure, shown under the message so
+  /// a refusal by the provider's setup can be told from a dropped network.
+  final String? reason;
+
   @override
-  String toString() => 'SocialSignInFailure(${provider.name}, $cause)';
+  String toString() => 'SocialSignInFailure(${provider.name}, $cause, $reason)';
+}
+
+/// Whether Google's "canceled" is the person closing the sheet. Android's
+/// Credential Manager also answers "canceled" when Google refuses the app
+/// after an account is picked ("[16] Account reauth failed"): that one is a
+/// failure to show, or the button seems to do nothing.
+bool isGoogleUserCancel(GoogleSignInException error) {
+  if (error.code == GoogleSignInExceptionCode.interrupted) return true;
+  if (error.code != GoogleSignInExceptionCode.canceled) return false;
+  final description = error.description;
+  return description == null || description.toLowerCase().contains('cancel');
 }
 
 abstract interface class SocialSignIn {
@@ -221,11 +236,12 @@ class PlatformSocialSignIn implements SocialSignIn {
       }
       return GoogleCredential(idToken: idToken);
     } on GoogleSignInException catch (error) {
-      if (error.code == GoogleSignInExceptionCode.canceled ||
-          error.code == GoogleSignInExceptionCode.interrupted) {
-        return null;
-      }
-      throw SocialSignInFailure(SocialProvider.google, error.code);
+      if (isGoogleUserCancel(error)) return null;
+      throw SocialSignInFailure(
+        SocialProvider.google,
+        error.code,
+        reason: error.description,
+      );
     } on SocialSignInFailure {
       rethrow;
     } on Object catch (error) {
