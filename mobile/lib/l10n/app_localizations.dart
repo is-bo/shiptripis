@@ -1329,6 +1329,12 @@ abstract class L {
   /// **'For example: keep it upright'**
   String get requestHandlingNotesHint;
 
+  /// No description provided for @requestHandlingNotesHintDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'For example: don\'t fold, keep it dry'**
+  String get requestHandlingNotesHintDocuments;
+
   /// No description provided for @requestNoteLabel.
   ///
   /// In en, this message translates to:
@@ -6272,6 +6278,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Add a clear photo of what you\'re sending. Travelers decide from this.'**
   String get requestItemPhotoHelp;
+
+  /// No description provided for @requestItemPhotoHelpDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'A photo of the closed envelope or folder is enough. Travelers decide from this.'**
+  String get requestItemPhotoHelpDocuments;
 
   /// No description provided for @requestItemPhotoChoose.
   ///

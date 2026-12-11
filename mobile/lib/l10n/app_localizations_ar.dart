@@ -666,6 +666,10 @@ class LAr extends L {
   String get requestHandlingNotesHint => 'مثلًا: يُحمل في وضع عمودي';
 
   @override
+  String get requestHandlingNotesHintDocuments =>
+      'مثلًا: لا يُطوى، ويُحفظ بعيدًا عن الماء';
+
+  @override
   String get requestNoteLabel => 'ملاحظة';
 
   @override
@@ -3597,6 +3601,10 @@ class LAr extends L {
   @override
   String get requestItemPhotoHelp =>
       'أضف صورة واضحة لما ترسله. يقرّر المسافرون بناءً عليها.';
+
+  @override
+  String get requestItemPhotoHelpDocuments =>
+      'تكفي صورة للظرف أو الملف مغلقًا. يقرّر المسافرون بناءً عليها.';
 
   @override
   String get requestItemPhotoChoose => 'اختر صورة';

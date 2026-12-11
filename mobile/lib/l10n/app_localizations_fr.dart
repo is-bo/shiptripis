@@ -680,6 +680,10 @@ class LFr extends L {
       'Par exemple : à garder à la verticale';
 
   @override
+  String get requestHandlingNotesHintDocuments =>
+      'Par exemple : ne pas plier, garder au sec';
+
+  @override
   String get requestNoteLabel => 'Note';
 
   @override
@@ -3632,6 +3636,10 @@ class LFr extends L {
   @override
   String get requestItemPhotoHelp =>
       'Ajoutez une photo nette de ce que vous envoyez. Les voyageurs décident sur cette base.';
+
+  @override
+  String get requestItemPhotoHelpDocuments =>
+      'Une photo de l\'enveloppe ou de la pochette fermée suffit. Les voyageurs décident sur cette base.';
 
   @override
   String get requestItemPhotoChoose => 'Choisir une photo';
