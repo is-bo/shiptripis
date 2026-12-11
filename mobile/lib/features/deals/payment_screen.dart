@@ -42,6 +42,7 @@ import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../domain/deal.dart';
 import '../../domain/payment.dart';
 import '../../domain/money_perspective.dart';
 import '../../l10n/app_localizations.dart';
@@ -114,27 +115,29 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final account = ref.watch(accountProvider);
-    final deal = ref.watch(dealDetailProvider(dealId)).value;
-
-    // Until the deal is loaded we cannot know which projection to ask for, so
-    // the screen waits rather than guessing and getting the reduced one.
-    if (account == null || deal == null) {
-      return AppScaffold(
-        topBar: AppTopBar(title: l.paymentTitle, showBack: true),
-        body: const Padding(
-          padding: EdgeInsets.all(AppSpace.gutter),
-          child: SkeletonDetail(),
-        ),
-      );
-    }
-
-    final perspective = deal.moneyPerspectiveFor(account.id);
+    final detail = ref.watch(dealDetailProvider(dealId));
+    final perspective = account == null
+        ? null
+        : detail.value?.moneyPerspectiveFor(account.id);
     if (perspective == null) {
       return AppScaffold(
         topBar: AppTopBar(title: l.paymentTitle, showBack: true),
-        body: const SizedBox.shrink(),
+        body: AsyncView<Deal>(
+          value: detail,
+          onRetry: () => ref.invalidate(dealDetailProvider(dealId)),
+          loading: () => ListView(
+            padding: AppScrollPadding.page(context),
+            children: const [SkeletonDetail()],
+          ),
+          data: (_) => AppEmptyState(
+            title: l.stateForbiddenTitle,
+            body: l.stateForbiddenBody,
+            icon: Icons.lock_outline_rounded,
+          ),
+        ),
       );
     }
+    final deal = detail.requireValue;
     final isTraveler = perspective == MoneyPerspective.traveler;
     final key = (dealId: dealId, isTraveler: isTraveler);
     final payment = ref.watch(_dealPaymentProvider(key));

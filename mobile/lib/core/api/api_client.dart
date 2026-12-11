@@ -638,13 +638,13 @@ class _AuthInterceptor extends Interceptor {
       return _resolveReplay(handler, request, sid);
     }
 
+    final bool renewed;
     try {
-      if (await _refreshOnce(sid, signIn.refresh)) {
-        return _resolveReplay(handler, request, sid);
-      }
+      renewed = await _refreshOnce(sid, signIn.refresh);
     } on DioException catch (failure) {
       return handler.reject(failure);
     }
+    if (renewed) return _resolveReplay(handler, request, sid);
     handler.next(response);
   }
 
@@ -745,13 +745,15 @@ class _AuthInterceptor extends Interceptor {
       return false;
     }
     final data = response.data;
-    if (data is! Map || data['access'] is! String) return false;
+    if (data is! Map) return false;
+    final access = data['access'];
+    if (access is! String || access.isEmpty) return false;
     final rotated = data['refresh'];
     try {
       return await _session.replaceTokens(
         sid,
         sentRefresh: refresh,
-        access: data['access'] as String,
+        access: access,
         refresh: rotated is String ? rotated : null,
       );
     } on Object {
