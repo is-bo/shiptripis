@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Fix: saving a journey failed after choosing another city's airport (2026-12-11)
+
+- A traveller who named a city, then searched and chose an airport that serves another city (DLE
+  for a city with no airport of its own), got "Reload this screen and try again" on save. The app
+  sent the named city as the journey's endpoint and the airport on the leg; the server requires
+  both to resolve to the same city and refused. The app now sends the airport as the journey's
+  endpoint in that case, as a reopened journey already shows it. Server unchanged.
+
 ## Fix: a PNG chosen for the ID check was refused (2026-12-08)
 
 - Android's photo picker (quality 92) re-saves a PNG without transparency as JPEG but keeps the
