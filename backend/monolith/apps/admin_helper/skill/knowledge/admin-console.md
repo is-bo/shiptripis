@@ -91,19 +91,20 @@ When the Finance flag is off, the raw Payouts, Refunds, Payout accounts and Ledg
 <!-- src: backend/monolith/apps/admin_panel/two_step.py, management/commands/reset_admin_two_step.py -->
 
 ## How are staff invited, and how is an invitation accepted?
-- Staff & access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days).
+- Staff & access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days), and a reason for the audit log.
 - The one-time link is queued as an email. It is never shown in the browser. Only a hash of it is stored.
 - Only a Super Admin can invite the Super Admin role.
-- The invited person opens the link (`/admin/invitations/accept`), sets a password and optional name (a new account), or signs in first if the email already has an account. Then the role is assigned, staff access is set, and they enrol in two-step at first sign-in.
-- Invitation actions on the Staff page (confirm needed): "revoke" (an unused invitation can no longer be used) and "replace" (revokes the old one if still active and sends a new one, with the default 24 hours; an accepted one cannot be replaced).
+- The invited person opens the link (`/admin/invitations/accept`), sets a password and optional name (a new account), or signs in first if the email belongs to an active member. Staff role and access changes use the Staff page, never an invitation. Then the role is assigned, staff access is set, and they enrol in two-step at first sign-in.
+- Invitation actions on the Staff page (give a reason and confirm): "revoke" (an unused invitation can no longer be used) and "replace" (revokes the old one if still active and sends a new one, with the default 24 hours; an accepted one cannot be replaced).
 - Failure message to the invitee is generic: "The invitation could not be accepted. Check the link and password, or contact your administrator."
 - First Super Admin: created from the server environment by the bootstrap command (not from the console).
 <!-- src: backend/monolith/apps/admin_panel/services.py, console_forms.py, invitation_web.py, models.py -->
 
 ## How do I change a staff role, or disable a staff account?
-- Staff page, member row. Role change needs manage_permissions (Super only), a fresh code and a confirm tick. It replaces the member's role (one role at a time). Audited as `admin.role_changed`.
+- Staff page, member row. Role change needs manage_permissions (Super only), a fresh code, a reason and a confirm tick. It replaces the member's role (one role at a time). Audited as `admin.role_changed`.
 - Only a Super Admin may assign the Super Admin role. A Super Admin cannot demote their own account ("A Super Admin cannot demote their own active account."). Demoting another Super Admin removes their superuser flag.
-- Disable/enable access (manage_admins): stops sign-in at once, keeps the role. You cannot disable yourself; only a Super Admin may change a Super Admin; only staff accounts.
+- Disable or enable staff access (manage_admins) with a reason and confirmation. The role stays the same. You cannot disable yourself. Only a Super Admin may change a Super Admin.
+- Disabling access or removing any permission ends existing console sessions, stops AI helper keys and expires pending helper changes. Restoring access never revives them.
 <!-- src: backend/monolith/apps/admin_panel/services.py -->
 
 ## What does the Overview work list show, and what are the severities?

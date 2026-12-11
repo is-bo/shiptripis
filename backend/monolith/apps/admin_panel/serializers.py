@@ -6,7 +6,11 @@ from .models import AdminAuditLog, AdminInvitation
 from .permissions import ROLE_CHOICES, normalize_role
 
 
-class AdminInvitationCreateSerializer(serializers.Serializer):
+class StaffReasonSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=500)
+
+
+class AdminInvitationCreateSerializer(StaffReasonSerializer):
     communication_language = serializers.ChoiceField(choices=("en", "fr", "ar"), required=False, default="en")
     email = serializers.EmailField()
     role = serializers.ChoiceField(choices=ROLE_CHOICES)
@@ -55,7 +59,7 @@ class AdminInvitationAcceptSerializer(serializers.Serializer):
     full_name = serializers.CharField(required=False, allow_blank=True, max_length=120)
 
 
-class AdminRoleChangeSerializer(serializers.Serializer):
+class AdminRoleChangeSerializer(StaffReasonSerializer):
     role = serializers.ChoiceField(choices=ROLE_CHOICES)
 
     def validate_role(self, value):

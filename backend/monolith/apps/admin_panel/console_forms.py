@@ -213,7 +213,15 @@ class ReviewDecisionForm(ConsoleForm):
         return cleaned
 
 
-class InvitationForm(ConsoleForm):
+class StaffReasonForm(ConsoleForm):
+    reason = forms.CharField(
+        label="Reason", max_length=500, widget=forms.Textarea(attrs={"rows": 2}),
+        help_text="Saved in the audit log.",
+    )
+
+
+class InvitationForm(StaffReasonForm):
+    field_order = ("email", "role", "communication_language", "expires_in_hours", "reason")
     communication_language = forms.ChoiceField(
         choices=(("en", "English"), ("fr", "Français"), ("ar", "العربية")),
         initial="en", required=False, label="Email language",
@@ -232,14 +240,14 @@ class InvitationForm(ConsoleForm):
         return self.cleaned_data["email"].strip().lower()
 
 
-class RoleChangeForm(ConsoleForm):
+class RoleChangeForm(StaffReasonForm):
     role = forms.ChoiceField(choices=ROLE_CHOICES, label="Role")
     confirm = forms.BooleanField(
         label="I understand this replaces the staff member's current Wassla role."
     )
 
 
-class StaffAccessForm(ConsoleForm):
+class StaffAccessForm(StaffReasonForm):
     enabled = forms.TypedChoiceField(
         choices=((True, "Enable access"), (False, "Disable access")),
         coerce=lambda value: value == "True",

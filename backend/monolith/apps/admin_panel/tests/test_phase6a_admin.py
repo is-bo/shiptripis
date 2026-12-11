@@ -79,6 +79,7 @@ class AdminInvitationSecurityTests(TestCase):
     @patch("apps.notifications.outbox.enqueue_secret_message")
     def test_invitation_is_hash_only_and_role_bound(self, enqueue):
         invitation, token = create_admin_invitation(
+            reason="Staffing change",
             actor=self.super_admin,
             email="ops@example.test",
             role=AdminRole.OPS,
@@ -108,6 +109,7 @@ class AdminInvitationSecurityTests(TestCase):
     @patch("apps.notifications.outbox.enqueue_secret_message")
     def test_new_account_acceptance_is_one_use(self, enqueue):
         invitation, token = create_admin_invitation(
+            reason="Staffing change",
             actor=self.super_admin,
             email="new-admin@example.test",
             role=AdminRole.OPS,
@@ -130,11 +132,13 @@ class AdminInvitationSecurityTests(TestCase):
     @patch("apps.notifications.outbox.enqueue_secret_message")
     def test_revocation_invalidates_the_capability_and_is_audited(self, enqueue):
         invitation, token = create_admin_invitation(
+            reason="Staffing change",
             actor=self.super_admin,
             email="revoked@example.test",
             role=AdminRole.TRUST,
         )
         revoke_admin_invitation(
+            reason="Staffing change",
             actor=self.super_admin,
             invitation_id=invitation.pk,
         )

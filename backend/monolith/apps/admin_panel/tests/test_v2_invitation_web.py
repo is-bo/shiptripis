@@ -22,6 +22,7 @@ def invite(email="new-staff@example.invalid", language="fr"):
     )
     with override_settings(FRONTEND_BASE_URL="https://app.example.invalid"):
         return create_admin_invitation(
+            reason="Staffing change",
             actor=actor, email=email, role="support", communication_language=language
         )
 

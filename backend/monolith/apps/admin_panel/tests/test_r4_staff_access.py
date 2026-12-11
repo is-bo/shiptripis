@@ -1,0 +1,158 @@
+"""Removing staff access revokes live authority and records who did it and why."""
+
+from django.contrib.sessions.models import Session
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from apps.admin_helper import keys
+from apps.admin_helper.models import AdminHelperKey, PreparedAction
+from apps.admin_helper.tests.world import _FreshRequest, make_staff
+
+from ..models import AdminAuditLog, AdminInvitation
+from ..permissions import AdminRole, user_admin_roles
+from ..services import (
+    accept_admin_invitation,
+    change_admin_role,
+    create_admin_invitation,
+    revoke_admin_invitation,
+    set_admin_access,
+)
+from .test_phase8d_console import UNHASHED_STATIC
+from .two_step_helpers import staff_login
+
+
+class StaffAccessTests(TestCase):
+    def setUp(self):
+        self.owner = make_staff("owner-r4@example.test", AdminRole.SUPER_ADMIN)
+        self.staff = make_staff("support-r4@example.test", AdminRole.SUPPORT)
+        staff_login(self.client, self.owner)
+
+    def open_access(self):
+        session = Client()
+        staff_login(session, self.staff)
+        self.session_key = session.session.session_key
+        self.request = _FreshRequest(self.staff)
+        self.plain = keys.issue_key(
+            admin=self.staff, kind=AdminHelperKey.Kind.CHANGE, request=self.request
+        ).plain
+        self.key = keys.resolve_key(self.plain)
+        self.pending = PreparedAction.objects.create(
+            admin=self.staff, key=self.key, action="journey.pause", target_type="journey",
+            target_id=17, helper_reason="Review", summary="Pause journey",
+            created_at=self.key.created_at, expires_at=self.key.expires_at,
+        )
+
+    def assert_ended(self, action):
+        assert not Session.objects.filter(session_key=self.session_key).exists()
+        assert keys.resolve_key(self.plain) is None
+        self.key.refresh_from_db()
+        assert self.key.revoked_reason == AdminHelperKey.StopReason.ACCESS_REMOVED
+        self.pending.refresh_from_db()
+        assert self.pending.status == PreparedAction.Status.EXPIRED
+        audit = AdminAuditLog.objects.get(actor=self.owner, action=action, target_id=str(self.staff.pk))
+        assert audit.reason == "Staffing change"
+        # The key helper signs into a second session to issue the key.
+        assert audit.metadata == {"sessions_ended": 2, "helper_keys_stopped": 1}
+
+    def test_disable_then_restore_never_restores_old_access(self):
+        self.open_access()
+        set_admin_access(actor=self.owner, user_id=self.staff.pk, enabled=False, reason=" Staffing change ")
+        self.assert_ended("admin.access_disabled")
+        with self.assertRaises(PermissionDenied):
+            keys.issue_key(admin=self.staff, kind=AdminHelperKey.Kind.READ, request=self.request)
+        set_admin_access(actor=self.owner, user_id=self.staff.pk, enabled=True, reason="Returned")
+        self.assert_ended("admin.access_disabled")
+        assert AdminAuditLog.objects.get(action="admin.access_enabled").reason == "Returned"
+
+    def test_losing_a_capability_ends_access_even_when_the_new_role_has_more(self):
+        self.open_access()
+        change_admin_role(actor=self.owner, user_id=self.staff.pk, role=AdminRole.FINANCE, reason="Staffing change")
+        self.assert_ended("admin.role_changed")
+
+    def test_demoting_another_super_admin_ends_access(self):
+        self.staff = make_staff("second-owner@example.test", AdminRole.SUPER_ADMIN)
+        self.open_access()
+        change_admin_role(actor=self.owner, user_id=self.staff.pk, role=AdminRole.OPS, reason="Staffing change")
+        self.staff.refresh_from_db()
+        assert not self.staff.is_superuser
+        self.assert_ended("admin.role_changed")
+
+    def test_same_role_preserves_access(self):
+        self.open_access()
+        change_admin_role(actor=self.owner, user_id=self.staff.pk, role=AdminRole.SUPPORT, reason="Annual review")
+        assert Session.objects.filter(session_key=self.session_key).exists()
+        assert keys.resolve_key(self.plain) == self.key
+
+    def test_an_old_invite_cannot_replace_a_role_or_restore_access(self):
+        invite, token = AdminInvitation.issue(
+            email=self.staff.email, role=AdminRole.SUPER_ADMIN, invited_by=self.owner
+        )
+        for enabled in (True, False):
+            if not enabled:
+                set_admin_access(actor=self.owner, user_id=self.staff.pk, enabled=False, reason="Leave")
+            with self.assertRaises(PermissionDenied):
+                accept_admin_invitation(plaintext_token=token, authenticated_user=self.staff)
+            self.staff.refresh_from_db()
+            assert self.staff.is_active is enabled
+            assert user_admin_roles(self.staff) == (AdminRole.SUPPORT,)
+            invite.refresh_from_db()
+            assert invite.used_at is None
+
+    def test_owner_cannot_remove_their_own_access(self):
+        with self.assertRaises(ValidationError):
+            set_admin_access(actor=self.owner, user_id=self.owner.pk, enabled=False, reason="Leave")
+        with self.assertRaises(ValidationError):
+            change_admin_role(actor=self.owner, user_id=self.owner.pk, role=AdminRole.OPS, reason="Transfer")
+
+    def test_services_require_a_reason_before_writing(self):
+        invite, _ = AdminInvitation.issue(email="new@example.test", role=AdminRole.OPS, invited_by=self.owner)
+        for fn, data in (
+            (set_admin_access, {"user_id": self.staff.pk, "enabled": False}),
+            (change_admin_role, {"user_id": self.staff.pk, "role": AdminRole.OPS}),
+            (create_admin_invitation, {"email": "other@example.test", "role": AdminRole.OPS}),
+            (revoke_admin_invitation, {"invitation_id": invite.pk}),
+        ):
+            with self.subTest(service=fn.__name__), self.assertRaises(ValidationError) as error:
+                fn(actor=self.owner, reason="   ", **data)
+            assert error.exception.code == "reason_required"
+        assert not AdminAuditLog.objects.filter(actor=self.owner).exists()
+
+    @UNHASHED_STATIC
+    def test_console_and_api_require_a_reason_even_with_confirmation(self):
+        invite, _ = AdminInvitation.issue(email="new@example.test", role=AdminRole.OPS, invited_by=self.owner)
+        data = {"email": "other@example.test", "role": AdminRole.OPS, "expires_in_hours": 24}
+        for path, body in (
+            ("/admin/staff/", data),
+            (f"/admin/staff/{self.staff.pk}/role/", {"role": AdminRole.OPS}),
+            (f"/admin/staff/{self.staff.pk}/access/", {"enabled": "False"}),
+            (f"/admin/staff/invitations/{invite.pk}/revoke/", {}),
+            (f"/admin/staff/invitations/{invite.pk}/replace/", {}),
+        ):
+            response = self.client.post(path, {**body, "confirm": "yes"})
+            assert response.status_code in (200, 302)
+        for url, body in (
+            (reverse("admin-invitation-list-create"), data),
+            (reverse("admin-invitation-revoke", args=[invite.pk]), {}),
+            (reverse("admin-account-role", args=[self.staff.pk]), {"role": AdminRole.OPS}),
+        ):
+            response = self.client.post(url, body, content_type="application/json")
+            assert response.status_code == 400 and "reason" in response.json()
+        self.staff.refresh_from_db()
+        invite.refresh_from_db()
+        assert self.staff.is_active and user_admin_roles(self.staff) == (AdminRole.SUPPORT,)
+        assert invite.is_active and AdminInvitation.objects.count() == 1
+
+    def test_replacement_uses_the_same_audited_reason_on_both_decisions(self):
+        invite, _ = AdminInvitation.issue(email="new@example.test", role=AdminRole.OPS, invited_by=self.owner)
+        response = self.client.post(
+            f"/admin/staff/invitations/{invite.pk}/replace/", {"confirm": "yes", "reason": "Link lost"}
+        )
+        assert response.status_code == 302
+        invite.refresh_from_db()
+        assert not invite.is_active
+        replacement = AdminInvitation.objects.exclude(pk=invite.pk).get()
+        assert replacement.is_active
+        audits = AdminAuditLog.objects.filter(reason="Link lost", actor=self.owner)
+        assert audits.get(action="admin_invitation.revoked").target_id == str(invite.pk)
+        assert audits.get(action="admin_invitation.created").target_id == str(replacement.pk)
