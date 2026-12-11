@@ -555,7 +555,7 @@ class _AuthInterceptor extends Interceptor {
 
   /// Shared across every 401 in flight, so a burst of parallel requests
   /// rotates the refresh token once instead of racing and blacklisting it.
-  Future<String?>? _refreshInFlight;
+  Future<bool>? _refreshInFlight;
   String? _refreshSent;
 
   static const _authPaths = [
@@ -594,10 +594,15 @@ class _AuthInterceptor extends Interceptor {
     final signIn = _session.current;
     final current = _session.accessFor(sid);
     if (options.data is FormData &&
+        options.extra['st.retried'] != true &&
         signIn != null &&
         current != null &&
         _expiresSoon(current)) {
-      await _refreshOnce(sid, signIn.refresh);
+      try {
+        await _refreshOnce(sid, signIn.refresh);
+      } on DioException catch (failure) {
+        return handler.reject(failure);
+      }
     }
     final access = _session.accessFor(sid);
     if (access == null) return handler.reject(_ended(options));
@@ -633,8 +638,12 @@ class _AuthInterceptor extends Interceptor {
       return _resolveReplay(handler, request, sid);
     }
 
-    if (await _refreshOnce(sid, signIn.refresh)) {
-      return _resolveReplay(handler, request, sid);
+    try {
+      if (await _refreshOnce(sid, signIn.refresh)) {
+        return _resolveReplay(handler, request, sid);
+      }
+    } on DioException catch (failure) {
+      return handler.reject(failure);
     }
     handler.next(response);
   }
@@ -649,6 +658,8 @@ class _AuthInterceptor extends Interceptor {
     request.extra['st.retried'] = true;
     request.headers['Authorization'] = 'Bearer $access';
     try {
+      // Dio consumed the original multipart streams on the first send.
+      if (request.data case final FormData form) request.data = form.clone();
       handler.resolve(await _dio.fetch<dynamic>(request));
     } on DioException catch (error) {
       handler.reject(error);
@@ -680,13 +691,13 @@ class _AuthInterceptor extends Interceptor {
   Future<bool> _refreshOnce(String sid, String refresh) async {
     final active = _refreshInFlight;
     if (active != null && _refreshSent == refresh) {
-      return await active != null;
+      return active;
     }
     final future = _performRefresh(sid, refresh);
     _refreshInFlight = future;
     _refreshSent = refresh;
     try {
-      return await future != null;
+      return await future;
     } finally {
       if (identical(_refreshInFlight, future)) {
         _refreshInFlight = null;
@@ -699,33 +710,52 @@ class _AuthInterceptor extends Interceptor {
   /// sign-in, and only while it is still the current token: a refusal that
   /// arrives after another refresh replaced it says nothing. No network, a
   /// throttle or a server error keeps the member signed in.
-  Future<String?> _performRefresh(String sid, String refresh) async {
-    final Response<Map<String, dynamic>> response;
+  Future<bool> _performRefresh(String sid, String refresh) async {
+    const path = '/api/auth/refresh';
+    final Response<dynamic> response;
     try {
-      response = await _dio.post<Map<String, dynamic>>(
-        '/api/auth/refresh',
+      response = await _dio.post<dynamic>(
+        path,
         data: {'refresh': refresh},
+        options: Options(
+          validateStatus: (status) => status == 200 || status == 401,
+        ),
+      );
+    } on DioException catch (failure) {
+      // Keep the failure and Retry-After, but never expose the refresh token.
+      final request = RequestOptions(path: path);
+      final reply = failure.response;
+      throw DioException(
+        requestOptions: request,
+        type: failure.type,
+        error: failure.error,
+        response: reply == null
+            ? null
+            : Response<void>(
+                requestOptions: request,
+                statusCode: reply.statusCode,
+                headers: reply.headers,
+              ),
       );
     } on Object {
-      return null;
+      return false;
     }
     if (response.statusCode == 401) {
       await _session.end(sid, EndReason.refused, refusedRefresh: refresh);
-      return null;
+      return false;
     }
-    final access = response.data?['access'];
-    if (response.statusCode != 200 || access is! String) return null;
-    final rotated = response.data?['refresh'];
+    final data = response.data;
+    if (data is! Map || data['access'] is! String) return false;
+    final rotated = data['refresh'];
     try {
-      final replaced = await _session.replaceTokens(
+      return await _session.replaceTokens(
         sid,
         sentRefresh: refresh,
-        access: access,
+        access: data['access'] as String,
         refresh: rotated is String ? rotated : null,
       );
-      return replaced ? access : null;
     } on Object {
-      return null;
+      return false;
     }
   }
 }
