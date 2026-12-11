@@ -672,6 +672,10 @@ class LEn extends L {
   String get requestHandlingNotesHint => 'For example: keep it upright';
 
   @override
+  String get requestHandlingNotesHintDocuments =>
+      'For example: don\'t fold, keep it dry';
+
+  @override
   String get requestNoteLabel => 'Note';
 
   @override
@@ -3592,6 +3596,10 @@ class LEn extends L {
   @override
   String get requestItemPhotoHelp =>
       'Add a clear photo of what you\'re sending. Travelers decide from this.';
+
+  @override
+  String get requestItemPhotoHelpDocuments =>
+      'A photo of the closed envelope or folder is enough. Travelers decide from this.';
 
   @override
   String get requestItemPhotoChoose => 'Choose a photo';

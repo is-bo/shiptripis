@@ -469,18 +469,22 @@ void main() {
       await tester.tap(_chip(l.requestCategoryDocuments));
       await tester.pumpAndSettle();
 
-      // Documents do not.
+      // Documents do not, and nobody types what is inside them: the
+      // category says it.
+      expect(find.text(l.requestTitle), findsNothing);
       expect(find.text(l.requestWeight), findsNothing);
       expect(find.text(l.requestDimensions), findsNothing);
       expect(find.text(l.requestFragile), findsNothing);
-      // What stays asked: the photo, the title, the value, the note.
+      // What stays asked: the photo (of the envelope), the optional value
+      // and the optional note, with hints written for documents.
       expect(find.text(l.requestItemPhoto), findsOneWidget);
-      expect(find.text(l.requestTitle), findsOneWidget);
+      expect(find.text(l.requestItemPhotoHelpDocuments), findsOneWidget);
       expect(find.text(l.requestDeclaredValue), findsOneWidget);
       expect(
         find.text('${l.requestHandlingNotes} · ${l.fieldOptional}'),
         findsOneWidget,
       );
+      expect(find.text(l.requestHandlingNotesHintDocuments), findsOneWidget);
 
       // Clothing is asked for a size only once it says it is in a box.
       await tester.tap(_chip(l.requestCategoryClothing));
@@ -492,35 +496,35 @@ void main() {
       expect(find.text(l.requestDimensions), findsOneWidget);
     });
 
-    testWidgets('the title fills with Documents and is cleared only while '
-        'untouched', (tester) async {
+    testWidgets('documents leave the parcel step with no "what\'s inside", '
+        'and a typed one comes back with its category', (tester) async {
       final container = await _signedIn(tester, FakeBackend());
       await _toParcelStep(tester, container);
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));
 
-      await tester.tap(_chip(l.requestCategoryDocuments));
-      await tester.pumpAndSettle();
-      expect(_inputText(tester, l.requestTitle), l.requestCategoryDocuments);
-
-      // Switching away clears the shortcut text...
+      // A box refused for an empty "what's inside"...
       await tester.tap(_chip(l.requestCategorySmallBox));
       await tester.pumpAndSettle();
-      expect(_inputText(tester, l.requestTitle), isEmpty);
+      await tester.tap(find.text(l.actionNext));
+      await tester.pumpAndSettle();
+      expect(_inputError(tester, l.requestTitle), isNotNull);
 
-      // ...and choosing it again types it again.
+      // ...is not a refusal for documents, which never ask it.
       await tester.tap(_chip(l.requestCategoryDocuments));
       await tester.pumpAndSettle();
-      expect(_inputText(tester, l.requestTitle), l.requestCategoryDocuments);
+      expect(find.text(l.requestTitle), findsNothing);
+      expect(find.text(l.validationRequired), findsNothing);
 
-      // An edited title is the sender's, and survives the switch both ways.
-      await tester.enterText(_input(l.requestTitle), 'Passport');
+      // A title typed for another category is kept for a switch back.
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
+      await tester.enterText(_input(l.requestTitle), 'Coffee grinder');
       await tester.pump();
-      await tester.tap(_chip(l.requestCategorySmallBox));
-      await tester.pumpAndSettle();
-      expect(_inputText(tester, l.requestTitle), 'Passport');
       await tester.tap(_chip(l.requestCategoryDocuments));
       await tester.pumpAndSettle();
-      expect(_inputText(tester, l.requestTitle), 'Passport');
+      await tester.tap(_chip(l.requestCategorySmallBox));
+      await tester.pumpAndSettle();
+      expect(_inputText(tester, l.requestTitle), 'Coffee grinder');
     });
 
     testWidgets('switching back to a box restores the text and its rules', (
@@ -606,6 +610,9 @@ void main() {
       expect(body.containsKey('width_cm'), isFalse);
       expect(body.containsKey('height_cm'), isFalse);
       expect(body['fragile'], isFalse);
+      // Documents are named by their category, not by the title the seed
+      // left in the hidden field.
+      expect(body['title'], l.requestCategoryDocuments);
       // The form no longer asks for a description, so none is sent.
       expect(body.containsKey('description'), isFalse);
     });

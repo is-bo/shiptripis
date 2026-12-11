@@ -494,10 +494,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// Set once the server has created the request, so its draft is not kept.
   bool _posted = false;
 
-  /// The category name the documents shortcut typed into an empty title.
-  /// Leaving documents clears the title only while it is still that text.
-  String? _autoTitle;
-
   PostingPricingQuote? _pricingQuote;
   bool _pricingLoading = false;
   String? _pricingError;
@@ -677,7 +673,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _quoteCancel?.cancel();
     setState(() {
       _restoredDraft = false;
-      _autoTitle = null;
       _pickup = null;
       _delivery = null;
       _category = null;
@@ -909,12 +904,13 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           };
         }
         if (_category == null) problems['category'] = l.validationSelectOne;
-        final title = _requiredText(l, _title, _maxTitleLength);
-        if (title != null) problems['title'] = title;
-        // Documents carry no weight, size or fragility: the server prices
-        // them by category, and whatever the sender typed earlier stays in
-        // the controllers for a switch back.
+        // Documents carry no "what's inside", weight, size or fragility: the
+        // category says what they are and the server prices them by it, and
+        // whatever the sender typed earlier stays in the controllers for a
+        // switch back.
         if (_category != ItemCategory.documents) {
+          final title = _requiredText(l, _title, _maxTitleLength);
+          if (title != null) problems['title'] = title;
           final weight = _weightProblem(l);
           if (weight != null) problems['actual_weight_kg'] = weight;
 
@@ -1067,41 +1063,27 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   /// Picks the parcel category from the chips.
   ///
-  /// Documents need no weight, size or fragility, and a clothing parcel not in
-  /// a box is asked for none either — choosing such a category drops any
+  /// Documents need no "what's inside", weight, size or fragility, and a
+  /// clothing parcel not in a box is asked for none either — choosing such a category drops any
   /// refusal those hidden fields were carrying, because a verdict on a field
   /// that is no longer asked speaks about nothing. The entered text stays in
   /// the controllers for a switch back.
   void _selectCategory(ItemCategory category) {
-    final l = L.of(context);
     setState(() {
       _category = category;
-      var titleChanged = false;
       if (category == ItemCategory.documents) {
-        // Typing "Documents" into an empty title saves a step; the sender
-        // can still edit it.
-        if (_title.text.trim().isEmpty) {
-          _autoTitle = itemCategoryLabel(l, category);
-          _title.text = _autoTitle!;
-          titleChanged = true;
-        }
-        _errors = _errors.without([
+        _errors = _errors.without(const [
           'category',
+          'title',
           'actual_weight_kg',
           'dimensions',
           'length_cm',
           'width_cm',
           'height_cm',
           'fragile',
-          if (titleChanged) 'title',
         ]);
       } else {
-        if (_autoTitle != null && _title.text == _autoTitle) {
-          _title.clear();
-          titleChanged = true;
-        }
-        _autoTitle = null;
-        _errors = _errors.without(['category', if (titleChanged) 'title']);
+        _errors = _errors.without(const ['category']);
         if (!_sizeIsAsked) {
           _errors = _errors.without(const [
             'dimensions',
@@ -1700,7 +1682,11 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         heightCm: _sizeIsAsked ? parseDecimalInput(_height.text) : null,
         declaredValueEurCents: AppAmountField.centsOf(_declaredValue) ?? 0,
         senderProposedRewardEurCents: AppAmountField.centsOf(_reward) ?? 0,
-        title: _title.text.trim(),
+        // Documents are named by their category, never by a title the field
+        // kept from another category.
+        title: documents
+            ? itemCategoryLabel(L.of(context), ItemCategory.documents)
+            : _title.text.trim(),
         // Documents forbid a weight the server weighs itself; nothing hidden
         // travels, and fragile is stated false because the tile is not shown
         // for them.
@@ -2084,8 +2070,9 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   // asterisk and the screen-reader word; optional ones say "Optional" in the
   // label rather than leaving the user to find out by pressing Next.
   //
-  // Documents are weighed by the server's pricing step, so weight, size and
-  // fragility are not asked for them — and whatever was typed before a switch
+  // Documents are named by their category and weighed by the server's
+  // pricing step, so "what's inside", weight, size and fragility are not
+  // asked for them — and whatever was typed before a switch
   // stays in the controllers for a switch back.
 
   List<Widget> _parcelStep(L l) {
@@ -2120,6 +2107,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
       _ItemPhotoSection(
         anchorKey: _anchor('item_photo_media_id'),
+        help: documents ? l.requestItemPhotoHelpDocuments : null,
         state: _photoState,
         file: _photoFile,
         progress: _photoProgress,
@@ -2142,20 +2130,20 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       ),
       const SizedBox(height: AppSpace.xl),
 
-      AppTextField(
-        key: _anchor('title'),
-        focusNode: _focus('title'),
-        label: l.requestTitle,
-        controller: _title,
-        hint: l.requestTitleHint,
-        isRequired: true,
-        maxLength: _maxTitleLength,
-        errorText: _errorFor(l, 'title'),
-        textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.next,
-        onChanged: _onEdit(const ['title']),
-      ),
-      if (!documents)
+      if (!documents) ...[
+        AppTextField(
+          key: _anchor('title'),
+          focusNode: _focus('title'),
+          label: l.requestTitle,
+          controller: _title,
+          hint: l.requestTitleHint,
+          isRequired: true,
+          maxLength: _maxTitleLength,
+          errorText: _errorFor(l, 'title'),
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.next,
+          onChanged: _onEdit(const ['title']),
+        ),
         AppTextField(
           key: _anchor('actual_weight_kg'),
           focusNode: _focus('actual_weight_kg'),
@@ -2170,7 +2158,6 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           onChanged: _onEdit(const ['actual_weight_kg']),
         ),
 
-      if (!documents) ...[
         // Clothing and "something else" are in a box only when the sender
         // says so, and only then is a size asked for.
         if (_categoryCarriesBoxSize)
@@ -2280,7 +2267,9 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         key: _anchor('handling_notes'),
         label: '${l.requestHandlingNotes} · ${l.fieldOptional}',
         controller: _handlingNotes,
-        hint: l.requestHandlingNotesHint,
+        hint: documents
+            ? l.requestHandlingNotesHintDocuments
+            : l.requestHandlingNotesHint,
         maxLines: 3,
         minLines: 2,
         errorText: _errors['handling_notes'],
@@ -2451,7 +2440,8 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             if (pickup != null && delivery != null)
               RouteSummary(from: placeLabel(pickup), to: placeLabel(delivery)),
             const SizedBox(height: AppSpace.md),
-            DetailRow(label: l.requestTitle, value: Text(_title.text.trim())),
+            if (_category != ItemCategory.documents)
+              DetailRow(label: l.requestTitle, value: Text(_title.text.trim())),
             if (_category != null)
               DetailRow(
                 label: l.requestCategory,
@@ -2701,6 +2691,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 class _ItemPhotoSection extends StatelessWidget {
   const _ItemPhotoSection({
     required this.anchorKey,
+    required this.help,
     required this.state,
     required this.file,
     required this.progress,
@@ -2716,6 +2707,9 @@ class _ItemPhotoSection extends StatelessWidget {
   });
 
   final GlobalKey anchorKey;
+
+  /// The line under the heading; null keeps the general one.
+  final String? help;
   final _PhotoState state;
   final XFile? file;
   final double progress;
@@ -2746,7 +2740,7 @@ class _ItemPhotoSection extends StatelessWidget {
       children: [
         SectionHeader(
           title: l.requestItemPhoto,
-          subtitle: l.requestItemPhotoHelp,
+          subtitle: help ?? l.requestItemPhotoHelp,
         ),
         if (hasFile) ...[
           _PhotoPreview(file: file!, state: state, progress: progress),
