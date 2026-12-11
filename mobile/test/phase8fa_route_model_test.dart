@@ -411,6 +411,26 @@ void main() {
       addTearDown(draft.dispose);
     });
 
+    test('an airport of another city stands for itself as the endpoint', () {
+      // The traveller named Marseille, then searched and chose a Paris
+      // airport. The server matches the journey's endpoints to its legs, so
+      // sending Marseille with a CDG leg was refused on save.
+      final draft = JourneyRouteDraft()
+        ..setOrigin(algiers)
+        ..setDestination(marseille);
+      draft.setStopAirport(0, alg);
+      draft.setStopAirport(1, cdg);
+      _completeSegments(draft);
+
+      final legs = draft.toLegDrafts();
+
+      expect(legs.single.originPlaceId, alg.id);
+      expect(legs.single.destinationPlaceId, cdg.id);
+      expect(draft.startPlaceId, algiers.id);
+      expect(draft.destinationPlaceId, cdg.id);
+      addTearDown(draft.dispose);
+    });
+
     test('changing the city drops an airport that no longer serves it', () {
       final draft = JourneyRouteDraft()
         ..setOrigin(jijel)
