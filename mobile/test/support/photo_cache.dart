@@ -14,6 +14,7 @@ import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:file/local.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -145,12 +146,23 @@ FakePhotoCache installPhotoCache(
 }
 
 /// Lets a photo load: the file read is real I/O, so fake time alone never gets
-/// it done.
+/// it done. Keeps going while an image is still pending, since a busy machine
+/// can take longer than a few short waits, and gives up after 3 seconds so a
+/// photo that stalls or fails on purpose leaves the test to judge it.
 Future<void> settlePhotos(WidgetTester tester) async {
-  for (var i = 0; i < 5; i++) {
+  Future<void> step() async {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pump(const Duration(milliseconds: 200));
+  }
+
+  for (var i = 0; i < 5; i++) {
+    await step();
+  }
+  final giveUpAt = DateTime.now().add(const Duration(seconds: 3));
+  while (imageCache.pendingImageCount > 0 &&
+      DateTime.now().isBefore(giveUpAt)) {
+    await step();
   }
 }
