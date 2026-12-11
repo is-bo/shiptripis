@@ -1456,7 +1456,7 @@ def order_payment_options(order, *, guest_only=False, policy=None, lock=False, r
         if resumable:
             can_resume = True
     reason = next(
-        (code for code in ("payout_account_required", "funding_route_unavailable",
+        (code for code in ("funding_route_unavailable",
                            "amount_below_provider_minimum", "provider_configuration_invalid",
                            "payment_currency_not_accepted") if code in refusals),
         "payment_unavailable",

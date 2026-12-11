@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Euro payment before Stripe payout setup (2026-12-11)
+
+See the [phase record](PHASE_R4B_EURO_PAYOUT_SETUP.md).
+
 ## Fix: saving a journey failed after choosing another city's airport (2026-12-11)
 
 - A traveller who named a city, then searched and chose an airport that serves another city (DLE
