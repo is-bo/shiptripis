@@ -241,6 +241,7 @@ class TestSourceFunding:
             order=capture.order,
             attempt=capture,
             amount_eur_cents=7000,
+            provider_amount_minor=7000,
             provider="stripe",
             provider_mode="test",
             idempotency_key="refund-most-of-it",

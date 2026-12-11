@@ -25,6 +25,8 @@ from apps.finance.jobs import HANDLERS, JobDeferred
 from apps.finance.models import ScheduledJob
 from apps.trips.models import Journey
 
+from apps.finance.tests.factories import refundable_deposit
+
 from .l16_support import API, REASON, change_url, confirm, post_action, reject
 from .test_l15_keys import PAGES, set_helper_policy
 from .test_l16_api import past
@@ -39,6 +41,7 @@ class ConfirmTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.world = build_world(prefix="l16-confirm")
+        cls.world.payment = refundable_deposit("l16-confirm-free")
         cls.owner = make_staff("confirm-owner@example.test", AdminRole.SUPER_ADMIN)
 
     def setUp(self):
@@ -89,8 +92,11 @@ class ConfirmTests(TestCase):
         assert locks[0].startswith('SELECT "admin_helper_prepared_action"')
         assert locks[0].endswith('FOR UPDATE OF "admin_helper_prepared_action"')
         assert not any('"admin_helper_key"' in sql for sql in locks)
-        # The payment the basis reads is locked before the basis is compared.
-        assert 'FROM "finance_payment_attempt"' in locks[1] and locks[1].endswith("FOR NO KEY UPDATE")
+        # A negotiation cannot claim the deposit while the helper confirms a refund.
+        order_lock = next(i for i, sql in enumerate(locks) if 'FROM "finance_payment_order"' in sql)
+        attempt_lock = next(i for i, sql in enumerate(locks) if 'FROM "finance_payment_attempt"' in sql)
+        assert 0 < order_lock < attempt_lock
+        assert locks[attempt_lock].endswith("FOR NO KEY UPDATE")
 
     def test_a_refund_for_a_reason_already_used_is_refused(self):
         from apps.finance.services import request_refund

@@ -536,6 +536,25 @@ class GuestPageRaceTests(FinanceConcurrencyTestCase):
 class RefundRaceTests(FinanceConcurrencyTestCase):
     prefix = "conc-refund"
 
+    def test_simultaneous_partials_share_one_dinar_rounding_limit(self):
+        from .factories import enable_test_chargily, refundable_deposit
+
+        enable_test_chargily()
+        capture = refundable_deposit("race-dzd", provider="chargily", rate=279_333_333)
+        barrier = Barrier(2)
+
+        def refund(amount):
+            barrier.wait(timeout=10)
+            return request_refund(
+                order_id=capture.order_id, attempt_id=capture.pk, amount_eur_cents=amount,
+                reason="admin", requested_by_id=self.scenario.admin.pk, standalone=True,
+                idempotency_key=f"part-{amount}",
+            ).provider_amount_minor
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(self._in_thread(refund), (1, 999)))
+        assert sum(results) == capture.provider_amount_minor
+
     def test_two_simultaneous_full_refunds_return_the_money_once(self):
         attempt = pay_order_with_mock(Client(), self.order)
         barrier = Barrier(2)

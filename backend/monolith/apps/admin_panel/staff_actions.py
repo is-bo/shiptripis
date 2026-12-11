@@ -130,16 +130,22 @@ def resolve_dispute(
 # --- refunds (moved from `console_views.refund_request`) ----------------------------
 
 
-def request_refund(*, actor, attempt_id: int, amount_eur_cents: int, reason: str):
+def request_refund(
+    *, actor, attempt_id: int, amount_eur_cents: int, reason: str,
+    idempotency_key: str | None = None, order_id: int | None = None,
+):
     """Ask for a refund of one captured payment. ``reason`` is a refund reason code."""
 
     from apps.finance.models import PaymentAttempt
     from apps.finance.services import request_refund as create_refund
 
     _require(actor, "issue_refunds")
-    order_id = PaymentAttempt.objects.values_list("order_id", flat=True).get(pk=attempt_id)
+    if order_id is None:
+        order_id = PaymentAttempt.objects.values_list("order_id", flat=True).get(pk=attempt_id)
     with transaction.atomic():
         refund = create_refund(
+            standalone=True,
+            idempotency_key=idempotency_key,
             order_id=order_id,
             attempt_id=attempt_id,
             amount_eur_cents=amount_eur_cents,

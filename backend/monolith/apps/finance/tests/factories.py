@@ -362,6 +362,20 @@ def enable_test_chargily():
     return version
 
 
+def refundable_deposit(prefix, *, provider="stripe", rate=260000000):
+    """A captured payment with no negotiation or delivery claiming the deposit."""
+    from apps.finance.services import ensure_posting_deposit_order
+
+    scenario = build_scenario(prefix=prefix, open_request=False)
+    deposit = ensure_posting_deposit_order(
+        delivery_request=scenario.delivery_request, chosen_amount_eur_cents=1000
+    )
+    capture = pending_test_capture(deposit, provider=provider, rate=rate)
+    assert reconcile_test_capture(capture) == "applied"
+    capture.refresh_from_db()
+    return capture
+
+
 def pending_test_capture(order, *, provider, provider_mode="test", rate=260000000):
     from apps.finance.money import convert_eur_cents
 

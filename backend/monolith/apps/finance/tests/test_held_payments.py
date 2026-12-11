@@ -548,6 +548,8 @@ class StatesAndEvents(HeldPaymentTestCase):
                 reason="Checked at the provider.",
                 failure_code=attempt.failure_code,
                 provider_reference=f"{attempt.provider_session_id}_pi",
+                return_reference=f"bank-{attempt.pk}",
+                returned_amount_minor=attempt.provider_amount_minor,
             )
         except FinanceOperationsError as exc:
             return exc.code
@@ -1033,6 +1035,19 @@ class HeldPaymentConsoleTests(StatesAndEvents):
         assert "(provider_reference_required)" in page.content.decode()
         assert self.facts(own)["disposition"] == ""
 
+    def test_money_returned_requires_transfer_reference_and_exact_amount(self):
+        own = self.state_held_again()
+        fields = dict(resolution="returned", provider_reference=f"{own.provider_session_id}_pi")
+        for values, code in (
+            ({}, "return_reference_required"),
+            ({"return_reference": "R"}, "return_amount_mismatch"),
+            ({"return_reference": "R", "returned_amount_minor": own.provider_amount_minor + 1},
+             "return_amount_mismatch"),
+        ):
+            page = self.post(own, **fields, **values)
+            assert code in page.content.decode()
+            assert self.facts(own)["disposition"] == ""
+
     def test_a_payment_held_again_ends_only_as_money_returned(self):
         own = self.state_held_again()
         page = self.client.get(self.path(own)).content.decode()
@@ -1042,6 +1057,11 @@ class HeldPaymentConsoleTests(StatesAndEvents):
             own,
             resolution="returned",
             provider_reference=f"{own.provider_session_id}_pi",
+            return_reference="ref-104",
+            returned_amount_minor=own.provider_amount_minor,
         )
         assert response.status_code == 302
+        own.refresh_from_db()
+        assert own.operational_return_reference == "ref-104"
+        assert own.operational_returned_amount_minor == own.provider_amount_minor
         assert self.facts(own)["disposition"] == "returned"

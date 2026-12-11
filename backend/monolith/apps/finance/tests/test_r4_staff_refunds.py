@@ -1,0 +1,114 @@
+"""Standalone refunds cannot spend a deal's funding or exceed a capture."""
+
+import pytest
+from django.urls import reverse
+
+from apps.admin_helper.tests.world import make_staff
+from apps.admin_panel.models import AdminAuditLog
+from apps.admin_panel.permissions import AdminRole
+from apps.admin_panel.staff_actions import request_refund
+from apps.admin_panel.tests.two_step_helpers import staff_login
+from apps.deals.services import release_pending_deal_reservation
+from apps.finance.models import LedgerTransaction, PaymentRefund, ScheduledJob
+from apps.finance.services import RefundAppliedToDeal
+from .factories import enable_test_chargily, pay_order_with_mock, refundable_deposit
+from .test_p_series_cross_currency_deposit import CrossCurrencyCase
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+
+class StaffRefundTests(CrossCurrencyCase):
+    prefix = "r4-funds"
+
+    def setUp(self):
+        super().setUp()
+        enable_test_chargily()
+        self.staff = make_staff("refund@example.test", AdminRole.FINANCE)
+        staff_login(self.client, self.staff)
+
+    def refund(self, capture, amount, key="refund"):
+        return request_refund(
+            actor=self.staff, attempt_id=capture.pk, amount_eur_cents=amount,
+            reason="admin", idempotency_key=key,
+        )
+
+    def test_funded_balance_refused_by_both_staff_apis(self):
+        self.pay_chargily_deposit(amount=500)
+        self.scenario.accept(reward_eur_cents=3200)
+        order = self.scenario.balance_order()
+        capture = pay_order_with_mock(self.client, order)
+        counts = [PaymentRefund, ScheduledJob, LedgerTransaction, AdminAuditLog]
+        before = [model.objects.count() for model in counts]
+        for url in (
+            reverse("finance-admin-refund", args=[order.public_reference]),
+            reverse("admin-refund-request"),
+        ):
+            response = self.client.post(
+                url, {"attempt_id": capture.pk, "amount_eur_cents": 1, "reason": "admin"}
+            )
+            assert response.status_code == 409, response.content
+            assert response.json()["code"] == "refund_applied_to_deal"
+        assert [model.objects.count() for model in counts] == before
+
+    def test_partly_credited_deposit_only_releases_the_excess_once(self):
+        _, capture = self.pay_chargily_deposit(amount=1000)
+        self.scenario.accept(reward_eur_cents=3200)
+        order = self.scenario.balance_order()
+        assert order.credited_eur_cents == 800
+        with pytest.raises(RefundAppliedToDeal):
+            self.refund(capture, 201)
+        free = self.refund(capture, 200)
+        with pytest.raises(RefundAppliedToDeal):
+            self.refund(capture, 1, "too-much")
+        pay_order_with_mock(self.client, order)
+        assert capture.refunds.get().pk == free.pk
+
+    def test_full_credit_protected_until_the_reservation_lapses(self):
+        _, capture = self.pay_chargily_deposit(amount=500)
+        deal = self.scenario.accept(reward_eur_cents=3200)
+        with pytest.raises(RefundAppliedToDeal):
+            self.refund(capture, 1)
+        release_pending_deal_reservation(deal_id=deal.pk, reason="payment_grace_expired")
+        assert self.refund(capture, 500).amount_eur_cents == 500
+
+    def test_failed_retry_cannot_use_the_credit(self):
+        _, capture = self.pay_chargily_deposit(amount=500)
+        self.scenario.accept(reward_eur_cents=3200)
+        failed = PaymentRefund.objects.create(
+            order=capture.order, attempt=capture, provider=capture.provider,
+            provider_mode=capture.provider_mode, amount_eur_cents=500,
+            provider_amount_minor=capture.provider_amount_minor, reason="admin",
+            idempotency_key="retry", status=PaymentRefund.Status.FAILED,
+        )
+        with pytest.raises(RefundAppliedToDeal):
+            self.refund(capture, 500, "retry")
+        failed.refresh_from_db()
+        assert failed.status == PaymentRefund.Status.FAILED
+
+    def test_cumulative_dinar_refunds_match_the_original_charge(self):
+        for rate in (280_000_000, 279_333_333):
+            for amounts in ((1, 999), (17, 202, 781)):
+                capture = refundable_deposit(
+                    f"dzd-{rate}-{len(amounts)}", provider="chargily", rate=rate
+                )
+                total = 0
+                for i, amount in enumerate(amounts):
+                    refund = self.refund(capture, amount, f"part-{capture.pk}-{i}")
+                    total += refund.provider_amount_minor
+                    assert total <= capture.provider_amount_minor
+                assert total == capture.provider_amount_minor
+
+    def test_manual_settlement_requires_exact_amount_and_audits_it(self):
+        capture = refundable_deposit("settle", provider="chargily")
+        refund = self.refund(capture, 300)
+        data = {"settlement_reference": "bank-123"}
+        for name in ("finance-admin-refund-settle", "admin-refund-settle"):
+            url = reverse(name, args=[refund.pk])
+            assert self.client.post(url, data).status_code == 400
+            wrong = self.client.post(url, {**data, "settled_amount_minor": 1})
+            assert wrong.status_code == 409
+            assert wrong.json()["code"] == "settled_amount_mismatch"
+        data["settled_amount_minor"] = refund.provider_amount_minor
+        assert self.client.post(url, data).status_code == 200
+        audit = AdminAuditLog.objects.get(action="refund.manually_settled")
+        assert audit.after["settled_amount_minor"] == refund.provider_amount_minor

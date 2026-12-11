@@ -359,7 +359,7 @@ def _live_refunds(attempt) -> list[list]:
 def _refund_check(admin, attempt, params, reason):
     from apps.admin_panel.console_forms import RefundRequestForm
     from apps.admin_panel.console_views import refund_offered
-    from apps.finance.services import refund_capacity_refusal, refund_key
+    from apps.finance.services import deal_backing_refusal, refund_capacity_refusal, refund_key
 
     _form(
         RefundRequestForm,
@@ -371,7 +371,8 @@ def _refund_check(admin, attempt, params, reason):
     )
     if not refund_offered(attempt):
         raise Refused(NOT_OFFERED, "Only a captured payment that an order took can be refunded.")
-    exceeded = refund_capacity_refusal(attempt, params["amount_eur_cents"])
+    amount = params["amount_eur_cents"]
+    exceeded = refund_capacity_refusal(attempt, amount) or deal_backing_refusal(attempt, amount)
     if exceeded is not None:
         raise Refused(exceeded.code, str(exceeded))
     earlier = PaymentRefund.objects.filter(
@@ -390,7 +391,9 @@ def _refund_check(admin, attempt, params, reason):
 
 
 def _lock_payment(attempt) -> None:
-    # The refund service's first lock, taken earlier in the same transaction.
+    from apps.core.financial_locks import lock_payment_order_aggregate
+
+    lock_payment_order_aggregate(attempt.order_id)
     list(PaymentAttempt.objects.select_for_update(no_key=True).filter(pk=attempt.pk).values_list("pk"))
 
 

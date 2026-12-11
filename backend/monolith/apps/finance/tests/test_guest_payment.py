@@ -2007,6 +2007,8 @@ class OpenCheckoutTests(GuestPaymentTestCase):
             reason="Refunded by hand at the provider.",
             failure_code=own.failure_code,
             provider_reference="pi_returned_by_hand",
+            return_reference="return-manual",
+            returned_amount_minor=own.provider_amount_minor,
         )
 
         with mock.patch.object(MockGateway, "fetch_attempt") as fetch:

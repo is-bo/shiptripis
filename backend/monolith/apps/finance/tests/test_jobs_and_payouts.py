@@ -687,6 +687,7 @@ class ManualRefundSettlementTests(TestCase):
         with self.assertRaises(RefundNotPermitted):
             settle_refund_manually(
                 refund_id=refund.pk,
+                settled_amount_minor=refund.provider_amount_minor,
                 admin_actor_id=self.scenario.admin.pk,
                 settlement_reference="   ",
             )

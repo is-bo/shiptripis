@@ -25,6 +25,7 @@
         <div><dt>Reason</dt><dd>{{ record.get_reason_display }}</dd></div>
         <div><dt>Provider</dt><dd>{{ record.get_provider_display }}</dd></div>
         <div><dt>Settlement</dt><dd>{% if record.requires_manual_action %}<span class="st-chip st-attn">A person has to send this</span>{% else %}<span class="st-chip st-ok">Automatic</span>{% endif %}</dd></div>
+        <div><dt>Payment currency</dt><dd>{% if may_act %}Send {% endif %}{{ refund_amount }}</dd></div>
         <div><dt>Provider reference</dt><dd>{{ record.provider_refund_id|default:"Not assigned" }}</dd></div>
         {% if record.failure_message %}<div class="st-fact-wide"><dt>What went wrong</dt><dd>{{ record.failure_message }}</dd></div>{% endif %}
       {% else %}
