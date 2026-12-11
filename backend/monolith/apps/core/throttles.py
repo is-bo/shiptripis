@@ -1,4 +1,4 @@
-"""Throttles for the public reads a guest makes while browsing (plan EGS).
+"""Authentication and public browsing throttles.
 
 Algerian mobile carriers put hundreds of people behind one IPv4 address
 (carrier-grade NAT), so on a public read a per-address bucket is shared by
@@ -11,11 +11,34 @@ and `user` rates.
 
 from __future__ import annotations
 
+from hashlib import sha256
+
 from rest_framework.throttling import (
     AnonRateThrottle,
     ScopedRateThrottle,
+    SimpleRateThrottle,
     UserRateThrottle,
 )
+
+
+class AccountEmailThrottle(SimpleRateThrottle):
+    """Count the same address across networks without storing an email in cache."""
+
+    def get_cache_key(self, request, view):
+        data = request.data
+        email = data.get("email") if isinstance(data, dict) else None
+        if not isinstance(email, str) or not email.strip():
+            return None
+        digest = sha256(email.strip().lower().encode(errors="surrogatepass")).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": digest}
+
+
+class LoginAccountThrottle(AccountEmailThrottle):
+    scope = "login_account"
+
+
+class ResetAccountThrottle(AccountEmailThrottle):
+    scope = "password_reset_account"
 
 
 class GuestRateThrottle(AnonRateThrottle):

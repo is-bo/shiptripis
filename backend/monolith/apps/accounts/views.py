@@ -16,6 +16,7 @@ from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.core.throttles import LoginAccountThrottle, ResetAccountThrottle
 from apps.notifications.models import OutboundMessage
 from apps.notifications.outbox import cancel_message, enqueue_secret_message
 
@@ -144,7 +145,7 @@ class SignUpView(APIView):
 
 class SignInView(APIView):
     permission_classes = (AllowAny,)
-    throttle_classes = (ScopedRateThrottle,)
+    throttle_classes = (ScopedRateThrottle, LoginAccountThrottle)
     throttle_scope = "login"
 
     def post(self, request: Request) -> Response:
@@ -339,7 +340,7 @@ class PasswordResetRequestView(APIView):
     """Always returns 202, even if email is unknown — prevents account enumeration."""
 
     permission_classes = (AllowAny,)
-    throttle_classes = (ScopedRateThrottle,)
+    throttle_classes = (ScopedRateThrottle, ResetAccountThrottle)
     throttle_scope = "password_reset"
 
     @transaction.atomic
@@ -363,7 +364,7 @@ class PasswordResetRequestView(APIView):
 
 class PasswordResetConfirmView(APIView):
     permission_classes = (AllowAny,)
-    throttle_classes = (ScopedRateThrottle,)
+    throttle_classes = (ScopedRateThrottle, ResetAccountThrottle)
     throttle_scope = "password_reset"
 
     def post(self, request: Request) -> Response:
@@ -410,41 +411,29 @@ class PasswordResetConfirmView(APIView):
 class VerifyEmailView(APIView):
     """Confirm a signup email with the 6-digit OTP → is_email_verified=True.
 
-    Uses the same invalid-code 400 for both unknown-email and wrong-code so
-    the endpoint doesn't leak which emails exist. Idempotent: re-verifying an
-    already-verified account with a still-valid code returns 204.
+    Every success consumes the latest active code, even on a verified account.
     """
 
     permission_classes = (AllowAny,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "email_verify"
 
+    @transaction.atomic
     def post(self, request: Request) -> Response:
         s = VerifyEmailSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         email = s.validated_data["email"].lower().strip()
         code = s.validated_data["code"]
 
-        user = User.objects.filter(email__iexact=email).first()
-        if user is None:
-            return Response(
-                {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
-            )
-        if user.is_email_verified:
-            return Response(status=status.HTTP_204_NO_CONTENT)
-
-        active = (
-            user.email_verification_codes.filter(used_at__isnull=True)
-            .order_by("-created_at")
-            .first()
-        )
+        user = User.objects.select_for_update(no_key=True).filter(email__iexact=email).first()
+        active = user and user.email_verification_codes.order_by("-created_at", "-pk").first()
         if active is None or not active.verify(code):
             return Response(
                 {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
             )
-
-        user.is_email_verified = True
-        user.save(update_fields=("is_email_verified",))
+        if not user.is_email_verified:
+            user.is_email_verified = True
+            user.save(update_fields=("is_email_verified",))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
