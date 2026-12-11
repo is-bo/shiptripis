@@ -1466,14 +1466,8 @@ class JourneyRouteDraft extends ChangeNotifier {
         id: _segments[i].id,
         position: i,
         mode: _segments[i].wireMode,
-        // A ferry joins cities, so it never takes the airport a stop was
-        // reached by on its other side.
-        originPlaceId: _segments[i].mode.isSea
-            ? _stops[i].place.id
-            : _stops[i].endpoint.id,
-        destinationPlaceId: _segments[i].mode.isSea
-            ? _stops[i + 1].place.id
-            : _stops[i + 1].endpoint.id,
+        originPlaceId: _legEndpoint(i, i).id,
+        destinationPlaceId: _legEndpoint(i + 1, i).id,
         departAt: _segments[i].departAt!,
         arriveAt: _segments[i].arriveAt,
         // The server stores a capacity on every leg. One entry answers for
@@ -1517,10 +1511,30 @@ class JourneyRouteDraft extends ChangeNotifier {
       if (refusedCategories.contains(category)) _categoryWire(category),
   ];
 
-  /// The journey's own endpoints: what the traveller named, not the airport
-  /// they happen to fly from.
-  int get startPlaceId => _stops.first.place.id;
-  int get destinationPlaceId => _stops.last.place.id;
+  /// The place stop [stopIndex] sends for segment [segmentIndex]. A ferry
+  /// joins cities, so it never takes the airport a stop was reached by on its
+  /// other side.
+  CanonicalPlace _legEndpoint(int stopIndex, int segmentIndex) =>
+      _segments[segmentIndex].mode.isSea
+      ? _stops[stopIndex].place
+      : _stops[stopIndex].endpoint;
+
+  /// A journey endpoint: what the traveller named, not the airport they fly
+  /// from, unless that airport serves another city. The server requires the
+  /// journey's endpoints to match its first and last legs, so the airport then
+  /// stands for itself, as it does when a saved journey is reopened.
+  int _journeyEndpointId(int stopIndex, int segmentIndex) {
+    final named = _stops[stopIndex].place;
+    final sent = _legEndpoint(stopIndex, segmentIndex);
+    final locality = named.matchingLocalityId;
+    return locality != null && locality == sent.matchingLocalityId
+        ? named.id
+        : sent.id;
+  }
+
+  int get startPlaceId => _journeyEndpointId(0, 0);
+  int get destinationPlaceId =>
+      _journeyEndpointId(_stops.length - 1, _segments.length - 1);
 }
 
 /// The localised strings validation needs, passed in so the model stays
