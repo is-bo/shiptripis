@@ -236,7 +236,8 @@ class DisputeEvidenceUrlView(APIView):
                 "url": url,
                 "kind": evidence.kind,
                 "content_type": evidence.content_type,
-            }
+            },
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
         )
 
 
