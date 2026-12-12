@@ -53,6 +53,11 @@ MIN_EUR_DZD_RATE = 100
 MAX_EUR_DZD_RATE = 500
 
 
+def requires_fx_confirmation(current_micros: int, proposed_micros: int) -> bool:
+    """Compare to 10% exactly, including changes of a single micro."""
+    return abs(proposed_micros - current_micros) * 10 > current_micros
+
+
 class InvalidPaymentPolicy(RuntimeError):
     """The active settings revision cannot drive payments."""
 

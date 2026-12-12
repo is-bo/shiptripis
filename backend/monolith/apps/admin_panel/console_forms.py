@@ -14,7 +14,12 @@ from django import forms
 
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, PaymentRefund, ScheduledJob
-from apps.finance.money import CURRENCY_EXPONENTS
+from apps.finance.money import CURRENCY_EXPONENTS, FX_RATE_SCALE, format_rate
+from apps.finance.policy import (
+    MAX_EUR_DZD_RATE,
+    MIN_EUR_DZD_RATE,
+    requires_fx_confirmation,
+)
 
 from .permissions import ROLE_CHOICES
 from .verification_inbox import (
@@ -427,22 +432,52 @@ class PricingSettingsForm(ConsoleForm):
 
 class FxSettingsForm(ConsoleForm):
     eur_dzd_rate = forms.DecimalField(
-        min_value=Decimal("0.000001"),
+        min_value=Decimal(MIN_EUR_DZD_RATE),
+        max_value=Decimal(MAX_EUR_DZD_RATE),
         max_digits=12,
         decimal_places=6,
         label="DZD for €1",
-        help_text="Used only for new Chargily attempts; old attempts keep their snapshot.",
+        help_text="Enter 100 to 500 DZD. Changes over 10% need a second check.",
     )
     reason = forms.CharField(
         max_length=500,
         label="Rate source or reason",
         widget=forms.Textarea(attrs={"rows": 3}),
     )
-    confirm = forms.BooleanField(label="Create and activate a new FX settings version.")
+    confirm = forms.BooleanField(label="Use this rate for new Chargily payments.")
+
+    def __init__(self, *args, current_rate: Decimal, **kwargs):
+        super().__init__(*args, initial={"eur_dzd_rate": current_rate}, **kwargs)
+        if not self.is_bound:
+            return
+        try:
+            proposed = self.fields["eur_dzd_rate"].clean(
+                self.data.get(self.add_prefix("eur_dzd_rate"))
+            )
+        except forms.ValidationError:
+            return  # Normal form validation shows the rate error.
+        old = int(current_rate * FX_RATE_SCALE)
+        new = int(proposed * FX_RATE_SCALE)
+        if not requires_fx_confirmation(old, new):
+            return
+
+        # Bind the check to both quotes. Editing the amount or changing the
+        # active rate invalidates the previous check.
+        percent = Decimal(abs(new - old) * 100) / old
+        change = f"{percent:.2f}".rstrip("0").rstrip(".")
+        if change == "10":
+            change = "just over 10"
+        self.fields[f"confirm_fx_{old}_{new}"] = forms.BooleanField(
+            label=(
+                f"I checked this rate. It changes by {change}% "
+                f"from {format_rate(old)} to {format_rate(new)} DZD per €1."
+            ),
+            error_messages={"required": "Check the rate again before saving."},
+        )
 
     def rate_micros(self) -> int:
         return decimal_to_scaled_integer(
-            self.cleaned_data["eur_dzd_rate"], 1_000_000, label="FX rate"
+            self.cleaned_data["eur_dzd_rate"], FX_RATE_SCALE, label="FX rate"
         )
 
 
