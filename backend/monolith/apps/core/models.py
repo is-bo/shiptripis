@@ -136,3 +136,39 @@ class BusinessSettingsVersion(models.Model):
 
     def __str__(self) -> str:
         return f"Business settings v{self.version} ({self.status})"
+
+
+class RetiredObject(models.Model):
+    """Deletion receipt for evidence whose accounting row must stay immutable."""
+
+    scope = models.CharField(max_length=32)
+    object_id = models.PositiveBigIntegerField()
+    deleted_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "core_retired_object"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("scope", "object_id"), name="core_retired_object_unique"
+            )
+        ]
+
+
+class RetentionHold(models.Model):
+    """A preservation order covers the member and their linked cases."""
+
+    user = models.ForeignKey("accounts.User", on_delete=models.PROTECT)
+    reference = models.CharField(max_length=96)
+    created_at = models.DateTimeField(auto_now_add=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "core_retention_hold"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "reference"), name="core_retention_hold_unique"
+            ),
+            models.CheckConstraint(
+                condition=~Q(reference=""), name="core_retention_hold_reference"
+            ),
+        ]
