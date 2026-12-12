@@ -194,11 +194,12 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
             cancel_order(order_id=order_id, reason="deposit_expired_unpaid")
             return "deposit_unpaid_cancelled"
 
-    refunds = refund_order_in_full(
-        order_id=order_id,
-        reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
-    )
-    return f"refunds_raised={len(refunds)}"
+        # Reserve the remainder before a staff refund can claim the same money.
+        refunds = refund_order_in_full(
+            order_id=order_id,
+            reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
+        )
+        return f"refunds_raised={len(refunds)}"
 
 
 def handle_payment_grace_release(payload: dict) -> str:
@@ -669,6 +670,10 @@ def handle_payout_reconcile(payload: dict) -> str:
     if not Payout.objects.filter(pk=payout_id).exists():
         return "payout_missing"
     result = reconcile_payout(payout_id)
+    if "bank_payout_needs_reconciliation" in result:
+        raise RetryableJobError(
+            "Bank payout reversal evidence is incomplete.", code="bank_payout_needs_reconciliation"
+        )
     if "unavailable" in result:
         raise RetryableJobError(
             "Stripe was unavailable for reconciliation.", code="provider_unavailable"

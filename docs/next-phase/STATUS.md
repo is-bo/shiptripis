@@ -38,3 +38,5 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`. No merge to main or deployment.
 
 - [x] 1. Staff refund identity and automatic returns (#162)
+- [x] 2. Apply the remaining deposit after a partial refund (#163)
+- [x] 3. Reopen bank checks and protect unsettled cases (#164)

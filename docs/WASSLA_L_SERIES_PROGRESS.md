@@ -101,6 +101,8 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | B2 | Retention settings and automatic purge | Codex | | merged | `codex/case-retention` | #158 | `31b39b07` | `docs/PHASE_B2_RETENTION.md` |
 | B1 | Plan staged account deletion with limited access for open cases | Codex | | merged | `codex/staged-deletion-plan` | #159 | `bd1d6dba` | `docs/PHASE_B1_STAGED_DELETION.md` |
 | Review 1 | Staff refund identity and automatic returns | Codex | | merged | `codex/refund-request-identity` | #162 | `2db58f2d` | `docs/PHASE_REVIEW_REFUND_IDENTITY.md` |
+| Review 2 | Apply the remaining deposit after a partial refund | Codex | | merged | `codex/deposit-remainder` | #163 | `8dd633b0` | `docs/PHASE_REVIEW_PARTIAL_DEPOSIT.md` |
+| Review 3 | Reopen bank checks and protect unsettled cases | Codex | | merged | `codex/bank-wakes-retention` | #164 | `a2a3f280` | `docs/PHASE_REVIEW_BANK_WAKES.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

@@ -135,7 +135,7 @@ def order_methods(order, *, lock=False):
     )
 
 
-def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit=None):
+def preflight(*, order, provider, mode, methods, sources, incoming=None):
     """One decision for a new checkout, a prospective capture, or deposit credit."""
     from .mode_safety import enforced, require_object_mode
     from .services import FundingRefused
@@ -148,9 +148,8 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
     if method is None:
         raise FundingRefused("payment_currency_not_accepted", "The traveler does not accept this payment currency.")
 
-    deposit_id = deposit.pk if deposit else order.credit_source_id
-    credit = min(deposit.paid_eur_cents, order.amount_eur_cents) if deposit else order.credited_eur_cents
-    credit_sources = [attempt for attempt in sources if attempt.order_id == deposit_id]
+    credit = order.credited_eur_cents
+    credit_sources = [attempt for attempt in sources if attempt.order_id == order.credit_source_id]
     balance_sources = [attempt for attempt in sources if attempt.order_id == order.pk]
 
     # P-1: a posting deposit captured in a currency this route does not settle
