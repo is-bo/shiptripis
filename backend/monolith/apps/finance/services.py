@@ -2180,7 +2180,11 @@ def recover_checkout_attempt(*, attempt_id: int) -> str:
     attempt = PaymentAttempt.objects.get(pk=attempt_id)
     if attempt.provider_session_id:
         return "checkout_handle_present"
+    from config.settings.payments import commercial_rail_allowed
+
     require_object_mode(attempt.provider_mode)
+    if not commercial_rail_allowed(settings, attempt.provider, attempt.payment_currency):
+        raise FundingRefused("payment_unavailable", "This checkout cannot be recreated.")
     gateway = get_gateway(attempt.provider)
     result = gateway.create_checkout(_checkout_request(attempt))
     with transaction.atomic():

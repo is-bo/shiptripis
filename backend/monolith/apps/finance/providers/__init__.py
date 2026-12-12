@@ -20,6 +20,8 @@ from dataclasses import dataclass
 
 from django.conf import settings
 
+from config.settings.payments import commercial_rail_allowed
+
 from ..models import PaymentProvider
 from ..policy import Phase3Policy
 from .base import (
@@ -223,7 +225,9 @@ def availability(policy: Phase3Policy, provider: str) -> ProviderAvailability:
         problem = gateway.configuration_problem() if configured else ""
     except ProviderNotConfigured as exc:
         reason = exc.code
-    accepts_new = _accepts_new_checkouts(policy, provider)
+    accepts_new = _accepts_new_checkouts(policy, provider) and commercial_rail_allowed(
+        settings, provider, payment_currency
+    )
     if not reason:
         if not enabled:
             reason = "disabled_by_policy"
@@ -278,6 +282,8 @@ def resolve_gateway_for_checkout(
 
     if provider not in dict(PaymentProvider.choices):
         raise ProviderNotConfigured(f"Unknown payment provider {provider!r}.")
+    if not commercial_rail_allowed(settings, provider, "EUR"):
+        raise ProviderDisabled("This payment method is unavailable.")
     if not _policy_enabled(policy, provider):
         raise ProviderDisabled(f"{provider} is disabled for this deployment.")
     if not _accepts_new_checkouts(policy, provider):
@@ -285,6 +291,8 @@ def resolve_gateway_for_checkout(
             f"{provider} is not accepting new checkouts right now."
         )
     gateway = _build(provider)
+    if not commercial_rail_allowed(settings, provider, gateway.payment_currency):
+        raise ProviderDisabled("This payment currency is unavailable.")
     if not gateway.is_configured():
         raise ProviderNotConfigured(f"{provider} credentials are not configured.")
     # Credentials that exist but describe an environment nobody can identify

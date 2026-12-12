@@ -36,7 +36,7 @@ def authorize(actor):
         "view_payout_sensitive",
         "view_payout_evidence",
     )
-    if not settings.PAYOUT_DZD_EXECUTION_ENABLED:
+    if settings.COMMERCIAL_EUR_ONLY or not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         raise PermissionDenied("Manual DZD execution is disabled.")
 
 

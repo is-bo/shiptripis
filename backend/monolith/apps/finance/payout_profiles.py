@@ -47,6 +47,8 @@ class DzdPreferenceUnavailable(PermissionDenied):
 
 
 def dzd_preference_available():
+    if settings.COMMERCIAL_EUR_ONLY:
+        return False
     try:
         return phase3_policy().providers.chargily_enabled
     except (NoActiveBusinessSettings, InvalidPaymentPolicy):

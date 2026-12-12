@@ -539,6 +539,8 @@ GRPC_TLS_SERVER_KEY = env.str("GRPC_TLS_SERVER_KEY", default="")
 # is misconfigured — a missing credential fails the checkout instead.
 PAYMENTS_ALLOW_MOCK_PROVIDER = env.bool("PAYMENTS_ALLOW_MOCK_PROVIDER", default=False)
 PAYMENTS_ENVIRONMENT = env.str("PAYMENTS_ENVIRONMENT", default="test")
+COMMERCIAL_EUR_ONLY = env.bool("COMMERCIAL_EUR_ONLY", default=False)
+STRIPE_APPROVED_CONFIGURATION_SHA256 = env.str("STRIPE_APPROVED_CONFIGURATION_SHA256", default="")
 PAYMENTS_PUBLIC_BASE_URL = env.str("PAYMENTS_PUBLIC_BASE_URL", default="")
 
 # --- V1 handover codes ---

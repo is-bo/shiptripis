@@ -166,6 +166,10 @@ def execution_enabled() -> tuple[bool, str]:
     defaulting to on.
     """
 
+    from config.settings.payments import commercial_rail_allowed
+
+    if not commercial_rail_allowed(settings, "stripe", "EUR"):
+        return False, "commercial_configuration_unapproved"
     if not getattr(settings, "PAYOUT_PROFILES_ENABLED", False):
         return False, "payout_profiles_disabled"
     if not getattr(settings, "STRIPE_CONNECT_ENABLED", False):
