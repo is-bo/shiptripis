@@ -324,6 +324,7 @@ _STOPPED_BECAUSE = {
     AdminHelperKey.StopReason.TWO_STEP_RESET: (
         "Your two-step sign-in was reset, which stopped the key that prepared it."
     ),
+    AdminHelperKey.StopReason.ACCESS_REMOVED: "Your staff access changed, so this key was stopped.",
     AdminHelperKey.StopReason.SWITCHED_OFF: "The AI helper was switched off.",
 }
 _STOPPED = "The key that prepared it was stopped."

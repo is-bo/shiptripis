@@ -248,9 +248,12 @@ REST_FRAMEWORK = {
         # carrier's NAT; each sign-up still needs a new email address, which
         # gets one confirmation email, and an unconfirmed account cannot post.
         "registration": env.str("DRF_REGISTRATION_THROTTLE_RATE", default="30/hour"),
-        # Per address, and the only bound on password guessing (there is no
-        # per-account lockout), so it stays tight.
+        # Protect each address and each account independently.
         "login": env.str("DRF_LOGIN_THROTTLE_RATE", default="10/min"),
+        "login_account": env.str("DRF_LOGIN_ACCOUNT_THROTTLE_RATE", default="20/hour"),
+        "password_reset_account": env.str(
+            "DRF_PASSWORD_RESET_ACCOUNT_THROTTLE_RATE", default="5/hour"
+        ),
         "password_reset": env.str(
             "DRF_PASSWORD_RESET_THROTTLE_RATE", default="5/hour"
         ),

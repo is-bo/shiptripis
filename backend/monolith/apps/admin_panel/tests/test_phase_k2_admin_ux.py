@@ -298,7 +298,7 @@ def test_staff_role_return_keeps_the_edited_row_open():
     response = client.post(
         reverse("admin_console:staff-role", args=(member.pk,))
         + f"?edit={member.pk}&next=https://evil.test",
-        {"role": AdminRole.FINANCE, "confirm": "on"},
+        {"role": AdminRole.FINANCE, "confirm": "on", "reason": "Role transfer"},
     )
     assert response.status_code == 302
     split = urlsplit(response["Location"])

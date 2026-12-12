@@ -139,6 +139,7 @@ from .serializers import (
     AdminInvitationCreateSerializer,
     AdminInvitationSerializer,
     AdminRoleChangeSerializer,
+    StaffReasonSerializer,
 )
 from .services import (
     AdminReviewError,
@@ -1121,7 +1122,7 @@ class AdminAccountRoleView(StaffAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             user = change_admin_role(
-                actor=request.user, user_id=pk, role=serializer.validated_data["role"]
+                actor=request.user, user_id=pk, **serializer.validated_data
             )
         except User.DoesNotExist:
             return Response(status=http.HTTP_404_NOT_FOUND)
@@ -1155,6 +1156,7 @@ class AdminInvitationListCreateView(StaffAPIView):
                 role=data["role"],
                 ttl=timedelta(hours=data["expires_in_hours"]),
                 communication_language=data["communication_language"],
+                reason=data["reason"],
             )
         except PermissionDenied as exc:
             return Response({"detail": str(exc)}, status=http.HTTP_403_FORBIDDEN)
@@ -1198,8 +1200,12 @@ class AdminInvitationRevokeView(StaffAPIView):
     permission_classes = (CanManageAdmins,)
 
     def post(self, request, pk):
+        serializer = StaffReasonSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         try:
-            invitation = revoke_admin_invitation(actor=request.user, invitation_id=pk)
+            invitation = revoke_admin_invitation(
+                actor=request.user, invitation_id=pk, reason=serializer.validated_data["reason"]
+            )
         except AdminInvitation.DoesNotExist:
             return Response(status=http.HTTP_404_NOT_FOUND)
         return Response(AdminInvitationSerializer(invitation).data)

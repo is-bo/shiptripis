@@ -33,6 +33,7 @@ class AdminHelperKey(models.Model):
         #: The admin's two-step sign-in was reset, so what the key was created
         #: behind is gone.
         TWO_STEP_RESET = "two_step_reset", "Two-step sign-in was reset"
+        ACCESS_REMOVED = "access_removed", "Staff access removed"
         #: The AI helper switch was turned off (spec 20.8): every key stops
         #: for good, so turning it back on revives none.
         SWITCHED_OFF = "switched_off", "The AI helper was switched off"
