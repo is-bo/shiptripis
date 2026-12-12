@@ -219,6 +219,7 @@
   "sizePricingCountsAs": "يُحتسب {chargeable} بسبب حجمه (الوزن الفعلي {actual})",
   "sizePricingWhy": "الطرود الأكبر تشغل مساحة أكبر في الأمتعة.",
   "requestCreated": "تم النشر",
+  "requestAlreadyCreated": "حُفظ طلبك السابق ولم تُطبَّق هذه التغييرات. راجع الطلب الأصلي قبل نشر طلب آخر.",
   "depositTitle": "انشر طلبك",
   "depositExplainer": "ادفع العربون لنشر طلبك. يُخصم كامل مبلغ العربون من الدفعة النهائية للتوصيل.",
   "depositAmount": "العربون",

@@ -1819,6 +1819,28 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       }
     } on ApiException catch (error) {
       if (!mounted) return;
+      // A lost response followed by edits is a conflict. Keep the same key
+      // and the edits while the sender reviews the request that already exists.
+      final existing = error.intExtra('parcel_id');
+      if (error.code == ApiErrorCode.idempotencyKeyReused &&
+          _draftStore.owns(_generation) &&
+          existing != null &&
+          existing > 0) {
+        final l = L.of(context);
+        final view = await confirmAction(
+          context,
+          title: l.requestCreateTitle,
+          body: l.requestAlreadyCreated,
+          confirmLabel: l.paymentSuccessViewRequestAction,
+        );
+        if (view && mounted && _draftStore.owns(_generation)) {
+          context.pushNamed(
+            Routes.requestDetail,
+            pathParameters: {'id': '$existing'},
+          );
+        }
+        return;
+      }
       _handleSubmitFailure(error);
     } finally {
       if (mounted) setState(() => _busy = false);

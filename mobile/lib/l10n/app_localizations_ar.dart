@@ -713,6 +713,10 @@ class LAr extends L {
   String get requestCreated => 'تم النشر';
 
   @override
+  String get requestAlreadyCreated =>
+      'حُفظ طلبك السابق ولم تُطبَّق هذه التغييرات. راجع الطلب الأصلي قبل نشر طلب آخر.';
+
+  @override
   String get depositTitle => 'انشر طلبك';
 
   @override

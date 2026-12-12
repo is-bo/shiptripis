@@ -1635,6 +1635,50 @@ void main() {
       expect(await container.read(requestDraftStoreProvider).load(42), isNull);
     });
 
+    testWidgets(
+      'a changed retry offers the existing parcel without resubmitting',
+      (tester) async {
+        final backend = _postingBackend()
+          ..on(
+            'POST',
+            _createPath,
+            const FakeResponse(409, {
+              'code': 'idempotency_key_reused',
+              'parcel_id': 73,
+            }),
+          );
+        final container = await _signedIn(tester, backend);
+        await _pumpForm(
+          tester,
+          container: container,
+          seed: _seed(category: ItemCategory.documents, declaredValue: '10.00'),
+          settle: false,
+        );
+        final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+        await _post(tester, l, backend);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text(l.requestAlreadyCreated), findsOneWidget);
+        final key = backend
+            .lastTo('POST', _createPath)!
+            .body['idempotency_key'];
+        await tester.tap(find.text(l.paymentSuccessViewRequestAction));
+        await tester.pumpAndSettle();
+        expect(find.text('posted'), findsOneWidget);
+        expect(
+          GoRouterState.of(
+            tester.element(find.text('posted')),
+          ).pathParameters['id'],
+          '73',
+        );
+        expect(backend.to('POST', _createPath), hasLength(1));
+        expect(
+          (await container.read(requestDraftStoreProvider).load(42))
+              ?.generation,
+          key,
+        );
+      },
+    );
+
     testWidgets('a successful post clears the draft', (tester) async {
       final backend = _postingBackend();
       final container = await _signedIn(tester, backend);

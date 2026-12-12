@@ -52,6 +52,8 @@ class PostingRetryTests(_PostingFixtures, TestCase):
             response = self.client.post(CREATE_URL, body | change, format="json")
             assert response.status_code == 409
             assert response.data["code"] == "idempotency_key_reused"
+            assert response.data["parcel_id"] == DeliveryRequest.objects.get().pk
+            assert set(response.data) == {"code", "detail", "parcel_id"}
         other_photo.refresh_from_db()
         assert other_photo.parcel_id is None
         assert PaymentOrder.objects.count() == DeliveryRequest.objects.count() == 1
@@ -77,8 +79,12 @@ class PostingRetryTests(_PostingFixtures, TestCase):
         denied = self.client.post(CREATE_URL, body, format="json")
         assert denied.status_code == 400
         assert "item_photo_media_id" in denied.data
+        assert "parcel_id" not in denied.data
         assert self._create(idempotency_key="same-key").status_code == 201
         assert PaymentOrder.objects.count() == DeliveryRequest.objects.count() == 2
+        conflict = self.client.post(CREATE_URL, body, format="json")
+        assert conflict.status_code == 409
+        assert conflict.data["parcel_id"] == DeliveryRequest.objects.get(sender=self.sender).pk
 
     def test_key_length_is_bounded_and_optional(self, _publish):
         assert self._create(idempotency_key="a" * 65).status_code == 400

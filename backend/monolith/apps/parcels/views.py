@@ -285,7 +285,8 @@ def _operation_hash(data: dict) -> str:
 
 
 def _posting_response(request, parcel, deposit_order, pricing, http_status):
-    payload = _serialize(_refetch(parcel.pk), request).data
+    current = get_object_or_404(_read_queryset(), pk=parcel.pk, sender=request.user)
+    payload = _serialize(current, request).data
     payload["posting_deposit"] = (
         PaymentOrderSummarySerializer(deposit_order).data
         if deposit_order is not None
@@ -301,10 +302,12 @@ def _replay(request, parcel, operation_hash):
             "idempotency_key_reused",
             "This key was used for a different request.",
             status.HTTP_409_CONFLICT,
+            parcel_id=parcel.pk,
         )
     deposit = (
         PaymentOrder.objects.filter(
             delivery_request_id=parcel.pk,
+            owner=request.user,
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
         )
         .exclude(status=PaymentOrder.Status.CANCELLED)

@@ -8,7 +8,7 @@ The store serializes reads, writes and deletes through the existing device queue
 
 ## Posting a request
 
-Each draft has a random UUID. The server accepts it as an optional operation key, unique to the sender. A repeat of the same validated input returns the existing request, its accepted pricing and current deposit summary. Different validated input under that key returns a conflict. No new photo, payment order, event or route alert is produced on replay.
+Each draft has a random UUID. The server accepts it as an optional operation key, unique to the sender. A repeat of the same validated input returns the existing request, its accepted pricing and current deposit summary. Different validated input under that key returns a conflict with the authenticated sender’s original parcel ID. The sender can open that parcel and review it. Edited answers stay intact and the app never assigns a new key or sends a second post automatically. No new photo, payment order, event or route alert is produced on replay.
 
 Migration 0017 adds the key, a digest of the validated inputs, an optional copy of the accepted pricing and a conditional unique index. Unkeyed requests keep their existing behavior. The sender lock precedes the staged-photo lock. A refused deposit still rolls back the parcel and photo attachment together.
 
