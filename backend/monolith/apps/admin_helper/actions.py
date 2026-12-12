@@ -1262,6 +1262,7 @@ NEVER: dict[str, str] = {
     "payment-resolve": "Resolving a payment exception.",
     "refund-detail": "Settling a refund by hand.",
     "payout-account-retire": "Retiring a traveler's Stripe payout account.",
+    "payout-approve-destination": "Independent Finance staff must review the confirmed accounts in the console.",
     "job-bulk": "Deciding background jobs in bulk: the helper prepares one job at a time.",
     "sea-crossing-new": "Adding a sea crossing to the geography.",
     "finance-exports": "Finance exports: files for the admin, never for an assistant.",

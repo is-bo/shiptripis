@@ -282,6 +282,7 @@ class BankPayoutSnapshot:
     """
 
     payout_id: str
+    account_id: str
     amount_minor: int
     currency: str
     status: str
@@ -1076,6 +1077,7 @@ class StripeConnectGateway:
             "amount": int(amount_minor),
             "currency": currency.lower(),
             "method": method,
+            "expand[]": "failure_balance_transaction",
         }
         if destination:
             data["destination"] = destination
@@ -1088,7 +1090,8 @@ class StripeConnectGateway:
                 data=data,
                 idempotency_key=idempotency_key,
                 stripe_account=account_id,
-            )
+            ),
+            account_id=account_id,
         )
 
     def retrieve_bank_payout(
@@ -1098,9 +1101,26 @@ class StripeConnectGateway:
             raise ProviderError("A payout id is required.")
         return _bank_payout_snapshot(
             self._request(
-                "GET", f"/v1/payouts/{payout_id}", stripe_account=account_id
-            )
+                "GET", f"/v1/payouts/{payout_id}",
+                data={"expand[]": "failure_balance_transaction"},
+                stripe_account=account_id,
+            ),
+            account_id=account_id,
         )
+
+    def bank_payout_events(self, *, account_id: str) -> list:
+        """Bounded fallback when a failure arrives before its signed history."""
+        response = self._request(
+            "GET", "/v1/events", stripe_account=account_id,
+            data={
+                "limit": 100,
+                "types[0]": "payout.paid",
+                "types[1]": "payout.failed",
+                "types[2]": "payout.updated",
+            },
+        )
+        events = response.body.get("data")
+        return events if isinstance(events, list) else []
 
     def find_bank_payout_by_metadata(
         self, *, account_id: str, key: str, value: str, created_gte: int, limit: int = 100
@@ -1126,7 +1146,8 @@ class StripeConnectGateway:
         if len(matches) != 1:
             return None
         return _bank_payout_snapshot(
-            ProviderResponse(body=matches[0], request_id=response.request_id)
+            ProviderResponse(body=matches[0], request_id=response.request_id),
+            account_id=account_id,
         )
 
     def cancel_bank_payout(
@@ -1146,7 +1167,8 @@ class StripeConnectGateway:
                 f"/v1/payouts/{payout_id}/cancel",
                 data={},
                 stripe_account=account_id,
-            )
+            ),
+            account_id=account_id,
         )
 
     # -- platform refund and dispute reads ---------------------------------
@@ -1296,28 +1318,47 @@ def _transfer_snapshot(response: ProviderResponse) -> TransferSnapshot:
     )
 
 
-def _bank_payout_snapshot(response: ProviderResponse) -> BankPayoutSnapshot:
+def _bank_payout_snapshot(response: ProviderResponse, *, account_id: str) -> BankPayoutSnapshot:
     body = response.body
     payout_id = str(body.get("id") or "")
-    if not payout_id.startswith("po_"):
+    if (
+        body.get("object") != "payout"
+        or not payout_id.startswith("po_")
+        or type(body.get("amount")) is not int
+        or type(body.get("automatic")) is not bool
+    ):
         raise ProviderError("Stripe did not return a payout object.")
+    # A string id alone cannot prove which bank payout was reversed.
+    reversal = body.get("failure_balance_transaction")
+    verified_reversal = ""
+    if (
+        body.get("status") == "failed" and isinstance(reversal, dict)
+        and reversal.get("object") == "balance_transaction"
+        and reversal.get("type") == "payout_failure"
+        and _object_id(reversal).startswith("txn_")
+        and _object_id(reversal) != _object_id(body.get("balance_transaction"))
+        and _object_id(reversal.get("source")) == payout_id
+        and type(reversal.get("amount")) is int
+        and reversal["amount"] == body["amount"]
+        and reversal.get("currency") == body.get("currency")
+    ):
+        verified_reversal = _object_id(reversal)
     metadata = body.get("metadata")
     livemode = body.get("livemode")
     arrival = body.get("arrival_date")
     return BankPayoutSnapshot(
         payout_id=payout_id,
-        amount_minor=int(body.get("amount") or 0),
+        account_id=account_id,
+        amount_minor=body["amount"],
         currency=str(body.get("currency") or "").upper(),
         status=str(body.get("status") or ""),
         method=str(body.get("method") or ""),
         destination=_object_id(body.get("destination")),
         automatic=bool(body.get("automatic")),
         balance_transaction_id=_object_id(body.get("balance_transaction")),
-        failure_balance_transaction_id=_object_id(
-            body.get("failure_balance_transaction")
-        ),
+        failure_balance_transaction_id=verified_reversal,
         failure_code=str(body.get("failure_code") or "")[:64],
-        arrival_date=arrival if isinstance(arrival, int) else None,
+        arrival_date=arrival if type(arrival) is int and 0 < arrival < 253402300800 else None,
         livemode=livemode if type(livemode) is bool else None,
         metadata={str(k): str(v) for k, v in (metadata or {}).items()}
         if isinstance(metadata, dict)

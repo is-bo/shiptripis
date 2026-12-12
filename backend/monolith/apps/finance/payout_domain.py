@@ -258,11 +258,20 @@ def confirm_instruction(*, actor, payout_id, new_version_id, expected_state_vers
     actor = _traveler(actor)
     if seed.traveler_id != actor.pk:
         raise PermissionDenied("Payout owner confirmation required.")
-    lock_deal_lifecycle(seed.deal_id)
-    payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
-    version = PayoutMethodVersion.objects.select_related("method").get(
-        pk=new_version_id
-    )
+    if seed.method == "stripe_transfer":
+        from .payout_destination import lock_change
+
+        change = lock_change(seed, new_version_id, expected_state_version)
+        existing = change.confirmation()
+        if existing:
+            return existing
+        payout, version = change.payout, change.version
+    else:
+        lock_deal_lifecycle(seed.deal_id)
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        version = PayoutMethodVersion.objects.select_related("method").get(
+            pk=new_version_id
+        )
     if (
         payout.state_version != expected_state_version
         or version.method.traveler_id != actor.pk
@@ -294,14 +303,25 @@ def amend_instruction(
     reason_code,
     confirmed_at,
     confirmation_reference,
+    reason="",
 ):
     require_capabilities(actor, "review_payout_profiles", "view_payout_sensitive")
     seed = Payout.objects.get(pk=payout_id)
     from .mode_safety import require_object_mode
 
     require_object_mode(seed.provider_mode)
-    lock_deal_lifecycle(seed.deal_id)
-    payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+    change = None
+    if seed.method == "stripe_transfer":
+        from .payout_destination import REPLACEMENT, lock_change
+
+        reason = reason.strip()
+        if reason_code != REPLACEMENT or not reason or len(reason) > 500:
+            raise ValidationError("Enter the reason for replacing the retired account.")
+        change = lock_change(seed, new_version_id, expected_state_version, reviewer=actor)
+        payout = change.payout
+    else:
+        lock_deal_lifecycle(seed.deal_id)
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     from .payout_profiles import _traveler
 
     traveler = _traveler(traveler)
@@ -327,32 +347,35 @@ def amend_instruction(
     require_uncommitted(payout)
     if not payout.snapshot_version or payout.status in ("paid", "cancelled"):
         raise ValidationError("Payout instruction cannot be amended.")
-    version = PayoutMethodVersion.objects.select_related(
-        "method", "stripe_account"
-    ).get(pk=new_version_id)
-    version.method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
-        pk=version.method_id
-    )
-    if version.stripe_account_id:
-        version.stripe_account = StripePayoutAccount.objects.select_for_update(
-            no_key=True
-        ).get(pk=version.stripe_account_id)
-    if (
-        version.method.traveler_id != payout.traveler_id
-        or version.rail != payout.method
-        or version.currency != payout.payout_currency
-    ):
-        raise ValidationError("Amendment must retain owner, rail and currency.")
-    if (
-        version.stripe_account
-        and version.stripe_account.provider_mode != payout.provider_mode
-    ):
-        raise ValidationError("Payout mode mismatch.")
-    if (
-        version.method.status != "ready"
-        or version.method.current_version_id != version.pk
-    ):
-        raise ValidationError("Reviewed current destination required.")
+    if change:
+        version = change.version
+    else:
+        version = PayoutMethodVersion.objects.select_related(
+            "method", "stripe_account"
+        ).get(pk=new_version_id)
+        version.method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
+            pk=version.method_id
+        )
+        if version.stripe_account_id:
+            version.stripe_account = StripePayoutAccount.objects.select_for_update(
+                no_key=True
+            ).get(pk=version.stripe_account_id)
+        if (
+            version.method.traveler_id != payout.traveler_id
+            or version.rail != payout.method
+            or version.currency != payout.payout_currency
+        ):
+            raise ValidationError("Amendment must retain owner, rail and currency.")
+        if (
+            version.stripe_account
+            and version.stripe_account.provider_mode != payout.provider_mode
+        ):
+            raise ValidationError("Payout mode mismatch.")
+        if (
+            version.method.status != "ready"
+            or version.method.current_version_id != version.pk
+        ):
+            raise ValidationError("Reviewed current destination required.")
     old = payout.active_instruction_version
     if old is None or old.pk == version.pk:
         raise ValidationError("A different same-rail destination is required.")
@@ -370,13 +393,31 @@ def amend_instruction(
     )
     cancel_prepared_locked(payout)
     payout.active_instruction_version = version
-    payout.save(update_fields=["active_instruction_version"])
+    previous = payout.status
+    audit = {}
+    if change:
+        from .payout_destination import masked_destination, resume_release
+
+        # Only setup can be unblocked here. Release must check all other gates.
+        if previous == "scheduled":
+            payout.status = "blocked"
+        if previous in ("blocked", "scheduled") or payout.block_reason == "account_missing":
+            payout.block_reason = "payout_setup_required"
+        audit = {
+            "before": {"destination": masked_destination(old.stripe_account)},
+            "after": {"destination": masked_destination(version.stripe_account)},
+            "reason": reason,
+            "metadata": {"confirmation": str(confirmation.public_reference)},
+        }
+    payout.save(update_fields=["active_instruction_version", "status", "block_reason"])
     append_event_locked(
-        payout, previous=payout.status, reason="instruction_amended", actor=actor
+        payout, previous=previous, reason="instruction_amended", actor=actor
     )
     record_admin_action(
-        actor=actor, action="payout.instruction_amended", target=amendment
+        actor=actor, action="payout.instruction_amended", target=amendment, **audit
     )
+    if change:
+        resume_release(payout)
     return amendment
 
 

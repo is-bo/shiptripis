@@ -1698,6 +1698,19 @@ class PaymentRepository {
     return PayoutHistoryPage.fromJson(body);
   }
 
+  Future<void> confirmPayoutDestination(
+    String reference,
+    PayoutDestinationChange change,
+  ) async {
+    await _api.postObject(
+      '/api/payouts/$reference/confirm-destination',
+      body: {
+        'version_id': change.versionId,
+        'expected_state_version': change.expectedStateVersion,
+      },
+    );
+  }
+
   /// Single payout detail from `GET /api/payouts/<public UUID>`.
   Future<PayoutMobile> payoutDetail(
     String reference, {
