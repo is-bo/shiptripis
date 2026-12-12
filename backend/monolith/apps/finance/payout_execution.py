@@ -1636,7 +1636,7 @@ def admin_refresh_payout(*, actor, payout_id: int) -> str:
     return result
 
 
-def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: int) -> str:
+def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: int, reason: str) -> str:
     """Retry the **bank payout stage only**, after a verified failure.
 
     Deliberately narrow. There is no operator action that creates a Transfer
@@ -1647,12 +1647,20 @@ def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: in
     is provably not in flight.
     """
 
+    from apps.admin_panel.permissions import refuse_own_subject
     from apps.admin_panel.services import record_admin_action
+    from .models import ScheduledJob
+    from .operations import _reactivate_completed_job
     from .payout_profiles import require_capabilities
+    from .services import schedule_job
 
     require_capabilities(actor, "retry_payouts", "view_payouts")
     with transaction.atomic():
         payout, _, _ = _lock_payout_aggregate(payout_id)
+        refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
+        reason = reason.strip()
+        if not reason or len(reason) > 500:
+            raise PayoutBlocked("Enter the reason for retrying this bank payout.", code="reason_required")
         from .mode_safety import require_object_mode
 
         require_object_mode(payout.provider_mode)
@@ -1690,6 +1698,7 @@ def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: in
                 code="disbursement_live",
             )
         previous = payout.status
+        before = {"status": previous, "block_reason": payout.block_reason}
         payout.status = "processing"
         payout.failure_code = ""
         # Clearing the block reason is the whole authorisation. A failed bank
@@ -1714,19 +1723,19 @@ def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: in
             actor=actor,
             action="payout.bank_payout_retry",
             target=payout,
-            after={"attempt": attempt.sequence},
+            before=before,
+            after={"attempt": attempt.sequence, "status": payout.status, "block_reason": payout.block_reason},
+            reason=reason,
         )
-    from .services import schedule_job
-    from .models import ScheduledJob
-
-    schedule_job(
-        kind=ScheduledJob.Kind.PAYOUT_EXECUTE,
-        key=f"payout_execute:{payout_id}",
-        run_at=timezone.now(),
-        payload={"payout_id": payout_id},
-        max_attempts=32,
-        reactivate_failed=True,
-    )
+        job = schedule_job(
+            kind=ScheduledJob.Kind.PAYOUT_EXECUTE,
+            key=f"payout_execute:{payout_id}",
+            run_at=timezone.now(),
+            payload={"payout_id": payout_id},
+            max_attempts=32,
+            reactivate_failed=True,
+        )
+        _reactivate_completed_job(job)
     return "bank_payout_retry_armed"
 
 

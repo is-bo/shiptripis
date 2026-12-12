@@ -333,6 +333,17 @@ def apply_transfer_rejected(operation, *, reason: str) -> None:
         _settle_transfer_slices(payout, operation.attempt_id)
 
 
+def _record_reversal(payout, current, reversed_now):
+    delta = reversed_now - int(current.amount_reversed_minor)
+    if delta <= 0:
+        return "transfer_observed"
+    payout_accounting.record_transfer_reversed(
+        operation=current, payout=payout, amount_eur_cents=delta, sequence=reversed_now,
+    )
+    append_event_locked(payout, previous=payout.status, reason="transfer_reversed")
+    return "transfer_reversed"
+
+
 def apply_transfer_accepted(operation, snapshot) -> None:
     """Stripe accepted the Transfer. The money has left the platform balance."""
 
@@ -347,14 +358,19 @@ def apply_transfer_accepted(operation, snapshot) -> None:
                 "Stripe returned a different transfer for this operation identity."
             )
         first_acceptance = current.status not in ("accepted", "reconciled")
+        reversed_now = int(snapshot.amount_reversed_minor)
+        if reversed_now < current.amount_reversed_minor or (
+            not first_acceptance and reversed_now == current.amount_reversed_minor
+        ):
+            return
         PayoutProviderOperation.objects.filter(pk=current.pk).update(
             status="accepted",
             provider_object_id=snapshot.transfer_id,
-            provider_object_status="accepted",
+            provider_object_status="reversed" if snapshot.reversed else "accepted",
             provider_request_id=snapshot.request_id[:255],
             balance_transaction_id=snapshot.balance_transaction_id[:255],
             destination_payment_id=snapshot.destination_payment[:255],
-            amount_reversed_minor=int(snapshot.amount_reversed_minor),
+            amount_reversed_minor=reversed_now,
             failure_code="",
             retry_after=None,
             last_request_at=now,
@@ -367,6 +383,7 @@ def apply_transfer_accepted(operation, snapshot) -> None:
                 payout=payout,
                 amount_eur_cents=int(current.amount_minor),
             )
+        _record_reversal(payout, current, reversed_now)
         _settle_transfer_slices(payout, current.attempt_id)
 
 
@@ -381,8 +398,11 @@ def apply_transfer_observation(operation, snapshot) -> str:
         )
         if current.last_observed_at and current.last_observed_at > now:
             return "superseded_by_newer_observation"
-        previously_reversed = int(current.amount_reversed_minor)
+        if current.provider_object_id and current.provider_object_id != snapshot.transfer_id:
+            raise ProviderError("Stripe returned a different transfer for this operation identity.")
         reversed_now = int(snapshot.amount_reversed_minor)
+        if reversed_now < current.amount_reversed_minor:
+            return "superseded_by_newer_observation"
         PayoutProviderOperation.objects.filter(pk=current.pk).update(
             provider_object_id=snapshot.transfer_id,
             provider_object_status="reversed" if snapshot.reversed else "accepted",
@@ -393,19 +413,7 @@ def apply_transfer_observation(operation, snapshot) -> str:
             observation_generation=int(current.observation_generation) + 1,
             reconciled_at=now,
         )
-        if reversed_now > previously_reversed:
-            payout_accounting.record_transfer_reversed(
-                operation=current,
-                payout=payout,
-                amount_eur_cents=reversed_now - previously_reversed,
-                sequence=reversed_now,
-            )
-            append_event_locked(
-                payout, previous=payout.status, reason="transfer_reversed"
-            )
-            note = "transfer_reversed"
-        else:
-            note = "transfer_observed"
+        note = _record_reversal(payout, current, reversed_now)
         _settle_transfer_slices(payout, current.attempt_id)
     return note
 
@@ -447,6 +455,12 @@ def apply_bank_payout_rejected(operation, disbursement, *, reason: str) -> None:
         StripeDisbursementAllocation.objects.filter(
             disbursement=disbursement, active=True
         ).update(active=False, released_reason=reason[:64], released_at=now)
+        # The original transfer stands. No timer or balance event may resend
+        # the bank instruction until staff have verified the correction.
+        payout.block_reason = "bank_payout_rejected"
+        payout.failure_code = reason[:64]
+        payout.next_action_at = None
+        payout.save(update_fields=["block_reason", "failure_code", "next_action_at", "updated_at"])
         _transition(
             payout,
             target="failed",

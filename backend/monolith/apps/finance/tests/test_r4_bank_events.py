@@ -267,7 +267,7 @@ def test_late_http_results_cannot_undo_a_webhook_or_a_new_attempt(bank, client):
             reconciliation.reconcile_payout(payout.pk, gateway=gateway)
             payout.refresh_from_db()
             admin_retry_bank_payout(
-                actor=scenario.admin, payout_id=payout.pk, expected_state_version=payout.state_version
+                reason="Destination corrected", actor=scenario.admin, payout_id=payout.pk, expected_state_version=payout.state_version
             )
             gateway.payout_status = "pending"
             drive(payout, gateway)

@@ -15,9 +15,8 @@ So this runs on a schedule and asks three bounded, indexed questions:
 * Is there a connected account whose readiness is stale under an unpaid
   obligation? Refresh it.
 
-Everything here is a bounded page over an indexed predicate. There is no
-full-table scan, and the sweep never itself calls a provider: it arms durable
-jobs and returns. A sweep that found nothing costs three indexed queries.
+Reconciliation streams every page. The sweep only arms durable jobs and never
+calls a provider.
 """
 
 from __future__ import annotations
@@ -102,24 +101,21 @@ def _arm(kind: str, key: str, payload: dict, *, delay_seconds: int = 0) -> bool:
 def sweep_reconciliation(*, limit: int = SWEEP_PAGE) -> int:
     """Re-drive every nonterminal external operation and disbursement."""
 
+    if limit <= 0:
+        return 0
+    # Accepted transfers and paid bank payouts remain candidates for later
+    # reversals. Stream every page of distinct payout IDs from both sources.
+    transfers = PayoutProviderOperation.objects.filter(
+        status__in=["committed", "unknown", "accepted"],
+        attempt__isnull=False,
+        kind__in=["transfer_create", "bank_payout_create"],
+    ).order_by().values("attempt__payout_id")
+    bank = StripeDisbursement.objects.filter(
+        status__in=StripeDisbursement.LIVE_STATUSES,
+    ).order_by().values("allocations__payout_id")
+    payout_ids = Payout.objects.filter(pk__in=transfers.union(bank)).order_by("pk").values_list("pk", flat=True)
     armed = 0
-    payout_ids = set(
-        PayoutProviderOperation.objects.filter(
-            status__in=["committed", "unknown", "accepted"],
-            attempt__isnull=False,
-            kind__in=["transfer_create", "bank_payout_create"],
-        )
-        .order_by("pk")
-        .values_list("attempt__payout_id", flat=True)[:limit]
-    )
-    payout_ids.update(
-        StripeDisbursement.objects.filter(
-            status__in=list(StripeDisbursement.LIVE_STATUSES)
-        )
-        .order_by("pk")
-        .values_list("allocations__payout_id", flat=True)[:limit]
-    )
-    for payout_id in sorted(pk for pk in payout_ids if pk):
+    for payout_id in payout_ids.iterator(chunk_size=limit):
         if _arm(
             ScheduledJob.Kind.PAYOUT_RECONCILE,
             f"payout_reconcile:{payout_id}",

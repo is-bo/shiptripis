@@ -429,7 +429,7 @@ def test_a_retried_bank_payout_makes_the_newer_disbursement_current():
     assert payout_status(read(scenario.traveler, payout))["blocking_reason"] == "payout_failed"
 
     gateway.payout_status = "pending"
-    admin_retry_bank_payout(actor=scenario.admin, payout_id=payout.pk,
+    admin_retry_bank_payout(reason="Destination corrected", actor=scenario.admin, payout_id=payout.pk,
                             expected_state_version=payout.state_version)
     execute_payout(payout.pk, gateway=gateway)
     allocations = StripeDisbursementAllocation.objects.filter(payout=payout)
