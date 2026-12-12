@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Enforce the 90-day retention minimum (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_RETENTION_MINIMUM.md).
+
 ## Allow incident reports during and after disputes (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_INCIDENT_WINDOW.md).

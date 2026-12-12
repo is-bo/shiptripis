@@ -42,3 +42,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 3. Reopen bank checks and protect unsettled cases (#164)
 - [x] 4. Keep payout confirmations valid through routine checks (#165)
 - [x] 5. Allow incident reports during and after disputes (#166)
+- [x] 6. Enforce the 90-day retention minimum (#167)
