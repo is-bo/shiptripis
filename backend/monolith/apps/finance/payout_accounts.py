@@ -802,6 +802,13 @@ def _release_after_account_ready(account_id: int) -> None:
 PAYOUT_IN_PROGRESS = ("processing", "sent", "failed")
 
 
+def _affected_payouts(account_id):
+    return Payout.objects.filter(
+        Q(active_instruction_version__stripe_account_id=account_id)
+        | Q(active_instruction_version__isnull=True, stripe_account_id=account_id)
+    ).order_by("pk")
+
+
 def retire_account(*, actor, account_id: int, reason: str) -> StripePayoutAccount:
     """Finance retires a Traveler's Stripe account, so the next onboarding opens a new one.
 
@@ -823,42 +830,50 @@ def retire_account(*, actor, account_id: int, reason: str) -> StripePayoutAccoun
     traveler_id = StripePayoutAccount.objects.values_list("traveler_id", flat=True).get(
         pk=account_id
     )
-    with transaction.atomic():
-        payouts = list(
-            Payout.objects.select_for_update(no_key=True, of=("self",))
-            .filter(Q(stripe_account_id=account_id)
-                    | Q(active_instruction_version__stripe_account_id=account_id))
-            .order_by("pk")
+    # Funding can finish while retirement waits for the method. Never take
+    # an extra payout lock after the method. Retry in the canonical order.
+    affected = _affected_payouts(account_id)
+    for _ in range(3):
+        with transaction.atomic():
+            payouts = list(affected.select_for_update(no_key=True, of=("self",)))
+            method = _lock_method_for(traveler_id)
+            account = StripePayoutAccount.objects.select_for_update(no_key=True).get(pk=account_id)
+            if [p.pk for p in payouts] != list(affected.values_list("pk", flat=True)):
+                transaction.set_rollback(True)
+                continue
+            return _retire_locked(actor, account, method, payouts, reason)
+    raise ValidationError("Payouts changed during retirement. Review the account again.",
+                          code="payouts_changed")
+
+
+def _retire_locked(actor, account, method, payouts, reason):
+    if not account.active:
+        raise ValidationError(
+            "This Stripe payout account is already retired. Nothing was changed.",
+            code="already_retired",
         )
-        method = _lock_method_for(traveler_id)
-        account = StripePayoutAccount.objects.select_for_update(no_key=True).get(pk=account_id)
-        if not account.active:
-            raise ValidationError(
-                "This Stripe payout account is already retired. Nothing was changed.",
-                code="already_retired",
-            )
-        if any(payout.status in PAYOUT_IN_PROGRESS for payout in payouts):
-            raise ValidationError(
-                "A payout to this account is in progress. Retire the account once "
-                "that payout is paid or cancelled.",
-                code="payout_in_progress",
-            )
-        before = {"active": True, "status": account.status,
-                  "status_reason": account.status_reason, "country": account_country(account)}
-        account.active = False
-        verdict = evaluate_readiness(account)
-        account.status, account.status_reason = verdict.status, verdict.reason
-        account.save(update_fields=["active", "status", "status_reason"])
-        _sync_method_status(method, account, verdict)
-        record_admin_action(
-            actor=actor,
-            action="payout_account.retired",
-            target=account,
-            before=before,
-            after={"active": False, "status": account.status,
-                   "status_reason": account.status_reason},
-            reason=reason,
+    if any(payout.status in PAYOUT_IN_PROGRESS for payout in payouts):
+        raise ValidationError(
+            "A payout to this account is in progress. Retire the account once "
+            "that payout is paid or cancelled.",
+            code="payout_in_progress",
         )
+    before = {"active": True, "status": account.status,
+              "status_reason": account.status_reason, "country": account_country(account)}
+    account.active = False
+    verdict = evaluate_readiness(account)
+    account.status, account.status_reason = verdict.status, verdict.reason
+    account.save(update_fields=["active", "status", "status_reason"])
+    _sync_method_status(method, account, verdict)
+    record_admin_action(
+        actor=actor,
+        action="payout_account.retired",
+        target=account,
+        before=before,
+        after={"active": False, "status": account.status,
+               "status_reason": account.status_reason},
+        reason=reason,
+    )
     return account
 
 

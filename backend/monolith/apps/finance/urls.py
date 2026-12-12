@@ -18,6 +18,7 @@ from .views import (
     PaymentProvidersView,
     PayoutListView,
     PayoutDetailView,
+    ConfirmDestinationView,
     PostingDepositView,
 )
 from .webhooks import ChargilyWebhookView, MockWebhookView, StripeWebhookView
@@ -130,6 +131,8 @@ urlpatterns = [
         name="finance-deal-payment",
     ),
     path("payouts", PayoutListView.as_view(), name="finance-payouts"),
+    path("payouts/<uuid:reference>/confirm-destination", ConfirmDestinationView.as_view(),
+         name="finance-confirm-destination"),
     path("payouts/<uuid:reference>", PayoutDetailView.as_view(), name="finance-payout-detail"),
     path(
         "admin/payments/orders/<uuid:reference>/refund",

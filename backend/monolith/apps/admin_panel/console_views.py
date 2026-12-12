@@ -2876,6 +2876,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
         PayoutProviderOperation,
         StripeDisbursementAllocation,
     )
+    from apps.finance.payout_destination import masked_destination
     from apps.finance.payout_domain import active_holds, committed_exposure_cents
 
     version = payout.active_instruction_version
@@ -2897,9 +2898,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
     )
     holds = list(active_holds(payout).order_by("pk"))
     return {
-        "account_reference": mask_account(account.provider_account_id)
-        if account
-        else None,
+        "account_reference": masked_destination(account) if account else None,
         "account_status": account.status if account else "",
         "account_status_reason": account.status_reason if account else "",
         "account_bank_present": bool(account and account.eur_bank_present),
@@ -2985,6 +2984,8 @@ def payout_detail(request, pk: int):
         from .console_manual_payout import manual_detail
 
         return manual_detail(request, payout)
+    from .console_payout_account import destination_review
+
     stripe_panel = _stripe_payout_panel(payout)
     form = ManualPayoutForm(
         request.POST or None,
@@ -3036,6 +3037,7 @@ def payout_detail(request, pk: int):
             "tracking_number": tracking.for_deal(payout.deal),
             "form": form,
             "stripe": stripe_panel,
+            "destination": destination_review(request.user, payout) if stripe_panel else None,
             # The legacy manual-evidence form. On the Stripe rail there is no
             # "Mark paid": the provider says paid or nobody does. On the DZD
             # rail there is none either — reaching `paid` there requires a

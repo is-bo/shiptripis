@@ -428,7 +428,7 @@ def _balance_order_for(payout):
     return balance
 
 
-def _lock_payout_aggregate(payout_id: int):
+def _lock_payout_aggregate(payout_id: int, *, lock_traveler=False):
     """Canonical order: Deal lifecycle → orders → captures → Payout.
 
     Exactly the order `apps.core.financial_locks` documents and
@@ -438,7 +438,7 @@ def _lock_payout_aggregate(payout_id: int):
     """
 
     seed = Payout.objects.get(pk=payout_id)
-    lock_deal_lifecycle(seed.deal_id)
+    aggregate = lock_deal_lifecycle(seed.deal_id, lock_traveler=lock_traveler)
     balance = _balance_order_for(seed)
     order_ids = source_order_ids(balance)
     list(
@@ -466,6 +466,8 @@ def _lock_payout_aggregate(payout_id: int):
         # Retiring changes `active` under this Payout lock; the join above may
         # predate it, so read it again now that the lock is held.
         version.stripe_account.refresh_from_db(fields=["active"])
+    if lock_traveler and payout.traveler_id != aggregate.deal_aggregate.journey.traveler_id:
+        raise PayoutBlocked("Mismatched payout owner.", code="account_mismatch")
     balance.refresh_from_db()
     return payout, balance, sources
 
@@ -1163,8 +1165,7 @@ def _send_bank_payout(*, disbursement_id: int, operation_id: int, gateway) -> st
     except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
         apply_bank_payout_rejected(operation, disbursement, reason=safe_reason(exc))
         return f"bank_payout_rejected:{safe_reason(exc)}"
-    apply_bank_payout_accepted(operation, disbursement, snapshot)
-    return f"bank_payout_{snapshot.status}"
+    return apply_bank_payout_accepted(operation, disbursement, snapshot, gateway=gateway)
 
 
 def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
@@ -1197,8 +1198,7 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
                 operation, disbursement, reason=safe_reason(exc)
             )
             return f"bank_payout_rejected:{safe_reason(exc)}"
-        apply_bank_payout_accepted(operation, disbursement, snapshot)
-        return "bank_payout_recovered_by_replay"
+        return apply_bank_payout_accepted(operation, disbursement, snapshot, gateway=gateway)
 
     found = gateway.find_bank_payout_by_metadata(
         account_id=account.provider_account_id,
@@ -1211,8 +1211,7 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
             "A previous bank payout for this payout has an unresolved outcome.",
             code="bank_payout_unresolved",
         )
-    apply_bank_payout_accepted(operation, disbursement, found)
-    return "bank_payout_recovered_by_search"
+    return apply_bank_payout_accepted(operation, disbursement, found, gateway=gateway)
 
 
 # ---------------------------------------------------------------------------
@@ -1363,7 +1362,7 @@ def _persist_refusals(payout, *, previous_reason: str = ""):
                 payout_id=payout.pk, status__in=_COMMITTED_ATTEMPT_STATUSES
             ).exists()
         ):
-            _block(payout.pk, reason=exc.code, previous_reason=previous_reason)
+            _block(payout, reason=exc.code, previous_reason=previous_reason)
         raise
 
 
@@ -1439,7 +1438,7 @@ def execute_payout(payout_id: int, *, gateway=None) -> str:
                 # no benefit, and would leave the aggregate claiming committed
                 # exposure it did not need to take.
                 _block(
-                    payout_id,
+                    payout,
                     reason="payout_below_minimum",
                     previous_reason=rechecked_reason,
                 )
@@ -1524,7 +1523,7 @@ def _advance_to_bank_payout(payout_id: int, attempt, *, gateway) -> str:
     )
 
 
-def _block(payout_id: int, *, reason: str, previous_reason: str = "") -> None:
+def _block(observed, *, reason: str, previous_reason: str = "") -> None:
     """Record a persistent, still-owed blocked state with a safe reason.
 
     Locks only the Deal lifecycle and the Payout. A refusal such as
@@ -1533,10 +1532,12 @@ def _block(payout_id: int, *, reason: str, previous_reason: str = "") -> None:
     day out without a second event or notification.
     """
 
-    seed = Payout.objects.values("deal_id").get(pk=payout_id)
     with transaction.atomic():
-        lock_deal_lifecycle(seed["deal_id"])
-        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        lock_deal_lifecycle(observed.deal_id)
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=observed.pk)
+        if (payout.state_version != observed.state_version
+                or payout.active_instruction_version_id != observed.active_instruction_version_id):
+            return
         if payout.status == "blocked" and payout.block_reason == reason[:64]:
             Payout.objects.filter(pk=payout.pk).update(
                 next_action_at=timezone.now() + timedelta(days=1),

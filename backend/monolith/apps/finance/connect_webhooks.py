@@ -109,6 +109,14 @@ def _safe_payload(event: dict) -> dict:
     for key in ("status", "currency", "default_for_currency", "payouts_enabled"):
         if key in obj and isinstance(obj[key], (str, bool)):
             safe_object[key] = obj[key]
+    data = {"object": safe_object}
+    if safe_object["object"] == "payout":
+        previous = event["data"].get("previous_attributes")
+        if isinstance(previous, dict) and previous.get("status") in ("pending", "in_transit", "paid"):
+            data["previous_attributes"] = {"status": previous["status"]}
+        reversal = obj.get("failure_balance_transaction")
+        if isinstance(reversal, str) and reversal.startswith("txn_"):
+            safe_object["failure_balance_transaction"] = reversal
     return {
         "id": str(event.get("id") or ""),
         "type": str(event.get("type") or ""),
@@ -116,7 +124,7 @@ def _safe_payload(event: dict) -> dict:
         "livemode": event.get("livemode"),
         "created": event.get("created"),
         "api_version": str(event.get("api_version") or ""),
-        "data": {"object": safe_object},
+        "data": data,
     }
 
 
@@ -215,6 +223,7 @@ def record_connect_event(event: dict, *, endpoint_scope: str = ENDPOINT_SCOPE):
                 payload_fingerprint=fingerprint,
                 normalized_event={
                     "scope": endpoint_scope,
+                    "platform": getattr(settings, "STRIPE_CONNECT_PLATFORM_ACCOUNT_ID", ""),
                     "account": payload["account"],
                     "object_id": obj["id"],
                     "object_type": obj["object"],
@@ -289,6 +298,7 @@ def process_connect_event(event: dict, record) -> str:
                 in (
                     "unknown_connected_account",
                     "payout_id_missing",
+                    "bank_payout_identity_mismatch",
                     "payout_retrieve_refused",
                 )
                 else PaymentProviderEvent.ProcessingResult.APPLIED

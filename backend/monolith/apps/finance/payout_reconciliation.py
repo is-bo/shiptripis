@@ -11,8 +11,8 @@ which are:
 
 * **idempotent**, keyed on the operation or disbursement's own public reference,
   so a duplicate webhook and a re-run job record nothing the second time;
-* **monotonic**, guarded on an observation timestamp so a slow old `GET` cannot
-  overwrite what a newer one already established;
+* **monotonic**, using bank states and verified return evidence so an old
+  response cannot undo a settlement;
 * **append-only in the ledger**, so a bank return after `paid` posts a
   compensating entry rather than deleting the settlement that really happened.
 
@@ -35,12 +35,15 @@ from apps.core.financial_locks import lock_deal_lifecycle
 from . import payout_accounting
 from .models import (
     FinanceHold,
+    PaymentProvider,
+    PaymentProviderEvent,
     PayoutAttempt,
     PayoutProviderOperation,
     Payout,
     StripeDisbursement,
     StripeDisbursementAllocation,
 )
+from .payout_accounts import in_this_environment
 from .payout_domain import active_holds, append_event_locked
 from .providers.base import ProviderError, ProviderUnavailable
 from .providers.stripe_connect import get_connect_gateway
@@ -173,6 +176,17 @@ def _locked_payout(payout_id: int):
 # ---------------------------------------------------------------------------
 
 
+def _unanswered(operation, disbursement):
+    """A callback may have settled the operation while the POST was in flight."""
+    return PayoutProviderOperation.objects.filter(
+        pk=operation.pk,
+        attempt_id=operation.attempt_id,
+        disbursement=disbursement,
+        status__in=["committed", "unknown"],
+        provider_object_id="",
+    )
+
+
 def mark_operation_unknown(operation, *, reason: str, disbursement=None) -> None:
     """An ambiguous external result. The reservation stands; the key stands.
 
@@ -182,20 +196,19 @@ def mark_operation_unknown(operation, *, reason: str, disbursement=None) -> None
     """
 
     now = timezone.now()
-    PayoutProviderOperation.objects.filter(pk=operation.pk).update(
-        status="unknown",
-        failure_code=reason[:64],
-        last_request_at=now,
-        # Cleared so the recovery path is claimable immediately; the lease
-        # exists to stop two concurrent POSTs, not to delay a resolution.
-        retry_after=now + timedelta(minutes=1),
-    )
-    if disbursement is not None:
-        StripeDisbursement.objects.filter(pk=disbursement.pk).update(
-            status=StripeDisbursement.Status.UNKNOWN, failure_code=reason[:64]
-        )
     with transaction.atomic():
         payout = _locked_payout(operation.attempt.payout_id)
+        if not _unanswered(operation, disbursement).update(
+            status="unknown",
+            failure_code=reason[:64],
+            last_request_at=now,
+            retry_after=now + timedelta(minutes=1),
+        ):
+            return
+        if disbursement is not None:
+            StripeDisbursement.objects.filter(pk=disbursement.pk).update(
+                status=StripeDisbursement.Status.UNKNOWN, failure_code=reason[:64]
+            )
         PayoutAttempt.objects.filter(
             pk=operation.attempt_id, status=PayoutAttempt.Status.DISPATCH_COMMITTED
         ).update(status=PayoutAttempt.Status.UNKNOWN)
@@ -404,7 +417,7 @@ def apply_transfer_observation(operation, snapshot) -> str:
 
 def _active_allocations(disbursement):
     return list(
-        StripeDisbursementAllocation.objects.select_related("payout")
+        StripeDisbursementAllocation.objects.select_related("payout__active_instruction_version", "attempt")
         .filter(disbursement=disbursement, active=True)
         .order_by("pk")
     )
@@ -422,12 +435,10 @@ def apply_bank_payout_rejected(operation, disbursement, *, reason: str) -> None:
     now = timezone.now()
     with transaction.atomic():
         payout = _locked_payout(operation.attempt.payout_id)
-        PayoutProviderOperation.objects.filter(pk=operation.pk).update(
-            status="failed",
-            failure_code=reason[:64],
-            retry_after=None,
-            last_request_at=now,
-        )
+        if not _unanswered(operation, disbursement).update(
+            status="failed", failure_code=reason[:64], retry_after=None, last_request_at=now
+        ):
+            return
         StripeDisbursement.objects.filter(pk=disbursement.pk).update(
             status=StripeDisbursement.Status.FAILED,
             failure_code=reason[:64],
@@ -444,122 +455,175 @@ def apply_bank_payout_rejected(operation, disbursement, *, reason: str) -> None:
         )
 
 
-def apply_bank_payout_accepted(operation, disbursement, snapshot) -> str:
-    """Stripe created the bank payout. In transit is not paid."""
+def _bank_history(events, snapshot):
+    """Only the signed history of this payout can date a missed settlement."""
+    paid_at = failed_at = None
+    previous = ""
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        created = event.get("created")
+        data = event.get("data")
+        if (
+            not event.get("id") or not isinstance(data, dict)
+            or event.get("account") != snapshot.account_id
+            or event.get("livemode") is not snapshot.livemode
+            or type(created) is not int or not 0 < created < 253402300800
+        ):
+            continue
+        obj = data.get("object")
+        if (
+            not isinstance(obj, dict) or obj.get("object") != "payout"
+            or obj.get("id") != snapshot.payout_id
+        ):
+            continue
+        at = datetime.fromtimestamp(created, tz=UTC)
+        if event.get("type") == "payout.paid" and obj.get("status") == "paid":
+            paid_at = min(paid_at or at, at)
+        elif (
+            event.get("type") in ("payout.failed", "payout.updated")
+            and obj.get("status") == "failed"
+            and obj.get("failure_balance_transaction") == snapshot.failure_balance_transaction_id
+        ):
+            prior = data.get("previous_attributes")
+            status = prior.get("status") if isinstance(prior, dict) else None
+            if status in ("paid", "in_transit", "pending"):
+                if previous and previous != status:
+                    return "conflict", None
+                previous = status
+            failed_at = min(failed_at or at, at)
+    # Stripe timestamps have second precision. State settles a tie, never the id.
+    if paid_at and (failed_at and failed_at < paid_at or previous in ("pending", "in_transit")):
+        return "conflict", None
+    if paid_at or previous == "paid":
+        return "paid", paid_at or failed_at
+    return previous, None
 
-    now = timezone.now()
-    with transaction.atomic():
-        payout = _locked_payout(operation.attempt.payout_id)
-        current = StripeDisbursement.objects.select_for_update(no_key=True).get(
-            pk=disbursement.pk
+
+def _failure_history(disbursement, snapshot, gateway):
+    if (
+        snapshot.status != "failed" or not snapshot.failure_balance_transaction_id
+        or disbursement.status not in StripeDisbursement.LIVE_STATUSES
+        or disbursement.paid_at or not in_this_environment(disbursement.account)
+        or snapshot.account_id != disbursement.account.provider_account_id
+    ):
+        return "", None
+    records = PaymentProviderEvent.objects.filter(
+        provider=PaymentProvider.STRIPE, endpoint_scope="connect",
+        provider_mode=disbursement.provider_mode, signature_verified=True,
+        provider_account_id=snapshot.account_id, object_id=snapshot.payout_id,
+        normalized_event__platform=disbursement.account.platform_id,
+    ).values_list("payload", flat=True)
+    previous, at = _bank_history(records, snapshot)
+    if previous or gateway is None:
+        return previous, at
+    events = gateway.bank_payout_events(account_id=snapshot.account_id)
+    return _bank_history(events, snapshot)
+
+
+def _bank_matches(current, snapshot, operation, allocations):
+    from .payout_execution import _operation_metadata
+
+    account = current.account
+    return (
+        in_this_environment(account)
+        and account.platform_id and account.provider_mode == current.provider_mode == operation.provider_mode
+        and snapshot.account_id == account.provider_account_id == operation.account_scope
+        and snapshot.livemode is (current.provider_mode == "live")
+        and snapshot.payout_id.startswith("po_") and len(snapshot.payout_id) <= 255
+        and current.provider_payout_id in ("", snapshot.payout_id)
+        and operation.provider_object_id in ("", snapshot.payout_id)
+        and snapshot.amount_minor == current.amount_minor == operation.amount_minor
+        and sum(row.amount_eur_cents for row in allocations) == current.amount_minor
+        and snapshot.currency == current.currency == operation.currency == "EUR"
+        and snapshot.method == current.method == "standard" and snapshot.automatic is False
+        and snapshot.destination and snapshot.destination == current.external_account_id
+        and (not current.balance_transaction_id
+             or snapshot.balance_transaction_id == current.balance_transaction_id)
+        and operation.status in ("committed", "unknown", "accepted")
+        and operation.attempt_id in {row.attempt_id for row in allocations}
+        and all(
+            row.payout.traveler_id == account.traveler_id
+            and row.payout.provider_mode == current.provider_mode
+            and row.payout.payout_currency == current.currency
+            and row.payout.active_instruction_version_id
+            and row.payout.active_instruction_version.stripe_account_id == account.pk
+            and row.attempt_id and row.attempt.payout_id == row.payout_id
+            and row.attempt.provider_mode == current.provider_mode
+            and row.attempt.instruction_version_id == row.payout.active_instruction_version_id
+            for row in allocations
         )
-        if current.provider_payout_id and current.provider_payout_id != snapshot.payout_id:
-            raise ProviderError(
-                "Stripe returned a different payout for this operation identity."
-            )
-        first = current.submitted_at is None
-        StripeDisbursement.objects.filter(pk=current.pk).update(
-            provider_payout_id=snapshot.payout_id,
-            balance_transaction_id=snapshot.balance_transaction_id[:255],
-            external_account_id=snapshot.destination[:255]
-            or current.external_account_id,
-            submitted_at=current.submitted_at or now,
-        )
-        PayoutProviderOperation.objects.filter(pk=operation.pk).update(
-            status="accepted",
-            provider_object_id=snapshot.payout_id,
-            provider_object_status=snapshot.status[:32],
-            provider_request_id=snapshot.request_id[:255],
-            balance_transaction_id=snapshot.balance_transaction_id[:255],
-            failure_code="",
-            retry_after=None,
-            last_request_at=now,
-        )
-        if first:
-            current.refresh_from_db()
-            payout_accounting.record_bank_payout_submitted(
-                disbursement=current, allocations=_active_allocations(current)
-            )
-            # Recorded as its own fact even when the aggregate is already
-            # `processing`: "the bank payout was submitted" is a different
-            # event from "the transfer was accepted", and the timeline is what
-            # an operator reads to tell them apart.
-            append_event_locked(
-                payout, previous=payout.status, reason="bank_payout_submitted"
-            )
-        _transition(
-            payout, target="processing", reason="bank_payout_submitted", code="processing"
-        )
-    return apply_bank_payout_observation(
-        StripeDisbursement.objects.get(pk=disbursement.pk), snapshot, observed_at=now
+        and _operation_metadata(operation, operation.attempt.payout).items() <= snapshot.metadata.items()
     )
 
 
-def apply_bank_payout_observation(disbursement, snapshot, *, observed_at=None) -> str:
-    """The single convergence point for every bank-payout status source.
+def apply_bank_payout_accepted(operation, disbursement, snapshot, *, gateway=None) -> str:
+    # A metadata search returns only the reversal id. Fetch it under this account.
+    if gateway and snapshot.status == "failed" and not snapshot.failure_balance_transaction_id:
+        current = gateway.retrieve_bank_payout(
+            account_id=disbursement.account.provider_account_id, payout_id=snapshot.payout_id
+        )
+        if current.status != "failed" or current.payout_id != snapshot.payout_id:
+            return "bank_payout_needs_reconciliation"
+        snapshot = current
+    return apply_bank_payout_observation(
+        disbursement, snapshot, operation=operation, gateway=gateway
+    )
 
-    Called with exactly the same arguments whether the fact arrived as an HTTP
-    response, a `payout.*` webhook, a polling job, a sweeper pass or an
-    operator's refresh. Ordering comes from the observation clock, never from
-    the order events happened to arrive in.
-    """
 
-    observed_at = observed_at or timezone.now()
+def apply_bank_payout_observation(
+    disbursement, snapshot, *, observed_at=None, operation=None, gateway=None
+) -> str:
+    """Converge HTTP, callback and poll results under the same aggregate locks."""
     target = PROVIDER_STATUS.get(snapshot.status)
     if target is None:
-        logger.warning(
-            "finance.bank_payout_unknown_status disbursement=%s status=%s",
-            disbursement.public_reference,
-            snapshot.status,
-        )
         return "unknown_provider_status"
-
+    observed_at = observed_at or timezone.now()
+    previous, paid_at = _failure_history(disbursement, snapshot, gateway)
     with transaction.atomic():
-        # Canonical lock order, and the reason this reads awkwardly: Deal
-        # lifecycle and Payout come *before* the disbursement, so the payout ids
-        # have to be read unlocked first. `apply_bank_payout_accepted` reaches
-        # these same two rows from an HTTP response while a `payout.*` webhook
-        # reaches them from here; taking them in opposite orders is a deadlock
-        # between two paths that will routinely run at the same moment.
-        payout_ids = sorted(
-            set(
-                StripeDisbursementAllocation.objects.filter(
-                    disbursement_id=disbursement.pk
-                ).values_list("payout_id", flat=True)
-            )
-        )
+        # Lock Deal and Payout before the bank rows, as dispatch does.
+        payout_ids = sorted(disbursement.allocations.filter(active=True).values_list("payout_id", flat=True))
+        if not payout_ids:
+            return "superseded_by_newer_observation"
         for payout_id in payout_ids:
             _locked_payout(payout_id)
-        current = StripeDisbursement.objects.select_for_update(no_key=True).get(
-            pk=disbursement.pk
-        )
-        if current.last_observed_at and current.last_observed_at > observed_at:
-            return "superseded_by_newer_observation"
+        current = StripeDisbursement.objects.select_for_update(no_key=True).get(pk=disbursement.pk)
         allocations = _active_allocations(current)
-        if not allocations:
-            allocations = list(
-                StripeDisbursementAllocation.objects.select_related("payout")
-                .filter(disbursement=current)
-                .order_by("pk")
-            )
-        # Membership revalidated after locking. Allocations are written only
-        # under the payout lock so this cannot change in practice, but a
-        # silently unlocked payout is not something to assume away.
-        for payout_id in sorted(
-            {row.payout_id for row in allocations} - set(payout_ids)
+        if (
+            current.status not in StripeDisbursement.LIVE_STATUSES
+            or sorted(row.payout_id for row in allocations) != payout_ids
+            or (current.status == "paid" and (operation or target != "failed"))
+            or (current.status == "in_transit" and target == "pending")
         ):
-            _locked_payout(payout_id)
+            return "superseded_by_newer_observation"
+        bank = current.operations.select_for_update(no_key=True).get(kind="bank_payout_create")
+        if (
+            (operation and operation.pk != bank.pk)
+            or (not operation and not current.provider_payout_id)
+            or not _bank_matches(current, snapshot, bank, allocations)
+        ):
+            return "bank_payout_identity_mismatch"
+        if current.status == target:
+            return "bank_payout_observed"
+        if target == "failed" and (
+            not snapshot.failure_balance_transaction_id.startswith("txn_")
+            or snapshot.failure_balance_transaction_id == current.balance_transaction_id
+            or previous == "conflict"
+            or (not current.paid_at and not previous)
+            or (current.paid_at and previous in ("pending", "in_transit"))
+        ):
+            return "bank_payout_needs_reconciliation"
 
-        was_paid = current.status == StripeDisbursement.Status.PAID
+        first = current.submitted_at is None
+        was_paid = current.status == "paid"
         fields = {
+            "submitted_at": current.submitted_at or observed_at,
             "status": target,
-            "provider_payout_id": snapshot.payout_id[:255],
+            "provider_payout_id": snapshot.payout_id,
             "failure_code": snapshot.failure_code[:64],
-            "failure_balance_transaction_id": snapshot.failure_balance_transaction_id[
-                :255
-            ],
+            "failure_balance_transaction_id": snapshot.failure_balance_transaction_id[:255],
             "last_observed_at": observed_at,
-            "observation_generation": int(current.observation_generation) + 1,
+            "observation_generation": current.observation_generation + 1,
         }
         if snapshot.balance_transaction_id:
             fields["balance_transaction_id"] = snapshot.balance_transaction_id[:255]
@@ -572,10 +636,11 @@ def apply_bank_payout_observation(disbursement, snapshot, *, observed_at=None) -
         if target == StripeDisbursement.Status.PAID:
             fields["paid_at"] = current.paid_at or observed_at
             note = "bank_payout_paid"
-        elif target == StripeDisbursement.Status.FAILED and was_paid:
+        elif target == StripeDisbursement.Status.FAILED and (was_paid or previous == "paid"):
             # A genuine late bank return. The paid history is preserved and a
             # compensating entry restores the obligation.
             fields["status"] = StripeDisbursement.Status.RETURNED
+            fields["paid_at"] = current.paid_at or paid_at
             fields["returned_at"] = observed_at
             note = "bank_payout_returned"
         elif target in (
@@ -591,19 +656,43 @@ def apply_bank_payout_observation(disbursement, snapshot, *, observed_at=None) -
         StripeDisbursement.objects.filter(pk=current.pk).update(**fields)
         current.refresh_from_db()
 
-        if note == "bank_payout_paid" and not was_paid:
+        bank.provider_object_status = snapshot.status
+        if first:
+            bank.status = "accepted"
+            bank.provider_object_id = snapshot.payout_id
+            bank.provider_request_id = snapshot.request_id[:255]
+            bank.balance_transaction_id = snapshot.balance_transaction_id[:255]
+            bank.failure_code = ""
+            bank.retry_after = None
+            bank.last_request_at = observed_at
+            bank.save()
+            payout_accounting.record_bank_payout_submitted(
+                disbursement=current, allocations=allocations
+            )
+            for allocation in allocations:
+                payout = allocation.payout
+                append_event_locked(payout, previous=payout.status, reason="bank_payout_submitted")
+        else:
+            bank.save(update_fields=["provider_object_status"])
+        if not was_paid and current.paid_at:
             payout_accounting.record_bank_payout_paid(
                 disbursement=current, allocations=allocations
             )
-        elif note == "bank_payout_returned":
+            if note == "bank_payout_returned":
+                # Replay the missed settlement without sending a stale “paid” alert.
+                for allocation in allocations:
+                    _apply_payout_side(
+                        allocation, note="bank_payout_paid", snapshot=snapshot,
+                        at=current.paid_at, historical=True,
+                    )
+        if note == "bank_payout_returned":
             payout_accounting.record_bank_payout_returned(
                 disbursement=current, allocations=allocations
             )
         elif note in ("bank_payout_failed", "bank_payout_canceled"):
-            if current.submitted_at is not None:
-                payout_accounting.record_bank_payout_failed(
-                    disbursement=current, allocations=allocations
-                )
+            payout_accounting.record_bank_payout_failed(
+                disbursement=current, allocations=allocations
+            )
 
         if note in ("bank_payout_returned", "bank_payout_failed", "bank_payout_canceled"):
             # The transferred money is back in the connected account, so the
@@ -631,7 +720,7 @@ _PAYOUT_TARGET = {
 }
 
 
-def _apply_payout_side(allocation, *, note: str, snapshot, at) -> None:
+def _apply_payout_side(allocation, *, note: str, snapshot, at, historical=False) -> None:
     payout = Payout.objects.select_for_update(no_key=True).get(pk=allocation.payout_id)
     target = _PAYOUT_TARGET.get(note)
     if note == "bank_payout_observed" and snapshot.status == "in_transit":
@@ -666,7 +755,7 @@ def _apply_payout_side(allocation, *, note: str, snapshot, at) -> None:
             attempt.status = PayoutAttempt.Status.SUCCEEDED
             attempt.result_at = at
             attempt.save(update_fields=["status", "result_at"])
-        _transition(payout, target="paid", reason="bank_payout_paid", code="paid")
+        _transition(payout, target="paid", reason="bank_payout_paid", code="" if historical else "paid")
         return
     if note == "bank_payout_observed" and snapshot.status == "in_transit":
         payout.sent_at = payout.sent_at or at
@@ -757,8 +846,7 @@ def _bind_bank_payout_by_metadata(operation, disbursement, *, gateway) -> str:
         return f"bank_payout_unavailable:{exc.code}"
     if found is None:
         return f"bank_payout_not_found:{disbursement.status}"
-    apply_bank_payout_accepted(operation, disbursement, found)
-    return "bank_payout_recovered_by_search"
+    return apply_bank_payout_accepted(operation, disbursement, found, gateway=gateway)
 
 
 def reconcile_payout(payout_id: int, *, gateway=None) -> str:
@@ -845,7 +933,7 @@ def reconcile_payout(payout_id: int, *, gateway=None) -> str:
         except ProviderUnavailable as exc:
             notes.append(f"bank_payout_unavailable:{exc.code}")
             continue
-        notes.append(apply_bank_payout_observation(disbursement, snapshot))
+        notes.append(apply_bank_payout_observation(disbursement, snapshot, gateway=gateway))
     return ",".join(notes) or "nothing_to_reconcile"
 
 
