@@ -38,6 +38,7 @@ from apps.core.event_resources import deal_resources
 from apps.core.phase4_policy import HandoverPolicy, phase4_policy
 from apps.deals import lifecycle
 from apps.deals.models import Deal, DealEvent
+from apps.deals.recipient import recipient_is_traveler
 from apps.matching.find_travelers import first_name
 
 from .codes import (
@@ -357,6 +358,11 @@ def _arm_recipient_notification(
             "handover.release_without_recipient deal=%s code=%s", deal.pk, code.pk
         )
         return
+    if recipient_is_traveler(recipient.email, deal.traveler.email):
+        raise HandoverError(
+            "The recipient email now belongs to the traveler. Contact support.",
+            code="recipient_is_traveler",
+        )
     message = enqueue_message(
         kind=OutboundMessage.Kind.RECIPIENT_DELIVERY_CODE,
         key=f"recipient_delivery_code:{deal.pk}:{code.pk}",

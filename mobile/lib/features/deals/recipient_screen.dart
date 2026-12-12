@@ -28,6 +28,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/api/error_codes.dart';
 import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
@@ -142,7 +143,13 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
       context.pop();
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() => _errors = FieldErrorMap.from(error));
+      setState(() {
+        _errors = error.code == ApiErrorCode.recipientIsTraveler
+            ? FieldErrorMap({
+                'email': [l.recipientIsTraveler],
+              })
+            : FieldErrorMap.from(error);
+      });
       if (_errors.isEmpty) AppSnack.failure(context, error);
       if (error.code.impliesStaleClientState) refreshVolatileState(ref);
     } finally {
@@ -226,10 +233,17 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
                     enabled: !locked,
                     errorText: _errors['email'],
                     helper: l.recipientEmailHelp,
+                    onChanged: (_) {
+                      if (_errors['email'] != null) {
+                        setState(() => _errors = _errors.without(['email']));
+                      }
+                    },
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     validator: validators.email,
                   ),
+
+                  const SizedBox(height: AppSpace.sm),
 
                   // Directly under the address it governs: this row decides
                   // what language arrives at that mailbox, not what language

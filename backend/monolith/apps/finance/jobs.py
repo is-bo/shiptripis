@@ -506,6 +506,9 @@ def handle_delivery_code_release(payload: dict) -> str:
         # ERROR alert for correct behaviour.
         return f"refused_{exc.code}"
     except HandoverError as exc:
+        if exc.code == "recipient_is_traveler":
+            # The recipient is locked after pickup. A retry cannot fix the address.
+            raise PermanentJobError(str(exc), code=exc.code) from exc
         # `delivery_code_buffer_open` means this fired early. Retrying with
         # backoff is exactly right; the state check is the authority, not the
         # schedule.

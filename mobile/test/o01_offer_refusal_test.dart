@@ -237,43 +237,26 @@ void main() {
       },
     );
 
-    testWidgets('the traveler is sent to set up their euro payout account', (
+    testWidgets('the traveler can accept a euro offer before account setup', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        meIsSender: false,
-        accept: (_) => _refused('payout_account_required'),
-      );
+      final backend = await _pump(tester, meIsSender: false);
       final l = _l(tester);
       await _tapAccept(tester, l);
-
-      expect(find.text(l.offerPayoutAccountTitle), findsOneWidget);
-      expect(find.text(l.offerPayoutAccountTraveler), findsOneWidget);
-      expect(find.text(l.payoutActionSetupEur), findsOneWidget);
+      expect(backend.to('POST', '/api/offers/5/accept'), hasLength(1));
+      expect(find.textContaining('at ${Routes.deal}'), findsOneWidget);
+      expect(find.text(l.payoutActionSetupEur), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
-
-      await tester.tap(find.text(l.payoutActionSetupEur));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('at ${Routes.profilePayoutMethods}'),
-        findsOneWidget,
-      );
     });
 
-    testWidgets('the sender is told the traveler has no euro payout account', (
+    testWidgets('the sender can pay before the traveler finishes euro setup', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        meIsSender: true,
-        accept: (_) => _refused('payout_account_required'),
-      );
+      final backend = await _pump(tester, meIsSender: true);
       final l = _l(tester);
       await _tapAccept(tester, l);
-
-      expect(find.text(l.offerPayoutAccountSenderTitle), findsOneWidget);
-      expect(find.text(l.offerPayoutAccountSender), findsOneWidget);
+      expect(backend.to('POST', '/api/offers/5/accept'), hasLength(1));
+      expect(find.textContaining('at ${Routes.dealPayment}'), findsOneWidget);
       expect(find.text(l.offerChoosePayoutCurrency), findsNothing);
     });
 

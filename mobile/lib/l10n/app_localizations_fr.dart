@@ -1586,22 +1586,6 @@ class LFr extends L {
       'Le voyageur n’a pas encore choisi comment être payé : ce prix ne peut donc pas être accepté. Réessayez un peu plus tard ou choisissez un autre voyageur.';
 
   @override
-  String get offerPayoutAccountTitle =>
-      'Configurez votre compte de versement en euros';
-
-  @override
-  String get offerPayoutAccountTraveler =>
-      'Pour accepter des livraisons payées en euros, terminez la configuration de votre compte de versement Stripe. Cela ne prend que quelques minutes.';
-
-  @override
-  String get offerPayoutAccountSenderTitle =>
-      'Le voyageur n’est pas encore prêt à être payé';
-
-  @override
-  String get offerPayoutAccountSender =>
-      'Il doit terminer la configuration de son compte de versement en euros. Réessayez plus tard ou choisissez un autre voyageur.';
-
-  @override
   String get offerFundingUnavailableSenderTitle =>
       'Le paiement n’est pas possible pour ce voyageur pour le moment';
 
@@ -1777,6 +1761,14 @@ class LFr extends L {
 
   @override
   String get recipientEmail => 'E-mail du destinataire';
+
+  @override
+  String get recipientIsTraveler =>
+      'C’est l’e-mail du voyageur. Saisissez celui du destinataire.';
+
+  @override
+  String get recipientEmailConflictAfterPickup =>
+      'L’adresse e-mail du destinataire appartient désormais au voyageur. Contactez l’assistance pour la corriger.';
 
   @override
   String get recipientEmailHelp =>
@@ -7434,10 +7426,6 @@ class LFr extends L {
   @override
   String get paymentPayoutPreferenceRequired =>
       'Le paiement pourra commencer dès que le voyageur aura choisi une devise de versement.';
-
-  @override
-  String get paymentPayoutAccountRequired =>
-      'Le voyageur doit terminer la configuration de son compte de versement en euros avant que vous puissiez payer. Réessayez plus tard.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

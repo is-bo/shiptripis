@@ -1,5 +1,4 @@
-/// P-series: how a posting deposit is used on the deal balance, and the
-/// `payout_account_required` refusal at checkout.
+/// P-series: posting deposit credit and euro checkout before payout setup.
 ///
 /// A deposit paid in dinars cannot go to a traveler paid in euros, so the
 /// server reports it as counting toward Wassla's fee, states the currency it
@@ -27,8 +26,6 @@ Map<String, dynamic> _order({
   String currency = 'EUR',
   int unused = 0,
   int credit = 700,
-  List<Map<String, dynamic>>? providers,
-  String? reason,
 }) => {
   'public_reference': _reference,
   'purpose': 'deal_balance',
@@ -43,19 +40,16 @@ Map<String, dynamic> _order({
   'outstanding_eur_cents': 4200,
   'deal_id': 7,
   'checkout_state': 'ready',
-  'payment_options_reason': reason,
-  'providers':
-      providers ??
-      [
-        {
-          'provider': 'stripe',
-          'available': true,
-          'payment_currency': 'EUR',
-          'settlement_amount_minor': 4200,
-          'settlement_amount_exponent': 2,
-          'supports_guest_payment': true,
-        },
-      ],
+  'providers': [
+    {
+      'provider': 'stripe',
+      'available': true,
+      'payment_currency': 'EUR',
+      'settlement_amount_minor': 4200,
+      'settlement_amount_exponent': 2,
+      'supports_guest_payment': true,
+    },
+  ],
 };
 
 FakeBackend _backend(Map<String, dynamic> order) => FakeBackend()
@@ -196,28 +190,22 @@ void main() {
     );
   }
 
-  testWidgets('a payout account requirement is said at checkout', (
-    tester,
-  ) async {
-    await pumpApp(
-      tester,
-      const DealPaymentScreen(dealId: 7),
-      container: containerFor(
-        _backend(
-          _order(
-            kind: '',
-            credit: 0,
-            providers: const [],
-            reason: 'payout_account_required',
-          ),
-        ),
-      ),
-      device: _phone,
-    );
-    await tester.pumpAndSettle();
-    final l = lookupL(const Locale('en'));
+  testWidgets(
+    'euro checkout offers card payment before traveler payout setup',
+    (tester) async {
+      await pumpApp(
+        tester,
+        const DealPaymentScreen(dealId: 7),
+        container: containerFor(_backend(_order(kind: '', credit: 0))),
+        device: _phone,
+      );
+      await tester.pumpAndSettle();
+      final l = lookupL(const Locale('en'));
 
-    expect(find.text(l.paymentPayoutAccountRequired), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text(l.paymentProviderStripe), findsOneWidget);
+      expect(find.text(l.paymentProviderStripeSubtitle), findsOneWidget);
+      expect(find.text(l.payoutActionSetupEur), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
