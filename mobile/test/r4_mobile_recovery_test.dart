@@ -145,6 +145,7 @@ void main() {
       await tester.tap(add);
       await tester.pumpAndSettle();
       expect(find.text('front.jpg'), findsOneWidget);
+      expect(picker.imageBounds.single, (2560.0, 2560.0));
       picker.onPick = (_) async => _MissingFile();
       await tester.tap(find.text('front.jpg'));
       await tester.pumpAndSettle();

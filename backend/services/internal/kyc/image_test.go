@@ -2,6 +2,7 @@ package kyc
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -9,6 +10,7 @@ import (
 	"image/color"
 	stdjpeg "image/jpeg"
 	"image/png"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -184,5 +186,46 @@ func TestImageBoundsAndAnimation(t *testing.T) {
 	var out imageBuffer
 	if _, err := out.Write(make([]byte, MaxImageBytes+1)); !errors.Is(err, errBadSize) || out.buf.Len() != 0 {
 		t.Fatalf("over-limit data written: %v", err)
+	}
+}
+
+func TestPhonePhotoFitsAfterBoundedReencoding(t *testing.T) {
+	photo := image.NewGray(image.Rect(0, 0, 3600, 3000))
+	_, _ = rand.NewChaCha8([32]byte{}).Read(photo.Pix)
+	var raw bytes.Buffer
+	if err := stdjpeg.Encode(&raw, photo, &stdjpeg.Options{Quality: 80}); err != nil {
+		t.Fatal(err)
+	}
+	if raw.Len() < 6<<20 || int64(raw.Len()) > MaxImageBytes {
+		t.Fatalf("invalid phone fixture size %d", raw.Len())
+	}
+	original, err := stdjpeg.Decode(bytes.NewReader(raw.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stdjpeg.Encode(&imageBuffer{}, original, &stdjpeg.Options{Quality: 95}); !errors.Is(err, errBadSize) {
+		t.Fatalf("expected the first encode to overflow, got %v", err)
+	}
+	clean, err := normalizeUpload(t.Context(), raw.Bytes(), "jpeg")
+	if err != nil || clean.Size() > MaxImageBytes {
+		t.Fatalf("photo did not fit: %v", err)
+	}
+	config, err := stdjpeg.DecodeConfig(clean)
+	if err != nil || config.Width != 3600 || config.Height != 3000 {
+		t.Fatalf("lost resolution: %v %v", config, err)
+	}
+}
+
+func TestDecodeLimitHonorsCancellationAndReleasesOnError(t *testing.T) {
+	decodeSlot <- struct{}{}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := normalizeUpload(ctx, nil, "jpeg")
+	<-decodeSlot
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("busy decoder did not honor cancellation: %v", err)
+	}
+	if _, err := normalizeUpload(t.Context(), nil, "jpeg"); !errors.Is(err, errBadContent) || len(decodeSlot) != 0 {
+		t.Fatalf("malformed upload held a decode slot: %v", err)
 	}
 }

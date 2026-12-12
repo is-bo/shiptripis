@@ -92,6 +92,8 @@ class _KycScreenState extends ConsumerState<KycScreen> {
             PickPurpose.identityDocument,
             source: selfie ? ImageSource.camera : ImageSource.gallery,
             preferredCameraDevice: CameraDevice.front,
+            maxWidth: KycLimits.maxImageSide,
+            maxHeight: KycLimits.maxImageSide,
             imageQuality: 92,
           );
       if (picked == null ||
