@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from django.db import transaction
+from django.db.models import Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -318,18 +319,28 @@ class ParcelImpact:
         }
 
 
-def _last_accepted(deal) -> Consent | None:
-    """The answer of the latest change this deal's sender accepted that applied."""
+def applied_consents():
+    """A sender's yes only changes the contract once the trip actually moves."""
+    return Consent.objects.filter(
+        state=Consent.State.ACCEPTED, change__status=Change.Status.APPLIED,
+    ).order_by("change__applied_at", "pk")
 
-    return (
-        Consent.objects.filter(
-            deal=deal,
-            state=Consent.State.ACCEPTED,
-            change__status=Change.Status.APPLIED,
-        )
-        .order_by("-change__applied_at", "-pk")
-        .first()
-    )
+
+def applied_consents_prefetch():
+    return Prefetch("schedule_change_consents", queryset=applied_consents(), to_attr="applied_consents")
+
+
+def effective_pickup_at(deal) -> datetime | None:
+    """Keep the agreed lead time relative to the accepted departure."""
+    original = deal.agreed_pickup_at
+    if original is None:
+        return None
+    consents = getattr(deal, "applied_consents", None)
+    if consents is None:
+        consents = list(applied_consents().filter(deal=deal))
+    if not consents:
+        return original
+    return original + (consents[-1].pickup_after - consents[0].pickup_before)
 
 
 def _agreed_arrival(deal, accepted: Consent | None, *, current: datetime) -> datetime:
@@ -411,7 +422,7 @@ def classify(
         deal.pk: deal
         for deal in Deal.objects.filter(pk__in=carrying).select_related(
             "delivery_request", "match", "accepted_offer"
-        )
+        ).prefetch_related(applied_consents_prefetch())
     }
     impacts = []
     for deal_id in sorted(carrying):
@@ -419,7 +430,7 @@ def classify(
         deal = deals[deal_id]
         pickup, dropoff = legs[0], legs[-1]
         pickup_position = old[pickup].position
-        agreed_pickup = deal.agreed_pickup_at
+        agreed_pickup = effective_pickup_at(deal)
         arrives_after_pickup = False
         if (
             pickup_position
@@ -438,7 +449,7 @@ def classify(
         arrival_before = old[dropoff].arrive_at or old[dropoff].depart_at
         arrival_after = new[dropoff].arrive_at or new[dropoff].depart_at
         pickup_before, pickup_after = old[pickup].depart_at, new[pickup].depart_at
-        accepted = _last_accepted(deal)
+        accepted = deal.applied_consents[-1] if deal.applied_consents else None
         agreed = _agreed_arrival(deal, accepted, current=arrival_before)
         deadline = deal.delivery_request.deadline_at
         impact = ParcelImpact(

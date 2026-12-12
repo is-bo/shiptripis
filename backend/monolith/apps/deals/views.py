@@ -100,6 +100,7 @@ def _deal_error_response(exc: Exception) -> Response:
 
 def _party_deals(user_id: int):
     """The list queryset. Kept to a bounded number of queries on purpose."""
+    from apps.trips.schedule_changes import applied_consents_prefetch
 
     return (
         Deal.objects.filter(Q(sender_id=user_id) | Q(traveler_id=user_id))
@@ -110,6 +111,7 @@ def _party_deals(user_id: int):
             "delivery_request",
         )
         .prefetch_related(
+            applied_consents_prefetch(),
             Prefetch(
                 "leg_allocations",
                 queryset=DealLegAllocation.objects.select_related("journey_leg"),

@@ -125,10 +125,11 @@ def no_show_window(deal, *, now: datetime | None = None) -> NoShowWindow:
         return NoShowWindow(False, NO_SHOW_DEAL_NOT_ACTIVE)
     if deal.no_show_party:
         return NoShowWindow(False, NO_SHOW_ALREADY_RECORDED)
-    if deal.agreed_pickup_at is None:
+    pickup_at = deal.effective_pickup_at
+    if pickup_at is None:
         return NoShowWindow(False, NO_SHOW_PICKUP_TIME_UNKNOWN)
-    if now < deal.agreed_pickup_at:
-        return NoShowWindow(False, NO_SHOW_TOO_EARLY, deal.agreed_pickup_at)
+    if now < pickup_at:
+        return NoShowWindow(False, NO_SHOW_TOO_EARLY, pickup_at)
     return NoShowWindow(True)
 
 

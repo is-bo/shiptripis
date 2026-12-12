@@ -259,6 +259,47 @@ class ClassificationTests(ScheduleWorld, TestCase):
             self.deal_b.pk: ["shift", "pickup"],
         }
 
+    def _check_pickup(self, minutes):
+        from apps.deals.cancellation import build_quote
+        from apps.deals.serializers import DealSummarySerializer
+        from apps.problems.services import no_show_window
+
+        deal = self.deal_b
+        original = deal.agreed_pickup_at
+        new_time = original + timedelta(minutes=minutes)
+        response = self.propose(self.later(minutes, self.first, self.second))
+        assert response.status_code == 201, response.data
+        self.answer(self.other_client, deal, "accept")
+        assert deal.effective_pickup_at == original
+        self.answer(self.sender_client, self.deal_a, "accept")
+        deal.refresh_from_db()
+        assert deal.agreed_pickup_at == original
+        assert deal.effective_pickup_at == new_time
+        assert timezone.datetime.fromisoformat(DealSummarySerializer(deal).data["agreed_pickup_at"]) == new_time
+        assert no_show_window(deal, now=new_time - timedelta(seconds=1)).available_at == new_time
+        assert no_show_window(deal, now=new_time).allowed
+        cutoff = new_time - timedelta(hours=24)
+        with transaction.atomic():
+            aggregate = lock_deal_lifecycle(deal.pk)
+            for instant in (original - timedelta(hours=24), cutoff - timedelta(seconds=1), cutoff):
+                quote = build_quote(aggregate=aggregate, actor_id=deal.sender_id, at=instant)
+                assert quote.agreed_pickup_at == new_time
+                assert quote.cutoff_at == cutoff
+                assert quote.is_late == (instant >= cutoff)
+        deal.pickup_confirmed_at = new_time
+        assert not no_show_window(deal, now=new_time).allowed
+
+    def test_later_pickup_moves_both_boundaries(self):
+        self._check_pickup(420)
+
+    def test_earlier_pickup_moves_both_boundaries(self):
+        self._check_pickup(-420)
+
+    def test_declining_preserves_the_original_pickup(self):
+        self.propose(self.later(420))
+        self.answer(self.other_client, self.deal_b, "decline")
+        assert self.deal_b.effective_pickup_at == self.deal_b.agreed_pickup_at
+
     def test_an_accepted_change_becomes_the_new_baseline(self):
         change = self.propose(self.later(420)).json()
         self.answer(self.sender_client, self.deal_a, "accept")
