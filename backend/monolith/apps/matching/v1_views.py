@@ -11,6 +11,7 @@ import logging
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -24,6 +25,7 @@ from apps.admin_panel.permissions import CanViewMatches
 from apps.admin_panel.staff_api import StaffAPIView
 from apps.finance.services import FundingRefused
 from apps.core.business_settings import NoActiveBusinessSettings
+from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.core.marketplace_policy import InvalidMarketplacePolicy
 from apps.deals.serializers import DealSerializer
 from apps.parcels.models import DeliveryRequest
@@ -46,6 +48,7 @@ from .serializers import (
     RaiseOfferV1Serializer,
     FindTravelersQuerySerializer,
     OfferAcceptV1Serializer,
+    OfferConfirmTotalSerializer,
     OfferSerializer,
     PricingQuoteV1Serializer,
     SenderProposeV1Serializer,
@@ -59,6 +62,7 @@ from .v1_services import (
     OfferStateError,
     V1OfferError,
     accept_offer,
+    confirm_traveler_total,
     counter_offer,
     create_sender_offer,
     raise_offer,
@@ -92,7 +96,7 @@ def _domain_error_response(exc: Exception) -> Response:
         response_status = status.HTTP_409_CONFLICT
     elif isinstance(exc, NoActiveBusinessSettings):
         response_status = status.HTTP_503_SERVICE_UNAVAILABLE
-    elif isinstance(exc, (InvalidPhase2Policy, InvalidMarketplacePolicy)):
+    elif isinstance(exc, (InvalidPhase2Policy, InvalidMarketplacePolicy, InvalidPhase4Policy)):
         response_status = status.HTTP_503_SERVICE_UNAVAILABLE
     elif isinstance(exc, PricingError):
         response_status = status.HTTP_409_CONFLICT
@@ -184,6 +188,7 @@ class CounterOfferV1View(APIView):
             V1OfferError,
             IntegrityError,
             NoActiveBusinessSettings,
+            InvalidPhase4Policy,
             InvalidPhase2Policy,
             InvalidMarketplacePolicy,
             PricingError,
@@ -225,6 +230,27 @@ class RaiseOfferV1View(APIView):
         )
 
 
+class OfferConfirmTotalView(APIView):
+    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
+
+    def post(self, request: Request, pk: int) -> Response:
+        serializer = OfferConfirmTotalSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        get_object_or_404(
+            Offer.objects.filter(Q(match__sender=request.user) | Q(match__traveler=request.user)),
+            pk=pk,
+        )
+        try:
+            offer = confirm_traveler_total(
+                pending_offer_id=pk,
+                actor=request.user,
+                **serializer.validated_data,
+            )
+        except (V1OfferError, NoActiveBusinessSettings, InvalidPhase4Policy, IntegrityError) as exc:
+            return _domain_error_response(exc)
+        return Response(OfferSerializer(offer, context={"request": request}).data)
+
+
 class OfferAcceptV1View(APIView):
     """Accept an offer, committing exactly the totals the acceptor confirmed.
 
@@ -257,6 +283,7 @@ class OfferAcceptV1View(APIView):
             V1OfferError,
             IntegrityError,
             NoActiveBusinessSettings,
+            InvalidPhase4Policy,
             InvalidPhase2Policy,
             InvalidMarketplacePolicy,
             PricingError,

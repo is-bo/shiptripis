@@ -713,6 +713,10 @@ class LAr extends L {
   String get requestCreated => 'تم النشر';
 
   @override
+  String get requestAlreadyCreated =>
+      'حُفظ طلبك السابق ولم تُطبَّق هذه التغييرات. راجع الطلب الأصلي قبل نشر طلب آخر.';
+
+  @override
   String get depositTitle => 'انشر طلبك';
 
   @override
@@ -1431,6 +1435,22 @@ class LAr extends L {
   String offerMoreThan(String amount) {
     return 'اعرض أكثر من $amount';
   }
+
+  @override
+  String offerLoweredBoost(String amount) {
+    return 'خفّض المُرسِل قيمة التعزيز. المجموع الجديد $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'يجب أن يؤكد المسافر المجموع الجديد أولاً.';
+
+  @override
+  String get notificationOfferTotalChanged => 'راجع المجموع الجديد';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'أدخل سعرًا آخر أو أكّد المجموع الجديد.';
 
   @override
   String get offerAccept => 'قبول';

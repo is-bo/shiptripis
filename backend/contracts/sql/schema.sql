@@ -3455,6 +3455,7 @@ CREATE TABLE public.matching_offer (
     sender_total_minor bigint,
     terms_snapshot jsonb NOT NULL,
     traveler_reward_minor bigint,
+    traveler_seen_total_minor bigint,
     CONSTRAINT matching_offer_base_amount_dzd_check CHECK ((base_amount_dzd >= 0)),
     CONSTRAINT matching_offer_base_fee_dzd_check CHECK ((base_fee_dzd >= 0)),
     CONSTRAINT matching_offer_commission_dzd_check CHECK ((commission_dzd >= 0)),
@@ -3463,6 +3464,7 @@ CREATE TABLE public.matching_offer (
     CONSTRAINT matching_offer_sender_total_minor_check CHECK ((sender_total_minor >= 0)),
     CONSTRAINT matching_offer_total_dzd_check CHECK ((total_dzd >= 0)),
     CONSTRAINT matching_offer_traveler_reward_minor_check CHECK ((traveler_reward_minor >= 0)),
+    CONSTRAINT matching_offer_traveler_seen_total_minor_check CHECK ((traveler_seen_total_minor >= 0)),
     CONSTRAINT offer_economics_consistent CHECK (((((currency)::text = 'DZD'::text) AND ((economics_version)::text = 'legacy_dzd'::text)) OR ((base_amount_dzd = 0) AND (base_fee_dzd = 0) AND (business_settings_version_id IS NOT NULL) AND (commission_dzd = 0) AND (commission_rate_bps >= 0) AND (commission_rate_bps <= 10000) AND ((currency)::text = 'EUR'::text) AND ((economics_version)::text = 'v1_eur'::text) AND (platform_fee_minor >= 0) AND (sender_total_minor = (traveler_reward_minor + platform_fee_minor)) AND (total_dzd = 0) AND (traveler_reward_minor > 0))))
 );
 
@@ -3747,7 +3749,10 @@ CREATE TABLE public.parcels_request (
     updated_at timestamp with time zone NOT NULL,
     sender_id bigint NOT NULL,
     target_traveler_id bigint,
-    tracking_number character varying(12) NOT NULL
+    tracking_number character varying(12) NOT NULL,
+    client_operation_hash character varying(64) NOT NULL,
+    client_operation_key character varying(64) NOT NULL,
+    client_operation_pricing jsonb
 );
 
 
@@ -9723,6 +9728,13 @@ CREATE INDEX outbound_smtp_failure_idx ON public.notification_outbound_message U
 --
 
 CREATE INDEX outbound_transport_idx ON public.notification_outbound_message USING btree (transport_event_id);
+
+
+--
+-- Name: parcel_unique_client_operation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX parcel_unique_client_operation ON public.parcels_request USING btree (sender_id, client_operation_key) WHERE (NOT ((client_operation_key)::text = ''::text));
 
 
 --

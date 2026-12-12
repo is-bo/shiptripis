@@ -1413,6 +1413,12 @@ abstract class L {
   /// **'Posted'**
   String get requestCreated;
 
+  /// No description provided for @requestAlreadyCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.'**
+  String get requestAlreadyCreated;
+
   /// No description provided for @depositTitle.
   ///
   /// In en, this message translates to:
@@ -2612,6 +2618,30 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Offer more than {amount}'**
   String offerMoreThan(String amount);
+
+  /// No description provided for @offerLoweredBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender lowered the Boost. New total {amount}.'**
+  String offerLoweredBoost(String amount);
+
+  /// No description provided for @offerTravelerMustConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler must confirm the new total first.'**
+  String get offerTravelerMustConfirm;
+
+  /// No description provided for @notificationOfferTotalChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your new total'**
+  String get notificationOfferTotalChanged;
+
+  /// No description provided for @offerChooseDifferentPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a different price or confirm the new total.'**
+  String get offerChooseDifferentPrice;
 
   /// No description provided for @offerAccept.
   ///

@@ -731,6 +731,10 @@ class LFr extends L {
   String get requestCreated => 'Publié';
 
   @override
+  String get requestAlreadyCreated =>
+      'Votre première demande a été enregistrée. Ces modifications n’ont pas été appliquées. Consultez la demande initiale avant d’en publier une autre.';
+
+  @override
   String get depositTitle => 'Publiez votre demande';
 
   @override
@@ -1453,6 +1457,22 @@ class LFr extends L {
   String offerMoreThan(String amount) {
     return 'Proposez plus de $amount';
   }
+
+  @override
+  String offerLoweredBoost(String amount) {
+    return 'L’expéditeur a réduit le Boost. Votre nouveau total est de $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'Le voyageur doit d’abord confirmer le nouveau total.';
+
+  @override
+  String get notificationOfferTotalChanged => 'Vérifiez votre nouveau total';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'Saisissez un autre prix ou confirmez le nouveau total.';
 
   @override
   String get offerAccept => 'Accepter';

@@ -64,6 +64,23 @@ PROJECTION_FIELDS = (
 )
 
 
+def needs_traveler_confirmation(offer: Offer, total: int | None) -> bool:
+    """A lower projected payout needs consent from the traveler who proposed it."""
+
+    return (
+        offer.proposed_by == Offer.ProposedBy.TRAVELER
+        and offer.economics_version == Offer.EconomicsVersion.V1_EUR
+        and offer.status == Offer.Status.PENDING
+        and offer.traveler_seen_total_minor is not None
+        and total is not None
+        and total < offer.traveler_seen_total_minor
+    )
+
+
+def total_change_key(offer_id: int, total: int) -> str:
+    return f"confirm-total:{offer_id}:{total}"
+
+
 def commitment_terms(offer: Offer, boost) -> DealTermsSnapshot:
     """The `DealTermsSnapshot` accepting `offer` with `boost` writes. Unsaved.
 

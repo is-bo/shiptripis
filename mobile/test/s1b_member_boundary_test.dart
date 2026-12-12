@@ -375,6 +375,20 @@ void main() {
       );
     });
 
+    testWidgets(
+      'ending a sign-in removes the parcel draft before the next member posts',
+      (tester) async {
+        final phone = _Phone();
+        await phone.boot(tester);
+        final id = phone.core.current!.account.id;
+        await phone.tokens.writeRequestDraft(id, 'private draft');
+        await phone.endA();
+        await phone.signInB();
+        await _settle(tester);
+        expect(await phone.tokens.readRequestDraft(id), isNull);
+      },
+    );
+
     testWidgets('a late payout page of A cannot appear in B’s payout history', (
       tester,
     ) async {

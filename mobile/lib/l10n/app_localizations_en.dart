@@ -720,6 +720,10 @@ class LEn extends L {
   String get requestCreated => 'Posted';
 
   @override
+  String get requestAlreadyCreated =>
+      'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.';
+
+  @override
   String get depositTitle => 'Publish your request';
 
   @override
@@ -1435,6 +1439,22 @@ class LEn extends L {
   String offerMoreThan(String amount) {
     return 'Offer more than $amount';
   }
+
+  @override
+  String offerLoweredBoost(String amount) {
+    return 'The sender lowered the Boost. New total $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'The traveler must confirm the new total first.';
+
+  @override
+  String get notificationOfferTotalChanged => 'Review your new total';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'Enter a different price or confirm the new total.';
 
   @override
   String get offerAccept => 'Accept';

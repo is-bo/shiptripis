@@ -733,10 +733,13 @@ class RequestRepository {
     ),
   );
 
-  Future<CreatedRequest> create(DeliveryRequestDraft draft) async {
+  Future<CreatedRequest> create(
+    DeliveryRequestDraft draft, {
+    required String idempotencyKey,
+  }) async {
     final body = await _api.postObject(
       '/api/parcels/delivery/v1',
-      body: draft.toJson(),
+      body: {...draft.toJson(), 'idempotency_key': idempotencyKey},
     );
     final deposit = body['posting_deposit'];
     return CreatedRequest(
@@ -923,12 +926,25 @@ class MatchingRepository {
   Future<Offer> counter({
     required int offerId,
     required int travelerRewardEurCents,
+    Money? shownTravelerTotal,
   }) async => Offer.fromJson(
     await _api.postObject(
       '/api/offers/$offerId/counter',
-      body: {'traveler_reward_eur_cents': travelerRewardEurCents},
+      body: {
+        'traveler_reward_eur_cents': travelerRewardEurCents,
+        if (shownTravelerTotal != null)
+          'shown_traveler_total_minor': shownTravelerTotal.minorUnits,
+      },
     ),
   );
+
+  /// Confirm only the projected payout the traveler just saw.
+  Future<void> confirmTotal(int offerId, Money shownTotal) async {
+    await _api.postObject(
+      '/api/offers/$offerId/confirm-total',
+      body: {'traveler_total_minor': shownTotal.minorUnits},
+    );
+  }
 
   /// The sender replaces their own waiting offer with a strictly higher one.
   /// The old offer becomes `superseded` and the traveler is told once.

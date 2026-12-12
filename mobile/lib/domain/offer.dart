@@ -53,7 +53,15 @@ enum ProposedBy { traveler, sender, unknown }
 enum OfferParty { sender, traveler, unknown }
 
 /// The actions the server says this viewer may take right now.
-enum OfferAction { accept, counter, decline, withdraw, raise, unknown }
+enum OfferAction {
+  accept,
+  counter,
+  decline,
+  withdraw,
+  raise,
+  confirmTotal,
+  unknown,
+}
 
 /// Where an offer's Boost-inclusive totals come from.
 ///
@@ -116,6 +124,7 @@ class Offer {
     this.boostTravelerBonus,
     this.boostPlatformFee,
     this.travelerTotal,
+    this.travelerSeenTotal,
     this.senderTotalWithBoost,
     this.pricingVersion,
     this.businessSettingsVersionId,
@@ -161,6 +170,9 @@ class Offer {
       ),
       boostPlatformFee: Money.eurCentsOrNull(json['boost_platform_fee_minor']),
       travelerTotal: Money.eurCentsOrNull(json['traveler_total_minor']),
+      travelerSeenTotal: Money.eurCentsOrNull(
+        json['traveler_seen_total_minor'],
+      ),
       senderTotalWithBoost: Money.eurCentsOrNull(
         json['sender_total_with_boost_minor'],
       ),
@@ -235,6 +247,9 @@ class Offer {
   /// What the Traveler is paid, Boost included. Server-computed.
   final Money? travelerTotal;
 
+  /// What the traveler last agreed to for their own counteroffer.
+  final Money? travelerSeenTotal;
+
   /// What the sender owes, Boost and its commission included. Server-computed.
   final Money? senderTotalWithBoost;
 
@@ -275,6 +290,7 @@ class Offer {
   bool get hasTotals => travelerTotal != null && senderTotalWithBoost != null;
 
   bool get canAccept => allowedActions.contains(OfferAction.accept);
+  bool get canConfirmTotal => allowedActions.contains(OfferAction.confirmTotal);
   bool get canCounter => allowedActions.contains(OfferAction.counter);
   bool get canDecline => allowedActions.contains(OfferAction.decline);
   bool get canWithdraw => allowedActions.contains(OfferAction.withdraw);
