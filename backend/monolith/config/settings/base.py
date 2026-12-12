@@ -196,6 +196,7 @@ PASSWORD_HASHERS = [
 
 # --- DRF ---
 REST_FRAMEWORK = {
+    "EXCEPTION_HANDLER": "apps.core.api_errors.exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "apps.accounts.authentication.MemberJWTAuthentication",
     ),
