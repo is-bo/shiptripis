@@ -166,6 +166,7 @@ class AdminLocationSerializer(serializers.ModelSerializer):
 
 
 class AdminFlightProofSerializer(serializers.ModelSerializer):
+    leg_revision = serializers.DateTimeField(source="leg.updated_at", read_only=True)
     leg_position = serializers.IntegerField(source="leg.position", read_only=True)
     journey_id = serializers.IntegerField(source="leg.journey_id", read_only=True)
     traveler_id = serializers.IntegerField(
@@ -180,6 +181,7 @@ class AdminFlightProofSerializer(serializers.ModelSerializer):
             "journey_id",
             "traveler_id",
             "leg_position",
+            "leg_revision",
             "bucket",
             "object_key",
             "kind",
@@ -828,6 +830,10 @@ class AdminReviewSerializer(serializers.Serializer):
         if attrs["decision"] in REASON_REQUIRED and not attrs.get("reason", "").strip():
             raise serializers.ValidationError({"reason": "A reason is required."})
         return attrs
+
+
+class TicketReviewSerializer(AdminReviewSerializer):
+    expected_leg_revision = serializers.DateTimeField()
 
 
 class AdminSettingsCreateSerializer(serializers.Serializer):

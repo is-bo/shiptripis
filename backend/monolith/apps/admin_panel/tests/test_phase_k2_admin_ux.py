@@ -205,6 +205,7 @@ def test_flight_proof_decision_preserves_valid_queue_context(decision):
         "?status=pending&page=3&q=AH1006&unsafe=drop-me",
         {
             "decision": decision,
+            "expected_leg_revision": proof.leg.updated_at.isoformat(),
             "confirm": "on",
             "reason": "Flight details are unclear." if decision == "rejected" else "",
         },

@@ -267,6 +267,9 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 - Viewing a photo needs `view_evidence` (Trust, Super Admin) and every open is written to the audit log ("KYC evidence viewed"). If the private store is down the slot shows "temporarily unavailable, try again".
 
 ## What is ticket-proof verification?
+
+If a trip leg changed during review, reload the ticket and verify the updated details before deciding. A ticket uploaded during an edit must be uploaded again against the current trip.
+
 - Every flight leg and every sea leg of a journey needs an approved ticket proof. Road (driving) legs need none. Nobody is exempt. Sea legs are switched off by default.
 - Traveler screen: "Ticket proof". They upload a boarding pass, ticket or booking confirmation per leg. Kind options: Ticket, Boarding pass, Booking. Advice: show name, flight number, date and both airports (ferry: name, company, date, both ports).
 - Limits: JPEG, PNG or WebP, up to 10 MB; file content checked. Upload limit 20 per hour (shared media upload limit). A retry sent with the same one-time key does not duplicate.
@@ -1173,7 +1176,7 @@ Jobs are durable rows in the database (status `pending`, `running`, `succeeded`,
 - Payout: `payout_release_check` (at protection end: `eligible`, `blocked` or `frozen`), `payout_execute`, `payout_reconcile`, `payout_account_refresh`, `payout_sweep` (automatic EUR payout steps, execution off by default).
 - Deal lifecycle: `delivery_code_release` (after the 30 min buffer, emails the recipient), `protection_expiry` (ends the 48 h and completes the deal), `rating_reveal`.
 - Messages: `outbound_message`, `notification_dispatch` (send queued email and notices).
-- Marketplace: `discovery_route_alerts`, `leg_reminder` (nudge traveler to report progress), `schedule_change_settle`, `offer_response_reminder` and `offer_expiry` (unanswered offer, 6 h default).
+- Marketplace: `discovery_route_alerts`, `leg_reminder` (nudge traveler to report progress), `schedule_change_settle`, `journey_cancel_matches` (close negotiations after trip cancellation), `offer_response_reminder` and `offer_expiry` (unanswered offer, 6 h default).
 - AI helper: `admin_helper_call_prune` (call log kept 30 days), `admin_helper_action_expiry` (prepared change unconfirmed, 24 h default).
 - Profile photos: `profile_photo_object_delete` (deletes a stored photo once no member's photo names it; retried until storage confirms).
 - Daily host maintenance (03:15 UTC) only cleans login tokens, checks the event outbox for lost deliveries and runs approved retention commands. It never starts the finance or lifecycle workers.
@@ -1334,7 +1337,7 @@ Before paying, either party can cancel: the deal becomes `cancelled`, space free
 ## What changes at funding?
 - Deal `funded`; the funded time is stored. Prices stay as frozen at acceptance.
 - The lifecycle rules are copied onto the deal (30-minute buffer, 48-hour protection, review window, cancellation rules, code limits). A later settings change does not affect this deal.
-- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. It is used for the cancellation cutoff and no-show window.
+- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. When the sender accepts a new schedule and it takes effect, pickup shifts with the departure. The cancellation cutoff and no-show window use the revised pickup. The original agreement stays on file.
 - The funded arrival time is frozen (used as a payout floor; see Early arrival).
 - Any Boost paid is consumed (cleared from the request).
 - The sender's pickup code is created.

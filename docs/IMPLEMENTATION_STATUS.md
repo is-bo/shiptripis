@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Rescheduled pickup, ticket review and trip cancellation (2026-12-12)
+
+See the [phase record](PHASE_R4N_SCHEDULE_SAFETY.md).
+
 ## Traveler confirmation after a Boost reduction (2026-12-12)
 
 See the [phase record](PHASE_R4G_BOOST_CONFIRMATION.md).

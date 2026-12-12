@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import logging
 
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import (
     Exists,
     OuterRef,
@@ -616,28 +616,47 @@ class JourneyLegProofCreateView(APIView):
                 status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         try:
-            proof = JourneyLegProof.objects.create(
-                leg=leg,
-                bucket=bucket,
-                object_key=key,
-                content_type="image/jpeg",
-                bytes=len(body),
-                kind=kind,
-                idempotency_key=idempotency_key,
-            )
+            with transaction.atomic():
+                # The upload itself must not hold either route lock.
+                journey = Journey.objects.select_for_update(no_key=True).filter(
+                    pk=journey_pk, traveler_id=request.user.pk,
+                    status__in=(Journey.Status.DRAFT, Journey.Status.PENDING_VERIFICATION),
+                ).first()
+                if journey is not None and JourneyLeg.objects.select_for_update(no_key=True).filter(
+                    pk=leg_pk, journey=journey, updated_at=leg.updated_at
+                ).exists():
+                    proof = JourneyLegProof.objects.create(
+                        leg=leg,
+                        bucket=bucket,
+                        object_key=key,
+                        content_type="image/jpeg",
+                        bytes=len(body),
+                        kind=kind,
+                        idempotency_key=idempotency_key,
+                    )
+                else:
+                    proof = None
         except IntegrityError:
-            # Two retries raced. The first one's row is the answer; the object
-            # this attempt wrote is an orphan the lifecycle policy reclaims.
+            # A concurrent retry already attached its own object.
             proof = JourneyLegProof.objects.filter(
                 leg=leg, idempotency_key=idempotency_key
-            ).first()
+            ).first() if idempotency_key else None
             if proof is None:
                 raise
+
+        if proof is None or proof.object_key != key:
+            try:
+                storage_for("proof").delete(key)
+            except Exception:
+                logger.exception("Unused ticket upload cleanup failed", extra={"journey_leg_id": leg_pk})
+            if proof is None:
+                return self._error(
+                    "leg_changed_since_opened",
+                    "The trip changed. Check the details before uploading this ticket again.",
+                    status.HTTP_409_CONFLICT,
+                )
             return Response(
-                JourneyLegProofSerializer(
-                    proof,
-                    context={"request": request},
-                ).data,
+                JourneyLegProofSerializer(proof, context={"request": request}).data,
                 status=status.HTTP_200_OK,
             )
         return Response(

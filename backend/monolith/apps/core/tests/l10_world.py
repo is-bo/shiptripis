@@ -134,7 +134,13 @@ class AcceptanceWorld(SeaWorld):
         return response.data["id"]
 
     def approve_ticket(self, proof_id: int) -> None:
-        review_flight_proof(actor=self.trust, proof_id=proof_id, decision="approved")
+        from apps.trips.models import JourneyLegProof
+
+        proof = JourneyLegProof.objects.select_related("leg").get(pk=proof_id)
+        review_flight_proof(
+            actor=self.trust, proof_id=proof_id, decision="approved",
+            expected_leg_revision=proof.leg.updated_at,
+        )
 
     def set_price(self, journey: Journey, per_kg: int, minimum: int) -> None:
         response = api(journey.traveler).patch(
