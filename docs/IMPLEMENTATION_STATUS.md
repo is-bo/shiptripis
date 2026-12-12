@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Counteroffers and deadlines (2026-12-12)
+
+See the [phase record](PHASE_R4F_OFFER_DEADLINES.md).
+
 ## Uploads, connection recovery, checkout and inbox (2026-12-12)
 
 See the [phase record](PHASE_R4H_MOBILE_RECOVERY.md).

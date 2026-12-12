@@ -9,7 +9,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [x] Parcel and evidence privacy (#144)
 - [x] Account verification and staff access (#143)
 - [x] Recovery during service outages (#147)
-- [ ] Counteroffers and deadlines
+- [x] Counteroffers and deadlines (#148)
 - [x] Uploads, connection recovery, checkout and inbox (#145)
 - [ ] Payout delay and exchange rate safeguards
 - [ ] Repository and workflow safeguards
