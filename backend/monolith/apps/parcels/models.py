@@ -294,6 +294,8 @@ class DeliveryRequest(ParcelRequest):
     no_prohibited_goods = models.BooleanField(default=False)
     declared_value_is_accurate = models.BooleanField(default=False)
     customs_responsibilities_understood = models.BooleanField(default=False)
+    # The exact server-issued rule the sender accepted. Frozen while booked.
+    commercial_declaration = models.JSONField(default=dict, blank=True, editable=False)
     #: Staff hid the request from discovery; its status, deposit and payments
     #: are untouched (A2, `apps.parcels.moderation`).
     hidden_at = models.DateTimeField(null=True, blank=True)

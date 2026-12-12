@@ -538,6 +538,7 @@ GRPC_TLS_SERVER_KEY = env.str("GRPC_TLS_SERVER_KEY", default="")
 # when it is on, and nothing anywhere falls back to mock when a real provider
 # is misconfigured — a missing credential fails the checkout instead.
 PAYMENTS_ALLOW_MOCK_PROVIDER = env.bool("PAYMENTS_ALLOW_MOCK_PROVIDER", default=False)
+COMMERCIAL_ROUTES_ENABLED = env.bool("COMMERCIAL_ROUTES_ENABLED", default=False)
 PAYMENTS_ENVIRONMENT = env.str("PAYMENTS_ENVIRONMENT", default="test")
 PAYMENTS_PUBLIC_BASE_URL = env.str("PAYMENTS_PUBLIC_BASE_URL", default="")
 
