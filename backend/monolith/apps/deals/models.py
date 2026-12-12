@@ -254,6 +254,12 @@ class Deal(models.Model):
             ),
         ]
 
+    @property
+    def effective_pickup_at(self):
+        from apps.trips.schedule_changes import effective_pickup_at
+
+        return effective_pickup_at(self)
+
     def __str__(self) -> str:
         return f"Deal#{self.id} ({self.status})"
 

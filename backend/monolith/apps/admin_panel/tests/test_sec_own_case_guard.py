@@ -100,7 +100,7 @@ def test_own_ticket_proof_is_refused():
     )
 
     with pytest.raises(PermissionDenied):
-        review_flight_proof(actor=traveler, proof_id=proof.pk, decision=APPROVED)
+        review_flight_proof(actor=traveler, proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at, decision=APPROVED)
     proof.refresh_from_db()
     assert proof.status == JourneyLegProof.Status.PENDING
     assert not AdminAuditLog.objects.filter(

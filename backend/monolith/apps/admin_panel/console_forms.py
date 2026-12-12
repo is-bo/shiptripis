@@ -222,6 +222,10 @@ class ReviewDecisionForm(ConsoleForm):
         return cleaned
 
 
+class TicketReviewForm(ReviewDecisionForm):
+    expected_leg_revision = forms.DateTimeField(widget=forms.HiddenInput)
+
+
 class StaffReasonForm(ConsoleForm):
     reason = forms.CharField(
         label="Reason", max_length=500, widget=forms.Textarea(attrs={"rows": 2}),

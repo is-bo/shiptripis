@@ -17,7 +17,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [x] Traveler confirmation after a Boost reduction (#156)
 - [x] Recipient email, route controls and payment messages (#154)
 - [x] Back navigation from notifications (#152)
-- [ ] Rescheduled pickup, ticket review and trip cancellation
+- [x] Rescheduled pickup, ticket review and trip cancellation (#153)
 - [ ] Replacement Stripe accounts and bank event ordering
 
 ## After Round 4

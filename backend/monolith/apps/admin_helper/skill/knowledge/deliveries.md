@@ -155,7 +155,7 @@ Before paying, either party can cancel: the deal becomes `cancelled`, space free
 ## What changes at funding?
 - Deal `funded`; the funded time is stored. Prices stay as frozen at acceptance.
 - The lifecycle rules are copied onto the deal (30-minute buffer, 48-hour protection, review window, cancellation rules, code limits). A later settings change does not affect this deal.
-- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. It is used for the cancellation cutoff and no-show window.
+- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. When the sender accepts a new schedule and it takes effect, pickup shifts with the departure. The cancellation cutoff and no-show window use the revised pickup. The original agreement stays on file.
 - The funded arrival time is frozen (used as a payout floor; see Early arrival).
 - Any Boost paid is consumed (cleared from the request).
 - The sender's pickup code is created.

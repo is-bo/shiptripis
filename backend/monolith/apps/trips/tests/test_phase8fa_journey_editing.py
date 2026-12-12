@@ -1218,6 +1218,20 @@ class FlightProofUploadTests(APITestCase, GeographyFixture):
             self._url(leg), payload, format="multipart"
         )
 
+    def test_a_leg_changed_during_upload_cannot_receive_the_old_ticket(self):
+        def edit(**kwargs):
+            JourneyLeg.objects.filter(pk=self.flight_leg.pk).update(updated_at=timezone.now())
+
+        with patch("apps.trips.views.put_object", side_effect=edit) as upload, patch(
+            "apps.core.storage.ObjectStore.delete"
+        ) as delete:
+            response = self._upload()
+
+        assert response.status_code == 409, response.data
+        assert response.data["code"] == "leg_changed_since_opened"
+        assert not JourneyLegProof.objects.exists()
+        delete.assert_called_once_with(upload.call_args.kwargs["key"])
+
     def test_a_valid_upload_succeeds_and_lands_in_the_proof_bucket(self):
         with patch("apps.trips.views.put_object") as put_object:
             response = self._upload()
