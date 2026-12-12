@@ -23,6 +23,8 @@ from apps.discovery.profiles import set_profile_hidden
 from apps.ratings.moderation import decide
 from apps.trips.services import pause_journey
 
+from apps.finance.tests.factories import refundable_deposit
+
 from .l16_support import API, REASON, confirm, effect, post_action, sea_crossing
 from .test_l15_keys import PAGES
 from .world import build_world, change_key, make_staff
@@ -38,6 +40,7 @@ class SameAsTheConsoleTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.world = build_world(prefix="l16-same")
+        cls.world.payment = refundable_deposit("l16-same-free")
         cls.owner = make_staff("same-owner@example.test", AdminRole.SUPER_ADMIN)
 
     def setUp(self):

@@ -177,6 +177,53 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a recipient conflict after pickup points the sender to support',
+    (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/deals/7',
+          FakeResponse(
+            200,
+            _deal(
+              viewerIsSender: true,
+              status: 'delivery_ready',
+              inBuffer: false,
+              canRevealDelivery: true,
+            ),
+          ),
+        )
+        ..on(
+          'GET',
+          '/api/support',
+          const FakeResponse(200, {'email': 'help@example.com'}),
+        )
+        ..on(
+          'GET',
+          '/api/deals/7/handover/delivery-code',
+          const FakeResponse(409, {'code': 'recipient_is_traveler'}),
+        );
+
+      await pumpApp(
+        tester,
+        const DeliveryScreen(dealId: 7),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(DeliveryScreen)));
+      await tester.ensureVisible(find.text(l.deliveryCodeReveal));
+      await tester.tap(find.text(l.deliveryCodeReveal));
+      await tester.pumpAndSettle();
+      expect(find.text(l.recipientEmailConflictAfterPickup), findsOneWidget);
+      expect(find.text(l.recipientIsTraveler), findsNothing);
+      expect(find.text(l.actionContactSupport), findsOneWidget);
+      expect(find.text(l.deliveryCodeReadyTitle), findsNothing);
+      expect(find.text(l.deliveryCodeReveal), findsNothing);
+    },
+  );
+
   testWidgets('delivery confirmation shows protection and no obsolete CTA', (
     tester,
   ) async {

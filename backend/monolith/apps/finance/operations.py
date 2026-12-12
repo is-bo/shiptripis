@@ -20,7 +20,7 @@ from .models import (
     PaymentRefund,
     ScheduledJob,
 )
-from .services import schedule_job
+from .services import refuse_own_payment, schedule_job
 
 
 class FinanceOperationsError(RuntimeError):
@@ -275,6 +275,8 @@ def resolve_payment_attention(
     reason: str,
     failure_code: str = "",
     provider_reference: str = "",
+    return_reference: str = "",
+    returned_amount_minor: int | None = None,
 ) -> PaymentAttempt:
     """Record staff's decision on a payment attention item. No provider call.
 
@@ -298,6 +300,7 @@ def resolve_payment_attention(
             "Unsupported payment resolution.", code="invalid_payment_resolution"
         )
     attempt = PaymentAttempt.objects.select_for_update(no_key=True).get(pk=attempt_id)
+    refuse_own_payment(actor_id, attempt)
     held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
     if held:
         if attempt.failure_code != failure_code:
@@ -337,6 +340,18 @@ def resolve_payment_attention(
                     "That reference belongs to another payment.",
                     code="provider_reference_mismatch",
                 )
+            return_reference = return_reference.strip()
+            if not return_reference or len(return_reference) > 128:
+                raise FinanceOperationsError(
+                    "Enter the transfer reference for the return.", code="return_reference_required"
+                )
+            if (type(returned_amount_minor) is not int
+                    or returned_amount_minor != attempt.provider_amount_minor):
+                raise FinanceOperationsError(
+                    "The amount returned must match the original payment.", code="return_amount_mismatch"
+                )
+            attempt.operational_return_reference = return_reference
+            attempt.operational_returned_amount_minor = returned_amount_minor
             attempt.provider_payment_id = reference
     elif resolution in PaymentAttempt.HELD_DISPOSITIONS:
         raise FinanceOperationsError(
@@ -372,6 +387,8 @@ def resolve_payment_attention(
             "operational_resolved_at",
             "operational_resolved_by",
             "operational_resolution_reason",
+            "operational_return_reference",
+            "operational_returned_amount_minor",
             "provider_payment_id",
             "updated_at",
         )

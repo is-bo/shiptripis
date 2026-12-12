@@ -1028,7 +1028,6 @@ class _GuestLinkAction extends ConsumerWidget {
 
 String? _paymentOptionsReason(L l, String? code) => switch (code) {
   'payout_preference_required' => l.paymentPayoutPreferenceRequired,
-  'payout_account_required' => l.paymentPayoutAccountRequired,
   'payout_profiles_disabled' => l.paymentPayoutProfilesDisabled,
   'payment_currency_not_accepted' => l.paymentCurrencyNotAccepted,
   'funding_route_unavailable' => l.paymentFundingRouteUnavailable,

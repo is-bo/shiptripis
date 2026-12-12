@@ -551,6 +551,7 @@ class ManualRefundSettleSerializer(serializers.Serializer):
     the reference is required by a database constraint as well as here.
     """
 
+    settled_amount_minor = serializers.IntegerField(min_value=1)
     settlement_reference = serializers.CharField(max_length=128)
     settlement_note = serializers.CharField(
         required=False, allow_blank=True, max_length=255

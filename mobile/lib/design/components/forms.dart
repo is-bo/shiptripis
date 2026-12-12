@@ -711,7 +711,7 @@ class AppCheckTile extends StatelessWidget {
   });
 
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
   final String title;
   final String? subtitle;
   final String? errorText;
@@ -723,13 +723,16 @@ class AppCheckTile extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
+    final change = onChanged;
+    final toggle = change == null ? null : () => change(!value);
     return Semantics(
       checked: value,
+      enabled: change != null,
       label: title,
-      onTap: () => onChanged(!value),
+      onTap: toggle,
       child: ExcludeSemantics(
         child: InkWell(
-          onTap: () => onChanged(!value),
+          onTap: toggle,
           borderRadius: AppRadius.rSm,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -741,7 +744,9 @@ class AppCheckTile extends StatelessWidget {
                   height: 26,
                   child: Checkbox(
                     value: value,
-                    onChanged: (v) => onChanged(v ?? false),
+                    onChanged: change == null
+                        ? null
+                        : (v) => change(v ?? false),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
                   ),

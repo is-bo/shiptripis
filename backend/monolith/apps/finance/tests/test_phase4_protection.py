@@ -269,6 +269,7 @@ class PayoutGatePreconditionTests(TestCase):
             order=order,
             attempt=attempt,
             amount_eur_cents=100,
+            provider_amount_minor=100,
             provider=attempt.provider,
             idempotency_key=f"test-inflight-{order.pk}",
             reason=PaymentRefund.Reason.ADMIN,

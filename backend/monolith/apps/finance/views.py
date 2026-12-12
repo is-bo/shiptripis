@@ -33,6 +33,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
+from apps.admin_panel import staff_actions
 from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.accounts.terms import accept_for_guest
 from apps.admin_panel.staff_api import StaffAPIView
@@ -78,7 +79,6 @@ from .services import (
     guest_payment_view,
     checkout_projection,
     provider_options,
-    request_refund,
     resolve_guest_link,
     settle_refund_manually,
     revoke_guest_link,
@@ -704,28 +704,17 @@ class AdminRefundView(StaffAPIView):
         data = serializer.validated_data
         order = get_object_or_404(PaymentOrder, public_reference=reference)
         try:
-            with transaction.atomic():
-                refund = request_refund(
-                    order_id=order.pk,
-                    attempt_id=data["attempt_id"],
-                    amount_eur_cents=data["amount_eur_cents"],
-                    reason=data["reason"],
-                    requested_by_id=request.user.id,
-                    idempotency_key=(
-                        f"admin_refund:order:{order.pk}:attempt:{data['attempt_id']}"
-                        f":{data['amount_eur_cents']}"
-                    ),
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="refund.requested",
-                    target=refund,
-                    after={
-                        "status": refund.status,
-                        "amount_eur_cents": refund.amount_eur_cents,
-                    },
-                    reason=data["reason"],
-                )
+            refund = staff_actions.request_refund(
+                actor=request.user,
+                order_id=order.pk,
+                attempt_id=data["attempt_id"],
+                amount_eur_cents=data["amount_eur_cents"],
+                reason=data["reason"],
+                idempotency_key=(
+                    f"admin_refund:order:{order.pk}:attempt:{data['attempt_id']}"
+                    f":{data['amount_eur_cents']}"
+                ),
+            )
         except PaymentAttempt.DoesNotExist:
             return Response(
                 {"code": "attempt_not_found", "detail": "No such payment attempt."},
@@ -768,18 +757,13 @@ class AdminRefundSettleView(StaffAPIView):
                 refund = settle_refund_manually(
                     refund_id=pk,
                     admin_actor_id=request.user.id,
-                    settlement_reference=serializer.validated_data[
-                        "settlement_reference"
-                    ],
-                    settlement_note=serializer.validated_data.get(
-                        "settlement_note", ""
-                    ),
+                    **serializer.validated_data,
                 )
                 record_admin_action(
                     actor=request.user,
                     action="refund.manually_settled",
                     target=refund,
-                    after={"status": refund.status},
+                    after={"status": refund.status, "settled_amount_minor": refund.provider_amount_minor},
                     reference=refund.settlement_reference,
                 )
         except FinanceError as exc:
