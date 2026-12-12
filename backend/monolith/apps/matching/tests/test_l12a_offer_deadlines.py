@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from threading import Event
 from unittest.mock import patch
 
-from django.db import close_old_connections, connections
+from django.db import close_old_connections, connection, connections, transaction
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -49,7 +49,7 @@ from apps.notifications.models import Notification
 from apps.notifications.push import _PUSH_SPECS, _STATUS_PUSH_COPY
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.ratings.models import Rating
-from apps.trips.models import JourneyLeg
+from apps.trips.models import Journey, JourneyLeg
 
 from .test_phase8dr_offer_locks import REWARD_EUR_CENTS, CanonicalOfferFixture
 from .test_v1_matching import _client
@@ -193,6 +193,24 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
         self.assertEqual(expiry.payload, {"offer_id": offer.pk, "expires_at": stamp})
         self.assertIn(reminder.kind, HANDLERS)
         self.assertIn(expiry.kind, HANDLERS)
+
+    def test_only_the_sender_can_include_a_note_on_a_replacement_price(self):
+        offer = self.propose()
+        raised = _client(self.sender).post(
+            reverse("offers-raise-v1", args=[offer.pk]),
+            {"traveler_reward_eur_cents": 3_200, "note": "New price"},
+            format="json",
+        )
+        self.assertEqual(raised.status_code, 201, raised.data)
+        child = Offer.objects.get(pk=raised.data["id"])
+        self.assertEqual(child.note, "New price")
+        response = _client(self.traveler).post(
+            reverse("offers-counter-v1", args=[child.pk]),
+            {"traveler_reward_eur_cents": 3_400, "note": "Ignore this"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(Offer.objects.get(pk=response.data["id"]).note, "")
 
     def test_a_counter_gets_its_own_deadline_from_when_it_is_sent(self):
         offer = self.propose()
@@ -582,6 +600,42 @@ class AcceptRacesExpiryTests(DeadlineWorld, TransactionTestCase):
             return "offer_expired"
         finally:
             connections.close_all()
+
+    def test_deadline_passes_while_waiting_for_the_journey(self):
+        from apps.matching.v1_services import raise_offer
+
+        waiting = Event()
+
+        def watch_lock(execute, sql, params, many, context):
+            if f'FROM "{Journey._meta.db_table}"' in sql and "FOR NO KEY UPDATE" in sql:
+                waiting.set()
+            return execute(sql, params, many, context)
+
+        def respond(action):
+            with connection.execute_wrapper(watch_lock):
+                if action == accept_offer:
+                    return action(pending_offer=self.offer, actor=self.traveler)
+                return action(
+                    pending_offer=self.offer,
+                    actor=self.sender if action == raise_offer else self.traveler,
+                    traveler_reward_eur_cents=3_400,
+                )
+
+        before = timezone.now()
+        for action in (counter_offer, raise_offer, accept_offer):
+            with self.subTest(action=action.__name__), ThreadPoolExecutor(max_workers=1) as pool:
+                waiting.clear()
+                with patch("apps.matching.v1_services.timezone.now", return_value=before) as clock:
+                    with transaction.atomic():
+                        Journey.objects.select_for_update(no_key=True).get(pk=self.journey.pk)
+                        result = pool.submit(self._thread, lambda: respond(action))
+                        self.assertTrue(waiting.wait(timeout=15))
+                        clock.return_value = self.offer.expires_at
+                    self.assertEqual(result.result(timeout=20), "offer_expired")
+                self.assertFalse(Deal.objects.exists())
+                self.assertEqual(Offer.objects.count(), 1)
+                self.offer.refresh_from_db()
+                self.assertEqual(self.offer.status, Offer.Status.PENDING)
 
     def test_acceptance_holding_the_locks_wins_and_the_expiry_finds_nothing_to_do(self):
         # Acceptance takes its locks while the deadline is still ahead, then

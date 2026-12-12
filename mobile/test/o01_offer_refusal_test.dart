@@ -405,7 +405,8 @@ void main() {
       await _pump(
         tester,
         meIsSender: false,
-        counter: (_) {
+        counter: (request) {
+          expect(request.body.keys, ['traveler_reward_eur_cents']);
           sends++;
           return sends == 1
               ? _refused('reward_below_minimum', {
