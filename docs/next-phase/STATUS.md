@@ -5,7 +5,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 ## Round 4
 
 - [x] Euro payment before Stripe payout setup (#142)
-- [ ] Staff refunds and dinar refund totals
+- [x] Staff refunds and dinar refund totals (#146)
 - [x] Parcel and evidence privacy (#144)
 - [x] Account verification and staff access (#143)
 - [x] Recovery during service outages (#147)
@@ -19,15 +19,6 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [x] Back navigation from notifications (#152)
 - [ ] Rescheduled pickup, ticket review and trip cancellation
 - [ ] Replacement Stripe accounts and bank event ordering
-
-### Paused on 2026-12-12
-
-10 of 15 merged. Recheck every GitHub result, including Schema drift, before merging anything else.
-
-- #146 updated the guest checkout test to use independent staff. Both the approval and self-review refusal passed locally. Full CI restarted.
-- #151 parcel drafts and #156 Boost confirmation are pushed. Review final checks and the combined mobile changes.
-- #153 must follow #146. Renumber the trip cleanup migration to 0042 after refund migration 0041, then rerun checks. The sequence passed 25 targeted tests in an isolated copy.
-- #155 contains the [revised payout brief](https://github.com/is-bo/shiptripis/pull/155). The local branch includes further clarifications and the refund changes. Implementation is still pending. Keep this PR open until both approval and bank event handling are tested.
 
 ## After Round 4
 
