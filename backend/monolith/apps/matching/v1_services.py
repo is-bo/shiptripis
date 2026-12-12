@@ -1562,6 +1562,9 @@ def _accept_offer_locked(
 
     deal = Deal.objects.create(
         accepted_offer=current,
+        # The immutable Match describes the proposal. These locked legs and
+        # the ready window were just checked again for the commitment.
+        agreed_pickup_at=evaluation.compatibility.pickup_at,
         match=match,
         delivery_request=request_row,
         journey=journey,
