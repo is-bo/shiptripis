@@ -15,6 +15,7 @@ from uuid import uuid4
 import pytest
 from botocore.exceptions import ClientError
 
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -23,7 +24,8 @@ from rest_framework.test import APIClient
 from apps.accounts.deletion import delete_account
 from apps.accounts.models import User
 from apps.admin_panel.tests.two_step_helpers import staff_login
-from apps.core.retention import MEDIA_RETENTION_DAYS, purge_expired_media
+from apps.core.retention import MEDIA_BACKLOG_KEY, MEDIA_RETENTION_DAYS, purge_expired_media
+from apps.core.retention_policy import InvalidRetentionPolicy
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
 from apps.finance.models import PaymentOrder
@@ -240,6 +242,38 @@ class TicketProofRetentionTests(MediaStoresMixin, TestCase):
         fields.setdefault("object_key", f"proofs/{uuid4().hex}.jpg")
         return JourneyLegProof.objects.create(leg=leg, **fields)
 
+    def test_invalid_case_settings_do_not_stop_id_or_ticket_deletion(self):
+        user = _user("fixed-rule@example.com")
+        kyc = _kyc(user, status="approved", reviewed_at=PAST)
+        ticket = self._proof(
+            user, reviewer=_user("reviewer@example.com"), status="approved", reviewed_at=PAST
+        )
+        with patch("apps.core.retention.retention_days", side_effect=InvalidRetentionPolicy), self.assertLogs(
+            "apps.core.retention", level="ERROR"
+        ):
+            assert purge_expired_media(now=NOW) == 2
+        self.kyc_store.delete.assert_called_once_with(kyc.front_image_key)
+        self.proof_store.delete.assert_called_once_with(ticket.object_key)
+        assert cache.get(MEDIA_BACKLOG_KEY)
+        assert purge_expired_media(now=NOW) == 0
+        assert not cache.get(MEDIA_BACKLOG_KEY)
+
+    def test_tiny_budget_rotates_even_while_one_store_fails(self):
+        user = _user("tiny@example.com")
+        _kyc(user, status="approved", reviewed_at=PAST)
+        ticket = self._proof(
+            user, reviewer=_user("tiny-reviewer@example.com"), status="approved", reviewed_at=PAST
+        )
+        self.kyc_store.delete.side_effect = OSError()
+        with self.assertLogs("apps.core.retention", level="ERROR"):
+            assert sum(purge_expired_media(now=NOW, limit=1) for _ in range(2)) == 1
+        self.proof_store.delete.assert_called_once_with(ticket.object_key)
+        assert self.kyc_store.delete.call_count == 1
+        assert cache.get(MEDIA_BACKLOG_KEY)
+        self.kyc_store.delete.side_effect = None
+        assert purge_expired_media(now=NOW) == 1
+        assert not cache.get(MEDIA_BACKLOG_KEY)
+
     def test_decided_long_ago_is_purged_and_pending_is_kept(self):
         traveler = _user("retention-proof@example.com")
         reviewer = _user("retention-proof-reviewer@example.com")
@@ -303,6 +337,38 @@ class DealScenarioMixin:
 
 class DisputeEvidenceRetentionTests(DealScenarioMixin, MediaStoresMixin, TestCase):
     prefix = "s4-ev"
+
+    def test_held_dispute_batch_cannot_starve_problem_and_parcel_photos(self):
+        from apps.parcels.models import ParcelMedia, ParcelRequest
+        from apps.problems.models import ShipmentProblem
+
+        dispute = self._dispute(status=Dispute.Status.CLOSED, closed_at=PAST)
+        held = [self._evidence(dispute) for _ in range(4)]
+        other = build_scenario(prefix="another-closed")
+        deal = other.accept()
+        Deal.objects.filter(pk=deal.pk).update(status="cancelled", cancelled_at=PAST)
+        PaymentOrder.objects.filter(deal=deal).update(
+            status="cancelled", cancelled_at=PAST, updated_at=PAST
+        )
+        ParcelRequest.objects.filter(pk=deal.delivery_request_id).update(status="cancelled", updated_at=PAST)
+        photo = ParcelMedia.objects.create(
+            parcel_id=deal.delivery_request_id, uploaded_by=other.sender,
+            object_key="parcel/test.jpg", bucket="parcel",
+        )
+        ParcelMedia.objects.filter(pk=photo.pk).update(created_at=PAST)
+        problem = ShipmentProblem.objects.create(
+            deal=deal, reported_by=other.sender, reporter_role="sender", kind="parcel_damaged",
+            stage="in_transit", status="closed", closed_at=PAST, closed_by=other.admin,
+            closed_reason="Checked", photo_bucket="private", photo_key="problems/test.jpg",
+            photo_attached_at=PAST, photo_sha256="a" * 64,
+        )
+        assert purge_expired_media(now=NOW, limit=2) == 2
+        problem.refresh_from_db()
+        assert problem.photo_deleted_at == NOW
+        assert not ParcelMedia.objects.filter(pk=photo.pk).exists()
+        assert DisputeEvidence.objects.filter(
+            dispute=dispute, media_deleted_at__isnull=True
+        ).count() == len(held)
 
     def test_resolved_and_closed_evidence_is_purged_and_active_is_kept(self):
         resolved = self._dispute(
@@ -492,6 +558,19 @@ class ConsoleDeletedKycTests(TestCase):
             selfie_image_key=f"kyc/{uuid4().hex}-selfie.jpg",
             media_deleted_at=NOW,
         )
+
+    @patch("apps.core.retention.storage_for")
+    def test_console_warns_until_the_backlog_is_drained(self, store):
+        staff_login(self.client, self.owner)
+        for index in range(2):
+            _kyc(_user(f"backlog{index}@example.com"), status="approved", reviewed_at=PAST)
+        with self.assertLogs("apps.core.retention", level="ERROR") as logs:
+            assert purge_expired_media(now=NOW, limit=1) == 1
+        assert "retention.media_backlog" in str(logs.output)
+        url = reverse("admin_console:overview")
+        self.assertContains(self.client.get(url), "Media cleanup is incomplete.")
+        assert purge_expired_media(now=NOW, limit=1) == 1
+        self.assertNotContains(self.client.get(url), "Media cleanup is incomplete.")
 
     def test_the_console_says_deleted_and_signs_nothing(self):
         staff_login(self.client, self.owner)

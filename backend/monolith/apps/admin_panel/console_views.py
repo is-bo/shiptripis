@@ -667,6 +667,9 @@ def overview_context(request) -> dict:
 
     from apps.admin_helper import console as helper_console
 
+    from django.core.cache import cache
+    from apps.core.retention import MEDIA_BACKLOG_KEY
+
     provider_rows = _provider_rows() if worklist.sees_providers(request.user) else []
     attention = _work_rows(
         worklist.work_items(request.user, provider_rows=provider_rows)
@@ -681,6 +684,8 @@ def overview_context(request) -> dict:
         recent = list(AdminAuditLog.objects.select_related("actor")[:6])
     return {
         "title": "What needs attention",
+        "media_backlog": has_admin_permission(request.user, "view_settings")
+        and cache.get(MEDIA_BACKLOG_KEY, False),
         "attention": attention,
         "raised_items": raised_items,
         "clear_items": clear_items,
