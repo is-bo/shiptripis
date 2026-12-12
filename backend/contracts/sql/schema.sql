@@ -3740,7 +3740,10 @@ CREATE TABLE public.parcels_request (
     updated_at timestamp with time zone NOT NULL,
     sender_id bigint NOT NULL,
     target_traveler_id bigint,
-    tracking_number character varying(12) NOT NULL
+    tracking_number character varying(12) NOT NULL,
+    client_operation_hash character varying(64) NOT NULL,
+    client_operation_key character varying(64) NOT NULL,
+    client_operation_pricing jsonb
 );
 
 
@@ -9716,6 +9719,13 @@ CREATE INDEX outbound_smtp_failure_idx ON public.notification_outbound_message U
 --
 
 CREATE INDEX outbound_transport_idx ON public.notification_outbound_message USING btree (transport_event_id);
+
+
+--
+-- Name: parcel_unique_client_operation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX parcel_unique_client_operation ON public.parcels_request USING btree (sender_id, client_operation_key) WHERE (NOT ((client_operation_key)::text = ''::text));
 
 
 --
