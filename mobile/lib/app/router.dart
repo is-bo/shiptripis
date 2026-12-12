@@ -313,21 +313,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           !_requestFormOpen(router)) {
         return const Allow();
       }
-      if (router
-              .routerDelegate
-              .currentConfiguration
-              .matches
-              .last
-              .matchedLocation ==
-          _requestFormPath) {
+      final top = router.routerDelegate.currentConfiguration.matches.last;
+      if (top.matchedLocation == _requestFormPath) {
         return const Block.stop();
       }
       // A second route would take ownership of the first form's saved draft.
       return Block.then(() {
         // Wait until the rejected push has restored the existing stack.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (rootNavigatorKey.currentState != null)
+          if (rootNavigatorKey.currentState != null) {
             _returnToRequestForm(router);
+          }
         });
       });
     },
