@@ -159,7 +159,7 @@ FakeBackend _negotiationBackend({
 
   if (counterChangesOffer) {
     backend.handle('POST', '/api/offers/1/counter', (request) {
-      expect(request.body, {'traveler_reward_eur_cents': 3000, 'note': ''});
+      expect(request.body, {'traveler_reward_eur_cents': 3000});
       final previous = _countered(initialOffer);
       current = _offer(
         id: 2,
@@ -178,7 +178,7 @@ FakeBackend _negotiationBackend({
     });
   } else if (senderCounterChangesOffer) {
     backend.handle('POST', '/api/offers/4/counter', (request) {
-      expect(request.body, {'traveler_reward_eur_cents': 3200, 'note': ''});
+      expect(request.body, {'traveler_reward_eur_cents': 3200});
       final previous = _countered(initialOffer);
       current = _offer(
         id: 5,
