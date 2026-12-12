@@ -175,8 +175,9 @@ def _incident_options(deal, role, now):
             return {Kind.PICKUP_REFUSED}, set()
         return set(), set()
     if deal.status not in IN_CARRIAGE_STATUSES:
+        viewer_id = deal.sender_id if role == Role.SENDER else deal.traveler_id
         if (deal.status not in POST_DELIVERY_STATUSES or not deal.delivery_confirmed_at
-                or not can_open_dispute(deal=deal, viewer_id=deal.sender_id, at=now)):
+                or not can_open_dispute(deal=deal, viewer_id=viewer_id, at=now)):
             return set(), set()
     return (ShipmentProblem.INCIDENT_KINDS | {Kind.PARCEL_DAMAGED},
             ShipmentProblem.CLAIM_KINDS if role == Role.SENDER else set())
@@ -402,10 +403,10 @@ def problems_view(deal, *, viewer, now: datetime | None = None) -> dict:
 # --- staff -----------------------------------------------------------------------
 
 
-def _require_manager(actor) -> None:
+def _require_manager(actor, *extra) -> None:
     from apps.admin_panel.permissions import has_all_admin_permissions
 
-    if not has_all_admin_permissions(actor, MANAGE_PROBLEMS_PERMISSION):
+    if not has_all_admin_permissions(actor, MANAGE_PROBLEMS_PERMISSION, *extra):
         raise ProblemError(
             NOT_PERMITTED,
             "Your staff role cannot handle problem reports.",

@@ -2,13 +2,15 @@
 ///
 /// What the tests hold to: the screens offer exactly what the server says
 /// (`can_report_no_show`, `reportable_kinds`, `can_answer`, `informed`,
-/// `actions`); a report sends only `{kind, note}`; a decline never cancels;
+/// `actions`); only requested claims are sent; a decline never cancels;
 /// nothing is turned into a fake success; and the new channels reach the right
 /// screen.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
@@ -18,6 +20,7 @@ import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/problems.dart';
 import 'package:shiptrip/domain/schedule_change.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/features/deals/pickup_screen.dart';
 import 'package:shiptrip/features/deals/schedule_change_answer_screen.dart';
 import 'package:shiptrip/features/journeys/change_times_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
@@ -25,7 +28,9 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
+import 'support/fake_image_picker.dart';
 import 'support/harness.dart';
+import 'support/photo_rig.dart';
 
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 
@@ -483,6 +488,290 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
+  group('parcel incidents', () {
+    const reportPath = '/api/deals/7/problems';
+    const photoPath = '$reportPath/18/photo';
+
+    testWidgets('refusal needs a reason and leaves pickup available', (
+      tester,
+    ) async {
+      final backend =
+          _dealBackend(
+            traveler: true,
+            problems: {
+              ..._problems(kinds: ['pickup_refused']),
+              'photo_kinds': ['pickup_refused'],
+            },
+          )..on(
+            'GET',
+            '/api/deals/7',
+            FakeResponse(200, {
+              ...dealFixture(),
+              'handover': {'can_submit_pickup_code': true},
+            }),
+          );
+      backend.handle('POST', reportPath, (_) {
+        final report = _problem(18, 'pickup_refused', note: 'Wrong parcel');
+        backend.on(
+          'GET',
+          reportPath,
+          FakeResponse(200, _problems(results: [report])),
+        );
+        return FakeResponse(201, {'problem': report, 'created': true});
+      });
+      await pumpDiscovery(
+        tester,
+        const DealScreen(dealId: 7),
+        backend,
+        device: _tall,
+        extraRoutes: [
+          GoRoute(
+            name: 'deal-pickup',
+            path: '/deals/:id/pickup',
+            builder: (_, state) =>
+                PickupScreen(dealId: int.parse(state.pathParameters['id']!)),
+          ),
+        ],
+      );
+      final l = _l(tester);
+      expect(find.text(l.problemRefuseAction), findsOneWidget);
+      expect(find.text(l.problemReportAction), findsNothing);
+      await tester.tap(find.text(l.dealActionPickup));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(AppButton, l.pickupConfirmAction),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l.problemRefuseAction));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemRefuseBody), findsOneWidget);
+      expect(find.text(l.disputeAddPhoto), findsOneWidget);
+      expect(find.text(l.problemClaimLabel), findsNothing);
+      final send = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.widgetWithText(AppButton, l.problemRefuseAction),
+      );
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(backend.to('POST', reportPath), isEmpty);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(TextField),
+        ),
+        ' Wrong parcel ',
+      );
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(backend.requests.where((r) => r.method == 'POST').single.body, {
+        'kind': 'pickup_refused',
+        'note': 'Wrong parcel',
+      });
+      expect(
+        find.widgetWithText(AppButton, l.pickupConfirmAction),
+        findsOneWidget,
+      );
+      expect(find.text(l.problemRefuseAction), findsNothing);
+    });
+
+    testWidgets('only a sender can claim, and the photo retries separately', (
+      tester,
+    ) async {
+      final report = {
+        ..._problem(18, 'parcel_lost'),
+        'reporter_role': 'sender',
+        'stage': 'in_transit',
+        'claim_eur_cents': 1234,
+        'claim_outcome': 'pending',
+      };
+      final backend =
+          _dealBackend(
+              problems: {
+                ..._problems(
+                  role: 'sender',
+                  kinds: ['parcel_lost', 'parcel_stolen', 'parcel_seized'],
+                ),
+                'claimable_kinds': ['parcel_lost'],
+                'photo_kinds': ['parcel_lost'],
+              },
+            )
+            ..on(
+              'POST',
+              reportPath,
+              FakeResponse(201, {'problem': report, 'created': true}),
+            )
+            ..on('POST', photoPath, const FakeResponse(503));
+      final picker = FakeImagePicker(
+        onPick: (_) async => XFile.fromData(jpegBytes, path: 'parcel.jpg'),
+      );
+      final rig = PhotoRig(backend, imagePicker: picker);
+      await rig.start(tester);
+      await pumpApp(
+        tester,
+        const DealScreen(dealId: 7),
+        container: rig.container,
+        device: _tall,
+      );
+      await tester.pumpAndSettle();
+      final l = _l(tester);
+      await tester.tap(find.text(l.problemReportAction));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemKindParcelStolen), findsOneWidget);
+      expect(find.text(l.problemKindParcelSeized), findsOneWidget);
+      await tester.tap(find.text(l.problemKindParcelLost));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemClaimHelp), findsOneWidget);
+      final claim = find.byType(TextField).last;
+      for (final amount in ['0', '42.123', '90071992547409.92']) {
+        await tester.enterText(claim, amount);
+        await tester.tap(find.text(l.problemSendAction));
+        await tester.pumpAndSettle();
+        expect(find.text(l.problemClaimInvalid), findsOneWidget);
+      }
+      expect(backend.to('POST', reportPath), isEmpty);
+      await tester.enterText(claim, '12,34');
+      await tester.tap(find.text(l.disputeAddPhoto));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.requestItemPhotoFromGallery));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemPhotoReady), findsOneWidget);
+
+      backend.on(
+        'GET',
+        reportPath,
+        FakeResponse(200, _problems(role: 'sender', results: [report])),
+      );
+      await tester.tap(find.text(l.problemSendAction));
+      await tester.pumpAndSettle();
+      expect(backend.to('POST', reportPath).single.body, {
+        'kind': 'parcel_lost',
+        'note': '',
+        'claim_eur_cents': 1234,
+      });
+      expect(backend.to('POST', photoPath).single.body, {
+        'photo__filename': 'photo.jpg',
+        'photo__content_type': 'image/jpeg',
+      });
+      expect(find.text(l.problemPhotoPartial), findsOneWidget);
+
+      // A successful HTTP status alone does not confirm this report's photo.
+      backend.on(
+        'POST',
+        photoPath,
+        FakeResponse(200, {
+          'problem': {...report, 'id': 19, 'has_photo': true},
+        }),
+      );
+      await tester.tap(find.text(l.problemSendPhoto));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemPhotoPartial), findsOneWidget);
+      expect(find.text(l.problemPhotoAttached), findsNothing);
+      backend
+        ..on(
+          'POST',
+          photoPath,
+          FakeResponse(201, {
+            'problem': {...report, 'has_photo': true},
+          }),
+        )
+        ..on(
+          'GET',
+          reportPath,
+          FakeResponse(
+            200,
+            _problems(
+              role: 'sender',
+              results: [
+                {...report, 'has_photo': true},
+              ],
+            ),
+          ),
+        );
+      await tester.tap(find.text(l.problemSendPhoto));
+      await tester.pumpAndSettle();
+      expect(backend.to('POST', reportPath), hasLength(1));
+      expect(backend.to('POST', photoPath), hasLength(3));
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.textContaining(l.problemClaimPending), findsOneWidget);
+      expect(find.textContaining(l.problemInTransit), findsOneWidget);
+      expect(find.text(l.problemPhotoAttached), findsWidgets);
+    });
+
+    testWidgets('changing the incident clears the optional claim', (
+      tester,
+    ) async {
+      final backend =
+          _dealBackend(
+            problems: {
+              ..._problems(
+                role: 'sender',
+                kinds: ['parcel_lost', 'parcel_seized'],
+              ),
+              'photo_kinds': ['parcel_lost', 'parcel_seized'],
+              'claimable_kinds': ['parcel_lost', 'parcel_seized'],
+            },
+          )..on(
+            'POST',
+            reportPath,
+            FakeResponse(201, {'problem': _problem(18, 'parcel_seized')}),
+          );
+      await _pumpDeal(tester, backend, locale: const Locale('ar'));
+      final l = _l(tester);
+      await tester.tap(find.text(l.problemReportAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.problemKindParcelLost));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '7.10');
+      await tester.tap(find.byTooltip(l.actionEdit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.problemKindParcelSeized));
+      await tester.pumpAndSettle();
+      expect(find.text('7.10'), findsNothing);
+      expect(find.text(l.disputeAddPhoto), findsOneWidget);
+      await tester.tap(find.text(l.problemSendAction));
+      await tester.pumpAndSettle();
+      expect(backend.to('POST', reportPath).single.body, {
+        'kind': 'parcel_seized',
+        'note': '',
+      });
+      expect(backend.to('POST', photoPath), isEmpty);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testWidgets('a traveler cannot see a private claim or add a photo to it', (
+      tester,
+    ) async {
+      final backend = _dealBackend(
+        traveler: true,
+        problems: {
+          ..._problems(
+            kinds: ['parcel_stolen'],
+            results: [
+              {
+                ..._problem(9, 'parcel_lost', mine: false),
+                'claim_eur_cents': 321,
+                'claim_outcome': 'declined',
+              },
+            ],
+          ),
+          'photo_kinds': ['parcel_lost'],
+          'claimable_kinds': ['parcel_stolen'],
+        },
+      );
+      await _pumpDeal(tester, backend);
+      final l = _l(tester);
+      expect(find.textContaining(l.problemClaimDeclined), findsNothing);
+      expect(find.text(l.disputeAddPhoto), findsNothing);
+      expect(find.text(l.problemRefuseAction), findsNothing);
+      await tester.tap(find.text(l.problemReportAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.problemKindParcelStolen));
+      await tester.pumpAndSettle();
+      expect(find.text(l.problemClaimLabel), findsNothing);
+      expect(find.text(l.disputeAddPhoto), findsNothing);
+    });
+  });
+
   group('problem reports', () {
     testWidgets('the list shows both people\'s reports, notes included', (
       tester,

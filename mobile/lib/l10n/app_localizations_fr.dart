@@ -6184,6 +6184,99 @@ class LFr extends L {
   String get problemKindParcelDamaged => 'Le colis est abîmé';
 
   @override
+  String get problemRefuseAction => 'Refuser le colis';
+
+  @override
+  String get problemKindPickupRefused => 'Colis refusé au retrait';
+
+  @override
+  String get problemKindParcelLost => 'Le colis est perdu';
+
+  @override
+  String get problemKindParcelStolen => 'Le colis a été volé';
+
+  @override
+  String get problemKindParcelSeized => 'Le colis a été saisi';
+
+  @override
+  String get problemKindParcelDelayed => 'Le colis est en retard';
+
+  @override
+  String get problemKindNotDelivered => 'Le colis n’a pas été livré';
+
+  @override
+  String get problemRefuseReason => 'Pourquoi refusez-vous le colis ?';
+
+  @override
+  String get problemRefuseBody =>
+      'Laissez le colis à l’expéditeur. Ne saisissez pas le code de retrait. Ce signalement n’annule pas la livraison et ne modifie ni les remboursements ni les versements.';
+
+  @override
+  String get problemRefuseNext =>
+      'Pour annuler, vérifiez d’abord les montants sur l’écran d’annulation de la livraison. Si l’expéditeur est absent, utilisez le bouton prévu pour son absence.';
+
+  @override
+  String get problemClaimLabel => 'Montant réclamé pour le colis (facultatif)';
+
+  @override
+  String get problemClaimHelp =>
+      'Seuls vous et Wassla y avez accès. L’indemnisation n’est pas garantie.';
+
+  @override
+  String get problemClaimInvalid =>
+      'Saisissez un montant positif en euros, avec deux décimales au maximum.';
+
+  @override
+  String get problemClaimPending => 'Demande à l’étude';
+
+  @override
+  String get problemClaimRecorded => 'Demande enregistrée';
+
+  @override
+  String get problemClaimDeclined => 'Demande refusée';
+
+  @override
+  String get problemBeforePickup => 'Avant le retrait';
+
+  @override
+  String get problemInTransit => 'En cours de livraison';
+
+  @override
+  String get problemDelivered => 'Après la livraison';
+
+  @override
+  String get problemPhotoIntro =>
+      'Photo facultative réservée à l’équipe Wassla. JPEG ou PNG, 10 Mo maximum.';
+
+  @override
+  String get problemPhotoReadyTitle => 'Signalement enregistré';
+
+  @override
+  String get problemSendPhoto => 'Envoyer la photo';
+
+  @override
+  String get problemPhotoReady => 'Photo sélectionnée';
+
+  @override
+  String get problemPhotoAttached => 'Photo transmise à l’équipe Wassla';
+
+  @override
+  String get problemPhotoPartial =>
+      'Signalement enregistré, mais la photo n’a pas été envoyée. Réessayez d’envoyer uniquement la photo.';
+
+  @override
+  String get problemPhotoInvalid =>
+      'Choisissez une photo JPEG ou PNG de 10 Mo maximum.';
+
+  @override
+  String get problemPhotoClosed =>
+      'Signalement enregistré. Il n’est plus possible d’ajouter une photo.';
+
+  @override
+  String get problemDuplicate =>
+      'Un signalement existe déjà. Consultez-le dans les détails de la livraison.';
+
+  @override
   String get problemKindTripDisrupted => 'Le trajet est annulé ou retardé';
 
   @override
@@ -6197,11 +6290,11 @@ class LFr extends L {
 
   @override
   String get problemNoteHint =>
-      'Ajoutez ce qui peut aider, par exemple où vous êtes.';
+      'Les deux parties verront cette note. Évitez les informations privées.';
 
   @override
   String get problemNextBody =>
-      'L’autre personne est prévenue. L’équipe Wassla examine tout de suite les colis abîmés ou non conformes. Un signalement n’annule ni ne rembourse rien.';
+      'L’autre personne sera prévenue. La livraison, les remboursements et les versements restent inchangés. Après le retrait, ouvrez un litige si possible pour faire vérifier le paiement.';
 
   @override
   String get problemSendAction => 'Envoyer le signalement';

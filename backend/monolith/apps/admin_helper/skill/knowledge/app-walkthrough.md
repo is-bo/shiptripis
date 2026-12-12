@@ -168,10 +168,10 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 <!-- src: mobile/lib/features/deals/cancel_screen.dart, backend core/migrations/0006_seed_phase4_business_settings.py -->
 
 ## How does a user report a problem or a no-show?
-- On the delivery screen: "Report a problem" (sheet "What went wrong with this delivery?"). Kinds: "The sender did not come", "The traveler did not come", "The recipient is not available", "The parcel is not what was described", "The parcel is damaged", "The trip is cancelled or delayed", "Held up at customs", "Something else". Optional note up to 1,000 characters. Button "Send report". "The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything."
-- Available while the deal is `funded`, `pickup_ready`, or in carriage (`picked_up`, `in_transit`, `delivery_ready`).
+- Choose "Report a problem" on the delivery screen. At pickup the traveler can refuse a parcel and must explain why. The other person is told and staff review the refusal. Reporting leaves the delivery and money unchanged.
+- During carriage and through the remaining dispute window, report loss, theft, seizure, delay, damage or non-delivery. A sender may add a parcel value claim except for delay. See problems-and-disputes.md for the separate dispute process.
 - No-show buttons ("The sender did not come" shown to the traveler, "The traveler did not come" to the sender) only appear from the agreed pickup time until pickup is confirmed, on a funded deal without a staff decision. Before that time: "This can't be reported right now. The pickup time may not have come yet, or the parcel may already be collected." The other side sees "The traveler says you did not come" with "Reply in chat". "Wassla staff will look at it. Nothing is cancelled or refunded yet."
-- Report statuses: Sent, With Wassla staff (escalated: damaged, mismatch, sender unavailable, traveler no-show), Being looked at, Closed. Offline: "No connection. Nothing was sent."
+- Reports progress from Sent or With Wassla staff to Being looked at and Closed. Refusals, incidents, damage, mismatches and no-shows go immediately to staff.
 <!-- src: mobile/lib/features/problems/problem_widgets.dart, backend problems/services.py -->
 
 ## How does a user open a dispute?

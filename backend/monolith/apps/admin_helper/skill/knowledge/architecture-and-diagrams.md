@@ -330,7 +330,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 ```
 ```mermaid
 flowchart TD
-    PR["Problem report"] -->|"damaged, mismatch, no-show"| ES["escalated"]
+    PR["Problem report"] -->|"pickup refusal, parcel incidents, damage, mismatch, no-show"| ES["escalated"]
     PR -->|"other kinds"| OP["open"]
     OP --> AK["acknowledged"] --> CL["closed"]
     ES --> AK
@@ -345,7 +345,7 @@ flowchart TD
     RS -->|full_traveler_payout| PO["deal completed"]
     RS -->|partial_split| SP["deal partially_refunded"]
 ```
-- Problem reports can be filed only while the deal is `funded`, `pickup_ready`, `picked_up`, `in_transit` or `delivery_ready`.
+- General reports run from funding until delivery. A traveler may refuse the parcel before pickup. After pickup, incident reports and eligible parcel value claims stay available through the existing dispute window. A report or claim decision leaves the delivery and its money unchanged.
 - A dispute's three review states can be set by staff with the manage right in any order. `resolved` is reached only through a resolution, which moves the money. A resolved dispute cannot be reopened.
 - A `closed` dispute status still exists in the data model, but nothing sets it: the uncalled close step was removed in L18A, so every dispute ends `resolved`.
 - Who may act: Ops, Trust and Super Admin can change a dispute's review state; Finance and Super Admin can resolve; Support can only view (admin-console.md).

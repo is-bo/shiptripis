@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.admin_panel.permissions import has_admin_permission, refuse_own_subject
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.admin_panel.services import record_admin_action
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.phase4_policy import InvalidPhase4Policy, phase4_policy
@@ -153,18 +153,16 @@ class ProblemPhotoView(APIView):
 
 
 def photo_url(*, problem_id: int, actor) -> str:
-    services._require_manager(actor)
-    if not has_admin_permission(actor, "view_evidence"):
-        raise services.ProblemError(services.NOT_PERMITTED, "Private evidence access is required.", http_status=403)
+    services._require_manager(actor, "view_evidence")
     problem = ShipmentProblem.objects.select_related("deal").filter(pk=problem_id).first()
     if problem is None:
         raise services.ProblemError(services.NOT_FOUND, "No such problem report.", http_status=404)
     refuse_own_subject(actor.pk, problem.deal.sender_id, problem.deal.traveler_id)
     if problem.photo_deleted_at:
         raise services.ProblemError("problem_photo_deleted", "This photo has been deleted.", http_status=410)
-    if not problem.has_photo or not problem.photo_key.startswith(f"problems/{problem.pk}/"):
+    if not problem.has_photo or not problem.photo_bucket or not problem.photo_key.startswith(f"problems/{problem.pk}/"):
         raise services.ProblemError("problem_photo_missing", "This report has no photo.", http_status=404)
-    ttl = min(300, max(1, int(getattr(settings, "DISPUTE_EVIDENCE_URL_TTL_SECONDS", 300))))
+    ttl = min(300, max(1, int(getattr(settings, "DISPUTE_EVIDENCE_URL_TTL_SECONDS", 300) or 300)))
     try:
         url = store_for_bucket(problem.photo_bucket, default="dispute").presigned_get(
             problem.photo_key, expires_in=ttl

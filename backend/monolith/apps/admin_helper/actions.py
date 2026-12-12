@@ -1273,7 +1273,10 @@ NEVER: dict[str, str] = {
 
 #: Operations of a page in `CONSOLE_POSTS` that the helper still never does.
 NEVER_ON_PAGE: dict[str, str] = {
-    "problem-detail": "Closing a report: staff close it with the people, on the console.",
+    "problem-detail": (
+        "Staff use the console to view private evidence, decide a parcel value claim "
+        "and close the report with the people involved."
+    ),
     "payout-detail": "Manual dinar payout steps, re-reading Stripe and opening a Finance hold.",
 }
 

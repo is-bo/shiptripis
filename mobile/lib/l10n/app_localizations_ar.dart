@@ -6091,6 +6091,98 @@ class LAr extends L {
   String get problemKindParcelDamaged => 'الطرد تالف';
 
   @override
+  String get problemRefuseAction => 'رفض الطرد';
+
+  @override
+  String get problemKindPickupRefused => 'رُفض الطرد عند الاستلام';
+
+  @override
+  String get problemKindParcelLost => 'فُقد الطرد';
+
+  @override
+  String get problemKindParcelStolen => 'سُرق الطرد';
+
+  @override
+  String get problemKindParcelSeized => 'حُجز الطرد';
+
+  @override
+  String get problemKindParcelDelayed => 'تأخّر الطرد';
+
+  @override
+  String get problemKindNotDelivered => 'لم يُسلَّم الطرد';
+
+  @override
+  String get problemRefuseReason => 'لماذا ترفض استلام الطرد؟';
+
+  @override
+  String get problemRefuseBody =>
+      'اترك الطرد مع المرسل ولا تُدخل رمز الاستلام. لا يلغي هذا البلاغ التوصيل ولا يغيّر المبالغ المستردّة أو الأرباح.';
+
+  @override
+  String get problemRefuseNext =>
+      'للإلغاء، راجع المبالغ أولًا في شاشة إلغاء التوصيل. إذا لم يحضر المرسل، استخدم خيار الإبلاغ عن غيابه.';
+
+  @override
+  String get problemClaimLabel => 'قيمة المطالبة عن الطرد (اختياري)';
+
+  @override
+  String get problemClaimHelp =>
+      'لا يطّلع على المطالبة سوى أنت وفريق وصلة. تقديم المطالبة لا يضمن التعويض.';
+
+  @override
+  String get problemClaimInvalid =>
+      'أدخل مبلغًا موجبًا باليورو مع منزلتين عشريتين كحد أقصى.';
+
+  @override
+  String get problemClaimPending => 'المطالبة قيد المراجعة';
+
+  @override
+  String get problemClaimRecorded => 'سُجّلت المطالبة';
+
+  @override
+  String get problemClaimDeclined => 'رُفضت المطالبة';
+
+  @override
+  String get problemBeforePickup => 'قبل الاستلام';
+
+  @override
+  String get problemInTransit => 'أثناء النقل';
+
+  @override
+  String get problemDelivered => 'بعد التسليم';
+
+  @override
+  String get problemPhotoIntro =>
+      'صورة اختيارية لفريق وصلة فقط. بصيغة JPEG أو PNG وحجم لا يتجاوز 10 ميغابايت.';
+
+  @override
+  String get problemPhotoReadyTitle => 'تم حفظ البلاغ';
+
+  @override
+  String get problemSendPhoto => 'إرسال الصورة';
+
+  @override
+  String get problemPhotoReady => 'تم اختيار الصورة';
+
+  @override
+  String get problemPhotoAttached => 'أُرسلت الصورة إلى فريق وصلة';
+
+  @override
+  String get problemPhotoPartial =>
+      'حُفظ بلاغك، لكن لم تُرسَل الصورة. أعد محاولة إرسال الصورة فقط.';
+
+  @override
+  String get problemPhotoInvalid =>
+      'اختر صورة JPEG أو PNG بحجم لا يتجاوز 10 ميغابايت.';
+
+  @override
+  String get problemPhotoClosed =>
+      'حُفظ بلاغك. لم يعد بإمكانك إضافة صورة إليه.';
+
+  @override
+  String get problemDuplicate => 'يوجد بلاغ سابق. راجعه في تفاصيل التوصيل.';
+
+  @override
   String get problemKindTripDisrupted => 'الرحلة أُلغيت أو تأخرت';
 
   @override
@@ -6103,11 +6195,12 @@ class LAr extends L {
   String get problemNoteLabel => 'ملاحظة (اختياري)';
 
   @override
-  String get problemNoteHint => 'أضف ما قد يفيد، مثل مكان وجودك.';
+  String get problemNoteHint =>
+      'يمكن للطرفين قراءة هذه الملاحظة. لا تذكر معلومات خاصة.';
 
   @override
   String get problemNextBody =>
-      'يُبلَّغ الطرف الآخر. يراجع فريق Wassla حالات التلف وعدم المطابقة فورًا. الإبلاغ لا يلغي شيئًا ولا يسترد أي مبلغ.';
+      'سيُبلَّغ الطرف الآخر. لا يلغي البلاغ التوصيل ولا يغيّر المبالغ المستردّة أو الأرباح. بعد الاستلام، افتح نزاعًا عندما يكون هذا الخيار متاحًا لمراجعة الدفع.';
 
   @override
   String get problemSendAction => 'إرسال البلاغ';

@@ -10526,6 +10526,174 @@ abstract class L {
   /// **'The parcel is damaged'**
   String get problemKindParcelDamaged;
 
+  /// No description provided for @problemRefuseAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse parcel'**
+  String get problemRefuseAction;
+
+  /// No description provided for @problemKindPickupRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel refused at pickup'**
+  String get problemKindPickupRefused;
+
+  /// No description provided for @problemKindParcelLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel is lost'**
+  String get problemKindParcelLost;
+
+  /// No description provided for @problemKindParcelStolen.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel was stolen'**
+  String get problemKindParcelStolen;
+
+  /// No description provided for @problemKindParcelSeized.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel was seized'**
+  String get problemKindParcelSeized;
+
+  /// No description provided for @problemKindParcelDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel is late'**
+  String get problemKindParcelDelayed;
+
+  /// No description provided for @problemKindNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel was not delivered'**
+  String get problemKindNotDelivered;
+
+  /// No description provided for @problemRefuseReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you refusing the parcel?'**
+  String get problemRefuseReason;
+
+  /// No description provided for @problemRefuseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.'**
+  String get problemRefuseBody;
+
+  /// No description provided for @problemRefuseNext.
+  ///
+  /// In en, this message translates to:
+  /// **'To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.'**
+  String get problemRefuseNext;
+
+  /// No description provided for @problemClaimLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel value claim (optional)'**
+  String get problemClaimLabel;
+
+  /// No description provided for @problemClaimHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you and Wassla staff can see this claim. It does not guarantee compensation.'**
+  String get problemClaimHelp;
+
+  /// No description provided for @problemClaimInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive amount in euros with up to two decimal places.'**
+  String get problemClaimInvalid;
+
+  /// No description provided for @problemClaimPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim under review'**
+  String get problemClaimPending;
+
+  /// No description provided for @problemClaimRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim recorded'**
+  String get problemClaimRecorded;
+
+  /// No description provided for @problemClaimDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim declined'**
+  String get problemClaimDeclined;
+
+  /// No description provided for @problemBeforePickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Before pickup'**
+  String get problemBeforePickup;
+
+  /// No description provided for @problemInTransit.
+  ///
+  /// In en, this message translates to:
+  /// **'In transit'**
+  String get problemInTransit;
+
+  /// No description provided for @problemDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'After delivery'**
+  String get problemDelivered;
+
+  /// No description provided for @problemPhotoIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional photo for Wassla staff only. JPEG or PNG, up to 10 MB.'**
+  String get problemPhotoIntro;
+
+  /// No description provided for @problemPhotoReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report saved'**
+  String get problemPhotoReadyTitle;
+
+  /// No description provided for @problemSendPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Send photo'**
+  String get problemSendPhoto;
+
+  /// No description provided for @problemPhotoReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo selected'**
+  String get problemPhotoReady;
+
+  /// No description provided for @problemPhotoAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo sent to Wassla staff'**
+  String get problemPhotoAttached;
+
+  /// No description provided for @problemPhotoPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Your report was saved, but the photo was not sent. Try uploading just the photo again.'**
+  String get problemPhotoPartial;
+
+  /// No description provided for @problemPhotoInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a JPEG or PNG photo up to 10 MB.'**
+  String get problemPhotoInvalid;
+
+  /// No description provided for @problemPhotoClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your report was saved. It no longer accepts a photo.'**
+  String get problemPhotoClosed;
+
+  /// No description provided for @problemDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'A report already exists. Review it in the delivery details.'**
+  String get problemDuplicate;
+
   /// No description provided for @problemKindTripDisrupted.
   ///
   /// In en, this message translates to:
@@ -10553,13 +10721,13 @@ abstract class L {
   /// No description provided for @problemNoteHint.
   ///
   /// In en, this message translates to:
-  /// **'Add anything that helps, such as where you are.'**
+  /// **'Both parties can read this note. Leave out private details.'**
   String get problemNoteHint;
 
   /// No description provided for @problemNextBody.
   ///
   /// In en, this message translates to:
-  /// **'The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything.'**
+  /// **'The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.'**
   String get problemNextBody;
 
   /// No description provided for @problemSendAction.

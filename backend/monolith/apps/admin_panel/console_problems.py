@@ -15,7 +15,7 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, IntegerField, Value, When
-from django.http import Http404
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 
@@ -29,6 +29,7 @@ from apps.problems.services import (
     ProblemError,
     acknowledge_problem,
     close_problem,
+    photo_url,
     record_no_show_link_party,
 )
 
@@ -68,7 +69,19 @@ class ProblemReasonForm(ConsoleForm):
         max_length=500,
         label="Reason",
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Recorded in the audit log and kept internal: the parties see only the new state.",
+        help_text="Your reason stays in the staff audit log. Neither party sees it.",
+    )
+
+
+class ClaimCloseForm(ProblemReasonForm):
+    claim_outcome = forms.ChoiceField(
+        label="Parcel value claim",
+        choices=(
+            ("", "Choose an outcome"),
+            (ShipmentProblem.ClaimOutcome.RECORDED, "Record the claim"),
+            (ShipmentProblem.ClaimOutcome.DECLINED, "Decline the claim"),
+        ),
+        help_text="Neither choice authorizes compensation or changes the delivery fee.",
     )
 
 
@@ -146,7 +159,7 @@ def problems(request):
                         ),
                         opens_row=True,
                     ),
-                    text_cell(problem.get_kind_display()),
+                    text_cell(problem.get_kind_display(), problem.get_stage_display()),
                     text_cell(
                         reporter.full_name or reporter.email,
                         f"the {problem.get_reporter_role_display().lower()}, about "
@@ -211,30 +224,42 @@ def problem_detail(request, pk: int):
         ),
         pk=pk,
     )
-    may_manage = has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION)
+    own_case = request.user.pk in (problem.deal.sender_id, problem.deal.traveler_id)
+    may_manage = not own_case and has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION)
+    may_view_photo = may_manage and has_admin_permission(request.user, "view_evidence")
     action = request.POST.get("action", "") if request.method == "POST" else ""
     acknowledge_form = ProblemReasonForm(
         request.POST if action == "acknowledge" else None, prefix="acknowledge"
     )
-    close_form = ProblemReasonForm(
+    close_form_class = (
+        ClaimCloseForm if problem.claim_outcome == ShipmentProblem.ClaimOutcome.PENDING
+        else ProblemReasonForm
+    )
+    close_form = close_form_class(
         request.POST if action == "close" else None, prefix="close"
     )
     if action:
-        if action not in ("acknowledge", "close"):
+        if action not in ("acknowledge", "close", "view_photo"):
             raise Http404
         if not may_manage:
-            from django.core.exceptions import PermissionDenied
-
             raise PermissionDenied
+        if action == "view_photo":
+            if not may_view_photo:
+                raise PermissionDenied
+            try:
+                url = photo_url(problem_id=problem.pk, actor=request.user)
+            except ProblemError as exc:
+                _operation_error(request, "Opening the report photo", exc)
+                return redirect("admin_console:problem-detail", pk=problem.pk)
+            response = HttpResponseRedirect(url)
+            response["Cache-Control"] = "no-store"
+            response["Referrer-Policy"] = "no-referrer"
+            return response
         form = acknowledge_form if action == "acknowledge" else close_form
         if form.is_valid():
             change = acknowledge_problem if action == "acknowledge" else close_problem
             try:
-                change(
-                    problem_id=problem.pk,
-                    actor=request.user,
-                    reason=form.cleaned_data["reason"],
-                )
+                change(problem_id=problem.pk, actor=request.user, **form.cleaned_data)
             except ProblemError as exc:
                 _operation_error(request, "Updating the problem", exc)
             else:
@@ -260,12 +285,12 @@ def problem_detail(request, pk: int):
             "reported_ago": age_label(problem.created_at),
             "deal": problem.deal,
             "tracking_number": tracking.for_deal(problem.deal),
-            "may_manage": may_manage,
+            "can_view_photo": may_view_photo and problem.has_photo,
             "can_acknowledge": may_manage and acknowledgeable(problem),
             "can_close": may_manage and live,
             "acknowledge_form": acknowledge_form,
             "close_form": close_form,
-            "no_show_link": _no_show_link(problem, user=request.user),
+            "no_show_link": None if own_case else _no_show_link(problem, user=request.user),
             "audits": audits,
             "queue_url": admin_url(
                 request, "admin_console:problems", preserve_query=PROBLEM_QUEUE_QUERY
