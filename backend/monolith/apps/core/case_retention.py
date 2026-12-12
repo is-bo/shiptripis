@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from django.core.cache import cache
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Exists, F, OuterRef, Q
 
 from apps.chat.models import ChatMessageReport
 from apps.core.business_settings import NoActiveBusinessSettings
@@ -23,6 +23,8 @@ from apps.finance.models import (
     PaymentProviderEvent,
     PaymentRefund,
     Payout,
+    StripeDisbursement,
+    StripeDisbursementAllocation,
 )
 from apps.finance.operations import payment_attention_queryset
 from apps.parcels.models import ParcelRequest
@@ -55,6 +57,29 @@ def on_hold(user_id):
     return RetentionHold.objects.filter(
         user_id=user_id, released_at__isnull=True
     ).exists()
+
+
+def _unsettled_bank_payouts(payouts, cutoff):
+    # Periodic checks also run on settled payouts. An unresolved bank event or
+    # a verified failure awaiting reversal evidence must protect the case.
+    events = PaymentProviderEvent.objects.filter(
+        provider="stripe", endpoint_scope="connect", signature_verified=True,
+        provider_mode=OuterRef("disbursement__provider_mode"),
+        provider_account_id=OuterRef("disbursement__account__provider_account_id"),
+        object_id=OuterRef("disbursement__provider_payout_id"),
+    ).exclude(processing_result__in=("applied", "ignored"))
+    settled = StripeDisbursementAllocation.objects.filter(
+        active=True,
+        disbursement__status=StripeDisbursement.Status.PAID,
+        disbursement__paid_at__lte=cutoff,
+        disbursement__provider_payout_id=F("payout__provider_payout_id"),
+        disbursement__operations__kind="bank_payout_create",
+        disbursement__operations__status="accepted",
+        disbursement__operations__provider_object_status="paid",
+    ).filter(~Exists(events))
+    return payouts.filter(
+        method=Payout.Method.STRIPE_TRANSFER, status=Payout.Status.PAID,
+    ).exclude(pk__in=settled.values("payout_id")).exists()
 
 
 def payments_due(orders, *, cutoff, payouts=None):
@@ -100,7 +125,7 @@ def payments_due(orders, *, cutoff, payouts=None):
         if payouts.exclude(
             status__in=(Payout.Status.PAID, Payout.Status.CANCELLED),
             updated_at__lte=cutoff,
-        ).exists():
+        ).exists() or _unsettled_bank_payouts(payouts, cutoff):
             return False
         holds |= Q(payout__in=payouts) | Q(
             account_id__in=payouts.values("stripe_account_id")

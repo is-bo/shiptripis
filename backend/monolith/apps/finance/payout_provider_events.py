@@ -104,19 +104,23 @@ def _mode_of(payload: dict) -> str:
     return ("live" if livemode else "test") if type(livemode) is bool else "legacy_unknown"
 
 
+@transaction.atomic
 def _wake(kind: str, key: str, payload: dict, *, delay_seconds: int = 0) -> None:
     """Arm a durable job. Redis is an accelerator; this table is the promise."""
 
+    from .operations import _reactivate_completed_job
     from .services import schedule_job
 
-    schedule_job(
+    run_at = timezone.now() + timedelta(seconds=delay_seconds)
+    job = schedule_job(
         kind=kind,
         key=key,
-        run_at=timezone.now() + timedelta(seconds=delay_seconds),
+        run_at=run_at,
         payload=payload,
         max_attempts=32,
         reactivate_failed=True,
     )
+    _reactivate_completed_job(job, run_at=run_at)
 
 
 # ---------------------------------------------------------------------------

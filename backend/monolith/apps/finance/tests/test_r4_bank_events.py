@@ -1,16 +1,23 @@
 """A connected bank payout is settled and reversed at most once per bank id."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
+
+from apps.core.case_retention import payments_due
 
 from apps.finance import payout_provider_events, payout_reconciliation as reconciliation
+from apps.finance.jobs import RetryableJobError, handle_payout_reconcile
 from apps.finance.models import (
     LedgerTransaction,
+    PaymentOrder,
     PaymentProviderEvent,
+    Payout,
+    ScheduledJob,
     PayoutProviderOperation,
     StripeDisbursement,
 )
@@ -43,6 +50,62 @@ def event(disbursement, status, *, previous=None, stamp=1_797_000_000):
     if previous:
         payload["data"]["previous_attributes"] = {"status": previous, "unrelated": "private"}
     return payload
+
+
+def _completed_job(kind, pk, payload):
+    job, _ = ScheduledJob.objects.update_or_create(
+        key=f"{kind}:{pk}",
+        defaults={
+            "kind": kind, "payload": payload, "status": "succeeded", "attempts": 3,
+            "run_at": timezone.now(), "completed_at": timezone.now(),
+        },
+    )
+    return job
+
+
+def _assert_rearmed(job):
+    job.refresh_from_db()
+    assert job.status == "pending"
+    assert not job.attempts and job.completed_at is None
+
+
+def test_connected_balance_rearms_a_finished_execution(bank):
+    _, payout, _, _ = bank
+    job = _completed_job("payout_execute", payout.pk, {"payout_id": payout.pk})
+    assert payout_provider_events.handle_connect_balance_available(CONNECTED) == "connected_balance_available:1"
+    _assert_rearmed(job)
+
+
+def test_unexpected_payout_rearms_a_finished_account_refresh(bank):
+    _, _, disbursement, gateway = bank
+    account = disbursement.account
+    job = _completed_job("payout_account_refresh", account.pk, {"account_id": account.pk})
+    gateway.payouts["external"] = gateway._payout_snapshot("po_outside", 9999)
+    note = payout_provider_events.handle_connect_payout_event(
+        {"data": {"object": {"id": "po_outside", "object": "payout"}}}, CONNECTED,
+    )
+    assert note == "unexpected_dashboard_payout"
+    _assert_rearmed(job)
+
+
+def _due(payout):
+    return payments_due(
+        PaymentOrder.objects.filter(deal_id=payout.deal_id),
+        payouts=Payout.objects.filter(pk=payout.pk), cutoff=timezone.now() + timedelta(days=365),
+    )
+
+
+def test_retention_needs_settled_active_bank_evidence_even_when_payout_says_paid(bank):
+    _, payout, disbursement, gateway = bank
+    gateway.payout_status = "paid"
+    reconciliation.reconcile_payout(payout.pk, gateway=gateway)
+    assert _due(payout)
+    for status in ("pending", "in_transit", "unknown", "failed", "returned", "canceled"):
+        StripeDisbursement.objects.filter(pk=disbursement.pk).update(status=status)
+        assert not _due(payout), status
+    StripeDisbursement.objects.filter(pk=disbursement.pk).update(status="paid")
+    disbursement.allocations.update(active=False, released_at=timezone.now(), released_reason="returned")
+    assert not _due(payout)
 
 
 def test_a_newer_arrival_estimate_cannot_rewind_paid_or_sent(bank, client):
@@ -133,12 +196,30 @@ def test_a_signed_failure_without_a_verified_reversal_waits_for_reconciliation(
     reconciliation.reconcile_payout(payout.pk, gateway=gateway)
     snapshot = gateway.retrieve_bank_payout(account_id=CONNECTED, payout_id=disbursement.provider_payout_id)
     monkeypatch.setattr(gateway, "retrieve_bank_payout", Mock(return_value=replace(snapshot, status="failed")))
+    job = _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    before = timezone.now()
     assert post_connect(client, event(disbursement, "failed", previous="paid")).status_code == 500
+    _assert_rearmed(job)
+    assert job.run_at >= before + timedelta(seconds=60)
+    assert not _due(payout)
     record = PaymentProviderEvent.objects.get(provider_event_id="evt_failed")
     assert record.processing_result == "retryable"
+    monkeypatch.setattr(reconciliation, "get_connect_gateway", lambda: gateway)
+    with pytest.raises(RetryableJobError) as caught:
+        handle_payout_reconcile(job.payload)
+    assert caught.value.code == "bank_payout_needs_reconciliation"
     payout.refresh_from_db()
     assert payout.status == "paid"
     assert disbursement.allocations.get().active
+
+
+def test_signed_failure_protects_evidence_while_the_provider_read_lags(bank, client):
+    _, payout, disbursement, gateway = bank
+    gateway.payout_status = "paid"
+    reconciliation.reconcile_payout(payout.pk, gateway=gateway)
+    assert _due(payout)
+    assert post_connect(client, event(disbursement, "failed", previous="paid")).status_code == 500
+    assert not _due(payout)
 
 
 def test_missing_return_evidence_never_releases_paid_money(bank):
@@ -151,6 +232,7 @@ def test_missing_return_evidence_never_releases_paid_money(bank):
             disbursement, replace(snapshot, status="failed", failure_balance_transaction_id=invalid)
         )
         assert note == "bank_payout_needs_reconciliation"
+        assert not _due(payout)
     payout.refresh_from_db()
     assert payout.status == "paid"
     assert disbursement.allocations.get().active

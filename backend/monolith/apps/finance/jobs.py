@@ -669,6 +669,10 @@ def handle_payout_reconcile(payload: dict) -> str:
     if not Payout.objects.filter(pk=payout_id).exists():
         return "payout_missing"
     result = reconcile_payout(payout_id)
+    if "bank_payout_needs_reconciliation" in result:
+        raise RetryableJobError(
+            "Bank payout reversal evidence is incomplete.", code="bank_payout_needs_reconciliation"
+        )
     if "unavailable" in result:
         raise RetryableJobError(
             "Stripe was unavailable for reconciliation.", code="provider_unavailable"

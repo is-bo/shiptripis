@@ -32,7 +32,7 @@ class FinanceOperationsError(RuntimeError):
             self.code = code
 
 
-def _reactivate_completed_job(job: ScheduledJob) -> ScheduledJob:
+def _reactivate_completed_job(job: ScheduledJob, *, run_at=None) -> ScheduledJob:
     """Re-arm a completed idempotent recovery job under its existing key."""
 
     if job.status not in {
@@ -47,7 +47,7 @@ def _reactivate_completed_job(job: ScheduledJob) -> ScheduledJob:
     }:
         return job
     job.status = ScheduledJob.Status.PENDING
-    job.run_at = timezone.now()
+    job.run_at = run_at or timezone.now()
     job.attempts = 0
     job.locked_at = None
     job.locked_by = ""
