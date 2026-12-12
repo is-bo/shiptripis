@@ -58,6 +58,7 @@ import '../../domain/deal.dart';
 import '../../domain/handover.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/contact_support.dart';
 import '../common/status_copy.dart';
 
 /// Eight alphanumeric characters, per the server's contract.
@@ -82,6 +83,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
   CodeAttemptOutcome? _attempt;
   String? _codeError;
   String? _blocking;
+  bool _recipientConflict = false;
 
   /// A `delivery_code_available_at` the server attached to a refusal. Trusted
   /// over the cached deal, because it is newer.
@@ -208,6 +210,14 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
       return;
     }
 
+    if (error.code == ApiErrorCode.recipientIsTraveler) {
+      setState(() {
+        _recipientConflict = true;
+        _blocking = null;
+      });
+      return;
+    }
+
     final blocking = switch (error.code) {
       ApiErrorCode.codeNotAvailable => l.codeNotAvailableYet,
       ApiErrorCode.deliveryCodeNotArmed => l.codeNotAvailableYet,
@@ -325,6 +335,17 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
   List<Widget> _senderSections(Deal deal) {
     final l = L.of(context);
     final handover = deal.handover;
+
+    if (_recipientConflict) {
+      return [
+        InfoNotice(
+          message: l.recipientEmailConflictAfterPickup,
+          tone: StatusTone.action,
+          icon: Icons.mail_outline_rounded,
+        ),
+        ContactSupportButton(trackingNumber: deal.trackingNumber),
+      ];
+    }
 
     // A fresh server projection supersedes an earlier rejection's deadline.
     final availableAt =

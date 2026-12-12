@@ -437,6 +437,31 @@ void main() {
       expect(find.text(l.routeSummaryOn(2, 3)), findsOneWidget);
     });
 
+    testWidgets('equivalent presets keep the label the traveler tapped', (
+      tester,
+    ) async {
+      final draft = _threeStops();
+      await pumpSection(tester, draft);
+      final l = L.of(tester.element(find.byType(JourneyCarryStep)));
+
+      for (final label in [
+        l.routePresetInternational,
+        l.routePresetFinalDestination,
+        l.routePresetInternational,
+      ]) {
+        await _tapVisible(tester, find.text(label));
+        expect(
+          tester
+              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
+              .selected,
+          isTrue,
+        );
+        expect(draft.excludedRoutesWire, [
+          {'pickup': 0, 'dropoff': 1},
+        ]);
+      }
+    });
+
     testWidgets('a manual change selects Custom', (tester) async {
       final draft = _threeStops();
       await pumpSection(tester, draft);
@@ -467,6 +492,25 @@ void main() {
       draft.setRouteEnabled(0, 2, enabled: false);
       await tester.pumpAndSettle();
       expect(find.text(l.routeLastPairLocked), findsOneWidget);
+      final locked = find.widgetWithText(AppCheckTile, 'Algiers → Paris');
+      expect(tester.widget<AppCheckTile>(locked).onChanged, isNull);
+      expect(
+        tester
+            .widget<Checkbox>(
+              find.descendant(of: locked, matching: find.byType(Checkbox)),
+            )
+            .onChanged,
+        isNull,
+      );
+      expect(
+        tester.getSemantics(locked),
+        isSemantics(
+          hasEnabledState: true,
+          isEnabled: false,
+          isChecked: true,
+          hasTapAction: false,
+        ),
+      );
 
       await _tapVisible(
         tester,
