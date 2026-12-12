@@ -323,6 +323,7 @@ class PayoutInstructionConfirmation(ImmutableRecord):
     public_reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     payout = protected("finance.Payout", related_name="instruction_confirmations")
     new_version = protected(PayoutMethodVersion)
+    destination_fingerprint = models.CharField(max_length=64, blank=True, default="")
     traveler = protected(settings.AUTH_USER_MODEL)
     expected_state_version = models.PositiveBigIntegerField()
     confirmed_at = models.DateTimeField(default=timezone.now)

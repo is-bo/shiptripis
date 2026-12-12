@@ -41,6 +41,10 @@ def test_finance_reviews_only_the_confirmed_account_and_records_a_reason(client,
     page = client.get(detail).content.decode()
     assert url in page and "Approve new destination" in page
     assert "FR •••• 9876" in page
+    assert "Retired account" in page and "New account" in page
+    assert "Account holder country" in page and "New account readiness" in page
+    assert "Traveler confirmed" in page and "Last checked" in page
+    assert old.external_account_id not in page and account.external_account_id not in page
     assert old.provider_account_id not in page and account.provider_account_id not in page
     assert client.get(url).status_code == 405
     for reason in (" ", "a" * 501):

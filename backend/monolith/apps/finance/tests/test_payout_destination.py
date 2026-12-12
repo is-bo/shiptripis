@@ -1,5 +1,7 @@
 """Reassigning an owed payout needs independent member and Finance decisions."""
 
+from datetime import timedelta
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -18,6 +20,8 @@ from apps.finance.payout_destination import (
     review_change,
 )
 from apps.finance.payout_domain import confirm_instruction
+from apps.finance.providers.base import ProviderUnavailable
+from .test_phase8fh2_accounts import ready_snapshot
 
 from .payout_execution_harness import (
     H3_SETTINGS,
@@ -244,8 +248,10 @@ def test_hold_even_if_later_cleared_invalidates_decision():
     assert not payout.instruction_amendments.exists()
 
 
-def test_same_environment_and_fresh_check_are_required():
-    from datetime import timedelta
+def test_same_environment_and_fresh_check_are_required(monkeypatch):
+    gateway = Mock()
+    gateway.retrieve_account.side_effect = ProviderUnavailable("Offline")
+    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
 
     scenario, payout, _, account = replacement()
     confirmation = confirm(scenario, payout)
@@ -266,6 +272,87 @@ def test_same_environment_and_fresh_check_are_required():
         StripePayoutAccount.objects.filter(pk=account.pk).update(
             **{field: getattr(account, field)}
         )
+    gateway.retrieve_account.assert_called_once_with(account.provider_account_id)
+    assert not payout.instruction_amendments.exists()
+
+
+def test_daily_recheck_preserves_consent_and_approval_refreshes_readiness(monkeypatch):
+    scenario, payout, _, account = replacement()
+    execution._block(payout, reason="account_missing")
+    payout.refresh_from_db()
+    confirmation = confirm(scenario, payout)
+    yesterday = timezone.now() - timedelta(days=1)
+    StripePayoutAccount.objects.filter(pk=account.pk).update(readiness_checked_at=yesterday)
+    Payout.objects.filter(pk=payout.pk).update(next_action_at=yesterday)
+    with pytest.raises(execution.PayoutBlocked) as blocked:
+        execution.execute_payout(payout.pk, gateway=FakeConnect())
+    assert blocked.value.code == "account_missing"
+    payout.refresh_from_db()
+    assert payout.state_version == confirmation.expected_state_version + 2
+    assert destination_change(payout)["confirmed"]
+    details = review_change(payout)
+    assert details["confirmation_reference"] == str(confirmation.public_reference)
+    assert details["needs_refresh"] and details["confirmed_at"] == confirmation.confirmed_at
+    gateway = Mock()
+    gateway.retrieve_account.return_value = ready_snapshot(
+        account_id=account.provider_account_id, eur_bank_account_id=account.external_account_id
+    )
+    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
+    approve(scenario, payout, confirmation)
+    gateway.retrieve_account.assert_called_once_with(account.provider_account_id)
+    account.refresh_from_db()
+    payout.refresh_from_db()
+    assert account.readiness_checked_at > yesterday
+    assert payout.active_instruction_version.stripe_account_id == account.pk
+    amendment = payout.instruction_amendments.get()
+    assert amendment.confirmed_at == confirmation.confirmed_at
+    assert amendment.expected_state_version == confirmation.expected_state_version + 2
+
+
+@pytest.mark.parametrize("change", ["bank", "disabled", "other_account", "hold"])
+def test_approval_revalidates_after_readiness_refresh(monkeypatch, change):
+    from apps.finance.payout_domain import open_hold
+
+    scenario, payout, old, account = replacement()
+    confirmation = confirm(scenario, payout)
+    StripePayoutAccount.objects.filter(pk=account.pk).update(
+        readiness_checked_at=timezone.now() - timedelta(minutes=16)
+    )
+
+    def retrieve(account_id):
+        if change == "hold":
+            open_hold(actor=scenario.admin, payout_id=payout.pk, kind="manual",
+                      reason_code="check", source_reference="refresh")
+        return ready_snapshot(
+            account_id="acct_other" if change == "other_account" else account_id,
+            eur_bank_account_id="ba_other" if change == "bank" else account.external_account_id,
+            payouts_enabled=change != "disabled",
+        )
+
+    gateway = Mock()
+    gateway.retrieve_account.side_effect = retrieve
+    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
+    with pytest.raises(ValidationError):
+        approve(scenario, payout, confirmation)
+    gateway.retrieve_account.assert_called_once()
+    payout.refresh_from_db()
+    assert payout.active_instruction_version.stripe_account_id == old.pk
+    assert not payout.instruction_amendments.exists()
+    assert not AdminAuditLog.objects.filter(action="payout.instruction_amended").exists()
+
+
+def test_consent_binds_both_destinations_and_amount():
+    scenario, payout, old, account = replacement()
+    confirmation = confirm(scenario, payout)
+    for destination in (old, account):
+        original = destination.external_account_id
+        StripePayoutAccount.objects.filter(pk=destination.pk).update(external_account_id="ba_changed")
+        with pytest.raises(ValidationError):
+            approve(scenario, payout, confirmation)
+        StripePayoutAccount.objects.filter(pk=destination.pk).update(external_account_id=original)
+    payout.amount_eur_cents -= 1
+    payout.payout_amount_minor -= 1
+    assert review_change(payout) is None
     assert not payout.instruction_amendments.exists()
 
 
