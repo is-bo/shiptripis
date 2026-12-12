@@ -2652,7 +2652,7 @@ Not on any console form either: matching limits, ranking weights, distance bands
 ## How long is personal data kept?
 - Under Business settings, open Data retention. Delivery photos, chat messages and attachments, payment evidence and contact details each default to 90 days. Check the four current periods there.
 - Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. ID and ticket photos keep their fixed 90 days from the decision.
-- Enter all four periods in whole days (1 to 36,500). Give a reason without personal details and confirm. Shorter periods can permanently erase existing data at the next cleanup. If settings changed, reload and review them first. The staff API cannot activate retention changes.
+- Enter all four periods in whole days (90 to 36,500). Give a reason without personal details and confirm. Shorter periods can permanently erase existing data at the next cleanup. If settings changed, reload and review them first. The staff API cannot activate retention changes.
 - Invalid periods pause cleanup for these four categories. The helper cannot see or change the active periods.
 
 ## Commission and pricing numbers (form "Commission, deposit and floors")

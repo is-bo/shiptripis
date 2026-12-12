@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from django import forms
 
-from apps.core.retention_policy import MAX_RETENTION_DAYS
+from apps.core.retention_policy import MAX_RETENTION_DAYS, MIN_RETENTION_DAYS
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, PaymentRefund, ScheduledJob
 from apps.finance.money import CURRENCY_EXPONENTS, FX_RATE_SCALE, format_rate
@@ -515,18 +515,18 @@ class ProviderSettingsForm(ConsoleForm):
 class RetentionSettingsForm(ConsoleForm):
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     delivery_media = forms.IntegerField(
-        label="Delivery photos (days)", min_value=1, max_value=MAX_RETENTION_DAYS
+        label="Delivery photos (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
     )
     chat = forms.IntegerField(
         label="Chat messages and attachments (days)",
-        min_value=1,
+        min_value=MIN_RETENTION_DAYS,
         max_value=MAX_RETENTION_DAYS,
     )
     payment_evidence = forms.IntegerField(
-        label="Payment evidence (days)", min_value=1, max_value=MAX_RETENTION_DAYS
+        label="Payment evidence (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
     )
     contacts = forms.IntegerField(
-        label="Contact details (days)", min_value=1, max_value=MAX_RETENTION_DAYS
+        label="Contact details (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
     )
     reason = forms.CharField(
         max_length=500,

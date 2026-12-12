@@ -4,6 +4,7 @@ from __future__ import annotations
 
 RETENTION_CLASSES = ("delivery_media", "chat", "payment_evidence", "contacts")
 # Bound date arithmetic and reject accidental oversized values.
+MIN_RETENTION_DAYS = 90
 MAX_RETENTION_DAYS = 36_500
 
 
@@ -16,16 +17,16 @@ def parse_retention_days(policy: dict) -> dict[str, int]:
     if not isinstance(policy, dict):
         raise InvalidRetentionPolicy("A business settings policy is required.")
     if "retention_days" not in policy:
-        return dict.fromkeys(RETENTION_CLASSES, 90)
+        return dict.fromkeys(RETENTION_CLASSES, MIN_RETENTION_DAYS)
     days = policy["retention_days"]
     if not isinstance(days, dict) or days.keys() != set(RETENTION_CLASSES):
         raise InvalidRetentionPolicy("Supply exactly the four retention periods.")
     if any(
-        type(value) is not int or not 1 <= value <= MAX_RETENTION_DAYS
+        type(value) is not int or not MIN_RETENTION_DAYS <= value <= MAX_RETENTION_DAYS
         for value in days.values()
     ):
         raise InvalidRetentionPolicy(
-            f"Retention periods must be whole days from 1 to {MAX_RETENTION_DAYS}."
+            f"Retention periods must be whole days from {MIN_RETENTION_DAYS} to {MAX_RETENTION_DAYS}."
         )
     return days.copy()
 
