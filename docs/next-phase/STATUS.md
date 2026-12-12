@@ -11,7 +11,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [x] Recovery during service outages (#147)
 - [x] Counteroffers and deadlines (#148)
 - [x] Uploads, connection recovery, checkout and inbox (#145)
-- [ ] Payout delay and exchange rate safeguards
+- [x] Payout delay and exchange rate safeguards (#149)
 - [x] Repository and workflow safeguards (#150)
 - [ ] Parcel draft recovery and duplicate prevention
 - [ ] Traveler confirmation after a Boost reduction

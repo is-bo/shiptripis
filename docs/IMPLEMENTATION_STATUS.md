@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Payout delay and exchange rate safeguards (2026-12-12)
+
+See the [phase record](PHASE_R4I_CONSOLE_GUARDS.md).
+
 ## Repository and workflow safeguards (2026-12-12)
 
 See the [phase record](PHASE_R4J_REPOSITORY_HYGIENE.md).
