@@ -89,6 +89,15 @@ class PreservationTests(TestCase):
         assert RetentionHold.objects.get().released_at is None
         assert not AdminAuditLog.objects.filter(action__startswith="preservation.").exists()
 
+    def test_helper_can_explain_but_cannot_place_or_release_orders(self):
+        from apps.admin_helper import actions, tasks
+
+        task = next(task for task in tasks.TASKS if task.code == "preservation_orders")
+        assert task.permission == ("manage_users",)
+        for route in ("preservation-place", "preservation-lift"):
+            assert route in task.covers and route in actions.NEVER
+            assert route not in actions.CONSOLE_POSTS
+
     def test_decision_rolls_back_if_audit_fails(self):
         with patch.object(staff_actions, "record_admin_action", side_effect=RuntimeError):
             with self.assertRaises(RuntimeError):
