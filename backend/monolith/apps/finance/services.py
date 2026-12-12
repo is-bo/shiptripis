@@ -3282,6 +3282,16 @@ def _uncredited_deposit_cents(deposit, credited):
     return deposit.paid_eur_cents - credited - (promised or 0)
 
 
+def refuse_own_payment(actor_id, attempt: PaymentAttempt) -> None:
+    from apps.admin_panel.permissions import refuse_own_subject
+
+    order = attempt.order
+    refuse_own_subject(
+        actor_id, attempt.payer_id, order.owner_id,
+        order.deal.traveler_id if order.deal_id else None,
+    )
+
+
 def deal_backing_refusal(attempt, amount_eur_cents):
     """A staff refund cannot spend money already applied to a delivery."""
     if attempt.is_unapplied:
@@ -3367,6 +3377,8 @@ def request_refund(
         if attempt.status != PaymentAttempt.Status.SUCCEEDED:
             raise RefundNotPermitted("Only a succeeded attempt can be refunded.")
         attempt.order = order
+        if standalone:
+            refuse_own_payment(requested_by_id, attempt)
         existing = PaymentRefund.objects.select_for_update(no_key=True).filter(
             idempotency_key=key
         ).first()
@@ -3922,15 +3934,14 @@ def settle_refund_manually(
     from .mode_safety import require_object_mode
 
     require_object_mode(refund.provider_mode)
+    refuse_own_payment(admin_actor_id, refund.attempt)
     if type(settled_amount_minor) is not int or settled_amount_minor != refund.provider_amount_minor:
         raise SettlementAmountMismatch("Enter the exact amount sent in the payment currency.")
     if refund.status == PaymentRefund.Status.SUCCEEDED:
         return refund
-    if refund.status not in (
-        PaymentRefund.Status.PENDING,
-        PaymentRefund.Status.PROCESSING,
-        PaymentRefund.Status.FAILED,
-    ):
+    # A failed request no longer reserves any of the capture. It must pass
+    # the capacity and delivery checks again before anyone can settle it.
+    if refund.status not in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING):
         raise RefundNotPermitted(
             "Only an unresolved refund can be settled by hand "
             f"(status={refund.status})."

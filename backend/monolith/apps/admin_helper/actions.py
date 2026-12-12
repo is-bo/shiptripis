@@ -359,7 +359,7 @@ def _live_refunds(attempt) -> list[list]:
 def _refund_check(admin, attempt, params, reason):
     from apps.admin_panel.console_forms import RefundRequestForm
     from apps.admin_panel.console_views import refund_offered
-    from apps.finance.services import deal_backing_refusal, refund_capacity_refusal, refund_key
+    from apps.finance.services import deal_backing_refusal, refund_capacity_refusal, refund_key, refuse_own_payment
 
     _form(
         RefundRequestForm,
@@ -369,6 +369,7 @@ def _refund_check(admin, attempt, params, reason):
             "confirm": True,
         },
     )
+    refuse_own_payment(admin.pk, attempt)
     if not refund_offered(attempt):
         raise Refused(NOT_OFFERED, "Only a captured payment that an order took can be refunded.")
     amount = params["amount_eur_cents"]

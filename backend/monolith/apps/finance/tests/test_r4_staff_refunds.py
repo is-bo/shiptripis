@@ -11,7 +11,12 @@ from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.deals.services import release_pending_deal_reservation
 from apps.finance.models import LedgerTransaction, PaymentRefund, ScheduledJob
 from apps.finance.services import RefundAppliedToDeal
-from .factories import enable_test_chargily, pay_order_with_mock, refundable_deposit
+from .factories import (
+    enable_test_chargily,
+    pay_order_with_mock,
+    pending_test_capture,
+    refundable_deposit,
+)
 from .test_p_series_cross_currency_deposit import CrossCurrencyCase
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -32,6 +37,30 @@ class StaffRefundTests(CrossCurrencyCase):
             reason="admin", idempotency_key=key,
         )
 
+    def test_staff_cannot_request_or_settle_their_own_refund(self):
+        from apps.admin_panel.permissions import assign_admin_roles
+
+        capture = refundable_deposit("own", provider="chargily")
+        member = capture.order.owner
+        member.is_staff = True
+        member.save(update_fields=("is_staff",))
+        assign_admin_roles(member, (AdminRole.FINANCE,))
+        staff_login(self.client, member)
+        response = self.client.post(
+            reverse("admin-refund-request"),
+            {"attempt_id": capture.pk, "amount_eur_cents": 100, "reason": "admin"},
+        )
+        assert response.status_code == 403
+        assert not capture.refunds.exists()
+        refund = self.refund(capture, 100)
+        response = self.client.post(
+            reverse("admin-refund-settle", args=[refund.pk]),
+            {"settlement_reference": "bank", "settled_amount_minor": refund.provider_amount_minor},
+        )
+        assert response.status_code == 403
+        refund.refresh_from_db()
+        assert refund.status == PaymentRefund.Status.PENDING
+
     def test_funded_balance_refused_by_both_staff_apis(self):
         self.pay_chargily_deposit(amount=500)
         self.scenario.accept(reward_eur_cents=3200)
@@ -49,6 +78,19 @@ class StaffRefundTests(CrossCurrencyCase):
             assert response.status_code == 409, response.content
             assert response.json()["code"] == "refund_applied_to_deal"
         assert [model.objects.count() for model in counts] == before
+
+    def test_extra_unapplied_capture_on_a_funded_delivery_remains_refundable(self):
+        self.pay_chargily_deposit(amount=500)
+        self.scenario.accept(reward_eur_cents=3200)
+        order = self.scenario.balance_order()
+        extra = pending_test_capture(order, provider="stripe")
+        extra.status = extra.Status.SUCCEEDED
+        extra.is_unapplied = True
+        extra.save(update_fields=("status", "is_unapplied"))
+        pay_order_with_mock(self.client, order)
+        order.refresh_from_db()
+        assert order.deal.funded_at
+        assert self.refund(extra, 100).attempt_id == extra.pk
 
     def test_partly_credited_deposit_only_releases_the_excess_once(self):
         _, capture = self.pay_chargily_deposit(amount=1000)
@@ -73,15 +115,21 @@ class StaffRefundTests(CrossCurrencyCase):
 
     def test_failed_retry_cannot_use_the_credit(self):
         _, capture = self.pay_chargily_deposit(amount=500)
-        self.scenario.accept(reward_eur_cents=3200)
         failed = PaymentRefund.objects.create(
             order=capture.order, attempt=capture, provider=capture.provider,
             provider_mode=capture.provider_mode, amount_eur_cents=500,
             provider_amount_minor=capture.provider_amount_minor, reason="admin",
             idempotency_key="retry", status=PaymentRefund.Status.FAILED,
         )
+        self.scenario.accept(reward_eur_cents=3200)
+        pay_order_with_mock(self.client, self.scenario.balance_order())
         with pytest.raises(RefundAppliedToDeal):
             self.refund(capture, 500, "retry")
+        result = self.client.post(
+            reverse("finance-admin-refund-settle", args=[failed.pk]),
+            {"settlement_reference": "ref", "settled_amount_minor": failed.provider_amount_minor},
+        )
+        assert result.status_code == 409, result.content
         failed.refresh_from_db()
         assert failed.status == PaymentRefund.Status.FAILED
 

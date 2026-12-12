@@ -20,7 +20,7 @@ from .models import (
     PaymentRefund,
     ScheduledJob,
 )
-from .services import schedule_job
+from .services import refuse_own_payment, schedule_job
 
 
 class FinanceOperationsError(RuntimeError):
@@ -300,6 +300,7 @@ def resolve_payment_attention(
             "Unsupported payment resolution.", code="invalid_payment_resolution"
         )
     attempt = PaymentAttempt.objects.select_for_update(no_key=True).get(pk=attempt_id)
+    refuse_own_payment(actor_id, attempt)
     held = PaymentAttempt.objects.filter(HELD_PAYMENT, pk=attempt.pk).exists()
     if held:
         if attempt.failure_code != failure_code:

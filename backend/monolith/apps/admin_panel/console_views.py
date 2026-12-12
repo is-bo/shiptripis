@@ -2708,7 +2708,7 @@ def refund_detail(request, pk: int):
             "form": form,
             "may_act": has_admin_permission(request.user, "settle_manual_refunds")
             and refund.requires_manual_action
-            and refund.status != PaymentRefund.Status.SUCCEEDED,
+            and refund.status in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         },
     )
 
