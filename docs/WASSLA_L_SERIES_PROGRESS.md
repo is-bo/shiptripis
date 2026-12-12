@@ -85,6 +85,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | R4B | Euro payment before Stripe payout setup | Codex | | merged | `codex/euro-pay-before-setup` | #142 | `0ca9aee9` | `docs/PHASE_R4B_EURO_PAYOUT_SETUP.md` |
 | R4D | Account verification and staff access | Codex | | merged | `codex/staff-access` | #143 | `15304667` | `docs/PHASE_R4D_STAFF_ACCESS.md` |
 | R4C | Parcel and evidence privacy | Codex | | merged | `codex/parcel-privacy` | #144 | `2409c923` | `docs/PHASE_R4C_PARCEL_PRIVACY.md` |
+| R4E | Recovery during service outages | Codex | | merged | `codex/server-resilience` | #147 | `38de5b89` | `docs/PHASE_R4E_SERVER_RESILIENCE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

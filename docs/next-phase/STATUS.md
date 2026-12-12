@@ -8,7 +8,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [ ] Staff refunds and dinar refund totals
 - [x] Parcel and evidence privacy (#144)
 - [x] Account verification and staff access (#143)
-- [ ] Recovery during service outages
+- [x] Recovery during service outages (#147)
 - [ ] Counteroffers and deadlines
 - [ ] Uploads, connection recovery, checkout and inbox
 - [ ] Payout delay and exchange rate safeguards
