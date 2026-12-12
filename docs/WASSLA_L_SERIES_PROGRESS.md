@@ -93,6 +93,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | R4L | Recipient email, route controls and payment messages | Codex | | merged | `codex/app-strings` | #154 | `ca588a26` | `docs/PHASE_R4L_RECIPIENT_AND_TRIP_CHOICES.md` |
 | R4M | Back navigation from notifications | Codex | | merged | `codex/notification-back` | #152 | `3f7b4ee6` | `docs/PHASE_R4M_NOTIFICATION_BACK.md` |
 | R4A | Staff refunds and dinar refund totals | Codex | | merged | `codex/staff-refunds` | #146 | `32fb06d5` | `docs/PHASE_R4A_STAFF_REFUNDS.md` |
+| R4K | Parcel draft recovery and duplicate prevention | Codex | | merged | `codex/parcel-drafts` | #151 | `240519c1` | `docs/PHASE_R4K_PARCEL_DRAFTS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
