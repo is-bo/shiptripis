@@ -210,6 +210,8 @@ def test_only_current_confirmed_version_is_reviewable():
 def test_never_moves_terminal_or_independently_blocked_payouts(fields):
     scenario, payout, _, _ = replacement()
     confirmation = confirm(scenario, payout)
+    if fields["status"] == "paid":
+        fields = {**fields, "paid_at": timezone.now()}
     Payout.objects.filter(pk=payout.pk).update(**fields)
     payout.refresh_from_db()
     assert destination_change(payout) is None
