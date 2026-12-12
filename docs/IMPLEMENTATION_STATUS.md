@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Staff refunds and dinar refund totals (2026-12-12)
+
+See the [phase record](PHASE_R4A_STAFF_REFUNDS.md).
+
 ## Back navigation from notifications (2026-12-12)
 
 See the [phase record](PHASE_R4M_NOTIFICATION_BACK.md).

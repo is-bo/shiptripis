@@ -5,7 +5,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 ## Round 4
 
 - [x] Euro payment before Stripe payout setup (#142)
-- [ ] Staff refunds and dinar refund totals
+- [x] Staff refunds and dinar refund totals (#146)
 - [x] Parcel and evidence privacy (#144)
 - [x] Account verification and staff access (#143)
 - [x] Recovery during service outages (#147)
@@ -19,8 +19,6 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [x] Back navigation from notifications (#152)
 - [ ] Rescheduled pickup, ticket review and trip cancellation
 - [ ] Replacement Stripe accounts and bank event ordering
-
-The [revised payout brief](https://github.com/is-bo/shiptripis/pull/155) is ready. Implementation follows the refund safeguards in #146.
 
 ## After Round 4
 
