@@ -47,7 +47,8 @@ class DealProblemsView(APIView):
             )
         try:
             result = report_problem(
-                deal_id=pk, actor=request.user, kind=kind, note=note
+                deal_id=pk, actor=request.user, kind=kind, note=note,
+                claim_eur_cents=request.data.get("claim_eur_cents"),
             )
         except ProblemError as exc:
             return Response(exc.as_payload(), status=exc.http_status)

@@ -154,8 +154,36 @@ def _live(deal_id: int, reporter_id: int, kind: str) -> ShipmentProblem | None:
     )
 
 
+def _stage(deal):
+    if deal.delivery_confirmed_at:
+        return ShipmentProblem.Stage.DELIVERED
+    if deal.pickup_confirmed_at:
+        return ShipmentProblem.Stage.IN_TRANSIT
+    return ShipmentProblem.Stage.BEFORE_PICKUP
+
+
+def _incident_options(deal, role, now):
+    """One set of server rules for the form and for locked submissions."""
+    from apps.deals.lifecycle import IN_CARRIAGE_STATUSES, PRE_PICKUP_STATUSES, POST_DELIVERY_STATUSES
+    from apps.disputes.services import can_open_dispute
+
+    if not deal.funded_at:
+        return set(), set()
+    if not deal.pickup_confirmed_at:
+        if (role == Role.TRAVELER and deal.status in PRE_PICKUP_STATUSES
+                and not deal.no_show_party and not deal.delivery_confirmed_at):
+            return {Kind.PICKUP_REFUSED}, set()
+        return set(), set()
+    if deal.status not in IN_CARRIAGE_STATUSES:
+        if (deal.status not in POST_DELIVERY_STATUSES or not deal.delivery_confirmed_at
+                or not can_open_dispute(deal=deal, viewer_id=deal.sender_id, at=now)):
+            return set(), set()
+    return (ShipmentProblem.INCIDENT_KINDS | {Kind.PARCEL_DAMAGED},
+            ShipmentProblem.CLAIM_KINDS if role == Role.SENDER else set())
+
+
 @transaction.atomic
-def report_problem(*, deal_id: int, actor, kind: str, note: str = "") -> ReportResult:
+def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_cents=None) -> ReportResult:
     """`POST /api/deals/<id>/problems`. A repeat of a live report returns it."""
 
     from apps.deals.lifecycle import record_event
@@ -192,9 +220,26 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "") -> ReportR
             http_status=403,
             kind=kind,
         )
+    if kind == Kind.PICKUP_REFUSED:
+        if role != Role.TRAVELER:
+            raise ProblemError(KIND_NOT_ALLOWED_FOR_ROLE, "Only the traveler can refuse pickup.", http_status=403)
+        if not note:
+            raise ProblemError(REASON_REQUIRED, "Give a reason for the refusal.", http_status=400)
+    if claim_eur_cents is not None and (
+        type(claim_eur_cents) is not int or not 0 < claim_eur_cents <= 9_007_199_254_740_991
+    ):
+        raise ProblemError("problem_claim_invalid", "Use a positive amount in euro cents.", http_status=400)
     existing = _live(deal.pk, actor.pk, kind)
     if existing is not None:
+        if existing.claim_eur_cents != claim_eur_cents or (
+            kind == Kind.PICKUP_REFUSED and existing.note != note
+        ):
+            raise ProblemError("problem_report_conflict", "Review the existing report first.")
         return ReportResult(existing, created=False)
+    now = timezone.now()
+    incidents, claims = _incident_options(deal, role, now)
+    if claim_eur_cents is not None and kind not in claims:
+        raise ProblemError("problem_claim_invalid", "A parcel value claim is unavailable.", http_status=400)
     if named is not None:
         window = no_show_window(deal)
         if not window.allowed:
@@ -206,17 +251,18 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "") -> ReportR
                     window.available_at.isoformat() if window.available_at else None
                 ),
             )
-    elif deal.status not in _reportable_statuses():
+    elif kind not in incidents and (
+        kind == Kind.PICKUP_REFUSED or kind in ShipmentProblem.INCIDENT_KINDS
+        or deal.status not in _reportable_statuses()
+    ):
         raise ProblemError(
             REPORT_NOT_ALLOWED,
-            "Problems can be reported from funding until delivery. "
-            "After delivery, open a dispute instead.",
+            "This kind of report is unavailable at this stage.",
             reason=NO_SHOW_DEAL_NOT_FUNDED
             if deal.funded_at is None
             else NO_SHOW_DEAL_NOT_ACTIVE,
         )
 
-    now = timezone.now()
     escalated = kind in ShipmentProblem.ESCALATED_KINDS
     try:
         with transaction.atomic():
@@ -224,6 +270,9 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "") -> ReportR
                 deal=deal,
                 reported_by=actor,
                 reporter_role=role,
+                stage=_stage(deal),
+                claim_eur_cents=claim_eur_cents,
+                claim_outcome=ShipmentProblem.ClaimOutcome.PENDING if claim_eur_cents else "",
                 kind=kind,
                 note=note,
                 status=Status.ESCALATED if escalated else Status.OPEN,
@@ -279,6 +328,10 @@ def problem_row(problem: ShipmentProblem, *, viewer_id: int) -> dict:
         "status": problem.status,
         "reporter_role": problem.reporter_role,
         "reported_by_me": problem.reported_by_id == viewer_id,
+        "stage": problem.stage,
+        "has_photo": problem.has_photo,
+        "claim_eur_cents": problem.claim_eur_cents if problem.reported_by_id == viewer_id else None,
+        "claim_outcome": problem.claim_outcome if problem.reported_by_id == viewer_id else "",
         "note": problem.note,
         "escalated": problem.escalated_at is not None,
         "created_at": problem.created_at,
@@ -314,12 +367,22 @@ def problems_view(deal, *, viewer, now: datetime | None = None) -> dict:
         else (NO_SHOW_ALREADY_REPORTED if window.allowed else window.reason)
     )
     general_allowed = deal.status in _reportable_statuses()
+    incidents, claims = _incident_options(deal, role, now)
+    live_incidents = {
+        row.kind for row in rows if row.reported_by_id == viewer.pk
+        and row.status in ShipmentProblem.LIVE_STATUSES and row.kind in ShipmentProblem.PHOTO_KINDS
+    }
     reportable = []
     for kind in Kind.values:
         if kind in ShipmentProblem.NO_SHOW_KINDS:
             if kind == own_no_show_kind and can_report_no_show:
                 reportable.append(kind)
-        elif general_allowed:
+        elif kind not in live_incidents and (
+            kind in incidents or (
+                general_allowed and kind not in ShipmentProblem.INCIDENT_KINDS
+                and kind != Kind.PICKUP_REFUSED
+            )
+        ):
             reportable.append(kind)
     return {
         "deal_id": deal.pk,
@@ -330,6 +393,8 @@ def problems_view(deal, *, viewer, now: datetime | None = None) -> dict:
         "no_show_reason": no_show_reason,
         "no_show_available_at": window.available_at,
         "reportable_kinds": reportable,
+        "claimable_kinds": [kind for kind in reportable if kind in claims],
+        "photo_kinds": sorted(ShipmentProblem.PHOTO_KINDS),
         "results": [problem_row(row, viewer_id=viewer.pk) for row in rows],
     }
 
@@ -355,7 +420,7 @@ def _staff_reason(reason: str) -> str:
     return reason[:REASON_MAX_LENGTH]
 
 
-def _lock_problem(problem_id: int) -> ShipmentProblem:
+def _lock_problem(problem_id: int, actor) -> ShipmentProblem:
     # Only the report row: locking the joined deal here could deadlock with a
     # no-show decision, which locks the deal first and then its reports.
     problem = (
@@ -366,11 +431,23 @@ def _lock_problem(problem_id: int) -> ShipmentProblem:
     )
     if problem is None:
         raise ProblemError(NOT_FOUND, "No such problem report.", http_status=404)
+    from apps.admin_panel.permissions import refuse_own_subject
+
+    refuse_own_subject(actor.pk, problem.deal.sender_id, problem.deal.traveler_id)
     return problem
 
 
+def photo_url(*, problem_id, actor):
+    from .photos import photo_url as issue
+
+    return issue(problem_id=problem_id, actor=actor)
+
+
 def _state(problem: ShipmentProblem) -> dict:
-    return {"status": problem.status, "kind": problem.kind}
+    state = {"status": problem.status, "kind": problem.kind}
+    if problem.claim_eur_cents:
+        state.update(claim_eur_cents=problem.claim_eur_cents, claim_outcome=problem.claim_outcome)
+    return state
 
 
 def _after_staff_change(problem: ShipmentProblem, kind: str, *, actor_id: int) -> None:
@@ -396,7 +473,7 @@ def acknowledge_problem(*, problem_id: int, actor, reason: str) -> ShipmentProbl
 
     _require_manager(actor)
     reason = _staff_reason(reason)
-    problem = _lock_problem(problem_id)
+    problem = _lock_problem(problem_id, actor)
     if problem.status == Status.ACKNOWLEDGED:
         return problem
     if problem.status not in (Status.OPEN, Status.ESCALATED):
@@ -443,6 +520,7 @@ def _close(problem: ShipmentProblem, *, actor, reason: str, audit=None) -> None:
             "closed_at",
             "closed_reason",
             "closed_by_audit",
+            "claim_outcome",
             "updated_at",
         ]
     )
@@ -450,17 +528,23 @@ def _close(problem: ShipmentProblem, *, actor, reason: str, audit=None) -> None:
 
 
 @transaction.atomic
-def close_problem(*, problem_id: int, actor, reason: str) -> ShipmentProblem:
+def close_problem(*, problem_id: int, actor, reason: str, claim_outcome: str = "") -> ShipmentProblem:
     """Staff close a report. Audited, with a reason. Closing changes no deal."""
 
     from apps.admin_panel.services import record_admin_action
 
     _require_manager(actor)
     reason = _staff_reason(reason)
-    problem = _lock_problem(problem_id)
+    problem = _lock_problem(problem_id, actor)
     if problem.status == Status.CLOSED:
         raise ProblemError(ALREADY_CLOSED, "This report is already closed.")
     before = _state(problem)
+    if problem.claim_eur_cents:
+        if claim_outcome not in (ShipmentProblem.ClaimOutcome.RECORDED, ShipmentProblem.ClaimOutcome.DECLINED):
+            raise ProblemError("claim_outcome_required", "Record the parcel claim decision.", http_status=400)
+        problem.claim_outcome = claim_outcome
+    elif claim_outcome:
+        raise ProblemError("problem_claim_invalid", "No parcel value claim to review.", http_status=400)
     _close(problem, actor=actor, reason=reason)
     record_admin_action(
         actor=actor,
