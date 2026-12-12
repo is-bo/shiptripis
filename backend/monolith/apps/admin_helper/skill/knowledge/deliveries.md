@@ -34,7 +34,7 @@ Size and other options:
 - Description (max 2000, optional), handling notes (max 2000), fragile flag.
 - Preferred pickup/drop-off point (a saved location of the sender, inside the chosen place).
 - Boost (extra reward, see pricing.md).
-- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A private request is not listed, and only the sender and that traveler can open it ("This targeted request is private.").
+- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A targeted request stays private to its sender and target. Parcel details and photos share one rule. The sender and travelers with a negotiation or deal keep access, including after closure. Other members need a visible listing or a request addressed to them. A block in either direction or a staff hide prevents that access ("This request is not available.").
 - Posting deposit amount (otherwise the server recommends one).
 Not allowed: extra unknown fields ("This field is not accepted by the V1 delivery contract.").
 <!-- src: backend/monolith/apps/parcels/serializers.py, parcels/views.py -->

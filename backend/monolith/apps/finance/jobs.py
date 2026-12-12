@@ -958,16 +958,26 @@ def _already_satisfied_reason(job: ScheduledJob) -> str:
     return ""
 
 
+# A restart can safely inspect any unresolved job again.
+_last_failed_job_id = 0
+
+
 def resolve_satisfied_failed_jobs(*, limit: int = 100) -> int:
     """Archive dead letters whose authoritative operation already completed."""
 
+    global _last_failed_job_id
     if limit <= 0 or limit > 500:
         raise ValueError("Satisfied-job sweep limit must be between 1 and 500.")
-    candidate_ids = list(
+    cursor = _last_failed_job_id
+    failed = (
         ScheduledJob.objects.filter(status=ScheduledJob.Status.FAILED, resolution="")
-        .order_by("completed_at", "pk")
-        .values_list("pk", flat=True)[:limit]
+        .order_by("pk")
+        .values_list("pk", flat=True)
     )
+    candidate_ids = list(failed.filter(pk__gt=cursor)[:limit])
+    if cursor and len(candidate_ids) < limit:
+        candidate_ids.extend(failed.filter(pk__lte=cursor)[:limit - len(candidate_ids)])
+    _last_failed_job_id = candidate_ids[-1] if candidate_ids else 0
     resolved = 0
     for job_id in candidate_ids:
         with transaction.atomic():

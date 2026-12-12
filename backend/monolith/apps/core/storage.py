@@ -137,8 +137,7 @@ def _credential_for(profile: str) -> _Credential:
 #: the incident it exists for. One attempt, no retry: a probe is at most one
 #: connect plus one read, about five seconds, and a page that needs several
 #: runs them side by side (`readable_many`). The operator's own Try again is
-#: the retry. Uploads keep the library defaults, because a slow large PUT is
-#: not a fault.
+#: the retry. Ordinary storage operations allow a longer read and two retries.
 _PROBE_CONNECT_TIMEOUT_SECONDS = 2
 _PROBE_READ_TIMEOUT_SECONDS = 3
 
@@ -164,7 +163,11 @@ def _client_for(credential: _Credential, *, probe: bool = False):
                 "retries": {"total_max_attempts": 1},
             }
             if probe
-            else {}
+            else {
+                "connect_timeout": 5,
+                "read_timeout": 30,
+                "retries": {"mode": "standard", "total_max_attempts": 3},
+            }
         ),
     )
     return boto3.client(

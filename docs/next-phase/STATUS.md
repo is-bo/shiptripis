@@ -6,11 +6,11 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 
 - [x] Euro payment before Stripe payout setup
 - [ ] Staff refunds and dinar refund totals
-- [ ] Parcel and evidence privacy
+- [x] Parcel and evidence privacy (#144)
 - [x] Account verification and staff access (#143)
-- [ ] Recovery during service outages
+- [x] Recovery during service outages (#147)
 - [ ] Counteroffers and deadlines
-- [ ] Uploads, connection recovery, checkout and inbox
+- [x] Uploads, connection recovery, checkout and inbox (#145)
 - [ ] Payout delay and exchange rate safeguards
 - [ ] Repository and workflow safeguards
 - [ ] Parcel draft recovery and duplicate prevention
@@ -28,6 +28,11 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [ ] Stripe and EUR only for commercial payments (off)
 - [ ] Directional route, customs and commercial claim rules (off)
 
+## Owner decisions on 2026-12-12
+
+- Keep delivery photos, chat, payment evidence and contact details until 90 days after the last linked delivery, dispute, refund or payout closes. Keep required accounting records separate. Keep the existing 90 days from decision for ID and ticket photos.
+- For deletion requests, hide the profile and stop new bookings immediately. Keep only access and evidence needed for open cases. Finish erasure when obligations close, subject to the retention rules above.
+
 ## Open decisions
 
-Confirm additional retention periods, what remains accessible while cases are open and how long it is needed. Confirm commercial route and claim limits before activation.
+Commercial routes and claim limits still need approval before activation.

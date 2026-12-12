@@ -221,6 +221,15 @@ class ParcelLifecycleTests(TestCase):
         )
         self.assert_status("cancelled", stored=False)
         self.client.force_authenticate(self.scenario.outsider)
+        denied = self.client.get(f"/api/parcels/{self.request_id}")
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(denied.data, {"detail": "This request is not available."})
+        self.assertEqual(self.client.get("/api/parcels").data, [])
+
+        # An addressee can still see the historical projection without exact locations.
+        ParcelRequest.objects.filter(pk=self.request_id).update(
+            target_traveler=self.scenario.outsider
+        )
         public = self.client.get(f"/api/parcels/{self.request_id}")
         self.assertEqual(public.status_code, 200)
         self.assertEqual(public.data["status"], "cancelled")

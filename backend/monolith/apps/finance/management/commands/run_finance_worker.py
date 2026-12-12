@@ -1,8 +1,8 @@
 """Long-running worker for durable financial jobs.
 
 Deployed alongside the reservation releaser. The database is the queue, so this
-process holds no state: killing it loses nothing, and starting a second one is
-safe because claiming is row-locked.
+process holds no durable state. A restart loses no jobs and a second worker
+can run safely because claiming is row-locked.
 """
 
 from __future__ import annotations
@@ -32,8 +32,8 @@ class Command(BaseCommand):
         parser.add_argument("--ops-snapshot-seconds", type=int, default=300)
         parser.add_argument("--heartbeat-file", default="")
 
-    def run_round(self, options) -> bool:
-        """One round of work. False when it raised, so the heartbeat stays put."""
+    def run_round(self, options) -> bool | None:
+        """True for a full batch, False for a short one, None on failure."""
 
         close_old_connections()
         try:
@@ -57,7 +57,7 @@ class Command(BaseCommand):
                 )
         except Exception as exc:  # noqa: BLE001 - the loop must survive
             self.stderr.write(f"finance worker iteration failed: {exc!r}")
-            return False
+            return None
         finally:
             close_old_connections()
         heartbeat = options["heartbeat_file"]
@@ -65,7 +65,7 @@ class Command(BaseCommand):
             path = Path(heartbeat)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
-        return True
+        return options["limit"] in (report.claimed, dispatched, push_results)
 
     def handle(self, *args, **options):
         interval = max(5, int(options["interval"]))
@@ -83,13 +83,15 @@ class Command(BaseCommand):
         next_snapshot = time.monotonic() + snapshot_every
         self.stdout.write(f"finance worker started (interval={interval}s)")
         while running["value"]:
-            self.run_round(options)
+            full = self.run_round(options)
             if snapshot_every and time.monotonic() >= next_snapshot:
                 next_snapshot = time.monotonic() + snapshot_every
                 try:
                     log_ops_snapshot()
                 except Exception as exc:  # noqa: BLE001 - telemetry never stops jobs
                     self.stderr.write(f"ops snapshot failed: {exc!r}")
+            if full:
+                continue
             for _ in range(interval):
                 if not running["value"]:
                     break

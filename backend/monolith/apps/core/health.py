@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 from django.core.cache import caches
 from django.conf import settings
 from django.db import connection
@@ -50,11 +52,14 @@ def readyz(_request):
 
     try:
         cache = caches["default"]
-        marker = settings.RELEASE_ID or "unknown"
+        marker = uuid4().hex
         cache_key = f"readyz:{marker}"
-        cache.set(cache_key, marker, timeout=5)
-        if cache.get(cache_key) != marker:
-            checks["rate_limit_cache"] = "degraded"
+        try:
+            cache.set(cache_key, marker, timeout=5)
+            if cache.get(cache_key) != marker:
+                checks["rate_limit_cache"] = "degraded"
+        finally:
+            cache.delete(cache_key)
     except Exception:
         checks["rate_limit_cache"] = "degraded"
 

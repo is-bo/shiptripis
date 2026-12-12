@@ -24,27 +24,36 @@ jobs:
           UPTIME_URL: ${{ vars.UPTIME_URL }}
         run: |
           python3 - <<'PY'
+          import json
           import os
           import socket
           import ssl
           import time
           import urllib.request
+          from http.client import HTTPException
           from urllib.parse import urlparse
 
           url = os.environ["UPTIME_URL"]
 
-          def answers():
+          def probe():
               try:
                   with urllib.request.urlopen(urllib.request.Request(url), timeout=20) as response:
-                      return response.status == 200
-              except Exception:
-                  return False
+                      if response.status != 200:
+                          return "did not answer with 200"
+                      try:
+                          body = json.load(response)
+                      except ValueError:
+                          return None  # An HTML homepage is also a valid target.
+                      if isinstance(body, dict) and "status" in body and body["status"] != "ready":
+                          return "reported degraded readiness" if body["status"] == "degraded" else "is not ready"
+              except (OSError, HTTPException):
+                  return "did not answer with 200"
 
           problems = []
-          if not answers():
+          if probe():
               time.sleep(30)
-              if not answers():
-                  problems.append(f"{url} did not answer with 200")
+              if failure := probe():
+                  problems.append(f"{url} {failure}")
 
           host = urlparse(url).hostname
           try:
@@ -72,7 +81,7 @@ jobs:
           if [ -z "$open" ]; then
             now="$(date -u +%Y-%m-%dT%H:%MZ)"
             run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-            gh issue create -R "$GITHUB_REPOSITORY" --title "Wassla is not answering" --label uptime --assignee "${{ github.repository_owner }}" --body "$UPTIME_URL did not answer at $now (UTC). Run: $run_url"
+            gh issue create -R "$GITHUB_REPOSITORY" --title "Wassla uptime check failed" --label uptime --assignee "${{ github.repository_owner }}" --body "The uptime check failed for $UPTIME_URL at $now (UTC). Details in $run_url"
           fi
       - name: Close a recovered outage
         if: success()
@@ -82,5 +91,5 @@ jobs:
         run: |
           now="$(date -u +%Y-%m-%dT%H:%MZ)"
           gh issue list -R "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[].number' | while read -r issue; do
-            gh issue close -R "$GITHUB_REPOSITORY" "$issue" --comment "$UPTIME_URL answers again at $now (UTC)."
+            gh issue close -R "$GITHUB_REPOSITORY" "$issue" --comment "The uptime check passed for $UPTIME_URL at $now (UTC)."
           done
