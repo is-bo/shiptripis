@@ -469,6 +469,9 @@ class CounterOfferV1Serializer(serializers.Serializer):
     traveler_reward_eur_cents = serializers.IntegerField(
         min_value=1, max_value=100_000_000
     )
+
+
+class RaiseOfferV1Serializer(CounterOfferV1Serializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
 
 
