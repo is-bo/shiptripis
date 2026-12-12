@@ -859,7 +859,8 @@ def payout_review_detail(request, reference):
         try:
             if action == "reveal":
                 revealed = reveal_profile(
-                    actor=request.user, reference=profile.public_reference
+                    actor=request.user, reference=profile.public_reference,
+                    reason=request.POST.get("reason", ""),
                 )
             elif action == "assign":
                 assign_identity_review(

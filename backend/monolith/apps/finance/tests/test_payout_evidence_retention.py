@@ -5,11 +5,16 @@ from io import BytesIO
 from unittest.mock import patch
 
 import pytest
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
+from apps.admin_helper.tests.test_l15_keys import PAGES
+from apps.admin_panel.models import AdminAuditLog
+from apps.admin_panel.permissions import assign_admin_roles
 from apps.core.models import RetentionHold, RetiredObject
 from apps.finance.models import LedgerEntry, PayoutEvidence
 from apps.finance.payout_evidence import read_evidence, upload_evidence
@@ -21,6 +26,7 @@ from apps.finance.payout_manual import begin, confirm, prepare
 from apps.finance.payout_manual_profiles import reveal_profile, review_profile
 from apps.finance.payout_profiles import set_preference, submit_dzd_profile
 
+from .test_payout_initial_setup_reconciliation import funded_placeholder, submit_initial
 from .test_phase_j12_finance_route_performance import build_profile, finance_client
 from .test_phase8fh4_manual import (
     CCP,
@@ -153,6 +159,7 @@ def test_unattached_uploads_respect_holds_cutoff_budget_and_retries(store):
     assert PayoutEvidence.objects.filter(pk=proof.pk, digest=proof.digest).exists()
 
 
+@override_settings(**PAGES)
 def test_superseded_cheque_and_receipts_wait_for_settlement_and_both_parties(store):
     scenario, payout, profile = build_manual("settled")
     replacement = upload_evidence(actor=scenario.traveler, upload=image_upload())
@@ -198,3 +205,43 @@ def test_superseded_cheque_and_receipts_wait_for_settlement_and_both_parties(sto
     assert list(LedgerEntry.objects.order_by("pk").values()) == balances
     with pytest.raises(EvidenceExpired):
         read_evidence(actor=actor, reference=receipt.public_reference)
+    with pytest.raises(EvidenceExpired):
+        read_evidence(actor=actor, reference=profile.evidence.public_reference)
+    with pytest.raises(ValidationError):
+        reveal_profile(actor=actor, reference=profile.public_reference, reason="   ")
+    assert not AdminAuditLog.objects.filter(action="payout_profile.revealed").exists()
+    client = finance_client(scenario)
+    response = client.post(
+        reverse("admin_console:payout-detail", args=[payout.pk]),
+        {"action": "reveal", "reason": "Verify the settled transfer"},
+    )
+    assert response.status_code == 200 and "no-store" in response["Cache-Control"]
+    assert CCP.encode() in response.content and RIP.encode() in response.content
+    audit = AdminAuditLog.objects.get(action="payout_profile.revealed")
+    assert audit.reason == "Verify the settled transfer" and audit.actor == actor
+    assert audit.before == {"revealed": False} and audit.after == {"revealed": True}
+    assert audit.target_id == str(profile.pk)
+    for party in (scenario.sender, scenario.traveler):
+        party.is_staff = True
+        party.save(update_fields=["is_staff"])
+        assign_admin_roles(party, ["finance"])
+        with pytest.raises(PermissionDenied):
+            reveal_profile(actor=party, reference=profile.public_reference, reason="Check transfer")
+    assert list(LedgerEntry.objects.order_by("pk").values()) == balances
+
+
+def test_needs_attention_cheque_is_kept_while_payout_waits_on_the_method(store):
+    scenario, payout, method = funded_placeholder("waiting-cheque")
+    profile = submit_initial(scenario, method)
+    review_profile(actor=scenario.admin, reference=profile.public_reference, decision="needs_attention")
+    payout.refresh_from_db()
+    assert payout.dzd_profile_revision_id is None
+    assert payout.active_instruction_version.dzd_profile_revision_id is None
+    assert payout.block_reason == "payout_setup_required"
+    future = timezone.now() + timedelta(days=365)
+    assert purge_payment_evidence(now=future, days=90, limit=10) == 0
+    store.delete.assert_not_called()
+    with patch("apps.finance.payout_evidence_retention.timezone") as clock:
+        clock.now.return_value = future
+        body, _ = read_evidence(actor=scenario.admin, reference=profile.evidence.public_reference)
+        assert body.startswith(b"\x89PNG")

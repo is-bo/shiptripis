@@ -74,6 +74,17 @@ def _profile_needed(evidence, cutoff):
         if profile.submitted_at > cutoff or (latest and latest.created_at > cutoff):
             return True
         method = profile.method
+        # Initial setup can be waiting on this method before any revision
+        # is attached to the payout. A correction request still needs its proof.
+        if (
+            method.current_version_id
+            and method.current_version.dzd_profile_revision_id == profile.pk
+            and Payout.objects.filter(
+                traveler_id=method.traveler_id, method=Payout.Method.MANUAL,
+                payout_currency="DZD", active_instruction_version__method=method,
+            ).exclude(status__in=(Payout.Status.PAID, Payout.Status.CANCELLED)).exists()
+        ):
+            return True
         deleted_at = method.traveler.deleted_at
         if deleted_at:
             if deleted_at > cutoff:
