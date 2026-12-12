@@ -17,6 +17,7 @@ resolution followed by a second attempt all converge on one economic outcome.
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 
@@ -36,7 +37,7 @@ from apps.deals.tests.phase4_factories import (
     record_recipient,
     rewind_deal,
 )
-from apps.disputes.models import Dispute, DisputeEvent
+from apps.disputes.models import Dispute, DisputeEvent, DisputeEvidence
 from apps.disputes.services import (
     DisputeError,
     NotAuthorized,
@@ -649,6 +650,23 @@ class DisputeEvidenceTests(TestCase):
             category=Dispute.Category.DAMAGED,
             reason_text="Damaged.",
         )
+
+    def test_only_a_party_can_get_a_non_cacheable_evidence_link(self):
+        evidence = DisputeEvidence.objects.create(
+            dispute=self.dispute, submitted_by=self.scenario.sender,
+            kind=DisputeEvidence.Kind.PHOTO, content_type="image/jpeg",
+            storage_bucket="evidence", storage_key="disputes/evidence.jpg",
+        )
+        path = reverse("disputes-evidence-url", args=[self.dispute.pk, evidence.pk])
+        with patch("apps.disputes.services.store_for_bucket") as store:
+            store.return_value.presigned_get.return_value = "https://storage.invalid/signed"
+            assert client_for(self.scenario.outsider).get(path).status_code == 403
+            store.assert_not_called()
+            response = client_for(self.scenario.traveler).get(path)
+        assert response.status_code == 200
+        assert response.data["url"] == "https://storage.invalid/signed"
+        assert response["Cache-Control"] == "no-store"
+        assert response["Referrer-Policy"] == "no-referrer"
 
     def test_a_party_may_add_text_evidence(self):
         from apps.disputes.services import add_evidence
