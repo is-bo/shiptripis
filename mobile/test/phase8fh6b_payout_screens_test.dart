@@ -965,6 +965,100 @@ void main() {
   });
 
   group('PayoutDetailScreen', () {
+    const detail = '/api/payouts/po-ref-123';
+    const confirm = '$detail/confirm-destination';
+    const version = 'e0b8f808-c657-4b47-8bce-154a6ab89f4e';
+    const mask = 'FR •••• 9876';
+    const label = '\u2066$mask\u2069';
+
+    Map<String, dynamic> replacement({bool confirmed = false}) => {
+      ...payoutMobileFixture(
+        rail: 'stripe_eur',
+        displayState: 'needs_attention',
+        blockingReason: 'payout_setup_required',
+        availableActions: ['configure_eur'],
+        dzdAmount: null,
+        fxRateMicros: null,
+      ),
+      'destination_change': {
+        'version_id': version,
+        'expected_state_version': 14,
+        'masked_destination': mask,
+        'confirmed': confirmed,
+      },
+    };
+
+    for (final language in ['en', 'ar', 'fr']) {
+      testWidgets('confirm only the shown payout account in $language', (
+        tester,
+      ) async {
+        final pending = Completer<FakeResponse>();
+        final backend = FakeBackend()
+          ..on('GET', detail, FakeResponse(200, replacement()))
+          ..handle('POST', confirm, (_) => pending.future);
+        await pumpRouted(
+          tester,
+          const PayoutDetailScreen(reference: 'po-ref-123'),
+          container: _payoutDetailContainer(backend),
+          device: const DeviceProfile(name: 'small', size: Size(360, 800)),
+          locale: Locale(language),
+        );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(PayoutDetailScreen)));
+        expect(find.text(l.payoutDestinationQuestion(label)), findsOneWidget);
+        expect(find.textContaining(version), findsNothing);
+        expect(find.text(l.payoutActionSetupEur), findsNothing);
+        final button = find.text(l.actionConfirm);
+        await tester.tap(button);
+        await tester.tap(button);
+        await tester.pump();
+        expect(
+          find.byWidgetPredicate((w) => w is AppButton && w.isLoading),
+          findsOneWidget,
+        );
+        final updated = FakeResponse(200, replacement(confirmed: true));
+        backend.on('GET', detail, updated);
+        pending.complete(updated);
+        await tester.pumpAndSettle();
+        expect(backend.to('POST', confirm).single.body, {
+          'version_id': version,
+          'expected_state_version': 14,
+        });
+        expect(find.text(l.payoutDestinationReview(label)), findsOneWidget);
+        expect(find.text(l.payoutDestinationUnderReview), findsOneWidget);
+        expect(find.text(l.payoutStatusNeedsAttention), findsNothing);
+        expect(button, findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets(
+      'a stale destination refreshes without confirming another account',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on('GET', detail, FakeResponse(200, replacement()))
+          ..on(
+            'POST',
+            confirm,
+            const FakeResponse(409, {'code': 'payout_destination_changed'}),
+          );
+        await pumpRouted(
+          tester,
+          const PayoutDetailScreen(reference: 'po-ref-123'),
+          container: _payoutDetailContainer(backend),
+        );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(PayoutDetailScreen)));
+        backend.on('GET', detail, FakeResponse(200, payoutMobileFixture()));
+        await tester.tap(find.text(l.actionConfirm));
+        await tester.pumpAndSettle();
+        expect(find.text(l.payoutRevisionChanged), findsOneWidget);
+        expect(find.textContaining(mask), findsNothing);
+        expect(find.text(l.actionConfirm), findsNothing);
+        expect(backend.to('POST', confirm), hasLength(1));
+      },
+    );
+
     for (final (rail, actions, label) in [
       (PayoutRail.manualDzd, ['configure_dzd'], 'Set up DZD payouts'),
       (PayoutRail.stripeEur, ['resume_eur_setup'], 'Resume setup'),

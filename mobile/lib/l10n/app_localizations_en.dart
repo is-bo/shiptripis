@@ -7339,6 +7339,19 @@ class LEn extends L {
   String get payoutDzdReviewApproved => 'Cheque approved';
 
   @override
+  String get payoutDestinationUnderReview => 'Under review';
+
+  @override
+  String payoutDestinationQuestion(String account) {
+    return 'Your payout account changed. Send this payout to $account?';
+  }
+
+  @override
+  String payoutDestinationReview(String account) {
+    return 'You confirmed $account. Our finance team will review the change.';
+  }
+
+  @override
   String get payoutDetailSetupScope =>
       'Any saved destination for this payout stays in place. Check its status here after setup.';
 

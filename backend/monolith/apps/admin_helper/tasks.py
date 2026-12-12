@@ -452,6 +452,20 @@ TASKS: tuple[Task, ...] = (
         route="admin_console:users",
         covers=("payout-account-retire",),
     ),
+    Task(
+        code="review_replacement_destination",
+        title="Review a replacement Stripe payout account",
+        asks=("What happens to a payout owed to a retired Stripe account?",),
+        steps=(
+            "Ask the traveler to confirm the new account on the affected payout.",
+            "Open Finance, then Payouts, and open that payout.",
+            "Check the masked accounts and the traveler's confirmation. Only independent Finance staff can approve the change in the console with a reason.",
+            "The original amount and release rules still apply.",
+        ),
+        permission=("view_payouts", "review_payout_profiles", "view_payout_sensitive"),
+        route="admin_console:payouts",
+        covers=("payout-approve-destination",),
+    ),
     # --- finance overview ---------------------------------------------------------
     Task(
         code="finance_overview",

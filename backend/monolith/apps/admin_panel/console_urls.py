@@ -17,7 +17,7 @@ from .console_discovery import profile_visibility
 from .console_exports import finance_exports
 from .console_identity_checks import identity_check_detail, identity_checks
 from .console_journey_pause import journey_pause_action
-from .console_payout_account import payout_account_retire
+from .console_payout_account import approve_destination, payout_account_retire
 from .console_notes import NOTE_ROUTE_CAPABILITIES, note_add
 from .console_people import person_profile
 from .console_photos import photo_remove
@@ -271,6 +271,11 @@ urlpatterns = [
     path("finance/refunds/<int:pk>/", views.refund_detail, name="refund-detail"),
     path("finance/payouts/", views.payouts, name="payouts"),
     path("finance/payouts/<int:pk>/", views.payout_detail, name="payout-detail"),
+    path(
+        "finance/payouts/<int:pk>/approve-destination/<uuid:confirmation_reference>/",
+        capability_required("view_payouts")(approve_destination),
+        name="payout-approve-destination",
+    ),
     path(
         "finance/payouts/<int:pk>/evidence/<uuid:reference>/",
         views.payout_evidence,

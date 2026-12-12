@@ -11,6 +11,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
+import '../../core/api/api_exception.dart';
+import '../../core/api/error_codes.dart';
+import '../../core/session/session.dart';
+import '../../data/repositories.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/money/money.dart';
 import '../../design/components/feedback.dart';
@@ -25,13 +29,52 @@ import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
 
-class PayoutDetailScreen extends ConsumerWidget {
+class PayoutDetailScreen extends ConsumerStatefulWidget {
   const PayoutDetailScreen({required this.reference, super.key});
 
   final String reference;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PayoutDetailScreen> createState() => _PayoutDetailState();
+}
+
+class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
+  bool _confirming = false;
+
+  Future<void> _confirm(PayoutDestinationChange change) async {
+    final session = ref.read(accountSessionProvider);
+    final detail = payoutDetailProvider(widget.reference);
+    final current = ref.read(detail);
+    if (_confirming ||
+        session == null ||
+        current.isLoading ||
+        current.value?.destinationChange != change) {
+      return;
+    }
+    setState(() => _confirming = true);
+    try {
+      await ref
+          .read(paymentRepositoryProvider)
+          .confirmPayoutDestination(widget.reference, change);
+    } on Object catch (error) {
+      if (!mounted || ref.read(accountSessionProvider) != session) return;
+      if (error is ApiException &&
+          error.code == ApiErrorCode.payoutDestinationChanged) {
+        AppSnack.info(context, L.of(context).payoutRevisionChanged);
+      } else {
+        AppSnack.failure(context, error);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _confirming = false);
+        if (ref.read(accountSessionProvider) == session) ref.invalidate(detail);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reference = widget.reference;
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final text = Theme.of(context).textTheme;
@@ -55,10 +98,16 @@ class PayoutDetailScreen extends ConsumerWidget {
             children: const [SkeletonCardList()],
           ),
           data: (payout) {
-            final stateCopy = payoutDisplayStateCopy(
-              context,
-              payout.displayState,
-            );
+            final change = payout.destinationChange;
+            final stateCopy =
+                change?.confirmed == true &&
+                    payout.displayState == PayoutDisplayState.needsAttention
+                ? StatusCopy(
+                    label: l.payoutDestinationUnderReview,
+                    tone: StatusTone.waiting,
+                    icon: Icons.schedule_rounded,
+                  )
+                : payoutDisplayStateCopy(context, payout.displayState);
             final blockingText = payoutBlockingReasonLabel(
               context,
               payout.blockingReason,
@@ -66,6 +115,7 @@ class PayoutDetailScreen extends ConsumerWidget {
             final dzdAmount = payout.dzdAmount;
             final isDzd = dzdAmount != null && dzdAmount > 0;
             final fxRate = payout.formattedFxRate;
+            final account = '\u2066${change?.maskedDestination}\u2069';
             final actions = payout.availableActions;
             final configureEur = actions.contains('configure_eur');
             final resumeEur = actions.contains('resume_eur_setup');
@@ -83,28 +133,30 @@ class PayoutDetailScreen extends ConsumerWidget {
                 // Top Financial Overview Card
                 AppCard(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpace.md,
+                        runSpacing: AppSpace.sm,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l.moneyYourEarnings,
-                                  style: text.bodySmall?.copyWith(
-                                    color: c.textSecondary,
-                                  ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l.moneyYourEarnings,
+                                style: text.bodySmall?.copyWith(
+                                  color: c.textSecondary,
                                 ),
-                                const SizedBox(height: AppSpace.xs),
-                                MoneyText(
-                                  payout.canonicalEurAmount,
-                                  semanticPrefix: l.moneyYourEarnings,
-                                  size: 28,
-                                ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(height: AppSpace.xs),
+                              MoneyText(
+                                payout.canonicalEurAmount,
+                                semanticPrefix: l.moneyYourEarnings,
+                                size: 28,
+                              ),
+                            ],
                           ),
                           StatusPill(
                             label: stateCopy.label,
@@ -160,8 +212,28 @@ class PayoutDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpace.xl),
 
-                // Blocking Reason Notice (if present)
-                if (blockingText != null) ...[
+                if (change != null) ...[
+                  InfoNotice(
+                    message: change.confirmed
+                        ? l.payoutDestinationReview(account)
+                        : l.payoutDestinationQuestion(account),
+                    icon: Icons.account_balance_outlined,
+                    tone: change.confirmed
+                        ? StatusTone.waiting
+                        : StatusTone.action,
+                  ),
+                  if (!change.confirmed) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    AppButton(
+                      label: l.actionConfirm,
+                      isLoading: _confirming,
+                      onPressed: payoutAsync.isLoading || _confirming
+                          ? null
+                          : () => _confirm(change),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpace.xl),
+                ] else if (blockingText != null) ...[
                   InfoNotice(
                     message: blockingText,
                     tone:
@@ -176,7 +248,8 @@ class PayoutDetailScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpace.xl),
                 ],
 
-                if (configureEur || resumeEur || setupDzd || replaceDzd) ...[
+                if (change == null &&
+                    (configureEur || resumeEur || setupDzd || replaceDzd)) ...[
                   Text(l.payoutDetailSetupScope, style: text.bodySmall),
                   const SizedBox(height: AppSpace.sm),
                   if (configureEur || resumeEur) ...[

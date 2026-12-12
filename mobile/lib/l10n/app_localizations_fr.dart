@@ -7440,6 +7440,19 @@ class LFr extends L {
   String get payoutDzdReviewApproved => 'Chèque approuvé';
 
   @override
+  String get payoutDestinationUnderReview => 'En vérification';
+
+  @override
+  String payoutDestinationQuestion(String account) {
+    return 'Votre compte de versement a changé. Envoyer ce versement vers $account ?';
+  }
+
+  @override
+  String payoutDestinationReview(String account) {
+    return 'Vous avez confirmé $account. Notre équipe financière va vérifier ce changement.';
+  }
+
+  @override
   String get payoutDetailSetupScope =>
       'La destination déjà enregistrée pour ce versement est conservée. Après la configuration, vérifiez son statut ici.';
 

@@ -379,6 +379,9 @@ class ApiErrorCode {
   );
   static const refundNotPermitted = ApiErrorCode('refund_not_permitted');
   static const invalidMoney = ApiErrorCode('invalid_money');
+  static const payoutDestinationChanged = ApiErrorCode(
+    'payout_destination_changed',
+  );
   static const payoutProfileInvalid = ApiErrorCode('payout_profile_invalid');
   static const payoutCountryUnsupported = ApiErrorCode(
     'payout_country_unsupported',

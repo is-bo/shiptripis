@@ -7309,6 +7309,19 @@ class LAr extends L {
   String get payoutDzdReviewApproved => 'تم اعتماد الشيك';
 
   @override
+  String get payoutDestinationUnderReview => 'قيد المراجعة';
+
+  @override
+  String payoutDestinationQuestion(String account) {
+    return 'تغيّر حساب استلام أرباحك. هل تريد تحويل هذه الدفعة إلى $account؟';
+  }
+
+  @override
+  String payoutDestinationReview(String account) {
+    return 'أكّدت اختيار الحساب $account. سيراجع فريقنا المالي هذا التغيير.';
+  }
+
+  @override
   String get payoutDetailSetupScope =>
       'تبقى أي وجهة محفوظة لهذا التحويل كما هي. تحقّق من حالته هنا بعد الإعداد.';
 

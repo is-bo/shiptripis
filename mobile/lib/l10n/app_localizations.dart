@@ -12572,6 +12572,24 @@ abstract class L {
   /// **'Cheque approved'**
   String get payoutDzdReviewApproved;
 
+  /// No description provided for @payoutDestinationUnderReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Under review'**
+  String get payoutDestinationUnderReview;
+
+  /// No description provided for @payoutDestinationQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout account changed. Send this payout to {account}?'**
+  String payoutDestinationQuestion(String account);
+
+  /// No description provided for @payoutDestinationReview.
+  ///
+  /// In en, this message translates to:
+  /// **'You confirmed {account}. Our finance team will review the change.'**
+  String payoutDestinationReview(String account);
+
   /// No description provided for @payoutDetailSetupScope.
   ///
   /// In en, this message translates to:

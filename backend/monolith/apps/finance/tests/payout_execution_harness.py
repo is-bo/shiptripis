@@ -263,6 +263,7 @@ class FakeConnect:
     def _payout_snapshot(self, payout_id, amount_minor, status=None):
         return BankPayoutSnapshot(
             payout_id=payout_id,
+            account_id=CONNECTED,
             amount_minor=amount_minor,
             currency="EUR",
             status=status or self.payout_status,
@@ -301,7 +302,9 @@ class FakeConnect:
             return existing
         self._payout_seq += 1
         snapshot = self._payout_snapshot(f"po_{self.reference_prefix}{self._payout_seq}", amount_minor)
-        snapshot = replace(snapshot, metadata=dict(metadata))
+        snapshot = replace(
+            snapshot, metadata=dict(metadata), account_id=account_id, destination=destination
+        )
         self.payouts[idempotency_key] = snapshot
         return snapshot
 
@@ -311,8 +314,30 @@ class FakeConnect:
         )
         for snapshot in self.payouts.values():
             if snapshot.payout_id == payout_id:
-                return replace(snapshot, status=self.payout_status)
+                return replace(
+                    snapshot, status=self.payout_status,
+                    failure_balance_transaction_id=(
+                        f"txn_failed_{payout_id}" if self.payout_status == "failed" else ""
+                    ),
+                )
         raise ProviderCheckoutRejected("no such payout")
+
+    def bank_payout_events(self, *, account_id):
+        self._record("bank_payout_events", account_id=account_id)
+        return [
+            {
+                "id": f"evt_{item.payout_id}", "account": account_id, "livemode": False,
+                "type": "payout.failed", "created": int(timezone.now().timestamp()),
+                "data": {
+                    "object": {
+                        "id": item.payout_id, "object": "payout", "status": "failed",
+                        "failure_balance_transaction": f"txn_failed_{item.payout_id}",
+                    },
+                    "previous_attributes": {"status": "pending"},
+                },
+            }
+            for item in self.payouts.values() if item.account_id == account_id
+        ]
 
     def find_bank_payout_by_metadata(
         self, *, account_id, key, value, created_gte, limit=100

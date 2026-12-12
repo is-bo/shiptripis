@@ -446,27 +446,29 @@ def _bank_operation_named_by(obj: dict, account):
     )
 
 
-def _bank_payout_matches(operation, snapshot) -> bool:
-    disbursement = operation.disbursement
-    return (
-        int(snapshot.amount_minor) == int(operation.amount_minor or 0)
-        and snapshot.currency == "EUR"
-        and snapshot.destination == disbursement.external_account_id
-    )
+def _payout_status_behind(payload, snapshot):
+    """An event can lead the read replica. Ask again before acknowledging it."""
+    status = _event_object(payload).get("status")
+    if payload.get("type") == "payout.failed" or status == "failed":
+        return snapshot.status != "failed"
+    if payload.get("type") == "payout.paid" or status == "paid":
+        return snapshot.status not in ("paid", "failed")
+    return status == "in_transit" and snapshot.status == "pending"
 
 
 def handle_connect_payout_event(payload: dict, account_id: str) -> str:
     """Reconcile one connected-account bank payout from its own scope."""
 
-    from .payout_reconciliation import (
-        apply_bank_payout_accepted,
-        apply_bank_payout_observation,
-    )
+    from .payout_reconciliation import apply_bank_payout_observation
 
     obj = _event_object(payload)
     provider_payout_id = str(obj.get("id") or "")
-    if not provider_payout_id.startswith("po_"):
+    if obj.get("object") != "payout" or not provider_payout_id.startswith("po_"):
         return "payout_id_missing"
+    if payload.get("account", account_id) != account_id or (
+        "livemode" in payload and _mode_of(payload) != expected_mode()
+    ):
+        return "bank_payout_identity_mismatch"
     account = StripePayoutAccount.objects.filter(
         provider_account_id=account_id,
         provider_mode=expected_mode(),
@@ -476,14 +478,26 @@ def handle_connect_payout_event(payload: dict, account_id: str) -> str:
     ).first()
     if account is None:
         return "unknown_connected_account"
-    disbursement = StripeDisbursement.objects.filter(
-        account=account, provider_payout_id=provider_payout_id
-    ).first()
+    existing = StripeDisbursement.objects.filter(
+        account=account, provider_payout_id=provider_payout_id, provider_mode=expected_mode()
+    )
+    gateway = get_connect_gateway()
     try:
-        snapshot = get_connect_gateway().retrieve_bank_payout(
-            account_id=account_id, payout_id=provider_payout_id
-        )
+        for _ in range(2):
+            snapshot = gateway.retrieve_bank_payout(
+                account_id=account_id, payout_id=provider_payout_id
+            )
+            if (
+                snapshot.payout_id != provider_payout_id or snapshot.account_id != account_id
+                or snapshot.livemode is not (account.provider_mode == "live")
+            ):
+                return "bank_payout_identity_mismatch"
+            if not _payout_status_behind(payload, snapshot):
+                break
+        else:
+            raise ProviderUnavailable("The bank payout read still trails its signed event.")
     except ProviderUnavailable:
+        disbursement = existing.first()
         # The provider is the authority and could not be read. Answer Stripe
         # with a retry rather than classifying on a guess; wake reconciliation
         # for the payouts this disbursement belongs to so it does not wait.
@@ -495,18 +509,14 @@ def handle_connect_payout_event(payload: dict, account_id: str) -> str:
         raise
     except ProviderError:
         return "payout_retrieve_refused"
-    if disbursement is None:
-        operation = _bank_operation_named_by(obj, account)
-        if operation is not None and _bank_payout_matches(operation, snapshot):
-            return apply_bank_payout_accepted(
-                operation, operation.disbursement, snapshot
-            )
-        if operation is not None:
-            logger.error(
-                "finance.payout_binding_mismatch payout=%s operation=%s",
-                provider_payout_id,
-                operation.public_reference,
-            )
+    # The HTTP completion may have bound this id during the provider read.
+    operation = _bank_operation_named_by(obj, account)
+    disbursement = existing.first()
+    if disbursement is not None:
+        operation = None
+    elif operation is not None:
+        disbursement = operation.disbursement
+    else:
         if snapshot.automatic:
             # Stripe's own schedule created this. The account is supposed to be
             # on `manual`, so something changed the schedule underneath the
@@ -535,7 +545,14 @@ def handle_connect_payout_event(payload: dict, account_id: str) -> str:
             {"account_id": account.pk},
         )
         return reason
-    return apply_bank_payout_observation(disbursement, snapshot)
+    outcome = apply_bank_payout_observation(
+        disbursement, snapshot, operation=operation, gateway=gateway
+    )
+    if outcome == "bank_payout_needs_reconciliation":
+        for payout_id in disbursement.allocations.values_list("payout_id", flat=True):
+            _wake_payout_reconcile(payout_id)
+        raise ProviderUnavailable("Bank payout reversal evidence is incomplete.")
+    return outcome
 
 
 def handle_connect_balance_available(account_id: str) -> str:

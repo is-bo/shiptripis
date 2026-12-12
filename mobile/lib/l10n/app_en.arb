@@ -3903,6 +3903,23 @@
   "payoutRevisionChanged": "Your payout settings changed. Review them before trying again.",
   "payoutDzdRevisionChanged": "Your saved DZD information changed. Review this form before submitting it again.",
   "payoutDzdReviewApproved": "Cheque approved",
+  "payoutDestinationUnderReview": "Under review",
+  "payoutDestinationQuestion": "Your payout account changed. Send this payout to {account}?",
+  "@payoutDestinationQuestion": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDestinationReview": "You confirmed {account}. Our finance team will review the change.",
+  "@payoutDestinationReview": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "payoutDetailSetupScope": "Any saved destination for this payout stays in place. Check its status here after setup.",
   "paymentPayoutPreferenceRequired": "Payment can begin once the traveler chooses a payout currency.",
   "paymentPayoutProfilesDisabled": "Payments for this delivery are paused while payout setup is unavailable.",

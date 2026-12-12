@@ -38,6 +38,23 @@
     </dl>
   </section>
 
+  {% if destination %}
+  <section class="st-card">
+    <p class="st-eyebrow">Confirmed by the traveler</p>
+    <h2>Review the new payout account</h2>
+    <dl class="st-facts">
+      <div><dt>Retired account</dt><dd>{{ destination.old_destination }}</dd></div>
+      <div><dt>New account</dt><dd>{{ destination.new_destination }}</dd></div>
+    </dl>
+    <p>Approval changes only this payout’s destination. The amount and release date stay the same.</p>
+    <form method="post" class="st-form" action="{% url 'admin_console:payout-approve-destination' record.pk destination.confirmation_reference %}">
+      {% csrf_token %}
+      {{ destination.form.as_p }}
+      <button type="submit" class="button st-button-confirm">Approve new destination</button>
+    </form>
+  </section>
+  {% endif %}
+
   {% if stripe %}
   <section class="st-card">
     <p class="st-eyebrow">Stripe EUR payout</p>

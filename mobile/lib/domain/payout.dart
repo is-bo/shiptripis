@@ -331,6 +331,30 @@ class PayoutMethodsSummary {
       setupAvailable && preferenceOptions.contains(option);
 }
 
+typedef PayoutDestinationChange = ({
+  String versionId,
+  String maskedDestination,
+  int expectedStateVersion,
+  bool confirmed,
+});
+
+PayoutDestinationChange? _destinationChange(Object? value) => switch (value) {
+  {
+    'version_id': final String version,
+    'masked_destination': final String label,
+    'expected_state_version': final int state,
+    'confirmed': final bool confirmed,
+  }
+      when version.isNotEmpty && label.trim().isNotEmpty && state >= 0 =>
+    (
+      versionId: version,
+      maskedDestination: label,
+      expectedStateVersion: state,
+      confirmed: confirmed,
+    ),
+  _ => null,
+};
+
 /// Normalized mobile payout representation from `payout_status`.
 /// Used in `mobile` field of Payouts, `payout_summary` of Deal, and `GET /api/payouts/<ref>`.
 class PayoutMobile {
@@ -356,6 +380,7 @@ class PayoutMobile {
     this.sentAt,
     this.paidAt,
     this.destinationScope,
+    this.destinationChange,
     this.fundedScheduledArrivalFloorAt,
     this.earliestReleaseAt,
   });
@@ -390,6 +415,7 @@ class PayoutMobile {
       sentAt: readDate(json['sent_at']),
       paidAt: readDate(json['paid_at']),
       destinationScope: readString(json['destination_scope']),
+      destinationChange: _destinationChange(json['destination_change']),
       fundedScheduledArrivalFloorAt: readDate(
         json['funded_scheduled_arrival_floor_at'],
       ),
@@ -423,6 +449,7 @@ class PayoutMobile {
   final DateTime? sentAt;
   final DateTime? paidAt;
   final String? destinationScope;
+  final PayoutDestinationChange? destinationChange;
   final DateTime? fundedScheduledArrivalFloorAt;
   final DateTime? earliestReleaseAt;
 
