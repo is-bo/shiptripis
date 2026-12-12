@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Allow incident reports during and after disputes (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_INCIDENT_WINDOW.md).
+
 ## Keep payout confirmations valid through routine checks (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_PAYOUT_CONFIRMATION.md).

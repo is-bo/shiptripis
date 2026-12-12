@@ -41,3 +41,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 2. Apply the remaining deposit after a partial refund (#163)
 - [x] 3. Reopen bank checks and protect unsettled cases (#164)
 - [x] 4. Keep payout confirmations valid through routine checks (#165)
+- [x] 5. Allow incident reports during and after disputes (#166)
