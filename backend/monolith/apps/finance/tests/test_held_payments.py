@@ -167,6 +167,22 @@ class RoundSevenFindingTests(HeldPaymentTestCase):
         )
         assert "nothing was charged" not in page.content.decode().lower()
 
+    def test_the_owner_cannot_clear_a_hold_on_their_own_payment(self):
+        from django.core.exceptions import PermissionDenied
+
+        own = self.held(amount=None)
+        with self.assertRaises(PermissionDenied):
+            resolve_payment_attention(
+                attempt_id=own.pk,
+                actor_id=self.owner.pk,
+                resolution=PaymentAttempt.OperationalResolution.NO_DEBIT,
+                reason="No money was taken at the provider.",
+                failure_code=own.failure_code,
+            )
+        own.refresh_from_db()
+        assert own.failure_code == "amount_unverifiable"
+        assert not own.operational_resolution
+
     def test_staff_closing_a_hold_while_its_settle_job_reads_is_obeyed(self):
         """Blocker 3: staff close the held item while the settle job's read of
         the provider is out; the success that read then reports was applied."""
@@ -179,7 +195,7 @@ class RoundSevenFindingTests(HeldPaymentTestCase):
             snapshot = real_fetch(gateway, **kwargs)
             resolve_payment_attention(
                 attempt_id=own.pk,
-                actor_id=self.owner.pk,
+                actor_id=self.scenario.admin.pk,
                 resolution=PaymentAttempt.OperationalResolution.NO_DEBIT,
                 reason="No money was taken at the provider.",
                 failure_code=own.failure_code,
