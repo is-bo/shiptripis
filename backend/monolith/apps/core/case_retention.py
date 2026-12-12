@@ -20,7 +20,9 @@ from apps.finance.models import (
     FinanceHold,
     PaymentAttempt,
     PaymentOrder,
+    PaymentProvider,
     PaymentProviderEvent,
+    ProviderDispute,
     PaymentRefund,
     Payout,
 )
@@ -57,7 +59,26 @@ def on_hold(user_id):
     ).exists()
 
 
-def payments_due(orders, *, cutoff, payouts=None):
+def _card_evidence_needed(attempts, now):
+    from django.db.models import OuterRef
+
+    # Both checkout rails take cards. A refund never shortens the chargeback window.
+    cards = attempts.filter(provider__in=(PaymentProvider.STRIPE, PaymentProvider.CHARGILY))
+    if cards.filter(status=PaymentAttempt.Status.SUCCEEDED).exclude(
+        succeeded_at__lte=now - timedelta(days=180)
+    ).exists():
+        return True
+
+    # A signed provider dispute can arrive before its source FK is populated.
+    charges = cards.filter(
+        provider=OuterRef("provider"), provider_mode=OuterRef("provider_mode")
+    ).exclude(provider_charge_id="").values("provider_charge_id")
+    return ProviderDispute.objects.filter(
+        Q(source_attempt__in=cards) | Q(source_charge_id__in=charges)
+    ).exclude(status__in=("won", "warning_closed")).exists()
+
+
+def payments_due(orders, *, cutoff, payouts=None, now=None):
     """The provider and staff must have finished every obligation, including the deposit."""
     if orders.exclude(
         status__in=(
@@ -73,6 +94,8 @@ def payments_due(orders, *, cutoff, payouts=None):
     if attempts.exclude(
         status__in=PaymentAttempt.TERMINAL_STATUSES, updated_at__lte=cutoff
     ).exists():
+        return False
+    if _card_evidence_needed(attempts, now or timezone.now()):
         return False
     if payment_attention_queryset(attempts).exists():
         return False
@@ -110,7 +133,7 @@ def payments_due(orders, *, cutoff, payouts=None):
     )
 
 
-def deal_due(deal, *, cutoff):
+def deal_due(deal, *, cutoff, now=None):
     """A missing closure, ongoing case or recent release protects all related data."""
     if deal.status not in CLOSED_DEALS:
         return False
@@ -143,10 +166,12 @@ def deal_due(deal, *, cutoff):
     if deal.finance_holds.exclude(cleared_at__lte=cutoff).exists():
         return False
     orders = PaymentOrder.objects.filter(
-        Q(deal_id=deal.pk) | Q(credited_into__deal_id=deal.pk)
+        Q(deal_id=deal.pk)
+        | Q(credited_into__deal_id=deal.pk)
+        | Q(delivery_request_id=deal.delivery_request_id)
     )
     return payments_due(
-        orders, cutoff=cutoff, payouts=Payout.objects.filter(deal_id=deal.pk)
+        orders, cutoff=cutoff, now=now, payouts=Payout.objects.filter(deal_id=deal.pk)
     )
 
 
@@ -172,7 +197,7 @@ CLOSED_PARCELS = (
 )
 
 
-def request_due(request, cutoff, *, lock=True):
+def request_due(request, cutoff, *, lock=True, now=None):
     deals = Deal.objects.filter(delivery_request_id=request.pk).order_by("pk")
     if lock:
         deals = deals.select_for_update(no_key=True)
@@ -180,8 +205,8 @@ def request_due(request, cutoff, *, lock=True):
         request.status in CLOSED_PARCELS
         and request.updated_at <= cutoff
         and not on_hold(request.sender_id)
-        and all(deal_due(deal, cutoff=cutoff) for deal in deals)
+        and all(deal_due(deal, cutoff=cutoff, now=now) for deal in deals)
         and payments_due(
-            PaymentOrder.objects.filter(delivery_request_id=request.pk), cutoff=cutoff
+            PaymentOrder.objects.filter(delivery_request_id=request.pk), cutoff=cutoff, now=now
         )
     )

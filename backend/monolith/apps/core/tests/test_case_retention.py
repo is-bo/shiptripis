@@ -21,7 +21,9 @@ from apps.deals.models import Deal, DealRecipient
 from apps.finance.models import (
     FinanceHold,
     LedgerEntry,
+    PaymentAttempt,
     PaymentOrder,
+    ProviderDispute,
     PaymentRefund,
     Payout,
 )
@@ -30,6 +32,8 @@ from apps.finance.tests.factories import (
     build_scenario,
     deliver_mock_webhook,
     open_mock_checkout,
+    pending_test_capture,
+    reconcile_test_capture,
     succeed_attempt,
 )
 from apps.notifications.models import Notification, OutboundMessage
@@ -126,9 +130,12 @@ class CaseRetentionTests(TestCase):
         assert receipt.normalized_event["guest_email"] == address
         self.close()
         Payout.objects.filter(deal=self.deal).update(status="cancelled")
+        attempt.refresh_from_db()
+        assert attempt.provider == "stripe"
+        end = attempt.succeeded_at + timedelta(days=180)
         messages = OutboundMessage.objects.filter(to_email=address)
         assert messages.exists()
-        purge_contacts(cutoff=self.cutoff, limit=10)
+        purge_contacts(cutoff=self.cutoff, limit=10, now=end)
         attempt.refresh_from_db()
         assert attempt.guest_email == address
         OutboundMessage.objects.update(
@@ -144,14 +151,18 @@ class CaseRetentionTests(TestCase):
             reason="admin",
             idempotency_key="retention-refund",
         )
-        assert not deal_due(self.deal, cutoff=self.cutoff)
+        assert not deal_due(self.deal, cutoff=self.cutoff, now=end)
         PaymentRefund.objects.filter(pk=refund.pk).update(
             status="succeeded", succeeded_at=self.cutoff + timedelta(seconds=1)
         )
-        assert not deal_due(self.deal, cutoff=self.cutoff)
+        assert not deal_due(self.deal, cutoff=self.cutoff, now=end)
         PaymentRefund.objects.filter(pk=refund.pk).update(succeeded_at=self.cutoff)
-        assert deal_due(self.deal, cutoff=self.cutoff)
-        purge_contacts(cutoff=self.cutoff, limit=10)
+        assert not deal_due(self.deal, cutoff=self.cutoff, now=self.now)
+        purge_contacts(cutoff=self.cutoff, limit=10, now=end - timedelta(seconds=1))
+        attempt.refresh_from_db()
+        assert attempt.guest_email == address
+        assert deal_due(self.deal, cutoff=self.cutoff, now=end)
+        purge_contacts(cutoff=self.cutoff, limit=10, now=end)
         attempt.refresh_from_db()
         receipt.refresh_from_db()
         link.refresh_from_db()
@@ -163,6 +174,56 @@ class CaseRetentionTests(TestCase):
         assert receipt.processing_result == "applied"
         assert receipt.last_error_code != "event_id_payload_mismatch"
         assert list(LedgerEntry.objects.order_by("pk").values()) == ledger
+
+    @patch("apps.core.retention.storage_for")
+    @patch("apps.core.retention.store_for_bucket")
+    def test_card_window_and_unresolved_chargeback_protect_every_case_copy(self, bucket, storage):
+        attempt = pending_test_capture(self.order, provider="stripe")
+        assert reconcile_test_capture(attempt) == "applied"
+        PaymentAttempt.objects.filter(pk=attempt.pk).update(provider_charge_id="ch_case")
+        attempt.refresh_from_db()
+        message = ChatMessage.objects.create(
+            match_id=self.deal.match_id, sender=self.world.sender, body="case"
+        )
+        contact = DealRecipient.objects.create(
+            deal=self.deal, created_by=self.world.sender, full_name="Receiver",
+            email="receiver@example.test",
+        )
+        photo = ParcelMedia.objects.create(
+            parcel_id=self.deal.delivery_request_id, uploaded_by=self.world.sender,
+            object_key="parcels/card.jpg", bucket="parcel",
+        )
+        self.close()
+        Payout.objects.filter(deal=self.deal).update(status="cancelled")
+        end = attempt.succeeded_at + timedelta(days=180)
+
+        def check(now, *, keep):
+            purge_case_data(now=now)
+            purge_expired_media(now=now)
+            message.refresh_from_db()
+            assert bool(message.body) == keep
+            assert DealRecipient.objects.filter(pk=contact.pk).exists() == keep
+            assert ParcelMedia.objects.filter(pk=photo.pk).exists() == keep
+
+        check(end - timedelta(microseconds=1), keep=True)
+        assert deal_due(self.deal, now=end, cutoff=end - timedelta(days=90))
+        assert not deal_due(self.deal, now=end, cutoff=end - timedelta(days=200))
+        dispute = ProviderDispute.objects.create(
+            provider=attempt.provider, provider_mode=attempt.provider_mode,
+            provider_object_id="dp_case", source_charge_id=attempt.provider_charge_id,
+            amount_minor=attempt.provider_amount_minor, currency="eur", status="under_review",
+        )
+        check(end, keep=True)
+        dispute.source_attempt = attempt
+        dispute.source_charge_id = ""
+        dispute.status = "needs_response"
+        dispute.save()
+        check(end + timedelta(days=365), keep=True)
+        bucket.return_value.delete.assert_not_called()
+        dispute.status = "won"
+        dispute.save()
+        check(end + timedelta(days=365), keep=False)
+        bucket.return_value.delete.assert_called_once_with(photo.object_key)
 
     @patch("apps.core.retention.storage_for")
     @patch("apps.core.retention.store_for_bucket")

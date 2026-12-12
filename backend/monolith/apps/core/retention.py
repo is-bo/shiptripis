@@ -100,7 +100,7 @@ def purge_expired_media(*, now=None, limit: int = 100) -> int:
                         .filter(link)
                         .first()
                     )
-                    if not deal or not deal_due(deal, cutoff=case_cutoff):
+                    if not deal or not deal_due(deal, cutoff=case_cutoff, now=now):
                         continue
                 row = queryset.select_for_update(of=("self",)).filter(pk=pk).first()
                 if row and _purge_row(row, store_for_row(row), keys_for_row(row), now):
@@ -109,7 +109,7 @@ def purge_expired_media(*, now=None, limit: int = 100) -> int:
         if budget <= 0:
             break
     if budget:
-        purged += _purge_attached_media(case_cutoff, budget)
+        purged += _purge_attached_media(case_cutoff, budget, now)
     return purged
 
 
@@ -218,7 +218,7 @@ def _due_dispute_evidence(cutoff):
     )
 
 
-def _purge_attached_media(cutoff, limit):
+def _purge_attached_media(cutoff, limit, now):
     candidates = ParcelMedia.objects.filter(
         parcel__status__in=CLOSED_PARCELS,
         parcel__updated_at__lte=cutoff,
@@ -232,7 +232,7 @@ def _purge_attached_media(cutoff, limit):
                 .filter(media__pk=pk)
                 .first()
             )
-            if not request or not request_due(request, cutoff):
+            if not request or not request_due(request, cutoff, now=now):
                 continue
             media = (
                 candidates.select_for_update(of=("self",))
@@ -266,7 +266,7 @@ def purge_case_data(*, now=None, limit=100):
         (
             "contacts",
             lambda: purge_contacts(
-                cutoff=now - timedelta(days=days["contacts"]), limit=limit
+                now=now, cutoff=now - timedelta(days=days["contacts"]), limit=limit
             ),
         ),
         (
