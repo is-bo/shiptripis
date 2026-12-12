@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 
+from botocore.exceptions import BotoCoreError, ClientError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status as http
@@ -32,6 +33,7 @@ from rest_framework.views import APIView
 
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.phase4_policy import InvalidPhase4Policy
+from apps.core.storage import StorageNotConfigured
 from apps.deals.cancellation import CancellationError
 from apps.deals.lifecycle import DealLifecycleError
 from apps.deals.models import Deal
@@ -201,6 +203,14 @@ class DisputeEvidenceView(APIView):
             return Response(
                 {"code": "dispute_not_found", "detail": "No such dispute."},
                 status=http.HTTP_404_NOT_FOUND,
+            )
+        except (StorageNotConfigured, BotoCoreError, ClientError):
+            return Response(
+                {
+                    "code": "dispute_evidence_unavailable",
+                    "detail": "Evidence storage is temporarily unavailable.",
+                },
+                status=http.HTTP_503_SERVICE_UNAVAILABLE,
             )
         except MAPPED_FAILURES as exc:
             return _dispute_error_response(exc)
