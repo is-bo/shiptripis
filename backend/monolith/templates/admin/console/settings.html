@@ -70,8 +70,7 @@
         <div><h2>Chargily exchange rate</h2></div>
         <span class="st-chip st-wait">{{ fx.reads }}</span>
       </div>
-      <p>Chargily charges in Algerian dinars. This rate converts the canonical euro obligation into the dinar amount a payer is shown. <strong>EUR stays the business currency</strong>: nothing about the Deal changes when this rate changes.</p>
-      <p class="st-muted">A new rate applies only to Chargily attempts started after it is saved. Attempts already made keep the rate they were snapshotted with.</p>
+      <p>This rate sets the dinar amount for new Chargily payments. The agreed euro amount and existing payment attempts stay unchanged.</p>
       <form method="post" action="#st-settings-fx" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="fx">
         {{ fx_form.as_p }}

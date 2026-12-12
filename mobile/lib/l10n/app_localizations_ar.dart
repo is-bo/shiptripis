@@ -1563,21 +1563,6 @@ class LAr extends L {
       'لم يختر المسافر بعد طريقة تحويل أرباحه، لذا لا يمكن قبول هذا السعر. حاول مجددًا بعد قليل أو اختر مسافرًا آخر.';
 
   @override
-  String get offerPayoutAccountTitle => 'أعدّ حساب التحويل باليورو الخاص بك';
-
-  @override
-  String get offerPayoutAccountTraveler =>
-      'لقبول التوصيلات المدفوعة باليورو، أكمل إعداد حساب التحويل على Stripe. لا يستغرق الأمر سوى بضع دقائق.';
-
-  @override
-  String get offerPayoutAccountSenderTitle =>
-      'المسافر ليس جاهزًا لتلقي الدفع بعد';
-
-  @override
-  String get offerPayoutAccountSender =>
-      'يحتاج إلى إنهاء إعداد حساب التحويل باليورو. حاول مرة أخرى لاحقًا أو اختر مسافرًا آخر.';
-
-  @override
   String get offerFundingUnavailableSenderTitle =>
       'الدفع غير ممكن لهذا المسافر في الوقت الحالي';
 
@@ -1751,6 +1736,14 @@ class LAr extends L {
 
   @override
   String get recipientEmail => 'البريد الإلكتروني للمستلِم';
+
+  @override
+  String get recipientIsTraveler =>
+      'هذا البريد الإلكتروني للمسافر. أدخل بريد الشخص الذي سيستلم الطرد.';
+
+  @override
+  String get recipientEmailConflictAfterPickup =>
+      'أصبح بريد المستلم الإلكتروني يخصّ المسافر. تواصل مع الدعم لتصحيحه.';
 
   @override
   String get recipientEmailHelp =>
@@ -7302,10 +7295,6 @@ class LAr extends L {
   @override
   String get paymentPayoutPreferenceRequired =>
       'يمكن بدء الدفع بعد أن يختار المسافر عملة التحويل.';
-
-  @override
-  String get paymentPayoutAccountRequired =>
-      'يحتاج المسافر إلى إنهاء إعداد حساب التحويل باليورو قبل أن تتمكن من الدفع. حاول مرة أخرى لاحقًا.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

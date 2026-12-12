@@ -188,7 +188,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     if (error.code == ApiErrorCode.offerExpired) return;
     switch (error.code) {
       case ApiErrorCode.payoutPreferenceRequired ||
-          ApiErrorCode.payoutAccountRequired ||
           ApiErrorCode.fundingRouteUnavailable ||
           ApiErrorCode.payoutProfilesDisabled ||
           ApiErrorCode.incompatibleCandidate:
@@ -869,16 +868,6 @@ class _RefusalNotice extends StatelessWidget {
         tone = StatusTone.action;
         icon = Icons.account_balance_wallet_outlined;
         actionLabel = l.offerChoosePayoutCurrency;
-        onAction = () => context.openPayoutMethods();
-      case ApiErrorCode.payoutAccountRequired when isSender:
-        title = l.offerPayoutAccountSenderTitle;
-        message = l.offerPayoutAccountSender;
-      case ApiErrorCode.payoutAccountRequired:
-        title = l.offerPayoutAccountTitle;
-        message = l.offerPayoutAccountTraveler;
-        tone = StatusTone.action;
-        icon = Icons.account_balance_wallet_outlined;
-        actionLabel = l.payoutActionSetupEur;
         onAction = () => context.openPayoutMethods();
       case ApiErrorCode.fundingRouteUnavailable when isSender:
         title = l.offerFundingUnavailableSenderTitle;

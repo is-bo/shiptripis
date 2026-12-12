@@ -557,7 +557,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Forms and ranges:
   - Pricing: commission 0 to 100 percent; posting deposit percent 0 to 100, minimum and maximum EUR (maximum at least minimum); minimum Traveler reward at least 0.01 EUR; weight rate per kg EUR; recommendation multiplier 100 to 500 percent.
   - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
-  - Chargily exchange rate: DZD per 1 EUR (positive, up to 6 decimals), used for new Chargily attempts only.
+  - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
   - Marketplace features: show trips and requests on Home; show public profiles on Home; "I can carry this" signals per traveler per day (1 to 100); tell travelers when a parcel fits (on/off), max travelers told (1 to 100), alerts per traveler per day (1 to 50); allow sea legs (off by default); let travelers set a price, with largest price per kg (1 to 1000 EUR) and largest minimum per parcel (1 to 10000 EUR); proposal response deadline on/off, hours to answer (1 to 168), reminder hours before deadline (0 to 167, shorter than the answer hours).
   - AI helper: on/off, read key hours (1 to 8, default 8), change key minutes (5 to 60, default 30), prepared change waits hours (1 to 72, default 24), calls per minute per key (10 to 300, default 60). Switching it off stops every key for good.
@@ -1672,7 +1672,7 @@ Related files: pricing.md (how the price and commission are set), deliveries.md 
 - EUR is the real currency. Every amount is stored as whole euro cents (1250 = 12.50 EUR).
 - The traveler accepts EUR, DZD or both for future deals. Stripe collects and pays out in EUR. Chargily collects in DZD and the traveler is paid in DZD manually. DZD collection and payout use the same frozen rate against canonical EUR cents.
 - Conversion: `EUR cents x rate / 100`, always rounded UP to a whole dinar. Example: 12.00 EUR at rate 150 DZD per EUR = 1800 DZD. 12.34 EUR = 1851 DZD (1851.00 exactly, no rounding needed here); 10.01 EUR at 150.25 = 1504.0025 so 1505 DZD.
-- The rate is a setting: Settings > "Chargily exchange rate" card, field "DZD for €1" (up to 6 decimals) with a required "Rate source or reason". Stored key `payments.chargily.eur_dzd_rate_micros`, shown read-only as "Chargily EUR→DZD rate". Seeded value 150 DZD per EUR is a placeholder; staff must set it. A rate above 100,000 DZD per EUR is refused as a typing error.
+- The rate is a setting: Settings > "Chargily exchange rate" card, field "DZD for €1" (up to 6 decimals) with a required "Rate source or reason". Stored key `payments.chargily.eur_dzd_rate_micros`, shown read-only as "Chargily EUR→DZD rate". Seeded value 150 DZD per EUR is a placeholder; staff must set it. Enter 100 to 500 DZD per euro. The console asks staff to check the old and new rates again when the change exceeds 10%.
 - The rate is frozen on each payment attempt when checkout starts. Changing it later changes nothing already started. The traveler's DZD payout amount is also frozen when the deal is funded (see the DZD payout section for which rate).
 - Smallest Chargily charge: 75 DZD (setting `payments.chargily.min_amount_dzd`, no console form). Below it the server refuses with `amount_below_provider_minimum` and the app shows Chargily as "Below this method's minimum".
 
@@ -1756,7 +1756,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 
 ## How does a traveler get paid? The overall path
 1. Funding creates the payout (status `not_eligible`). Its rail is fixed then, from the traveler's payout preference and how the sender paid.
-2. Delivery confirmed by the delivery code starts the 48-hour protection window (172,800 s, setting `payments.payout.protection_window_seconds`, 0 to 30 days).
+2. Delivery confirmed by the delivery code starts the 48-hour protection window (172,800 s, setting `payments.payout.protection_window_seconds`, 2 to 30 days).
 3. A release check runs when protection ends. All must hold: delivery confirmed, protection window passed, the funded arrival floor passed (the agreed arrival time frozen at funding; payout waits for the later of this and protection end), no active dispute, balance fully paid with nothing refunded or being refunded, no finance hold, payout method usable.
 4. If all pass: `eligible`. If setup is missing: `blocked`. If a dispute is active: `frozen`.
 5. EUR: paid automatically (if enabled). DZD: a Finance person sends the dinars by hand.
@@ -2163,7 +2163,7 @@ Server-side, per parcel and per matched route:
 ## How does the DZD (Chargily) amount work?
 - EUR is always the real amount. Stripe charges in EUR. Chargily charges in Algerian dinars (DZD) using a server-calculated conversion; the app shows "Rate: EUR 1 = {rate} DA" and "You'll be charged". The app never calculates it.
 - DZD = EUR cents x rate / 100, rounded UP to a whole dinar (no fractions). The rate is a setting with 6 decimals. Example at a rate of 150 DZD per EUR: 30.00 EUR = 4,500 DZD; 30.01 EUR = 4,501.5 -> 4,502 DZD.
-- The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Maximum accepted 100,000 DZD per EUR.
+- The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Enter 100 to 500 DZD per euro. Confirm any change over 10% in the console.
 - A new rate applies only to Chargily attempts started afterwards. Each attempt keeps its own frozen rate and DZD amount; refunds use that frozen rate (full refund returns the exact dinars charged).
 - Minimum Chargily charge 75 DZD; below that: "The converted amount is below the provider's minimum charge." (`amount_below_provider_minimum`).
 - Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
@@ -2624,7 +2624,7 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 | Form (section on the page) | What it saves |
 |---|---|
 | Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, volumetric divisor, recommendation multiplier |
-| Chargily exchange rate | DZD for 1 EUR |
+| Chargily exchange rate | 100 to 500 DZD for 1 EUR. Use this form to confirm any change over 10%. |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
 | Discovery, routes, prices and proposals | The marketplace switches (below) |
 | Admins' own AI assistants | The AI helper switch and its four numbers |
@@ -2666,11 +2666,11 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | providers.chargily_enabled | Chargily offered to clients | OFF in the pre-launch version | on/off (console) |
 | providers.mock_enabled | Test provider | off | works only if the server environment also allows it (`PAYMENTS_ALLOW_MOCK_PROVIDER`, off by default); not on a console form |
 | chargily.new_checkouts_enabled | Incident switch: stops NEW Chargily checkouts only; webhooks, refunds, reconciliation continue | OFF in pre-launch | on/off (console) |
-| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | up to 100,000 DZD per EUR |
+| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | 100 to 500 DZD per EUR |
 | chargily.min_amount_dzd | Smallest Chargily payment | 75 DZD | 1 to 1,000,000 |
 | checkout.attempt_ttl_seconds | Checkout attempt lifetime | 3,600 s (1 h) | 300 s to 7 days |
 | guest.link_ttl_seconds | Guest payment link lifetime | 259,200 s (72 h) | 600 s to 30 days; read only on the console |
-| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 0 to 30 days |
+| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 2 to 30 days |
 | payout.auto_stripe_enabled | Automatic Stripe payouts | off (manual payout) | on/off |
 | posting_deposit.expiry_grace_seconds | Extra time before an unmatched deposit expires | 0 | 0 to 30 days |
 - Two Chargily switches differ: "Allow Chargily" removes it from the client list; "Accept new Chargily checkouts" only stops new ones (use in an incident).

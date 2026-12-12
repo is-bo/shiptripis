@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -745,8 +745,7 @@ def _lock_acceptance_eligibility(
     delivery_request: DeliveryRequest,
     journey: Journey,
     legs: list[JourneyLeg],
-    at,
-) -> None:
+) -> datetime:
     """Freeze mutable account, KYC, and ticket-proof gates for acceptance.
 
     Review transitions update KYC/proof rows before any related User row. Keep
@@ -755,6 +754,7 @@ def _lock_acceptance_eligibility(
     unlocked EXISTS read.
     """
 
+    at = timezone.now()
     current_kyc = (
         KycSubmission.objects.select_for_update(no_key=True)
         .filter(user_id=journey.traveler_id, status=KycSubmission.Status.APPROVED)
@@ -762,7 +762,6 @@ def _lock_acceptance_eligibility(
         .order_by("pk")
         .first()
     )
-    journey.has_current_kyc_value = current_kyc is not None
 
     proof_legs = [leg for leg in legs if leg_requires_proof(leg)]
     proof_witness_ids = list(
@@ -791,6 +790,13 @@ def _lock_acceptance_eligibility(
     }
     delivery_request.sender = locked_users[delivery_request.sender_id]
     journey.traveler = locked_users[journey.traveler_id]
+
+    # Time can advance while any of the eligibility rows are locked elsewhere.
+    at = timezone.now()
+    journey.has_current_kyc_value = current_kyc is not None and (
+        current_kyc.expires_at is None or current_kyc.expires_at > at
+    )
+    return at
 
 
 def create_sender_offer(
@@ -993,13 +999,12 @@ def counter_offer(
     pending_offer: Offer,
     actor: User,
     traveler_reward_eur_cents: int,
-    note: str = "",
 ) -> Offer:
     return _replace_pending_offer(
         pending_offer=pending_offer,
         actor=actor,
         traveler_reward_eur_cents=traveler_reward_eur_cents,
-        note=note,
+        note="",
         raising=False,
     )
 
@@ -1148,6 +1153,7 @@ def _replace_pending_offer_locked(
     )
     journey._matching_legs = _lock_journey_legs(journey)
     sent_at = timezone.now()
+    _refuse_lapsed(current, at=sent_at)
     policy, evaluation = _validate_evaluation(
         delivery_request=request_row,
         journey=journey,
@@ -1359,13 +1365,12 @@ def _accept_offer_locked(
 
     locked_legs = _lock_journey_legs(journey)
     journey._matching_legs = locked_legs
-    eligibility_at = timezone.now()
-    _lock_acceptance_eligibility(
+    eligibility_at = _lock_acceptance_eligibility(
         delivery_request=request_row,
         journey=journey,
         legs=locked_legs,
-        at=eligibility_at,
     )
+    _refuse_lapsed(current, at=eligibility_at)
     if (
         current.traveler_reward_minor is None
         or current.business_settings_version is None

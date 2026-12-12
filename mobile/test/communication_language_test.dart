@@ -29,6 +29,7 @@ import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/deals/recipient_screen.dart';
 import 'package:shiptrip/features/profile/language_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -349,6 +350,59 @@ void main() {
       );
       await tester.pumpAndSettle();
       return backend;
+    }
+
+    for (final language in ['en', 'fr', 'ar']) {
+      testWidgets('a traveler email can be corrected in $language', (
+        tester,
+      ) async {
+        final backend = await open(
+          tester,
+          senderLanguage: language,
+          locale: Locale(language),
+        );
+        final l = L.of(tester.element(find.byType(RecipientScreen)));
+        const path = '/api/deals/7/recipient';
+        backend.on(
+          'PUT',
+          path,
+          const FakeResponse(409, {
+            'code': 'recipient_is_traveler',
+            'email': ['Server fallback message.'],
+          }),
+        );
+        await tester.enterText(_field(l.recipientName), 'Yacine Haddad');
+        await tester.enterText(
+          _field(l.recipientEmail),
+          'traveler@example.com',
+        );
+        await tester.tap(find.text(l.recipientSave));
+        await tester.pumpAndSettle();
+        expect(find.text(l.recipientIsTraveler), findsOneWidget);
+        expect(find.text('Server fallback message.'), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
+
+        backend.on(
+          'PUT',
+          path,
+          FakeResponse(200, {
+            'deal': dealFixture(recipient: recipientFixture()),
+          }),
+        );
+        await tester.enterText(
+          _field(l.recipientEmail),
+          'recipient@example.com',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l.recipientIsTraveler), findsNothing);
+        await tester.tap(find.text(l.recipientSave));
+        await tester.pumpAndSettle();
+        expect(
+          backend.lastTo('PUT', path)!.body['email'],
+          'recipient@example.com',
+        );
+        expect(find.byType(RecipientScreen), findsNothing);
+      });
     }
 
     testWidgets('a new recipient defaults to the sender\'s own language', (

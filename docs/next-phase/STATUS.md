@@ -4,27 +4,29 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 
 ## Round 4
 
-- [x] Euro payment before Stripe payout setup
+- [x] Euro payment before Stripe payout setup (#142)
 - [ ] Staff refunds and dinar refund totals
 - [x] Parcel and evidence privacy (#144)
 - [x] Account verification and staff access (#143)
 - [x] Recovery during service outages (#147)
-- [ ] Counteroffers and deadlines
-- [ ] Uploads, connection recovery, checkout and inbox
-- [ ] Payout delay and exchange rate safeguards
-- [ ] Repository and workflow safeguards
+- [x] Counteroffers and deadlines (#148)
+- [x] Uploads, connection recovery, checkout and inbox (#145)
+- [x] Payout delay and exchange rate safeguards (#149)
+- [x] Repository and workflow safeguards (#150)
 - [ ] Parcel draft recovery and duplicate prevention
 - [ ] Traveler confirmation after a Boost reduction
-- [ ] Recipient email, route controls and payment messages
-- [ ] Back navigation from notifications
+- [x] Recipient email, route controls and payment messages (#154)
+- [x] Back navigation from notifications (#152)
 - [ ] Rescheduled pickup, ticket review and trip cancellation
-- [ ] Replacement Stripe accounts and bank event ordering (revise brief before coding)
+- [ ] Replacement Stripe accounts and bank event ordering
+
+The [revised payout brief](https://github.com/is-bo/shiptripis/pull/155) is ready. Implementation follows the refund safeguards in #146.
 
 ## After Round 4
 
 - [ ] Refusal at pickup, incidents and parcel value claims without automatic money changes
 - [ ] Retention settings and automatic purge
-- [ ] Plan staged account deletion and confirm open-case rules before dependent work
+- [ ] Plan staged account deletion with limited access for open cases
 - [ ] Stripe and EUR only for commercial payments (off)
 - [ ] Directional route, customs and commercial claim rules (off)
 

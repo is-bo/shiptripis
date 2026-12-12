@@ -69,6 +69,10 @@ class RecipientResult:
 EDITABLE_STATUSES = (Deal.Status.FUNDED, Deal.Status.PICKUP_READY)
 
 
+def recipient_is_traveler(email: str, traveler_email: str) -> bool:
+    return email.strip().lower() == traveler_email.strip().lower()
+
+
 @transaction.atomic
 def set_recipient(
     *,
@@ -106,6 +110,11 @@ def set_recipient(
             deal_status=deal.status,
         )
 
+    email = email.strip()[:254]
+    if recipient_is_traveler(email, deal.traveler.email):
+        message = "This is the traveler's email. Enter the person who will receive the parcel."
+        raise RecipientError(message, code="recipient_is_traveler", email=[message])
+
     existing = aggregate.recipient
     if existing is None:
         selected_language = normalize_communication_language(
@@ -114,7 +123,7 @@ def set_recipient(
         DealRecipient.objects.create(
             deal=deal,
             full_name=full_name.strip()[:120],
-            email=email.strip()[:254],
+            email=email,
             phone=phone.strip()[:32],
             delivery_note=delivery_note[:1_000],
             communication_language=selected_language,
@@ -131,7 +140,7 @@ def set_recipient(
         )
     else:
         existing.full_name = full_name.strip()[:120]
-        existing.email = email.strip()[:254]
+        existing.email = email
         existing.phone = phone.strip()[:32]
         existing.delivery_note = delivery_note[:1_000]
         if communication_language is not None:

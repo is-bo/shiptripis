@@ -1,63 +1,22 @@
-# Database contracts — Django ↔ Go
+# PostgreSQL contracts for Django and Go
 
-`schema.sql` is the **single source of truth** for the Postgres schema. It is
-**generated** from Django by `task contract:sync-db` — never hand-edit it.
+Django migrations define the schema. `schema.sql` is the generated snapshot of a migrated database. Regenerate it with the migration and commit both in the same pull request.
 
-## For Claude A (Django side)
+## Who writes each record
 
-Whenever you land a Django migration that touches a Go-read table
-(`chat_message`, `notification`, `kyc_submission`, `media_object`,
-`published_event`):
+- Django saves chat messages in `chat_message` and publishes events after commit. Go reads those events and serves WebSocket connections for chat and notifications.
+- The Go identity service calls Django over gRPC. Django records the submission in `kyc_submission`.
+- Django writes notifications and queues outbound messages. Go checks device bindings before sending push notifications. Go also records delivery receipts in `core_published_event` and updates email delivery state in `notification_outbound_message`.
 
-1. Apply the migration locally (`task migrate`)
-2. Re-export the schema (`task contract:sync-db`)
-3. Commit `schema.sql` in the **same PR** as the migration
-4. Flag the change in the PR description so Claude B knows to regenerate
+Go currently uses inline SQL through pgx. The directories under `queries/` have no SQL files yet. The packages in `sqlc.yaml` describe where generated repositories would go.
 
-## For Claude B (Go side)
+## Checking for drift
 
-Write SQL query files under `queries/<service>/` — one `.sql` file per
-logical operation. sqlc reads them, types them against `schema.sql`, and
-spits out Go code under `services/internal/<service>/repo/`.
+From `backend/`, run `task migrate` on the local development database and then `task check-drift`. The latter runs the following steps in order.
 
-Example `queries/chat/messages.sql`:
+1. `contract:sync-db` exports `contracts/sql/schema.sql` with `pg_dump`.
+2. `contract:generate` runs `sqlc generate` when any query directory contains SQL. Otherwise it prints a skip message.
+3. `contract:go-grpc` regenerates the Go KYC stubs from `contracts/grpc/kyc.proto`.
+4. `git diff --exit-code contracts/sql/ services/internal/` reports tracked changes. Check for new files with `git status` as well.
 
-```sql
--- name: GetMessage :one
-SELECT * FROM chat_message WHERE id = $1;
-
--- name: ListThreadMessages :many
-SELECT * FROM chat_message
-WHERE thread_id = $1 AND created_at > $2
-ORDER BY created_at ASC
-LIMIT $3;
-```
-
-Then `task contract:generate` runs `sqlc generate` and writes the typed Go
-client. **Never hand-edit files under `services/internal/*/repo/`** — they
-are regenerated.
-
-## Tables owned by Go (where Go is the writer)
-
-| Table | Service | Notes |
-|---|---|---|
-| `chat_message` | chat | Django doesn't write here |
-| `chat_thread` | chat | Django doesn't write here |
-| `notification` | notif | Django doesn't write here |
-| `kyc_submission` | kyc | Django reflects via gRPC + Redis |
-| `media_object` | media | Bytes live in S3/MinIO |
-
-## Tables Go reads but Django owns
-
-| Table | Reason |
-|---|---|
-| `accounts_user` | Auth lookup, roles, ban flag |
-| `matching_match` | For chat thread → match correlation |
-| `parcels_request` | For media uploads to be tied to a parcel |
-| `published_event` | Detection-only outbox audit (G6b) |
-
-## Drift gate
-
-`task check-drift` runs both `contract:sync-db` and `contract:generate`
-then `git diff --exit-code` on the contracts dir. If anything moved, CI
-fails and the PR must rerun before merge.
+The **Schema drift** CI check repeats generation against a fresh database and rejects untracked output. Its comparison normalizes dump nonces and version lines for PostgreSQL, pg_dump and protoc. The local task compares the raw files.
