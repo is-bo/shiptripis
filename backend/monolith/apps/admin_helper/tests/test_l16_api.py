@@ -154,7 +154,7 @@ class ActionsTests(TestCase):
             {"name": "amount_eur_cents", "type": "integer", "required": True,
              "says": "How much to refund, in euro cents.", "minimum": 1},
             {"name": "refund_reason", "type": "choice", "required": True,
-             "says": "Why, as one of the refund reasons.", "choices": list(PaymentRefund.Reason.values)},
+             "says": "Why, as one of the refund reasons.", "choices": ["admin"]},
         ]
         assert listed["deal.record_no_show"]["reason_max_length"] == 255
         assert "actions" in {row["path"] for row in guide["endpoints"]}

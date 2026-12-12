@@ -219,7 +219,7 @@ Direct (2):
 1. `note.add`: internal note on a delivery (`view_deals`), dispute (`view_disputes`) or person. Param body, max 2,000 characters. Staff-only.
 2. `problem.acknowledge`: acknowledge a reported problem so both people see staff are on it (`manage_disputes`). Only if waiting for staff.
 Prepared (19):
-3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. One refund per payment and reason.
+3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. Use `admin`. A new confirmation can refund more of the same payment within the remaining limit.
 4. `dispute.set_status`: open, awaiting_evidence or under_review (`manage_disputes`).
 5. `dispute.resolve`: full_sender_refund, full_traveler_payout or partial_split (`resolve_disputes`). Partial split needs sender refund cents; traveler payout cents optional. The server shows the money split before confirm.
 6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: settles like a late cancellation (traveler compensated, Wassla fee kept, rest back) and the delivery is cancelled. Only for a funded delivery waiting for pickup.

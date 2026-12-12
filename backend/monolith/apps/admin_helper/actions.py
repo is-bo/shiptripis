@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from functools import cache
 from types import MappingProxyType
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
@@ -359,13 +360,14 @@ def _live_refunds(attempt) -> list[list]:
 def _refund_check(admin, attempt, params, reason):
     from apps.admin_panel.console_forms import RefundRequestForm
     from apps.admin_panel.console_views import refund_offered
-    from apps.finance.services import deal_backing_refusal, refund_capacity_refusal, refund_key, refuse_own_payment
+    from apps.finance.services import deal_backing_refusal, refund_capacity_refusal, refuse_own_payment
 
     _form(
         RefundRequestForm,
         {
             "amount_eur": _cents(params["amount_eur_cents"]),
             "reason": params["refund_reason"],
+            "request_id": uuid4(),
             "confirm": True,
         },
     )
@@ -376,18 +378,6 @@ def _refund_check(admin, attempt, params, reason):
     exceeded = refund_capacity_refusal(attempt, amount) or deal_backing_refusal(attempt, amount)
     if exceeded is not None:
         raise Refused(exceeded.code, str(exceeded))
-    earlier = PaymentRefund.objects.filter(
-        idempotency_key=refund_key(attempt.pk, params["refund_reason"])
-    ).first()
-    if earlier is not None:
-        # The refund service answers the same payment and reason with the
-        # refund it already has, whatever the amount: the helper would report
-        # an amount that never moves.
-        raise Refused(
-            NOT_OFFERED,
-            f"This payment already has a refund for this reason ({format_eur(earlier.amount_eur_cents)}, "
-            f"{earlier.get_status_display().lower()}). Open it on the console.",
-        )
     return dict(params)
 
 
@@ -941,7 +931,7 @@ def _entries() -> tuple[Action, ...]:
                     "refund_reason",
                     "choice",
                     "Why, as one of the refund reasons.",
-                    choices=tuple(PaymentRefund.Reason.values),
+                    choices=PaymentRefund.STAFF_REASONS,
                 ),
             ),
             check=_refund_check,

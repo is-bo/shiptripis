@@ -9,6 +9,7 @@ for every financial or lifecycle decision.
 from __future__ import annotations
 
 from decimal import Decimal
+from uuid import uuid4
 
 from django import forms
 
@@ -768,7 +769,10 @@ class RefundRequestForm(ConsoleForm):
         decimal_places=2,
         label="Refund amount (€)",
     )
-    reason = forms.ChoiceField(choices=PaymentRefund.Reason.choices, label="Reason")
+    request_id = forms.UUIDField(initial=uuid4, widget=forms.HiddenInput)
+    reason = forms.ChoiceField(
+        choices=[(reason, reason.label) for reason in PaymentRefund.STAFF_REASONS], label="Reason"
+    )
     confirm = forms.BooleanField(
         label="I understand the provider may receive this refund request immediately."
     )

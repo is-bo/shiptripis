@@ -38,6 +38,7 @@ import logging
 import secrets
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
+from uuid import uuid4
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -1276,7 +1277,6 @@ def _refund_unused_deposit(order: PaymentOrder) -> None:
             amount_eur_cents=chunk,
             reason=PaymentRefund.Reason.DEPOSIT_UNUSED,
             requested_by_id=None,
-            idempotency_key=refund_key(source.pk, "deposit_unused"),
         )
         unused -= chunk
 
@@ -3344,10 +3344,8 @@ def _next_refund_amount(attempt, amount_eur_cents):
 
 
 def refund_key(attempt_id: int, reason: str) -> str:
-    """The idempotency key of a refund asked for without one: one per payment
-    and reason, so asking again answers the refund that exists."""
-
-    return f"refund:attempt:{attempt_id}:{reason}"
+    """Keep automatic refunds separate from past and future staff requests."""
+    return f"refund:system:{attempt_id}:{reason}"
 
 
 def request_refund(
@@ -3369,7 +3367,12 @@ def request_refund(
     """
 
     amount_eur_cents = require_positive_cents(amount_eur_cents)
-    key = idempotency_key or refund_key(attempt_id, reason)
+    if standalone:
+        if requested_by_id is None or reason not in PaymentRefund.STAFF_REASONS:
+            raise RefundNotPermitted("Choose a staff refund reason.")
+        key = f"refund:staff:{requested_by_id}:{attempt_id}:{idempotency_key or uuid4()}"
+    else:
+        key = idempotency_key or refund_key(attempt_id, reason)
 
     from .mode_safety import require_object_mode
 
@@ -3390,8 +3393,13 @@ def request_refund(
         ).first()
         if existing:
             require_object_mode(existing.provider_mode)
-            if existing.attempt_id != attempt.pk or existing.amount_eur_cents != amount_eur_cents:
-                raise RefundNotPermitted("This refund key was used for a different payment or amount.")
+            if (
+                existing.attempt_id != attempt.pk
+                or existing.amount_eur_cents != amount_eur_cents
+                or existing.reason != reason
+                or existing.requested_by_id != requested_by_id
+            ):
+                raise RefundNotPermitted("This refund key belongs to a different request.")
             if existing.status != PaymentRefund.Status.FAILED:
                 if existing.status != PaymentRefund.Status.SUCCEEDED:
                     _schedule_refund_reconciliation(existing.pk, run_at=timezone.now())
