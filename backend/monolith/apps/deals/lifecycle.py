@@ -158,6 +158,13 @@ def protection_window(deal: Deal) -> timedelta:
     return timedelta(seconds=lifecycle_value(deal, "protection_window_seconds", 172_800))
 
 
+def delivery_protection_open(deal: Deal, *, at: datetime) -> bool:
+    """A missing deadline still blocks payout and leaves reporting open."""
+    return deal.delivery_confirmed_at is not None and (
+        deal.protection_ends_at is None or at < deal.protection_ends_at
+    )
+
+
 def rating_window(deal: Deal) -> timedelta:
     return timedelta(
         seconds=lifecycle_value(deal, "rating_review_window_seconds", 1_209_600)
