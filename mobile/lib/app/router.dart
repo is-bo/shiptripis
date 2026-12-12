@@ -307,6 +307,30 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     observers: [ref.read(routeTransitionTrackerProvider)],
     debugLogDiagnostics: false,
+    onEnter: (context, current, next, router) {
+      if (next.uri.path != _requestFormPath ||
+          _redirectFor(ref.read(sessionProvider), next.uri) != null ||
+          !_requestFormOpen(router)) {
+        return const Allow();
+      }
+      if (router
+              .routerDelegate
+              .currentConfiguration
+              .matches
+              .last
+              .matchedLocation ==
+          _requestFormPath) {
+        return const Block.stop();
+      }
+      // A second route would take ownership of the first form's saved draft.
+      return Block.then(() {
+        // Wait until the rejected push has restored the existing stack.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (rootNavigatorKey.currentState != null)
+            _returnToRequestForm(router);
+        });
+      });
+    },
     redirect: (context, state) =>
         _redirectFor(ref.read(sessionProvider), state.uri),
 
@@ -525,7 +549,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: '/requests/new',
+        path: _requestFormPath,
         name: Routes.requestCreate,
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
@@ -834,6 +858,21 @@ Corridor? _corridor(GoRouterState state) {
 // Navigation helpers
 // ---------------------------------------------------------------------------
 
+const _requestFormPath = '/requests/new';
+
+bool _requestFormOpen(GoRouter router) => router
+    .routerDelegate
+    .currentConfiguration
+    .matches
+    .any((match) => match.matchedLocation == _requestFormPath);
+
+void _returnToRequestForm(GoRouter router) {
+  if (!_requestFormOpen(router)) return;
+  router.routerDelegate.navigatorKey.currentState?.popUntil(
+    (route) => route.settings.name == Routes.requestCreate || route.isFirst,
+  );
+}
+
 /// Typed navigation, so a caller cannot mistype a route name or forget a
 /// parameter.
 extension AppNavigation on BuildContext {
@@ -855,6 +894,11 @@ extension AppNavigation on BuildContext {
   }) async {
     final router = GoRouter.of(this);
     if (!await ensureAccount(this, AccountReason.postRequest)) return;
+    // A blocked push has no new route to complete its result.
+    if (_requestFormOpen(router)) {
+      _returnToRequestForm(router);
+      return;
+    }
     await router.pushNamed<void>(
       Routes.requestCreate,
       extra: pickup == null && delivery == null && tripStops.isEmpty

@@ -646,6 +646,53 @@ void main() {
     await _shutdown(tester);
   });
 
+  testWidgets(
+    'opening the parcel form twice returns to the same edited draft',
+    (tester) async {
+      final container = await _boot(tester, _Server(), member: true);
+      final router = _router(container);
+      await tester.tap(find.text('Samira').first);
+      await _settle(tester);
+      await tester.tap(_button(_en.tripPostForRoute));
+      await _settle(tester);
+      final form = find.byType(RequestCreateScreen);
+      final original = tester.state(form);
+      await tester.tap(_button(_en.actionNext));
+      await _settle(tester);
+      final title = _field(_en.requestTitle);
+      await tester.ensureVisible(title);
+      await tester.enterText(title, 'Blue backpack');
+      await _settle(tester);
+
+      router.push('/how-it-works');
+      await _settle(tester);
+      expect(form, findsNothing);
+      router.push('/requests/new');
+      await _settle(tester);
+      expect(_at(container).path, '/requests/new');
+      expect(tester.state(form), same(original));
+      expect(find.text('Blue backpack'), findsOneWidget);
+      router.push('/requests/new');
+      await _settle(tester);
+      expect(
+        find.byType(RequestCreateScreen, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(tester.state(form), same(original));
+      await tester.enterText(title, 'Green backpack');
+      expect(find.text('Green backpack'), findsOneWidget);
+
+      router.push('/how-it-works');
+      await _settle(tester);
+      final top = router.routerDelegate.navigatorKey.currentContext!;
+      await top.openRequestCreate();
+      await _settle(tester);
+      expect(tester.state(form), same(original));
+      expect(find.text('Green backpack'), findsOneWidget);
+      await _shutdown(tester);
+    },
+  );
+
   group('the account moment', () {
     testWidgets('"Send a parcel": sign in, and the form opens over Home; '
         'Back returns to Home', (tester) async {
