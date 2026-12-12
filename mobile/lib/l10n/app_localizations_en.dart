@@ -1583,21 +1583,6 @@ class LEn extends L {
       'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.';
 
   @override
-  String get offerPayoutAccountTitle => 'Set up your euro payout account';
-
-  @override
-  String get offerPayoutAccountTraveler =>
-      'To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.';
-
-  @override
-  String get offerPayoutAccountSenderTitle =>
-      'The traveler isn\'t ready to be paid yet';
-
-  @override
-  String get offerPayoutAccountSender =>
-      'They need to finish setting up their euro payout account. Try again later or choose another traveler.';
-
-  @override
   String get offerFundingUnavailableSenderTitle =>
       'Payment isn\'t possible for this traveler right now';
 
@@ -1772,6 +1757,14 @@ class LEn extends L {
 
   @override
   String get recipientEmail => 'Recipient\'s email';
+
+  @override
+  String get recipientIsTraveler =>
+      'This is the traveler\'s email. Enter the person who will receive the parcel.';
+
+  @override
+  String get recipientEmailConflictAfterPickup =>
+      'The recipient\'s email now belongs to the traveler. Contact support to correct it.';
 
   @override
   String get recipientEmailHelp =>
@@ -7348,10 +7341,6 @@ class LEn extends L {
   @override
   String get paymentPayoutPreferenceRequired =>
       'Payment can begin once the traveler chooses a payout currency.';
-
-  @override
-  String get paymentPayoutAccountRequired =>
-      'The traveler needs to finish setting up their euro payout account before you can pay. Try again later.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

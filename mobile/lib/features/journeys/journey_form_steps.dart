@@ -158,7 +158,7 @@ class _RoutesSection extends StatelessWidget {
                   : l.routePairInternational,
               onChanged:
                   !enabled || (lastPairLocked && draft.routeEnabled(i, j))
-                  ? (_) {}
+                  ? null
                   : (value) => draft.setRouteEnabled(i, j, enabled: value),
             ),
         if (lastPairLocked)

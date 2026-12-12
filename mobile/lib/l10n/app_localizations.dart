@@ -2853,30 +2853,6 @@ abstract class L {
   /// **'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.'**
   String get offerPayoutCurrencySender;
 
-  /// No description provided for @offerPayoutAccountTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Set up your euro payout account'**
-  String get offerPayoutAccountTitle;
-
-  /// No description provided for @offerPayoutAccountTraveler.
-  ///
-  /// In en, this message translates to:
-  /// **'To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.'**
-  String get offerPayoutAccountTraveler;
-
-  /// No description provided for @offerPayoutAccountSenderTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler isn\'t ready to be paid yet'**
-  String get offerPayoutAccountSenderTitle;
-
-  /// No description provided for @offerPayoutAccountSender.
-  ///
-  /// In en, this message translates to:
-  /// **'They need to finish setting up their euro payout account. Try again later or choose another traveler.'**
-  String get offerPayoutAccountSender;
-
   /// No description provided for @offerFundingUnavailableSenderTitle.
   ///
   /// In en, this message translates to:
@@ -3170,6 +3146,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Recipient\'s email'**
   String get recipientEmail;
+
+  /// No description provided for @recipientIsTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the traveler\'s email. Enter the person who will receive the parcel.'**
+  String get recipientIsTraveler;
+
+  /// No description provided for @recipientEmailConflictAfterPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient\'s email now belongs to the traveler. Contact support to correct it.'**
+  String get recipientEmailConflictAfterPickup;
 
   /// No description provided for @recipientEmailHelp.
   ///
@@ -12589,12 +12577,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Payment can begin once the traveler chooses a payout currency.'**
   String get paymentPayoutPreferenceRequired;
-
-  /// No description provided for @paymentPayoutAccountRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler needs to finish setting up their euro payout account before you can pay. Try again later.'**
-  String get paymentPayoutAccountRequired;
 
   /// No description provided for @paymentPayoutProfilesDisabled.
   ///

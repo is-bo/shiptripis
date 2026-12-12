@@ -3495,12 +3495,19 @@ def _set_path(policy: dict, path: str, value) -> None:
 
 
 def _save_settings_revision(
-    request, *, path_updates: dict, commission_rate_bps: int | None, reason: str
+    request,
+    *,
+    path_updates: dict,
+    commission_rate_bps: int | None,
+    reason: str,
+    expected_version: int | None = None,
 ):
     with transaction.atomic():
         active = BusinessSettingsVersion.objects.select_for_update(no_key=True).get(
             status=BusinessSettingsVersion.Status.ACTIVE
         )
+        if expected_version is not None and active.version != expected_version:
+            raise ValueError("Business settings changed during confirmation.")
         latest = (
             BusinessSettingsVersion.objects.select_for_update(no_key=True)
             .order_by("-version")
@@ -3619,7 +3626,7 @@ def business_settings(request):
     )
     fx_form = FxSettingsForm(
         request.POST if action == "fx" else None,
-        initial=initial["fx"],
+        current_rate=initial["fx"]["eur_dzd_rate"],
         auto_id="id_fx_%s",
     )
     provider_form = ProviderSettingsForm(
@@ -3741,6 +3748,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=None,
                     reason=fx_form.cleaned_data["reason"],
+                    expected_version=active.version,
                 )
                 messages.success(
                     request, "The Chargily FX rate was saved for future attempts."
@@ -3882,7 +3890,7 @@ def business_settings(request):
     fx_rate = decimal_micros(
         _dig(active.policy, "payments.chargily.eur_dzd_rate_micros")
     )
-    fx = {"rate": f"{fx_rate:,.2f}", "reads": f"1 EUR = {fx_rate:,.2f} DZD"}
+    fx = {"reads": f"1 EUR = {fx_rate:f} DZD"}
     protection_labels = {
         "Delivery-code buffer after pickup",
         "Payout protection window",

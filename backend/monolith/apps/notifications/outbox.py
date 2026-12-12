@@ -319,7 +319,15 @@ def resolve_secret(message: OutboundMessage) -> str:
         # Sending the old value would be worse than not sending at all.
         raise SecretUnavailable("The handover code is not available for this obligation.")
     from apps.deals.models import DealRecipient
-    if not DealRecipient.objects.filter(deal_id=message.deal_id, email=message.to_email).exists():
+    from apps.deals.recipient import recipient_is_traveler
+
+    # The traveler may have changed email while this notification was queued.
+    traveler_email = (
+        DealRecipient.objects.filter(deal_id=message.deal_id, email=message.to_email)
+        .values_list("deal__traveler__email", flat=True)
+        .first()
+    )
+    if traveler_email is None or recipient_is_traveler(message.to_email, traveler_email):
         raise SecretUnavailable("The delivery recipient has changed.")
     try:
         plaintext = unseal_code(

@@ -47,7 +47,11 @@ from apps.finance.models import (
     ScheduledJob,
 )
 from apps.finance.operations import payment_attention_queryset
-from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
+from apps.finance.policy import (
+    InvalidPaymentPolicy,
+    phase3_policy,
+    requires_fx_confirmation,
+)
 from apps.finance.providers import available_providers
 from apps.finance.serializers import (
     ManualPayoutCompleteSerializer,
@@ -1033,6 +1037,17 @@ class AdminSettingsView(StaffAPIView):
         data = serializer.validated_data
         try:
             with transaction.atomic():
+                if data["activate"]:
+                    active = BusinessSettingsVersion.objects.select_for_update(
+                        no_key=True
+                    ).get(status=BusinessSettingsVersion.Status.ACTIVE)
+                    if requires_fx_confirmation(
+                        active.policy["payments"]["chargily"]["eur_dzd_rate_micros"],
+                        data["policy"]["payments"]["chargily"]["eur_dzd_rate_micros"],
+                    ):
+                        raise serializers.ValidationError(
+                            {"policy": "Confirm rate changes over 10% in Business settings."}
+                        )
                 latest = (
                     BusinessSettingsVersion.objects.select_for_update(no_key=True)
                     .order_by("-version")

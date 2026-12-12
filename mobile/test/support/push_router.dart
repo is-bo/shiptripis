@@ -25,6 +25,8 @@ GoRouter pushTestRouter({
       '/splash',
       '/auth/sign-in',
       '/deals/:id',
+      '/journeys/:id',
+      '/chat/thread/:matchId',
       '/guest/pay/:token',
     ])
       GoRoute(
