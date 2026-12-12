@@ -304,7 +304,9 @@ def test_daily_recheck_preserves_consent_and_approval_refreshes_readiness(monkey
     payout.refresh_from_db()
     assert account.readiness_checked_at > yesterday
     assert payout.active_instruction_version.stripe_account_id == account.pk
-    assert payout.instruction_amendments.get().confirmed_at == confirmation.confirmed_at
+    amendment = payout.instruction_amendments.get()
+    assert amendment.confirmed_at == confirmation.confirmed_at
+    assert amendment.expected_state_version == confirmation.expected_state_version + 2
 
 
 @pytest.mark.parametrize("change", ["bank", "disabled", "other_account", "hold"])

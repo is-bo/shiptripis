@@ -393,7 +393,7 @@ def amend_instruction(
         reviewed_by=actor,
         reason_code=reason_code,
         expected_state=payout.status,
-        expected_state_version=expected_state_version,
+        expected_state_version=payout.state_version,
     )
     cancel_prepared_locked(payout)
     payout.active_instruction_version = version
