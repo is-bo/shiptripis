@@ -58,6 +58,7 @@
       <p class="st-eyebrow">Handling</p>
       <h2>Who has looked at it</h2>
       <dl class="st-facts">
+        {% if priority_claim %}<div><dt>Priority review</dt><dd>This claim meets the escalation threshold set for the booked route.</dd></div>{% endif %}
         {% if problem.claim_eur_cents %}
         <div><dt>Parcel value claimed</dt><dd>{{ problem.claim_eur_cents|eur }}<small>{{ problem.get_claim_outcome_display }}</small></dd></div>
         {% endif %}

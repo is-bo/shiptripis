@@ -9,6 +9,7 @@ import json
 from decimal import Decimal
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from apps.core.business_settings import (
@@ -57,7 +58,10 @@ def _catalogue():
 def _rule(catalogue, origin, destination):
     if not origin or not destination or not isinstance(catalogue, dict):
         return None
-    key = f"{origin.country_id}>{destination.country_id}"
+    return _parse(f"{origin.country_id}>{destination.country_id}", catalogue)
+
+
+def _parse(key, catalogue):
     raw = catalogue.get(key)
     if not isinstance(raw, dict) or raw.get("enabled") is not True:
         return None
@@ -81,6 +85,8 @@ def _rule(catalogue, origin, destination):
         or not _positive(claims.get("max_eur_cents"))
         or not _positive(claims.get("report_hours"))
         or not _positive(claims.get("escalate_eur_cents"))
+        or claims["escalate_eur_cents"] > claims["max_eur_cents"]
+        or claims["max_eur_cents"] > raw["max_value_eur_cents"]
     ):
         return None
     return {
@@ -188,7 +194,80 @@ def parcel_allowed(parcel, *, legs=None):
         if (
             leg.mode not in rule["modes"]
             or not _within(segment, *facts)
-            or not segment["documents"].keys() <= rule["documents"].keys()
+            or any(
+                rule["documents"].get(name) != label
+                for name, label in segment["documents"].items()
+            )
         ):
             return False
     return True
+
+
+def _directions():
+    catalogue = _catalogue()
+    if isinstance(catalogue, dict):
+        for key in catalogue:
+            if len(key) == 5 and key[2] == ">" and (rule := _parse(key, catalogue)):
+                yield key[:2], key[3:], rule
+
+
+def request_filter():
+    if not settings.COMMERCIAL_ROUTES_ENABLED:
+        return Q()
+    allowed = Q(pk__in=[])
+    for origin, destination, rule in _directions():
+        allowed |= Q(
+            pickup_place__country_id=origin,
+            delivery_place__country_id=destination,
+            commercial_declaration__rule=rule,
+            commercial_declaration__documents=sorted(rule["documents"]),
+            commercial_declaration__accepted_at__isnull=False,
+            declared_value_eur_cents__gt=0,
+            category__in=rule["categories"],
+            actual_weight_kg__lte=Decimal(rule["max_weight_g"]) / 1000,
+            declared_value_eur_cents__lte=rule["max_value_eur_cents"],
+        )
+    return allowed
+
+
+def journey_filter():
+    if not settings.COMMERCIAL_ROUTES_ENABLED:
+        return Q()
+    legs = JourneyLeg.objects.filter(journey_id=OuterRef("pk"))
+    allowed = Q(pk__in=[])
+    through = Q(pk__in=[])
+    for origin, destination, rule in _directions():
+        allowed |= Q(
+            origin_place__country_id=origin,
+            destination_place__country_id=destination,
+            mode__in=rule["modes"],
+        )
+        through |= Q(
+            start_place__country_id=origin, destination_place__country_id=destination
+        ) & ~Exists(legs.exclude(mode__in=rule["modes"]))
+    return through & ~Exists(legs.exclude(allowed))
+
+
+def claim_limits(deal, at):
+    """None preserves a non-commercial booking. Zero refuses a monetary claim."""
+    if not settings.COMMERCIAL_ROUTES_ENABLED:
+        return None
+    parcel = deal.delivery_request
+    declaration = parcel.commercial_declaration
+    if not declaration:
+        return None
+    claims = declaration["rule"]["claims"]
+    if not claims or not deal.pickup_confirmed_at:
+        return 0
+    elapsed = (at - deal.pickup_confirmed_at).total_seconds()
+    if not 0 <= elapsed < claims["report_hours"] * 3600:
+        return 0
+    return min(parcel.declared_value_eur_cents, claims["max_eur_cents"])
+
+
+def needs_claim_review(problem):
+    if not settings.COMMERCIAL_ROUTES_ENABLED or not problem.claim_eur_cents:
+        return False
+    declaration = problem.deal.delivery_request.commercial_declaration
+    claims = declaration.get("rule", {}).get("claims")
+    return bool(claims and problem.claim_eur_cents >= claims["escalate_eur_cents"])

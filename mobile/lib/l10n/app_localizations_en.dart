@@ -9,6 +9,39 @@ class LEn extends L {
   LEn([String locale = 'en']) : super(locale);
 
   @override
+  String get commercialTitle => 'Customs and transport';
+
+  @override
+  String commercialLimits(String grams, String amount) {
+    return 'Up to $grams g and $amount in declared value.';
+  }
+
+  @override
+  String get commercialNotice =>
+      'This declaration is for reference. It does not grant customs clearance.';
+
+  @override
+  String get commercialCheck =>
+      'I accept these rules and have all the required documents.';
+
+  @override
+  String get commercialClosed =>
+      'This route is unavailable. Choose a different route.';
+
+  @override
+  String get commercialOutside =>
+      'Review the category, weight and declared value before posting.';
+
+  @override
+  String commercialClaim(String amount, String hours) {
+    return 'Report a claim within $hours hours of pickup. The limit is $amount or the declared value, whichever is lower. Payment is not guaranteed.';
+  }
+
+  @override
+  String get commercialNoClaim =>
+      'You can report an incident. This route does not accept parcel value claims.';
+
+  @override
   String get payoutLegalCountryTitle => 'Payout account country';
 
   @override

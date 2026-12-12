@@ -271,6 +271,7 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
     no_prohibited_goods = serializers.BooleanField()
     declared_value_is_accurate = serializers.BooleanField()
     customs_responsibilities_understood = serializers.BooleanField()
+    commercial_assent = serializers.JSONField(required=False)
 
     def validate(self, attrs: dict) -> dict:
         unexpected = set(self.initial_data) - set(self.fields)
@@ -406,6 +407,7 @@ class ParcelUpdateSerializer(serializers.Serializer):
     ready_window_start = serializers.DateTimeField(required=False)
     ready_window_end = serializers.DateTimeField(required=False)
     deadline_at = serializers.DateTimeField(required=False)
+    commercial_assent = serializers.JSONField(required=False)
 
     def validate(self, attrs: dict) -> dict:
         unexpected = set(self.initial_data) - set(self.fields)

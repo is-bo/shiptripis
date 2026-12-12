@@ -579,6 +579,7 @@ class DeliveryRequestDraft {
     required this.title,
     required this.category,
     required this.acknowledgements,
+    this.commercialAssent,
     required this.itemPhotoMediaId,
     this.lengthCm,
     this.widthCm,
@@ -622,6 +623,7 @@ class DeliveryRequestDraft {
   final bool fragile;
   final int? targetTravelerId;
   final SafetyAcknowledgements acknowledgements;
+  final Map<String, dynamic>? commercialAssent;
 
   /// The staged item photo this request will own, from
   /// [RequestRepository.stageItemPhoto]. Required: the server refuses a
@@ -651,6 +653,7 @@ class DeliveryRequestDraft {
     'item_photo_media_id': itemPhotoMediaId,
     if (targetTravelerId != null) 'target_traveler_id': targetTravelerId,
     ...acknowledgements.toJson(),
+    'commercial_assent': ?commercialAssent,
   };
 }
 

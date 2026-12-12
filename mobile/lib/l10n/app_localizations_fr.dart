@@ -9,6 +9,39 @@ class LFr extends L {
   LFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get commercialTitle => 'Douane et transport';
+
+  @override
+  String commercialLimits(String grams, String amount) {
+    return 'Jusqu’à $grams g et $amount de valeur déclarée.';
+  }
+
+  @override
+  String get commercialNotice =>
+      'Cette déclaration est indicative. Elle ne vaut pas dédouanement.';
+
+  @override
+  String get commercialCheck =>
+      'J’accepte ces règles et je dispose de tous les documents requis.';
+
+  @override
+  String get commercialClosed =>
+      'Ce trajet est indisponible. Choisissez un autre itinéraire.';
+
+  @override
+  String get commercialOutside =>
+      'Vérifiez la catégorie, le poids et la valeur déclarée avant de publier.';
+
+  @override
+  String commercialClaim(String amount, String hours) {
+    return 'Déposez la réclamation dans les $hours heures suivant le retrait. Le plafond est le plus bas entre $amount et la valeur déclarée. Aucun paiement n’est garanti.';
+  }
+
+  @override
+  String get commercialNoClaim =>
+      'Vous pouvez signaler un incident. Ce trajet n’accepte pas les réclamations sur la valeur du colis.';
+
+  @override
   String get payoutLegalCountryTitle => 'Pays du compte de versement';
 
   @override

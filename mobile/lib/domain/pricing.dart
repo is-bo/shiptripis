@@ -263,6 +263,7 @@ class PostingPricingQuote {
     this.actualWeightKg,
     this.volumetricWeightKg,
     this.chargeableWeightKg,
+    this.commercialRoute,
   });
 
   factory PostingPricingQuote.fromJson(Map<String, dynamic> json) {
@@ -292,6 +293,7 @@ class PostingPricingQuote {
         : null;
 
     return PostingPricingQuote(
+      commercialRoute: CommercialRoute.fromQuote(json),
       currency: currency,
       minimumReward: minReward,
       recommendedReward: recReward,
@@ -334,6 +336,7 @@ class PostingPricingQuote {
 
   /// The three weights the server priced with. All null when an older server
   /// sent none.
+  final CommercialRoute? commercialRoute;
   final double? actualWeightKg;
   final double? volumetricWeightKg;
   final double? chargeableWeightKg;
@@ -431,4 +434,54 @@ class RequestPricing {
   /// pay"; [chosenEconomics] is base-only.
   final ChosenTerms chosenTerms;
   final PricingActions actions;
+}
+
+/// Rules travel with the server quote. An absent section is pilot mode.
+/// A present but incomplete section cannot be accepted.
+class CommercialRoute {
+  const CommercialRoute._(this._data);
+  final Map<String, dynamic> _data;
+
+  static CommercialRoute? fromQuote(Map<String, dynamic> quote) =>
+      quote.containsKey('commercial_route')
+      ? CommercialRoute._(readObject(quote['commercial_route']) ?? const {})
+      : null;
+
+  String get token => readText(_data['token']);
+  String get revision => readText(_data['revision']);
+  int get grams => readInt(_data['max_weight_g']) ?? 0;
+  int get cents => readInt(_data['max_value_eur_cents']) ?? 0;
+  List<String> get categories => readStringList(_data['categories']);
+  List<String> get modes => readStringList(_data['modes']);
+  Map<String, dynamic> get _documents =>
+      readObject(_data['documents']) ?? const {};
+  List<String> get documents => _documents.keys.toList()..sort();
+  String instructions(String locale) =>
+      readText(readObject(_data['instructions'])?[locale]);
+  String document(String key, String locale) =>
+      readText(readObject(_documents[key])?[locale]);
+  int get claimCents =>
+      readInt(readObject(_data['claims'])?['max_eur_cents']) ?? 0;
+  int get claimHours =>
+      readInt(readObject(_data['claims'])?['report_hours']) ?? 0;
+
+  bool available(String language) =>
+      _data['available'] == true &&
+      token.isNotEmpty &&
+      revision.isNotEmpty &&
+      cents > 0 &&
+      grams > 0 &&
+      modes.isNotEmpty &&
+      categories.isNotEmpty &&
+      instructions(language).isNotEmpty &&
+      documents.every((key) => document(key, language).isNotEmpty);
+
+  bool permits(String category, double kg, int amount) =>
+      categories.contains(category) &&
+      kg > 0 &&
+      (kg * 1000).round() <= grams &&
+      amount > 0 &&
+      amount <= cents;
+
+  Map<String, dynamic> get assent => {'token': token, 'documents': documents};
 }

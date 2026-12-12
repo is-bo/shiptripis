@@ -445,6 +445,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   bool _ackProhibited = false;
   bool _ackValue = false;
   bool _ackCustoms = false;
+  String? _acceptedRoute;
 
   // ---- the required item photo ---------------------------------------------
 
@@ -759,6 +760,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _ackProhibited = false;
       _ackValue = false;
       _ackCustoms = false;
+      _acceptedRoute = null;
       _step = 0;
       _photoFile = null;
       _photoMime = null;
@@ -850,7 +852,25 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _ackLegal &&
       _ackProhibited &&
       _ackValue &&
-      _ackCustoms;
+      _ackCustoms &&
+      _routeAccepted;
+
+  bool get _routeAccepted {
+    final route = _pricingQuote?.commercialRoute;
+    return route == null ||
+        (_bandIsCurrent &&
+            route.available(Localizations.localeOf(context).languageCode) &&
+            _acceptedRoute == route.token &&
+            _fitsRoute(route));
+  }
+
+  bool _fitsRoute(CommercialRoute route) =>
+      _category != null &&
+      route.permits(
+        itemCategoryWire(_category!),
+        _pricingQuote?.actualWeightKg ?? parseDecimalInput(_weight.text) ?? 0,
+        AppAmountField.centsOf(_declaredValue) ?? 0,
+      );
 
   String? _requiredText(L l, TextEditingController controller, int maxLength) {
     final value = controller.text.trim();
@@ -1027,7 +1047,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         if (!_ackValue) {
           problems['declared_value_is_accurate'] = l.validationRequired;
         }
-        if (!_ackCustoms) {
+        if (!_ackCustoms || !_routeAccepted) {
           problems['customs_responsibilities_understood'] =
               l.validationRequired;
         }
@@ -1571,6 +1591,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       }
       var prefilled = false;
       setState(() {
+        if (_pricingQuote?.commercialRoute?.token !=
+            quote.commercialRoute?.token) {
+          _acceptedRoute = null;
+        }
         _pricingQuote = quote;
         _quotedInputs = inputs;
         _pricingLoading = false;
@@ -1780,6 +1804,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         handlingNotes: _handlingNotes.text.trim(),
         fragile: documents ? false : _fragile,
         itemPhotoMediaId: _photoMediaId!,
+        commercialAssent: _pricingQuote?.commercialRoute?.assent,
         acknowledgements: SafetyAcknowledgements(
           descriptionIsAccurate: _ackDescription,
           itemIsLegal: _ackLegal,
@@ -2559,6 +2584,66 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
 
   // ---- Step 4: review ------------------------------------------------------
 
+  List<Widget> _commercialReview(L l, CommercialRoute route, Locale locale) {
+    final language = locale.languageCode;
+    if (!_bandIsCurrent) return [InfoNotice(message: l.pricingUpdating)];
+    if (!route.available(language)) {
+      return [InfoNotice(message: l.commercialClosed, tone: StatusTone.bad)];
+    }
+    final categories = [
+      for (final category in _offeredCategories)
+        if (route.categories.contains(itemCategoryWire(category)))
+          itemCategoryLabel(l, category),
+    ].join(', ');
+    final modes = [
+      if (route.modes.contains('FLIGHT')) l.journeyModeFlight,
+      if (route.modes.contains('DRIVE')) l.journeyModeDrive,
+      if (route.modes.contains('SEA')) l.journeyModeSea,
+    ].join(', ');
+    return [
+      SectionHeader(title: l.commercialTitle, subtitle: route.revision),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(route.instructions(language)),
+            const SizedBox(height: AppSpace.md),
+            Text(modes),
+            Text(categories),
+            Text(
+              l.commercialLimits(
+                route.grams.toString(),
+                Money.eurCents(route.cents).format(locale),
+              ),
+            ),
+            for (final key in route.documents)
+              Text('• ${route.document(key, language)}'),
+            const SizedBox(height: AppSpace.md),
+            Text(
+              route.claimHours > 0
+                  ? l.commercialClaim(
+                      Money.eurCents(route.claimCents).format(locale),
+                      route.claimHours.toString(),
+                    )
+                  : l.commercialNoClaim,
+            ),
+            const SizedBox(height: AppSpace.md),
+            Text(l.commercialNotice),
+          ],
+        ),
+      ),
+      if (!_fitsRoute(route))
+        InfoNotice(message: l.commercialOutside, tone: StatusTone.bad)
+      else
+        AppCheckTile(
+          title: l.commercialCheck,
+          value: _acceptedRoute == route.token,
+          onChanged: (checked) =>
+              setState(() => _acceptedRoute = checked ? route.token : null),
+        ),
+    ];
+  }
+
   List<Widget> _reviewStep(L l) {
     final locale = Localizations.localeOf(context);
     final pickup = _pickup;
@@ -2640,6 +2725,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       ),
       const SizedBox(height: AppSpace.xl),
 
+      if (_pricingQuote?.commercialRoute case final route?) ...[
+        ..._commercialReview(l, route, locale),
+        const SizedBox(height: AppSpace.xl),
+      ],
       SectionHeader(title: l.requestAcknowledgementsTitle),
       // Five separate statements, not one blanket agreement: each is a
       // distinct claim about a physical object crossing a border, and a

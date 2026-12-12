@@ -1,5 +1,13 @@
 {
   "@@locale": "ar",
+  "commercialTitle": "الجمارك والنقل",
+  "commercialLimits": "الحد الأقصى للوزن {grams} غ وللقيمة المصرح بها {amount}.",
+  "commercialNotice": "هذا التصريح مرجعي ولا يضمن التخليص الجمركي.",
+  "commercialCheck": "أوافق على هذه القواعد ولديّ جميع المستندات المطلوبة.",
+  "commercialClosed": "هذا المسار غير متاح. اختر مسارًا آخر.",
+  "commercialOutside": "راجع الفئة والوزن والقيمة المصرح بها قبل النشر.",
+  "commercialClaim": "قدّم المطالبة خلال {hours} ساعة من الاستلام. الحد الأقصى هو {amount} أو القيمة المصرح بها أيهما أقل. الدفع غير مضمون.",
+  "commercialNoClaim": "يمكنك الإبلاغ عن حادثة. لا يقبل هذا المسار المطالبة بقيمة الطرد.",
   "payoutLegalCountryTitle": "بلد حساب تحويل الأرباح",
   "payoutLegalCountryLabel": "البلد",
   "payoutLegalCountryBody": "اختر البلد المسجّل فيه حسابك لدى Stripe قانونيًا.",

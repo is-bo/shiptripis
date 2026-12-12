@@ -1,5 +1,33 @@
 {
   "@@locale": "en",
+  "commercialTitle": "Customs and transport",
+  "commercialLimits": "Up to {grams} g and {amount} in declared value.",
+  "commercialNotice": "This declaration is for reference. It does not grant customs clearance.",
+  "commercialCheck": "I accept these rules and have all the required documents.",
+  "commercialClosed": "This route is unavailable. Choose a different route.",
+  "commercialOutside": "Review the category, weight and declared value before posting.",
+  "commercialClaim": "Report a claim within {hours} hours of pickup. The limit is {amount} or the declared value, whichever is lower. Payment is not guaranteed.",
+  "commercialNoClaim": "You can report an incident. This route does not accept parcel value claims.",
+  "@commercialLimits": {
+    "placeholders": {
+      "grams": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@commercialClaim": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "payoutLegalCountryTitle": "Payout account country",
   "payoutLegalCountryLabel": "Country",
   "payoutLegalCountryBody": "Select the country where your Stripe account is legally based.",

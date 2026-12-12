@@ -99,6 +99,54 @@ abstract class L {
     Locale('fr'),
   ];
 
+  /// No description provided for @commercialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customs and transport'**
+  String get commercialTitle;
+
+  /// No description provided for @commercialLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {grams} g and {amount} in declared value.'**
+  String commercialLimits(String grams, String amount);
+
+  /// No description provided for @commercialNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This declaration is for reference. It does not grant customs clearance.'**
+  String get commercialNotice;
+
+  /// No description provided for @commercialCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'I accept these rules and have all the required documents.'**
+  String get commercialCheck;
+
+  /// No description provided for @commercialClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This route is unavailable. Choose a different route.'**
+  String get commercialClosed;
+
+  /// No description provided for @commercialOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the category, weight and declared value before posting.'**
+  String get commercialOutside;
+
+  /// No description provided for @commercialClaim.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a claim within {hours} hours of pickup. The limit is {amount} or the declared value, whichever is lower. Payment is not guaranteed.'**
+  String commercialClaim(String amount, String hours);
+
+  /// No description provided for @commercialNoClaim.
+  ///
+  /// In en, this message translates to:
+  /// **'You can report an incident. This route does not accept parcel value claims.'**
+  String get commercialNoClaim;
+
   /// No description provided for @payoutLegalCountryTitle.
   ///
   /// In en, this message translates to:

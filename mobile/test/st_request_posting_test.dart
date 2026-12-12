@@ -585,6 +585,65 @@ void main() {
       expect(find.text(l.requestSizeRequired), findsOneWidget);
     });
 
+    for (final language in ['en', 'fr', 'ar']) {
+      testWidgets(
+        'commercial documents and assent before posting ($language)',
+        (tester) async {
+          final backend = _postingBackend();
+          backend.handle(
+            'POST',
+            _quotePath,
+            (request) async => FakeResponse(200, {
+              ..._quote(request.body),
+              'actual_weight_kg': '0.50',
+              'commercial_route': {
+                'available': true,
+                'revision': 'fixture-v1',
+                'token': 'accepted-revision',
+                'categories': ['documents'],
+                'modes': ['FLIGHT'],
+                'max_weight_g': 1000,
+                'max_value_eur_cents': 10000,
+                'instructions': {language: '$language instructions'},
+                'documents': {
+                  'invoice': {language: '$language invoice'},
+                },
+                'claims': {'max_eur_cents': 4000, 'report_hours': 24},
+              },
+            }),
+          );
+          final container = await _signedIn(tester, backend);
+          await _pumpForm(
+            tester,
+            container: container,
+            locale: Locale(language),
+            device: DeviceProfile.smallAndroid,
+            seed: _seed(
+              category: ItemCategory.documents,
+              declaredValue: '60.00',
+            ),
+            settle: false,
+          );
+          final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+          await _scrollTo(tester, find.text(l.commercialCheck));
+          expect(find.text('$language instructions'), findsOneWidget);
+          expect(find.textContaining('$language invoice'), findsOneWidget);
+          expect(find.text(l.commercialNotice), findsOneWidget);
+          expect(backend.to('POST', _createPath), isEmpty);
+          await tester.tap(find.text(l.commercialCheck));
+          await tester.pump();
+          await _post(tester, l, backend);
+          expect(
+            backend.lastTo('POST', _createPath)?.body['commercial_assent'],
+            {
+              'token': 'accepted-revision',
+              'documents': ['invoice'],
+            },
+          );
+        },
+      );
+    }
+
     testWidgets('posting documents sends no weight or dimensions, fragile '
         'false, and prices them as documents', (tester) async {
       final backend = _postingBackend();

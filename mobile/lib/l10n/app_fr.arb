@@ -1,5 +1,13 @@
 {
   "@@locale": "fr",
+  "commercialTitle": "Douane et transport",
+  "commercialLimits": "Jusqu’à {grams} g et {amount} de valeur déclarée.",
+  "commercialNotice": "Cette déclaration est indicative. Elle ne vaut pas dédouanement.",
+  "commercialCheck": "J’accepte ces règles et je dispose de tous les documents requis.",
+  "commercialClosed": "Ce trajet est indisponible. Choisissez un autre itinéraire.",
+  "commercialOutside": "Vérifiez la catégorie, le poids et la valeur déclarée avant de publier.",
+  "commercialClaim": "Déposez la réclamation dans les {hours} heures suivant le retrait. Le plafond est le plus bas entre {amount} et la valeur déclarée. Aucun paiement n’est garanti.",
+  "commercialNoClaim": "Vous pouvez signaler un incident. Ce trajet n’accepte pas les réclamations sur la valeur du colis.",
   "payoutLegalCountryTitle": "Pays du compte de versement",
   "payoutLegalCountryLabel": "Pays",
   "payoutLegalCountryBody": "Sélectionnez le pays dans lequel votre compte Stripe est légalement établi.",

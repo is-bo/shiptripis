@@ -210,6 +210,8 @@ def _no_show_link(problem: ShipmentProblem, *, user) -> dict | None:
 
 
 def problem_detail(request, pk: int):
+    from apps.core.commercial_routes import needs_claim_review
+
     from .console_views import _operation_error, _render
 
     problem = get_object_or_404(
@@ -282,6 +284,7 @@ def problem_detail(request, pk: int):
         {
             "title": f"{problem.get_kind_display()} · {tracking.for_deal(problem.deal)}",
             "problem": problem,
+            "priority_claim": needs_claim_review(problem),
             "reported_ago": age_label(problem.created_at),
             "deal": problem.deal,
             "tracking_number": tracking.for_deal(problem.deal),

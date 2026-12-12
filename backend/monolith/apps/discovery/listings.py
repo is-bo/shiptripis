@@ -151,6 +151,8 @@ def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
     every crossing it uses is active (spec 5.3).
     """
 
+    from apps.core.commercial_routes import journey_filter
+
     active_allocations = (
         DealLegAllocation.objects.active(at=at)
         .filter(journey_leg_id=OuterRef("pk"))
@@ -202,6 +204,7 @@ def listable_journeys(*, at: datetime, sea_legs_enabled: bool) -> QuerySet:
     )
     return (
         discoverable(_matching_journey_queryset(at=at), at=at)
+        .filter(journey_filter())
         .filter(
             traveler__is_active=True,
             traveler__is_banned=False,
@@ -308,6 +311,8 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
     theirs to answer.
     """
 
+    from apps.core.commercial_routes import request_filter
+
     targets = Q(target_traveler__isnull=True)
     if viewer_id is not None:
         targets |= Q(target_traveler_id=viewer_id)
@@ -323,7 +328,7 @@ def listable_requests(*, at: datetime, viewer_id: int | None = None) -> QuerySet
         )
         .prefetch_related(*_place_matching_prefetches("pickup_place", "delivery_place"))
         .filter(
-            targets,
+            targets, request_filter(),
             kind=ParcelRequest.Kind.DELIVERY,
             status=ParcelRequest.Status.OPEN,
             hidden_at__isnull=True,

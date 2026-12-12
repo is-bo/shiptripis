@@ -274,6 +274,12 @@ def funding_refusal(aggregate, *, at) -> str | None:
 
     leg_ids = {row.journey_leg_id for row in pending}
     legs = [leg for leg in aggregate.journey_legs if leg.pk in leg_ids]
+    from apps.core.commercial_routes import journey_allowed, parcel_allowed
+
+    if not journey_allowed(aggregate.journey_legs) or not parcel_allowed(
+        aggregate.request_graph.request, legs=legs
+    ):
+        return "commercial_route_unavailable"
     reserved_by_leg = leg_reservations(legs, at=at)
     for leg in legs:
         reserved = reserved_by_leg[leg.pk]

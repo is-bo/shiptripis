@@ -248,12 +248,17 @@ def update_delivery_request(
     if parcel.status != ParcelRequest.Status.OPEN:
         raise ParcelNotUpdatable(parcel.status)
 
+    from apps.core.commercial_routes import RouteRefused, accept, parcel_allowed
+    from rest_framework.exceptions import ValidationError
+
+    changes = dict(changes)
+    assent = changes.pop("commercial_assent", None)
     changed = {
         name: value
         for name, value in changes.items()
         if getattr(delivery, name) != value
     }
-    if not changed:
+    if not changed and assent is None and parcel_allowed(delivery):
         return ParcelUpdateResult(parcel_id=parcel.pk, withdrawn_proposals=0)
 
     for name, value in changed.items():
@@ -264,6 +269,16 @@ def update_delivery_request(
         delivery.ready_window_start, delivery.ready_window_end, delivery.deadline_at
     )
     child_fields = [name for name in changed if name in DELIVERY_UPDATE_FIELDS]
+    if assent is not None or not parcel_allowed(delivery):
+        try:
+            delivery.commercial_declaration = accept(
+                origin=delivery.pickup_place, destination=delivery.delivery_place,
+                category=delivery.category, weight=delivery.actual_weight_kg,
+                value=delivery.declared_value_eur_cents, assent=assent,
+            )
+        except RouteRefused as exc:
+            raise ValidationError({"commercial_assent": str(exc)}) from exc
+        child_fields.append("commercial_declaration")
     for place_field, location_field in (
         ("pickup_place", "pickup_location"),
         ("delivery_place", "delivery_location"),

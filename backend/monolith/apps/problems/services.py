@@ -19,6 +19,8 @@ from apps.core import channels, redis_bus
 from apps.core.event_resources import deal_resources
 from apps.parcels import tracking
 
+from apps.core.commercial_routes import claim_limits
+
 from .models import ShipmentProblem
 
 Kind = ShipmentProblem.Kind
@@ -181,7 +183,7 @@ def _incident_options(deal, role, now):
                 or not can_open_dispute(deal=deal, viewer_id=viewer_id, at=now)):
             return set(), set()
     return (ShipmentProblem.INCIDENT_KINDS | {Kind.PARCEL_DAMAGED},
-            ShipmentProblem.CLAIM_KINDS if role == Role.SENDER else set())
+            ShipmentProblem.CLAIM_KINDS if role == Role.SENDER and claim_limits(deal, now) != 0 else set())
 
 
 @transaction.atomic
@@ -240,6 +242,9 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_
         return ReportResult(existing, created=False)
     now = timezone.now()
     incidents, claims = _incident_options(deal, role, now)
+    ceiling = claim_limits(deal, now) if claim_eur_cents is not None else None
+    if ceiling is not None and claim_eur_cents > ceiling:
+        raise ProblemError("problem_claim_invalid", "This amount exceeds the accepted claim terms.", http_status=400)
     if claim_eur_cents is not None and kind not in claims:
         raise ProblemError("problem_claim_invalid", "A parcel value claim is unavailable.", http_status=400)
     if named is not None:

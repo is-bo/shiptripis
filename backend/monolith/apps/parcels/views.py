@@ -504,7 +504,18 @@ class DeliveryV1CreateView(APIView):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            from apps.core.commercial_routes import RouteRefused, accept
+
+            try:
+                declaration = accept(
+                    origin=pickup_place, destination=delivery_place, category=data["category"],
+                    weight=weight_kg, value=data["declared_value_eur_cents"],
+                    assent=data.get("commercial_assent"),
+                )
+            except RouteRefused as exc:
+                return _error("commercial_route_unavailable", str(exc), status.HTTP_400_BAD_REQUEST)
             parcel = DeliveryRequest.objects.create(
+                commercial_declaration=declaration,
                 sender=request.user,
                 client_operation_key=key,
                 client_operation_hash=operation_hash,

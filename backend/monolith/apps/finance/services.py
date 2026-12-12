@@ -1414,6 +1414,12 @@ def order_payment_options(order, *, guest_only=False, policy=None, lock=False, r
     except ProviderConfigurationInvalid as exc:
         return PaymentOptions([], exc.code)
 
+    if settings.COMMERCIAL_ROUTES_ENABLED:
+        from apps.core.commercial_routes import parcel_allowed
+
+        parcel = order.deal.delivery_request if order.deal_id else order.delivery_request
+        if not parcel or not parcel_allowed(parcel):
+            return PaymentOptions([], "commercial_route_unavailable")
     deal_balance = order.purpose == PaymentOrder.Purpose.DEAL_BALANCE
     if deal_balance:
         if not settings.PAYOUT_PROFILES_ENABLED:
@@ -1825,6 +1831,11 @@ def _checkout_step(
             raise OrderNotCollectable(
                 "This parcel no longer takes a deposit.", order_status=order.status
             )
+        if order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
+            from apps.core.commercial_routes import parcel_allowed
+
+            if not parcel_allowed(locked.request_graph.request):
+                raise FundingRefused("commercial_route_unavailable", "This route is no longer open.")
         if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE and order.is_collectable:
             from apps.deals.services import funding_refusal  # noqa: WPS433 (late import)
 
@@ -3143,6 +3154,11 @@ def reconcile_attempt(
         != ParcelRequest.Status.AWAITING_DEPOSIT
     ):
         refusal = "order_closed"
+    elif order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
+        from apps.core.commercial_routes import parcel_allowed
+
+        if not parcel_allowed(locked.request_graph.request):
+            refusal = "commercial_route_unavailable"
     absorbable = (
         order.cancelled_at is None
         and order.outstanding_eur_cents >= attempt.amount_eur_cents

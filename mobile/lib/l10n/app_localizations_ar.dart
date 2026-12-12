@@ -9,6 +9,37 @@ class LAr extends L {
   LAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get commercialTitle => 'الجمارك والنقل';
+
+  @override
+  String commercialLimits(String grams, String amount) {
+    return 'الحد الأقصى للوزن $grams غ وللقيمة المصرح بها $amount.';
+  }
+
+  @override
+  String get commercialNotice => 'هذا التصريح مرجعي ولا يضمن التخليص الجمركي.';
+
+  @override
+  String get commercialCheck =>
+      'أوافق على هذه القواعد ولديّ جميع المستندات المطلوبة.';
+
+  @override
+  String get commercialClosed => 'هذا المسار غير متاح. اختر مسارًا آخر.';
+
+  @override
+  String get commercialOutside =>
+      'راجع الفئة والوزن والقيمة المصرح بها قبل النشر.';
+
+  @override
+  String commercialClaim(String amount, String hours) {
+    return 'قدّم المطالبة خلال $hours ساعة من الاستلام. الحد الأقصى هو $amount أو القيمة المصرح بها أيهما أقل. الدفع غير مضمون.';
+  }
+
+  @override
+  String get commercialNoClaim =>
+      'يمكنك الإبلاغ عن حادثة. لا يقبل هذا المسار المطالبة بقيمة الطرد.';
+
+  @override
   String get payoutLegalCountryTitle => 'بلد حساب تحويل الأرباح';
 
   @override

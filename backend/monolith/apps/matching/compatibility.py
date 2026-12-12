@@ -872,6 +872,11 @@ def evaluate_compatibility(
     start_index = floor(pickup_position)
     end_index = ceil(delivery_position) - 1
     covered_legs = tuple(legs[start_index : end_index + 1])
+    from apps.core.commercial_routes import journey_allowed, parcel_allowed
+
+    if not journey_allowed(legs) or not parcel_allowed(delivery_request, legs=covered_legs):
+        check("commercial_route_unavailable", False)
+        return refused()
     # Spec 5.3: a deactivated crossing or the switch turned off blocks new
     # offers on every journey that uses it, not only on parcels that sail.
     journey_sea_legs = [leg for leg in legs if leg.mode == JourneyLeg.Mode.SEA]

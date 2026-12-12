@@ -179,6 +179,10 @@ def _validate_leg_sequence(
                 "journey_legs_disconnected",
                 "Each leg must begin where the previous leg ends.",
             )
+    from apps.core.commercial_routes import journey_allowed
+
+    if not journey_allowed(legs):
+        raise JourneyDomainError("commercial_route_unavailable", "This route or transport mode is unavailable.")
     validate_leg_times(legs)
 
 
@@ -792,6 +796,13 @@ def _lock_journey(journey_id: int) -> Journey:
 
 
 def _clear_pause(journey: Journey) -> None:
+    from django.conf import settings
+    from apps.core.commercial_routes import journey_allowed
+
+    if settings.COMMERCIAL_ROUTES_ENABLED and not journey_allowed(
+        list(journey.legs.select_related("origin_place", "destination_place").order_by("position"))
+    ):
+        raise JourneyDomainError("commercial_route_unavailable", "This route or transport mode is unavailable.")
     journey.paused_at = None
     journey.paused_by_staff = False
     journey.pause_reason = ""

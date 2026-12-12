@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -213,6 +214,10 @@ class PricingQuoteDraftView(APIView):
                 delivery_request=draft, chosen_reward_eur_cents=chosen
             )
             payload = _pricing_payload(quote=quote, chosen_reward_eur_cents=chosen)
+            if settings.COMMERCIAL_ROUTES_ENABLED:
+                from apps.core.commercial_routes import preview
+
+                payload["commercial_route"] = preview(data["pickup_place_id"], data["delivery_place_id"])
             boost = int(data.get("boost_eur_cents", 0) or 0)
             payload["boost"] = _boost_block(
                 amount_eur_cents=boost, base_reward_eur_cents=chosen
