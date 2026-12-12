@@ -1592,7 +1592,7 @@ void main() {
       await store.save(next);
       await store.save(draft);
       expect((await store.load(42))?.title, 'New');
-      await store.end(42);
+      await store.clearOnSignOut(42);
       await store.save(next);
       expect(storage.values, isEmpty);
     });

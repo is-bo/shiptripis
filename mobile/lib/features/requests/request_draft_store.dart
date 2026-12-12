@@ -240,7 +240,7 @@ class RequestDraftStore {
     }
   }
 
-  Future<void> end(int accountId) {
+  Future<void> clearOnSignOut(int accountId) {
     _ended = true;
     return clear(accountId);
   }

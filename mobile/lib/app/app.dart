@@ -75,7 +75,10 @@ class _MemberBoundaryState extends State<MemberBoundary> {
     if (_sid != null && sid != _sid) {
       final ended = _container;
       // Close the draft before the old form's dispose can save it again.
-      ended.read(requestDraftStoreProvider).end(_accountId!).ignore();
+      ended
+          .read(requestDraftStoreProvider)
+          .clearOnSignOut(_accountId!)
+          .ignore();
       _container = widget.container();
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) => ended.dispose());
