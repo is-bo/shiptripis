@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Recipient email, route controls and payment messages (2026-12-12)
+
+See the [phase record](PHASE_R4L_RECIPIENT_AND_TRIP_CHOICES.md).
+
 ## Payout delay and exchange rate safeguards (2026-12-12)
 
 See the [phase record](PHASE_R4I_CONSOLE_GUARDS.md).

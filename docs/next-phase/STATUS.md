@@ -15,7 +15,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [x] Repository and workflow safeguards (#150)
 - [ ] Parcel draft recovery and duplicate prevention
 - [ ] Traveler confirmation after a Boost reduction
-- [ ] Recipient email, route controls and payment messages
+- [x] Recipient email, route controls and payment messages (#154)
 - [ ] Back navigation from notifications
 - [ ] Rescheduled pickup, ticket review and trip cancellation
 - [ ] Replacement Stripe accounts and bank event ordering
