@@ -45,6 +45,12 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from apps.core.models import BusinessSettingsVersion
+from apps.core.phase4_policy import MIN_PROTECTION_WINDOW_SECONDS
+from apps.finance.money import FX_RATE_SCALE
+
+# The console and every policy writer must accept the same DZD per euro band.
+MIN_EUR_DZD_RATE = 100
+MAX_EUR_DZD_RATE = 500
 
 
 class InvalidPaymentPolicy(RuntimeError):
@@ -224,10 +230,8 @@ class Phase3Policy:
             eur_dzd_rate_micros=_int(
                 chargily.get("eur_dzd_rate_micros"),
                 "payments.chargily.eur_dzd_rate_micros",
-                minimum=1,
-                # A rate above 100_000 DZD per EUR is a data-entry accident,
-                # not a market move. Refuse it rather than charge it.
-                maximum=100_000 * 1_000_000,
+                minimum=MIN_EUR_DZD_RATE * FX_RATE_SCALE,
+                maximum=MAX_EUR_DZD_RATE * FX_RATE_SCALE,
             ),
             new_checkouts_enabled=_bool(
                 chargily.get("new_checkouts_enabled"),
@@ -246,7 +250,7 @@ class Phase3Policy:
             protection_window_seconds=_int(
                 payout.get("protection_window_seconds"),
                 "payments.payout.protection_window_seconds",
-                minimum=0,
+                minimum=MIN_PROTECTION_WINDOW_SECONDS,
                 maximum=30 * 24 * 3_600,
             ),
             auto_stripe_enabled=_bool(
