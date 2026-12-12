@@ -1213,7 +1213,7 @@ _media_purge_last_run: float | None = None
 
 
 def _purge_expired_media() -> None:
-    """Delete stored ID, ticket and dispute files past their retention period.
+    """Apply personal data and evidence retention on the hourly worker pass.
 
     In the loop for the reason the sweeps are: no job row arms it, so a worker
     that has just started still deletes what the privacy rule promises.

@@ -4,11 +4,16 @@ Callers lock the case before checking. A cursor is only a scheduling hint. It
 must never be used as proof that a row is eligible for erasure.
 """
 
+from datetime import timedelta
+
 from django.core.cache import cache
+from django.utils import timezone
 from django.db.models import Q
 
 from apps.chat.models import ChatMessageReport
+from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.models import RetentionHold
+from apps.core.retention_policy import InvalidRetentionPolicy, retention_days
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import (
@@ -145,22 +150,37 @@ def deal_due(deal, *, cutoff):
     )
 
 
-def request_due(request, cutoff):
+def delivery_media_expired(*, deal=None, parcel=None):
+    """Stop issuing links even if deletion is delayed by a storage outage."""
+    if deal is not None and deal.status not in CLOSED_DEALS:
+        return False
+    if parcel is not None and parcel.status not in CLOSED_PARCELS:
+        return False
+    try:
+        cutoff = timezone.now() - timedelta(days=retention_days()["delivery_media"])
+    except (NoActiveBusinessSettings, InvalidRetentionPolicy):
+        return True
+    if deal is not None:
+        return deal_due(deal, cutoff=cutoff)
+    return request_due(parcel, cutoff, lock=False)
+
+
+CLOSED_PARCELS = (
+    ParcelRequest.Status.COMPLETED,
+    ParcelRequest.Status.EXPIRED,
+    ParcelRequest.Status.CANCELLED,
+)
+
+
+def request_due(request, cutoff, *, lock=True):
+    deals = Deal.objects.filter(delivery_request_id=request.pk).order_by("pk")
+    if lock:
+        deals = deals.select_for_update(no_key=True)
     return (
-        request.status
-        in (
-            ParcelRequest.Status.COMPLETED,
-            ParcelRequest.Status.EXPIRED,
-            ParcelRequest.Status.CANCELLED,
-        )
+        request.status in CLOSED_PARCELS
         and request.updated_at <= cutoff
         and not on_hold(request.sender_id)
-        and all(
-            deal_due(deal, cutoff=cutoff)
-            for deal in Deal.objects.select_for_update(no_key=True)
-            .filter(delivery_request_id=request.pk)
-            .order_by("pk")
-        )
+        and all(deal_due(deal, cutoff=cutoff) for deal in deals)
         and payments_due(
             PaymentOrder.objects.filter(delivery_request_id=request.pk), cutoff=cutoff
         )

@@ -828,7 +828,11 @@ class ParcelMediaUrlView(APIView):
                 "This parcel photo belongs to someone else's request.",
                 status.HTTP_403_FORBIDDEN,
             )
+        from apps.core.case_retention import delivery_media_expired
+
         media = get_object_or_404(ParcelMedia, pk=media_id, parcel_id=parcel.pk)
+        if delivery_media_expired(parcel=parcel):
+            return _error("media_expired", "This photo has expired.", status.HTTP_410_GONE)
         ttl = int(getattr(settings, "PARCEL_MEDIA_URL_TTL_SECONDS", 300) or 300)
         try:
             # Parcel media lives in the bucket Django's own credential owns,

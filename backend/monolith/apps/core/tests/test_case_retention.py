@@ -13,7 +13,7 @@ from apps.accounts.terms import accept_for_guest
 from apps.chat.models import ChatMessage, ChatMessageReport
 from apps.chat.moderation import ChatModerationError, available_decisions, file_report
 from apps.core import channels
-from apps.core.case_retention import candidate_ids, deal_due
+from apps.core.case_retention import candidate_ids, deal_due, delivery_media_expired
 from apps.core.contact_retention import purge_chat, purge_contacts
 from apps.core.models import RetentionHold
 from apps.core.retention import purge_case_data, purge_expired_media
@@ -195,6 +195,9 @@ class CaseRetentionTests(TestCase):
         bucket.return_value.delete.side_effect = [OSError(), None]
         purge_expired_media(now=self.now)
         assert ParcelMedia.objects.filter(pk=row.pk).exists()
+        with patch("apps.core.case_retention.timezone.now", return_value=self.now):
+            assert delivery_media_expired(parcel=row.parcel)
+            assert delivery_media_expired(deal=self.deal)
         purge_expired_media(now=self.now)
         assert not ParcelMedia.objects.filter(pk=row.pk).exists()
         assert [call.args[0] for call in bucket.return_value.delete.call_args_list] == [

@@ -20,7 +20,12 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.core.case_retention import candidate_ids, deal_due, request_due
+from apps.core.case_retention import (
+    CLOSED_PARCELS,
+    candidate_ids,
+    deal_due,
+    request_due,
+)
 from apps.core.models import RetentionHold
 from apps.core.retention_policy import retention_days
 from apps.parcels.models import ParcelMedia, ParcelRequest
@@ -48,12 +53,7 @@ def purge_expired_media(*, now=None, limit: int = 100) -> int:
         return 0
     now = now or timezone.now()
     cutoff = now - timedelta(days=MEDIA_RETENTION_DAYS)
-    held = _parties_with_active_disputes()
-    held.update(
-        RetentionHold.objects.filter(released_at__isnull=True).values_list(
-            "user_id", flat=True
-        )
-    )
+    held = _held_users()
     case_cutoff = now - timedelta(days=retention_days()["delivery_media"])
 
     kyc_store = storage_for("kyc")
@@ -141,18 +141,18 @@ def _already_gone(exc: Exception) -> bool:
     return str(response.get("Error", {}).get("Code", "")) in {"NoSuchKey", "404"}
 
 
-def _parties_with_active_disputes() -> set[int]:
-    """Everyone whose media is held: a party to a deal with an open dispute."""
-
-    parties: set[int] = set()
-    for sender_id, traveler_id in Deal.objects.filter(
+def _held_users():
+    """Use subqueries so a run never loads the entire active case list."""
+    disputes = Deal.objects.filter(
         disputes__status__in=Dispute.ACTIVE_STATUSES
-    ).values_list("sender_id", "traveler_id"):
-        parties.update((sender_id, traveler_id))
-    return parties
+    ).order_by()
+    orders = RetentionHold.objects.filter(released_at__isnull=True)
+    return orders.values("user_id").union(
+        disputes.values("sender_id"), disputes.values("traveler_id"), all=True
+    )
 
 
-def _due_kyc(cutoff, held: set[int]):
+def _due_kyc(cutoff, held):
     return (
         KycSubmission.objects.filter(media_deleted_at__isnull=True)
         .filter(
@@ -182,7 +182,7 @@ def _due_kyc(cutoff, held: set[int]):
     )
 
 
-def _due_ticket_proofs(cutoff, held: set[int]):
+def _due_ticket_proofs(cutoff, held):
     return (
         JourneyLegProof.objects.filter(media_deleted_at__isnull=True)
         .filter(
@@ -204,18 +204,14 @@ def _due_dispute_evidence(cutoff):
     return (
         DisputeEvidence.objects.filter(media_deleted_at__isnull=True)
         .exclude(storage_key="")
-        .filter(Q(dispute__resolved_at__lt=cutoff) | Q(dispute__closed_at__lt=cutoff))
+        .filter(Q(dispute__resolved_at__lte=cutoff) | Q(dispute__closed_at__lte=cutoff))
         .order_by("pk")
     )
 
 
 def _purge_attached_media(cutoff, limit):
     candidates = ParcelMedia.objects.filter(
-        parcel__status__in=(
-            ParcelRequest.Status.COMPLETED,
-            ParcelRequest.Status.EXPIRED,
-            ParcelRequest.Status.CANCELLED,
-        ),
+        parcel__status__in=CLOSED_PARCELS,
         parcel__updated_at__lte=cutoff,
         created_at__lte=cutoff,
     )

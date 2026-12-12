@@ -1062,7 +1062,9 @@ def evidence_download_url(*, evidence_id: int, actor_id: int, is_staff: bool) ->
     deal = evidence.dispute.deal
     if not is_staff and actor_id not in (deal.sender_id, deal.traveler_id):
         raise NotAuthorized("This evidence belongs to someone else's delivery.")
-    if evidence.media_deleted_at is not None:
+    from apps.core.case_retention import delivery_media_expired
+
+    if evidence.media_deleted_at is not None or delivery_media_expired(deal=deal):
         raise EvidenceDeleted("This file was deleted after the retention period.")
     if not evidence.storage_key:
         raise DisputeError(
