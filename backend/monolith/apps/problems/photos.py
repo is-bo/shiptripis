@@ -158,7 +158,9 @@ def photo_url(*, problem_id: int, actor) -> str:
     if problem is None:
         raise services.ProblemError(services.NOT_FOUND, "No such problem report.", http_status=404)
     refuse_own_subject(actor.pk, problem.deal.sender_id, problem.deal.traveler_id)
-    if problem.photo_deleted_at:
+    from apps.core.case_retention import delivery_media_expired
+
+    if problem.photo_deleted_at or delivery_media_expired(deal=problem.deal):
         raise services.ProblemError("problem_photo_deleted", "This photo has been deleted.", http_status=410)
     if not problem.has_photo or not problem.photo_bucket or not problem.photo_key.startswith(f"problems/{problem.pk}/"):
         raise services.ProblemError("problem_photo_missing", "This report has no photo.", http_status=404)

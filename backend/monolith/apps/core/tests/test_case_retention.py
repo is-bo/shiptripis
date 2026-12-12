@@ -204,6 +204,45 @@ class CaseRetentionTests(TestCase):
             row.object_key
         ] * 2
 
+    @patch("apps.core.retention.storage_for")
+    @patch("apps.core.retention.store_for_bucket")
+    def test_incident_file_waits_for_closure_and_keeps_claim_history(
+        self, bucket, storage
+    ):
+        from apps.problems.models import ShipmentProblem
+
+        self.close()
+        problem = ShipmentProblem.objects.create(
+            deal=self.deal,
+            reported_by=self.world.sender,
+            reporter_role="sender",
+            status="escalated",
+            escalated_at=timezone.now(),
+            stage="in_transit",
+            kind="parcel_lost",
+            claim_eur_cents=500,
+            claim_outcome="pending",
+            photo_bucket="private",
+            photo_key="problems/1/private.jpg",
+            photo_attached_at=timezone.now(),
+            photo_sha256="1" * 64,
+        )
+        purge_expired_media(now=self.now)
+        bucket.return_value.delete.assert_not_called()
+        ShipmentProblem.objects.filter(pk=problem.pk).update(
+            status="closed",
+            closed_by=self.world.admin,
+            closed_at=self.cutoff,
+            closed_reason="Reviewed",
+            claim_outcome="recorded",
+        )
+        purge_expired_media(now=self.now)
+        purge_expired_media(now=self.now)
+        bucket.return_value.delete.assert_called_once_with(problem.photo_key)
+        problem.refresh_from_db()
+        assert problem.photo_deleted_at == self.now and not problem.has_photo
+        assert (problem.claim_eur_cents, problem.claim_outcome) == (500, "recorded")
+
     def test_bounded_cursor_rotates_past_a_permanent_hold(self):
         rows = Deal.objects.filter(pk=self.deal.pk)
         assert not candidate_ids("test-case", rows, 0)

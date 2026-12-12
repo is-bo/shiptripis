@@ -1,14 +1,7 @@
-"""Delete stored ID and ticket images and dispute media once they are no longer needed.
+"""Expire ID and ticket photos 90 days after decision, or on account erasure.
 
-Owner decision of 2026-12-03: the ID photos, selfies, ticket photos and
-dispute photos and videos are deleted 90 days after the decision on them; the
-decision rows stay. Keeping the files forever is the privacy exposure the rule
-removes, and keeping the rows is what support, finance and the law still rely
-on. A member who deletes their account loses their ID photos, selfie and
-ticket photos at the next run, within an hour.
-
-Delivery evidence uses the active policy after the last linked case closes.
-Storage failures leave records unstamped, ready for retry.
+A case hold always takes precedence. Delivery evidence uses the active
+policy after the last linked case closes. Failed deletes remain retryable.
 """
 
 from __future__ import annotations
@@ -33,6 +26,7 @@ from apps.core.storage import storage_for, store_for_bucket
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
 from apps.kyc.models import KycSubmission
+from apps.problems.models import ShipmentProblem
 from apps.trips.models import JourneyLegProof
 
 logger = logging.getLogger(__name__)
@@ -79,6 +73,15 @@ def purge_expired_media(*, now=None, limit: int = 100) -> int:
             ),
             lambda evidence: (evidence.storage_key,),
         ),
+        (
+            ShipmentProblem.objects.filter(
+                status=ShipmentProblem.Status.CLOSED,
+                closed_at__lte=case_cutoff,
+                photo_deleted_at__isnull=True,
+            ).exclude(photo_key=""),
+            lambda problem: store_for_bucket(problem.photo_bucket, default="dispute"),
+            lambda problem: (problem.photo_key,),
+        ),
     )
     purged = 0
     budget = limit
@@ -86,10 +89,15 @@ def purge_expired_media(*, now=None, limit: int = 100) -> int:
         ids = candidate_ids(queryset.model._meta.label_lower, queryset, budget)
         for pk in ids:
             with transaction.atomic():
-                if queryset.model is DisputeEvidence:
+                if queryset.model in (DisputeEvidence, ShipmentProblem):
+                    link = (
+                        Q(disputes__evidence__pk=pk)
+                        if queryset.model is DisputeEvidence
+                        else Q(problems__pk=pk)
+                    )
                     deal = (
                         Deal.objects.select_for_update(no_key=True, of=("self",))
-                        .filter(disputes__evidence__pk=pk)
+                        .filter(link)
                         .first()
                     )
                     if not deal or not deal_due(deal, cutoff=case_cutoff):
@@ -110,9 +118,10 @@ def _purge_row(row, store, keys, now) -> bool:
 
     if not _delete_files(row, store, keys):
         return False
-    type(row).objects.filter(pk=row.pk, media_deleted_at__isnull=True).update(
-        media_deleted_at=now
-    )
+    if isinstance(row, ShipmentProblem):
+        ShipmentProblem.objects.filter(pk=row.pk).update(photo_deleted_at=now)
+    else:
+        type(row).objects.filter(pk=row.pk).update(media_deleted_at=now)
     return True
 
 
