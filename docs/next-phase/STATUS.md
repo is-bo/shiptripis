@@ -6,7 +6,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 
 - [x] Euro payment before Stripe payout setup
 - [ ] Staff refunds and dinar refund totals
-- [ ] Parcel and evidence privacy
+- [x] Parcel and evidence privacy (#144)
 - [x] Account verification and staff access (#143)
 - [ ] Recovery during service outages
 - [ ] Counteroffers and deadlines

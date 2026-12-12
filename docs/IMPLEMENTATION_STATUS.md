@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Parcel and evidence privacy (2026-12-12)
+
+See the [phase record](PHASE_R4C_PARCEL_PRIVACY.md).
+
 ## Account verification and staff access (2026-12-12)
 
 See the [phase record](PHASE_R4D_STAFF_ACCESS.md).
