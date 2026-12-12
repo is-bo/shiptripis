@@ -430,16 +430,22 @@ def simulated_stripe_rail():
 
 
 def ready_for_test_eur(traveler):
-    from apps.finance.models import PayoutMethodVersion, StripePayoutAccount
     from apps.finance.payout_profiles import set_preference
-    from .payout_execution_harness import CONTROLLER_SUMMARY, PLATFORM
 
     method = set_preference(
         actor=traveler, currency="EUR", enabled=True, country="FR", expected_revision=0,
     )
+    return attach_test_eur_account(method)
+
+
+def attach_test_eur_account(method, *, mode="test"):
+    from apps.finance.models import PayoutMethodVersion, StripePayoutAccount
+    from .payout_execution_harness import CONTROLLER_SUMMARY, PLATFORM
+
+    traveler = method.traveler
     account = StripePayoutAccount.objects.create(
         traveler=traveler, platform_id=PLATFORM, provider_account_id=f"acct_test_{traveler.pk}",
-        provider_mode="test", declared_country="FR", verified_country="FR",
+        provider_mode=mode, declared_country="FR", verified_country="FR",
         creation_operation_key=f"eur-test-{traveler.pk}", status="ready",
         transfers_status="active", payouts_enabled=True, details_submitted=True,
         eur_bank_present=True, default_currency="eur", external_account_id=f"ba_test_{traveler.pk}",

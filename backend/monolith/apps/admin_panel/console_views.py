@@ -133,6 +133,7 @@ from .console_forms import (
     ReviewDecisionForm,
     RoleChangeForm,
     StaffAccessForm,
+    StaffReasonForm,
     TwoStepResetForm,
 )
 from .console_presenters import (
@@ -3263,6 +3264,7 @@ def staff(request):
                 role=form.cleaned_data["role"],
                 ttl=timedelta(hours=form.cleaned_data["expires_in_hours"]),
                 communication_language=form.cleaned_data["communication_language"] or "en",
+                reason=form.cleaned_data["reason"],
             )
             messages.success(
                 request,
@@ -3343,12 +3345,13 @@ def staff_role(request, pk: int):
                 actor=request.user,
                 user_id=member.pk,
                 role=form.cleaned_data["role"],
+                reason=form.cleaned_data["reason"],
             )
             messages.success(request, f"{member.email}'s role was updated and audited.")
         except Exception as exc:
             _operation_error(request, "Staff role change", exc)
     else:
-        messages.error(request, "Confirm the role change and try again.")
+        messages.error(request, "Give a reason and confirm the role change.")
     return admin_redirect(
         request,
         "admin_console:staff",
@@ -3369,6 +3372,7 @@ def staff_access(request, pk: int):
                 actor=request.user,
                 user_id=member.pk,
                 enabled=form.cleaned_data["enabled"],
+                reason=form.cleaned_data["reason"],
             )
             messages.success(
                 request, f"Access for {member.email} was updated and audited."
@@ -3376,7 +3380,7 @@ def staff_access(request, pk: int):
         except Exception as exc:
             _operation_error(request, "Staff access change", exc)
     else:
-        messages.error(request, "Confirm the access change and try again.")
+        messages.error(request, "Give a reason and confirm the access change.")
     return admin_redirect(
         request,
         "admin_console:staff",
@@ -3429,16 +3433,18 @@ def staff_invitation_action(request, pk, action: str):
     if request.method != "POST":
         return redirect("admin_console:staff")
     invitation = get_object_or_404(AdminInvitation, pk=pk)
-    if request.POST.get("confirm") != "yes":
-        messages.error(request, "Confirm the invitation action and try again.")
+    form = StaffReasonForm(request.POST)
+    if request.POST.get("confirm") != "yes" or not form.is_valid():
+        messages.error(request, "Give a reason and confirm the invitation action.")
         return admin_redirect(
             request,
             "admin_console:staff",
             fragment=f"invitation-{invitation.pk}",
         )
+    reason = form.cleaned_data["reason"]
     try:
         if action == "revoke":
-            revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk)
+            revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk, reason=reason)
             messages.success(request, "The invitation was revoked.")
         elif action == "replace":
             with transaction.atomic():
@@ -3447,7 +3453,7 @@ def staff_invitation_action(request, pk, action: str):
                     raise ValidationError("An accepted invitation cannot be replaced.")
                 if invitation.is_active:
                     revoke_admin_invitation(
-                        actor=request.user, invitation_id=invitation.pk
+                        actor=request.user, invitation_id=invitation.pk, reason=reason
                     )
                 from apps.notifications.models import OutboundMessage
                 language = OutboundMessage.objects.filter(key=f"admin_invitation:{invitation.pk}").values_list("language", flat=True).first() or "en"
@@ -3455,6 +3461,7 @@ def staff_invitation_action(request, pk, action: str):
                     actor=request.user,
                     email=invitation.email,
                     role=invitation.role,
+                    reason=reason,
                     communication_language=language,
                 )
             messages.success(

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from django.contrib import admin, messages
+from django.contrib import admin
 
 from .models import AdminAuditLog, AdminInvitation
-from .services import revoke_admin_invitation
 
 
 @admin.register(AdminInvitation)
@@ -31,17 +30,7 @@ class AdminInvitationAdmin(admin.ModelAdmin):
         "accepted_by",
         "created_at",
     )
-    actions = ("revoke_selected",)
-
-    @admin.action(description="Revoke selected unused invitations")
-    def revoke_selected(self, request, queryset):
-        count = 0
-        for invitation in queryset:
-            was_active = invitation.is_active
-            revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk)
-            if was_active:
-                count += 1
-        self.message_user(request, f"Revoked {count} invitation(s).", messages.SUCCESS)
+    actions = None
 
     def has_add_permission(self, request):
         # Invitation creation must go through the service/API so plaintext

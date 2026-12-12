@@ -491,6 +491,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
                 "email": "new-ops-console@example.com",
                 "role": AdminRole.OPS,
                 "expires_in_hours": "24",
+                "reason": "New staff member",
             },
         )
         self.assertEqual(response.status_code, 302)
@@ -688,6 +689,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
                 "email": "invite-task@example.com",
                 "role": AdminRole.SUPPORT,
                 "expires_in_hours": 24,
+                "reason": "New staff member",
             },
         )
         invitation = AdminInvitation.objects.get(email="invite-task@example.com")
@@ -695,10 +697,10 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         self.assertIn("Pending acceptance", body)
         self.assertNotIn(invitation.token_hash, body)
         path = f"/admin/staff/invitations/{invitation.pk}/revoke/"
-        self.dispatch(path, "post")
+        self.dispatch(path, "post", {"reason": "Invitation expired"})
         invitation.refresh_from_db()
         self.assertTrue(invitation.is_active)
-        self.dispatch(path, "post", {"confirm": "yes"})
+        self.dispatch(path, "post", {"confirm": "yes", "reason": "Invitation expired"})
         invitation.refresh_from_db()
         self.assertFalse(invitation.is_active)
         self.assertTrue(
@@ -711,15 +713,15 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         self.dispatch(
             f"/admin/staff/{member.pk}/role/",
             "post",
-            {"role": AdminRole.FINANCE, "confirm": "on"},
+            {"role": AdminRole.FINANCE, "confirm": "on", "reason": "Role transfer"},
         )
         member.refresh_from_db()
         self.assertEqual(user_admin_roles(member), (AdminRole.FINANCE,))
         access_path = f"/admin/staff/{member.pk}/access/"
-        self.dispatch(access_path, "post", {"enabled": "False"})
+        self.dispatch(access_path, "post", {"enabled": "False", "reason": "Leave"})
         member.refresh_from_db()
         self.assertTrue(member.is_active)
-        self.dispatch(access_path, "post", {"enabled": "False", "confirm": "on"})
+        self.dispatch(access_path, "post", {"enabled": "False", "confirm": "on", "reason": "Leave"})
         member.refresh_from_db()
         self.assertFalse(member.is_active)
         self.assertTrue(

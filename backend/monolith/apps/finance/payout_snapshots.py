@@ -198,12 +198,8 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
 
     if enforced() and method.currency == "EUR":
         version = method.current_version
-        if not version or not version.stripe_account:
-            raise FundingRefused(
-                "payout_account_required",
-                "The traveler must set up their euro payout account first.",
-            )
-        require_object_mode(version.stripe_account.provider_mode)
+        if version and version.stripe_account:
+            require_object_mode(version.stripe_account.provider_mode)
     if mode == "live" and method.currency == "DZD" and not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         raise FundingRefused("funding_route_unavailable", "Manual DZD settlement is disabled for live funding.")
     funding_source = incoming or (balance_sources or matching_credit or [None])[-1]

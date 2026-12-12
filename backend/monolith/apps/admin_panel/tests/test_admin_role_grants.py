@@ -62,6 +62,7 @@ class RoleGrantPathTests(TestCase):
         for role in (AdminRole.OPS, AdminRole.SUPPORT, AdminRole.FINANCE, AdminRole.TRUST):
             with self.subTest(role=role):
                 _, token = create_admin_invitation(
+                    reason="Staffing change",
                     actor=self.root, email=f"new-{role}@example.test", role=role
                 )
                 user = accept_admin_invitation(
@@ -72,6 +73,7 @@ class RoleGrantPathTests(TestCase):
     def test_accepting_an_invitation_as_an_existing_account(self):
         existing = make_user("existing@example.test")
         _, token = create_admin_invitation(
+            reason="Staffing change",
             actor=self.root, email=existing.email, role=AdminRole.FINANCE
         )
         user = accept_admin_invitation(plaintext_token=token, authenticated_user=existing)
@@ -79,10 +81,11 @@ class RoleGrantPathTests(TestCase):
 
     def test_changing_a_role_replaces_the_previous_one(self):
         _, token = create_admin_invitation(
+            reason="Staffing change",
             actor=self.root, email="moved@example.test", role=AdminRole.FINANCE
         )
         user = accept_admin_invitation(plaintext_token=token, password="Strong-pass-123!")
-        change_admin_role(actor=self.root, user_id=user.pk, role=AdminRole.SUPPORT)
+        change_admin_role(reason="Staffing change", actor=self.root, user_id=user.pk, role=AdminRole.SUPPORT)
         self.assert_holds_exactly(user, AdminRole.SUPPORT)
         assert not has_admin_permission(User.objects.get(pk=user.pk), "resolve_disputes")
 

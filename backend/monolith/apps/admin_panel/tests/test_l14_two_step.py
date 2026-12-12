@@ -654,11 +654,11 @@ class ResetAndFreshCodeTests(TestCase):
         stale = Client()
         stale.force_login(self.owner)
         verify_session(stale, self.owner, at=timezone.now() - timedelta(minutes=11))
-        response = stale.post(url, {"role": AdminRole.SUPPORT, "confirm": "on"})
+        response = stale.post(url, {"role": AdminRole.SUPPORT, "confirm": "on", "reason": "Role transfer"})
         assert response["Location"].startswith(reverse("admin_console:two-step-verify"))
         api = stale.post(
             f"/api/admin/accounts/{self.target.pk}/role",
-            {"role": AdminRole.SUPPORT},
+            {"role": AdminRole.SUPPORT, "reason": "Role transfer"},
             content_type="application/json",
         )
         assert api.status_code == 403
@@ -666,7 +666,7 @@ class ResetAndFreshCodeTests(TestCase):
         self.target.refresh_from_db()
         assert self.target.groups.get().name == "Ops"
         # Fresh: both go through.
-        fresh = self.client.post(url, {"role": AdminRole.SUPPORT, "confirm": "on"})
+        fresh = self.client.post(url, {"role": AdminRole.SUPPORT, "confirm": "on", "reason": "Role transfer"})
         assert fresh.status_code == 302
         self.target.refresh_from_db()
         assert self.target.groups.get().name == "Support"
