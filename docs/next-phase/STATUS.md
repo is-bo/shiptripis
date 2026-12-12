@@ -35,4 +35,6 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 
 ## Review
 
-Stop for independent review after item 18. No merge to main or deployment.
+Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`. No merge to main or deployment.
+
+- [x] 1. Staff refund identity and automatic returns (#162)

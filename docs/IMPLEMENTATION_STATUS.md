@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Staff refund identity and automatic returns (2026-12-12)
+
+See the [phase record](PHASE_REVIEW_REFUND_IDENTITY.md).
+
 ## Plan staged account deletion with limited access for open cases (2026-12-12)
 
 See the [phase record](PHASE_B1_STAGED_DELETION.md).
