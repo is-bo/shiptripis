@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Retention settings and automatic purge (2026-12-12)
+
+See the [phase record](PHASE_B2_RETENTION.md).
+
 ## Refusal at pickup, incidents and parcel value claims without automatic money changes (2026-12-12)
 
 See the [phase record](PHASE_B3_INCIDENTS.md).

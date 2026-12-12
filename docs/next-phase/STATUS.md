@@ -23,7 +23,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 ## After Round 4
 
 - [x] Refusal at pickup, incidents and parcel value claims without automatic money changes (#157)
-- [ ] Retention settings and automatic purge
+- [x] Retention settings and automatic purge (#158)
 - [ ] Plan staged account deletion with limited access for open cases
 - [ ] 19. EUR-only commercial payments — deferred by owner
 - [ ] 20. Commercial route, customs and claim rules — deferred by owner
