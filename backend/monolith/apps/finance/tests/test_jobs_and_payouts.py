@@ -56,6 +56,29 @@ def _enable_mock():
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
 
 
+@pytest.mark.django_db
+def test_failed_job_sweeps_reach_later_rows_and_wrap(monkeypatch):
+    monkeypatch.setattr(jobs, "_last_failed_job_id", 0)
+    blocked, first, later = ScheduledJob.objects.bulk_create([
+        ScheduledJob(
+            key=f"failed-{index}", kind=ScheduledJob.Kind.ATTEMPT_EXPIRY,
+            payload=payload, status=ScheduledJob.Status.FAILED, run_at=timezone.now(),
+        )
+        for index, payload in enumerate(({}, {}, {"attempt_id": 999999}))
+    ])
+    assert jobs.resolve_satisfied_failed_jobs(limit=2) == 0
+    blocked.payload = {"attempt_id": 999998}
+    blocked.save(update_fields=["payload"])
+    assert jobs.resolve_satisfied_failed_jobs(limit=2) == 2
+    for job in (blocked, later):
+        job.refresh_from_db()
+        assert job.resolution == ScheduledJob.Resolution.SUPERSEDED
+        assert job.resolution_reason == "attempt_missing"
+    first.refresh_from_db()
+    assert first.resolution == ""
+    assert jobs.resolve_satisfied_failed_jobs(limit=2) == 0
+
+
 class ScheduledJobTests(TestCase):
     def setUp(self):
         _enable_mock()

@@ -923,11 +923,10 @@ class MatchingRepository {
   Future<Offer> counter({
     required int offerId,
     required int travelerRewardEurCents,
-    String note = '',
   }) async => Offer.fromJson(
     await _api.postObject(
       '/api/offers/$offerId/counter',
-      body: {'traveler_reward_eur_cents': travelerRewardEurCents, 'note': note},
+      body: {'traveler_reward_eur_cents': travelerRewardEurCents},
     ),
   );
 

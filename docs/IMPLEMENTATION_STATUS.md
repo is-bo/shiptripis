@@ -1,5 +1,25 @@
 # Waçla V1 Implementation Status
 
+## Repository and workflow safeguards (2026-12-12)
+
+See the [phase record](PHASE_R4J_REPOSITORY_HYGIENE.md).
+
+## Counteroffers and deadlines (2026-12-12)
+
+See the [phase record](PHASE_R4F_OFFER_DEADLINES.md).
+
+## Uploads, connection recovery, checkout and inbox (2026-12-12)
+
+See the [phase record](PHASE_R4H_MOBILE_RECOVERY.md).
+
+## Recovery during service outages (2026-12-12)
+
+See the [phase record](PHASE_R4E_SERVER_RESILIENCE.md).
+
+## Parcel and evidence privacy (2026-12-12)
+
+See the [phase record](PHASE_R4C_PARCEL_PRIVACY.md).
+
 ## Account verification and staff access (2026-12-12)
 
 See the [phase record](PHASE_R4D_STAFF_ACCESS.md).

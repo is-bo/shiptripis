@@ -8,6 +8,7 @@
 /// Push and WebSocket delivery both reconcile back to this authoritative list.
 library;
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,38 +29,77 @@ import '../../domain/transport_mode.dart';
 import '../../l10n/app_localizations.dart';
 import '../journeys/progress_actions.dart';
 
-final _notificationsQuery = FutureProvider.autoDispose
-    .family<NotificationPage, ({int? accountId, bool history})>((
-      ref,
-      key,
-    ) async {
-      final unsubscribe = ref
-          .read(liveUpdatesProvider)
-          .register(const LiveResource.notifications(), ref.invalidateSelf);
-      ref.onDispose(unsubscribe);
-      final repo = ref.watch(notificationRepositoryProvider);
-      final result = await repo.page(
-        bucket: key.history ? 'history' : 'active',
-        cancelToken: cancelOnDispose(ref),
+class _Inbox {
+  const _Inbox(this.items, this.nextPage, {this.loading = false, this.error});
+
+  final List<AppNotification> items;
+  final int? nextPage;
+  final bool loading;
+  final Object? error;
+}
+
+typedef _InboxKey = ({AccountSession session, bool history});
+
+class _InboxController extends AsyncNotifier<_Inbox> {
+  _InboxController(this.key);
+
+  final _InboxKey key;
+  late CancelToken _cancel;
+
+  @override
+  Future<_Inbox> build() {
+    final unsubscribe = ref
+        .read(liveUpdatesProvider)
+        .register(const LiveResource.notifications(), ref.invalidateSelf);
+    ref.onDispose(unsubscribe);
+    _cancel = cancelOnDispose(ref);
+    return _read(ref.watch(notificationRepositoryProvider), 1, const []);
+  }
+
+  Future<_Inbox> _read(
+    NotificationRepository repo,
+    int page,
+    List<AppNotification> items,
+  ) async {
+    final result = await repo.page(
+      bucket: key.history ? 'history' : 'active',
+      page: page,
+      cancelToken: _cancel,
+    );
+    final seen = {for (final item in items) item.id};
+    return _Inbox([
+      ...items,
+      ...result.items.where((item) => seen.add(item.id)),
+    ], result.hasMore ? page + 1 : null);
+  }
+
+  Future<void> loadMore() async {
+    final current = state.asData?.value;
+    final page = current?.nextPage;
+    if (state.isLoading || current == null || page == null || current.loading) {
+      return;
+    }
+    final cancel = _cancel;
+    state = AsyncData(_Inbox(current.items, page, loading: true));
+    _Inbox next;
+    try {
+      next = await _read(
+        ref.read(notificationRepositoryProvider),
+        page,
+        current.items,
       );
-      if (ref.read(accountProvider)?.id != key.accountId) {
-        throw StateError('Discarded an inbox read from an older session.');
-      }
-      return result;
-    });
-final _notificationsProvider = Provider.autoDispose
-    .family<AsyncValue<NotificationPage>, bool>((ref, history) {
-      final accountId = ref.watch(
-        accountProvider.select((account) => account?.id),
-      );
-      final query = _notificationsQuery((
-        accountId: accountId,
-        history: history,
-      ));
-      // ignore: experimental_member_use
-      ref.onManualInvalidation(() => ref.invalidate(query));
-      return ref.watch(query);
-    });
+    } on Object catch (error) {
+      next = _Inbox(current.items, page, error: error);
+    }
+    if (!cancel.isCancelled &&
+        ref.read(accountSessionProvider) == key.session) {
+      state = AsyncData(next);
+    }
+  }
+}
+
+final _notificationsProvider = AsyncNotifierProvider.autoDispose
+    .family<_InboxController, _Inbox, _InboxKey>(_InboxController.new);
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key, this.history = false});
@@ -68,7 +108,19 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final page = ref.watch(_notificationsProvider(history));
+    final session = ref.watch(accountSessionProvider);
+    final query = session == null
+        ? null
+        : _notificationsProvider((session: session, history: history));
+    final page = query == null
+        ? const AsyncLoading<_Inbox>()
+        : ref.watch(query);
+    void loadMore() {
+      if (query != null && ref.read(accountSessionProvider) == session) {
+        ref.read(query.notifier).loadMore();
+      }
+    }
+
     // "Mark all read" is about unread rows, not about the bell total: the
     // badge counts live actions, so gating on it offered the button when
     // everything had already been read and pressing it changed nothing.
@@ -104,7 +156,7 @@ class NotificationsScreen extends ConsumerWidget {
             ..invalidate(unreadNotificationsProvider)
             ..invalidate(unreadActiveNotificationsProvider);
         },
-        child: AsyncView<NotificationPage>(
+        child: AsyncView<_Inbox>(
           value: page,
           onRetry: () => ref.invalidate(_notificationsProvider),
           loading: () => ListView(
@@ -125,14 +177,43 @@ class NotificationsScreen extends ConsumerWidget {
               );
             }
 
-            return ListView.separated(
-              padding: AppScrollPadding.page(context),
-              itemCount: data.items.length,
-              separatorBuilder: (context, _) =>
-                  Divider(height: 1, color: context.colors.hairline),
-              itemBuilder: (context, index) => _Row(
-                notification: data.items[index],
-                onTap: () => _open(context, ref, data.items[index]),
+            return NotificationListener<ScrollNotification>(
+              onNotification: (scroll) {
+                if (data.nextPage != null &&
+                    data.error == null &&
+                    !data.loading &&
+                    scroll.metrics.extentAfter < 240) {
+                  loadMore();
+                }
+                return false;
+              },
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: AppScrollPadding.page(context),
+                itemCount:
+                    data.items.length +
+                    (data.loading || data.error != null ? 1 : 0),
+                separatorBuilder: (context, _) =>
+                    Divider(height: 1, color: context.colors.hairline),
+                itemBuilder: (context, index) {
+                  if (index == data.items.length) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpace.lg,
+                      ),
+                      child: data.loading
+                          ? const Center(
+                              child: CircularProgressIndicator.adaptive(),
+                            )
+                          : InlineFailure(error: data.error, onRetry: loadMore),
+                    );
+                  }
+                  final item = data.items[index];
+                  return _Row(
+                    notification: item,
+                    onTap: () => _open(context, ref, item),
+                  );
+                },
               ),
             );
           },
