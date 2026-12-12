@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Back navigation from notifications (2026-12-12)
+
+See the [phase record](PHASE_R4M_NOTIFICATION_BACK.md).
+
 ## Recipient email, route controls and payment messages (2026-12-12)
 
 See the [phase record](PHASE_R4L_RECIPIENT_AND_TRIP_CHOICES.md).
