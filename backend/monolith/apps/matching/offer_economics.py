@@ -77,6 +77,10 @@ def needs_traveler_confirmation(offer: Offer, total: int | None) -> bool:
     )
 
 
+def total_change_key(offer_id: int, total: int) -> str:
+    return f"confirm-total:{offer_id}:{total}"
+
+
 def commitment_terms(offer: Offer, boost) -> DealTermsSnapshot:
     """The `DealTermsSnapshot` accepting `offer` with `boost` writes. Unsaved.
 

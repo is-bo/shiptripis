@@ -1437,6 +1437,22 @@ class LEn extends L {
   }
 
   @override
+  String offerLoweredBoost(String amount) {
+    return 'The sender lowered the Boost. New total $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'The traveler must confirm the new total first.';
+
+  @override
+  String get notificationOfferTotalChanged => 'Review your new total';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'Enter a different price or confirm the new total.';
+
+  @override
   String get offerAccept => 'Accept';
 
   @override

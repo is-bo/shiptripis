@@ -1433,6 +1433,22 @@ class LAr extends L {
   }
 
   @override
+  String offerLoweredBoost(String amount) {
+    return 'خفّض المُرسِل قيمة التعزيز. المجموع الجديد $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'يجب أن يؤكد المسافر المجموع الجديد أولاً.';
+
+  @override
+  String get notificationOfferTotalChanged => 'راجع المجموع الجديد';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'أدخل سعرًا آخر أو أكّد المجموع الجديد.';
+
+  @override
   String get offerAccept => 'قبول';
 
   @override

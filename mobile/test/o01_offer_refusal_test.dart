@@ -406,7 +406,10 @@ void main() {
         tester,
         meIsSender: false,
         counter: (request) {
-          expect(request.body.keys, ['traveler_reward_eur_cents']);
+          expect(request.body, {
+            'traveler_reward_eur_cents': 1000,
+            'shown_traveler_total_minor': 2500,
+          });
           sends++;
           return sends == 1
               ? _refused('reward_below_minimum', {

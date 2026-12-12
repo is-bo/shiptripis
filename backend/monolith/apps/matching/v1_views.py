@@ -11,6 +11,7 @@ import logging
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -235,7 +236,10 @@ class OfferConfirmTotalView(APIView):
     def post(self, request: Request, pk: int) -> Response:
         serializer = OfferConfirmTotalSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        get_object_or_404(Offer, pk=pk)
+        get_object_or_404(
+            Offer.objects.filter(Q(match__sender=request.user) | Q(match__traveler=request.user)),
+            pk=pk,
+        )
         try:
             offer = confirm_traveler_total(
                 pending_offer_id=pk,

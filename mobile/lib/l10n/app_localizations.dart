@@ -2613,6 +2613,30 @@ abstract class L {
   /// **'Offer more than {amount}'**
   String offerMoreThan(String amount);
 
+  /// No description provided for @offerLoweredBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender lowered the Boost. New total {amount}.'**
+  String offerLoweredBoost(String amount);
+
+  /// No description provided for @offerTravelerMustConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler must confirm the new total first.'**
+  String get offerTravelerMustConfirm;
+
+  /// No description provided for @notificationOfferTotalChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your new total'**
+  String get notificationOfferTotalChanged;
+
+  /// No description provided for @offerChooseDifferentPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a different price or confirm the new total.'**
+  String get offerChooseDifferentPrice;
+
   /// No description provided for @offerAccept.
   ///
   /// In en, this message translates to:

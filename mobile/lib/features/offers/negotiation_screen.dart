@@ -130,6 +130,16 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         ? null
         : match.moneyPerspectiveFor(account.id);
     if (offer == null || perspective == null) return;
+    // A confirmation hint can clear a refusal without changing the price.
+    final agreed = offer.travelerSeenTotal;
+    final total = offer.travelerTotal;
+    if (_refusal?.error.code == ApiErrorCode.travelerConfirmationRequired &&
+        (offer.status != OfferStatus.pending ||
+            (agreed != null &&
+                total != null &&
+                total.compareTo(agreed) >= 0))) {
+      setState(() => _refusal = null);
+    }
     final figures = _shownFigures(offer, perspective);
     final previous = _lastShown;
     _lastShown = (offerId: offer.id, figures: figures);
@@ -187,7 +197,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     // report: the refresh above shows the expired state and its next step.
     if (error.code == ApiErrorCode.offerExpired) return;
     switch (error.code) {
-      case ApiErrorCode.payoutPreferenceRequired ||
+      case ApiErrorCode.travelerConfirmationRequired ||
+          ApiErrorCode.payoutPreferenceRequired ||
           ApiErrorCode.payoutAccountRequired ||
           ApiErrorCode.fundingRouteUnavailable ||
           ApiErrorCode.payoutProfilesDisabled ||
@@ -263,6 +274,17 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     }
   }
 
+  Future<void> _confirmTotal(Offer offer) async {
+    final total = offer.travelerTotal;
+    if (_busy || total == null || !offer.canConfirmTotal) return;
+    await _run(offer, () async {
+      await ref.read(matchingRepositoryProvider).confirmTotal(offer.id, total);
+      if (!mounted) return;
+      refreshVolatileState(ref);
+      ref.invalidate(matchOffersProvider(widget.matchId));
+    });
+  }
+
   Future<void> _decline(Offer offer) async {
     final l = L.of(context);
     final account = ref.read(accountProvider);
@@ -333,7 +355,15 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         boost: offer.hasBoost ? offer.boostTravelerBonus : null,
         perspective: perspective,
         raising: raising,
-        onSend: (cents) => _sendCounter(offer, cents, raising: raising),
+        replacingOwnPrice: offer.canConfirmTotal,
+        onSend: (cents) => _sendCounter(
+          offer,
+          cents,
+          raising: raising,
+          shownTravelerTotal: perspective.isTraveler
+              ? offer.travelerTotal
+              : null,
+        ),
       ),
     );
   }
@@ -347,6 +377,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     Offer offer,
     int cents, {
     bool raising = false,
+    Money? shownTravelerTotal,
   }) async {
     setState(() {
       _busy = true;
@@ -363,6 +394,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         await repository.counter(
           offerId: offer.id,
           travelerRewardEurCents: cents,
+          shownTravelerTotal: shownTravelerTotal,
         );
       }
       if (!mounted) return null;
@@ -440,14 +472,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                     compact: true,
                   )
                 else ...[
-                  _CurrentOffer(
-                    offer: current,
-                    viewerId: account.id,
-                    perspective: perspective,
-                    updated: _updatedOfferId == current.id,
-                    onDeadlinePassed: () => refreshVolatileState(ref),
-                  ),
-                  const SizedBox(height: AppSpace.xl),
                   if (_refusal case final refusal?
                       when refusal.offerId == current.id) ...[
                     _RefusalNotice(
@@ -457,6 +481,14 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                     ),
                     const SizedBox(height: AppSpace.xl),
                   ],
+                  _CurrentOffer(
+                    offer: current,
+                    viewerId: account.id,
+                    perspective: perspective,
+                    updated: _updatedOfferId == current.id,
+                    onDeadlinePassed: () => refreshVolatileState(ref),
+                  ),
+                  const SizedBox(height: AppSpace.xl),
                 ],
 
                 _History(
@@ -474,6 +506,11 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         busy: _busy,
         disabled: _busy || _acceptPending,
         onAccept: _accept,
+        onConfirmTotal: _confirmTotal,
+        awaitingConfirmationId:
+            _refusal?.error.code == ApiErrorCode.travelerConfirmationRequired
+            ? _refusal?.offerId
+            : null,
         onCounter: _counter,
         onDecline: _decline,
         onWithdraw: _withdraw,
@@ -650,7 +687,9 @@ class _CurrentOffer extends StatelessWidget {
     // A pending offer's Boost is still the sender's to change. Say so, once,
     // rather than let a figure move without explanation.
     final provisionalBoostNote =
-        hasBoost && offer.boostTermsStatus == BoostTermsStatus.provisional
+        hasBoost &&
+            !offer.canConfirmTotal &&
+            offer.boostTermsStatus == BoostTermsStatus.provisional
         ? (isSender
               ? l.offerBoostIncludedSender(boost!.format(locale))
               : l.offerBoostIncludedTraveler(boost!.format(locale)))
@@ -861,6 +900,8 @@ class _RefusalNotice extends StatelessWidget {
     final String message;
 
     switch (error.code) {
+      case ApiErrorCode.travelerConfirmationRequired:
+        message = l.offerTravelerMustConfirm;
       case ApiErrorCode.payoutPreferenceRequired when isSender:
         message = l.offerPayoutCurrencySender;
       case ApiErrorCode.payoutPreferenceRequired:
@@ -1037,6 +1078,8 @@ class _Actions extends ConsumerWidget {
     required this.busy,
     required this.disabled,
     required this.onAccept,
+    required this.onConfirmTotal,
+    required this.awaitingConfirmationId,
     required this.onCounter,
     required this.onDecline,
     required this.onWithdraw,
@@ -1047,6 +1090,8 @@ class _Actions extends ConsumerWidget {
   final bool busy;
   final bool disabled;
   final Future<void> Function(Offer) onAccept;
+  final Future<void> Function(Offer) onConfirmTotal;
+  final int? awaitingConfirmationId;
   final Future<void> Function(Offer) onCounter;
   final Future<void> Function(Offer) onDecline;
   final Future<void> Function(Offer) onWithdraw;
@@ -1065,14 +1110,33 @@ class _Actions extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (offer.travelerTotal case final total?
+            when offer.canConfirmTotal) ...[
+          InfoNotice(
+            message: l.offerLoweredBoost(
+              total.format(Localizations.localeOf(context)),
+            ),
+            icon: Icons.price_change_outlined,
+            tone: StatusTone.action,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.actionConfirm,
+            isLoading: busy,
+            onPressed: disabled ? null : () => onConfirmTotal(offer),
+          ),
+        ],
         if (offer.canAccept)
           AppButton(
             label: l.offerAccept,
             isLoading: busy,
-            onPressed: disabled ? null : () => onAccept(offer),
+            onPressed: disabled || awaitingConfirmationId == offer.id
+                ? null
+                : () => onAccept(offer),
           ),
         if (offer.canCounter) ...[
-          if (offer.canAccept) const SizedBox(height: AppSpace.sm),
+          if (offer.canAccept || offer.canConfirmTotal)
+            const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerProposeAnotherPrice,
             variant: AppButtonVariant.secondary,
@@ -1096,7 +1160,8 @@ class _Actions extends ConsumerWidget {
           ),
         ],
         if (offer.canWithdraw) ...[
-          if (offer.canRaise) const SizedBox(height: AppSpace.sm),
+          if (offer.canRaise || offer.canCounter)
+            const SizedBox(height: AppSpace.sm),
           AppButton(
             label: l.offerWithdraw,
             variant: AppButtonVariant.tertiary,
@@ -1160,6 +1225,7 @@ class _CounterSheet extends StatefulWidget {
     this.current,
     this.boost,
     this.raising = false,
+    this.replacingOwnPrice = false,
   });
 
   final MoneyPerspective perspective;
@@ -1170,6 +1236,7 @@ class _CounterSheet extends StatefulWidget {
 
   /// The sender replaces their own waiting offer instead of answering one.
   final bool raising;
+  final bool replacingOwnPrice;
 
   /// Sends the amount. A returned message is shown under the field and the
   /// sheet stays open; null closes it.
@@ -1213,6 +1280,10 @@ class _CounterSheetState extends State<_CounterSheet> {
     // The server refuses a raise that does not beat the waiting offer; this
     // says the same thing without a round trip.
     final current = widget.current;
+    if (widget.replacingOwnPrice && cents == current?.minorUnits) {
+      setState(() => _error = l.offerChooseDifferentPrice);
+      return;
+    }
     if (widget.raising && current != null && cents <= current.minorUnits) {
       setState(() => _error = l.offerMoreThan(current.format(locale)));
       return;

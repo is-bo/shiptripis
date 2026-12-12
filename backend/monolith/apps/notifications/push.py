@@ -530,13 +530,13 @@ _STATUS_PUSH_COPY: dict[
         ),
         "ar": ("انتهت صلاحية العرض", "لم يتم الرد عليه في الوقت المحدد. لم يُحجز أو يُدفع أي شيء."),
     },
-    # O2: the sender raised their waiting offer. No amount and no place on the
-    # lock screen; the app reads them from the negotiation.
     ("offer.updated", "offer_total_changed"): {
         "en": ("Review your total", "The sender lowered the Boost. Open Wassla to review your new total."),
         "fr": ("Vérifiez votre total", "L’expéditeur a réduit le Boost. Ouvrez Wassla pour vérifier votre nouveau total."),
         "ar": ("راجع المبلغ الإجمالي", "خفّض المرسل قيمة التعزيز. افتح Wassla لمراجعة المبلغ الإجمالي الجديد."),
     },
+    # O2: the sender raised their waiting offer. No amount and no place on the
+    # lock screen; the app reads them from the negotiation.
     ("offer.updated", "raised"): {
         "en": ("Offer raised", "The sender raised their offer. Open Wassla to review it."),
         "fr": (

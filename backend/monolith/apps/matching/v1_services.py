@@ -41,7 +41,7 @@ from .offer_deadlines import (
     response_deadline,
     schedule_deadline_jobs,
 )
-from .offer_economics import commitment_terms, needs_traveler_confirmation
+from .offer_economics import commitment_terms, needs_traveler_confirmation, total_change_key
 from .policy import Phase2Policy
 
 
@@ -1003,6 +1003,7 @@ def counter_offer(
     pending_offer: Offer,
     actor: User,
     traveler_reward_eur_cents: int,
+    shown_traveler_total_minor: int | None = None,
 ) -> Offer:
     return _replace_pending_offer(
         pending_offer=pending_offer,
@@ -1010,6 +1011,7 @@ def counter_offer(
         traveler_reward_eur_cents=traveler_reward_eur_cents,
         note="",
         raising=False,
+        shown_traveler_total_minor=shown_traveler_total_minor,
     )
 
 
@@ -1028,6 +1030,7 @@ def raise_offer(
         traveler_reward_eur_cents=traveler_reward_eur_cents,
         note=note,
         raising=True,
+        shown_traveler_total_minor=None,
     )
 
 
@@ -1041,8 +1044,13 @@ def _current_terms(offer: Offer, request_row: DeliveryRequest) -> DealTermsSnaps
 
 
 def _refuse_unauthorized_replacement(
-    current: Offer, match: Match, actor: User, *, raising: bool,
+    current: Offer,
+    match: Match,
+    actor: User,
+    *,
+    raising: bool,
     traveler_reward_eur_cents: int,
+    shown_traveler_total_minor: int | None,
 ) -> None:
     if raising:
         if (
@@ -1052,24 +1060,41 @@ def _refuse_unauthorized_replacement(
             raise OfferAuthorizationError(
                 "Only the sender may raise their own waiting offer."
             )
-    else:
-        if actor.id not in (match.sender_id, match.traveler_id):
-            raise OfferAuthorizationError("Only a party may counter this offer.")
-        if current.proposer_id == actor.id:
-            # Withdrawal closes the whole match. A traveler may replace a
-            # counter only after a cut and only with a different base price.
-            if (
-                actor.id == match.traveler_id
-                and current.traveler_seen_total_minor is not None
-                and current.traveler_reward_minor != traveler_reward_eur_cents
-                and match.status == Match.Status.PENDING
-                and match.parcel.status == ParcelRequest.Status.OPEN
-                and needs_traveler_confirmation(
-                    current, _current_terms(current, match.parcel.deliveryrequest).traveler_total_minor
-                )
-            ):
-                return
-            raise OfferAuthorizationError("The proposer cannot counter their own offer.")
+    elif actor.id not in (match.sender_id, match.traveler_id):
+        raise OfferAuthorizationError("Only a party may counter this offer.")
+
+    _refuse_blocked(match.sender_id, match.traveler_id)
+    _refuse_lapsed(current, at=timezone.now())
+    if raising:
+        return
+    own = current.proposer_id == actor.id
+    if (
+        actor.id == match.traveler_id
+        and (own or shown_traveler_total_minor is not None)
+        and current.economics_version == Offer.EconomicsVersion.V1_EUR
+        and current.status == Offer.Status.PENDING
+        and match.status == Match.Status.PENDING
+        and match.parcel.status == ParcelRequest.Status.OPEN
+    ):
+        # The sheet displays the previous offer and its Boost. Do not
+        # silently replace it with a counter based on a different Boost.
+        terms = _current_terms(current, match.parcel.deliveryrequest)
+        if shown_traveler_total_minor is not None:
+            _confirm_committed_economics(
+                terms, OfferEconomicsConfirmation(
+                    traveler_total_minor=shown_traveler_total_minor
+                ),
+            )
+        # Withdrawal closes the match. Only a cut permits the traveler
+        # to replace their own counter, and only at a different price.
+        if (
+            own
+            and current.traveler_reward_minor != traveler_reward_eur_cents
+            and needs_traveler_confirmation(current, terms.traveler_total_minor)
+        ):
+            return
+    if own:
+        raise OfferAuthorizationError("The proposer cannot counter their own offer.")
 
 
 def _refuse_not_higher(current: Offer, reward_eur_cents: int) -> None:
@@ -1087,17 +1112,18 @@ def _replace_pending_offer(
     traveler_reward_eur_cents: int,
     note: str,
     raising: bool,
+    shown_traveler_total_minor: int | None,
 ) -> Offer:
     current = Offer.objects.select_related(
         "match", "match__parcel", "match__journey"
     ).get(pk=pending_offer.pk)
     match = current.match
     _refuse_unauthorized_replacement(
-        current, match, actor, raising=raising,
+        current, match, actor,
+        raising=raising,
         traveler_reward_eur_cents=traveler_reward_eur_cents,
+        shown_traveler_total_minor=shown_traveler_total_minor,
     )
-    _refuse_blocked(match.sender_id, match.traveler_id)
-    _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
         raise OfferNotPending("The offer is no longer pending.")
     if match.status != Match.Status.PENDING:
@@ -1132,6 +1158,7 @@ def _replace_pending_offer(
         traveler_reward_eur_cents=traveler_reward_eur_cents,
         note=note,
         raising=raising,
+        shown_traveler_total_minor=shown_traveler_total_minor,
         replay_provider=replay_provider,
     )
 
@@ -1196,15 +1223,16 @@ def _replace_pending_offer_locked(
     traveler_reward_eur_cents: int,
     note: str,
     raising: bool,
+    shown_traveler_total_minor: int | None,
     replay_provider: RouteProvider,
 ) -> Offer:
     request_row, match, current = _lock_pending_offer(pending_offer_id)
     _refuse_unauthorized_replacement(
-        current, match, actor, raising=raising,
+        current, match, actor,
+        raising=raising,
         traveler_reward_eur_cents=traveler_reward_eur_cents,
+        shown_traveler_total_minor=shown_traveler_total_minor,
     )
-    _refuse_blocked(match.sender_id, match.traveler_id)
-    _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
         raise OfferNotPending("The offer is no longer pending.")
     if match.status != Match.Status.PENDING:
@@ -1526,7 +1554,7 @@ def _accept_offer_locked(
                 "status": "offer_total_changed",
             },
             targets=[match.traveler_id],
-            idempotency_key=f"confirm-total:{current.pk}:{terms.traveler_total_minor}",
+            idempotency_key=total_change_key(current.pk, terms.traveler_total_minor),
         )
         return OfferTravelerConfirmationRequired(
             "The traveler must confirm the new total first."

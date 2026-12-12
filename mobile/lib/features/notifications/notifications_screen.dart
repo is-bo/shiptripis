@@ -419,6 +419,9 @@ class _Row extends StatelessWidget {
   ) {
     final l = L.of(context);
     return switch (notification.channel) {
+      NotificationChannel.offerUpdated
+          when notification.payload['kind'] == 'offer_total_changed' =>
+        (l.notificationOfferTotalChanged, Icons.price_change_outlined),
       NotificationChannel.offerCreated ||
       NotificationChannel.offerUpdated ||
       NotificationChannel.offerEconomicsChanged ||
