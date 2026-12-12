@@ -17,15 +17,15 @@
   </header>
 
   <div class="st-alert st-alert-info">
-    <strong>A report changes nothing on its own</strong>
-    <span>The delivery, its money and its codes are exactly as they were. Money moves only through a dispute, a cancellation or a recorded no-show.</span>
+    <strong>Check the report with both people</strong>
+    <span>Reporting or closing a problem leaves the delivery, codes, refunds and payouts unchanged. Review any cancellation, no-show or dispute separately.</span>
   </div>
 
   {% if no_show_link %}
   <section class="st-card st-decision-card">
     <p class="st-eyebrow">No-show report</p>
     <h2>Decide whether the {{ no_show_link.party }} failed to come</h2>
-    <p class="st-muted">Talk to both people first. Recording a no-show uses the existing rule: a traveler no-show refunds the sender in full; a sender no-show is recorded without a refund. Recording it closes this report.</p>
+    <p class="st-muted">Check the no-show decision and its financial effects before confirming. Recording a no-show closes this report.</p>
     <div class="st-split-actions"><a class="button" href="{{ no_show_link.url }}">{{ no_show_link.label }}</a></div>
   </section>
   {% endif %}
@@ -38,17 +38,29 @@
       <dl class="st-facts">
         <div><dt>Sender</dt><dd>{% person_link deal.sender "problems" %}<small>{{ deal.sender.email }}</small></dd></div>
         <div><dt>Traveler</dt><dd>{% person_link deal.traveler "problems" %}<small>{{ deal.traveler.email }}</small></dd></div>
+        <div><dt>Reported</dt><dd>{{ problem.created_at|date:"d M Y, H:i" }}</dd></div>
+        {% if problem.stage %}<div><dt>Stage at report</dt><dd>{{ problem.get_stage_display }}</dd></div>{% endif %}
         <div><dt>Delivery state</dt><dd>{{ deal.get_status_display }}</dd></div>
         <div><dt>Agreed pickup</dt><dd>{{ deal.agreed_pickup_at|date:"d M Y, H:i"|default:"Not recorded" }}</dd></div>
         <div><dt>Pickup confirmed</dt><dd>{{ deal.pickup_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
       </dl>
-      <div class="st-split-actions"><a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' deal.pk %}">Open the full Deal</a></div>
+      {% if can_view_photo %}
+      <form method="post" class="st-form">{% csrf_token %}
+        <input type="hidden" name="action" value="view_photo">
+        <button type="submit">View private photo</button>
+        <p class="st-muted">Opening this photo is recorded in the audit log.</p>
+      </form>
+      {% endif %}
+      <div class="st-split-actions"><a class="button st-button-quiet" href="{% url 'admin_console:deal-detail' deal.pk %}">Open delivery</a></div>
     </section>
 
     <section class="st-card">
       <p class="st-eyebrow">Handling</p>
       <h2>Who has looked at it</h2>
       <dl class="st-facts">
+        {% if problem.claim_eur_cents %}
+        <div><dt>Parcel value claimed</dt><dd>{{ problem.claim_eur_cents|eur }}<small>{{ problem.get_claim_outcome_display }}</small></dd></div>
+        {% endif %}
         <div><dt>Went to staff</dt><dd>{{ problem.escalated_at|date:"d M Y, H:i"|default:"Not escalated" }}</dd></div>
         <div><dt>Acknowledged</dt><dd>{% if problem.acknowledged_at %}{{ problem.acknowledged_at|date:"d M Y, H:i" }}<small>{{ problem.acknowledged_by.email }} &middot; {{ problem.acknowledged_reason }}</small>{% else %}Not yet{% endif %}</dd></div>
         <div><dt>Closed</dt><dd>{% if problem.closed_at %}{{ problem.closed_at|date:"d M Y, H:i" }}<small>{{ problem.closed_by.email }} &middot; {{ problem.closed_reason }}</small>{% else %}Not yet{% endif %}</dd></div>
@@ -63,7 +75,7 @@
     <section class="st-card">
       <p class="st-eyebrow">Audited action</p>
       <h2>Acknowledge</h2>
-      <p class="st-muted">Say that staff are on it. The parties see the new state, not your reason.</p>
+      <p class="st-muted">Let both people know staff are reviewing this report.</p>
       <form method="post" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="acknowledge">
         {{ acknowledge_form.as_p }}
@@ -75,7 +87,7 @@
     <section class="st-card">
       <p class="st-eyebrow">Audited action</p>
       <h2>Close</h2>
-      <p class="st-muted">Close the report when nothing more is needed. The delivery is not changed.</p>
+      <p class="st-muted">Close the report once the review is complete.</p>
       <form method="post" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="close">
         {{ close_form.as_p }}

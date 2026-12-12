@@ -4,8 +4,8 @@
 
 \restrict hejtstScwNHMgDhNjts1vtBNUeTYvBs0r6DZX2KbQgdevabQz6mSmHS9N6zk0ga
 
--- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
--- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+-- Dumped from database version 16.2
+-- Dumped by pg_dump version 16.2
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -3792,10 +3792,21 @@ CREATE TABLE public.problems_shipment_problem (
     closed_by_audit_id uuid,
     deal_id bigint NOT NULL,
     reported_by_id bigint NOT NULL,
+    claim_eur_cents bigint,
+    claim_outcome character varying(12) NOT NULL,
+    photo_attached_at timestamp with time zone,
+    photo_bucket character varying(64) NOT NULL,
+    photo_deleted_at timestamp with time zone,
+    photo_key character varying(255) NOT NULL,
+    photo_sha256 character varying(64) NOT NULL,
+    stage character varying(16) NOT NULL,
     CONSTRAINT problems_acknowledged_consistent CHECK ((((acknowledged_at IS NULL) AND (acknowledged_by_id IS NULL) AND ((acknowledged_reason)::text = ''::text)) OR ((acknowledged_at IS NOT NULL) AND (acknowledged_by_id IS NOT NULL) AND (NOT ((acknowledged_reason)::text = ''::text))))),
     CONSTRAINT problems_acknowledged_has_decision CHECK (((NOT ((status)::text = 'acknowledged'::text)) OR (acknowledged_at IS NOT NULL))),
+    CONSTRAINT problems_claim_consistent CHECK ((((claim_eur_cents IS NULL) AND ((claim_outcome)::text = ''::text)) OR ((claim_eur_cents > 0) AND (claim_eur_cents IS NOT NULL) AND ((reporter_role)::text = 'sender'::text) AND ((((claim_outcome)::text = 'pending'::text) AND (NOT ((status)::text = 'closed'::text))) OR (((claim_outcome)::text = ANY ((ARRAY['recorded'::character varying, 'declined'::character varying])::text[])) AND ((status)::text = 'closed'::text)))))),
     CONSTRAINT problems_closed_consistent CHECK (((((status)::text = 'closed'::text) AND (closed_at IS NOT NULL) AND (closed_by_id IS NOT NULL) AND (NOT ((closed_reason)::text = ''::text))) OR ((NOT ((status)::text = 'closed'::text)) AND (closed_at IS NULL) AND (closed_by_id IS NULL) AND ((closed_reason)::text = ''::text)))),
-    CONSTRAINT problems_escalated_has_time CHECK (((NOT ((status)::text = 'escalated'::text)) OR (escalated_at IS NOT NULL)))
+    CONSTRAINT problems_escalated_has_time CHECK (((NOT ((status)::text = 'escalated'::text)) OR (escalated_at IS NOT NULL))),
+    CONSTRAINT problems_refusal_at_pickup CHECK (((NOT ((kind)::text = 'pickup_refused'::text)) OR (((reporter_role)::text = 'traveler'::text) AND ((stage)::text = 'before_pickup'::text) AND (NOT (note = ''::text))))),
+    CONSTRAINT problems_shipment_problem_claim_eur_cents_check CHECK ((claim_eur_cents >= 0))
 );
 
 

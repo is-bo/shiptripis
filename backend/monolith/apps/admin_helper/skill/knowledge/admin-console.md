@@ -186,7 +186,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Change state (Open, Awaiting evidence, Under review): manage_disputes (Ops, Trust, Super), optional note.
 - Resolve: resolve_disputes (Finance, Super). Resolutions: Full sender refund, Full traveler payout, Partial split (sender refund amount required; traveler payout optional). The page first shows a preview of the money, then needs an explicit confirm ("Confirm the financial consequence before resolving."). Audited as `dispute.resolved`.
 - Open an evidence file: view_evidence (Trust, Super); each open is audited (`dispute.evidence_viewed`).
-- Problems (reports parties made on a delivery): kinds sender did not come, traveler did not come, recipient unavailable, parcel does not match, parcel damaged, trip cancelled or delayed, customs delay, other. States: Open, Escalated to staff, Acknowledged, Closed. Escalated at once for parcel damaged, parcel mismatch, sender did not come, traveler did not come. Staff Acknowledge or Close with a reason (manage_disputes). Closing does not change the delivery or money. A live no-show report has a "Record a no-show" link.
+- Problems lists delivery reports with their incident stage. Pickup refusals, parcel incidents, mismatches, damage and no-shows go to staff immediately. Managers may acknowledge or close with an internal reason. A claim requires a separate recorded or declined outcome at closure. A private photo requires both `manage_disputes` and `view_evidence`. Neither reporting nor closing changes money. The no-show decision is separate.
 <!-- src: backend/monolith/apps/admin_panel/console_views.py, console_forms.py, console_problems.py, apps/problems/models.py -->
 
 ## How do reported reviews work?

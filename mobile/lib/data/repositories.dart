@@ -12,6 +12,8 @@
 /// does not, that is a backend finding, not a place to improvise.
 library;
 
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +21,7 @@ import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../core/api/error_codes.dart';
 import '../core/env/app_config.dart';
+import '../core/media/photo_prepare.dart' show extensionFor;
 import '../core/money/money.dart';
 import '../core/session/session.dart';
 import '../domain/boost.dart';
@@ -1750,27 +1753,69 @@ class ProblemRepository {
 
   /// Both people read every report on their delivery, and the server says
   /// which kinds can be reported now.
-  Future<DealProblems> forDeal(int dealId, {CancelToken? cancelToken}) async =>
-      DealProblems.fromJson(
-        await _api.getObject(
-          '/api/deals/$dealId/problems',
-          cancelToken: cancelToken,
-        ),
+  Future<DealProblems> forDeal(int dealId, {CancelToken? cancelToken}) async {
+    final body = await _api.getObject(
+      '/api/deals/$dealId/problems',
+      cancelToken: cancelToken,
+    );
+    final problems = DealProblems.fromJson(body);
+    // The sheet uses the deal ID from this read for both report and photo.
+    if (problems.dealId != dealId) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The problem list did not match the delivery.',
       );
+    }
+    return problems;
+  }
 
-  /// Idempotent: the same person reporting the same kind again gets the live
-  /// report back. A report changes no status and moves no money.
+  /// Repeating a report returns the existing one. A different claim or
+  /// refusal reason must be reviewed instead of overwriting the first.
   Future<ShipmentProblem?> report({
     required int dealId,
     required ProblemKind kind,
     String note = '',
+    int? claimEurCents,
   }) async {
     final body = await _api.postObject(
       '/api/deals/$dealId/problems',
-      body: {'kind': kind.wire, 'note': note.trim()},
+      body: {
+        'kind': kind.wire,
+        'note': note.trim(),
+        'claim_eur_cents': ?claimEurCents,
+      },
     );
     final row = readObject(body['problem']);
     return row == null ? null : ShipmentProblem.maybe(row);
+  }
+
+  Future<void> addPhoto({
+    required int dealId,
+    required int problemId,
+    required Uint8List bytes,
+    required String type,
+  }) async {
+    final body = await _api.upload(
+      '/api/deals/$dealId/problems/$problemId/photo',
+      form: FormData.fromMap({
+        'photo': MultipartFile.fromBytes(
+          bytes,
+          filename: 'photo.${extensionFor(type)}',
+          contentType: DioMediaType.parse(type),
+        ),
+      }),
+    );
+    final receipt = readObject(body['problem']);
+    if (receipt?['id'] != problemId ||
+        receipt?['reported_by_me'] != true ||
+        receipt?['has_photo'] != true) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The incident photo was not confirmed.',
+      );
+    }
   }
 }
 
