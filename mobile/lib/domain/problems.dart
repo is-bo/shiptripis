@@ -10,6 +10,7 @@
 /// Routes (L9A): `GET` and `POST /api/deals/<id>/problems`.
 library;
 
+import '../core/money/money.dart';
 import 'json.dart';
 
 enum ProblemKind {
@@ -18,6 +19,12 @@ enum ProblemKind {
   recipientUnavailable,
   parcelMismatch,
   parcelDamaged,
+  pickupRefused,
+  parcelLost,
+  parcelStolen,
+  parcelSeized,
+  parcelDelayed,
+  notDelivered,
   tripDisrupted,
   customsDelay,
   other;
@@ -28,6 +35,12 @@ enum ProblemKind {
     'recipient_unavailable' => recipientUnavailable,
     'parcel_mismatch' => parcelMismatch,
     'parcel_damaged' => parcelDamaged,
+    'pickup_refused' => pickupRefused,
+    'parcel_lost' => parcelLost,
+    'parcel_stolen' => parcelStolen,
+    'parcel_seized' => parcelSeized,
+    'parcel_delayed' => parcelDelayed,
+    'not_delivered' => notDelivered,
     'trip_disrupted' => tripDisrupted,
     'customs_delay' => customsDelay,
     'other' => other,
@@ -40,6 +53,12 @@ enum ProblemKind {
     recipientUnavailable => 'recipient_unavailable',
     parcelMismatch => 'parcel_mismatch',
     parcelDamaged => 'parcel_damaged',
+    pickupRefused => 'pickup_refused',
+    parcelLost => 'parcel_lost',
+    parcelStolen => 'parcel_stolen',
+    parcelSeized => 'parcel_seized',
+    parcelDelayed => 'parcel_delayed',
+    notDelivered => 'not_delivered',
     tripDisrupted => 'trip_disrupted',
     customsDelay => 'customs_delay',
     other => 'other',
@@ -75,6 +94,10 @@ class ShipmentProblem {
     required this.status,
     required this.reportedByMe,
     required this.note,
+    this.stage,
+    this.claim,
+    this.claimOutcome,
+    this.hasPhoto = false,
     this.createdAt,
     this.closedAt,
   });
@@ -91,6 +114,12 @@ class ShipmentProblem {
       status: ProblemStatus.parse(json['status']),
       reportedByMe: readBool(json['reported_by_me']),
       note: readText(json['note']),
+      stage: readString(json['stage']),
+      claim: readBool(json['reported_by_me'])
+          ? Money.eurCentsOrNull(json['claim_eur_cents'])
+          : null,
+      claimOutcome: readString(json['claim_outcome']),
+      hasPhoto: readBool(json['has_photo']),
       createdAt: readDate(json['created_at']),
       closedAt: readDate(json['closed_at']),
     );
@@ -105,6 +134,10 @@ class ShipmentProblem {
 
   /// Shown to both people.
   final String note;
+  final String? stage;
+  final Money? claim;
+  final String? claimOutcome;
+  final bool hasPhoto;
   final DateTime? createdAt;
   final DateTime? closedAt;
 }
@@ -133,6 +166,8 @@ class DealProblems {
     required this.canReportNoShow,
     required this.noShowReason,
     required this.reportableKinds,
+    required this.claimableKinds,
+    required this.photoKinds,
     required this.reports,
     this.noShowAvailableAt,
   });
@@ -145,13 +180,17 @@ class DealProblems {
     canReportNoShow: readBool(json['can_report_no_show']),
     noShowReason: NoShowReason.parse(json['no_show_reason']),
     noShowAvailableAt: readDate(json['no_show_available_at']),
-    reportableKinds: readStringList(
-      json['reportable_kinds'],
-    ).map(ProblemKind.parse).nonNulls.toList(growable: false),
+    reportableKinds: _kinds(json['reportable_kinds']),
+    claimableKinds: _kinds(json['claimable_kinds']),
+    photoKinds: _kinds(json['photo_kinds']),
     reports: readObjectList(
       json['results'],
     ).map(ShipmentProblem.maybe).nonNulls.toList(growable: false),
   );
+
+  static List<ProblemKind> _kinds(Object? raw) => readStringList(
+    raw,
+  ).map(ProblemKind.parse).nonNulls.toList(growable: false);
 
   final int dealId;
   final bool isSender;
@@ -166,6 +205,14 @@ class DealProblems {
   /// The general kinds the delivery takes now. Empty outside the reportable
   /// statuses.
   final List<ProblemKind> reportableKinds;
+  final List<ProblemKind> claimableKinds;
+  final List<ProblemKind> photoKinds;
+
+  List<ProblemKind> get generalKinds => [
+    for (final kind in reportableKinds)
+      if (!kind.isNoShow && kind != ProblemKind.pickupRefused) kind,
+  ];
+
   final List<ShipmentProblem> reports;
 
   /// A live report of the no-show kind made by this viewer.

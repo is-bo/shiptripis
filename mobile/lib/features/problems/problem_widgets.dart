@@ -7,13 +7,20 @@
 /// (`DealProblems`): there is no clock and no status test on the phone.
 library;
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/media/photo_prepare.dart' show sniffImageType;
+import '../../core/media/pick_blocked_message.dart';
+import '../../core/media/pick_guard.dart';
+import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -38,6 +45,12 @@ String problemKindLabel(L l, ProblemKind kind) => switch (kind) {
   ProblemKind.parcelDamaged => l.problemKindParcelDamaged,
   ProblemKind.tripDisrupted => l.problemKindTripDisrupted,
   ProblemKind.customsDelay => l.problemKindCustomsDelay,
+  ProblemKind.pickupRefused => l.problemKindPickupRefused,
+  ProblemKind.parcelLost => l.problemKindParcelLost,
+  ProblemKind.parcelStolen => l.problemKindParcelStolen,
+  ProblemKind.parcelSeized => l.problemKindParcelSeized,
+  ProblemKind.parcelDelayed => l.problemKindParcelDelayed,
+  ProblemKind.notDelivered => l.problemKindNotDelivered,
   ProblemKind.other => l.problemKindOther,
 };
 
@@ -49,6 +62,12 @@ IconData _kindIcon(ProblemKind kind) => switch (kind) {
   ProblemKind.parcelDamaged => Icons.broken_image_outlined,
   ProblemKind.tripDisrupted => Icons.flight_land_rounded,
   ProblemKind.customsDelay => Icons.assured_workload_outlined,
+  ProblemKind.pickupRefused => Icons.do_not_disturb_alt_outlined,
+  ProblemKind.parcelLost => Icons.search_off,
+  ProblemKind.parcelStolen => Icons.lock_open_outlined,
+  ProblemKind.parcelSeized => Icons.gavel_outlined,
+  ProblemKind.parcelDelayed => Icons.schedule_outlined,
+  ProblemKind.notDelivered => Icons.inventory_2_outlined,
   ProblemKind.other => Icons.more_horiz_rounded,
 };
 
@@ -87,7 +106,11 @@ String? problemFailureMessage(L l, ApiException error) {
   }
   return switch (error.code.raw) {
     'no_show_report_not_allowed' => l.problemErrorNoShowClosed,
+    'problem_kind_not_allowed_for_role' ||
     'problem_report_not_allowed' => l.problemErrorNotAllowed,
+    'problem_claim_invalid' => l.problemClaimInvalid,
+    'problem_report_conflict' => l.problemDuplicate,
+    'reason_required' => l.problemRefuseReason,
     'problem_note_too_long' => l.problemErrorNoteTooLong,
     'not_a_party' => l.stateForbiddenBody,
     _ => null,
@@ -150,9 +173,8 @@ class NoShowBlock extends ConsumerWidget {
           variant: AppButtonVariant.secondary,
           onPressed: () => showProblemSheet(
             context,
-            dealId: deal.id,
-            kinds: [problems.noShowKind],
-            noShow: true,
+            problems: problems,
+            fixedKind: problems.noShowKind,
           ),
         ),
       ],
@@ -164,6 +186,35 @@ class NoShowBlock extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
+      ),
+    );
+  }
+}
+
+class RefuseParcelAction extends ConsumerWidget {
+  const RefuseParcelAction({required this.dealId, super.key});
+
+  final int dealId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final problems = ref.watch(dealProblemsProvider(dealId)).value;
+    if (problems == null ||
+        problems.isSender ||
+        !problems.reportableKinds.contains(ProblemKind.pickupRefused)) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+      child: AppButton(
+        label: L.of(context).problemRefuseAction,
+        icon: _kindIcon(ProblemKind.pickupRefused),
+        variant: AppButtonVariant.secondary,
+        onPressed: () => showProblemSheet(
+          context,
+          problems: problems,
+          fixedKind: ProblemKind.pickupRefused,
+        ),
       ),
     );
   }
@@ -244,10 +295,7 @@ class ProblemsSection extends ConsumerWidget {
     final problems = ref.watch(dealProblemsProvider(dealId)).value;
     if (problems == null) return const SizedBox.shrink();
 
-    final general = [
-      for (final kind in problems.reportableKinds)
-        if (!kind.isNoShow) kind,
-    ];
+    final general = problems.generalKinds;
     if (problems.reports.isEmpty && general.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -261,7 +309,7 @@ class ProblemsSection extends ConsumerWidget {
           if (problems.reports.isNotEmpty) ...[
             SectionHeader(title: l.problemsTitle),
             for (final report in problems.reports) ...[
-              _ReportCard(report: report),
+              _ReportCard(report: report, problems: problems),
               const SizedBox(height: AppSpace.sm),
             ],
           ],
@@ -271,8 +319,7 @@ class ProblemsSection extends ConsumerWidget {
               label: l.problemReportAction,
               icon: Icons.report_problem_outlined,
               variant: AppButtonVariant.tertiary,
-              onPressed: () =>
-                  showProblemSheet(context, dealId: dealId, kinds: general),
+              onPressed: () => showProblemSheet(context, problems: problems),
             ),
           ],
           ContactSupportButton(trackingNumber: trackingNumber),
@@ -283,7 +330,9 @@ class ProblemsSection extends ConsumerWidget {
 }
 
 class _ReportCard extends StatelessWidget {
-  const _ReportCard({required this.report});
+  const _ReportCard({required this.report, required this.problems});
+
+  final DealProblems problems;
 
   final ShipmentProblem report;
 
@@ -331,6 +380,12 @@ class _ReportCard extends StatelessWidget {
                     report.reportedByMe
                         ? l.problemReportedByYou
                         : l.problemReportedByOther,
+                    ?switch (report.stage) {
+                      'before_pickup' => l.problemBeforePickup,
+                      'in_transit' => l.problemInTransit,
+                      'delivered' => l.problemDelivered,
+                      _ => null,
+                    },
                     if (report.createdAt != null)
                       LocaleFormats.dateTime(locale, report.createdAt!),
                   ].join(' · '),
@@ -342,6 +397,36 @@ class _ReportCard extends StatelessWidget {
               const SizedBox(height: AppSpace.sm),
               Text(report.note.trim(), style: text.bodyMedium),
             ],
+            if (report.claim case final claim?) ...[
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                [
+                  switch (report.claimOutcome) {
+                    'recorded' => l.problemClaimRecorded,
+                    'declined' => l.problemClaimDeclined,
+                    _ => l.problemClaimPending,
+                  },
+                  claim.format(locale),
+                ].join(' · '),
+                style: text.bodyMedium,
+              ),
+            ],
+            if (report.reportedByMe && report.hasPhoto) ...[
+              const SizedBox(height: AppSpace.sm),
+              Text(l.problemPhotoAttached, style: text.bodySmall),
+            ] else if (report.reportedByMe &&
+                report.status.isLive &&
+                problems.photoKinds.contains(report.kind))
+              AppButton(
+                label: l.disputeAddPhoto,
+                icon: Icons.add_a_photo_outlined,
+                variant: AppButtonVariant.tertiary,
+                onPressed: () => showProblemSheet(
+                  context,
+                  problems: problems,
+                  existing: report,
+                ),
+              ),
           ],
         ),
       ),
@@ -353,83 +438,211 @@ class _ReportCard extends StatelessWidget {
 // The sheet
 // ---------------------------------------------------------------------------
 
-/// The no-show goes straight to the note, with its one kind; the general
-/// report lists [kinds] and waits for a choice, even when only one is offered.
 Future<void> showProblemSheet(
   BuildContext context, {
-  required int dealId,
-  required List<ProblemKind> kinds,
-  bool noShow = false,
+  required DealProblems problems,
+  ProblemKind? fixedKind,
+  ShipmentProblem? existing,
 }) => showAppSheet<void>(
   context,
-  builder: (_) => _ProblemSheet(dealId: dealId, kinds: kinds, noShow: noShow),
+  builder: (_) => _ProblemSheet(
+    problems: problems,
+    fixedKind: fixedKind,
+    existing: existing,
+  ),
 );
 
 class _ProblemSheet extends ConsumerStatefulWidget {
-  const _ProblemSheet({
-    required this.dealId,
-    required this.kinds,
-    required this.noShow,
-  });
+  const _ProblemSheet({required this.problems, this.fixedKind, this.existing});
 
-  final int dealId;
-  final List<ProblemKind> kinds;
-  final bool noShow;
+  final DealProblems problems;
+  final ProblemKind? fixedKind;
+  final ShipmentProblem? existing;
 
   @override
   ConsumerState<_ProblemSheet> createState() => _ProblemSheetState();
 }
 
 class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
-  static const _noteLimit = 1000;
-
   final _note = TextEditingController();
+  final _claim = TextEditingController();
+  late final AccountSession? _session;
+  late ShipmentProblem? _saved = widget.existing;
   ProblemKind? _kind;
+  ({Uint8List bytes, String type})? _photo;
   bool _busy = false;
   String? _error;
 
-  ProblemKind? get _chosen => widget.noShow ? widget.kinds.first : _kind;
+  ProblemKind? get _chosen => _saved?.kind ?? widget.fixedKind ?? _kind;
+  bool get _current =>
+      mounted &&
+      _session != null &&
+      ref.read(accountSessionProvider) == _session;
+  bool get _canClaim =>
+      widget.problems.isSender &&
+      widget.problems.claimableKinds.contains(_chosen);
+
+  @override
+  void initState() {
+    super.initState();
+    _session = ref.read(accountSessionProvider);
+  }
 
   @override
   void dispose() {
     _note.dispose();
+    _claim.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final kind = _chosen;
-    if (kind == null || _busy) return;
+  Future<void> _pick() async {
+    if (_busy || !_current) return;
     final l = L.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final navigator = Navigator.of(context);
+    final source = await showAppSheet<ImageSource>(
+      context,
+      builder: (_) => AppChoiceSheet<ImageSource>(
+        title: l.disputeAddPhoto,
+        selected: null,
+        options: [
+          AppSheetOption(
+            value: ImageSource.camera,
+            label: l.proofTakePhoto,
+            icon: Icons.photo_camera_outlined,
+          ),
+          AppSheetOption(
+            value: ImageSource.gallery,
+            label: l.requestItemPhotoFromGallery,
+            icon: Icons.photo_library_outlined,
+          ),
+        ],
+      ),
+    );
+    if (!_current || source == null) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref
-          .read(problemRepositoryProvider)
-          .report(dealId: widget.dealId, kind: kind, note: _note.text);
-      ref.invalidate(dealProblemsProvider(widget.dealId));
-      ref
-        ..invalidate(unreadNotificationsProvider)
-        ..invalidate(unreadActiveNotificationsProvider);
-      if (!mounted) return;
-      navigator.pop();
-      messenger?.showSnackBar(SnackBar(content: Text(l.problemSent)));
-    } on ApiException catch (error) {
-      // The window may have closed, or a pickup been confirmed: show what the
-      // server says is true now, behind the sentence.
-      if (error.isStale || error.code.raw.endsWith('_not_allowed')) {
-        ref.invalidate(dealProblemsProvider(widget.dealId));
+      final picked = await ref
+          .read(pickGuardProvider)
+          .pickImage(
+            PickPurpose.problemPhoto,
+            source: source,
+            imageQuality: 92,
+          );
+      if (picked == null || !_current) return;
+      if (await picked.length() > 10 * 1024 * 1024) {
+        _error = l.problemPhotoInvalid;
+        return;
+      }
+      final bytes = await picked.readAsBytes();
+      final type = sniffImageType(bytes);
+      if (type != 'image/jpeg' && type != 'image/png') {
+        _error = l.problemPhotoInvalid;
+        return;
+      }
+      if (_current) _photo = (bytes: bytes, type: type!);
+    } on PickBlockedException catch (error) {
+      _error = l.pickBlocked(error);
+    } on Exception {
+      _error = l.profilePhotoPickFailed;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final kind = _chosen;
+    if (kind == null || _busy || !_current) return;
+    final l = L.of(context);
+    final dealId = widget.problems.dealId;
+    final repo = ref.read(problemRepositoryProvider);
+    final photo = _photo;
+    int? claim;
+    if (_saved == null && _canClaim && _claim.text.trim().isNotEmpty) {
+      // Reject oversize input before conversion to integer cents.
+      if (RegExp(r'^\d{1,14}([.,]\d{1,2})?$').hasMatch(_claim.text.trim())) {
+        claim = AppAmountField.centsOf(_claim);
+      }
+      if (claim == null || claim < 1 || claim > 9007199254740991) {
+        setState(() => _error = l.problemClaimInvalid);
+        return;
+      }
+    }
+    if (_saved == null &&
+        kind == ProblemKind.pickupRefused &&
+        _note.text.trim().isEmpty) {
+      setState(() => _error = l.problemRefuseReason);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      // The report and its private photo have separate receipts. Retry only
+      // the upload after a successful report.
+      if (_saved == null) {
+        final report = await repo.report(
+          dealId: dealId,
+          kind: kind,
+          note: _note.text,
+          claimEurCents: claim,
+        );
+        if (!_current) return;
+        ref
+          ..invalidate(dealProblemsProvider(dealId))
+          ..invalidate(unreadNotificationsProvider)
+          ..invalidate(unreadActiveNotificationsProvider);
+        if (report == null ||
+            report.kind != kind ||
+            report.claim?.minorUnits != claim ||
+            !report.reportedByMe ||
+            report.id <= 0) {
+          _error = l.problemErrorNotAllowed;
+          return;
+        }
+        _saved = report;
+      }
+      if (photo != null) {
+        await repo.addPhoto(
+          dealId: dealId,
+          problemId: _saved!.id,
+          bytes: photo.bytes,
+          type: photo.type,
+        );
+        if (!_current) return;
+        ref.invalidate(dealProblemsProvider(dealId));
       }
       if (!mounted) return;
-      setState(() {
-        _busy = false;
+      AppSnack.success(
+        context,
+        photo == null ? l.problemSent : l.problemPhotoAttached,
+      );
+      Navigator.of(context).pop();
+    } on ApiException catch (error) {
+      if (!mounted || !_current) return;
+      ref.invalidate(dealProblemsProvider(dealId));
+      if (_saved != null) {
+        switch (error.code.raw) {
+          case 'problem_photo_invalid' || 'problem_photo_too_large':
+            _photo = null;
+            _error = l.problemPhotoInvalid;
+          case 'problem_photo_already_attached' ||
+              'problem_already_closed' ||
+              'problem_photo_not_allowed':
+            AppSnack.info(context, l.problemPhotoClosed);
+            Navigator.of(context).pop();
+          default:
+            _error = l.problemPhotoPartial;
+        }
+      } else {
         _error =
             problemFailureMessage(l, error) ??
             describeFailure(context, error).body;
-      });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -437,15 +650,43 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final text = Theme.of(context).textTheme;
-    final c = context.colors;
     final kind = _chosen;
-    final noShow = widget.noShow;
+    final noShow = kind?.isNoShow ?? false;
+    final refusal = kind == ProblemKind.pickupRefused;
+    final attaching = _saved != null;
+    final title = attaching
+        ? l.problemPhotoReadyTitle
+        : refusal
+        ? l.problemRefuseAction
+        : kind == null
+        ? l.problemSheetTitle
+        : problemKindLabel(l, kind);
+    final canSend = kind != null && (!attaching || _photo != null);
 
     return AppSheet(
-      title: noShow
-          ? problemKindLabel(l, widget.kinds.first)
-          : l.problemSheetTitle,
-      subtitle: noShow ? l.noShowSheetIntro : l.problemSheetIntro,
+      title: title,
+      actions: [
+        if (_kind != null && !attaching)
+          AppIconButton(
+            label: l.actionEdit,
+            icon: Icons.edit_outlined,
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _kind = null;
+                    _claim.clear();
+                    _photo = null;
+                    _error = null;
+                  }),
+          ),
+      ],
+      subtitle: attaching
+          ? problemKindLabel(l, kind!)
+          : noShow
+          ? l.noShowSheetIntro
+          : kind == null
+          ? l.problemSheetIntro
+          : null,
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -455,48 +696,102 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
               liveRegion: true,
               child: Text(
                 _error!,
-                style: text.bodyMedium?.copyWith(color: c.danger),
+                style: text.bodyMedium?.copyWith(color: context.colors.danger),
               ),
             ),
             const SizedBox(height: AppSpace.md),
           ],
           AppButton(
-            label: noShow ? l.noShowSendAction : l.problemSendAction,
+            label: attaching
+                ? l.problemSendPhoto
+                : noShow
+                ? l.noShowSendAction
+                : refusal
+                ? l.problemRefuseAction
+                : l.problemSendAction,
             isLoading: _busy,
-            onPressed: kind == null ? null : _send,
+            onPressed: canSend ? _send : null,
           ),
         ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!noShow) ...[
-            for (final option in widget.kinds)
+          if (kind == null)
+            for (final option in widget.problems.generalKinds)
               _KindRow(
                 kind: option,
-                selected: option == _kind,
-                onTap: _busy ? null : () => setState(() => _kind = option),
+                onTap: () => setState(() => _kind = option),
               ),
+          if (kind != null && !attaching) ...[
+            if (refusal) ...[
+              InfoNotice(
+                message: l.problemRefuseBody,
+                icon: Icons.info_outline_rounded,
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
+            AppTextField(
+              label: refusal ? l.problemRefuseReason : l.problemNoteLabel,
+              hint: l.problemNoteHint,
+              controller: _note,
+              isRequired: refusal,
+              minLines: _canClaim ? 2 : 3,
+              maxLines: 5,
+              maxLength: 1000,
+              enabled: !_busy,
+              textInputAction: TextInputAction.newline,
+              keyboardType: TextInputType.multiline,
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            if (_canClaim) ...[
+              const SizedBox(height: AppSpace.md),
+              AppTextField(
+                label: l.problemClaimLabel,
+                helper: l.problemClaimHelp,
+                controller: _claim,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.done,
+                unit: '€',
+                enabled: !_busy,
+              ),
+            ],
             const SizedBox(height: AppSpace.md),
           ],
-          AppTextField(
-            label: l.problemNoteLabel,
-            hint: l.problemNoteHint,
-            controller: _note,
-            minLines: 3,
-            maxLines: 5,
-            maxLength: _noteLimit,
-            enabled: !_busy,
-            textInputAction: TextInputAction.newline,
-            keyboardType: TextInputType.multiline,
-            textCapitalization: TextCapitalization.sentences,
-          ),
-          const SizedBox(height: AppSpace.md),
-          // What happens next, said before the button is pressed.
-          InfoNotice(
-            message: noShow ? l.noShowNextBody : l.problemNextBody,
-            icon: Icons.info_outline_rounded,
-          ),
+          if (widget.problems.photoKinds.contains(kind)) ...[
+            Text(l.problemPhotoIntro, style: text.bodySmall),
+            AppButton(
+              label: _photo == null
+                  ? l.disputeAddPhoto
+                  : l.requestItemPhotoRemove,
+              icon: _photo == null
+                  ? Icons.add_a_photo_outlined
+                  : Icons.delete_outline,
+              variant: AppButtonVariant.tertiary,
+              onPressed: _busy
+                  ? null
+                  : _photo == null
+                  ? _pick
+                  : () => setState(() {
+                      _photo = null;
+                      _error = null;
+                    }),
+            ),
+            if (_photo != null)
+              Text(l.problemPhotoReady, style: text.bodySmall),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (kind != null && !attaching)
+            InfoNotice(
+              message: noShow
+                  ? l.noShowNextBody
+                  : refusal
+                  ? l.problemRefuseNext
+                  : l.problemNextBody,
+              icon: Icons.info_outline_rounded,
+            ),
         ],
       ),
     );
@@ -504,14 +799,9 @@ class _ProblemSheetState extends ConsumerState<_ProblemSheet> {
 }
 
 class _KindRow extends StatelessWidget {
-  const _KindRow({
-    required this.kind,
-    required this.selected,
-    required this.onTap,
-  });
+  const _KindRow({required this.kind, required this.onTap});
 
   final ProblemKind kind;
-  final bool selected;
   final VoidCallback? onTap;
 
   @override
@@ -522,9 +812,7 @@ class _KindRow extends StatelessWidget {
 
     return Semantics(
       button: true,
-      selected: selected,
       label: label,
-      hint: selected ? l.a11ySelected : l.a11yNotSelected,
       onTap: onTap,
       child: ExcludeSemantics(
         child: InkWell(
@@ -534,10 +822,7 @@ class _KindRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 52),
             child: Row(
               children: [
-                Icon(
-                  _kindIcon(kind),
-                  color: selected ? c.brandInk : c.textTertiary,
-                ),
+                Icon(_kindIcon(kind), color: c.textTertiary),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Text(
@@ -545,7 +830,6 @@ class _KindRow extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodyLarge,
                   ),
                 ),
-                if (selected) Icon(Icons.check_rounded, color: c.brandInk),
               ],
             ),
           ),

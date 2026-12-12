@@ -22,7 +22,7 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 
 ## After Round 4
 
-- [ ] Refusal at pickup, incidents and parcel value claims without automatic money changes
+- [x] Refusal at pickup, incidents and parcel value claims without automatic money changes (#157)
 - [ ] Retention settings and automatic purge
 - [ ] Plan staged account deletion with limited access for open cases
 - [ ] Stripe and EUR only for commercial payments (off)

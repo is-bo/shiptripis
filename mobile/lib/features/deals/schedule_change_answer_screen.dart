@@ -24,7 +24,6 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/cancellation.dart';
-import '../../domain/problems.dart';
 import '../../domain/schedule_change.dart';
 import '../../l10n/app_localizations.dart';
 import '../journeys/schedule_change_widgets.dart';
@@ -471,13 +470,11 @@ class _InformedActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     // The kinds the delivery takes now are the server's list.
-    final kinds = [
-      for (final kind
-          in ref.watch(dealProblemsProvider(dealId)).value?.reportableKinds ??
-              const <ProblemKind>[])
-        if (!kind.isNoShow) kind,
-    ];
-    final canReport = actions.contains('report_problem') && kinds.isNotEmpty;
+    final problems = ref.watch(dealProblemsProvider(dealId)).value;
+    final canReport =
+        actions.contains('report_problem') &&
+        problems != null &&
+        problems.generalKinds.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -487,8 +484,7 @@ class _InformedActions extends ConsumerWidget {
             label: l.problemReportAction,
             icon: Icons.report_problem_outlined,
             variant: AppButtonVariant.secondary,
-            onPressed: () =>
-                showProblemSheet(context, dealId: dealId, kinds: kinds),
+            onPressed: () => showProblemSheet(context, problems: problems),
           ),
         if (canReport && actions.contains('open_dispute'))
           const SizedBox(height: AppSpace.sm),
