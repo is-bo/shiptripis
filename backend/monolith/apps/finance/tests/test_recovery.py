@@ -271,7 +271,7 @@ class RefundRecoveryTests(RecoveryTestCase):
         self.attempt.refresh_from_db()
 
     def test_remote_refund_success_then_local_failure_reuses_provider_refund(self):
-        key = f"refund:attempt:{self.attempt.pk}:{PaymentRefund.Reason.ADMIN}"
+        key = f"refund:system:{self.attempt.pk}:{PaymentRefund.Reason.ADMIN}"
         with patch(
             "apps.finance.services.mark_refund_succeeded",
             side_effect=RuntimeError("process died after provider success"),

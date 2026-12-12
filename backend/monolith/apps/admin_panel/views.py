@@ -879,6 +879,7 @@ class AdminRefundRequestView(StaffAPIView):
                 attempt_id=attempt.pk,
                 amount_eur_cents=data["amount_eur_cents"],
                 reason=data["reason"],
+                idempotency_key=data.get("request_id"),
             )
         except FinanceError as exc:
             return _domain_error(exc, fallback_code="refund_not_permitted")

@@ -9,6 +9,8 @@ helper's audit rows carry ``{"via": "ai_helper", "key", "prepared_action"}``.
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 import pytest
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
@@ -140,7 +142,7 @@ class SameAsTheConsoleTests(TestCase):
         console, helper = self.assert_same(
             self.by_console(
                 reverse("admin_console:refund-new", args=(payment.pk,)),
-                {"amount_eur": "1.00", "reason": "admin", "confirm": "on"},
+                {"amount_eur": "1.00", "reason": "admin", "confirm": "on", "request_id": uuid4()},
             ),
             self.by_helper(
                 "refund.request", "payment", payment.pk,

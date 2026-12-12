@@ -764,6 +764,8 @@ class PaymentRefund(models.Model):
         DISPUTE_RESOLUTION = "dispute_resolution", "Dispute resolution"
         NO_SHOW = "no_show", "Verified no-show"
 
+    STAFF_REASONS = (Reason.ADMIN,)
+
     order = models.ForeignKey(
         PaymentOrder, on_delete=models.PROTECT, related_name="refunds"
     )

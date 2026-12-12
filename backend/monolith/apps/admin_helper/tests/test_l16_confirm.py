@@ -13,7 +13,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.admin_helper import keys, prepared
+from apps.admin_helper import actions, keys, prepared
 from apps.admin_helper.models import AdminHelperKey, PreparedAction
 from apps.admin_panel import worklist
 from apps.admin_panel.models import AdminAuditLog
@@ -119,7 +119,7 @@ class ConfirmTests(TestCase):
         assert change.outcome["code"] == "refund_applied_to_deal", change.outcome
         assert not capture.refunds.exists()
 
-    def test_a_refund_for_a_reason_already_used_is_refused(self):
+    def test_the_helper_cannot_reuse_a_system_refund_reason(self):
         from apps.finance.services import request_refund
 
         attempt = self.world.payment
@@ -127,10 +127,25 @@ class ConfirmTests(TestCase):
                        reason="sender_cancelled", requested_by_id=self.owner.pk)
         response = post_action(self.plain, "refund.request", "payment", attempt.pk,
                                {"amount_eur_cents": 300, "refund_reason": "sender_cancelled"})
-        assert response.status_code == 409, response.json()
-        assert response.json()["code"] == "admin_helper_action_not_offered"
-        assert "already has a refund for this reason (€1.00" in response.json()["detail"]
+        assert response.status_code == 400, response.json()
+        assert response.json()["code"] == actions.INVALID
         assert not PreparedAction.objects.filter(action="refund.request").exists()
+        assert attempt.refunds.get().amount_eur_cents == 100
+
+    def test_separate_helper_refunds_can_repeat_a_reason_but_confirmation_is_once(self):
+        attempt = self.world.payment
+        for _ in range(2):
+            change = self.prepare("refund.request", "payment", attempt.pk,
+                                  {"amount_eur_cents": 100, "refund_reason": "admin"})
+            confirm(self.console, change)
+            confirm(self.console, change)
+            change.refresh_from_db()
+            assert change.status == PreparedAction.Status.CONFIRMED, change.outcome
+        assert list(attempt.refunds.values_list("amount_eur_cents", flat=True)) == [100, 100]
+        assert attempt.refunds.filter(idempotency_key__startswith="refund:staff:").count() == 2
+        assert AdminAuditLog.objects.filter(
+            actor=self.owner, action="refund.requested", reason="admin"
+        ).count() == 2
 
     def test_a_finance_refusal_while_running_is_failed_not_an_error(self):
         from apps.finance.operations import FinanceOperationsError

@@ -750,10 +750,7 @@ class AdminRefundView(StaffAPIView):
                 attempt_id=data["attempt_id"],
                 amount_eur_cents=data["amount_eur_cents"],
                 reason=data["reason"],
-                idempotency_key=(
-                    f"admin_refund:order:{order.pk}:attempt:{data['attempt_id']}"
-                    f":{data['amount_eur_cents']}"
-                ),
+                idempotency_key=data.get("request_id"),
             )
         except PaymentAttempt.DoesNotExist:
             return Response(

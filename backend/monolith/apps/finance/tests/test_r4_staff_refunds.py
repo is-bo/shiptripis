@@ -1,5 +1,7 @@
 """Standalone refunds cannot spend a deal's funding or exceed a capture."""
 
+from uuid import uuid4
+
 import pytest
 from django.urls import reverse
 
@@ -10,7 +12,7 @@ from apps.admin_panel.staff_actions import request_refund
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.deals.services import release_pending_deal_reservation
 from apps.finance.models import LedgerTransaction, PaymentRefund, ScheduledJob
-from apps.finance.services import RefundAppliedToDeal
+from apps.finance.services import RefundAppliedToDeal, RefundNotPermitted
 from .factories import (
     enable_test_chargily,
     pay_order_with_mock,
@@ -36,6 +38,64 @@ class StaffRefundTests(CrossCurrencyCase):
             actor=self.staff, attempt_id=capture.pk, amount_eur_cents=amount,
             reason="admin", idempotency_key=key,
         )
+
+    def _fund_after_staff_refund(self, amount):
+        _, capture = self.pay_chargily_deposit(amount=1000)
+        deal = self.scenario.accept(reward_eur_cents=3200)
+        order = self.scenario.balance_order()
+        assert order.credited_eur_cents == 800
+        staff = self.refund(capture, amount, None)
+        # Reproduce a staff request made with the old console before the fix.
+        staff.reason = PaymentRefund.Reason.DEPOSIT_UNUSED
+        staff.idempotency_key = f"refund:attempt:{capture.pk}:deposit_unused"
+        staff.save(update_fields=["reason", "idempotency_key"])
+        pay_order_with_mock(self.client, order)
+        deal.refresh_from_db()
+        assert deal.funded_at
+        automatic = capture.refunds.get(requested_by=None)
+        assert automatic.reason == PaymentRefund.Reason.DEPOSIT_UNUSED
+        assert automatic.amount_eur_cents == 200 - amount
+        assert automatic.idempotency_key != staff.idempotency_key
+        assert automatic.provider_amount_minor + staff.provider_amount_minor == capture.provider_amount_minor // 5
+
+    def test_equal_unused_amount_does_not_adopt_a_staff_refund(self):
+        self._fund_after_staff_refund(100)
+
+    def test_different_unused_amount_does_not_block_funding(self):
+        self._fund_after_staff_refund(50)
+
+    def test_staff_apis_distinguish_new_requests_from_replays(self):
+        capture = refundable_deposit("distinct", provider="chargily")
+        for url in (
+            reverse("admin-refund-request"),
+            reverse("finance-admin-refund", args=[capture.order.public_reference]),
+        ):
+            data = {"amount_eur_cents": 100, "attempt_id": capture.pk, "reason": "admin"}
+            before = capture.refunds.count()
+            for _ in range(2):
+                assert self.client.post(url, data).status_code in (200, 201)
+            data["request_id"] = str(uuid4())
+            for _ in range(2):
+                assert self.client.post(url, data).status_code in (200, 201)
+            assert self.client.post(url, {**data, "amount_eur_cents": 99}).status_code == 409
+            assert capture.refunds.count() == before + 3
+        assert capture.refunds.filter(requested_by=self.staff, reason="admin").count() == 6
+
+    def test_only_administrative_reasons_reach_standalone_refunds(self):
+        capture = refundable_deposit("system", provider="chargily")
+        for reason in set(PaymentRefund.Reason.values) - {"admin"}:
+            with pytest.raises(RefundNotPermitted):
+                request_refund(actor=self.staff, attempt_id=capture.pk, amount_eur_cents=1, reason=reason)
+            for url in (
+                reverse("admin-refund-request"),
+                reverse("finance-admin-refund", args=[capture.order.public_reference]),
+            ):
+                response = self.client.post(url, {
+                    "amount_eur_cents": 1, "attempt_id": capture.pk, "reason": reason,
+                })
+                assert response.status_code == 400
+        assert not capture.refunds.exists()
+        assert not AdminAuditLog.objects.filter(action="refund.requested", actor=self.staff).exists()
 
     def test_staff_cannot_request_or_settle_their_own_refund(self):
         from apps.admin_panel.permissions import assign_admin_roles
@@ -119,7 +179,8 @@ class StaffRefundTests(CrossCurrencyCase):
             order=capture.order, attempt=capture, provider=capture.provider,
             provider_mode=capture.provider_mode, amount_eur_cents=500,
             provider_amount_minor=capture.provider_amount_minor, reason="admin",
-            idempotency_key="retry", status=PaymentRefund.Status.FAILED,
+            requested_by=self.staff, idempotency_key=f"refund:staff:{self.staff.pk}:{capture.pk}:retry",
+            status=PaymentRefund.Status.FAILED,
         )
         self.scenario.accept(reward_eur_cents=3200)
         pay_order_with_mock(self.client, self.scenario.balance_order())

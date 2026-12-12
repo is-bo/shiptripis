@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import pytest
 
@@ -959,7 +960,7 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
         response = self.dispatch(
             f"/admin/finance/refunds/new/{attempt.pk}/",
             "post",
-            {"amount_eur": "1.00", "reason": PaymentRefund.Reason.DISPUTE_RESOLUTION},
+            {"amount_eur": "1.00", "reason": "admin", "request_id": uuid4()},
             finance,
         )
         self.assertEqual(response.status_code, 200)
@@ -970,7 +971,7 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
         attempt = self.scenario.base.balance_order().attempts.get(status="succeeded")
         response = self.dispatch(
             f"/admin/finance/refunds/new/{attempt.pk}/", "post",
-            {"amount_eur": "1.00", "reason": "dispute_resolution", "confirm": "on"}, finance,
+            {"amount_eur": "1.00", "reason": "admin", "request_id": uuid4(), "confirm": "on"}, finance,
         )
         assert response.status_code == 200
         assert not PaymentRefund.objects.filter(attempt=attempt).exists()
@@ -980,17 +981,15 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
 
         finance = self.staff_user(AdminRole.FINANCE)
         attempt = refundable_deposit("console-free")
-        response = self.dispatch(
-            f"/admin/finance/refunds/new/{attempt.pk}/",
-            "post",
-            {
-                "amount_eur": "1.00",
-                "reason": PaymentRefund.Reason.DISPUTE_RESOLUTION,
-                "confirm": "on",
-            },
-            finance,
-        )
-        self.assertEqual(response.status_code, 302)
+        url = f"/admin/finance/refunds/new/{attempt.pk}/"
+        form = self.dispatch(url, user=finance).context["form"]
+        self.assertEqual(list(form.fields["reason"].choices), [("admin", "Administrative refund")])
+        data = {
+            "amount_eur": "1.00", "reason": "admin", "confirm": "on",
+            "request_id": form["request_id"].value(),
+        }
+        for _ in range(2):
+            self.assertEqual(self.dispatch(url, "post", data, finance).status_code, 302)
         refund = PaymentRefund.objects.get(attempt=attempt)
         self.assertEqual(refund.amount_eur_cents, 100)
         self.assertTrue(
