@@ -25,14 +25,14 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [x] Refusal at pickup, incidents and parcel value claims without automatic money changes (#157)
 - [ ] Retention settings and automatic purge
 - [ ] Plan staged account deletion with limited access for open cases
-- [ ] Stripe and EUR only for commercial payments (off)
-- [ ] Directional route, customs and commercial claim rules (off)
+- [ ] 19. EUR-only commercial payments — deferred by owner
+- [ ] 20. Commercial route, customs and claim rules — deferred by owner
 
 ## Owner decisions on 2026-12-12
 
 - Keep delivery photos, chat, payment evidence and contact details until 90 days after the last linked delivery, dispute, refund or payout closes. Keep required accounting records separate. Keep the existing 90 days from decision for ID and ticket photos.
 - For deletion requests, hide the profile and stop new bookings immediately. Keep only access and evidence needed for open cases. Finish erasure when obligations close, subject to the retention rules above.
 
-## Open decisions
+## Review
 
-Commercial routes and claim limits still need approval before activation.
+Stop for independent review after item 18. No merge to main or deployment.
