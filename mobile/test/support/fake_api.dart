@@ -332,10 +332,10 @@ SessionCore coreFor(
 
 /// The phone's own keys, in memory.
 class FakeTokenStore extends TokenStore {
-  FakeTokenStore({String? locale, String? themeMode})
+  FakeTokenStore({String? locale, String? themeMode, MemoryStorage? storage})
     : _locale = locale,
       _themeMode = themeMode,
-      super(const FlutterSecureStorage());
+      super(storage ?? MemoryStorage());
 
   String? _locale;
   String? _themeMode;

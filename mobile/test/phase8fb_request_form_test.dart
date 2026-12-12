@@ -26,6 +26,7 @@
 /// request with nothing to show.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -124,6 +125,7 @@ class _FormHarness {
   });
 
   final FakeBackend backend;
+  final storage = MemoryStorage();
   final ItemPhotoPicker? picker;
 
   /// For a test about the real picker guard: the store holding the pending-pick
@@ -139,9 +141,10 @@ class _FormHarness {
   Future<void> pump(
     WidgetTester tester, {
     Locale locale = const Locale('en'),
+    bool restoringPhoto = false,
   }) async {
     backend.on('GET', '/api/me', FakeResponse(200, meFixture()));
-    final tokens = FakeTokenStore();
+    final tokens = FakeTokenStore(storage: storage);
     container = ProviderContainer(
       overrides: [
         tokenStoreProvider.overrideWithValue(tokens),
@@ -203,6 +206,19 @@ class _FormHarness {
         ),
       ),
     );
+    // A draft with a pending photo checks the real filesystem first.
+    if (restoringPhoto) {
+      for (
+        var i = 0;
+        i < 100 && !_present(find.byType(SingleChildScrollView));
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
     await tester.pumpAndSettle();
   }
 
@@ -917,6 +933,120 @@ void main() {
         sends.last.body['idempotency_key'],
       );
     });
+
+    testWidgets(
+      'the camera waits for the draft and stays closed if storage refuses',
+      (tester) async {
+        final calls = <ImageSource>[];
+        final harness = _FormHarness(
+          FakeBackend(),
+          picker: _pickerReturning(_photoFile(), calls: calls),
+        );
+        await harness.pump(tester);
+        await _completeRouteStep(tester, harness);
+        harness.storage.writeError = StateError('keystore unavailable');
+        final l = harness.l(tester);
+        await _tapPhotoAction(
+          tester,
+          _button(l.requestItemPhotoTakePhoto),
+          until: () => _present(find.text(l.photoPickBlocked)),
+        );
+        expect(calls, isEmpty);
+        expect(harness.backend.to('POST', _stagePath), isEmpty);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'the camera can see the checkpoint before a picked file disappears',
+      (tester) async {
+        final absent = _photoFile();
+        File(absent).deleteSync();
+        late final _FormHarness harness;
+        String? checkpoint;
+        harness = _FormHarness(
+          FakeBackend(),
+          picker: (source) async {
+            checkpoint = harness.storage.values['request_draft.42'];
+            return XFile(absent);
+          },
+        );
+        await harness.pump(tester);
+        await _completeRouteStep(tester, harness);
+        final l = harness.l(tester);
+        await _tapPhotoAction(
+          tester,
+          _button(l.requestItemPhotoTakePhoto),
+          until: () => _present(find.text(l.profilePhotoUnreadable)),
+        );
+        expect(checkpoint, contains(_paris.displayLabel));
+        expect(harness.backend.to('POST', _stagePath), isEmpty);
+        expect(tester.takeException(), isNull);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    for (final state in ['staged', 'pending', 'gone']) {
+      testWidgets('a reopened draft handles a $state photo', (tester) async {
+        final path = _photoFile();
+        final backend = FakeBackend()
+          ..on(
+            'POST',
+            _stagePath,
+            state == 'staged'
+                ? FakeResponse(201, _stagedMedia())
+                : const FakeResponse(503),
+          );
+        final first = _FormHarness(backend, picker: _pickerReturning(path));
+        await first.pump(tester);
+        await _completeRouteStep(tester, first);
+        final l = first.l(tester);
+        await _tapPhotoAction(
+          tester,
+          _button(l.requestItemPhotoFromGallery),
+          until: () => _present(
+            find.text(
+              state == 'staged' ? l.requestItemPhotoReady : l.actionRetry,
+            ),
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+
+        final next = _FormHarness(backend);
+        final record = first.storage.values['request_draft.42']!;
+        next.storage.values['request_draft.42'] = state == 'gone'
+            ? jsonEncode({
+                ...jsonDecode(record) as Map,
+                'photoFilePath': '$path.missing',
+              })
+            : record;
+        await next.pump(tester, restoringPhoto: true);
+        expect(find.text(l.requestDraftKept), findsOneWidget);
+        if (state == 'staged') {
+          expect(find.text(l.requestItemPhotoReady), findsWidgets);
+        } else if (state == 'pending') {
+          backend.on('POST', _stagePath, FakeResponse(201, _stagedMedia()));
+          await tester.ensureVisible(find.text(l.actionRetry));
+          await _tapPhotoAction(
+            tester,
+            find.text(l.actionRetry),
+            until: () => _present(find.text(l.requestItemPhotoReady)),
+          );
+          final requests = backend.to('POST', _stagePath);
+          expect(requests, hasLength(2));
+          expect(
+            requests.last.body['idempotency_key'],
+            requests.first.body['idempotency_key'],
+          );
+        } else {
+          expect(find.text(l.requestItemPhotoRequired), findsWidgets);
+          expect(find.text(l.actionRetry), findsNothing);
+        }
+      });
+    }
 
     testWidgets('the upload states its content type and sends real bytes', (
       tester,
