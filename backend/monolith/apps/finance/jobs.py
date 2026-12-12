@@ -194,11 +194,12 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
             cancel_order(order_id=order_id, reason="deposit_expired_unpaid")
             return "deposit_unpaid_cancelled"
 
-    refunds = refund_order_in_full(
-        order_id=order_id,
-        reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
-    )
-    return f"refunds_raised={len(refunds)}"
+        # Reserve the remainder before a staff refund can claim the same money.
+        refunds = refund_order_in_full(
+            order_id=order_id,
+            reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
+        )
+        return f"refunds_raised={len(refunds)}"
 
 
 def handle_payment_grace_release(payload: dict) -> str:

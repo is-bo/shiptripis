@@ -202,6 +202,8 @@ def deposit_credit_payload(order: PaymentOrder) -> dict:
         or int(order.credited_eur_cents) <= 0
     ):
         return empty
+    from .services import uncredited_deposit_cents
+
     deposit = order.credit_source
     capture = (
         PaymentAttempt.objects.filter(
@@ -224,12 +226,7 @@ def deposit_credit_payload(order: PaymentOrder) -> dict:
             "price" if capture.payment_currency in currencies else "fee"
         ),
         "deposit_currency": capture.payment_currency,
-        "deposit_unused_eur_cents": max(
-            0,
-            int(deposit.paid_eur_cents)
-            - int(deposit.refunded_eur_cents)
-            - int(order.credited_eur_cents),
-        ),
+        "deposit_unused_eur_cents": max(0, uncredited_deposit_cents(deposit, order.credited_eur_cents)),
     }
 
 
@@ -238,8 +235,7 @@ class DepositCreditFieldsMixin:
 
     The fields themselves are declared on each serializer that uses this
     mixin: a plain class's declared fields are not collected by DRF. The
-    payload costs two queries, so it is computed once per object even when a
-    list serializer renders all three fields.
+    payload is computed once per object even when a list renders all three fields.
     """
 
     def _deposit_credit(self, obj: PaymentOrder) -> dict:
