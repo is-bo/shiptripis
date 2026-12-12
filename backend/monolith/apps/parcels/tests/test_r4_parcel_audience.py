@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.blocks import block
+from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.deals.models import Deal
 from apps.discovery.tests.support import client_for
 from apps.finance.tests.factories import build_scenario
@@ -24,6 +25,7 @@ Status = ParcelRequest.Status
 @pytest.mark.usefixtures("simulated_stripe")
 class ParcelAudienceTests(TestCase):
     def setUp(self):
+        seed_business_settings()
         self.world = build_scenario(prefix="audience")
         self.parcel = self.world.delivery_request
         photo = ParcelMedia.objects.create(
@@ -104,6 +106,7 @@ class ParcelAudienceTests(TestCase):
 @patch("apps.parcels.management.commands.purge_staged_parcel_media.s3_client")
 class StagedPhotoPurgeTests(TransactionTestCase):
     def setUp(self):
+        seed_business_settings()
         self.world = build_scenario(prefix="purge")
         self.photo = ParcelMedia.objects.create(
             uploaded_by=self.world.sender, bucket="parcel-test", object_key="staged.jpg",
