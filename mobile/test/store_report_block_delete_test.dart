@@ -405,6 +405,15 @@ void main() {
   });
 
   group('deleting the account', () {
+    testWidgets('a preservation order blocks deletion without case details', (
+      tester,
+    ) async {
+      final server = _DeletionServer()..blockers = ['preservation_order'];
+      await _openDeletion(tester, server);
+      expect(find.text(_en.deleteAccountBlockerPreservation), findsOneWidget);
+      expect(find.text(_en.deleteAccountAction), findsNothing);
+    });
+
     testWidgets('what is still open is listed, and nothing can be deleted', (
       tester,
     ) async {

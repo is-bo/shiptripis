@@ -7248,6 +7248,10 @@ class LAr extends L {
       'رحلة منشورة أو جارية. ألغِها أو أنهِها من التوصيلات.';
 
   @override
+  String get deleteAccountBlockerPreservation =>
+      'علينا الاحتفاظ ببياناتك حاليًا. تواصل مع الدعم للمساعدة.';
+
+  @override
   String get deleteAccountBlockerOther => 'شيء لا يزال مفتوحًا في حسابك';
 
   @override

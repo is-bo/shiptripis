@@ -2061,6 +2061,7 @@
   "deleteAccountBlockerRefunds": "Un remboursement qui ne vous est pas encore parvenu",
   "deleteAccountBlockerRequests": "Une demande d’envoi encore ouverte. Annulez-la depuis Livraisons.",
   "deleteAccountBlockerJourneys": "Un trajet publié ou en cours. Annulez-le ou terminez-le depuis Livraisons.",
+  "deleteAccountBlockerPreservation": "Nous devons conserver vos données pour le moment. Contactez l’assistance pour obtenir de l’aide.",
   "deleteAccountBlockerOther": "Quelque chose encore en cours sur votre compte",
   "deleteAccountOpenDeliveries": "Ouvrir Livraisons",
   "deleteAccountCheckAgain": "Vérifier à nouveau",

@@ -12,7 +12,7 @@ from apps.admin_helper import console as helper_console
 
 from . import console_two_step as two_step
 from . import console_views as views
-from .console_account import account_ban
+from .console_account import account_ban, preservation_order
 from .console_discovery import profile_visibility
 from .console_exports import finance_exports
 from .console_identity_checks import identity_check_detail, identity_checks
@@ -113,6 +113,16 @@ urlpatterns = [
     # J6.4. The Person profile replaces the old four-count user page at the same
     # route and name, so every existing link lands on the complete profile.
     path("users/<int:pk>/", person_profile, name="user-detail"),
+    path(
+        "users/<int:pk>/preservation/",
+        capability_required("manage_users")(preservation_order),
+        name="preservation-place",
+    ),
+    path(
+        "users/<int:pk>/preservation/<int:lift_id>/lift/",
+        capability_required("manage_users")(preservation_order),
+        name="preservation-lift",
+    ),
     # L16. Ban a member's account or restore it, with a reason (Super Admin).
     path(
         "users/<int:pk>/ban/",

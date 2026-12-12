@@ -111,6 +111,26 @@ class AccountDeletionTests(AcceptanceWorld, TestCase):
 
     # -- deleting ----------------------------------------------------------
 
+    def test_preservation_orders_protect_the_whole_account_until_the_last_release(self):
+        from apps.core.models import RetentionHold
+
+        holds = [RetentionHold.objects.create(user=self.member, reference=ref) for ref in ("A", "B")]
+        for hold in holds:
+            check = api(self.member).get(DELETION)
+            assert check.data["blockers"] == ["preservation_order"]
+            response = self.delete(self.member, password=PASSWORD)
+            assert response.status_code == 409
+            assert response.data["blockers"] == ["preservation_order"]
+            self.member.refresh_from_db()
+            assert self.member.check_password(PASSWORD)
+            assert self.member.email == "leaving@example.com"
+            assert self.member.phone == "+213555000111"
+            assert self.member.deleted_at is None
+            RetentionHold.objects.filter(pk=hold.pk).update(released_at=timezone.now())
+        assert self.delete(self.member, password=PASSWORD).status_code == 204
+        self.member.refresh_from_db()
+        assert self.member.deleted_at is not None
+
     def test_a_wrong_password_deletes_nothing(self):
         response = self.delete(self.member, password="not-it")
         self.assertEqual(response.status_code, 400)

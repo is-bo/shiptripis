@@ -84,6 +84,7 @@ from apps.ratings.moderation import MODERATE_PERMISSION
 from apps.ratings.public import countable
 from apps.trips.models import Journey, JourneyLeg
 
+from .console_account import preservation_panel
 from .console_presenters import (
     datetime_cell,
     format_minor_amount,
@@ -1464,6 +1465,7 @@ def person_profile(request, pk: int):
         "admin/console/person.html",
         {
             "title": header["name"],
+            "preservation": preservation_panel(request.user, person=person),
             "person": person,
             "header": header,
             "tab": tab,

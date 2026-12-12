@@ -15,6 +15,7 @@
       <span class="st-chip st-{{ problem.status|status_tone }}">{{ problem.get_status_display }}</span>
     </div>
   </header>
+  {% include "admin/console/_preservation.html" %}
 
   <div class="st-alert st-alert-info">
     <strong>Check the report with both people</strong>
