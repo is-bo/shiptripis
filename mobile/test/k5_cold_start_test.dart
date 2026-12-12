@@ -248,6 +248,14 @@ Future<ProviderContainer> _coordinatorContainer(
     screens.dispose();
   });
   await mountRouter(tester, container, screens);
+  // Model the app router's post-login redirect for these marker screens.
+  container.listen(sessionProvider, (_, session) {
+    final uri = screens.state.uri;
+    if (session is SessionSignedIn && uri.path == '/auth/sign-in') {
+      final next = uri.queryParameters['next'];
+      if (isSafePostLoginLocation(next)) screens.go(next!);
+    }
+  });
   return container;
 }
 
@@ -1402,6 +1410,10 @@ void main() {
       await _settle(tester, 5);
       // A guest opened the app from a notification: sign-in comes first.
       expect(screenAt('/auth/sign-in'), findsOneWidget);
+      expect(
+        container.read(routerProvider).state.uri.queryParameters['next'],
+        '/deals/9',
+      );
       expect(push.requests, 0);
 
       (container.read(sessionProvider.notifier) as _HandSession).enter();

@@ -65,8 +65,8 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   late final NotificationSocket _socket;
   late final LiveUpdates _live;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
-  String? _pendingLocation;
-  int? _pendingNotificationId;
+  ({String location, int? notificationId, bool coldStart})? _pendingTap;
+  int _tapNumber = 0;
   int? _accountId;
   int _sessionGeneration = 0;
   int _registrationAttempt = 0;
@@ -295,7 +295,10 @@ class PushCoordinator extends Notifier<PushRuntimeState>
     // a notification stalled on the network before navigating.
     try {
       final initial = await _messaging.initialMessage();
-      if (initial != null) _openMessage(initial);
+      // A warm tap can arrive while Firebase is still reading the launch.
+      if (initial != null && ref.mounted && _tapNumber == 0) {
+        _openMessage(initial, coldStart: true);
+      }
     } on Object {
       // A lost launch message is not worth failing registration for; the
       // inbox remains the authoritative list.
@@ -409,7 +412,7 @@ class PushCoordinator extends Notifier<PushRuntimeState>
       _messaging.available &&
       _foreground &&
       _request == null &&
-      _pendingLocation == null &&
+      _pendingTap == null &&
       ref.read(sessionProvider) is! SessionRestoring &&
       (!settled || ref.read(routeTransitionTrackerProvider).idle) &&
       _onUsableScreen &&
@@ -485,7 +488,7 @@ class PushCoordinator extends Notifier<PushRuntimeState>
       _ => null,
     };
     if (nextAccountId == _accountId) {
-      if (session is! SessionRestoring) _openPendingIfReady();
+      if (session is! SessionRestoring) unawaited(_openPendingIfReady());
       return;
     }
 
@@ -503,14 +506,14 @@ class PushCoordinator extends Notifier<PushRuntimeState>
         }
         unawaited(_syncRegistration(expectedGeneration: generation));
       });
-      _openPendingIfReady();
+      unawaited(_openPendingIfReady());
     } else if (session is SessionSignedOut) {
       scheduleMicrotask(() {
         if (nextAccountId == _accountId) {
           state = state.copyWith(registration: PushRegistrationState.idle);
         }
       });
-      _openPendingIfReady();
+      unawaited(_openPendingIfReady());
     }
   }
 
@@ -563,8 +566,8 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   static String _currentLocation(GoRouter router) {
     final configuration = router.routerDelegate.currentConfiguration;
     if (configuration.matches.isEmpty) return configuration.uri.toString();
-    final matched = configuration.last.matchedLocation;
-    return matched.isEmpty ? configuration.uri.toString() : matched;
+    // Unlike matchedLocation, this includes the leg and reminder question.
+    return router.state.uri.toString();
   }
 
   Future<void> _syncRegistration({
@@ -704,51 +707,65 @@ class PushCoordinator extends Notifier<PushRuntimeState>
     _live.ingest(message.data, source: LiveEventSource.firebase);
   }
 
-  void _openMessage(PushMessage message) {
+  void _openMessage(PushMessage message, {bool coldStart = false}) {
     _live.ingest(message.data, source: LiveEventSource.firebase);
     final location = pushLocation(message.data);
     if (location == null) return;
-    _pendingLocation = location;
-    final notificationId = int.tryParse(message.data['notification_id'] ?? '');
-    if (notificationId != null && notificationId > 0) {
-      _pendingNotificationId = notificationId;
-    }
-    _openPendingIfReady();
+    final id = int.tryParse(message.data['notification_id'] ?? '');
+    _tapNumber++;
+    _pendingTap = (
+      location: location,
+      notificationId: id != null && id > 0 ? id : null,
+      coldStart: coldStart,
+    );
+    unawaited(_openPendingIfReady());
   }
 
-  void _openPendingIfReady() {
-    final location = _pendingLocation;
-    if (location == null) return;
+  Future<void> _openPendingIfReady() async {
+    final tap = _pendingTap;
+    if (tap == null) return;
     final session = ref.read(sessionProvider);
     if (session is SessionRestoring) return;
+
+    _pendingTap = null;
     final router = ref.read(routerProvider);
     if (session is SessionSignedOut) {
+      // The router consumes next on sign-in. A guest tap has no account
+      // whose notification we can safely mark read after that sign-in.
       router.go(
         Uri(
           path: '/auth/sign-in',
-          queryParameters: {'next': location},
+          queryParameters: {'next': tap.location},
         ).toString(),
       );
       return;
     }
-    if (session is SessionSignedIn) {
-      _pendingLocation = null;
-      final notificationId = _pendingNotificationId;
-      _pendingNotificationId = null;
-      router.go(location);
-      if (notificationId != null) {
-        unawaited(
-          ref
-              .read(notificationRepositoryProvider)
-              .markRead(notificationId)
-              // Opening from a push marked the row read and then refreshed
-              // nothing, so the bell and the inbox kept counting it. Reconcile
-              // the scope we just navigated to, which re-reads the badge, the
-              // inbox and the destination itself.
-              .then((_) => _reconcileCurrentScope())
-              .catchError((Object _) {}),
-        );
+
+    final generation = _sessionGeneration;
+    if (tap.coldStart) {
+      final number = _tapNumber;
+      router.go('/home');
+      // Mount the shell before pushing so Back always has a destination.
+      await SchedulerBinding.instance.endOfFrame;
+      if (!ref.mounted ||
+          generation != _sessionGeneration ||
+          number != _tapNumber) {
+        return;
       }
+    }
+    if (_currentLocation(router) != tap.location) {
+      unawaited(router.push<void>(tap.location));
+    }
+    final id = tap.notificationId;
+    if (id == null) return;
+    try {
+      await ref.read(notificationRepositoryProvider).markRead(id);
+    } on Object {
+      // The authoritative unread state will return with the next inbox read.
+      return;
+    }
+    if (ref.mounted && generation == _sessionGeneration) {
+      _reconcileCurrentScope();
     }
   }
 }
