@@ -24,6 +24,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Model, Prefetch
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -32,6 +33,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.blocks import not_blocked_with
 from apps.accounts.permissions import EmailVerifiedToWrite, TermsAcceptedToWrite
 from apps.core import channels, redis_bus
 from apps.core.business_settings import NoActiveBusinessSettings
@@ -47,6 +49,8 @@ from apps.core.storage import (
     storage_for,
 )
 
+from apps.deals.models import Deal
+from apps.discovery.listings import listable_requests
 from apps.finance.models import PaymentOrder
 from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
 from apps.finance.serializers import PaymentOrderSummarySerializer
@@ -581,6 +585,25 @@ class DeliveryV1CreateView(APIView):
         )
 
 
+def may_read_parcel(user, parcel: ParcelRequest) -> bool:
+    """A negotiation or deal stays readable after the request leaves discovery."""
+
+    if not user.is_authenticated:
+        return False
+    if user.pk == parcel.sender_id or parcel.matches.filter(traveler_id=user.pk).exists():
+        return True
+    if Deal.objects.filter(delivery_request_id=parcel.pk, traveler_id=user.pk).exists():
+        return True
+
+    if parcel.target_traveler_id is not None:
+        if parcel.target_traveler_id != user.pk:
+            return False
+        visible = DeliveryRequest.objects.filter(hidden_at__isnull=True)
+    else:
+        visible = listable_requests(at=timezone.now())
+    return visible.filter(not_blocked_with(user.pk, "sender_id"), pk=parcel.pk).exists()
+
+
 class ParcelDetailView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -596,12 +619,9 @@ class ParcelDetailView(APIView):
             _read_queryset(),
             pk=pk,
         )
-        if parcel.target_traveler_id is not None and request.user.id not in {
-            parcel.sender_id,
-            parcel.target_traveler_id,
-        }:
+        if not may_read_parcel(request.user, parcel):
             return Response(
-                {"detail": "This targeted request is private."},
+                {"detail": "This request is not available."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return Response(_serialize(parcel, request).data)
@@ -784,33 +804,6 @@ class ParcelMediaUploadView(APIView):
         )
 
 
-def may_view_parcel_media(user, parcel: ParcelRequest) -> bool:
-    """Who may read the bytes of a parcel photo.
-
-    An item photo is marketplace information, not identity evidence, so the
-    policy is deliberately looser than KYC's and deliberately tighter than
-    "public URL":
-
-    * the sender, always — it is their parcel;
-    * the addressee of a targeted request, and nobody else on one;
-    * any authenticated user on a request that has actually been published,
-      because that is the audience the photo exists for — a traveller
-      deciding whether to carry it.
-
-    A request still `awaiting_deposit` has never been published, so its photo
-    stays with its sender. Everything above is enforced per read, against a
-    private bucket, through a URL that expires in minutes.
-    """
-
-    if not user.is_authenticated:
-        return False
-    if parcel.sender_id == user.id:
-        return True
-    if parcel.target_traveler_id is not None:
-        return parcel.target_traveler_id == user.id
-    return parcel.status != ParcelRequest.Status.AWAITING_DEPOSIT
-
-
 class ParcelMediaUrlView(APIView):
     """Issue a short-lived signed URL for one parcel photo.
 
@@ -826,13 +819,13 @@ class ParcelMediaUrlView(APIView):
 
     def get(self, request: Request, pk: int, media_id: int) -> Response:
         parcel = get_object_or_404(ParcelRequest, pk=pk)
-        media = get_object_or_404(ParcelMedia, pk=media_id, parcel_id=parcel.pk)
-        if not may_view_parcel_media(request.user, parcel):
+        if not may_read_parcel(request.user, parcel):
             return _error(
                 "not_authorized",
                 "This parcel photo belongs to someone else's request.",
                 status.HTTP_403_FORBIDDEN,
             )
+        media = get_object_or_404(ParcelMedia, pk=media_id, parcel_id=parcel.pk)
         ttl = int(getattr(settings, "PARCEL_MEDIA_URL_TTL_SECONDS", 300) or 300)
         try:
             # Parcel media lives in the bucket Django's own credential owns,

@@ -102,3 +102,14 @@ def test_truncated_and_empty_bodies_are_refused_rather_than_raising():
     signature_only = _ONE_PIXEL_PNG[:8]
     for candidate in (b"", signature_only, _ONE_PIXEL_PNG[:20], _ONE_PIXEL_PNG[:1]):
         assert image_bytes_match_extension(candidate, "png") is False
+
+
+def test_ordinary_storage_limits_are_independent_of_the_probe():
+    store = storage_for("parcel")
+    config = store.client.meta.config
+    assert (config.connect_timeout, config.read_timeout) == (5, 30)
+    assert config.retries["mode"] == "standard"
+    assert config.retries["total_max_attempts"] == 3
+    probe = store.probe_client.meta.config
+    assert (probe.connect_timeout, probe.read_timeout) == (2, 3)
+    assert probe.retries["total_max_attempts"] == 1

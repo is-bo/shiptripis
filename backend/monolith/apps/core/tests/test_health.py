@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock, patch
 
+from django.core.cache import caches
 from django.test import TestCase, override_settings
 
 
@@ -79,3 +80,22 @@ class HealthEndpointTests(TestCase):
         record = captured.records[0]
         assert capability not in record.path
         assert record.path == "/api/payments/guest/<str:token>"
+
+    def test_each_probe_writes_and_removes_a_fresh_marker(self):
+        cache = caches["default"]
+        with patch.object(cache, "set", wraps=cache.set) as write:
+            for _ in range(2):
+                assert self.client.get("/readyz").json()["status"] == "ready"
+        assert len({call.args[0] for call in write.call_args_list}) == 2
+        for call in write.call_args_list:
+            key, marker = call.args
+            assert key == f"readyz:{marker}"
+            assert call.kwargs["timeout"] == 5
+            assert cache.get(key) is None
+
+    def test_cache_write_failure_reports_degraded_without_forcing_a_restart(self):
+        with patch.object(caches["default"], "set", side_effect=TimeoutError):
+            response = self.client.get("/readyz")
+        assert response.status_code == 200
+        assert response.json()["status"] == "degraded"
+        assert response.json()["checks"]["rate_limit_cache"] == "degraded"
