@@ -97,6 +97,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | R4G | Traveler confirmation after a Boost reduction | Codex | | merged | `codex/boost-confirmation` | #156 | `c34700a4` | `docs/PHASE_R4G_BOOST_CONFIRMATION.md` |
 | R4N | Rescheduled pickup, ticket review and trip cancellation | Codex | | merged | `codex/schedule-safety` | #153 | `18eda6c6` | `docs/PHASE_R4N_SCHEDULE_SAFETY.md` |
 | R4O | Replacement Stripe accounts and bank event ordering | Codex | | merged | `codex/payout-destination` | #155 | `722ebf30` | `docs/PHASE_R4O_PAYOUT_DESTINATION.md` |
+| B3 | Refusal at pickup, incidents and parcel value claims without automatic money changes | Codex | | merged | `codex/parcel-incidents` | #157 | `e48b1ca2` | `docs/PHASE_B3_INCIDENTS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
