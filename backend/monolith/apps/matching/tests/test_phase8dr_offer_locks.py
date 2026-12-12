@@ -416,6 +416,22 @@ class CanonicalSenderOfferTests(CanonicalOfferFixture, TestCase):
         self.assertEqual(child.proposed_by, Offer.ProposedBy.TRAVELER)
         self.assertEqual(child.traveler_reward_minor, REWARD_EUR_CENTS + 400)
 
+    def test_cancellation_wins_between_acceptance_preflight_and_durable_cleanup(self):
+        from apps.matching import v1_services
+        from apps.trips.services import cancel_journey
+
+        offer = self.propose()
+        accept_locked = v1_services._accept_offer_locked
+
+        def cancel_first(**kwargs):
+            cancel_journey(journey=self.journey, actor=self.traveler)
+            return accept_locked(**kwargs)
+
+        with patch.object(v1_services, "_accept_offer_locked", cancel_first):
+            with self.assertRaises(JourneyNotActive):
+                v1_services.accept_offer(pending_offer=offer, actor=self.traveler)
+        self.assertFalse(Deal.objects.exists())
+
     def test_acceptance_allocates_both_canonical_legs(self):
         offer = self.propose()
 

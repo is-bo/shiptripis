@@ -416,6 +416,7 @@ class ConsoleVerificationTests(ConsoleHttpMixin, TestCase):
                         "decision": decision,
                         "confirm": "on",
                         "reason": "Unclear flight details",
+                        "expected_leg_revision": proof.leg.updated_at.isoformat(),
                     },
                     trust,
                 ).status_code,

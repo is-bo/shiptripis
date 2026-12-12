@@ -110,12 +110,12 @@ class FlightProofStatusEmailTests(TestCase):
 
         review_flight_proof(
             actor=self.reviewer,
-            proof_id=proof.pk,
+            proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at,
             decision=JourneyLegProof.Status.APPROVED,
         )
         review_flight_proof(
             actor=self.reviewer,
-            proof_id=proof.pk,
+            proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at,
             decision=JourneyLegProof.Status.APPROVED,
         )
 
@@ -137,13 +137,13 @@ class FlightProofStatusEmailTests(TestCase):
 
         review_flight_proof(
             actor=self.reviewer,
-            proof_id=proof.pk,
+            proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at,
             decision=JourneyLegProof.Status.REJECTED,
             reason="Upload the complete ticket.",
         )
         review_flight_proof(
             actor=self.reviewer,
-            proof_id=proof.pk,
+            proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at,
             decision=JourneyLegProof.Status.REJECTED,
             reason="A replay must not change the email.",
         )

@@ -288,6 +288,8 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
 
     # Imported lazily to avoid a trips -> deals -> matching -> trips cycle.
     from apps.deals.models import Deal
+    from apps.finance.models import ScheduledJob
+    from apps.finance.services import schedule_job
 
     changed = False
     with transaction.atomic():
@@ -331,8 +333,15 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
             locked.save(update_fields=["status", "updated_at"])
             changed = True
 
+            # A worker can finish even if the request dies immediately after commit.
+            schedule_job(
+                kind=ScheduledJob.Kind.JOURNEY_CANCEL_MATCHES,
+                key=f"journey_cancel_matches:{locked.pk}",
+                run_at=timezone.now(),
+                payload={"journey_id": locked.pk},
+            )
+
     from apps.deals.services import release_pending_deal_reservation
-    from apps.matching.models import Match, MatchEvent, Offer
 
     # The cancelled status is committed before release locks are acquired.
     # An in-flight acceptance therefore either completes first and appears in
@@ -351,10 +360,27 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
         )
         released += result.released_allocations
 
+    locked.refresh_from_db()
+    return JourneyCancellationResult(
+        journey=locked,
+        released_allocations=released,
+        changed=changed,
+    )
+
+
+def close_cancelled_journey_matches(journey_id: int) -> str:
+    """The journey is terminal. Lock matches in order and close each only once."""
+    from apps.matching.models import Match, MatchEvent, Offer
+
+    traveler_id = Journey.objects.filter(
+        pk=journey_id, status=Journey.Status.CANCELLED
+    ).values_list("traveler_id", flat=True).first()
+    if traveler_id is None:
+        return "not_cancelled"
     with transaction.atomic():
         pending_matches = list(
             Match.objects.select_for_update(no_key=True)
-            .filter(journey_id=locked.pk, status=Match.Status.PENDING)
+            .filter(journey_id=journey_id, status=Match.Status.PENDING)
             .order_by("pk")
         )
         pending_ids = [match.pk for match in pending_matches]
@@ -371,7 +397,7 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
                 [
                     MatchEvent(
                         match=match,
-                        actor=actor,
+                        actor_id=traveler_id,
                         kind=MatchEvent.Kind.MATCH_CANCELLED,
                         payload={"reason": "journey_cancelled"},
                     )
@@ -385,12 +411,7 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
                     targets=[match.sender_id, match.traveler_id],
                 )
 
-    locked.refresh_from_db()
-    return JourneyCancellationResult(
-        journey=locked,
-        released_allocations=released,
-        changed=changed,
-    )
+    return "closed" if pending_ids else "already_closed"
 
 
 # ---------------------------------------------------------------------------

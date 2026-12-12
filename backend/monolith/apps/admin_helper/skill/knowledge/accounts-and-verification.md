@@ -137,6 +137,9 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 <!-- src: backend/monolith/apps/admin_panel/verification_inbox.py, services.py, console_forms.py, console_views.py, permissions.py -->
 
 ## What is ticket-proof verification?
+
+If a trip leg changed during review, reload the ticket and verify the updated details before deciding. A ticket uploaded during an edit must be uploaded again against the current trip.
+
 - Every flight leg and every sea leg of a journey needs an approved ticket proof. Road (driving) legs need none. Nobody is exempt. Sea legs are switched off by default.
 - Traveler screen: "Ticket proof". They upload a boarding pass, ticket or booking confirmation per leg. Kind options: Ticket, Boarding pass, Booking. Advice: show name, flight number, date and both airports (ferry: name, company, date, both ports).
 - Limits: JPEG, PNG or WebP, up to 10 MB; file content checked. Upload limit 20 per hour (shared media upload limit). A retry sent with the same one-time key does not duplicate.

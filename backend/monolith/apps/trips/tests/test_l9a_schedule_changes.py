@@ -9,7 +9,7 @@ status or its money.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -275,7 +275,8 @@ class ClassificationTests(ScheduleWorld, TestCase):
         deal.refresh_from_db()
         assert deal.agreed_pickup_at == original
         assert deal.effective_pickup_at == new_time
-        assert timezone.datetime.fromisoformat(DealSummarySerializer(deal).data["agreed_pickup_at"]) == new_time
+        pickup = DealSummarySerializer(deal).data["agreed_pickup_at"]
+        assert datetime.fromisoformat(pickup) == new_time
         assert no_show_window(deal, now=new_time - timedelta(seconds=1)).available_at == new_time
         assert no_show_window(deal, now=new_time).allowed
         cutoff = new_time - timedelta(hours=24)

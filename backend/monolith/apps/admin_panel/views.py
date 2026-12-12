@@ -90,6 +90,7 @@ from .ops_serializers import (
     AdminRefundSerializer,
     AdminRequestSerializer,
     AdminReviewSerializer,
+    TicketReviewSerializer,
     AdminScheduledJobSerializer,
     AdminSettingsCreateSerializer,
     AdminSettingsSerializer,
@@ -533,7 +534,7 @@ class AdminFlightProofReviewView(StaffAPIView):
     permission_classes = (CanReviewFlightProof,)
 
     def post(self, request, pk):
-        serializer = AdminReviewSerializer(data=request.data)
+        serializer = TicketReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
             proof = review_flight_proof(

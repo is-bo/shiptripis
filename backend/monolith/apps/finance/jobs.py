@@ -741,6 +741,15 @@ def handle_leg_reminder(payload: dict) -> str:
     return run(payload)
 
 
+def handle_journey_cancel_matches(payload: dict) -> str:
+    from apps.trips.services import close_cancelled_journey_matches
+
+    journey_id = payload.get("journey_id")
+    if type(journey_id) is not int or journey_id <= 0:
+        raise PermanentJobError("A journey id is required.", code="invalid_payload")
+    return close_cancelled_journey_matches(journey_id)
+
+
 def handle_schedule_change_settle(payload: dict) -> str:
     """L9A: apply a waiting schedule change once nothing blocks it any more."""
 
@@ -813,6 +822,7 @@ HANDLERS = {
     ScheduledJob.Kind.PAYOUT_SWEEP: handle_payout_sweep,
     ScheduledJob.Kind.DISCOVERY_ROUTE_ALERTS: handle_discovery_route_alerts,
     ScheduledJob.Kind.LEG_REMINDER: handle_leg_reminder,
+    ScheduledJob.Kind.JOURNEY_CANCEL_MATCHES: handle_journey_cancel_matches,
     ScheduledJob.Kind.SCHEDULE_CHANGE_SETTLE: handle_schedule_change_settle,
     ScheduledJob.Kind.OFFER_RESPONSE_REMINDER: handle_offer_response_reminder,
     ScheduledJob.Kind.OFFER_EXPIRY: handle_offer_expiry,
