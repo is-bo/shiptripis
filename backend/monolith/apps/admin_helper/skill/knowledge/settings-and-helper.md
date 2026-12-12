@@ -32,7 +32,7 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 | Form (section on the page) | What it saves |
 |---|---|
 | Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, volumetric divisor, recommendation multiplier |
-| Chargily exchange rate | DZD for 1 EUR |
+| Chargily exchange rate | 100 to 500 DZD for 1 EUR. Use this form to confirm any change over 10%. |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
 | Discovery, routes, prices and proposals | The marketplace switches (below) |
 | Admins' own AI assistants | The AI helper switch and its four numbers |
@@ -77,11 +77,11 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | providers.chargily_enabled | Chargily offered to clients | OFF in the pre-launch version | on/off (console) |
 | providers.mock_enabled | Test provider | off | works only if the server environment also allows it (`PAYMENTS_ALLOW_MOCK_PROVIDER`, off by default); not on a console form |
 | chargily.new_checkouts_enabled | Incident switch: stops NEW Chargily checkouts only; webhooks, refunds, reconciliation continue | OFF in pre-launch | on/off (console) |
-| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | up to 100,000 DZD per EUR |
+| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | 100 to 500 DZD per EUR |
 | chargily.min_amount_dzd | Smallest Chargily payment | 75 DZD | 1 to 1,000,000 |
 | checkout.attempt_ttl_seconds | Checkout attempt lifetime | 3,600 s (1 h) | 300 s to 7 days |
 | guest.link_ttl_seconds | Guest payment link lifetime | 259,200 s (72 h) | 600 s to 30 days; read only on the console |
-| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 0 to 30 days |
+| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 2 to 30 days |
 | payout.auto_stripe_enabled | Automatic Stripe payouts | off (manual payout) | on/off |
 | posting_deposit.expiry_grace_seconds | Extra time before an unmatched deposit expires | 0 | 0 to 30 days |
 - Two Chargily switches differ: "Allow Chargily" removes it from the client list; "Accept new Chargily checkouts" only stops new ones (use in an incident).

@@ -7,7 +7,7 @@ Related files: pricing.md (how the price and commission are set), deliveries.md 
 - EUR is the real currency. Every amount is stored as whole euro cents (1250 = 12.50 EUR).
 - The traveler accepts EUR, DZD or both for future deals. Stripe collects and pays out in EUR. Chargily collects in DZD and the traveler is paid in DZD manually. DZD collection and payout use the same frozen rate against canonical EUR cents.
 - Conversion: `EUR cents x rate / 100`, always rounded UP to a whole dinar. Example: 12.00 EUR at rate 150 DZD per EUR = 1800 DZD. 12.34 EUR = 1851 DZD (1851.00 exactly, no rounding needed here); 10.01 EUR at 150.25 = 1504.0025 so 1505 DZD.
-- The rate is a setting: Settings > "Chargily exchange rate" card, field "DZD for €1" (up to 6 decimals) with a required "Rate source or reason". Stored key `payments.chargily.eur_dzd_rate_micros`, shown read-only as "Chargily EUR→DZD rate". Seeded value 150 DZD per EUR is a placeholder; staff must set it. A rate above 100,000 DZD per EUR is refused as a typing error.
+- The rate is a setting: Settings > "Chargily exchange rate" card, field "DZD for €1" (up to 6 decimals) with a required "Rate source or reason". Stored key `payments.chargily.eur_dzd_rate_micros`, shown read-only as "Chargily EUR→DZD rate". Seeded value 150 DZD per EUR is a placeholder; staff must set it. Enter 100 to 500 DZD per euro. The console asks staff to check the old and new rates again when the change exceeds 10%.
 - The rate is frozen on each payment attempt when checkout starts. Changing it later changes nothing already started. The traveler's DZD payout amount is also frozen when the deal is funded (see the DZD payout section for which rate).
 - Smallest Chargily charge: 75 DZD (setting `payments.chargily.min_amount_dzd`, no console form). Below it the server refuses with `amount_below_provider_minimum` and the app shows Chargily as "Below this method's minimum".
 <!-- src: finance/money.py, finance/policy.py, finance/services.py settlement_amounts -->
@@ -102,7 +102,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 
 ## How does a traveler get paid? The overall path
 1. Funding creates the payout (status `not_eligible`). Its rail is fixed then, from the traveler's payout preference and how the sender paid.
-2. Delivery confirmed by the delivery code starts the 48-hour protection window (172,800 s, setting `payments.payout.protection_window_seconds`, 0 to 30 days).
+2. Delivery confirmed by the delivery code starts the 48-hour protection window (172,800 s, setting `payments.payout.protection_window_seconds`, 2 to 30 days).
 3. A release check runs when protection ends. All must hold: delivery confirmed, protection window passed, the funded arrival floor passed (the agreed arrival time frozen at funding; payout waits for the later of this and protection end), no active dispute, balance fully paid with nothing refunded or being refunded, no finance hold, payout method usable.
 4. If all pass: `eligible`. If setup is missing: `blocked`. If a dispute is active: `frozen`.
 5. EUR: paid automatically (if enabled). DZD: a Finance person sends the dinars by hand.
