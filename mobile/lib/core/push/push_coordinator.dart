@@ -69,6 +69,7 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   int _tapNumber = 0;
   int? _accountId;
   int _sessionGeneration = 0;
+  int? _launchGeneration;
   int _registrationAttempt = 0;
   bool _resumed = true;
 
@@ -278,7 +279,7 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   }
 
   Future<void> _restoreMessagingState() async {
-    if (!await _messagingReady()) return;
+    if (!await _messagingReady() || !ref.mounted) return;
     // Nothing awaits this, so an escaping exception used to be invisible: the
     // permission stayed `unavailable` for the whole app run, which closes the
     // registration gate below permanently, and the cold-start tap was lost
@@ -295,8 +296,11 @@ class PushCoordinator extends Notifier<PushRuntimeState>
     // a notification stalled on the network before navigating.
     try {
       final initial = await _messaging.initialMessage();
-      // A warm tap can arrive while Firebase is still reading the launch.
-      if (initial != null && ref.mounted && _tapNumber == 0) {
+      if (!ref.mounted) return;
+      // A later tap or a different account supersedes a slow launch read.
+      final sameSession =
+          _launchGeneration == null || _launchGeneration == _sessionGeneration;
+      if (initial != null && sameSession && _tapNumber == 0) {
         _openMessage(initial, coldStart: true);
       }
     } on Object {
@@ -481,40 +485,32 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   }
 
   void _sessionChanged(SessionState session) {
-    if (session is! SessionRestoring) _askAfterNextFrame();
     final previousAccountId = _accountId;
     final nextAccountId = switch (session) {
       SessionSignedIn(:final account) => account.id,
       _ => null,
     };
-    if (nextAccountId == _accountId) {
-      if (session is! SessionRestoring) unawaited(_openPendingIfReady());
-      return;
-    }
-
-    _accountId = nextAccountId;
-    _sessionGeneration++;
-    _live.bindAccount(nextAccountId);
-    unawaited(_socket.stop());
-    if (session is SessionSignedIn) {
-      _startSocketsIfSignedIn();
-      final generation = _sessionGeneration;
+    if (nextAccountId != previousAccountId) {
+      _accountId = nextAccountId;
+      final generation = ++_sessionGeneration;
+      _live.bindAccount(nextAccountId);
+      unawaited(_socket.stop());
+      if (session is SessionSignedIn) _startSocketsIfSignedIn();
       scheduleMicrotask(() {
-        if (generation != _sessionGeneration) return;
+        if (!ref.mounted || generation != _sessionGeneration) return;
         if (previousAccountId != null) {
           state = state.copyWith(registration: PushRegistrationState.idle);
         }
-        unawaited(_syncRegistration(expectedGeneration: generation));
-      });
-      unawaited(_openPendingIfReady());
-    } else if (session is SessionSignedOut) {
-      scheduleMicrotask(() {
-        if (nextAccountId == _accountId) {
-          state = state.copyWith(registration: PushRegistrationState.idle);
+        if (session is SessionSignedIn) {
+          unawaited(_syncRegistration(expectedGeneration: generation));
         }
       });
-      unawaited(_openPendingIfReady());
     }
+    if (session is SessionRestoring) return;
+    // The launch belongs to the first resolved session, including a guest.
+    _launchGeneration ??= _sessionGeneration;
+    _askAfterNextFrame();
+    unawaited(_openPendingIfReady());
   }
 
   void _startSocketsIfSignedIn() {
