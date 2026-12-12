@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api/api_exception.dart';
 import '../core/session/session_core.dart';
 import '../design/theme.dart';
+import '../features/requests/request_draft_store.dart';
 import '../core/push/push_coordinator.dart';
 import 'app_state.dart';
 import 'app_settings.dart';
@@ -59,11 +60,13 @@ class MemberBoundary extends StatefulWidget {
 class _MemberBoundaryState extends State<MemberBoundary> {
   late ProviderContainer _container = widget.container();
   String? _sid;
+  int? _accountId;
 
   @override
   void initState() {
     super.initState();
     _sid = widget.session.current?.sid;
+    _accountId = widget.session.current?.account.id;
     widget.session.addListener(_changed);
   }
 
@@ -71,11 +74,14 @@ class _MemberBoundaryState extends State<MemberBoundary> {
     final sid = widget.session.current?.sid;
     if (_sid != null && sid != _sid) {
       final ended = _container;
+      // Close the draft before the old form's dispose can save it again.
+      ended.read(requestDraftStoreProvider).end(_accountId!).ignore();
       _container = widget.container();
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) => ended.dispose());
     }
     _sid = sid;
+    _accountId = widget.session.current?.account.id;
   }
 
   @override

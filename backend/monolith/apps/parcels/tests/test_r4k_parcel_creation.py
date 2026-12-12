@@ -8,6 +8,7 @@ from django.db import connections
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
+from apps.accounts.models import User
 from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import PaymentOrder
 from apps.parcels.models import DeliveryRequest, ParcelMedia
@@ -62,6 +63,22 @@ class PostingRetryTests(_PostingFixtures, TestCase):
         body["posting_deposit_eur_cents"] = 2000
         assert self.client.post(CREATE_URL, body, format="json").status_code == 201
         assert PaymentOrder.objects.get().amount_eur_cents == 2000
+
+    def test_two_senders_can_use_the_same_key_but_not_each_others_photo(self, _publish):
+        body = self._payload(idempotency_key="same-key")
+        assert self.client.post(CREATE_URL, body, format="json").status_code == 201
+        self.sender = User.objects.create_user(
+            username="second@example.com",
+            email="second@example.com",
+            full_name="Second Sender",
+            is_email_verified=True,
+        )
+        self.client.force_authenticate(user=self.sender)
+        denied = self.client.post(CREATE_URL, body, format="json")
+        assert denied.status_code == 400
+        assert "item_photo_media_id" in denied.data
+        assert self._create(idempotency_key="same-key").status_code == 201
+        assert PaymentOrder.objects.count() == DeliveryRequest.objects.count() == 2
 
     def test_key_length_is_bounded_and_optional(self, _publish):
         assert self._create(idempotency_key="a" * 65).status_code == 400

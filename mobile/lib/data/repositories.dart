@@ -733,10 +733,13 @@ class RequestRepository {
     ),
   );
 
-  Future<CreatedRequest> create(DeliveryRequestDraft draft) async {
+  Future<CreatedRequest> create(
+    DeliveryRequestDraft draft, {
+    required String idempotencyKey,
+  }) async {
     final body = await _api.postObject(
       '/api/parcels/delivery/v1',
-      body: draft.toJson(),
+      body: {...draft.toJson(), 'idempotency_key': idempotencyKey},
     );
     final deposit = body['posting_deposit'];
     return CreatedRequest(

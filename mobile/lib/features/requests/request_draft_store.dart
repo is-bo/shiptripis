@@ -1,13 +1,13 @@
-/// What the posting form keeps when the sender leaves it unfinished.
-///
-/// The form is a screen, so its state dies with the route. A sender who backs
-/// out to check a weight or a date would otherwise come back to an empty
-/// form. One draft is kept per sign-in: the snapshot is written once in the
-/// screen's `dispose` and read once when the form opens again.
+/// One encrypted posting draft per account, scoped to its current sign-in.
 library;
+
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/session/session.dart';
+import '../../core/session/token_store.dart';
+import '../../core/time/clock.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/delivery_request.dart';
 
@@ -16,6 +16,7 @@ import '../../domain/delivery_request.dart';
 /// Immutable on purpose: this is a snapshot, not a view of live controllers.
 class RequestFormDraft {
   const RequestFormDraft({
+    required this.generation,
     required this.pickup,
     required this.delivery,
     required this.category,
@@ -43,6 +44,7 @@ class RequestFormDraft {
     required this.photoMediaId,
   });
 
+  final String generation;
   final CanonicalPlace? pickup;
   final CanonicalPlace? delivery;
   final ItemCategory? category;
@@ -74,28 +76,180 @@ class RequestFormDraft {
   final String? photoMime;
   final String? photoIdempotencyKey;
   final int? photoMediaId;
+
+  // Only catalogue places. No coordinates, preferred points or photo bytes.
+  static Map<String, dynamic>? _place(CanonicalPlace? place) => place == null
+      ? null
+      : {
+          'id': place.id,
+          'country_code': place.countryCode,
+          'place_type': place.type.name,
+          'name': place.name,
+          'display_label': place.displayLabel,
+          'parent_name': place.parentName,
+          'parent_admin_level': place.parentAdminLevel,
+          'iata_code': place.iataCode,
+          'matching_locality_id': place.matchingLocalityId,
+          'matching_locality_name': place.matchingLocalityName,
+          'time_zone': place.timeZone,
+          'available_for_matching': place.availableForMatching,
+        };
+
+  Map<String, dynamic> toJson() => {
+    'generation': generation,
+    'pickup': _place(pickup),
+    'delivery': _place(delivery),
+    'category': category?.name,
+    'title': title,
+    'weight': weight,
+    'length': length,
+    'width': width,
+    'height': height,
+    'declaredValue': declaredValue,
+    'handlingNotes': handlingNotes,
+    'reward': reward,
+    'fragile': fragile,
+    'ackDescription': ackDescription,
+    'ackLegal': ackLegal,
+    'ackProhibited': ackProhibited,
+    'ackValue': ackValue,
+    'ackCustoms': ackCustoms,
+    'readyStart': readyStart?.toUtc().toIso8601String(),
+    'readyEnd': readyEnd?.toUtc().toIso8601String(),
+    'deadline': deadline?.toUtc().toIso8601String(),
+    'photoFilePath': photoFilePath,
+    'photoMime': photoMime,
+    'photoIdempotencyKey': photoIdempotencyKey,
+    'step': step,
+    'photoMediaId': photoMediaId,
+  };
+
+  factory RequestFormDraft.fromJson(Map<String, dynamic> json) {
+    CanonicalPlace? place(String key) {
+      final raw = json[key];
+      if (raw == null) return null;
+      final place = CanonicalPlace.fromJson(raw as Map<String, dynamic>);
+      if (place.id <= 0 || place.displayLabel.isEmpty) {
+        throw const FormatException('place');
+      }
+      return place;
+    }
+
+    DateTime? date(String key) =>
+        json[key] == null ? null : DateTime.parse(json[key] as String);
+
+    final generation = json['generation'] as String;
+    if (generation.length != 36) throw const FormatException('generation');
+    if (json['photoFilePath'] != null &&
+        json['photoMediaId'] == null &&
+        (json['photoIdempotencyKey'] as String? ?? '').isEmpty) {
+      throw const FormatException('photo key');
+    }
+    return RequestFormDraft(
+      generation: generation,
+      pickup: place('pickup'),
+      delivery: place('delivery'),
+      category: json['category'] == null
+          ? null
+          : ItemCategory.values.byName(json['category'] as String),
+      title: json['title'] as String,
+      weight: json['weight'] as String,
+      length: json['length'] as String,
+      width: json['width'] as String,
+      height: json['height'] as String,
+      declaredValue: json['declaredValue'] as String,
+      handlingNotes: json['handlingNotes'] as String,
+      reward: json['reward'] as String,
+      fragile: json['fragile'] as bool,
+      ackDescription: json['ackDescription'] as bool,
+      ackLegal: json['ackLegal'] as bool,
+      ackProhibited: json['ackProhibited'] as bool,
+      ackValue: json['ackValue'] as bool,
+      ackCustoms: json['ackCustoms'] as bool,
+      readyStart: date('readyStart'),
+      readyEnd: date('readyEnd'),
+      deadline: date('deadline'),
+      photoFilePath: json['photoFilePath'] as String?,
+      photoMime: json['photoMime'] as String?,
+      photoIdempotencyKey: json['photoIdempotencyKey'] as String?,
+      step: json['step'] as int,
+      photoMediaId: json['photoMediaId'] as int?,
+    );
+  }
 }
 
-/// The one unfinished draft kept for this sign-in.
-///
-/// A plain object behind [requestDraftStoreProvider]: the screen that writes
-/// it is gone by the time it writes, and the next open reads it before the
-/// first frame.
 class RequestDraftStore {
-  int? userId;
-  RequestFormDraft? draft;
+  RequestDraftStore(this._tokens, this._session, this._now);
 
-  void save({required int? userId, required RequestFormDraft draft}) {
-    this.userId = userId;
-    this.draft = draft;
+  final TokenStore _tokens;
+  final AccountSession? _session;
+  final DateTime Function() _now;
+  String _generation = randomUuid();
+  bool _ended = false;
+
+  String begin([String? restored]) => _generation = restored ?? randomUuid();
+
+  bool owns(String generation) => !_ended && generation == _generation;
+
+  Future<void> save(RequestFormDraft draft) async {
+    final session = _session;
+    if (session == null || !owns(draft.generation)) return;
+    await _tokens.writeRequestDraft(
+      session.accountId,
+      jsonEncode({
+        'accountId': session.accountId,
+        'sid': session.sid,
+        'savedAt': _now().toUtc().toIso8601String(),
+        ...draft.toJson(),
+      }),
+    );
   }
 
-  void clear() {
-    userId = null;
-    draft = null;
+  Future<RequestFormDraft?> load(int accountId) async {
+    final session = _session;
+    if (_ended || session == null || session.accountId != accountId) {
+      return null;
+    }
+    final generation = _generation;
+    final raw = await _tokens.readRequestDraft(accountId);
+    if (raw == null || !owns(generation)) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      final age = _now().difference(DateTime.parse(json['savedAt'] as String));
+      if (json['sid'] == session.sid &&
+          json['accountId'] == accountId &&
+          !age.isNegative &&
+          age < const Duration(hours: 24)) {
+        return RequestFormDraft.fromJson(json);
+      }
+    } on Object {
+      // A damaged record must never supply part of a new posting.
+    }
+    await _tokens.writeRequestDraft(accountId, null);
+    return null;
+  }
+
+  Future<void> clear(int accountId) async {
+    final previous = _generation;
+    final next = begin();
+    try {
+      await _tokens.writeRequestDraft(accountId, null);
+    } on Object {
+      if (owns(next)) _generation = previous;
+      rethrow;
+    }
+  }
+
+  Future<void> end(int accountId) {
+    _ended = true;
+    return clear(accountId);
   }
 }
 
 final requestDraftStoreProvider = Provider<RequestDraftStore>(
-  (ref) => RequestDraftStore(),
+  (ref) => RequestDraftStore(
+    ref.read(tokenStoreProvider),
+    ref.read(accountSessionProvider),
+    ref.read(clockProvider),
+  ),
 );

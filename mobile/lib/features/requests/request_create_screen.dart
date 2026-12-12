@@ -88,6 +88,7 @@ import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
 import '../../core/money/money.dart';
 import '../../core/session/session.dart';
+import '../../core/session/token_store.dart' show randomUuid;
 import '../../core/time/clock.dart';
 import '../../core/time/place_clock.dart';
 import '../../data/repositories.dart';
@@ -485,8 +486,12 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   FieldErrorMap _errors = const FieldErrorMap.empty();
 
   /// Read once in [initState] and written in [dispose], where `ref` is gone.
-  RequestDraftStore? _draftStore;
-  int? _accountId;
+  late final RequestDraftStore _draftStore;
+  late final int? _accountId;
+  late String _generation;
+  bool _loadingDraft = false;
+  Object? _loadError;
+  bool _picking = false;
 
   /// True while the restored draft is the one on screen.
   bool _restoredDraft = false;
@@ -525,6 +530,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     }());
     _draftStore = ref.read(requestDraftStoreProvider);
     _accountId = ref.read(accountProvider)?.id;
+    _generation = _draftStore.begin();
     final seed = widget.debugPricingSeed;
     if (seed != null) {
       // A seeded open is a test's, never a sender's: it restores nothing and
@@ -553,15 +559,49 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     } else {
       _pickup = widget.prefill?.pickup;
       _delivery = widget.prefill?.delivery;
-      final store = _draftStore!;
-      final draft = store.draft;
-      // A prefilled open (from a trip) is a new intent, not a continuation,
-      // so it starts fresh and only replaces the stored draft when left.
-      if (widget.prefill == null &&
-          draft != null &&
-          store.userId == _accountId) {
-        _restoreDraft(draft);
+      // Opening from a trip is a fresh intent. Replace the older draft
+      // only when this form is checkpointed or left.
+      if (widget.prefill == null && _accountId != null) {
+        _loadingDraft = true;
+        unawaited(_loadDraft());
       }
+    }
+  }
+
+  Future<void> _loadDraft() async {
+    try {
+      final draft = await _draftStore.load(_accountId!);
+      if (!mounted) return;
+      final path = draft?.photoFilePath;
+      final missing =
+          path != null &&
+          draft?.photoMediaId == null &&
+          !await File(path).exists();
+      if (!mounted || !_draftStore.owns(_generation)) return;
+      setState(() {
+        _loadingDraft = false;
+        if (draft != null) _restoreDraft(draft, missing: missing);
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingDraft = false;
+        _loadError = error;
+      });
+    }
+  }
+
+  Future<bool> _checkpoint(String failure) async {
+    final generation = _generation;
+    if (_accountId == null || !_draftStore.owns(generation)) return false;
+    try {
+      await _draftStore.save(_snapshotDraft());
+      return mounted && _draftStore.owns(generation);
+    } on Object {
+      if (mounted && _draftStore.owns(generation)) {
+        AppSnack.failure(context, null, fallback: failure);
+      }
+      return false;
     }
   }
 
@@ -570,8 +610,11 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     // Keep what the sender typed unless the request was actually posted, and
     // never keep an untouched form: "we kept what you entered" over an empty
     // form is a lie.
-    if (!_posted && !_formIsUntouched) {
-      _draftStore?.save(userId: _accountId, draft: _snapshotDraft());
+    if (!_posted &&
+        !_loadingDraft &&
+        !_formIsUntouched &&
+        widget.debugPricingSeed == null) {
+      _draftStore.save(_snapshotDraft()).ignore();
     }
     _rewardDebounceTimer?.cancel();
     _quoteCancel?.cancel();
@@ -591,7 +634,8 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   }
 
   /// Puts a kept draft back, exactly as the sender left it.
-  void _restoreDraft(RequestFormDraft draft) {
+  void _restoreDraft(RequestFormDraft draft, {required bool missing}) {
+    _generation = _draftStore.begin(draft.generation);
     _pickup = draft.pickup;
     _delivery = draft.delivery;
     _category = draft.category;
@@ -615,8 +659,11 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _ackCustoms = draft.ackCustoms;
     _step = draft.step.clamp(0, _lastStep);
     final path = draft.photoFilePath;
-    if (path != null) {
-      _photoFile = XFile(path, mimeType: draft.photoMime);
+    if (missing) {
+      _step = 1;
+      _revealed.add(_step);
+    } else if (path != null || draft.photoMediaId != null) {
+      if (path != null) _photoFile = XFile(path, mimeType: draft.photoMime);
       _photoMime = draft.photoMime;
       _photoIdempotencyKey = draft.photoIdempotencyKey;
       _photoMediaId = draft.photoMediaId;
@@ -635,6 +682,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   }
 
   RequestFormDraft _snapshotDraft() => RequestFormDraft(
+    generation: _generation,
     pickup: _pickup,
     delivery: _delivery,
     category: _category,
@@ -663,9 +711,25 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   );
 
   /// "Start over": forget the kept draft and empty the form.
-  void _startOver() {
-    _draftStore?.clear();
-    _resetForm();
+  Future<void> _startOver() async {
+    if (_busy || _picking || _photoState == _PhotoState.uploading) return;
+    setState(() => _busy = true);
+    try {
+      await _draftStore.clear(_accountId!);
+      if (!mounted) return;
+      _generation = _draftStore.begin();
+      _resetForm();
+    } on Object {
+      if (mounted) {
+        AppSnack.failure(
+          context,
+          null,
+          fallback: L.of(context).stateUnexpectedBody,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _resetForm() {
@@ -1233,20 +1297,35 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   // ---- the item photo ------------------------------------------------------
 
   Future<void> _pickPhoto(ImageSource source) async {
+    if (_picking || _busy) return;
     final l = L.of(context);
-    final XFile? picked;
+    final generation = _generation;
+    final XFile picked;
+    final int bytes;
+    setState(() => _picking = true);
     try {
-      picked = await ref.read(itemPhotoPickerProvider)(source);
-    } on PickBlockedException catch (error) {
-      if (mounted) {
-        AppSnack.failure(context, null, fallback: l.pickBlocked(error));
+      if (!await _checkpoint(l.photoPickBlocked)) return;
+      final photo = await ref.read(itemPhotoPickerProvider)(source);
+      if (photo == null || !mounted || !_draftStore.owns(generation)) return;
+      picked = photo;
+      bytes = await picked.length();
+    } on Object catch (error) {
+      if (mounted && _draftStore.owns(generation)) {
+        AppSnack.failure(
+          context,
+          null,
+          fallback: switch (error) {
+            PickBlockedException() => l.pickBlocked(error),
+            FileSystemException() => l.profilePhotoUnreadable,
+            _ => l.profilePhotoPickFailed,
+          },
+        );
       }
       return;
+    } finally {
+      if (mounted) setState(() => _picking = false);
     }
-    if (picked == null || !mounted) return;
-
-    final bytes = await File(picked.path).length();
-    if (!mounted) return;
+    if (!mounted || !_draftStore.owns(generation)) return;
     if (bytes > _maxPhotoBytes) {
       setState(() {
         _photoLocalError = l.requestItemPhotoTooLarge;
@@ -1270,7 +1349,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       // photos of the same box can be byte-identical after the picker
       // re-encodes them, and collapsing those into one row would be worse
       // than an extra one.
-      _photoIdempotencyKey = _newIdempotencyKey();
+      _photoIdempotencyKey = randomUuid();
       _photoMediaId = null;
       _photoLocalError = null;
       _photoFailure = null;
@@ -1286,7 +1365,8 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// failure here costs a retry rather than a half-created request.
   Future<void> _uploadPhoto() async {
     final file = _photoFile;
-    if (file == null) return;
+    if (file == null || _photoState == _PhotoState.uploading) return;
+    final generation = _generation;
 
     setState(() {
       _photoState = _PhotoState.uploading;
@@ -1295,6 +1375,14 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
 
     try {
+      if (!await _checkpoint(
+        L.of(context).requestItemPhotoStorageUnavailable,
+      )) {
+        if (mounted && _draftStore.owns(generation)) {
+          setState(() => _photoState = _PhotoState.failed);
+        }
+        return;
+      }
       final media = await ref
           .read(requestRepositoryProvider)
           .stageItemPhoto(
@@ -1308,14 +1396,19 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
               }
             },
           );
-      if (!mounted) return;
+      if (!mounted || !_draftStore.owns(generation)) return;
       setState(() {
         _photoMediaId = media.id;
         _photoState = _PhotoState.ready;
         _errors = _errors.without(const ['item_photo_media_id']);
       });
+      _draftStore.save(_snapshotDraft()).ignore();
+    } on FileSystemException {
+      if (!mounted || !_draftStore.owns(generation)) return;
+      _removePhoto();
+      setState(() => _revealed.add(1));
     } on ApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || !_draftStore.owns(generation)) return;
       // The file stays selected. A dropped connection is not a reason to make
       // someone photograph their parcel again.
       setState(() {
@@ -1335,14 +1428,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _photoLocalError = null;
       _photoFailure = null;
     });
-  }
-
-  static String _newIdempotencyKey() {
-    final random = Random.secure();
-    return List.generate(
-      4,
-      (_) => random.nextInt(1 << 32).toRadixString(36),
-    ).join();
+    _draftStore.save(_snapshotDraft()).ignore();
   }
 
   static String _mimeFromPath(String path) {
@@ -1703,11 +1789,16 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         ),
       );
 
-      final created = await ref.read(requestRepositoryProvider).create(draft);
-      if (!mounted) return;
-      // Posted: there is nothing left to come back to.
+      // Persist the exact generation before a response can be lost.
+      if (!await _checkpoint(L.of(context).stateUnexpectedBody)) return;
+      final created = await ref
+          .read(requestRepositoryProvider)
+          .create(draft, idempotencyKey: _generation);
       _posted = true;
-      _draftStore?.clear();
+      if (_draftStore.owns(_generation)) {
+        _draftStore.clear(_accountId!).ignore();
+      }
+      if (!mounted) return;
       refreshVolatileState(ref);
       AppSnack.success(context, L.of(context).requestCreated);
 
@@ -1795,6 +1886,23 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    if (_loadingDraft || _loadError != null) {
+      return AppScaffold(
+        topBar: AppTopBar(title: l.requestCreateTitle, showBack: true),
+        body: _loadingDraft
+            ? const Center(child: CircularProgressIndicator.adaptive())
+            : AppErrorState(
+                error: _loadError,
+                onRetry: () {
+                  setState(() {
+                    _loadError = null;
+                    _loadingDraft = true;
+                  });
+                  unawaited(_loadDraft());
+                },
+              ),
+      );
+    }
     final unclaimed = _errors.unclaimed(_claimedFields);
     final stepValid = _stepIsValid(l, _step);
 
@@ -1836,7 +1944,10 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
                   message: l.requestDraftKept,
                   icon: Icons.history_rounded,
                   actionLabel: l.actionStartOver,
-                  onAction: _startOver,
+                  onAction:
+                      _busy || _picking || _photoState == _PhotoState.uploading
+                      ? null
+                      : _startOver,
                 ),
                 const SizedBox(height: AppSpace.lg),
               ],
@@ -2122,7 +2233,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         // A restored file with no media id is an upload that never finished;
         // Retry is exactly what it needs.
         canRetry: _photoFailure?.isRetryable ?? _photoFile != null,
-        busy: _busy,
+        busy: _busy || _picking,
         onGallery: () => _pickPhoto(ImageSource.gallery),
         onCamera: () => _pickPhoto(ImageSource.camera),
         onRetry: _uploadPhoto,
@@ -2732,8 +2843,6 @@ class _ItemPhotoSection extends StatelessWidget {
     final l = L.of(context);
     final c = context.colors;
     final uploading = state == _PhotoState.uploading;
-    final hasFile = file != null;
-
     return Column(
       key: anchorKey,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2742,8 +2851,11 @@ class _ItemPhotoSection extends StatelessWidget {
           title: l.requestItemPhoto,
           subtitle: help ?? l.requestItemPhotoHelp,
         ),
-        if (hasFile) ...[
-          _PhotoPreview(file: file!, state: state, progress: progress),
+        if (file != null || state == _PhotoState.ready) ...[
+          if (file != null)
+            _PhotoPreview(file: file!, state: state, progress: progress)
+          else
+            Text(l.requestItemPhotoReady),
           const SizedBox(height: AppSpace.md),
           Row(
             children: [
