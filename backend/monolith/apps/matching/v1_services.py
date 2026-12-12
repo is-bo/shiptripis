@@ -41,7 +41,7 @@ from .offer_deadlines import (
     response_deadline,
     schedule_deadline_jobs,
 )
-from .offer_economics import commitment_terms
+from .offer_economics import commitment_terms, needs_traveler_confirmation
 from .policy import Phase2Policy
 
 
@@ -262,6 +262,10 @@ class _OfferEconomicsRefusal(OfferStateError):
 
     def details(self) -> dict:
         return {"current_economics": dict(self.current)}
+
+
+class OfferTravelerConfirmationRequired(OfferStateError):
+    code = "traveler_confirmation_required"
 
 
 class OfferEconomicsChanged(_OfferEconomicsRefusal):
@@ -1027,8 +1031,18 @@ def raise_offer(
     )
 
 
+def _current_terms(offer: Offer, request_row: DeliveryRequest) -> DealTermsSnapshot:
+    from apps.boosts.services import resolve_committed_boost
+
+    return commitment_terms(
+        offer,
+        resolve_committed_boost(boost_intent_eur_cents=request_row.boost_eur_cents),
+    )
+
+
 def _refuse_unauthorized_replacement(
-    current: Offer, match: Match, actor: User, *, raising: bool
+    current: Offer, match: Match, actor: User, *, raising: bool,
+    traveler_reward_eur_cents: int,
 ) -> None:
     if raising:
         if (
@@ -1042,6 +1056,19 @@ def _refuse_unauthorized_replacement(
         if actor.id not in (match.sender_id, match.traveler_id):
             raise OfferAuthorizationError("Only a party may counter this offer.")
         if current.proposer_id == actor.id:
+            # Withdrawal closes the whole match. A traveler may replace a
+            # counter only after a cut and only with a different base price.
+            if (
+                actor.id == match.traveler_id
+                and current.traveler_seen_total_minor is not None
+                and current.traveler_reward_minor != traveler_reward_eur_cents
+                and match.status == Match.Status.PENDING
+                and match.parcel.status == ParcelRequest.Status.OPEN
+                and needs_traveler_confirmation(
+                    current, _current_terms(current, match.parcel.deliveryrequest).traveler_total_minor
+                )
+            ):
+                return
             raise OfferAuthorizationError("The proposer cannot counter their own offer.")
 
 
@@ -1065,7 +1092,10 @@ def _replace_pending_offer(
         "match", "match__parcel", "match__journey"
     ).get(pk=pending_offer.pk)
     match = current.match
-    _refuse_unauthorized_replacement(current, match, actor, raising=raising)
+    _refuse_unauthorized_replacement(
+        current, match, actor, raising=raising,
+        traveler_reward_eur_cents=traveler_reward_eur_cents,
+    )
     _refuse_blocked(match.sender_id, match.traveler_id)
     _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
@@ -1106,6 +1136,58 @@ def _replace_pending_offer(
     )
 
 
+def _lock_pending_offer(pending_offer_id: int) -> tuple[DeliveryRequest, Match, Offer]:
+    # Every V1 negotiation write locks in request -> Match -> Offer order.
+    # Locking the request first also serializes acceptance against counters and
+    # against acceptance of a competing Match for the same request.
+    snapshot = Offer.objects.values("match_id", "match__parcel_id").get(
+        pk=pending_offer_id
+    )
+    request_row = (
+        DeliveryRequest.objects.select_for_update(no_key=True, of=("self", "parcelrequest_ptr"))
+        .select_related("sender", "pickup_location", "delivery_location")
+        .get(pk=snapshot["match__parcel_id"])
+    )
+    match = Match.objects.select_for_update(no_key=True).get(pk=snapshot["match_id"])
+    current = Offer.objects.select_for_update(no_key=True).get(pk=pending_offer_id)
+    return request_row, match, current
+
+
+@transaction.atomic
+def confirm_traveler_total(*, pending_offer_id: int, actor: User, traveler_total_minor: int) -> Offer:
+    request_row, match, offer = _lock_pending_offer(pending_offer_id)
+    if (
+        actor.pk != match.traveler_id
+        or actor.pk != offer.proposer_id
+        or offer.proposed_by != Offer.ProposedBy.TRAVELER
+    ):
+        raise OfferAuthorizationError("Only the traveler who proposed this price can confirm it.")
+    _refuse_blocked(match.sender_id, match.traveler_id)
+    _refuse_lapsed(offer, at=timezone.now())
+    if offer.status != Offer.Status.PENDING:
+        raise OfferNotPending("The offer is no longer pending.")
+    if match.status != Match.Status.PENDING:
+        raise MatchNotPending("The negotiation is no longer pending.")
+    if offer.economics_version != Offer.EconomicsVersion.V1_EUR:
+        raise LegacyContractNotSupported("Only euro offers carry a projected total.")
+    if request_row.status != ParcelRequest.Status.OPEN:
+        raise RequestNotOpen("The parcel is no longer open.")
+
+    terms = _current_terms(offer, request_row)
+    _confirm_committed_economics(
+        terms, OfferEconomicsConfirmation(traveler_total_minor=traveler_total_minor)
+    )
+    if offer.traveler_seen_total_minor != terms.traveler_total_minor:
+        offer.traveler_seen_total_minor = terms.traveler_total_minor
+        offer.save(update_fields=["traveler_seen_total_minor", "updated_at"])
+        redis_bus.publish_after_commit(
+            channels.OFFER_ECONOMICS_CHANGED,
+            {"match_id": match.pk, "offer_id": offer.pk},
+            targets=[match.sender_id],
+        )
+    return offer
+
+
 @transaction.atomic
 def _replace_pending_offer_locked(
     *,
@@ -1116,18 +1198,11 @@ def _replace_pending_offer_locked(
     raising: bool,
     replay_provider: RouteProvider,
 ) -> Offer:
-    # Every V1 negotiation write locks in request -> Match -> Offer order.
-    # Locking the request first also serializes acceptance against counters and
-    # against acceptance of a competing Match for the same request.
-    snapshot = Offer.objects.values("match_id", "match__parcel_id").get(
-        pk=pending_offer_id
+    request_row, match, current = _lock_pending_offer(pending_offer_id)
+    _refuse_unauthorized_replacement(
+        current, match, actor, raising=raising,
+        traveler_reward_eur_cents=traveler_reward_eur_cents,
     )
-    DeliveryRequest.objects.select_for_update(
-        no_key=True, of=("self", "parcelrequest_ptr")
-    ).get(pk=snapshot["match__parcel_id"])
-    match = Match.objects.select_for_update(no_key=True).get(pk=snapshot["match_id"])
-    current = Offer.objects.select_for_update(no_key=True).get(pk=pending_offer_id)
-    _refuse_unauthorized_replacement(current, match, actor, raising=raising)
     _refuse_blocked(match.sender_id, match.traveler_id)
     _refuse_lapsed(current, at=timezone.now())
     if current.status != Offer.Status.PENDING:
@@ -1143,9 +1218,6 @@ def _replace_pending_offer_locked(
     if not raising and actor.id == match.traveler_id:
         _refuse_without_payout_preference(match.traveler_id)
 
-    request_row = DeliveryRequest.objects.select_related(
-        "sender", "pickup_location", "delivery_location"
-    ).get(pk=snapshot["match__parcel_id"])
     journey = (
         Journey.objects.select_for_update(no_key=True)
         .select_related("traveler")
@@ -1190,7 +1262,7 @@ def _replace_pending_offer_locked(
             "economics_version": Offer.EconomicsVersion.V1_EUR,
             "currency": Offer.Currency.EUR,
         }
-    child = Offer.objects.create(
+    child = Offer(
         match=match,
         parent_offer=None if raising else current,
         proposed_by=(
@@ -1203,6 +1275,9 @@ def _replace_pending_offer_locked(
         expires_at=expires_at,
         **offer_values,
     )
+    if child.proposed_by == Offer.ProposedBy.TRAVELER:
+        child.traveler_seen_total_minor = _current_terms(child, request_row).traveler_total_minor
+    child.save(force_insert=True)
     if deadline is not None:
         schedule_deadline_jobs(child, deadline)
     MatchEvent.objects.create(
@@ -1288,12 +1363,16 @@ def accept_offer(
         expected_end_leg_id=match.end_leg_id,
         policy=Phase2Policy.from_settings(current.business_settings_version),
     )
-    return _accept_offer_locked(
+    result = _accept_offer_locked(
         pending_offer_id=pending_offer.pk,
         actor=actor,
         replay_provider=replay_provider,
         confirmation=confirmation,
     )
+    # Raise outside the atomic block so the reminder survives the refusal.
+    if isinstance(result, OfferTravelerConfirmationRequired):
+        raise result
+    return result
 
 
 @transaction.atomic
@@ -1303,7 +1382,7 @@ def _accept_offer_locked(
     actor: User,
     replay_provider: RouteProvider | None,
     confirmation: OfferEconomicsConfirmation | None = None,
-) -> AcceptedDeal:
+) -> AcceptedDeal | OfferTravelerConfirmationRequired:
     snapshot = Offer.objects.values("match_id", "match__parcel_id").get(
         pk=pending_offer_id
     )
@@ -1437,6 +1516,21 @@ def _accept_offer_locked(
     )
     terms = commitment_terms(current, boost)
     _confirm_committed_economics(terms, confirmation)
+    if needs_traveler_confirmation(current, terms.traveler_total_minor):
+        redis_bus.publish_after_commit(
+            channels.OFFER_UPDATED,
+            {
+                "match_id": match.pk,
+                "offer_id": current.pk,
+                "kind": "offer_total_changed",
+                "status": "offer_total_changed",
+            },
+            targets=[match.traveler_id],
+            idempotency_key=f"confirm-total:{current.pk}:{terms.traveler_total_minor}",
+        )
+        return OfferTravelerConfirmationRequired(
+            "The traveler must confirm the new total first."
+        )
 
     deal = Deal.objects.create(
         accepted_offer=current,

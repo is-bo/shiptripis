@@ -3448,6 +3448,7 @@ CREATE TABLE public.matching_offer (
     sender_total_minor bigint,
     terms_snapshot jsonb NOT NULL,
     traveler_reward_minor bigint,
+    traveler_seen_total_minor bigint,
     CONSTRAINT matching_offer_base_amount_dzd_check CHECK ((base_amount_dzd >= 0)),
     CONSTRAINT matching_offer_base_fee_dzd_check CHECK ((base_fee_dzd >= 0)),
     CONSTRAINT matching_offer_commission_dzd_check CHECK ((commission_dzd >= 0)),
@@ -3456,6 +3457,7 @@ CREATE TABLE public.matching_offer (
     CONSTRAINT matching_offer_sender_total_minor_check CHECK ((sender_total_minor >= 0)),
     CONSTRAINT matching_offer_total_dzd_check CHECK ((total_dzd >= 0)),
     CONSTRAINT matching_offer_traveler_reward_minor_check CHECK ((traveler_reward_minor >= 0)),
+    CONSTRAINT matching_offer_traveler_seen_total_minor_check CHECK ((traveler_seen_total_minor >= 0)),
     CONSTRAINT offer_economics_consistent CHECK (((((currency)::text = 'DZD'::text) AND ((economics_version)::text = 'legacy_dzd'::text)) OR ((base_amount_dzd = 0) AND (base_fee_dzd = 0) AND (business_settings_version_id IS NOT NULL) AND (commission_dzd = 0) AND (commission_rate_bps >= 0) AND (commission_rate_bps <= 10000) AND ((currency)::text = 'EUR'::text) AND ((economics_version)::text = 'v1_eur'::text) AND (platform_fee_minor >= 0) AND (sender_total_minor = (traveler_reward_minor + platform_fee_minor)) AND (total_dzd = 0) AND (traveler_reward_minor > 0))))
 );
 

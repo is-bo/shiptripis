@@ -22,7 +22,7 @@ from .find_travelers import (
 )
 from .models import Match, Offer
 from .offer_deadlines import deadline_passed, effective_status
-from .offer_economics import OfferEconomicsReader
+from .offer_economics import OfferEconomicsReader, needs_traveler_confirmation
 from .public_contract import public_compatibility_payload, public_terms_snapshot
 
 
@@ -117,6 +117,7 @@ class OfferSerializer(serializers.ModelSerializer):
             "economics_version",
             "currency",
             "traveler_reward_minor",
+            "traveler_seen_total_minor",
             "commission_rate_bps",
             "platform_fee_minor",
             "sender_total_minor",
@@ -180,6 +181,14 @@ class OfferSerializer(serializers.ModelSerializer):
                 instance, self._match(instance)
             )
         )
+        match = self._match(instance)
+        if (
+            data["allowed_actions"] == ["withdraw"]
+            and self._user_id() == match.traveler_id
+            and match.parcel.status == ParcelRequest.Status.OPEN
+            and needs_traveler_confirmation(instance, data["traveler_total_minor"])
+        ):
+            data["allowed_actions"] = ["confirm_total", "counter", "withdraw"]
         return data
 
 
@@ -479,6 +488,10 @@ class OfferDeclineSerializer(serializers.Serializer):
     """The traveler may close the negotiation with one decline."""
 
     no_more_offers = serializers.BooleanField(required=False, default=False)
+
+
+class OfferConfirmTotalSerializer(serializers.Serializer):
+    traveler_total_minor = serializers.IntegerField(min_value=1)
 
 
 class OfferAcceptV1Serializer(serializers.Serializer):
