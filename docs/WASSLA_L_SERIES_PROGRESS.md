@@ -88,6 +88,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | R4E | Recovery during service outages | Codex | | merged | `codex/server-resilience` | #147 | `38de5b89` | `docs/PHASE_R4E_SERVER_RESILIENCE.md` |
 | R4H | Uploads, connection recovery, checkout and inbox | Codex | | merged | `codex/mobile-recovery` | #145 | `a3099bc3` | `docs/PHASE_R4H_MOBILE_RECOVERY.md` |
 | R4F | Counteroffers and deadlines | Codex | | merged | `codex/offer-deadlines` | #148 | `0c865f7d` | `docs/PHASE_R4F_OFFER_DEADLINES.md` |
+| R4J | Repository and workflow safeguards | Codex | | merged | `codex/repository-hygiene` | #150 | `510d1c38` | `docs/PHASE_R4J_REPOSITORY_HYGIENE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

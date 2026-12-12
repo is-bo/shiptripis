@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Repository and workflow safeguards (2026-12-12)
+
+See the [phase record](PHASE_R4J_REPOSITORY_HYGIENE.md).
+
 ## Counteroffers and deadlines (2026-12-12)
 
 See the [phase record](PHASE_R4F_OFFER_DEADLINES.md).
