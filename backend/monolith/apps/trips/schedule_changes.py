@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -326,8 +326,12 @@ def applied_consents():
     ).order_by("change__applied_at", "pk")
 
 
-def applied_consents_prefetch():
-    return Prefetch("schedule_change_consents", queryset=applied_consents(), to_attr="applied_consents")
+def applied_pickup_shift():
+    """Read only the two endpoints in the deal page's existing query."""
+    accepted = applied_consents().filter(deal_id=OuterRef("pk"))
+    first = Subquery(accepted.values("pickup_before")[:1])
+    last = Subquery(accepted.reverse().values("pickup_after")[:1])
+    return last - first
 
 
 def effective_pickup_at(deal) -> datetime | None:
@@ -335,6 +339,8 @@ def effective_pickup_at(deal) -> datetime | None:
     original = deal.agreed_pickup_at
     if original is None:
         return None
+    if hasattr(deal, "applied_pickup_shift"):
+        return original + (deal.applied_pickup_shift or timedelta())
     consents = getattr(deal, "applied_consents", None)
     if consents is None:
         consents = list(applied_consents().filter(deal=deal))
@@ -422,7 +428,9 @@ def classify(
         deal.pk: deal
         for deal in Deal.objects.filter(pk__in=carrying).select_related(
             "delivery_request", "match", "accepted_offer"
-        ).prefetch_related(applied_consents_prefetch())
+        ).prefetch_related(
+            Prefetch("schedule_change_consents", queryset=applied_consents(), to_attr="applied_consents")
+        )
     }
     impacts = []
     for deal_id in sorted(carrying):

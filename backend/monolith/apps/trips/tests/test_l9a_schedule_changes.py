@@ -259,6 +259,12 @@ class ClassificationTests(ScheduleWorld, TestCase):
             self.deal_b.pk: ["shift", "pickup"],
         }
 
+    def _listed_pickup(self):
+        response = self.other_client.get(reverse("deals-list"))
+        assert response.status_code == 200, response.data
+        row = next(item for item in response.data["results"] if item["id"] == self.deal_b.pk)
+        return datetime.fromisoformat(row["agreed_pickup_at"])
+
     def _check_pickup(self, minutes):
         from apps.deals.cancellation import build_quote
         from apps.deals.serializers import DealSummarySerializer
@@ -271,10 +277,12 @@ class ClassificationTests(ScheduleWorld, TestCase):
         assert response.status_code == 201, response.data
         self.answer(self.other_client, deal, "accept")
         assert deal.effective_pickup_at == original
+        assert self._listed_pickup() == original
         self.answer(self.sender_client, self.deal_a, "accept")
         deal.refresh_from_db()
         assert deal.agreed_pickup_at == original
         assert deal.effective_pickup_at == new_time
+        assert self._listed_pickup() == new_time
         pickup = DealSummarySerializer(deal).data["agreed_pickup_at"]
         assert datetime.fromisoformat(pickup) == new_time
         assert no_show_window(deal, now=new_time - timedelta(seconds=1)).available_at == new_time
@@ -295,6 +303,15 @@ class ClassificationTests(ScheduleWorld, TestCase):
 
     def test_earlier_pickup_moves_both_boundaries(self):
         self._check_pickup(-420)
+
+    def test_list_uses_the_whole_shift_across_two_accepted_changes(self):
+        for minutes in (420, 480):
+            assert self.propose(self.later(minutes)).status_code == 201
+            self.answer(self.sender_client, self.deal_a, "accept")
+            self.answer(self.other_client, self.deal_b, "accept")
+        expected = self.deal_b.agreed_pickup_at + timedelta(minutes=900)
+        assert self.deal_b.effective_pickup_at == expected
+        assert self._listed_pickup() == expected
 
     def test_declining_preserves_the_original_pickup(self):
         self.propose(self.later(420))

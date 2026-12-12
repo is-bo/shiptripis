@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('finance', '0040_refund_provider_status'),
+        ('finance', '0041_refund_amount_and_return_evidence'),
     ]
 
     operations = [
