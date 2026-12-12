@@ -2463,6 +2463,8 @@ def payment_resolve(request, pk: int):
             initial={"failure_code": attempt.failure_code},
             returned_only=attempt.failure_code == PAID_AFTER_DISPOSITION,
         )
+        unit = "EUR cents" if attempt.payment_currency == "EUR" else "DZD"
+        form.fields["returned_amount_minor"].label = f"Amount returned in {unit} (if returned)"
     else:
         form = PaymentAttentionResolutionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -2488,6 +2490,8 @@ def payment_resolve(request, pk: int):
                     reason=form.cleaned_data["reason"],
                     failure_code=form.cleaned_data.get("failure_code", ""),
                     provider_reference=form.cleaned_data.get("provider_reference", ""),
+                    return_reference=form.cleaned_data.get("return_reference", ""),
+                    returned_amount_minor=form.cleaned_data.get("returned_amount_minor"),
                 )
                 record_admin_action(
                     actor=request.user,
@@ -2497,6 +2501,8 @@ def payment_resolve(request, pk: int):
                     after={
                         "operational_resolution": resolved.operational_resolution,
                         "provider_payment_id": resolved.provider_payment_id,
+                        "return_reference": resolved.operational_return_reference,
+                        "returned_amount_minor": resolved.operational_returned_amount_minor,
                     },
                     reason=form.cleaned_data["reason"],
                 )
@@ -2661,6 +2667,8 @@ def refund_detail(request, pk: int):
         pk=pk,
     )
     form = ManualRefundForm(request.POST or None)
+    unit = "EUR cents" if refund.attempt.payment_currency == "EUR" else "DZD"
+    form.fields["settled_amount_minor"].label = f"Amount sent in {unit}"
     if request.method == "POST":
         if not has_admin_permission(request.user, "settle_manual_refunds"):
             raise PermissionDenied("Manual refund settlement permission is required.")
@@ -2670,6 +2678,7 @@ def refund_detail(request, pk: int):
                     updated = settle_refund_manually(
                         refund_id=refund.pk,
                         admin_actor_id=request.user.pk,
+                        settled_amount_minor=form.cleaned_data["settled_amount_minor"],
                         settlement_reference=form.cleaned_data["settlement_reference"],
                         settlement_note=form.cleaned_data.get("settlement_note", ""),
                     )
@@ -2677,7 +2686,7 @@ def refund_detail(request, pk: int):
                         actor=request.user,
                         action="refund.manually_settled",
                         target=updated,
-                        after={"status": updated.status},
+                        after={"status": updated.status, "settled_amount_minor": updated.provider_amount_minor},
                         reference=updated.settlement_reference,
                     )
                 messages.success(request, "The manual refund evidence was recorded.")
@@ -2691,11 +2700,15 @@ def refund_detail(request, pk: int):
             "title": f"Refund {refund.pk}",
             "kind": "refund",
             "record": refund,
+            "refund_amount": format_minor_amount(
+                refund.provider_amount_minor, refund.attempt.provider_amount_exponent,
+                refund.attempt.payment_currency,
+            ),
             "tracking_number": refund.order.tracking_number,
             "form": form,
             "may_act": has_admin_permission(request.user, "settle_manual_refunds")
             and refund.requires_manual_action
-            and refund.status != PaymentRefund.Status.SUCCEEDED,
+            and refund.status in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         },
     )
 

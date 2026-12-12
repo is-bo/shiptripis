@@ -490,6 +490,7 @@ class RefundRecoveryTests(RecoveryTestCase):
         with pytest.raises(RefundNotPermitted):
             settle_refund_manually(
                 refund_id=refund.pk,
+                settled_amount_minor=refund.provider_amount_minor,
                 admin_actor_id=self.scenario.admin.pk,
                 settlement_reference="BANK-ESCALATED-0",
             )
@@ -504,6 +505,7 @@ class RefundRecoveryTests(RecoveryTestCase):
 
         settled = settle_refund_manually(
             refund_id=refund.pk,
+            settled_amount_minor=refund.provider_amount_minor,
             admin_actor_id=self.scenario.admin.pk,
             settlement_reference="BANK-ESCALATED-1",
         )
@@ -710,12 +712,14 @@ class ChargilyLateSuccessTests(TransactionTestCase):
 
         settled = settle_refund_manually(
             refund_id=refund.pk,
+            settled_amount_minor=refund.provider_amount_minor,
             admin_actor_id=scenario.admin.pk,
             settlement_reference="BANK-CHARGILY-LATE-1",
             settlement_note="Manual repayment evidence",
         )
         duplicate = settle_refund_manually(
             refund_id=refund.pk,
+            settled_amount_minor=refund.provider_amount_minor,
             admin_actor_id=scenario.admin.pk,
             settlement_reference="BANK-CHARGILY-LATE-1",
         )

@@ -146,6 +146,10 @@ class PaymentDispositionForm(ConsoleForm):
         widget=forms.RadioSelect,
         label="What became of the money",
     )
+    return_reference = forms.CharField(
+        required=False, max_length=128, label="Return transfer reference (if returned)"
+    )
+    returned_amount_minor = forms.IntegerField(required=False, min_value=1)
     provider_reference = forms.CharField(
         required=False,
         max_length=255,
@@ -741,6 +745,7 @@ class RefundRequestForm(ConsoleForm):
 
 
 class ManualRefundForm(ConsoleForm):
+    settled_amount_minor = forms.IntegerField(min_value=1)
     settlement_reference = forms.CharField(max_length=128, label="Settlement reference")
     settlement_note = forms.CharField(
         required=False,

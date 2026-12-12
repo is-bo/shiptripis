@@ -663,6 +663,7 @@ class StaffSearchTests(TestCase):
             order=attempt.order,
             attempt=attempt,
             amount_eur_cents=100,
+            provider_amount_minor=100,
             provider=attempt.provider,
             provider_mode=attempt.provider_mode,
             idempotency_key="l11a-search-refund",

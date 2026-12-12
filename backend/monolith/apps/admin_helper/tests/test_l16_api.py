@@ -25,6 +25,8 @@ from apps.disputes.models import Dispute
 from apps.finance.models import PaymentRefund, ScheduledJob
 from apps.problems.models import ShipmentProblem
 
+from apps.finance.tests.factories import refundable_deposit
+
 from .l16_support import API, REASON, post_action, sea_crossing
 from .test_l15_keys import PAGES
 from .test_l15_privacy import FORBIDDEN_KEYS, FORBIDDEN_PARTS, contains, keys_of
@@ -104,6 +106,7 @@ class ActionsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.world = build_world(prefix="l16-api")
+        cls.world.payment = refundable_deposit("l16-api-free")
         cls.owner = make_staff("api-owner@example.test", AdminRole.SUPER_ADMIN)
 
     def setUp(self):
@@ -327,6 +330,14 @@ class ActionsTests(TestCase):
         second = self.post("dispute.set_status", "dispute", dispute, {"status": "awaiting_evidence"})
         assert second.status_code == 201
         assert PreparedAction.objects.get(pk=first["id"]).status == PreparedAction.Status.EXPIRED
+
+    def test_helper_cannot_offer_a_refund_from_a_funded_deal(self):
+        response = self.post(
+            "refund.request", "payment", self.world.refund.attempt_id,
+            {"amount_eur_cents": 1, "refund_reason": "admin"},
+        )
+        assert response.status_code == 409
+        assert response.json()["code"] == "refund_applied_to_deal"
 
     def test_preparing_a_refund_leaves_every_money_table_byte_identical(self):
         assert self.get("guide").status_code == 200  # the day's call log pruning, scheduled once

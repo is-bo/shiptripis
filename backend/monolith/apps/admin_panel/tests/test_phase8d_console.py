@@ -964,9 +964,21 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(PaymentRefund.objects.count(), before)
 
-    def test_finance_refund_request_creates_an_audited_obligation(self):
+    def test_finance_cannot_refund_a_funded_delivery_outside_its_dispute(self):
         finance = self.staff_user(AdminRole.FINANCE)
         attempt = self.scenario.base.balance_order().attempts.get(status="succeeded")
+        response = self.dispatch(
+            f"/admin/finance/refunds/new/{attempt.pk}/", "post",
+            {"amount_eur": "1.00", "reason": "dispute_resolution", "confirm": "on"}, finance,
+        )
+        assert response.status_code == 200
+        assert not PaymentRefund.objects.filter(attempt=attempt).exists()
+
+    def test_finance_refund_request_creates_an_audited_obligation(self):
+        from apps.finance.tests.factories import refundable_deposit
+
+        finance = self.staff_user(AdminRole.FINANCE)
+        attempt = refundable_deposit("console-free")
         response = self.dispatch(
             f"/admin/finance/refunds/new/{attempt.pk}/",
             "post",

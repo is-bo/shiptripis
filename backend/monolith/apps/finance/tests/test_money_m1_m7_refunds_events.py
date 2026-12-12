@@ -250,7 +250,7 @@ class MoneyTestCase(TransactionTestCase):
             "id": refund.provider_refund_id,
             "charge": "",
             "payment_intent": self.attempt.provider_payment_id,
-            "amount": _provider_amount(refund, self.attempt),
+            "amount": refund.provider_amount_minor,
             "currency": "EUR",
             "status": status,
             "livemode": False,
@@ -265,14 +265,6 @@ class MoneyTestCase(TransactionTestCase):
 
         with _patch_connect(connect):
             return process_provider_event(event_id=event.pk)
-
-
-def _provider_amount(refund: PaymentRefund, attempt: PaymentAttempt) -> int:
-    """The amount Stripe was asked to return, in the attempt's own currency."""
-
-    from apps.finance.services import _refund_provider_amount
-
-    return _refund_provider_amount(refund, attempt)
 
 
 class _patch_connect:
@@ -437,6 +429,7 @@ class RefundObservationTests(MoneyTestCase):
 
         settled = settle_refund_manually(
             refund_id=refund.pk,
+            settled_amount_minor=refund.provider_amount_minor,
             admin_actor_id=self.scenario.admin.pk,
             settlement_reference="BANK-AFTER-FAILURE-1",
         )
@@ -473,6 +466,7 @@ class RefundObservationTests(MoneyTestCase):
         with pytest.raises(RefundNotPermitted) as refused:
             settle_refund_manually(
                 refund_id=refund.pk,
+                settled_amount_minor=refund.provider_amount_minor,
                 admin_actor_id=self.scenario.admin.pk,
                 settlement_reference="BANK-TOO-SOON",
             )
@@ -490,6 +484,7 @@ class RefundObservationTests(MoneyTestCase):
         with pytest.raises(RefundNotPermitted):
             settle_refund_manually(
                 refund_id=unanswered.pk,
+                settled_amount_minor=unanswered.provider_amount_minor,
                 admin_actor_id=self.scenario.admin.pk,
                 settlement_reference="BANK-NO-ANSWER",
             )
@@ -501,6 +496,7 @@ class RefundObservationTests(MoneyTestCase):
         )
         settled = settle_refund_manually(
             refund_id=refund.pk,
+            settled_amount_minor=refund.provider_amount_minor,
             admin_actor_id=self.scenario.admin.pk,
             settlement_reference="BANK-FAILED-OK",
         )
@@ -511,6 +507,7 @@ class RefundObservationTests(MoneyTestCase):
             order=self.order,
             attempt=self.attempt,
             amount_eur_cents=100,
+            provider_amount_minor=100,
             provider="stripe",
             provider_status="failed",
             idempotency_key="in-flight-refund",
@@ -521,6 +518,7 @@ class RefundObservationTests(MoneyTestCase):
         with pytest.raises(RefundNotPermitted):
             settle_refund_manually(
                 refund_id=in_flight.pk,
+                settled_amount_minor=in_flight.provider_amount_minor,
                 admin_actor_id=self.scenario.admin.pk,
                 settlement_reference="BANK-IN-FLIGHT",
             )
@@ -529,6 +527,7 @@ class RefundObservationTests(MoneyTestCase):
         )
         settle_refund_manually(
             refund_id=in_flight.pk,
+            settled_amount_minor=in_flight.provider_amount_minor,
             admin_actor_id=self.scenario.admin.pk,
             settlement_reference="BANK-IN-FLIGHT-2",
         )
@@ -538,6 +537,7 @@ class RefundObservationTests(MoneyTestCase):
             order=self.order,
             attempt=self.attempt,
             amount_eur_cents=500,
+            provider_amount_minor=500,
             provider="chargily",
             idempotency_key="chargily-manual-refund",
             reason=PaymentRefund.Reason.ADMIN,
@@ -545,6 +545,7 @@ class RefundObservationTests(MoneyTestCase):
         )
         settled = settle_refund_manually(
             refund_id=refund.pk,
+            settled_amount_minor=refund.provider_amount_minor,
             admin_actor_id=self.scenario.admin.pk,
             settlement_reference="CCP-OUT-1",
         )

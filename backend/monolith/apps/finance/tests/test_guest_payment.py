@@ -2002,12 +2002,18 @@ class OpenCheckoutTests(GuestPaymentTestCase):
         own.refresh_from_db()
         resolve_payment_attention(
             attempt_id=own.pk,
-            actor_id=self.scenario.sender.pk,
+            actor_id=self.scenario.admin.pk,
             resolution=PaymentAttempt.OperationalResolution.RETURNED,
             reason="Refunded by hand at the provider.",
             failure_code=own.failure_code,
             provider_reference="pi_returned_by_hand",
+            return_reference="return-manual",
+            returned_amount_minor=own.provider_amount_minor,
         )
+        own.refresh_from_db()
+        assert own.operational_resolved_by_id == self.scenario.admin.pk
+        assert own.operational_return_reference == "return-manual"
+        assert own.operational_returned_amount_minor == own.provider_amount_minor
 
         with mock.patch.object(MockGateway, "fetch_attempt") as fetch:
             assert jobs.run_job(claim(self.settle_job(own))) == "checkout_final"
