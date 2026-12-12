@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Apply the remaining deposit after a partial refund (2026-12-12)
+
+See the [phase record](PHASE_REVIEW_PARTIAL_DEPOSIT.md).
+
 ## Staff refund identity and automatic returns (2026-12-12)
 
 See the [phase record](PHASE_REVIEW_REFUND_IDENTITY.md).
