@@ -207,12 +207,7 @@ def _assert_dispute_window_open(deal: Deal, *, at: datetime) -> None:
     if deal.status in lifecycle.IN_CARRIAGE_STATUSES:
         return
     if deal.delivery_confirmed_at is not None:
-        if deal.protection_ends_at is None:
-            # No stored deadline means the payout gate will not release either
-            # (`evaluate_payout_release` answers `protection_not_armed`), so
-            # there is no money racing this dispute and no reason to refuse it.
-            return
-        if at >= deal.protection_ends_at:
+        if not lifecycle.delivery_protection_open(deal, at=at):
             raise DisputeError(
                 "The payment protection window for this delivery has closed.",
                 code="dispute_window_closed",

@@ -165,8 +165,8 @@ def _stage(deal):
 
 def _incident_options(deal, role, now):
     """One set of server rules for the form and for locked submissions."""
-    from apps.deals.lifecycle import IN_CARRIAGE_STATUSES, PRE_PICKUP_STATUSES, POST_DELIVERY_STATUSES
-    from apps.disputes.services import can_open_dispute
+    from apps.deals.lifecycle import IN_CARRIAGE_STATUSES, PRE_PICKUP_STATUSES, delivery_protection_open
+    from apps.deals.models import Deal
 
     if not deal.funded_at:
         return set(), set()
@@ -175,11 +175,12 @@ def _incident_options(deal, role, now):
                 and not deal.no_show_party and not deal.delivery_confirmed_at):
             return {Kind.PICKUP_REFUSED}, set()
         return set(), set()
-    if deal.status not in IN_CARRIAGE_STATUSES:
-        viewer_id = deal.sender_id if role == Role.SENDER else deal.traveler_id
-        if (deal.status not in POST_DELIVERY_STATUSES or not deal.delivery_confirmed_at
-                or not can_open_dispute(deal=deal, viewer_id=viewer_id, at=now)):
+    # A dispute can replace the carriage status or close the deal before protection ends.
+    if deal.delivery_confirmed_at:
+        if not delivery_protection_open(deal, at=now):
             return set(), set()
+    elif deal.status not in (*IN_CARRIAGE_STATUSES, Deal.Status.DISPUTED):
+        return set(), set()
     return (ShipmentProblem.INCIDENT_KINDS | {Kind.PARCEL_DAMAGED},
             ShipmentProblem.CLAIM_KINDS if role == Role.SENDER else set())
 

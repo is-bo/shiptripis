@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.admin_panel.models import AdminAuditLog
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
+from apps.disputes.services import can_open_dispute, open_dispute, resolve_dispute
 from apps.finance.models import PaymentRefund, Payout
 from apps.handover.models import DealHandoverCode
 from apps.notifications.models import Notification
@@ -146,6 +147,54 @@ class IncidentTests(ProblemWorld, TestCase):
         row = self.read(self.sender_client)["results"][0]
         assert row["claim_eur_cents"] == 3555 and row["claim_outcome"] == "recorded"
         assert self.money_and_codes() == before
+
+    def _disputed_parcel(self, *, delivered):
+        self.pickup()
+        if delivered:
+            now = timezone.now()
+            Deal.objects.filter(pk=self.deal.pk).update(
+                status=Deal.Status.DELIVERY_CONFIRMED,
+                delivery_code_available_at=now, delivery_code_released_at=now,
+                delivery_confirmed_at=now, protection_ends_at=now + timedelta(hours=2),
+            )
+        dispute = open_dispute(
+            deal_id=self.deal.pk, actor_id=self.sender.pk, category="damaged",
+            reason_text="The parcel was damaged.",
+        )
+        self.deal.refresh_from_db()
+        assert self.deal.status == Deal.Status.DISPUTED
+        return dispute
+
+    def _assert_claim_without_settlement(self, kind):
+        before = self.money_and_codes()
+        assert not can_open_dispute(deal=self.deal, viewer_id=self.sender.pk)
+        assert kind in self.read(self.sender_client)["claimable_kinds"]
+        assert kind not in self.read(self.traveler_client)["claimable_kinds"]
+        assert self.claim(1234, kind=kind).status_code == 201
+        assert self.money_and_codes() == before
+
+    def test_open_dispute_allows_delivery_incident(self):
+        self._disputed_parcel(delivered=True)
+        self._assert_claim_without_settlement(Kind.PARCEL_DAMAGED)
+
+    def test_resolved_dispute_preserves_incident_deadline(self):
+        dispute = self._disputed_parcel(delivered=True)
+        staff = self.staff_user("decision@example.test", "finance")
+        resolve_dispute(
+            dispute_id=dispute.pk, admin_actor_id=staff.pk,
+            resolution="full_sender_refund", note="Return the delivery fee.",
+        )
+        self.deal.refresh_from_db()
+        assert self.deal.status == Deal.Status.REFUNDED
+        self._assert_claim_without_settlement(Kind.PARCEL_STOLEN)
+        Deal.objects.filter(pk=self.deal.pk).update(protection_ends_at=timezone.now())
+        assert self.read(self.sender_client)["claimable_kinds"] == []
+        assert self.claim(200, kind=Kind.PARCEL_SEIZED).status_code == 400
+
+    def test_dispute_during_carriage_allows_loss_claim(self):
+        self._disputed_parcel(delivered=False)
+        self._assert_claim_without_settlement(Kind.PARCEL_LOST)
+        assert ShipmentProblem.objects.get().stage == "in_transit"
 
     def test_post_delivery_reports_end_at_the_existing_dispute_deadline(self):
         self.pickup()
