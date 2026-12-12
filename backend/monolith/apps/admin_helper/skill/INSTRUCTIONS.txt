@@ -528,7 +528,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Change state (Open, Awaiting evidence, Under review): manage_disputes (Ops, Trust, Super), optional note.
 - Resolve: resolve_disputes (Finance, Super). Resolutions: Full sender refund, Full traveler payout, Partial split (sender refund amount required; traveler payout optional). The page first shows a preview of the money, then needs an explicit confirm ("Confirm the financial consequence before resolving."). Audited as `dispute.resolved`.
 - Open an evidence file: view_evidence (Trust, Super); each open is audited (`dispute.evidence_viewed`).
-- Problems (reports parties made on a delivery): kinds sender did not come, traveler did not come, recipient unavailable, parcel does not match, parcel damaged, trip cancelled or delayed, customs delay, other. States: Open, Escalated to staff, Acknowledged, Closed. Escalated at once for parcel damaged, parcel mismatch, sender did not come, traveler did not come. Staff Acknowledge or Close with a reason (manage_disputes). Closing does not change the delivery or money. A live no-show report has a "Record a no-show" link.
+- Problems lists delivery reports with their incident stage. Pickup refusals, parcel incidents, mismatches, damage and no-shows go to staff immediately. Managers may acknowledge or close with an internal reason. A claim requires a separate recorded or declined outcome at closure. A private photo requires both `manage_disputes` and `view_evidence`. Neither reporting nor closing changes money. The no-show decision is separate.
 
 ## How do reported reviews work?
 - Reported reviews page (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.
@@ -738,10 +738,10 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 - If the traveler changed the times and the sender declined, the cancellation is counted against the traveler, not the sender.
 
 ## How does a user report a problem or a no-show?
-- On the delivery screen: "Report a problem" (sheet "What went wrong with this delivery?"). Kinds: "The sender did not come", "The traveler did not come", "The recipient is not available", "The parcel is not what was described", "The parcel is damaged", "The trip is cancelled or delayed", "Held up at customs", "Something else". Optional note up to 1,000 characters. Button "Send report". "The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything."
-- Available while the deal is `funded`, `pickup_ready`, or in carriage (`picked_up`, `in_transit`, `delivery_ready`).
+- Choose "Report a problem" on the delivery screen. At pickup the traveler can refuse a parcel and must explain why. The other person is told and staff review the refusal. Reporting leaves the delivery and money unchanged.
+- During carriage and through the remaining dispute window, report loss, theft, seizure, delay, damage or non-delivery. A sender may add a parcel value claim except for delay. See problems-and-disputes.md for the separate dispute process.
 - No-show buttons ("The sender did not come" shown to the traveler, "The traveler did not come" to the sender) only appear from the agreed pickup time until pickup is confirmed, on a funded deal without a staff decision. Before that time: "This can't be reported right now. The pickup time may not have come yet, or the parcel may already be collected." The other side sees "The traveler says you did not come" with "Reply in chat". "Wassla staff will look at it. Nothing is cancelled or refunded yet."
-- Report statuses: Sent, With Wassla staff (escalated: damaged, mismatch, sender unavailable, traveler no-show), Being looked at, Closed. Offline: "No connection. Nothing was sent."
+- Reports progress from Sent or With Wassla staff to Being looked at and Closed. Refusals, incidents, damage, mismatches and no-shows go immediately to staff.
 
 ## How does a user open a dispute?
 - Delivery screen > "Open a dispute" (only if the server allows it). Either party can open one from pickup until protection ends (48 hours after delivery). Staff cannot open one. Before pickup: "You can't open a dispute yet ... cancel the delivery instead." After: "The dispute window has closed ... Contact support if you still need help." The screen offers "Contact support" there when the server has an address.
@@ -1109,7 +1109,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 ```
 ```mermaid
 flowchart TD
-    PR["Problem report"] -->|"damaged, mismatch, no-show"| ES["escalated"]
+    PR["Problem report"] -->|"pickup refusal, parcel incidents, damage, mismatch, no-show"| ES["escalated"]
     PR -->|"other kinds"| OP["open"]
     OP --> AK["acknowledged"] --> CL["closed"]
     ES --> AK
@@ -1124,7 +1124,7 @@ flowchart TD
     RS -->|full_traveler_payout| PO["deal completed"]
     RS -->|partial_split| SP["deal partially_refunded"]
 ```
-- Problem reports can be filed only while the deal is `funded`, `pickup_ready`, `picked_up`, `in_transit` or `delivery_ready`.
+- General reports run from funding until delivery. A traveler may refuse the parcel before pickup. After pickup, incident reports and eligible parcel value claims stay available through the existing dispute window. A report or claim decision leaves the delivery and its money unchanged.
 - A dispute's three review states can be set by staff with the manage right in any order. `resolved` is reached only through a resolution, which moves the money. A resolved dispute cannot be reopened.
 - A `closed` dispute status still exists in the data model, but nothing sets it: the uncalled close step was removed in L18A, so every dispute ends `resolved`.
 - Who may act: Ops, Trust and Super Admin can change a dispute's review state; Finance and Super Admin can resolve; Support can only view (admin-console.md).
@@ -1401,7 +1401,7 @@ A traveler may re-time legs of an active journey. A parcel is "affected" if on t
 
 ## What are no-show reports and what does staff do?
 - Reporting (parties): the person left waiting reports. A traveler reports `sender_unavailable` ("The sender did not come"); a sender reports `traveler_no_show` ("The traveler did not come"). Allowed only from the agreed pickup time until pickup is confirmed, on a funded, active deal with no no-show already recorded. Refusal `no_show_report_not_allowed` with reason: `deal_not_funded`, `deal_not_active`, `pickup_time_unknown`, `pickup_time_not_reached` (with when), `pickup_already_confirmed`, `no_show_already_recorded`. Wrong person: "Only the person who was left waiting can report this."
-- Other problem types any party can report from funding until delivery: recipient unavailable, parcel mismatch, parcel damaged, trip disrupted, customs delay, other (note max 1000 characters). After delivery use a dispute. Reports of no-show, damage or mismatch go to staff at once (`escalated`); statuses: open, escalated, acknowledged, closed. A report changes no deal status or money.
+- Either party may report delivery problems. The traveler can refuse the parcel before pickup. Parcel incidents can be reported during carriage and while the dispute window remains open after delivery. Reports have no financial effect. See problems-and-disputes.md for parcel value claims, evidence and timing.
 - Staff: Console, Disputes > Problems list shows the reports; a no-show report has a "Record a no-show" link to Marketplace > Deals > (deal) > no-show page. Needs the "record no-show" permission. Staff choose the party (sender or traveler) and add a note (max 255).
 - Traveler no-show: sender refunded in full, deal `refunded` (or `cancelled` if nothing was collected), request cancelled, space freed, reason `traveler_no_show`. Sender no-show: by default the same money as a late sender cancellation (25% of the base reward to the traveler, Wassla keeps its base fee, the rest back to the sender), deal `partially_refunded` (`refunded` if nothing was kept, `cancelled` if nothing was collected), request cancelled, space freed, reason `sender_no_show`; staff may override with a full refund or record only. Not allowed after pickup, or if a no-show was already recorded (the second call returns the first).
 
@@ -2012,7 +2012,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Dispute opened by: `sender`, `traveler` or `admin`.
 - Dispute resolutions: `full_sender_refund`, `full_traveler_payout`, `partial_split` (fee mode "proportional").
 - Evidence kinds: `text`, `photo`, `video`. Up to 20 items and 25 MB each (26,214,400 bytes) by default (Settings: disputes).
-- Problem (shipment problem): a lighter report on a deal. Kinds: `sender_unavailable`, `traveler_no_show`, `recipient_unavailable`, `parcel_mismatch`, `parcel_damaged`, `trip_disrupted`, `customs_delay`, `other`. Status: `open`, `escalated` (in front of staff), `acknowledged`, `closed`. Damaged, mismatch and both no-show kinds go to staff at once. A no-show can only be reported on a funded deal from the agreed pickup time until pickup is confirmed, and only once staff have not already recorded one.
+- A shipment problem is a report on a delivery. It can be open, escalated, acknowledged or closed. No-shows, refusals, mismatches and parcel incidents go directly to staff. Parcel value claims and their outcomes are separate from financial decisions. See problems-and-disputes.md for the kinds and eligibility rules.
 - No-show: one party did not turn up. Staff record who (`sender` or `traveler`); there is no automatic risk scoring. A verified traveler no-show refunds the sender in full by default (staff can override).
 - Handover code: pickup code (sender to traveler) and delivery code (recipient to traveler). Length 8 (Crockford base32), 5 wrong tries lock it for 900 s, up to 3 lockouts, then it locks; also at most 12 tries per hour (Settings: handover). Only the sender can ask for a new code. Statuses: `buffered`, `active`, `used`, `locked`, `superseded` (replaced by a rotation), `cancelled`. Attempt results: `succeeded`, `mismatch`, `not_available`, `locked`, `rate_limited`, `not_authorized`, `wrong_state`.
 - Ratings: reviews can be left for 14 days (1,209,600 s), comment up to 1000 chars; ratings are revealed by a background job.
@@ -2236,6 +2236,12 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 | `traveler_no_show` (The traveler did not come) | Yes |
 | `parcel_damaged` (The parcel is damaged) | Yes |
 | `parcel_mismatch` (The parcel is not what was described) | Yes |
+| `pickup_refused` (Parcel refused at pickup) | Yes |
+| `parcel_lost` (Parcel lost) | Yes |
+| `parcel_stolen` (Parcel stolen) | Yes |
+| `parcel_seized` (Parcel seized) | Yes |
+| `parcel_delayed` (Parcel delayed) | Yes |
+| `not_delivered` (Parcel not delivered) | Yes |
 | `recipient_unavailable` (The recipient is not available) | No |
 | `trip_disrupted` (The trip is cancelled or delayed) | No |
 | `customs_delay` (Held up at customs) | No |
@@ -2244,12 +2250,14 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 
 ## Who can report a problem, and when?
 - Only the sender or the traveler of that delivery. Anyone else gets "No such delivery." (404, `not_a_party`).
-- General kinds: while the delivery is `funded`, `pickup_ready`, `picked_up`, `in_transit` or `delivery_ready`. Not before funding, not after delivery.
-- Refusal wording: "Problems can be reported from funding until delivery. After delivery, open a dispute instead." (`problem_report_not_allowed`).
-- Note: optional, up to 1,000 characters (`problem_note_too_long`: "A note can be 1000 characters at most."). Both people and staff read the note.
-- One live report per person, per delivery, per kind. Sending the same one again returns the existing report instead of making a second one.
+- General reports run from funding through carriage. The server records the time and stage of each report.
+- Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. It leaves the delivery and codes unchanged. The existing cancellation quote and no-show process remain separate.
+- After pickup, either party may report loss, theft, seizure, delay, non-delivery or damage. After delivery these reports remain available while a dispute can still be opened.
+- Only the sender may include a parcel value claim. Enter a positive euro amount for loss, theft, seizure, damage or non-delivery. The service stores integer cents. The other member does not see the amount or outcome. Review of the delivery fee still requires the existing dispute process.
+- Both people and staff can read the note. It is optional except for pickup refusal and can contain up to 1,000 characters.
+- Each person can have one live report per delivery and kind. A retry returns that report. A different refusal reason or claim amount on a retry is rejected.
 - The other person gets a live notification ("A problem was reported on a delivery").
-- App: the delivery screen shows a "Problems reported" list and a "Report a problem" button. The sheet says: "The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything."
+- A reporter can attach one private photo to a refusal, incident, damage or mismatch report. Staff access is audited.
 
 ## When can someone report "the other person did not come"?
 - Only the person left waiting: the traveler can report `sender_unavailable`, the sender can report `traveler_no_show`. Anyone else gets 403 "Only the person who was left waiting can report this." (`problem_kind_not_allowed_for_role`).
@@ -2273,15 +2281,16 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 | `escalated` | In front of staff, nobody has looked yet | "With Wassla staff" |
 | `acknowledged` | A staff member looked and is on it | "Being looked at" |
 | `closed` | Finished | "Closed" |
-- Staff reasons (for acknowledging or closing) are internal and are never shown to members. Members see only the new state.
+- Staff reasons stay internal. Both people see the report status. A sender who claimed parcel value sees the outcome.
 - Acknowledging and closing send only a silent screen refresh, no push.
 
 ## How does staff handle a problem report? (console)
 - Console page: Disputes, then "Problems" (path `disputes/problems/`). Detail page shows the report, the delivery, and the audit trail.
-- Seeing the queue needs `view_disputes`. Acknowledging or closing needs `manage_disputes` (staff roles with it: ops, trust, super admin; support and finance only view).
+- The queue requires `view_disputes`. Ops, Trust and Super Admin can handle reports with `manage_disputes`. A member of staff cannot handle their own case.
+- Only a case manager with `view_evidence` may choose "View private photo". The console records the action and issues a short-lived link. The helper cannot see the photo.
 - The queue shows escalated first, then open, acknowledged, closed; oldest first inside each. The "attention" filter shows only `escalated`. It can be searched by tracking number or participant email.
 - Acknowledge: a reason is required (up to 500 characters; the form refuses longer). Allowed on `open` or `escalated`. Acknowledging an already acknowledged report changes nothing. A closed report gives "This report is already closed."
-- Close: a reason is required (up to 500 characters). Message: "The problem is closed. The delivery is unchanged." A closed report gives `problem_already_closed`.
+- Closing requires a reason of up to 500 characters. For a pending parcel claim also select Record the claim or Decline the claim. Neither choice grants compensation or changes a refund or payout. A closed report gives `problem_already_closed`.
 - Both are audited and add an entry to the delivery timeline.
 - A staff role without `manage_disputes` is refused: "Your staff role cannot handle problem reports."
 - A no-show report on the detail page carries a "Record a no-show" link (needs `record_no_show`) with the party pre-selected.
@@ -2412,7 +2421,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 | `dispute.set_status` | Prepared: admin confirms on the console | `manage_disputes` | Moves an active dispute to open, awaiting evidence or under review. |
 | `dispute.resolve` | Prepared | `resolve_disputes` | Resolution `full_sender_refund`, `full_traveler_payout` or `partial_split` (with `sender_refund_eur_cents`, optional `traveler_payout_eur_cents`). Shows the planner preview; if amounts change by the time of confirmation it says "This no longer applies". |
 | `deal.record_no_show` | Prepared | `record_no_show` | Records `party` sender or traveler; the reason fills the note (max 255). |
-- The helper never closes a problem report; staff close it on the console.
+- Staff close reports, decide parcel claims and view incident photos in the console. The helper cannot perform these actions.
 - The helper never cancels a delivery, opens a dispute or answers for members.
 - Refusals use the console's own rules (for example "This report is not waiting for staff", "This dispute is already finished.").
 

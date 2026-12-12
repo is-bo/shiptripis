@@ -126,6 +126,7 @@ class DealScreen extends ConsumerWidget {
 
                 // "The other person did not come", above the code area.
                 NoShowBlock(deal: data),
+                if (!isSender) RefuseParcelAction(dealId: data.id),
 
                 _ArrivalSection(deal: data, isSender: isSender),
 

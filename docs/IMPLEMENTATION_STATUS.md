@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Refusal at pickup, incidents and parcel value claims without automatic money changes (2026-12-12)
+
+See the [phase record](PHASE_B3_INCIDENTS.md).
+
 ## Replacement Stripe accounts and bank event ordering (2026-12-12)
 
 See the [phase record](PHASE_R4O_PAYOUT_DESTINATION.md).

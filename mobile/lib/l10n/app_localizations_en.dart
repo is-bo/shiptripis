@@ -6109,6 +6109,98 @@ class LEn extends L {
   String get problemKindParcelDamaged => 'The parcel is damaged';
 
   @override
+  String get problemRefuseAction => 'Refuse parcel';
+
+  @override
+  String get problemKindPickupRefused => 'Parcel refused at pickup';
+
+  @override
+  String get problemKindParcelLost => 'The parcel is lost';
+
+  @override
+  String get problemKindParcelStolen => 'The parcel was stolen';
+
+  @override
+  String get problemKindParcelSeized => 'The parcel was seized';
+
+  @override
+  String get problemKindParcelDelayed => 'The parcel is late';
+
+  @override
+  String get problemKindNotDelivered => 'The parcel was not delivered';
+
+  @override
+  String get problemRefuseReason => 'Why are you refusing the parcel?';
+
+  @override
+  String get problemRefuseBody =>
+      'Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.';
+
+  @override
+  String get problemRefuseNext =>
+      'To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.';
+
+  @override
+  String get problemClaimLabel => 'Parcel value claim (optional)';
+
+  @override
+  String get problemClaimHelp =>
+      'Only you and Wassla staff can see this claim. It does not guarantee compensation.';
+
+  @override
+  String get problemClaimInvalid =>
+      'Enter a positive amount in euros with up to two decimal places.';
+
+  @override
+  String get problemClaimPending => 'Claim under review';
+
+  @override
+  String get problemClaimRecorded => 'Claim recorded';
+
+  @override
+  String get problemClaimDeclined => 'Claim declined';
+
+  @override
+  String get problemBeforePickup => 'Before pickup';
+
+  @override
+  String get problemInTransit => 'In transit';
+
+  @override
+  String get problemDelivered => 'After delivery';
+
+  @override
+  String get problemPhotoIntro =>
+      'Optional photo for Wassla staff only. JPEG or PNG, up to 10 MB.';
+
+  @override
+  String get problemPhotoReadyTitle => 'Report saved';
+
+  @override
+  String get problemSendPhoto => 'Send photo';
+
+  @override
+  String get problemPhotoReady => 'Photo selected';
+
+  @override
+  String get problemPhotoAttached => 'Photo sent to Wassla staff';
+
+  @override
+  String get problemPhotoPartial =>
+      'Your report was saved, but the photo was not sent. Try uploading just the photo again.';
+
+  @override
+  String get problemPhotoInvalid => 'Choose a JPEG or PNG photo up to 10 MB.';
+
+  @override
+  String get problemPhotoClosed =>
+      'Your report was saved. It no longer accepts a photo.';
+
+  @override
+  String get problemDuplicate =>
+      'A report already exists. Review it in the delivery details.';
+
+  @override
   String get problemKindTripDisrupted => 'The trip is cancelled or delayed';
 
   @override
@@ -6122,11 +6214,11 @@ class LEn extends L {
 
   @override
   String get problemNoteHint =>
-      'Add anything that helps, such as where you are.';
+      'Both parties can read this note. Leave out private details.';
 
   @override
   String get problemNextBody =>
-      'The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything.';
+      'The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.';
 
   @override
   String get problemSendAction => 'Send report';

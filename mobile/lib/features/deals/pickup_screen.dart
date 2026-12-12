@@ -45,6 +45,7 @@ import '../../design/tokens.dart';
 import '../../domain/deal.dart';
 import '../../domain/handover.dart';
 import '../../l10n/app_localizations.dart';
+import '../problems/problem_widgets.dart';
 
 /// Handover codes are eight alphanumeric characters (`3F7KQP9M`). Declared
 /// here so the entry field and the length check cannot drift apart.
@@ -349,8 +350,10 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         ..._confirmed(deal, isSender: isSender)
       else if (isSender)
         ..._senderSections(canReveal: canReveal)
-      else
+      else ...[
         ..._travelerSections(canSubmit: canSubmit),
+        if (!_busy) RefuseParcelAction(dealId: deal.id),
+      ],
     ];
   }
 
