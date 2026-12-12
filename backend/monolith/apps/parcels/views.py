@@ -16,11 +16,13 @@ Per CLAUDE.md G6: every state change publishes via
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Model, Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -49,6 +51,7 @@ from apps.core.storage import (
 
 from apps.deals.models import Deal
 from apps.discovery.listings import listable_requests
+from apps.finance.models import PaymentOrder
 from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
 from apps.finance.serializers import PaymentOrderSummarySerializer
 from apps.finance.services import (
@@ -270,6 +273,51 @@ def _finance_refusal_response(exc: FinanceError) -> Response:
     return Response(payload, status=status.HTTP_400_BAD_REQUEST)
 
 
+def _operation_hash(data: dict) -> str:
+    # DRF normalises decimals and datetimes. Use relation ids, never a model's
+    # display text (which changes independently of the sender's request).
+    encoded = json.dumps(
+        data,
+        sort_keys=True,
+        default=lambda value: value.pk if isinstance(value, Model) else str(value),
+    )
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def _posting_response(request, parcel, deposit_order, pricing, http_status):
+    current = get_object_or_404(_read_queryset(), pk=parcel.pk, sender=request.user)
+    payload = _serialize(current, request).data
+    payload["posting_deposit"] = (
+        PaymentOrderSummarySerializer(deposit_order).data
+        if deposit_order is not None
+        else None
+    )
+    payload["pricing"] = pricing
+    return Response(payload, status=http_status)
+
+
+def _replay(request, parcel, operation_hash):
+    if parcel.client_operation_hash != operation_hash:
+        return _error(
+            "idempotency_key_reused",
+            "This key was used for a different request.",
+            status.HTTP_409_CONFLICT,
+            parcel_id=parcel.pk,
+        )
+    deposit = (
+        PaymentOrder.objects.filter(
+            delivery_request_id=parcel.pk,
+            owner=request.user,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        )
+        .exclude(status=PaymentOrder.Status.CANCELLED)
+        .first()
+    )
+    return _posting_response(
+        request, parcel, deposit, parcel.client_operation_pricing, status.HTTP_200_OK
+    )
+
+
 class DeliveryV1CreateView(APIView):
     # V1 specification: sender launch verification is email-only (L18A). The
     # permission refuses before anything is validated or written; a Google
@@ -284,6 +332,10 @@ class DeliveryV1CreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        key = data.pop("idempotency_key", "")
+        operation_hash = _operation_hash(data) if key else ""
+        if serializer.previous is not None:
+            return _replay(request, serializer.previous, operation_hash)
         pickup_location = data.get("pickup_location")
         delivery_location = data.get("delivery_location")
         pickup_place = data["pickup_place"]
@@ -365,6 +417,8 @@ class DeliveryV1CreateView(APIView):
             return self._create(
                 request=request,
                 data=data,
+                key=key,
+                operation_hash=operation_hash,
                 pickup_place=pickup_place,
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
@@ -377,12 +431,24 @@ class DeliveryV1CreateView(APIView):
             )
         except _DepositRefused as refusal:
             return _finance_refusal_response(refusal.cause)
+        except IntegrityError as exc:
+            # Only recover the operation-key race, after the failed insert
+            # has rolled back. Other constraints still surface their errors.
+            diag = getattr(exc.__cause__, "diag", None)
+            if not key or getattr(diag, "constraint_name", None) != "parcel_unique_client_operation":
+                raise
+            previous = ParcelRequest.objects.get(
+                sender=request.user, client_operation_key=key
+            )
+            return _replay(request, previous, operation_hash)
 
     def _create(
         self,
         *,
         request: Request,
         data: dict,
+        key: str,
+        operation_hash: str,
         pickup_place,
         delivery_place,
         pickup_location,
@@ -403,6 +469,15 @@ class DeliveryV1CreateView(APIView):
                     {"detail": "This account is no longer active.", "code": "account_inactive"},
                     status=status.HTTP_403_FORBIDDEN,
                 )
+            # A concurrent create can have committed while this one waited
+            # for the sender lock. Its photo is now attached, so check first.
+            if key:
+                previous = ParcelRequest.objects.filter(
+                    sender=request.user, client_operation_key=key
+                ).first()
+                if previous is not None:
+                    return _replay(request, previous, operation_hash)
+
             # Re-read the staged photo under a row lock. The serializer
             # already checked that it is this sender's and unattached, but
             # two creates racing on one staged id would otherwise both pass
@@ -431,6 +506,9 @@ class DeliveryV1CreateView(APIView):
                 )
             parcel = DeliveryRequest.objects.create(
                 sender=request.user,
+                client_operation_key=key,
+                client_operation_hash=operation_hash,
+                client_operation_pricing=price_quote.as_dict() if key else None,
                 # A Boost is offered only once the request is published.
                 boost_eur_cents=0,
                 kind=ParcelRequest.Kind.DELIVERY,
@@ -505,14 +583,9 @@ class DeliveryV1CreateView(APIView):
                 targets=[request.user.id],
             )
 
-        payload = _serialize(_refetch(parcel.pk), request).data
-        payload["posting_deposit"] = (
-            PaymentOrderSummarySerializer(deposit_order).data
-            if deposit_order is not None
-            else None
+        return _posting_response(
+            request, parcel, deposit_order, price_quote.as_dict(), status.HTTP_201_CREATED
         )
-        payload["pricing"] = price_quote.as_dict()
-        return Response(payload, status=status.HTTP_201_CREATED)
 
 
 def may_read_parcel(user, parcel: ParcelRequest) -> bool:

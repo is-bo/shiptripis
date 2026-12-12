@@ -59,6 +59,10 @@ class ParcelRequest(models.Model):
         on_delete=models.CASCADE,
         related_name="parcel_requests",
     )
+    client_operation_key = models.CharField(max_length=64, blank=True, default="", editable=False)
+    client_operation_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
+    # A retry returns the accepted quote even if pricing policy has changed.
+    client_operation_pricing = models.JSONField(null=True, editable=False)
     kind = models.CharField(max_length=12, choices=Kind.choices, db_index=True)
 
     item_type = models.CharField(
@@ -102,6 +106,13 @@ class ParcelRequest(models.Model):
 
     class Meta:
         db_table = "parcels_request"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sender", "client_operation_key"],
+                condition=~models.Q(client_operation_key=""),
+                name="parcel_unique_client_operation",
+            ),
+        ]
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["sender", "-created_at"], name="parcels_sender_idx"),

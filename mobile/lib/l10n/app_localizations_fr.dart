@@ -731,6 +731,10 @@ class LFr extends L {
   String get requestCreated => 'Publié';
 
   @override
+  String get requestAlreadyCreated =>
+      'Votre première demande a été enregistrée. Ces modifications n’ont pas été appliquées. Consultez la demande initiale avant d’en publier une autre.';
+
+  @override
   String get depositTitle => 'Publiez votre demande';
 
   @override

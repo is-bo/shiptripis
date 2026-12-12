@@ -219,6 +219,7 @@
   "sizePricingCountsAs": "Compté comme {chargeable} à cause de sa taille (poids réel {actual})",
   "sizePricingWhy": "Un colis plus grand prend plus de place dans les bagages.",
   "requestCreated": "Publié",
+  "requestAlreadyCreated": "Votre première demande a été enregistrée. Ces modifications n’ont pas été appliquées. Consultez la demande initiale avant d’en publier une autre.",
   "depositTitle": "Publiez votre demande",
   "depositExplainer": "Payé maintenant pour publier votre demande. Crédité à 100 % sur votre paiement final.",
   "depositAmount": "Acompte",

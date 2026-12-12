@@ -276,6 +276,7 @@
   },
   "sizePricingWhy": "Larger parcels take more luggage space.",
   "requestCreated": "Posted",
+  "requestAlreadyCreated": "Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.",
   "depositTitle": "Publish your request",
   "depositExplainer": "Paid now to list your request. 100% credited toward your final delivery payment.",
   "depositAmount": "Deposit",

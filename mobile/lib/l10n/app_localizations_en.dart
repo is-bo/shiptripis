@@ -720,6 +720,10 @@ class LEn extends L {
   String get requestCreated => 'Posted';
 
   @override
+  String get requestAlreadyCreated =>
+      'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.';
+
+  @override
   String get depositTitle => 'Publish your request';
 
   @override

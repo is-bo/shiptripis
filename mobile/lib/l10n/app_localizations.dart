@@ -1413,6 +1413,12 @@ abstract class L {
   /// **'Posted'**
   String get requestCreated;
 
+  /// No description provided for @requestAlreadyCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.'**
+  String get requestAlreadyCreated;
+
   /// No description provided for @depositTitle.
   ///
   /// In en, this message translates to:

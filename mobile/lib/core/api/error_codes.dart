@@ -141,6 +141,7 @@ class ApiErrorCode {
   static const parcelPhotoStorageUnavailable = ApiErrorCode(
     'parcel_photo_storage_unavailable',
   );
+  static const idempotencyKeyReused = ApiErrorCode('idempotency_key_reused');
   static const parcelItemPhotoUnavailable = ApiErrorCode(
     'parcel_item_photo_unavailable',
   );
