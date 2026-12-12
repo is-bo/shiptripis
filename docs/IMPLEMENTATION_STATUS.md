@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Reopen bank checks and protect unsettled cases (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_BANK_WAKES.md).
+
 ## Apply the remaining deposit after a partial refund (2026-12-12)
 
 See the [phase record](PHASE_REVIEW_PARTIAL_DEPOSIT.md).
