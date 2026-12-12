@@ -17,6 +17,7 @@ from apps.core.business_settings import (
     get_active_business_settings,
 )
 from apps.core.models import BusinessSettingsVersion
+from apps.core.phase4_policy import InvalidPhase4Policy, Phase4Policy
 from apps.finance.money import (
     CANONICAL_CURRENCY,
     FX_RATE_SCALE,
@@ -133,6 +134,30 @@ class PaymentPolicyTests(TestCase):
         assert policy.chargily.new_checkouts_enabled is False
         assert policy.payout.protection_window_seconds == 172_800
         assert policy.payout.auto_stripe_enabled is False
+
+    def test_both_payment_and_delivery_policy_require_at_least_48_hours(self):
+        draft = get_active_business_settings()
+        payout = draft.policy["payments"]["payout"]
+        payout["protection_window_seconds"] = 172_799
+        with self.assertRaisesRegex(InvalidPaymentPolicy, "protection_window_seconds"):
+            Phase3Policy.from_settings(draft)
+        with self.assertRaisesRegex(InvalidPhase4Policy, "protection_window_seconds"):
+            Phase4Policy.from_settings(draft)
+
+        payout["protection_window_seconds"] = 172_800
+        assert Phase3Policy.from_settings(draft).payout.protection_window_seconds == 172_800
+        assert Phase4Policy.from_settings(draft).protection_window_seconds == 172_800
+
+    def test_chargily_rate_bounds_are_inclusive_to_the_micro(self):
+        draft = get_active_business_settings()
+        chargily = draft.policy["payments"]["chargily"]
+        for rate in (99_999_999, 500_000_001):
+            chargily["eur_dzd_rate_micros"] = rate
+            with self.assertRaisesRegex(InvalidPaymentPolicy, "eur_dzd_rate_micros"):
+                Phase3Policy.from_settings(draft)
+        for rate in (100_000_000, 500_000_000):
+            chargily["eur_dzd_rate_micros"] = rate
+            assert Phase3Policy.from_settings(draft).chargily.eur_dzd_rate_micros == rate
 
     def test_a_missing_payments_object_fails_closed(self):
         draft = self._draft(lambda policy: policy.pop("payments"))

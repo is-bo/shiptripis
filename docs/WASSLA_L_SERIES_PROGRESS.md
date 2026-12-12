@@ -87,6 +87,12 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | R4C | Parcel and evidence privacy | Codex | | merged | `codex/parcel-privacy` | #144 | `2409c923` | `docs/PHASE_R4C_PARCEL_PRIVACY.md` |
 | R4E | Recovery during service outages | Codex | | merged | `codex/server-resilience` | #147 | `38de5b89` | `docs/PHASE_R4E_SERVER_RESILIENCE.md` |
 | R4H | Uploads, connection recovery, checkout and inbox | Codex | | merged | `codex/mobile-recovery` | #145 | `a3099bc3` | `docs/PHASE_R4H_MOBILE_RECOVERY.md` |
+| R4F | Counteroffers and deadlines | Codex | | merged | `codex/offer-deadlines` | #148 | `0c865f7d` | `docs/PHASE_R4F_OFFER_DEADLINES.md` |
+| R4J | Repository and workflow safeguards | Codex | | merged | `codex/repository-hygiene` | #150 | `510d1c38` | `docs/PHASE_R4J_REPOSITORY_HYGIENE.md` |
+| R4I | Payout delay and exchange rate safeguards | Codex | | merged | `codex/console-guards` | #149 | `db7df889` | `docs/PHASE_R4I_CONSOLE_GUARDS.md` |
+| R4L | Recipient email, route controls and payment messages | Codex | | merged | `codex/app-strings` | #154 | `ca588a26` | `docs/PHASE_R4L_RECIPIENT_AND_TRIP_CHOICES.md` |
+| R4M | Back navigation from notifications | Codex | | merged | `codex/notification-back` | #152 | `3f7b4ee6` | `docs/PHASE_R4M_NOTIFICATION_BACK.md` |
+| R4A | Staff refunds and dinar refund totals | Codex | | merged | `codex/staff-refunds` | #146 | `32fb06d5` | `docs/PHASE_R4A_STAFF_REFUNDS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

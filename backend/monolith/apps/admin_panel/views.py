@@ -26,6 +26,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.admin_panel import staff_actions
 from apps.accounts.models import User
 from apps.core.business_settings import activate_business_settings
 from apps.core.models import BusinessSettingsVersion
@@ -47,7 +48,11 @@ from apps.finance.models import (
     ScheduledJob,
 )
 from apps.finance.operations import payment_attention_queryset
-from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
+from apps.finance.policy import (
+    InvalidPaymentPolicy,
+    phase3_policy,
+    requires_fx_confirmation,
+)
 from apps.finance.providers import available_providers
 from apps.finance.serializers import (
     ManualPayoutCompleteSerializer,
@@ -57,7 +62,6 @@ from apps.finance.serializers import (
 from apps.finance.services import (
     FinanceError,
     complete_manual_payout,
-    request_refund,
     settle_refund_manually,
 )
 from apps.kyc.models import KycSubmission
@@ -870,24 +874,12 @@ class AdminRefundRequestView(StaffAPIView):
         data = serializer.validated_data
         attempt = get_object_or_404(PaymentAttempt, pk=data["attempt_id"])
         try:
-            with transaction.atomic():
-                refund = request_refund(
-                    order_id=attempt.order_id,
-                    attempt_id=attempt.pk,
-                    amount_eur_cents=data["amount_eur_cents"],
-                    reason=data["reason"],
-                    requested_by_id=request.user.pk,
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="refund.requested",
-                    target=refund,
-                    after={
-                        "status": refund.status,
-                        "amount_eur_cents": refund.amount_eur_cents,
-                    },
-                    reason=data["reason"],
-                )
+            refund = staff_actions.request_refund(
+                actor=request.user,
+                attempt_id=attempt.pk,
+                amount_eur_cents=data["amount_eur_cents"],
+                reason=data["reason"],
+            )
         except FinanceError as exc:
             return _domain_error(exc, fallback_code="refund_not_permitted")
         return Response(
@@ -912,7 +904,7 @@ class AdminRefundSettleView(StaffAPIView):
                     actor=request.user,
                     action="refund.manually_settled",
                     target=refund,
-                    after={"status": refund.status},
+                    after={"status": refund.status, "settled_amount_minor": refund.provider_amount_minor},
                     reference=refund.settlement_reference,
                 )
         except FinanceError as exc:
@@ -1034,6 +1026,17 @@ class AdminSettingsView(StaffAPIView):
         data = serializer.validated_data
         try:
             with transaction.atomic():
+                if data["activate"]:
+                    active = BusinessSettingsVersion.objects.select_for_update(
+                        no_key=True
+                    ).get(status=BusinessSettingsVersion.Status.ACTIVE)
+                    if requires_fx_confirmation(
+                        active.policy["payments"]["chargily"]["eur_dzd_rate_micros"],
+                        data["policy"]["payments"]["chargily"]["eur_dzd_rate_micros"],
+                    ):
+                        raise serializers.ValidationError(
+                            {"policy": "Confirm rate changes over 10% in Business settings."}
+                        )
                 latest = (
                     BusinessSettingsVersion.objects.select_for_update(no_key=True)
                     .order_by("-version")

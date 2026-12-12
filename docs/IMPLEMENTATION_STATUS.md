@@ -1,5 +1,29 @@
 # Waçla V1 Implementation Status
 
+## Staff refunds and dinar refund totals (2026-12-12)
+
+See the [phase record](PHASE_R4A_STAFF_REFUNDS.md).
+
+## Back navigation from notifications (2026-12-12)
+
+See the [phase record](PHASE_R4M_NOTIFICATION_BACK.md).
+
+## Recipient email, route controls and payment messages (2026-12-12)
+
+See the [phase record](PHASE_R4L_RECIPIENT_AND_TRIP_CHOICES.md).
+
+## Payout delay and exchange rate safeguards (2026-12-12)
+
+See the [phase record](PHASE_R4I_CONSOLE_GUARDS.md).
+
+## Repository and workflow safeguards (2026-12-12)
+
+See the [phase record](PHASE_R4J_REPOSITORY_HYGIENE.md).
+
+## Counteroffers and deadlines (2026-12-12)
+
+See the [phase record](PHASE_R4F_OFFER_DEADLINES.md).
+
 ## Uploads, connection recovery, checkout and inbox (2026-12-12)
 
 See the [phase record](PHASE_R4H_MOBILE_RECOVERY.md).

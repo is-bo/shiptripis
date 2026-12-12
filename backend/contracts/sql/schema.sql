@@ -1932,12 +1932,16 @@ CREATE TABLE public.finance_payment_attempt (
     close_requested_at timestamp with time zone,
     opening_until timestamp with time zone,
     checkout_final_at timestamp with time zone,
+    operational_return_reference character varying(128) NOT NULL,
+    operational_returned_amount_minor bigint,
     CONSTRAINT fin_attempt_amount_positive CHECK ((amount_eur_cents > 0)),
     CONSTRAINT fin_attempt_final_is_terminal CHECK (((checkout_final_at IS NULL) OR ((status)::text = ANY ((ARRAY['succeeded'::character varying, 'failed'::character varying, 'expired'::character varying, 'cancelled'::character varying])::text[])))),
     CONSTRAINT fin_attempt_fx_required_for_conversion CHECK ((((fx_rate_micros IS NULL) AND ((payment_currency)::text = 'EUR'::text)) OR ((NOT ((payment_currency)::text = 'EUR'::text)) AND (fx_rate_micros IS NOT NULL)))),
     CONSTRAINT fin_attempt_resolution_complete CHECK (((((operational_resolution)::text = ''::text) AND ((operational_resolution_reason)::text = ''::text) AND (operational_resolved_at IS NULL) AND (operational_resolved_by_id IS NULL)) OR ((NOT ((operational_resolution)::text = ''::text)) AND (operational_resolved_at IS NOT NULL) AND (NOT ((operational_resolution_reason)::text = ''::text))))),
+    CONSTRAINT fin_attempt_return_evidence CHECK (((((operational_resolution)::text = 'returned'::text) AND (operational_returned_amount_minor = provider_amount_minor) AND (operational_returned_amount_minor IS NOT NULL) AND (NOT ((operational_return_reference)::text = ''::text))) OR ((NOT ((operational_resolution)::text = 'returned'::text)) AND ((operational_return_reference)::text = ''::text) AND (operational_returned_amount_minor IS NULL)))),
     CONSTRAINT finance_payment_attempt_amount_eur_cents_check CHECK ((amount_eur_cents >= 0)),
     CONSTRAINT finance_payment_attempt_fx_rate_micros_check CHECK ((fx_rate_micros >= 0)),
+    CONSTRAINT finance_payment_attempt_operational_returned_amount_minor_check CHECK ((operational_returned_amount_minor >= 0)),
     CONSTRAINT finance_payment_attempt_provider_amount_exponent_check CHECK ((provider_amount_exponent >= 0)),
     CONSTRAINT finance_payment_attempt_provider_amount_minor_check CHECK ((provider_amount_minor >= 0))
 );
@@ -2038,10 +2042,13 @@ CREATE TABLE public.finance_payment_refund (
     requires_manual_action boolean NOT NULL,
     provider_mode character varying(16) NOT NULL,
     provider_status character varying(24) NOT NULL,
+    provider_amount_minor bigint NOT NULL,
     CONSTRAINT fin_refund_amount_positive CHECK ((amount_eur_cents > 0)),
     CONSTRAINT fin_refund_manual_requires_reference CHECK (((settled_by_id IS NULL) OR (NOT ((settlement_reference)::text = ''::text)))),
+    CONSTRAINT fin_refund_provider_positive CHECK ((provider_amount_minor >= 1)),
     CONSTRAINT finance_payment_refund_amount_eur_cents_check CHECK ((amount_eur_cents >= 0)),
-    CONSTRAINT finance_payment_refund_processing_attempts_check CHECK ((processing_attempts >= 0))
+    CONSTRAINT finance_payment_refund_processing_attempts_check CHECK ((processing_attempts >= 0)),
+    CONSTRAINT finance_payment_refund_provider_amount_minor_check CHECK ((provider_amount_minor >= 0))
 );
 
 

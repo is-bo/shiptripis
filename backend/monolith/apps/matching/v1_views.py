@@ -43,6 +43,7 @@ from .serializers import (
     CandidateExplanationQuerySerializer,
     CompatibleRequestsQuerySerializer,
     CounterOfferV1Serializer,
+    RaiseOfferV1Serializer,
     FindTravelersQuerySerializer,
     OfferAcceptV1Serializer,
     OfferSerializer,
@@ -200,7 +201,7 @@ class RaiseOfferV1View(APIView):
     permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
 
     def post(self, request: Request, pk: int) -> Response:
-        serializer = CounterOfferV1Serializer(data=request.data)
+        serializer = RaiseOfferV1Serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         pending_offer = get_object_or_404(Offer, pk=pk)
         try:

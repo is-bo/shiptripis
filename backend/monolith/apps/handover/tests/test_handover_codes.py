@@ -18,8 +18,9 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.deals.models import Deal, DealEvent
+from apps.deals.models import Deal, DealEvent, DealRecipient
 from apps.deals.tests.phase4_factories import (
+    DEFAULT_RECIPIENT,
     confirm_pickup,
     freeze_at,
     fund_scenario,
@@ -502,6 +503,50 @@ class DeliveryCodeTests(TestCase):
         assert caught.exception.code == "delivery_code_buffer_open"
         assert self._delivery_row().status == DealHandoverCode.Status.BUFFERED
 
+    def test_traveler_email_change_blocks_release_and_sender_reveal(self):
+        from apps.finance.jobs import PermanentJobError, handle_delivery_code_release
+
+        traveler = self.scenario.traveler
+        traveler.email = DEFAULT_RECIPIENT["email"].upper()
+        traveler.save(update_fields=["email"])
+        with freeze_at(self.deal.delivery_code_available_at):
+            with self.assertRaises(PermanentJobError) as failure:
+                handle_delivery_code_release({"deal_id": self.deal.pk})
+            assert failure.exception.code == "recipient_is_traveler"
+            response = client_for(self.scenario.sender).get(
+                reverse("handover-delivery-code", args=[self.deal.pk])
+            )
+        assert response.status_code == 409
+        assert response.data["code"] == "recipient_is_traveler"
+        assert self._delivery_row().status == DealHandoverCode.Status.BUFFERED
+        assert self.scenario.deal.delivery_code_released_at is None
+        assert not OutboundMessage.objects.filter(
+            deal_id=self.deal.pk, kind=OutboundMessage.Kind.RECIPIENT_DELIVERY_CODE
+        ).exists()
+
+    def test_email_change_after_queueing_blocks_dispatch_and_rotation(self):
+        from apps.notifications.outbox import SecretUnavailable, resolve_secret
+
+        release_delivery_code(self.scenario)
+        message = OutboundMessage.objects.get(
+            deal_id=self.deal.pk, kind=OutboundMessage.Kind.RECIPIENT_DELIVERY_CODE
+        )
+        traveler = self.scenario.traveler
+        traveler.email = message.to_email
+        traveler.save(update_fields=["email"])
+        with self.assertRaises(SecretUnavailable):
+            resolve_secret(message)
+        assert not HandoverCodeAccess.objects.filter(
+            deal_id=self.deal.pk, purpose=HandoverCodeAccess.Purpose.RECIPIENT_NOTIFICATION
+        ).exists()
+        with freeze_at(self.deal.delivery_code_available_at + timedelta(minutes=1)):
+            response = client_for(self.scenario.sender).post(
+                reverse("handover-delivery-code-rotate", args=[self.deal.pk])
+            )
+        assert response.status_code == 409
+        assert response.data["code"] == "recipient_is_traveler"
+        assert self._delivery_row().status == DealHandoverCode.Status.ACTIVE
+
     def test_exactly_at_the_boundary_the_code_releases_once(self):
         from apps.handover.services import release_delivery_code as release
 
@@ -741,6 +786,31 @@ class DeliveryCodeIsolationTests(TestCase):
 
 
 class HandoverStateMachineTests(TestCase):
+    def test_sender_cannot_make_the_traveler_the_recipient(self):
+        scenario = fund_scenario(self.client, prefix="recipient")
+        path = reverse("deals-recipient", args=[scenario.deal.pk])
+        sender = client_for(scenario.sender)
+        invalid = {**DEFAULT_RECIPIENT, "email": f"  {scenario.traveler.email.upper()}  "}
+        forbidden = client_for(scenario.traveler).put(path, invalid, format="json")
+        assert forbidden.status_code == 403
+        assert forbidden.data["code"] == "not_authorized"
+
+        response = sender.put(path, invalid, format="json")
+        assert response.status_code == 409
+        assert response.data["code"] == "recipient_is_traveler"
+        assert response.data["email"] == [response.data["detail"]]
+        assert scenario.deal.status == Deal.Status.FUNDED
+        assert not DealRecipient.objects.filter(deal=scenario.deal).exists()
+
+        assert sender.put(path, DEFAULT_RECIPIENT, format="json").status_code == 201
+        assert scenario.deal.status == Deal.Status.PICKUP_READY
+        assert sender.put(path, invalid, format="json").data["code"] == "recipient_is_traveler"
+        confirm_pickup(scenario)
+        locked = sender.put(path, invalid, format="json")
+        assert locked.status_code == 409
+        assert locked.data["code"] == "pickup_already_confirmed"
+        assert DealRecipient.objects.get(deal=scenario.deal).email == DEFAULT_RECIPIENT["email"]
+
     def test_pickup_cannot_be_confirmed_before_a_recipient_exists(self):
         """Funded is not enough. Without a recipient the delivery code has
         nowhere to go, and finding that out after the parcel has changed hands

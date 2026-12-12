@@ -223,7 +223,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Forms and ranges:
   - Pricing: commission 0 to 100 percent; posting deposit percent 0 to 100, minimum and maximum EUR (maximum at least minimum); minimum Traveler reward at least 0.01 EUR; weight rate per kg EUR; recommendation multiplier 100 to 500 percent.
   - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
-  - Chargily exchange rate: DZD per 1 EUR (positive, up to 6 decimals), used for new Chargily attempts only.
+  - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
   - Marketplace features: show trips and requests on Home; show public profiles on Home; "I can carry this" signals per traveler per day (1 to 100); tell travelers when a parcel fits (on/off), max travelers told (1 to 100), alerts per traveler per day (1 to 50); allow sea legs (off by default); let travelers set a price, with largest price per kg (1 to 1000 EUR) and largest minimum per parcel (1 to 10000 EUR); proposal response deadline on/off, hours to answer (1 to 168), reminder hours before deadline (0 to 167, shorter than the answer hours).
   - AI helper: on/off, read key hours (1 to 8, default 8), change key minutes (5 to 60, default 30), prepared change waits hours (1 to 72, default 24), calls per minute per key (10 to 300, default 60). Switching it off stops every key for good.

@@ -275,6 +275,7 @@ def build_world(prefix: str = "l15") -> World:
         order=payment.order,
         attempt=payment,
         amount_eur_cents=500,
+        provider_amount_minor=500,
         provider=PaymentProvider.MOCK,
         idempotency_key=f"l15-refund-{uuid.uuid4().hex}",
         reason=PaymentRefund.Reason.ADMIN,
