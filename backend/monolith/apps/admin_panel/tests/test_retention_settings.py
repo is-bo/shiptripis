@@ -20,7 +20,7 @@ from ..permissions import AdminRole
 from .test_phase8d_console import UNHASHED_STATIC
 from .two_step_helpers import staff_login
 
-PERIODS = {"delivery_media": 30, "chat": 60, "payment_evidence": 180, "contacts": 1}
+PERIODS = {"delivery_media": 120, "chat": 150, "payment_evidence": 180, "contacts": 90}
 DEFAULTS = dict.fromkeys(PERIODS, 90)
 
 
@@ -75,7 +75,7 @@ class RetentionSettingsTests(TestCase):
 
     def test_old_form_and_old_api_payload_cannot_overwrite_new_periods(self):
         assert self.client.post("/admin/settings/", self.form).status_code == 302
-        stale = self.client.post("/admin/settings/", {**self.form, "contacts": 14})
+        stale = self.client.post("/admin/settings/", {**self.form, "contacts": 104})
         self.assertContains(stale, "Settings changed. Reload")
         for policy in (
             self.active.policy,
@@ -109,11 +109,32 @@ class RetentionSettingsTests(TestCase):
             action="settings.version_created"
         ).exists()
 
+    def test_all_periods_enforce_90_through_36500_days_on_every_write_path(self):
+        for field in PERIODS:
+            for value in (89, 36_501):
+                periods = {**PERIODS, field: value}
+                policy = {**self.active.policy, "retention_days": periods}
+                response = self.client.post("/admin/settings/", {**self.form, **periods})
+                assert field in response.context["retention_form"].errors
+                self.assertContains(self.post_api(policy), "retention_policy_unavailable", status_code=400)
+                draft = BusinessSettingsVersion.objects.create(
+                    version=BusinessSettingsVersion.objects.count() + self.active.version, policy=policy
+                )
+                with self.assertRaises(InvalidRetentionPolicy):
+                    activate_business_settings(draft)
+                assert get_active_business_settings() == self.active
+        for value in (90, 36_500):
+            periods = dict.fromkeys(PERIODS, value)
+            assert parse_retention_days({"retention_days": periods}) == periods
+            data = {**self.form, **periods, "expected_version": get_active_business_settings().version}
+            assert self.client.post("/admin/settings/", data).status_code == 302
+            assert retention_days() == periods
+
     def test_strict_reader_refuses_unknown_missing_and_non_integer_values(self):
-        for invalid in (None, {}, [], {"chat": 1}, {**PERIODS, "id_photos": 7}):
+        for invalid in (None, {}, [], {"chat": 90}, {**PERIODS, "id_photos": 90}):
             with self.assertRaises(InvalidRetentionPolicy):
                 parse_retention_days({"retention_days": invalid})
-        for value in (True, False, "1", 1.0, None, 0, -1, MAX_RETENTION_DAYS + 1):
+        for value in (True, False, "1", 1.0, "90", 90.0, None, 0, -1, 89, MAX_RETENTION_DAYS + 1):
             with self.assertRaises(InvalidRetentionPolicy):
                 parse_retention_days({"retention_days": {**PERIODS, "chat": value}})
 
