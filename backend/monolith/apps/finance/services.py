@@ -1058,16 +1058,9 @@ def create_deal_balance_order(
     attempt to spend the same deposit fails on the unique index rather than
     discounting the balance twice.
 
-    Eligibility for a credit is narrow on purpose — same owner, same delivery
-    request, a *paid* deposit order, nothing already refunded, and not yet
-    credited anywhere.
-
-    A deposit captured in a currency the traveler accepts is credited at its
-    own value, as it always was. A deposit captured in another currency can
-    pay only the platform's fee — never the traveler's price, which is
-    collected in full on the traveler's own rail — so it credits
-    ``min(deposit paid, platform total)`` and its unused remainder is returned
-    to the sender when the Deal is funded.
+    Only the sender's deposit on this request can contribute. Money already
+    promised back is unavailable. A deposit in a currency the traveler does
+    not accept covers fees only. Funding returns any unused remainder.
     """
 
     sender_total_eur_cents = require_positive_cents(
@@ -1116,8 +1109,11 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
             owner_id=order.owner_id,
             delivery_request_id=order.delivery_request_id,
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            status=PaymentOrder.Status.PAID,
-            refunded_eur_cents=0,
+            status__in=(
+                PaymentOrder.Status.PAID,
+                PaymentOrder.Status.REFUND_PENDING,
+                PaymentOrder.Status.PARTIALLY_REFUNDED,
+            ),
         )
         .exclude(pk__in=already_credited)
         .first()
@@ -1125,6 +1121,9 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     if deposit is None:
         return 0
 
+    available = uncredited_deposit_cents(deposit, 0)
+    if available <= 0:
+        return 0
     sources = applied_sources(order, deposit=deposit)
     deposit_attempt = next(
         (attempt for attempt in sources if attempt.order_id == deposit.pk), None
@@ -1133,44 +1132,27 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
 
     methods = order_methods(order, lock=True)
-    if choose_method(methods, deposit_attempt.provider) is None:
-        # P-1: the deposit was captured in a currency this traveler does not
-        # accept. It can still pay Wassla's fee -- never the traveler's price,
-        # which is collected in full on the traveler's own rail -- so the
-        # acceptance goes on and only the fee is credited. The traveler's rail
-        # is still checked as it is for any funding (profiles, currency,
-        # payout account, live DZD support): R4.
+    provider = deposit_attempt.provider
+    limit = order.amount_eur_cents
+    if choose_method(methods, provider) is None:
+        # A different currency can only cover fees. Validate the traveler's rail.
         enabled = next((method for method in methods if method.enabled), None)
-        try:
-            preflight(
-                order=order,
-                provider=(
-                    PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
-                ),
-                mode=deposit_attempt.provider_mode,
-                methods=methods,
-                sources=(),
-            )
-        except ProviderConfigurationInvalid as exc:
-            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
-        credit = min(int(deposit.paid_eur_cents), int(deal.terms.platform_total_minor))
-        route = None
-    else:
-        try:
-            route = preflight(
-                order=order, provider=deposit_attempt.provider, mode=deposit_attempt.provider_mode,
-                methods=methods, sources=sources, deposit=deposit,
-            )
-        except ProviderConfigurationInvalid as exc:
-            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
-        credit = min(int(deposit.paid_eur_cents), int(order.amount_eur_cents))
-    if credit <= 0:
-        return 0
+        provider = PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
+        limit = deal.terms.platform_total_minor
+
+    credit = min(available, int(limit))
+    order.credit_source = deposit
+    order.credited_eur_cents = credit
+    try:
+        route = preflight(
+            order=order, provider=provider, mode=deposit_attempt.provider_mode,
+            methods=methods, sources=sources,
+        )
+    except ProviderConfigurationInvalid as exc:
+        raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
 
     try:
         with transaction.atomic():
-            order.credit_source = deposit
-            order.credited_eur_cents = credit
             order.save(
                 update_fields=["credit_source", "credited_eur_cents", "updated_at"]
             )
@@ -1180,6 +1162,9 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         order.refresh_from_db()
         return int(order.credited_eur_cents)
 
+    # A zero fee still needs the source link to return the deposit at funding.
+    if not credit:
+        return 0
     ledger.record_deposit_credit(
         deposit_order_id=deposit.pk,
         balance_order_id=order.pk,
@@ -1261,7 +1246,7 @@ def _refund_unused_deposit(order: PaymentOrder) -> None:
         return
     from .payout_domain import source_refunded_cents
 
-    unused = _uncredited_deposit_cents(deposit, order.credited_eur_cents)
+    unused = uncredited_deposit_cents(deposit, order.credited_eur_cents)
     if unused <= 0:
         return
     for source in applied_sources(deposit):
@@ -3281,7 +3266,8 @@ def refund_capacity_refusal(
     return None
 
 
-def _uncredited_deposit_cents(deposit, credited):
+def uncredited_deposit_cents(deposit: PaymentOrder, credited: int) -> int:
+    """Money neither credited nor already promised back, including pending refunds."""
     promised = deposit.refunds.filter(attempt__is_unapplied=False).exclude(
         status=PaymentRefund.Status.FAILED
     ).aggregate(total=Sum("amount_eur_cents"))["total"]
@@ -3311,7 +3297,7 @@ def deal_backing_refusal(attempt, amount_eur_cents):
         credited = PaymentOrder.objects.filter(credit_source=order).values_list(
             "credited_eur_cents", flat=True
         ).first()
-        if not credited or amount_eur_cents <= _uncredited_deposit_cents(order, credited):
+        if not credited or amount_eur_cents <= uncredited_deposit_cents(order, credited):
             return None
     else:
         return None
