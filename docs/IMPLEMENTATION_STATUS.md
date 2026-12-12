@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Traveler confirmation after a Boost reduction (2026-12-12)
+
+See the [phase record](PHASE_R4G_BOOST_CONFIRMATION.md).
+
 ## Parcel draft recovery and duplicate prevention (2026-12-12)
 
 See the [phase record](PHASE_R4K_PARCEL_DRAFTS.md).
