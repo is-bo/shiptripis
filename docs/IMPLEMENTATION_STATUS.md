@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Keep payout confirmations valid through routine checks (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PAYOUT_CONFIRMATION.md).
+
 ## Reopen bank checks and protect unsettled cases (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_BANK_WAKES.md).

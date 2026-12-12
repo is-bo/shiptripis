@@ -40,3 +40,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 1. Staff refund identity and automatic returns (#162)
 - [x] 2. Apply the remaining deposit after a partial refund (#163)
 - [x] 3. Reopen bank checks and protect unsettled cases (#164)
+- [x] 4. Keep payout confirmations valid through routine checks (#165)
