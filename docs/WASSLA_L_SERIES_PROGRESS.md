@@ -99,6 +99,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | R4O | Replacement Stripe accounts and bank event ordering | Codex | | merged | `codex/payout-destination` | #155 | `722ebf30` | `docs/PHASE_R4O_PAYOUT_DESTINATION.md` |
 | B3 | Refusal at pickup, incidents and parcel value claims without automatic money changes | Codex | | merged | `codex/parcel-incidents` | #157 | `e48b1ca2` | `docs/PHASE_B3_INCIDENTS.md` |
 | B2 | Retention settings and automatic purge | Codex | | merged | `codex/case-retention` | #158 | `31b39b07` | `docs/PHASE_B2_RETENTION.md` |
+| B1 | Plan staged account deletion with limited access for open cases | Codex | | merged | `codex/staged-deletion-plan` | #159 | `bd1d6dba` | `docs/PHASE_B1_STAGED_DELETION.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

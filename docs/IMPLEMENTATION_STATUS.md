@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Plan staged account deletion with limited access for open cases (2026-12-12)
+
+See the [phase record](PHASE_B1_STAGED_DELETION.md).
+
 ## Retention settings and automatic purge (2026-12-12)
 
 See the [phase record](PHASE_B2_RETENTION.md).
