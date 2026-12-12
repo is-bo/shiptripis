@@ -434,6 +434,10 @@ class AdminReviewError(RuntimeError):
     code = "admin_review_not_permitted"
 
 
+class TicketLegChanged(AdminReviewError):
+    code = "leg_changed_since_opened"
+
+
 def _review_decision(decision: str, reason: str) -> tuple[str, str]:
     """Check one verification decision; return the status it stores and the reason.
 
@@ -544,21 +548,27 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
 
 
 @transaction.atomic
-def review_flight_proof(*, actor, proof_id: int, decision: str, reason: str = ""):
+def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision: str, reason: str = ""):
     """Decide one pending ticket proof (flight or sea) without a generic status edit.
 
     The name and the `review_flight_proofs` permission predate sea legs and
     are kept: the permission code is stored in role rows (plan 2.9).
     """
 
-    from apps.trips.models import JourneyLegProof
+    from apps.trips.models import JourneyLeg, JourneyLegProof
 
     if not has_admin_permission(actor, "review_flight_proofs"):
         raise PermissionDenied("Ticket review permission is required.")
     status, clean_reason = _review_decision(decision, reason)
 
-    proof = JourneyLegProof.objects.select_for_update(no_key=True).get(pk=proof_id)
-    refuse_own_subject(actor.pk, proof.leg.journey.traveler_id)
+    # Route edits also lock the leg before invalidating its ticket proofs.
+    leg_id = JourneyLegProof.objects.values_list("leg_id", flat=True).get(pk=proof_id)
+    leg = JourneyLeg.objects.select_for_update(no_key=True).filter(pk=leg_id).first()
+    if leg is None or leg.updated_at != expected_leg_revision:
+        raise TicketLegChanged("The trip changed. Reload the ticket and check the new details.")
+    proof = JourneyLegProof.objects.select_for_update(no_key=True).get(pk=proof_id, leg=leg)
+    proof.leg = leg
+    refuse_own_subject(actor.pk, leg.journey.traveler_id)
     if proof.status != JourneyLegProof.Status.PENDING:
         if _is_replay(proof, decision):
             return proof

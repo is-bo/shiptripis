@@ -100,6 +100,7 @@ def _deal_error_response(exc: Exception) -> Response:
 
 def _party_deals(user_id: int):
     """The list queryset. Kept to a bounded number of queries on purpose."""
+    from apps.trips.schedule_changes import applied_pickup_shift
 
     return (
         Deal.objects.filter(Q(sender_id=user_id) | Q(traveler_id=user_id))
@@ -109,6 +110,7 @@ def _party_deals(user_id: int):
             "journey",
             "delivery_request",
         )
+        .annotate(applied_pickup_shift=applied_pickup_shift())
         .prefetch_related(
             Prefetch(
                 "leg_allocations",

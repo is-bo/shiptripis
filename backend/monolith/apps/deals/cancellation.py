@@ -181,9 +181,10 @@ def build_quote(
             caused_by = "traveler"
     policy = _policy(deal)
     cutoff_seconds = _int_policy(policy, "sender_free_cutoff_seconds", 86_400)
+    pickup_at = deal.effective_pickup_at
     cutoff_at = (
-        deal.agreed_pickup_at - timedelta(seconds=cutoff_seconds)
-        if deal.agreed_pickup_at is not None
+        pickup_at - timedelta(seconds=cutoff_seconds)
+        if pickup_at is not None
         else None
     )
 
@@ -200,7 +201,7 @@ def build_quote(
             platform_fee_eur_cents=0,
             is_late=False,
             cutoff_at=cutoff_at,
-            agreed_pickup_at=deal.agreed_pickup_at,
+            agreed_pickup_at=pickup_at,
         )
 
     if not role:
@@ -241,7 +242,7 @@ def build_quote(
         platform_fee_eur_cents=plan.platform_fee_eur_cents,
         is_late=is_late,
         cutoff_at=cutoff_at,
-        agreed_pickup_at=deal.agreed_pickup_at,
+        agreed_pickup_at=pickup_at,
     )
 
 

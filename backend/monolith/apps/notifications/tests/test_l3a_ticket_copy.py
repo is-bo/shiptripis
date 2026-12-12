@@ -128,7 +128,7 @@ class TicketReviewNotificationTests(SeaWorld, TestCase):
         with patch("apps.core.redis_bus.publish_after_commit") as publish:
             review_flight_proof(
                 actor=self.reviewer,
-                proof_id=self.proof.pk,
+                proof_id=self.proof.pk, expected_leg_revision=self.proof.leg.updated_at,
                 decision=JourneyLegProof.Status.REJECTED,
                 reason="Wrong sailing date",
             )

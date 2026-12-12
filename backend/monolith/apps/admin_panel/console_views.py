@@ -131,6 +131,7 @@ from .console_forms import (
     ProviderSettingsForm,
     RefundRequestForm,
     ReviewDecisionForm,
+    TicketReviewForm,
     RoleChangeForm,
     StaffAccessForm,
     StaffReasonForm,
@@ -186,6 +187,7 @@ from .services import (
     change_admin_role,
     create_admin_invitation,
     record_admin_action,
+    TicketLegChanged,
     review_flight_proof,
     review_kyc_submission,
     revoke_admin_invitation,
@@ -986,9 +988,13 @@ def _handle_review(request, form, *, kind: str, object_id: int):
             review_flight_proof(
                 actor=request.user,
                 proof_id=object_id,
+                expected_leg_revision=form.cleaned_data["expected_leg_revision"],
                 decision=form.cleaned_data["decision"],
                 reason=form.cleaned_data.get("reason", ""),
             )
+    except TicketLegChanged as exc:
+        form.add_error(None, str(exc))
+        return False
     except Exception as exc:
         _operation_error(request, "Review decision", exc)
         return False
@@ -1298,7 +1304,9 @@ def flight_proof_queue(request):
 @capability_required("view_flight_proofs")
 def flight_proof_detail(request, pk: int):
     proof = get_object_or_404(_proof_queryset(), pk=pk)
-    form = ReviewDecisionForm(request.POST or None)
+    form = TicketReviewForm(
+        request.POST or None, initial={"expected_leg_revision": proof.leg.updated_at.isoformat()}
+    )
     if request.method == "POST":
         if not has_admin_permission(request.user, "review_flight_proofs"):
             raise PermissionDenied("Ticket review permission is required.")
