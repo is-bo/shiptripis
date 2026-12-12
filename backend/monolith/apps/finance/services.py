@@ -1132,6 +1132,8 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
 
     methods = order_methods(order, lock=True)
+    if settings.COMMERCIAL_EUR_ONLY and deposit_attempt.provider != "stripe":
+        raise FundingRefused("funding_route_unavailable", "This deposit cannot fund a commercial payment.")
     if choose_method(methods, deposit_attempt.provider) is None:
         # P-1: the deposit was captured in a currency this traveler does not
         # accept. It can still pay Wassla's fee -- never the traveler's price,

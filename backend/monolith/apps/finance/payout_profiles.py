@@ -249,6 +249,8 @@ def submit_dzd_profile(
     proof_reference,
     consent_policy=POLICY_VERSION,
 ):
+    if settings.COMMERCIAL_EUR_ONLY:
+        raise ValidationError("DZD payout setup is unavailable.")
     if (
         consent_policy != POLICY_VERSION
         or not isinstance(first_name, str)

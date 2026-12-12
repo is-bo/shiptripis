@@ -148,6 +148,20 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
     if method is None:
         raise FundingRefused("payment_currency_not_accepted", "The traveler does not accept this payment currency.")
 
+    # A provider callback must still reconcile the original commitment.
+    if settings.COMMERCIAL_EUR_ONLY and incoming is None:
+        from config.settings.payments import commercial_rail_allowed
+
+        from .payout_accounts import allowed_countries
+
+        version = method.current_version
+        if (
+            not commercial_rail_allowed(settings, provider, method.currency)
+            or not version or version.country not in allowed_countries()
+            or any((s.provider, s.payment_currency) != ("stripe", "EUR") for s in sources)
+        ):
+            raise FundingRefused("funding_route_unavailable", "This route cannot fund a commercial payment.")
+
     deposit_id = deposit.pk if deposit else order.credit_source_id
     credit = min(deposit.paid_eur_cents, order.amount_eur_cents) if deposit else order.credited_eur_cents
     credit_sources = [attempt for attempt in sources if attempt.order_id == deposit_id]

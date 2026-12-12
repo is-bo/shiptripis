@@ -282,7 +282,7 @@ def resolve_gateway_for_checkout(
 
     if provider not in dict(PaymentProvider.choices):
         raise ProviderNotConfigured(f"Unknown payment provider {provider!r}.")
-    if not commercial_rail_allowed(settings, provider, "EUR"):
+    if settings.COMMERCIAL_EUR_ONLY and provider != PaymentProvider.STRIPE:
         raise ProviderDisabled("This payment method is unavailable.")
     if not _policy_enabled(policy, provider):
         raise ProviderDisabled(f"{provider} is disabled for this deployment.")
