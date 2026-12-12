@@ -60,7 +60,10 @@ func accessToken(t *testing.T, userID int64) string {
 
 // ── stubs ───────────────────────────────────────────────────────────────────────
 
-type putCall struct{ bucket, key string }
+type putCall struct {
+	bucket, key, contentType string
+	body                     []byte
+}
 
 // fakeStore records Put/Delete and can fail a chosen field's Put. Records
 // the order of keys so orphan-cleanup assertions can check what was deleted.
@@ -71,15 +74,17 @@ type fakeStore struct {
 	failOnKey string // substring; Put returns an error if key contains it
 }
 
-func (f *fakeStore) Put(_ context.Context, bucket, key string, body io.Reader, _ string) error {
-	// Drain the body so the multipart reader behaves like the real path.
-	_, _ = io.Copy(io.Discard, body)
+func (f *fakeStore) Put(_ context.Context, bucket, key string, body io.Reader, contentType string) error {
+	data, err := io.ReadAll(body)
+	if err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failOnKey != "" && strings.Contains(key, f.failOnKey) {
 		return errors.New("simulated s3 put failure")
 	}
-	f.puts = append(f.puts, putCall{bucket, key})
+	f.puts = append(f.puts, putCall{bucket: bucket, key: key, contentType: contentType, body: data})
 	return nil
 }
 

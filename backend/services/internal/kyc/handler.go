@@ -7,9 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image"
-	_ "image/jpeg"
-	_ "image/png"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -334,8 +331,8 @@ func (h *Handler) authenticate(r *http.Request) (*auth.Claims, error) {
 	return h.Validator.Validate(tok)
 }
 
-// uploadImage reads one multipart file part, validates type + size, and
-// streams it to S3 at key `<user_id>/<idempotency_key>-<nonce>-<field><ext>`
+// uploadImage validates one multipart file part and stores only its
+// re-encoded pixels at key `<user_id>/<idempotency_key>-<nonce>-<field><ext>`
 // inside the kyc-docs bucket. The per-request nonce gives every request new
 // names, so no request can overwrite objects another submission refers to.
 // Returns the S3 key, or "" if the part is absent and !required.
@@ -369,61 +366,25 @@ func (h *Handler) uploadImage(
 	// The bytes decide the type, not the declared label: Android's photo
 	// picker re-saves a PNG as JPEG under its .png name, and the app labels
 	// the part from that name.
-	contentType, err := sniffContentType(f)
-	if err != nil {
-		return "", err
+	raw := make([]byte, header.Size)
+	if _, err := io.ReadFull(f, raw); err != nil {
+		return "", fmt.Errorf("read image part: %w", err)
 	}
+	contentType := http.DetectContentType(raw)
 	ext, ok := allowedContentTypes[contentType]
 	if !ok {
 		return "", errBadType
 	}
-	if err := validateImageContent(f, contentType); err != nil {
+	clean, err := normalizedImage(raw, allowedImageFormats[contentType])
+	if err != nil {
 		return "", err
 	}
 
 	key := imageKey(userID, idemKey, nonce, field, ext)
-	// storage.Put enforces its own overflow cap (see pkg/storage/s3.go).
-	if err := h.Storage.Put(ctx, h.Bucket, key, f, contentType); err != nil {
+	if err := h.Storage.Put(ctx, h.Bucket, key, clean, contentType); err != nil {
 		return "", fmt.Errorf("s3 put: %w", err)
 	}
 	return key, nil
-}
-
-func sniffContentType(f multipart.File) (string, error) {
-	var sniff [512]byte
-	n, err := f.Read(sniff[:])
-	if err != nil && !errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("read image signature: %w", err)
-	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return "", fmt.Errorf("reset image after signature: %w", err)
-	}
-	return http.DetectContentType(sniff[:n]), nil
-}
-
-func validateImageContent(f multipart.File, contentType string) error {
-	decoded, format, err := image.DecodeConfig(f)
-	if err != nil || format != allowedImageFormats[contentType] {
-		return errBadContent
-	}
-	if decoded.Width <= 0 || decoded.Height <= 0 || int64(decoded.Width)*int64(decoded.Height) > MaxImagePixels {
-		return errBadContent
-	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("reset image before full validation: %w", err)
-	}
-	fullyDecoded, fullFormat, err := image.Decode(f)
-	if err != nil || fullFormat != allowedImageFormats[contentType] {
-		return errBadContent
-	}
-	fullBounds := fullyDecoded.Bounds()
-	if fullBounds.Dx() != decoded.Width || fullBounds.Dy() != decoded.Height {
-		return errBadContent
-	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("reset image after validation: %w", err)
-	}
-	return nil
 }
 
 // cleanupOrphans best-effort deletes the images a request uploaded when

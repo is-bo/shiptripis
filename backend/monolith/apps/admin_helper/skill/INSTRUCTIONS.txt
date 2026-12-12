@@ -555,13 +555,14 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 
 ## How do I change business settings? (settings revisions)
 - Page `settings/`, Super Admin only (others cannot open it). Every save creates a new numbered, immutable version and activates it; the previous one is retired and never reactivated. Each save needs a reason (max 500) and a confirm tick, and writes the audit row `settings.version_created` with before and after values.
-- Changes apply to future offers/requests from the next request. A Deal already agreed keeps the settings it was priced on.
+- Pricing changes apply to future offers. Each agreed Deal keeps its original pricing. Retention changes also apply to existing data.
 - Validation runs all policy checks before saving; secrets and credentials cannot be put in settings.
 - Forms and ranges:
   - Pricing: commission 0 to 100 percent; posting deposit percent 0 to 100, minimum and maximum EUR (maximum at least minimum); minimum Traveler reward at least 0.01 EUR; weight rate per kg EUR; recommendation multiplier 100 to 500 percent.
   - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
   - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
+  - Data retention defaults to 90 days each for delivery photos, chat, payment evidence and contact details after the last related delivery, dispute, refund or payout closes. Open cases and holds prevent deletion. See settings-and-helper for the limits and confirmation.
   - Marketplace features: show trips and requests on Home; show public profiles on Home; "I can carry this" signals per traveler per day (1 to 100); tell travelers when a parcel fits (on/off), max travelers told (1 to 100), alerts per traveler per day (1 to 50); allow sea legs (off by default); let travelers set a price, with largest price per kg (1 to 1000 EUR) and largest minimum per parcel (1 to 10000 EUR); proposal response deadline on/off, hours to answer (1 to 168), reminder hours before deadline (0 to 167, shorter than the answer hours).
   - AI helper: on/off, read key hours (1 to 8, default 8), change key minutes (5 to 60, default 30), prepared change waits hours (1 to 72, default 24), calls per minute per key (10 to 300, default 60). Switching it off stops every key for good.
 - Read-only on the page: protection and handover guardrails (delivery-code buffer after pickup, payout protection window, payment grace, free-cancellation cutoff, late-cancellation compensation and cap, rating review window, dispute evidence limit), boost minimum and maximum, retired visibility packages, and every stored value with its key. These are not editable on this page.
@@ -1640,7 +1641,7 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 ## What does the public website contain?
 Static site in `web/` (no build step). Routes: `/en/`, `/fr/`, `/ar/` (Arabic is right-to-left), plus `/terms.html`, `/privacy.html`, `/prohibited-items.html`, `/support.html`. The root page links to the three languages. The legal and support pages are English only; their language links open the localized home page.
 - Home page sections: hero ("Your package already has a ride"; trust chips: travelers pass identity checks, payment held until delivery, exact addresses private until funded); journeys as legs (flight legs need approved ticket proof, drive legs need no vehicle document at launch, capacity per leg); how to send (request, match, agree, pay, hand over, protection) and how to carry (verify, journey, offers, carry, confirm, payout); protections (private until funded, posting deposit credited not double charged, sender proposes first, two codes, deliberate delay, protection period, disputes freeze payout); price (example: €30.00 reward + €7.50 Wassla fee = €37.50 paid; the fee is added on top, so the traveler gets the full €30.00; EUR is canonical and a Chargily DZD figure at checkout is a platform conversion, not a second price); trust checks; FAQ (what can I send, who can carry, when does the traveler get paid, cancellations, why the traveler cannot see the delivery code, is Wassla available now); contact link.
-- Terms (draft): use of Wassla, matching and agreements, payment and 48-hour protection, handoffs and prohibited use, cancellations/disputes/ratings, contact. Privacy (draft): data used, how, sharing, retention (periods not yet stated), user rights via support, cookies (no advertising cookies). Prohibited items (draft): weapons, illegal drugs and counterfeit goods, live animals/human remains/hazardous materials, stolen goods or cash equivalents or customs evasion, anything illegal in departure/transit/arrival country or by carrier; sender responsible for customs declarations; a match is not customs clearance.
+- Terms (draft): use of Wassla, matching and agreements, payment and 48-hour protection, handoffs and prohibited use, cancellations/disputes/ratings, contact. Privacy (draft): data used, how, sharing, retention (see settings-and-helper for the configurable periods), user rights via support, cookies (no advertising cookies). Prohibited items (draft): weapons, illegal drugs and counterfeit goods, live animals/human remains/hazardous materials, stolen goods or cash equivalents or customs evasion, anything illegal in departure/transit/arrival country or by carrier; sender responsible for customs declarations; a match is not customs clearance.
 - All legal pages say they are drafts pending French, EU and Algerian legal review. The site claims no payment provider is live.
 - The in-app Profile has "Terms" and "Privacy" rows that open these web pages (web base address set in the build; shows "link could not be opened" if missing).
 - The sitemap and robots files name the site's address, `https://wassla.eu`.
@@ -2615,11 +2616,11 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 - Exactly one version is active at any time. A retired version can never be activated again.
 - A saved version can never be edited or deleted. Values are frozen at creation.
 - Each console form copies the active version, changes only its own keys, validates the whole result, then saves. Every form needs a reason (max 500 characters) and a confirm tick.
-- Validation runs all the strict readers (matching, payments, lifecycle, marketplace, AI helper). A bad value is refused and nothing is saved.
+- Validation runs all the strict readers (matching, payments, lifecycle, marketplace, data retention, AI helper). A bad value is refused and nothing is saved.
 - The staff API refuses any setting name containing secret, password, token, private_key or webhook ("Provider credentials and secrets are environment-only."). The console forms only write fixed names.
 - Activation also refuses pricing distance bands finer than the public distance privacy ladder (100, 300, 750, 1500, 3000, 5000 km maxima, then open). Finer bands would leak location.
 - Audit: one audit entry "settings.version_created" with who, reason, before and after values.
-- New values apply from the next request. They bind only FUTURE things. A deal, offer or payment already made keeps the numbers it was frozen with (handover, protection window, cancellation terms, review window are copied onto a deal when it is funded).
+- Pricing changes apply to future offers. Funded deals keep their handover, protection, cancellation and review terms. Retention changes also apply to existing data at the next cleanup.
 - A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate" and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
 - A missing or unreadable active version makes money and lifecycle actions refuse (fail closed, a 503-style "settings unavailable" answer).
 
@@ -2629,11 +2630,18 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 | Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, volumetric divisor, recommendation multiplier |
 | Chargily exchange rate | 100 to 500 DZD for 1 EUR. Use this form to confirm any change over 10%. |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
+| Data retention | Days to keep delivery photos, chat, payment evidence and contact details |
 | Discovery, routes, prices and proposals | The marketplace switches (below) |
 | Admins' own AI assistants | The AI helper switch and its four numbers |
 | Boost commission | Wassla commission on boosts |
 The page also shows read-only "guardrails" (delivery-code buffer, payout protection window, payment grace, cancellation cutoff and compensation, rating window, dispute evidence limit, checkout and guest-link lifetimes). These are NOT editable on the console. They change only through a full new version via the staff API.
 Not on any console form either: matching limits, ranking weights, distance bands, urgency adjustments, reminders, route-change threshold, handover, disputes, ratings tags.
+
+## How long is personal data kept?
+- Under Business settings, open Data retention. Delivery photos, chat messages and attachments, payment evidence and contact details each default to 90 days. Check the four current periods there.
+- Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. ID and ticket photos keep their fixed 90 days from the decision.
+- Enter all four periods in whole days (1 to 36,500). Give a reason without personal details and confirm. Shorter periods can permanently erase existing data at the next cleanup. If settings changed, reload and review them first. The staff API cannot activate retention changes.
+- Invalid periods pause cleanup for these four categories. The helper cannot see or change the active periods.
 
 ## Commission and pricing numbers (form "Commission, deposit and floors")
 Percent fields are stored in basis points (1% = 100). Money is stored in euro cents.
@@ -2941,10 +2949,10 @@ See accounts-and-verification.md.
 See admin-console.md for the role table.
 
 ## How long is data kept? Can a user delete their account?
-- Yes: Profile > "Delete account" in the app, or the /delete-account web page (steps and an email route). It waits until nothing is open, then erases the person's details at once; records others and the law rely on stay without them (see accounts-and-verification). Other privacy requests (access, correction) go to the support mailbox on the website (see legal pages below). The privacy page says retention periods are not yet decided and will be published before launch.
+- Use Profile > "Delete account" in the app or the /delete-account web page (see accounts-and-verification). Direct access and correction requests to the support mailbox on the website.
 - Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; unclaimed parcel photos are reclaimable after 48 hours; notifications, audit rows and ledger rows are never deleted.
 - Financial, safety and dispute records are kept (the privacy page says they may need to stay for legal reasons).
-- There is no data-retention policy in the code. The public privacy page states no retention periods. Say so, and say that it is an open business decision.
+- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). ID and ticket photos keep their fixed 90 days from the decision.
 
 ## What security measures protect the system? (in plain words)
 - Staff sign-in: password plus a 6-digit code from an authenticator app, every time. 5 wrong codes lock the second step for 15 minutes. 10 one-time recovery codes. Sensitive steps (change a role, reset two-step, create an AI key) need a code entered in the last 10 minutes. The staff data interface answers only inside a verified console session.
@@ -3052,7 +3060,7 @@ See problems-and-disputes.md and money.md.
 |---|---|---|
 | Home (`/en/`, `/fr/`, `/ar/`) | What Wassla is, how it works, trust statement | Live in three languages |
 | Terms of Service | Use, matching, payment and 48-hour protection, handoffs, cancellations, disputes, ratings | Draft, marked "Review required before launch"; needs French, EU and Algerian legal review; English only |
-| Privacy Policy | Data used, why, sharing, rights | Draft; retention periods deliberately not stated; English only |
+| Privacy Policy | Data used, why, sharing, retention and rights | Subject to legal review |
 | Prohibited items and acceptable use | Weapons, drugs, counterfeit, live animals, stolen goods, anything illegal in a country on the route; customs responsibility sits with the sender | Draft; not an exhaustive list per country |
 | Support and contact | Four mailboxes: general, safety and disputes, privacy, payments | Addresses are placeholders to replace before launch |
 - The footer says: "Product and policy pages are drafts pending final French, EU and Algerian legal review."
@@ -3088,7 +3096,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - VAT, sales tax, income tax treatment, invoicing, accounting rules, tax reporting for travelers.
 - Licences: payment institution or e-money licence, money transmitter status, courier or transport licence, customs authority approval. The terms only say funds are held pending delivery and this is not a regulatory or custody guarantee.
 - Insurance: any cover of parcels, liability or cyber (the app states it is not insurance).
-- Legal review outcome, final terms and privacy text, effective dates, retention periods, data protection officer, GDPR registration or Algerian data-law filings.
+- Legal review outcome, final terms and privacy text, effective dates, live retention settings, data protection officer, GDPR registration or Algerian data-law filings.
 - Pricing outside the app: partner deals, discounts, promotions.
 - Security audits, penetration tests, certifications.
 - Support staffing, response times (the app promises none; "less than a day" for ID review is only app text), verified support mailboxes.

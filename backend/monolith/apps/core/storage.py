@@ -479,8 +479,8 @@ def _webp_canvas(head: bytes) -> tuple[int, int] | None:
     return None
 
 
-def _declared_canvas_allowed(body: bytes) -> bool:
-    """False for a WebP whose header declares more than `MAX_IMAGE_PIXELS`, or
+def _declared_canvas_allowed(body: bytes, *, max_pixels=MAX_IMAGE_PIXELS) -> bool:
+    """False for a WebP whose header declares more than the pixel limit, or
     whose size cannot be read; True for anything that is not WebP.
 
     Pillow's WebP decoder (the animation decoder in particular) allocates
@@ -492,7 +492,7 @@ def _declared_canvas_allowed(body: bytes) -> bool:
     if body[:4] != b"RIFF" or body[8:12] != b"WEBP":
         return True
     canvas = _webp_canvas(body[:30])
-    return canvas is not None and canvas[0] * canvas[1] <= MAX_IMAGE_PIXELS
+    return canvas is not None and canvas[0] * canvas[1] <= max_pixels
 
 
 class ImageRejected(ValueError):
@@ -567,11 +567,11 @@ MAX_STORED_IMAGE_SIDE = 2560
 def square_jpeg_without_metadata(body: bytes, *, size: int, quality: int = 85) -> bytes:
     """Re-encode an uploaded image as a centred ``size`` square JPEG with no metadata.
 
-    The profile photo's shape: see `_jpeg_from_pixels` for what is removed. An
+    The profile photo's shape: see `_image_from_pixels` for what is removed. An
     animated file keeps its first frame.
     """
 
-    return _jpeg_from_pixels(
+    return _image_from_pixels(
         body,
         lambda flat: ImageOps.fit(
             flat, (size, size), method=Image.Resampling.LANCZOS, centering=(0.5, 0.5)
@@ -591,7 +591,7 @@ def jpeg_without_metadata(body: bytes, *, max_side: int = MAX_STORED_IMAGE_SIDE)
     picture, and a first frame could hide what the others show.
     """
 
-    return _jpeg_from_pixels(
+    return _image_from_pixels(
         body,
         lambda flat: flat
         if max(flat.size) <= max_side
@@ -601,14 +601,34 @@ def jpeg_without_metadata(body: bytes, *, max_side: int = MAX_STORED_IMAGE_SIDE)
     )
 
 
-def _jpeg_from_pixels(body: bytes, shape, *, quality: int, still_only: bool) -> bytes:
-    """Decode ``body``, make it upright and flat, ``shape`` it, and write a new JPEG.
+def evidence_without_metadata(body: bytes, *, max_pixels: int) -> tuple[bytes, str]:
+    """Verify a single document and keep its original encoding and resolution."""
+    if not _declared_canvas_allowed(body, max_pixels=max_pixels):
+        raise ImageRejected("image too large to decode")
+    try:
+        with open_allowed_image(BytesIO(body), formats=tuple(_EXT_BY_FORMAT)) as image:
+            if image.width * image.height > max_pixels:
+                raise ImageRejected("image too large to decode")
+            fmt = image.format
+            image.verify()
+    except Exception as exc:  # Any decoder failure is a refusal.
+        raise ImageRejected("invalid document image") from exc
+    clean = _image_from_pixels(
+        body, lambda flat: flat, quality=95, still_only=True, output_format=fmt
+    )
+    return clean, fmt
+
+
+def _image_from_pixels(
+    body: bytes, shape, *, quality: int, still_only: bool, output_format="JPEG"
+) -> bytes:
+    """Decode the image, make it upright and flat, shape it and write a new file.
 
     Upload bytes may carry what a phone wrote into them: GPS coordinates, the
     camera, the time, a thumbnail of the uncropped picture. None of it may
     reach anyone else, so the original is never stored. The image is decoded
     (with the same pixel ceiling as `image_bytes_match_extension`), turned
-    upright from its EXIF orientation and written afresh as a JPEG from pixels
+    upright from its EXIF orientation and written afresh from pixels
     alone: no EXIF, XMP, ICC profile or comment survives. Transparency, an
     alpha channel or a PNG colour key (``tRNS``), is flattened onto white.
 
@@ -637,7 +657,7 @@ def _jpeg_from_pixels(body: bytes, shape, *, quality: int, still_only: bool) -> 
             # A new image from the pixels only: nothing in `info` can follow.
             clean = Image.frombytes("RGB", shaped.size, shaped.tobytes())
             out = BytesIO()
-            clean.save(out, format="JPEG", quality=quality, optimize=True)
+            clean.save(out, format=output_format, quality=quality, optimize=output_format == "JPEG")
     except ImageRejected:
         raise
     except Exception as exc:  # noqa: BLE001 - any decoder failure is a refusal

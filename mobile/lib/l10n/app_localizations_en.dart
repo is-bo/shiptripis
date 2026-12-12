@@ -2050,13 +2050,10 @@ class LEn extends L {
 
   @override
   String get disputeEvidenceExplainer =>
-      'Photos and video help us understand what happened.';
+      'Photos and notes help us understand what happened.';
 
   @override
   String get disputeAddPhoto => 'Add photo';
-
-  @override
-  String get disputeAddVideo => 'Add video';
 
   @override
   String get disputeAddNote => 'Add a note';
@@ -2072,8 +2069,7 @@ class LEn extends L {
   }
 
   @override
-  String get disputeFileTypeNotAllowed =>
-      'That file type isn\'t supported. Use a JPEG, PNG, WebP, MP4 or MOV.';
+  String get disputeFileTypeNotAllowed => 'Choose a JPEG, PNG or WebP photo.';
 
   @override
   String get disputeEvidenceLimitReached =>

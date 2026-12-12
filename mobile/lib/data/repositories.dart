@@ -1811,9 +1811,8 @@ class DisputeRepository {
   );
 
   /// The multipart field is literally `file`.
-  Future<DisputeEvidence> addFile({
+  Future<DisputeEvidence> addPhoto({
     required int disputeId,
-    required EvidenceKind kind,
     required String filePath,
     required String fileName,
     void Function(int sent, int total)? onProgress,
@@ -1822,7 +1821,7 @@ class DisputeRepository {
     await _api.upload(
       '/api/disputes/$disputeId/evidence',
       form: FormData.fromMap({
-        'kind': kind.name,
+        'kind': 'photo',
         'file': await MultipartFile.fromFile(filePath, filename: fileName),
       }),
       onProgress: onProgress,

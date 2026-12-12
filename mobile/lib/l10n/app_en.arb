@@ -945,9 +945,8 @@
   "disputeStatusResolved": "Resolved",
   "disputeStatusClosed": "Closed",
   "disputeEvidenceTitle": "Evidence",
-  "disputeEvidenceExplainer": "Photos and video help us understand what happened.",
+  "disputeEvidenceExplainer": "Photos and notes help us understand what happened.",
   "disputeAddPhoto": "Add photo",
-  "disputeAddVideo": "Add video",
   "disputeAddNote": "Add a note",
   "disputeUploading": "Uploading… {percent}%",
   "@disputeUploading": {
@@ -965,7 +964,7 @@
       }
     }
   },
-  "disputeFileTypeNotAllowed": "That file type isn't supported. Use a JPEG, PNG, WebP, MP4 or MOV.",
+  "disputeFileTypeNotAllowed": "Choose a JPEG, PNG or WebP photo.",
   "disputeEvidenceLimitReached": "You've added the maximum number of items.",
   "disputeResolutionTitle": "Outcome",
   "disputeResolutionRefunded": "Refunded to the sender",

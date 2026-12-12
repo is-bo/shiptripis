@@ -2045,13 +2045,10 @@ class LAr extends L {
 
   @override
   String get disputeEvidenceExplainer =>
-      'تساعدنا الصور ومقاطع الفيديو على فهم ما حدث.';
+      'تساعدنا الصور والملاحظات على فهم ما حدث.';
 
   @override
   String get disputeAddPhoto => 'إضافة صورة';
-
-  @override
-  String get disputeAddVideo => 'إضافة فيديو';
 
   @override
   String get disputeAddNote => 'إضافة ملاحظة';
@@ -2068,7 +2065,7 @@ class LAr extends L {
 
   @override
   String get disputeFileTypeNotAllowed =>
-      'نوع هذا الملف غير مدعوم. استخدم JPEG أو PNG أو WebP أو MP4 أو MOV.';
+      'اختر صورة بتنسيق JPEG أو PNG أو WebP.';
 
   @override
   String get disputeEvidenceLimitReached => 'لقد أضفت الحد الأقصى من العناصر.';

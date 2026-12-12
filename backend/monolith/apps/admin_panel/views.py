@@ -1030,6 +1030,10 @@ class AdminSettingsView(StaffAPIView):
                     active = BusinessSettingsVersion.objects.select_for_update(
                         no_key=True
                     ).get(status=BusinessSettingsVersion.Status.ACTIVE)
+                    if active.policy.get("retention_days") != data["policy"].get("retention_days"):
+                        raise serializers.ValidationError(
+                            {"policy": "Confirm retention changes in Business settings."}
+                        )
                     if requires_fx_confirmation(
                         active.policy["payments"]["chargily"]["eur_dzd_rate_micros"],
                         data["policy"]["payments"]["chargily"]["eur_dzd_rate_micros"],

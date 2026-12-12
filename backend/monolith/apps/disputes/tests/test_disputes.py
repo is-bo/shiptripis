@@ -22,6 +22,7 @@ from unittest.mock import patch
 import pytest
 
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Sum
 from django.test import TestCase
 from django.urls import reverse
@@ -635,12 +636,7 @@ class DisputeApiTests(TestCase):
 
 
 class DisputeEvidenceTests(TestCase):
-    """Text evidence and the authorization around downloads.
-
-    Binary uploads are exercised against the object store, which this host does
-    not have; what is asserted here is the ownership boundary, which is where
-    the risk actually lives.
-    """
+    """Evidence submissions and the authorization around downloads."""
 
     def setUp(self):
         self.scenario = delivered_scenario(self.client, prefix="dev")
@@ -650,6 +646,54 @@ class DisputeEvidenceTests(TestCase):
             category=Dispute.Category.DAMAGED,
             reason_text="Damaged.",
         )
+
+    def test_video_never_reaches_storage_even_when_allowed_in_settings(self):
+        from apps.core.phase4_policy import phase4_policy
+        from apps.disputes.services import add_evidence
+
+        assert "video/mp4" in phase4_policy().disputes.allowed_evidence_content_types
+        path = reverse("disputes-evidence", args=[self.dispute.pk])
+        client = client_for(self.scenario.sender)
+        body = b"\x00\x00\x00\x18ftypisom" + b"location metadata"
+        with patch("apps.disputes.services.put_object") as put:
+            with self.assertRaises(DisputeError) as refused:
+                add_evidence(
+                    dispute_id=self.dispute.pk,
+                    actor_id=self.scenario.sender.pk,
+                    kind="video",
+                    upload=SimpleUploadedFile("proof.mp4", body, content_type="video/mp4"),
+                )
+            assert refused.exception.code == "dispute_evidence_kind_invalid"
+            for kind, mime, status in (
+                ("video", "video/mp4", 400),
+                ("photo", "video/mp4", 409),
+                ("photo", "image/jpeg", 409),
+            ):
+                upload = SimpleUploadedFile("proof.jpg", body, content_type=mime)
+                response = client.post(path, {"kind": kind, "file": upload}, format="multipart")
+                assert response.status_code == status
+                if kind == "photo" and mime == "video/mp4":
+                    assert all(
+                        ct.startswith("image/") for ct in response.data["allowed_content_types"]
+                    )
+            put.assert_not_called()
+        assert not self.dispute.evidence.exists()
+
+    def test_existing_video_keeps_the_same_private_download_boundary(self):
+        evidence = DisputeEvidence.objects.create(
+            dispute=self.dispute, submitted_by=self.scenario.sender,
+            kind=DisputeEvidence.Kind.VIDEO, content_type="video/mp4",
+            storage_bucket="evidence", storage_key="disputes/evidence.mp4",
+        )
+        path = reverse("disputes-evidence-url", args=[self.dispute.pk, evidence.pk])
+        with patch("apps.disputes.services.store_for_bucket") as store:
+            store.return_value.presigned_get.return_value = "https://storage.invalid/signed"
+            assert client_for(self.scenario.outsider).get(path).status_code == 403
+            store.assert_not_called()
+            response = client_for(self.scenario.traveler).get(path)
+        assert response.status_code == 200
+        assert response.data["url"] == "https://storage.invalid/signed"
+        assert response["Cache-Control"] == "no-store"
 
     def test_only_a_party_can_get_a_non_cacheable_evidence_link(self):
         evidence = DisputeEvidence.objects.create(

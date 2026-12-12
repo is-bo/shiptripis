@@ -50,6 +50,11 @@ from apps.core.business_settings import (
 from apps.core.marketplace_policy import MarketplacePolicy
 from apps.core.models import BusinessSettingsVersion
 from apps.core.policy_display import boost_packages, policy_rows
+from apps.core.retention_policy import (
+    RETENTION_CLASSES,
+    InvalidRetentionPolicy,
+    parse_retention_days,
+)
 from apps.core.storage import readable_many, store_for_bucket, storage_for
 from apps.deals.models import Deal, DealEvent
 from apps.disputes.models import Dispute, DisputeEvidence
@@ -130,6 +135,7 @@ from .console_forms import (
     PricingSettingsForm,
     ProviderSettingsForm,
     RefundRequestForm,
+    RetentionSettingsForm,
     ReviewDecisionForm,
     TicketReviewForm,
     RoleChangeForm,
@@ -3536,6 +3542,11 @@ def _save_settings_revision(
         )
         policy = deepcopy(active.policy)
         before = {path: _peek(policy, path) for path in path_updates}
+        if "retention_days" in path_updates:
+            try:
+                before["retention_days"] = parse_retention_days(policy)
+            except InvalidRetentionPolicy:
+                before["retention_days"] = None
         for path, value in path_updates.items():
             _set_path(policy, path, value)
         commission = (
@@ -3655,6 +3666,15 @@ def business_settings(request):
         initial=initial["providers"],
         auto_id="id_providers_%s",
     )
+    try:
+        days = parse_retention_days(active.policy)
+    except InvalidRetentionPolicy:
+        days = {}
+    retention_form = RetentionSettingsForm(
+        request.POST if action == "retention" else None,
+        initial={"expected_version": active.version, **days},
+        auto_id="id_retention_%s",
+    )
     marketplace = MarketplacePolicy.from_settings(active)
     marketplace_form = MarketplaceFeaturesForm(
         request.POST if action == "marketplace" else None,
@@ -3695,6 +3715,7 @@ def business_settings(request):
             boost_form,
             fx_form,
             provider_form,
+            retention_form,
             marketplace_form,
             helper_form,
         ):
@@ -3779,6 +3800,26 @@ def business_settings(request):
                     "admin_console:settings",
                     fragment="st-settings-fx",
                 )
+            if action == "retention" and retention_form.is_valid():
+                data = retention_form.cleaned_data
+                if data["expected_version"] != active.version:
+                    retention_form.add_error(
+                        None, "Settings changed. Reload this page and review the current periods."
+                    )
+                else:
+                    _save_settings_revision(
+                        request,
+                        path_updates={
+                            "retention_days": {key: data[key] for key in RETENTION_CLASSES}
+                        },
+                        commission_rate_bps=None,
+                        reason=data["reason"],
+                        expected_version=data["expected_version"],
+                    )
+                    messages.success(request, "Retention periods saved for the next cleanup.")
+                    return admin_redirect(
+                        request, "admin_console:settings", fragment="st-settings-retention"
+                    )
             if action == "marketplace" and marketplace_form.is_valid():
                 data = marketplace_form.cleaned_data
                 bounds = marketplace_form.price_bounds_cents()
@@ -3932,6 +3973,8 @@ def business_settings(request):
             "boost_form": boost_form,
             "fx_form": fx_form,
             "provider_form": provider_form,
+            "retention_form": retention_form,
+            "invalid_retention": not days,
             "marketplace_form": marketplace_form,
             "helper_form": helper_form,
             "may_manage": may_manage,

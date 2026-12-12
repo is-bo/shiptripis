@@ -2070,13 +2070,10 @@ class LFr extends L {
 
   @override
   String get disputeEvidenceExplainer =>
-      'Les photos et vidéos nous aident à comprendre ce qui s’est passé.';
+      'Les photos et les notes nous aident à comprendre ce qui s’est passé.';
 
   @override
   String get disputeAddPhoto => 'Ajouter une photo';
-
-  @override
-  String get disputeAddVideo => 'Ajouter une vidéo';
 
   @override
   String get disputeAddNote => 'Ajouter une note';
@@ -2093,7 +2090,7 @@ class LFr extends L {
 
   @override
   String get disputeFileTypeNotAllowed =>
-      'Ce type de fichier n’est pas pris en charge. Utilisez un JPEG, PNG, WebP, MP4 ou MOV.';
+      'Choisissez une photo au format JPEG, PNG ou WebP.';
 
   @override
   String get disputeEvidenceLimitReached =>

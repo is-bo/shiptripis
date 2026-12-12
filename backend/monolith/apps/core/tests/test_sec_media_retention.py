@@ -24,7 +24,9 @@ from apps.accounts.deletion import delete_account
 from apps.accounts.models import User
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.core.retention import MEDIA_RETENTION_DAYS, purge_expired_media
+from apps.deals.models import Deal
 from apps.disputes.models import Dispute, DisputeEvidence
+from apps.finance.models import PaymentOrder
 from apps.finance import jobs
 from apps.finance.tests.factories import build_scenario, two_cities
 from apps.kyc.models import KycSubmission
@@ -310,11 +312,25 @@ class DisputeEvidenceRetentionTests(DealScenarioMixin, MediaStoresMixin, TestCas
             resolved_by=self.scenario.admin,
         )
         closed = self._dispute(status=Dispute.Status.CLOSED, closed_at=PAST)
-        active = self._dispute(status=Dispute.Status.OPEN)
+        active_deal = build_scenario(prefix="s4-active").accept()
+        active = self._dispute(deal=active_deal, status=Dispute.Status.OPEN)
         resolved_evidence = self._evidence(resolved)
         closed_evidence = self._evidence(closed)
         active_evidence = self._evidence(active)
 
+        # Deciding one dispute cannot dispose of evidence from a live deal.
+        self.assertEqual(purge_expired_media(now=NOW), 0)
+        self.dispute_store.delete.assert_not_called()
+        Deal.objects.filter(pk=self.deal.pk).update(
+            status=Deal.Status.CANCELLED, cancelled_at=PAST, updated_at=PAST
+        )
+        PaymentOrder.objects.filter(deal=self.deal).update(
+            status=PaymentOrder.Status.CANCELLED, cancelled_at=PAST, updated_at=PAST
+        )
+        linked = self._dispute(status=Dispute.Status.OPEN)
+        self.assertEqual(purge_expired_media(now=NOW), 0)
+        self.dispute_store.delete.assert_not_called()
+        Dispute.objects.filter(pk=linked.pk).update(status=Dispute.Status.CLOSED, closed_at=PAST)
         self.assertEqual(purge_expired_media(now=NOW), 2)
 
         for row in (resolved_evidence, closed_evidence):

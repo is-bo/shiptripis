@@ -20,6 +20,7 @@ from apps.finance.providers import ProviderConfigurationInvalid
 from apps.finance.payout_profiles import require_capabilities
 from apps.finance.payout_manual_profiles import reveal_profile, review_profile
 from apps.finance.payout_evidence import upload_evidence, read_evidence
+from apps.finance.payout_evidence_retention import EvidenceExpired
 from .console_manual_presenter import manual_payout_for_view, manual_view
 from .utils import admin_redirect, admin_url
 
@@ -226,6 +227,13 @@ def manual_evidence(request, payout, reference):
     try:
         body, mime = read_evidence(
             actor=request.user, reference=evidence.public_reference
+        )
+    except EvidenceExpired as exc:
+        return HttpResponse(
+            exc.message,
+            content_type="text/plain; charset=utf-8",
+            status=410,
+            headers={"Cache-Control": "no-store, private"},
         )
     except (StorageNotConfigured, BotoCoreError, ClientError, ValidationError):
         return HttpResponse(
