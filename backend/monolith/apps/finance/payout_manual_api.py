@@ -16,6 +16,7 @@ from .payout_evidence import (
     CHEQUE_LABELS,
     RECEIPT_LABELS,
 )
+from .payout_evidence_retention import EvidenceExpired
 from .payout_manual_profiles import REVIEW_DECISIONS, reveal_profile, review_profile
 from . import payout_manual
 
@@ -59,7 +60,14 @@ class EvidenceReadView(StaffSessionMixin, ProfileView):
     permission_classes = [IsVerifiedStaff]
 
     def get(self, request, reference):
-        body, mime = read_evidence(actor=request.user, reference=reference)
+        try:
+            body, mime = read_evidence(actor=request.user, reference=reference)
+        except EvidenceExpired as exc:
+            return Response(
+                {"code": "payout_evidence_expired", "detail": exc.message},
+                status=410,
+                headers={"Cache-Control": "no-store, private"},
+            )
         response = HttpResponse(body, content_type=mime)
         response["Cache-Control"] = "no-store, private"
         response["X-Content-Type-Options"] = "nosniff"

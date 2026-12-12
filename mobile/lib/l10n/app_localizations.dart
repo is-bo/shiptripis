@@ -3642,7 +3642,7 @@ abstract class L {
   /// No description provided for @disputeEvidenceExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Photos and video help us understand what happened.'**
+  /// **'Photos and notes help us understand what happened.'**
   String get disputeEvidenceExplainer;
 
   /// No description provided for @disputeAddPhoto.
@@ -3650,12 +3650,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Add photo'**
   String get disputeAddPhoto;
-
-  /// No description provided for @disputeAddVideo.
-  ///
-  /// In en, this message translates to:
-  /// **'Add video'**
-  String get disputeAddVideo;
 
   /// No description provided for @disputeAddNote.
   ///
@@ -3678,7 +3672,7 @@ abstract class L {
   /// No description provided for @disputeFileTypeNotAllowed.
   ///
   /// In en, this message translates to:
-  /// **'That file type isn\'t supported. Use a JPEG, PNG, WebP, MP4 or MOV.'**
+  /// **'Choose a JPEG, PNG or WebP photo.'**
   String get disputeFileTypeNotAllowed;
 
   /// No description provided for @disputeEvidenceLimitReached.

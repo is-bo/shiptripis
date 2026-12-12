@@ -70,7 +70,10 @@ def test_payout_evidence_refuses_allowed_content_types_with_unallowed_bytes(
     from apps.finance.payout_evidence import upload_evidence
     from apps.finance.tests.factories import make_user
 
-    monkeypatch.setattr("apps.finance.payout_evidence.Image.open", _fail_if_opened)
+    from unittest.mock import Mock
+
+    decoder = Mock(side_effect=_fail_if_opened)
+    monkeypatch.setattr("apps.core.storage.Image.open", decoder)
     traveler = make_user("qa-magic-bytes@example.invalid", is_email_verified=True)
     traveler.role = "traveler"
     traveler.save(update_fields=["role"])
@@ -80,3 +83,4 @@ def test_payout_evidence_refuses_allowed_content_types_with_unallowed_bytes(
                 actor=traveler,
                 upload=SimpleUploadedFile("qa.jpg", body, content_type=content_type),
             )
+    decoder.assert_not_called()

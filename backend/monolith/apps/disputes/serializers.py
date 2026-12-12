@@ -30,7 +30,7 @@ from apps.deals.models import Deal
 from apps.parcels import tracking
 
 from .models import Dispute, DisputeEvent, DisputeEvidence
-from .services import ADMIN_SETTABLE_STATUSES
+from .services import ADMIN_SETTABLE_STATUSES, EVIDENCE_SUBMISSION_KINDS
 
 #: Event payload keys a party may read. Everything else -- above all a staff
 #: `note` -- is dropped. An allowlist, so a key added by a future transition is
@@ -204,7 +204,7 @@ class DisputeEvidenceCreateSerializer(serializers.Serializer):
     of the request matches the kind of evidence being claimed.
     """
 
-    kind = serializers.ChoiceField(choices=DisputeEvidence.Kind.choices)
+    kind = serializers.ChoiceField(choices=EVIDENCE_SUBMISSION_KINDS)
     text = serializers.CharField(
         required=False, allow_blank=True, max_length=4_000, trim_whitespace=True
     )
@@ -219,7 +219,7 @@ class DisputeEvidenceCreateSerializer(serializers.Serializer):
                 )
         elif attrs.get("file") is None:
             raise serializers.ValidationError(
-                {"file": "Attach a file for photo or video evidence."}
+                {"file": "Attach a photo."}
             )
         return attrs
 

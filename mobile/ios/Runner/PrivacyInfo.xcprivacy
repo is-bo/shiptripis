@@ -65,7 +65,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- ID document and face photo for the identity check, travel tickets, item photos, the crossed cheque for DZD payouts, and dispute evidence (photos and videos). -->
+		<!-- ID document and face photo for the identity check, travel tickets, item photos, the crossed cheque for DZD payouts, and dispute photos. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>

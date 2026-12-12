@@ -2732,6 +2732,12 @@ def _persist_provider_event(event) -> tuple[PaymentProviderEvent, bool, bool]:
             record.processing_result,
         )
 
+    # After contact expiry the stored attempt no longer carries a receipt
+    # address. A replay must still match the original event byte for byte.
+    if duplicate and "guest_email" not in record.normalized_event and event.guest_email:
+        fingerprint = _provider_event_fingerprint(
+            event, {**normalized, "guest_email": event.guest_email}
+        )
     fingerprint_matches = not record.payload_fingerprint or (
         record.payload_fingerprint == fingerprint
     )

@@ -7,8 +7,10 @@ from django.views.decorators.debug import sensitive_variables
 
 from apps.admin_panel.permissions import refuse_own_subject
 from apps.admin_panel.services import record_admin_action
+from .payout_evidence_retention import require_available_evidence
 from .models import (
     DzdPayoutProfileRevision,
+    PayoutEvidence,
     PayoutProfileReview,
     PayoutIdentityAttestation,
     TravelerPayoutMethod,
@@ -99,6 +101,15 @@ REVIEW_DECISIONS = {
 }
 
 
+def _require_document(profile):
+    evidence = PayoutEvidence.objects.select_for_update(no_key=True).filter(
+        pk=profile.evidence_id, upload_state="complete"
+    ).first()
+    if not evidence:
+        raise ValidationError("Full crossed cheque evidence required.")
+    require_available_evidence(evidence)
+
+
 @transaction.atomic
 def _record_profile_review(
     *, actor, reference, approve=None, accept_name_difference=False, decision=None
@@ -129,8 +140,7 @@ def _record_profile_review(
         pk=profile.method_id
     )
     refuse_own_subject(actor.pk, method.traveler_id)
-    if not profile.evidence_id or profile.evidence.upload_state != "complete":
-        raise ValidationError("Full crossed cheque evidence required.")
+    _require_document(profile)
     result = profile_name_consistency(actor=actor, profile=profile)
     identity = (
         PayoutIdentityAttestation.objects.filter(
@@ -215,9 +225,12 @@ def review_profile(
 
 
 @sensitive_variables()
+@transaction.atomic
 def reveal_profile(*, actor, reference):
     require_capabilities(actor, "view_payout_sensitive", "view_payouts")
     profile = DzdPayoutProfileRevision.objects.get(public_reference=reference)
+    if profile.evidence_id:
+        _require_document(profile)
     values = {}
     for field in ("first_name", "last_name", "ccp_number", "ccp_key", "rip"):
         context = dict(

@@ -1213,7 +1213,7 @@ _media_purge_last_run: float | None = None
 
 
 def _purge_expired_media() -> None:
-    """Delete stored ID, ticket and dispute files past their retention period.
+    """Apply personal data and evidence retention on the hourly worker pass.
 
     In the loop for the reason the sweeps are: no job row arms it, so a worker
     that has just started still deletes what the privacy rule promises.
@@ -1233,6 +1233,12 @@ def _purge_expired_media() -> None:
         purge_expired_media()
     except Exception:  # noqa: BLE001 - the purge must never stop the job loop
         logger.exception("finance.media_retention_purge_failed")
+    try:
+        from apps.core.retention import purge_case_data
+
+        purge_case_data()
+    except Exception:
+        logger.exception("finance.case_retention_purge_failed")
 
 
 def run_due_jobs(*, limit: int = 50, at: datetime | None = None) -> JobRunReport:

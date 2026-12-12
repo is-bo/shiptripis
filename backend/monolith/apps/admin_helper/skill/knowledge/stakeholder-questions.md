@@ -96,11 +96,11 @@ See admin-console.md for the role table.
 <!-- src: apps/admin_panel/permissions.py, apps/discovery/profiles.py -->
 
 ## How long is data kept? Can a user delete their account?
-- Yes: Profile > "Delete account" in the app, or the /delete-account web page (steps and an email route). It waits until nothing is open, then erases the person's details at once; records others and the law rely on stay without them (see accounts-and-verification). Other privacy requests (access, correction) go to the support mailbox on the website (see legal pages below). The privacy page says retention periods are not yet decided and will be published before launch.
+- Use Profile > "Delete account" in the app or the /delete-account web page (see accounts-and-verification). Direct access and correction requests to the support mailbox on the website.
 - Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; unclaimed parcel photos are reclaimable after 48 hours; notifications, audit rows and ledger rows are never deleted.
 - Financial, safety and dispute records are kept (the privacy page says they may need to stay for legal reasons).
-- There is no data-retention policy in the code. The public privacy page states no retention periods. Say so, and say that it is an open business decision.
-<!-- src: finance/management/commands/prune_scheduled_jobs.py, admin_helper/calls.py, notifications/management/commands/prune_push_devices.py, config/settings/base.py, web/privacy.html -->
+- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). ID and ticket photos keep their fixed 90 days from the decision.
+<!-- src: core/retention_policy.py, finance/management/commands/prune_scheduled_jobs.py, admin_helper/calls.py, notifications/management/commands/prune_push_devices.py, config/settings/base.py, web/privacy.html -->
 
 ## What security measures protect the system? (in plain words)
 - Staff sign-in: password plus a 6-digit code from an authenticator app, every time. 5 wrong codes lock the second step for 15 minutes. 10 one-time recovery codes. Sensitive steps (change a role, reset two-step, create an AI key) need a code entered in the last 10 minutes. The staff data interface answers only inside a verified console session.
@@ -214,7 +214,7 @@ See problems-and-disputes.md and money.md.
 |---|---|---|
 | Home (`/en/`, `/fr/`, `/ar/`) | What Wassla is, how it works, trust statement | Live in three languages |
 | Terms of Service | Use, matching, payment and 48-hour protection, handoffs, cancellations, disputes, ratings | Draft, marked "Review required before launch"; needs French, EU and Algerian legal review; English only |
-| Privacy Policy | Data used, why, sharing, rights | Draft; retention periods deliberately not stated; English only |
+| Privacy Policy | Data used, why, sharing, retention and rights | Subject to legal review |
 | Prohibited items and acceptable use | Weapons, drugs, counterfeit, live animals, stolen goods, anything illegal in a country on the route; customs responsibility sits with the sender | Draft; not an exhaustive list per country |
 | Support and contact | Four mailboxes: general, safety and disputes, privacy, payments | Addresses are placeholders to replace before launch |
 - The footer says: "Product and policy pages are drafts pending final French, EU and Algerian legal review."
@@ -252,7 +252,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - VAT, sales tax, income tax treatment, invoicing, accounting rules, tax reporting for travelers.
 - Licences: payment institution or e-money licence, money transmitter status, courier or transport licence, customs authority approval. The terms only say funds are held pending delivery and this is not a regulatory or custody guarantee.
 - Insurance: any cover of parcels, liability or cyber (the app states it is not insurance).
-- Legal review outcome, final terms and privacy text, effective dates, retention periods, data protection officer, GDPR registration or Algerian data-law filings.
+- Legal review outcome, final terms and privacy text, effective dates, live retention settings, data protection officer, GDPR registration or Algerian data-law filings.
 - Pricing outside the app: partner deals, discounts, promotions.
 - Security audits, penetration tests, certifications.
 - Support staffing, response times (the app promises none; "less than a day" for ID review is only app text), verified support mailboxes.

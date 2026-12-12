@@ -872,6 +872,7 @@ class AdminSettingsCreateSerializer(serializers.Serializer):
             MarketplacePolicy,
         )
         from apps.core.phase4_policy import InvalidPhase4Policy, Phase4Policy
+        from apps.core.retention_policy import InvalidRetentionPolicy, parse_retention_days
         from apps.finance.policy import InvalidPaymentPolicy, Phase3Policy
         from apps.matching.policy import InvalidPhase2Policy, Phase2Policy
 
@@ -887,12 +888,14 @@ class AdminSettingsCreateSerializer(serializers.Serializer):
             Phase4Policy.from_settings(candidate)
             MarketplacePolicy.from_settings(candidate)
             AdminHelperPolicy.from_settings(candidate)
+            parse_retention_days(candidate.policy)
         except (
             InvalidPhase2Policy,
             InvalidPaymentPolicy,
             InvalidPhase4Policy,
             InvalidMarketplacePolicy,
             InvalidAdminHelperPolicy,
+            InvalidRetentionPolicy,
         ) as exc:
             raise serializers.ValidationError(
                 {

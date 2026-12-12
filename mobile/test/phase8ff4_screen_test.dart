@@ -498,6 +498,38 @@ void main() {
     );
   });
 
+  for (final language in ['en', 'fr', 'ar']) {
+    testWidgets(
+      'dispute accepts photos and notes but only views videos ($language)',
+      (tester) async {
+        final dispute = _dispute(status: 'open')
+          ..['evidence'] = [
+            {'id': 1, 'dispute_id': 9, 'kind': 'video', 'has_file': true},
+          ];
+        final backend = FakeBackend()
+          ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+          ..on('GET', '/api/disputes/9', FakeResponse(200, dispute));
+        await pumpApp(
+          tester,
+          const DisputeDetailScreen(disputeId: 9),
+          container: containerFor(backend),
+          device: DeviceProfile.smallAndroid,
+          locale: Locale(language),
+        );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
+        await tester.scrollUntilVisible(find.text(l.disputeAddPhoto), 180);
+        await tester.pumpAndSettle();
+        expect(find.text(l.disputeAddPhoto), findsOneWidget);
+        expect(find.text(l.disputeAddNote), findsOneWidget);
+        expect(find.text(l.disputeEvidenceKindVideo), findsOneWidget);
+        expect(find.text(l.disputeEvidenceView), findsOneWidget);
+        // The existing file has the only video icon, with no upload action.
+        expect(find.byIcon(Icons.videocam_outlined), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('mounted dispute detail refreshes to a resolved settlement', (
     tester,
   ) async {

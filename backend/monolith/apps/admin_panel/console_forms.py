@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from django import forms
 
+from apps.core.retention_policy import MAX_RETENTION_DAYS
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, PaymentRefund, ScheduledJob
 from apps.finance.money import CURRENCY_EXPONENTS, FX_RATE_SCALE, format_rate
@@ -506,6 +507,36 @@ class ProviderSettingsForm(ConsoleForm):
         label=(
             "I checked provider readiness. This changes business availability, "
             "not credentials or webhook configuration."
+        )
+    )
+
+
+class RetentionSettingsForm(ConsoleForm):
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    delivery_media = forms.IntegerField(
+        label="Delivery photos (days)", min_value=1, max_value=MAX_RETENTION_DAYS
+    )
+    chat = forms.IntegerField(
+        label="Chat messages and attachments (days)",
+        min_value=1,
+        max_value=MAX_RETENTION_DAYS,
+    )
+    payment_evidence = forms.IntegerField(
+        label="Payment evidence (days)", min_value=1, max_value=MAX_RETENTION_DAYS
+    )
+    contacts = forms.IntegerField(
+        label="Contact details (days)", min_value=1, max_value=MAX_RETENTION_DAYS
+    )
+    reason = forms.CharField(
+        max_length=500,
+        label="Reason for change",
+        help_text="Leave out names, contact details and other personal information.",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+    confirm = forms.BooleanField(
+        label=(
+            "I understand that shorter periods can permanently erase existing "
+            "data at the next cleanup."
         )
     )
 

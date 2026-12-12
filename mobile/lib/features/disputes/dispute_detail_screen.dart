@@ -118,21 +118,16 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
     }
   }
 
-  Future<void> _addFile(EvidenceKind kind) async {
+  Future<void> _addPhoto() async {
     final l = L.of(context);
     final guard = ref.read(pickGuardProvider);
     final XFile? picked;
     try {
-      picked = kind == EvidenceKind.video
-          ? await guard.pickVideo(
-              PickPurpose.disputeEvidence,
-              source: ImageSource.gallery,
-            )
-          : await guard.pickImage(
-              PickPurpose.disputeEvidence,
-              source: ImageSource.gallery,
-              imageQuality: 92,
-            );
+      picked = await guard.pickImage(
+        PickPurpose.disputeEvidence,
+        source: ImageSource.gallery,
+        imageQuality: 92,
+      );
     } on PickBlockedException catch (error) {
       if (mounted) {
         AppSnack.failure(context, null, fallback: l.pickBlocked(error));
@@ -155,9 +150,8 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
     try {
       await ref
           .read(disputeRepositoryProvider)
-          .addFile(
+          .addPhoto(
             disputeId: widget.disputeId,
-            kind: kind,
             filePath: picked.path,
             fileName: picked.name,
             onProgress: (sent, total) {
@@ -253,8 +247,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                 busy: _busy,
                 progress: _progress,
                 onAddNote: _addNote,
-                onAddPhoto: () => _addFile(EvidenceKind.photo),
-                onAddVideo: () => _addFile(EvidenceKind.video),
+                onAddPhoto: _addPhoto,
                 onView: _view,
               ),
               const SizedBox(height: AppSpace.xl),
@@ -443,7 +436,6 @@ class _Evidence extends StatelessWidget {
     required this.progress,
     required this.onAddNote,
     required this.onAddPhoto,
-    required this.onAddVideo,
     required this.onView,
   });
 
@@ -452,7 +444,6 @@ class _Evidence extends StatelessWidget {
   final double progress;
   final VoidCallback onAddNote;
   final VoidCallback onAddPhoto;
-  final VoidCallback onAddVideo;
   final void Function(DisputeEvidence) onView;
 
   @override
@@ -521,13 +512,6 @@ class _Evidence extends StatelessWidget {
                 icon: Icons.photo_outlined,
                 expand: false,
                 onPressed: busy ? null : onAddPhoto,
-              ),
-              AppButton(
-                label: l.disputeAddVideo,
-                variant: AppButtonVariant.secondary,
-                icon: Icons.videocam_outlined,
-                expand: false,
-                onPressed: busy ? null : onAddVideo,
               ),
             ],
           ),
