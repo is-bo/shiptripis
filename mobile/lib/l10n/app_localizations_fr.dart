@@ -1459,6 +1459,22 @@ class LFr extends L {
   }
 
   @override
+  String offerLoweredBoost(String amount) {
+    return 'L’expéditeur a réduit le Boost. Votre nouveau total est de $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'Le voyageur doit d’abord confirmer le nouveau total.';
+
+  @override
+  String get notificationOfferTotalChanged => 'Vérifiez votre nouveau total';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'Saisissez un autre prix ou confirmez le nouveau total.';
+
+  @override
   String get offerAccept => 'Accepter';
 
   @override

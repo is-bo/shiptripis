@@ -22,7 +22,7 @@ from .find_travelers import (
 )
 from .models import Match, Offer
 from .offer_deadlines import deadline_passed, effective_status
-from .offer_economics import OfferEconomicsReader
+from .offer_economics import OfferEconomicsReader, needs_traveler_confirmation
 from .public_contract import public_compatibility_payload, public_terms_snapshot
 
 
@@ -38,7 +38,9 @@ LEGACY_DZD_FIELDS = (
 )
 
 
-def allowed_offer_actions(offer: Offer, match: Match, *, user_id: int | None) -> list:
+def allowed_offer_actions(
+    offer: Offer, match: Match, *, user_id: int | None, traveler_total_minor: int | None
+) -> list:
     """Server-declared negotiation actions for one caller.
 
     This is UX guidance so a client never re-derives the state machine from
@@ -62,6 +64,12 @@ def allowed_offer_actions(offer: Offer, match: Match, *, user_id: int | None) ->
             and match.parcel.status == ParcelRequest.Status.OPEN
         ):
             return ["raise", "withdraw"]
+        if (
+            user_id == match.traveler_id
+            and needs_traveler_confirmation(offer, traveler_total_minor)
+            and match.parcel.status == ParcelRequest.Status.OPEN
+        ):
+            return ["confirm_total", "counter", "withdraw"]
         return ["withdraw"]
     actions = []
     is_v1 = offer.economics_version == Offer.EconomicsVersion.V1_EUR
@@ -83,12 +91,17 @@ def offer_economics_reader(context: dict) -> OfferEconomicsReader:
     return reader
 
 
-def awaiting_party(offer: Offer, match: Match) -> tuple[str | None, int | None]:
+def awaiting_party(
+    offer: Offer, match: Match, *, traveler_total_minor: int | None
+) -> tuple[str | None, int | None]:
     if offer.status != Offer.Status.PENDING or match.status != Match.Status.PENDING:
         return None, None
     if deadline_passed(offer, at=timezone.now()):
         return None, None
-    if offer.proposed_by == Offer.ProposedBy.SENDER:
+    if (
+        offer.proposed_by == Offer.ProposedBy.SENDER
+        or needs_traveler_confirmation(offer, traveler_total_minor)
+    ):
         return "traveler", match.traveler_id
     return "sender", match.sender_id
 
@@ -97,9 +110,6 @@ class OfferSerializer(serializers.ModelSerializer):
     proposer_id = serializers.IntegerField(read_only=True)
     tracking_number = serializers.SerializerMethodField()
     terms_snapshot = serializers.SerializerMethodField()
-    awaiting_party = serializers.SerializerMethodField()
-    awaiting_user_id = serializers.SerializerMethodField()
-    allowed_actions = serializers.SerializerMethodField()
 
     class Meta:
         model = Offer
@@ -117,6 +127,7 @@ class OfferSerializer(serializers.ModelSerializer):
             "economics_version",
             "currency",
             "traveler_reward_minor",
+            "traveler_seen_total_minor",
             "commission_rate_bps",
             "platform_fee_minor",
             "sender_total_minor",
@@ -127,9 +138,6 @@ class OfferSerializer(serializers.ModelSerializer):
             "note",
             "expires_at",
             "responded_at",
-            "awaiting_party",
-            "awaiting_user_id",
-            "allowed_actions",
             "created_at",
             "updated_at",
         )
@@ -154,15 +162,6 @@ class OfferSerializer(serializers.ModelSerializer):
         # receives only the agreed economic terms.
         return public_terms_snapshot(obj.terms_snapshot)
 
-    def get_awaiting_party(self, obj: Offer) -> str | None:
-        return awaiting_party(obj, self._match(obj))[0]
-
-    def get_awaiting_user_id(self, obj: Offer) -> int | None:
-        return awaiting_party(obj, self._match(obj))[1]
-
-    def get_allowed_actions(self, obj: Offer) -> list:
-        return allowed_offer_actions(obj, self._match(obj), user_id=self._user_id())
-
     def to_representation(self, instance: Offer) -> dict:
         data = super().to_representation(instance)
         # L12A: from the deadline on the offer reads as expired, even in the
@@ -175,10 +174,15 @@ class OfferSerializer(serializers.ModelSerializer):
         # what they were -- the base economics frozen on this row. The Boost
         # and the totals that include it are added beside them, under the
         # names `DealTermsSnapshot` already uses. See `offer_economics`.
-        data.update(
-            offer_economics_reader(self.context).project(
-                instance, self._match(instance)
-            )
+        match = self._match(instance)
+        data.update(offer_economics_reader(self.context).project(instance, match))
+        data["awaiting_party"], data["awaiting_user_id"] = awaiting_party(
+            instance, match, traveler_total_minor=data["traveler_total_minor"]
+        )
+        data["allowed_actions"] = allowed_offer_actions(
+            instance, match,
+            user_id=self._user_id(),
+            traveler_total_minor=data["traveler_total_minor"],
         )
         return data
 
@@ -465,13 +469,17 @@ class SenderProposeV1Serializer(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
 
 
-class CounterOfferV1Serializer(serializers.Serializer):
+class _OfferRewardSerializer(serializers.Serializer):
     traveler_reward_eur_cents = serializers.IntegerField(
         min_value=1, max_value=100_000_000
     )
 
 
-class RaiseOfferV1Serializer(CounterOfferV1Serializer):
+class CounterOfferV1Serializer(_OfferRewardSerializer):
+    shown_traveler_total_minor = serializers.IntegerField(min_value=1, required=False)
+
+
+class RaiseOfferV1Serializer(_OfferRewardSerializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
 
 
@@ -479,6 +487,10 @@ class OfferDeclineSerializer(serializers.Serializer):
     """The traveler may close the negotiation with one decline."""
 
     no_more_offers = serializers.BooleanField(required=False, default=False)
+
+
+class OfferConfirmTotalSerializer(serializers.Serializer):
+    traveler_total_minor = serializers.IntegerField(min_value=1)
 
 
 class OfferAcceptV1Serializer(serializers.Serializer):

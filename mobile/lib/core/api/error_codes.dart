@@ -214,6 +214,9 @@ class ApiErrorCode {
 
   /// J6.1. The offer's Boost-inclusive totals moved after the user read them,
   /// or a Boost is included and no total was confirmed. Nothing committed.
+  static const travelerConfirmationRequired = ApiErrorCode(
+    'traveler_confirmation_required',
+  );
   static const offerEconomicsChanged = ApiErrorCode('offer_economics_changed');
   static const offerEconomicsConfirmationRequired = ApiErrorCode(
     'offer_economics_confirmation_required',
@@ -480,6 +483,7 @@ class ApiErrorCode {
     'request_already_matched',
     'journey_not_active',
     'offer_not_pending',
+    'traveler_confirmation_required',
     'offer_economics_changed',
     'offer_economics_confirmation_required',
     'match_not_pending',

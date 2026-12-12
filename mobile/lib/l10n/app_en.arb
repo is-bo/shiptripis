@@ -622,6 +622,17 @@
       }
     }
   },
+  "offerLoweredBoost": "The sender lowered the Boost. New total {amount}.",
+  "@offerLoweredBoost": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "offerTravelerMustConfirm": "The traveler must confirm the new total first.",
+  "notificationOfferTotalChanged": "Review your new total",
+  "offerChooseDifferentPrice": "Enter a different price or confirm the new total.",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw",
