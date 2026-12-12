@@ -258,6 +258,7 @@ def confirm_instruction(*, actor, payout_id, new_version_id, expected_state_vers
     actor = _traveler(actor)
     if seed.traveler_id != actor.pk:
         raise PermissionDenied("Payout owner confirmation required.")
+    fingerprint = ""
     if seed.method == "stripe_transfer":
         from .payout_destination import lock_change
 
@@ -266,6 +267,7 @@ def confirm_instruction(*, actor, payout_id, new_version_id, expected_state_vers
         if existing:
             return existing
         payout, version = change.payout, change.version
+        fingerprint = change.fingerprint()
     else:
         lock_deal_lifecycle(seed.deal_id)
         payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
@@ -283,6 +285,7 @@ def confirm_instruction(*, actor, payout_id, new_version_id, expected_state_vers
     confirmation = PayoutInstructionConfirmation.objects.create(
         payout=payout,
         new_version=version,
+        destination_fingerprint=fingerprint,
         traveler=actor,
         expected_state_version=expected_state_version,
     )
@@ -341,7 +344,8 @@ def amend_instruction(
         not confirmed_at
         or confirmed_at > timezone.now()
         or not reason_code
-        or payout.state_version != expected_state_version
+        or (change and change.confirmation() != confirmation)
+        or (not change and payout.state_version != expected_state_version)
     ):
         raise ValidationError("Confirmation and current payout version required.")
     require_uncommitted(payout)

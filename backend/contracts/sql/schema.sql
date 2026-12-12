@@ -2572,6 +2572,7 @@ CREATE TABLE public.finance_payout_instruction_confirmation (
     new_version_id bigint NOT NULL,
     payout_id bigint NOT NULL,
     traveler_id bigint NOT NULL,
+    destination_fingerprint character varying(64) NOT NULL,
     CONSTRAINT finance_payout_instruction_confirm_expected_state_version_check CHECK ((expected_state_version >= 0))
 );
 
