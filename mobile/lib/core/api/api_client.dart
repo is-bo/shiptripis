@@ -635,7 +635,7 @@ class _AuthInterceptor extends Interceptor {
     // current token is already newer than the one we sent, just replay.
     if (request.headers['Authorization'] !=
         'Bearer ${_session.accessFor(sid)}') {
-      return _resolveReplay(handler, request, sid);
+      return _resolveReplay(handler, response, sid);
     }
 
     final bool renewed;
@@ -644,15 +644,20 @@ class _AuthInterceptor extends Interceptor {
     } on DioException catch (failure) {
       return handler.reject(failure);
     }
-    if (renewed) return _resolveReplay(handler, request, sid);
+    if (renewed) return _resolveReplay(handler, response, sid);
     handler.next(response);
   }
 
   Future<void> _resolveReplay(
     ResponseInterceptorHandler handler,
-    RequestOptions request,
+    Response<dynamic> response,
     String sid,
   ) async {
+    final request = response.requestOptions;
+    // A profile photo replacement needs the member to press Retry (P3B).
+    if (request.method == 'PUT' && request.path == '/api/me/photo') {
+      return handler.next(response);
+    }
     final access = _session.accessFor(sid);
     if (access == null) return handler.reject(_ended(request));
     request.extra['st.retried'] = true;

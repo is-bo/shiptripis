@@ -1,6 +1,6 @@
 # Recovery after a mobile interruption
 
-The app still renews a token near expiry before uploading. A 401 on a completed request permits one replay with fresh multipart streams for the same sign-in. The original operation key, cancellation token and progress callback stay on the request. A lost response never retries a write. Temporary refresh failures retain their connection, timeout, server or throttling state, including the server's requested delay. A refused refresh still ends the matching sign-in.
+The app still renews a token near expiry before uploading. A 401 on a completed request permits one replay with fresh multipart streams for the same sign-in. The original operation key, cancellation token and progress callback stay on the request. Profile photo replacement retains its existing manual retry after renewal. A lost response never retries a write. Temporary refresh failures retain their connection, timeout, server or throttling state, including the server's requested delay. A refused refresh still ends the matching sign-in.
 
 The delivery payment screen shows the existing retry state if it cannot load the delivery. A viewer outside the deal gets the existing access refusal. Neither case requests a payment.
 
