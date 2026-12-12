@@ -27,7 +27,7 @@ import logging
 from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
-from rest_framework import status as http
+from rest_framework import serializers, status as http
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -53,6 +53,7 @@ from .models import (
 )
 from .policy import InvalidPaymentPolicy, phase3_policy
 from .providers import ProviderError, available_providers
+from .payout_profile_api import ProfileView, StrictInput
 from .serializers import (
     CheckoutAttemptSerializer,
     CheckoutCreateSerializer,
@@ -684,13 +685,52 @@ class PayoutDetailView(APIView):
     permission_classes = (IsAuthenticated,)
 
     def get(self, request, reference):
-        from django.shortcuts import get_object_or_404
-        from .payout_mobile import payouts_for, payout_status
+        return _payout_detail(request.user, reference)
 
-        payout = get_object_or_404(payouts_for(request.user), public_reference=reference)
-        response = Response(payout_status(payout))
-        response["Cache-Control"] = "no-store, private"
-        return response
+
+def _payout_detail(user, reference):
+    from .payout_destination import destination_change
+    from .payout_mobile import payouts_for, payout_status
+
+    payout = get_object_or_404(payouts_for(user), public_reference=reference)
+    data = payout_status(payout)
+    if change := destination_change(payout):
+        data["destination_change"] = change
+    response = Response(data)
+    response["Cache-Control"] = "no-store, private"
+    return response
+
+
+class DestinationConfirmationInput(StrictInput):
+    version_id = serializers.UUIDField()
+    expected_state_version = serializers.IntegerField(min_value=0)
+
+
+class ConfirmDestinationView(ProfileView):
+    def post(self, request, reference):
+        from django.core.exceptions import ValidationError
+        from .models import Payout, PayoutMethodVersion
+        from .payout_domain import confirm_instruction
+
+        payout = get_object_or_404(Payout, traveler=request.user, public_reference=reference)
+        data = DestinationConfirmationInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        version = PayoutMethodVersion.objects.filter(
+            public_reference=data.validated_data["version_id"],
+            method__traveler=request.user,
+            rail="stripe_transfer",
+        ).first()
+        try:
+            if not version or payout.method != "stripe_transfer":
+                raise ValidationError("Destination unavailable.")
+            confirm_instruction(
+                actor=request.user, payout_id=payout.pk, new_version_id=version.pk,
+                expected_state_version=data.validated_data["expected_state_version"],
+            )
+        except ValidationError:
+            return Response({"code": "payout_destination_changed",
+                             "detail": "Review the current payout destination."}, status=http.HTTP_409_CONFLICT)
+        return _payout_detail(request.user, reference)
 
 
 class AdminRefundView(StaffAPIView):

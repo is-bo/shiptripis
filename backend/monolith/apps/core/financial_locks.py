@@ -8,7 +8,7 @@ in this order::
     -> Offer (ascending id)
     -> Journey
     -> JourneyLeg (position, id)
-    -> KYC/proof/User eligibility witnesses (acceptance only)
+    -> KYC/proof/User eligibility witnesses (acceptance or destination change)
     -> Deal
     -> DealLegAllocation (journey leg, id)
     -> DealRecipient
@@ -232,7 +232,7 @@ def lock_request_graph(
     return LockedRequestGraph(request=request, matches=matches, offers=offers)
 
 
-def lock_deal_aggregate(deal_id: int) -> LockedDealAggregate:
+def lock_deal_aggregate(deal_id: int, *, lock_traveler=False) -> LockedDealAggregate:
     from apps.deals.models import Deal, DealLegAllocation
     from apps.trips.models import Journey, JourneyLeg
 
@@ -248,6 +248,12 @@ def lock_deal_aggregate(deal_id: int) -> LockedDealAggregate:
         .filter(journey_id=journey.pk)
         .order_by("position", "pk")
     )
+    if lock_traveler:
+        from apps.accounts.models import User
+
+        # Serialize a payout destination change with member eligibility writes,
+        # after the trip rows as in acceptance and before any money locks.
+        User.objects.select_for_update(no_key=True).only("pk").get(pk=journey.traveler_id)
     deal = Deal.objects.select_for_update(no_key=True).get(pk=deal_id)
     allocations = tuple(
         DealLegAllocation.objects.select_for_update(no_key=True)
@@ -263,7 +269,7 @@ def lock_deal_aggregate(deal_id: int) -> LockedDealAggregate:
     )
 
 
-def lock_deal_lifecycle(deal_id: int) -> LockedLifecycleAggregate:
+def lock_deal_lifecycle(deal_id: int, *, lock_traveler=False) -> LockedLifecycleAggregate:
     """The Deal aggregate plus recipient, handover codes, disputes and ratings.
 
     Every Phase 4 writer starts here. Taking the whole set — even the parts a
@@ -278,7 +284,7 @@ def lock_deal_lifecycle(deal_id: int) -> LockedLifecycleAggregate:
     from apps.handover.models import DealHandoverCode
     from apps.ratings.models import Rating
 
-    deal_aggregate = lock_deal_aggregate(deal_id)
+    deal_aggregate = lock_deal_aggregate(deal_id, lock_traveler=lock_traveler)
     recipient = (
         DealRecipient.objects.select_for_update(no_key=True)
         .filter(deal_id=deal_id)
