@@ -82,7 +82,8 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Money | Launch blockers M1 to M7 (refunds read back, awards paid, payout after Stripe setup, two-currency split, no bank payout past a failed slice, crash recovery, failed provider reads) and the refund policy of 2026-12-03 | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-p14zi0` | #102 | `d971746` | `docs/PHASE_MONEY_LAUNCH_BLOCKERS.md` |
 | Security | Launch blockers S1 to S6 (staff powers only through the console, ID photos never overwritten, Django 5.2 and patched libraries with scans in CI, media deleted after 90 days, technical admin for the owner only, no decision on one's own case) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-l3bb3a` | #103 | `f19ba61` | `docs/PHASE_SEC_SECURITY_BLOCKERS.md` |
 | Bookings | Launch blockers B1 to B9 (a payment funds a deal only while it still can, deposits only while the parcel waits, the deposit refund waits for an unpaid deal, worker recovery after a database restart, alerts off the server, code lockout, nearby airports, admin route fields) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-gy30cc` | #106 | `946e81b` | `docs/PHASE_BOOKINGS_LAUNCH_BLOCKERS.md` |
-| R4B | Euro payment before Stripe payout setup | Codex | | merged | `codex/euro-pay-before-setup` | | | `docs\PHASE_R4B_EURO_PAYOUT_SETUP.md` |
+| R4B | Euro payment before Stripe payout setup | Codex | | merged | `codex/euro-pay-before-setup` | #142 | `0ca9aee9` | `docs/PHASE_R4B_EURO_PAYOUT_SETUP.md` |
+| R4D | Account verification and staff access | Codex | | merged | `codex/staff-access` | #143 | `15304667` | `docs/PHASE_R4D_STAFF_ACCESS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

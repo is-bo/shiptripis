@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Account verification and staff access (2026-12-12)
+
+See the [phase record](PHASE_R4D_STAFF_ACCESS.md).
+
 ## Euro payment before Stripe payout setup (2026-12-11)
 
 See the [phase record](PHASE_R4B_EURO_PAYOUT_SETUP.md).
