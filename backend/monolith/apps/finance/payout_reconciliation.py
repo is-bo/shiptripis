@@ -28,6 +28,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from django.db import transaction
+from django.db.models import Exists, F, OuterRef
 from django.utils import timezone
 
 from apps.parcels import tracking
@@ -867,6 +868,25 @@ def _bind_bank_payout_by_metadata(operation, disbursement, *, gateway) -> str:
     if found is None:
         return f"bank_payout_not_found:{disbursement.status}"
     return apply_bank_payout_accepted(operation, disbursement, found, gateway=gateway)
+
+
+def settled_bank_allocations(cutoff):
+    """Active bank payments confirmed by the cutoff, with no outstanding event."""
+    events = PaymentProviderEvent.objects.filter(
+        provider="stripe", endpoint_scope="connect", signature_verified=True,
+        provider_mode=OuterRef("disbursement__provider_mode"),
+        provider_account_id=OuterRef("disbursement__account__provider_account_id"),
+        object_id=OuterRef("disbursement__provider_payout_id"),
+    ).exclude(processing_result__in=("applied", "ignored"))
+    return StripeDisbursementAllocation.objects.filter(
+        active=True,
+        disbursement__status=StripeDisbursement.Status.PAID,
+        disbursement__paid_at__lte=cutoff,
+        disbursement__provider_payout_id=F("payout__provider_payout_id"),
+        disbursement__operations__kind="bank_payout_create",
+        disbursement__operations__status="accepted",
+        disbursement__operations__provider_object_status="paid",
+    ).filter(~Exists(events))
 
 
 def reconcile_payout(payout_id: int, *, gateway=None) -> str:
