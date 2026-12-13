@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Freeze pickup at acceptance (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PICKUP_TIME.md).
+
 ## Bound identity photo uploads and decoding (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_KYC_IMAGE_SIZE.md).

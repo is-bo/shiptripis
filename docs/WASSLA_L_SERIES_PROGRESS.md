@@ -111,6 +111,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review 9 | Keep held files from blocking cleanup | Codex | | merged | `codex/fair-media-purge` | #170 | `f3268ff4` | `docs/PHASE_REVIEW_FAIR_PURGE.md` |
 | Review 10 | Retain audited dinar payout details | Codex | | merged | `codex/dzd-retained-details` | #171 | `a2648403` | `docs/PHASE_REVIEW_DINAR_DETAILS.md` |
 | Review 11 | Bound identity photo uploads and decoding | Codex | | merged | `codex/kyc-photo-size` | #172 | `b117a7ab` | `docs/PHASE_REVIEW_KYC_IMAGE_SIZE.md` |
+| Review 12 | Freeze pickup at acceptance | Codex | | merged | `codex/accepted-pickup-time` | #173 | `16732330` | `docs/PHASE_REVIEW_PICKUP_TIME.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
