@@ -367,7 +367,7 @@ void main() {
           'PUT',
           path,
           const FakeResponse(409, {
-            'code': 'recipient_is_traveler',
+            'code': 'recipient_email_unavailable',
             'email': ['Server fallback message.'],
           }),
         );
@@ -378,7 +378,7 @@ void main() {
         );
         await tester.tap(find.text(l.recipientSave));
         await tester.pumpAndSettle();
-        expect(find.text(l.recipientIsTraveler), findsOneWidget);
+        expect(find.text(l.recipientEmailUnavailable), findsOneWidget);
         expect(find.text('Server fallback message.'), findsNothing);
         expect(find.byType(SnackBar), findsNothing);
 
@@ -394,7 +394,7 @@ void main() {
           'recipient@example.com',
         );
         await tester.pumpAndSettle();
-        expect(find.text(l.recipientIsTraveler), findsNothing);
+        expect(find.text(l.recipientEmailUnavailable), findsNothing);
         await tester.tap(find.text(l.recipientSave));
         await tester.pumpAndSettle();
         expect(

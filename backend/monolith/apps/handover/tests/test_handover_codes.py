@@ -517,7 +517,9 @@ class DeliveryCodeTests(TestCase):
                 reverse("handover-delivery-code", args=[self.deal.pk])
             )
         assert response.status_code == 409
-        assert response.data["code"] == "recipient_is_traveler"
+        assert response.data["code"] == "recipient_email_unavailable"
+        assert "traveler" not in response.content.decode().lower()
+        assert "@" not in response.content.decode()
         assert self._delivery_row().status == DealHandoverCode.Status.BUFFERED
         assert self.scenario.deal.delivery_code_released_at is None
         assert not OutboundMessage.objects.filter(
@@ -544,7 +546,9 @@ class DeliveryCodeTests(TestCase):
                 reverse("handover-delivery-code-rotate", args=[self.deal.pk])
             )
         assert response.status_code == 409
-        assert response.data["code"] == "recipient_is_traveler"
+        assert response.data["code"] == "recipient_email_unavailable"
+        assert "traveler" not in response.content.decode().lower()
+        assert "@" not in response.content.decode()
         assert self._delivery_row().status == DealHandoverCode.Status.ACTIVE
 
     def test_exactly_at_the_boundary_the_code_releases_once(self):
@@ -797,14 +801,19 @@ class HandoverStateMachineTests(TestCase):
 
         response = sender.put(path, invalid, format="json")
         assert response.status_code == 409
-        assert response.data["code"] == "recipient_is_traveler"
+        assert response.data["code"] == "recipient_email_unavailable"
+        assert "traveler" not in response.content.decode().lower()
+        assert "@" not in response.content.decode()
         assert response.data["email"] == [response.data["detail"]]
         assert scenario.deal.status == Deal.Status.FUNDED
         assert not DealRecipient.objects.filter(deal=scenario.deal).exists()
 
         assert sender.put(path, DEFAULT_RECIPIENT, format="json").status_code == 201
         assert scenario.deal.status == Deal.Status.PICKUP_READY
-        assert sender.put(path, invalid, format="json").data["code"] == "recipient_is_traveler"
+        repeated = sender.put(path, invalid, format="json")
+        assert repeated.status_code == 409
+        assert repeated.data == response.data
+        assert repeated.data["code"] == "recipient_email_unavailable"
         confirm_pickup(scenario)
         locked = sender.put(path, invalid, format="json")
         assert locked.status_code == 409

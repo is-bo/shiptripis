@@ -203,7 +203,7 @@ void main() {
         ..on(
           'GET',
           '/api/deals/7/handover/delivery-code',
-          const FakeResponse(409, {'code': 'recipient_is_traveler'}),
+          const FakeResponse(409, {'code': 'recipient_email_unavailable'}),
         );
 
       await pumpApp(
@@ -217,7 +217,7 @@ void main() {
       await tester.tap(find.text(l.deliveryCodeReveal));
       await tester.pumpAndSettle();
       expect(find.text(l.recipientEmailConflictAfterPickup), findsOneWidget);
-      expect(find.text(l.recipientIsTraveler), findsNothing);
+      expect(find.text(l.recipientEmailUnavailable), findsNothing);
       expect(find.text(l.actionContactSupport), findsOneWidget);
       expect(find.text(l.deliveryCodeReadyTitle), findsNothing);
       expect(find.text(l.deliveryCodeReveal), findsNothing);

@@ -1758,12 +1758,12 @@ class LAr extends L {
   String get recipientEmail => 'البريد الإلكتروني للمستلِم';
 
   @override
-  String get recipientIsTraveler =>
-      'هذا البريد الإلكتروني للمسافر. أدخل بريد الشخص الذي سيستلم الطرد.';
+  String get recipientEmailUnavailable =>
+      'لا يمكن استخدام هذا البريد الإلكتروني. أدخل بريدًا آخر للمستلم.';
 
   @override
   String get recipientEmailConflictAfterPickup =>
-      'أصبح بريد المستلم الإلكتروني يخصّ المسافر. تواصل مع الدعم لتصحيحه.';
+      'لا يمكن استخدام بريد المستلم الإلكتروني. تواصل مع الدعم لتغييره.';
 
   @override
   String get recipientEmailHelp =>

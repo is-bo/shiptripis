@@ -112,8 +112,8 @@ def set_recipient(
 
     email = email.strip()[:254]
     if recipient_is_traveler(email, deal.traveler.email):
-        message = "This is the traveler's email. Enter the person who will receive the parcel."
-        raise RecipientError(message, code="recipient_is_traveler", email=[message])
+        message = "This email cannot be used. Enter another email for the recipient."
+        raise RecipientError(message, code="recipient_email_unavailable", email=[message])
 
     existing = aggregate.recipient
     if existing is None:

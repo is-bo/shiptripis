@@ -90,6 +90,9 @@ def _handover_error_response(exc: Exception) -> Response:
         )
 
     payload = {"code": getattr(exc, "code", "handover_error"), "detail": str(exc)}
+    if payload["code"] == "recipient_is_traveler":
+        # The release job needs the precise cause. Members only need the remedy.
+        payload["code"] = "recipient_email_unavailable"
     details = getattr(exc, "details", None)
     if callable(details):
         payload.update(details())

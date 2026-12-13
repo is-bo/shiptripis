@@ -3153,16 +3153,16 @@ abstract class L {
   /// **'Recipient\'s email'**
   String get recipientEmail;
 
-  /// No description provided for @recipientIsTraveler.
+  /// No description provided for @recipientEmailUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'This is the traveler\'s email. Enter the person who will receive the parcel.'**
-  String get recipientIsTraveler;
+  /// **'This email cannot be used. Enter another email for the recipient.'**
+  String get recipientEmailUnavailable;
 
   /// No description provided for @recipientEmailConflictAfterPickup.
   ///
   /// In en, this message translates to:
-  /// **'The recipient\'s email now belongs to the traveler. Contact support to correct it.'**
+  /// **'The recipient email cannot be used. Contact support to update it.'**
   String get recipientEmailConflictAfterPickup;
 
   /// No description provided for @recipientEmailHelp.

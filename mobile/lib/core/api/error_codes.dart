@@ -301,7 +301,9 @@ class ApiErrorCode {
     'cancellation_not_available_after_pickup',
   );
   static const recipientNotSet = ApiErrorCode('recipient_not_set');
-  static const recipientIsTraveler = ApiErrorCode('recipient_is_traveler');
+  static const recipientEmailUnavailable = ApiErrorCode(
+    'recipient_email_unavailable',
+  );
 
   // ---------------------------------------------------------------------------
   // Handover

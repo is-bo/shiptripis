@@ -360,7 +360,7 @@ def _arm_recipient_notification(
         return
     if recipient_is_traveler(recipient.email, deal.traveler.email):
         raise HandoverError(
-            "The recipient email now belongs to the traveler. Contact support.",
+            "The recipient email cannot be used. Contact support to update it.",
             code="recipient_is_traveler",
         )
     message = enqueue_message(
