@@ -8,7 +8,7 @@ from django.urls import reverse
 from rest_framework.test import APITestCase
 from rest_framework.throttling import SimpleRateThrottle
 
-from apps.accounts.models import EmailVerificationCode, User
+from apps.accounts.models import EmailVerificationCode, PasswordResetCode, User
 from apps.core.throttles import LoginAccountThrottle, ResetAccountThrottle
 
 
@@ -73,3 +73,73 @@ class AccountLimitsTests(APITestCase):
                 format="json", REMOTE_ADDR="198.51.100.6",
             )
             assert response.status_code == 429
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, login_account="2/hour")
+    def test_correct_password_survives_distributed_failures_and_never_spends_the_limit(self):
+        email = "owner-login@example.test"
+        password = "Sign-in-test!973"
+        User.objects.create_user(username=email, email=email, password=password)
+
+        def login(value, address):
+            return self.client.post(
+                reverse("auth-sign-in"), {"email": email, "password": value},
+                format="json", REMOTE_ADDR=f"192.0.2.{address}",
+            ).status_code
+
+        for address in range(1, 4):
+            assert login(password, address) == 200
+        assert login("bad", 4) == 400
+        assert login("bad", 5) == 400
+        assert login("bad", 6) == 429
+        assert login(password, 7) == 200
+        assert login("bad", 8) == 429
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="1/hour")
+    def test_reset_mail_quota_keeps_its_configured_period_independent_of_code_expiry(self):
+        email = "mail-budget@example.test"
+
+        def send(address):
+            return self.client.post(
+                reverse("auth-password-reset-request"), {"email": email},
+                format="json", REMOTE_ADDR=f"198.51.100.{address}",
+            ).status_code
+
+        with patch.object(SimpleRateThrottle, "timer") as clock:
+            clock.return_value = 1000
+            assert send(21) == 202
+            clock.return_value += 20 * 60
+            assert send(22) == 429
+            clock.return_value += 40 * 60
+            assert send(23) == 202
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="2/hour")
+    def test_reset_failures_cannot_block_a_new_code_or_valid_confirmation(self):
+        email = "owner-reset@example.test"
+        user = User.objects.create_user(username=email, email=email)
+        url = reverse("auth-password-reset-confirm")
+        data = {"email": email, "new_password": "Reset-test!973", "code": "001234"}
+
+        def confirm(address):
+            return self.client.post(
+                url, data, format="json", REMOTE_ADDR=f"198.51.100.{address}"
+            ).status_code
+
+        assert confirm(1) == 400
+        assert confirm(2) == 400
+        assert confirm(3) == 429
+        for address in (4, 5):
+            response = self.client.post(
+                reverse("auth-password-reset-request"), {"email": email}, format="json",
+                REMOTE_ADDR=f"198.51.100.{address}",
+            )
+            assert response.status_code == 202
+        row, code = PasswordResetCode.issue(user)
+        data["code"] = "000000" if code != "000000" else "111111"
+        assert confirm(6) == 429
+        row.refresh_from_db()
+        assert row.attempts == 1
+        data["code"] = code
+        assert confirm(7) == 204
+        assert confirm(8) == 429
+        user.refresh_from_db()
+        assert user.check_password(data["new_password"])

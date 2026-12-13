@@ -15,7 +15,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.sessions import write_password
+from apps.accounts.sessions import end_all_sessions, write_password
 
 from .models import AdminAuditLog, AdminInvitation
 from .permissions import (
@@ -186,6 +186,7 @@ def _end_staff_access(user) -> dict:
     from apps.admin_helper.models import AdminHelperKey
     from .two_step import end_sessions
 
+    end_all_sessions(user)
     return {
         "sessions_ended": end_sessions(user.pk),
         "helper_keys_stopped": stop_all_keys(user, reason=AdminHelperKey.StopReason.ACCESS_REMOVED),

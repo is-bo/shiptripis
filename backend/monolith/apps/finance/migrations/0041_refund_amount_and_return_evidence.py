@@ -17,6 +17,16 @@ def fill_refund_amounts(apps, schema_editor):
         refunds.filter(pk=refund.pk).update(provider_amount_minor=amount)
 
 
+def preserve_legacy_decisions(apps, schema_editor):
+    # Before these columns existed a staff disposition did not prove a return.
+    # Keep the closed decision, author, date, reason and provider records. Only
+    # evidence-backed returns can suppress a later success notification.
+    attempts = apps.get_model("finance", "PaymentAttempt").objects.using(
+        schema_editor.connection.alias
+    )
+    attempts.filter(operational_resolution="returned").update(operational_resolution="resolved")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -42,6 +52,7 @@ class Migration(migrations.Migration):
             field=models.PositiveBigIntegerField(null=True),
         ),
         migrations.RunPython(fill_refund_amounts, migrations.RunPython.noop),
+        migrations.RunPython(preserve_legacy_decisions, migrations.RunPython.noop),
         migrations.AlterField(
             model_name='paymentrefund',
             name='provider_amount_minor',
