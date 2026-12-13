@@ -525,13 +525,38 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: '/requests/new',
+        path: _requestFormPath,
         name: Routes.requestCreate,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
+          // Raw links can bypass openRequestCreate. Never mount another
+          // editor, even for one frame, because it would take the draft.
+          final original = _requestForm(router);
+          if (original != null && original.pageKey != state.pageKey) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final matches =
+                  router.routerDelegate.currentConfiguration.matches;
+              if (matches.isNotEmpty && matches.last.pageKey == state.pageKey) {
+                _returnToRequestForm(router);
+              }
+            });
+            return CustomTransitionPage<void>(
+              key: state.pageKey,
+              opaque: false,
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+              transitionsBuilder: (_, _, _, child) => child,
+              child: const SizedBox.shrink(),
+            );
+          }
           final prefill = state.extra;
-          return RequestCreateScreen(
-            prefill: prefill is RequestRoutePrefill ? prefill : null,
+          return MaterialPage<void>(
+            key: state.pageKey,
+            name: state.name,
+            restorationId: state.pageKey.value,
+            child: RequestCreateScreen(
+              prefill: prefill is RequestRoutePrefill ? prefill : null,
+            ),
           );
         },
       ),
@@ -834,6 +859,22 @@ Corridor? _corridor(GoRouterState state) {
 // Navigation helpers
 // ---------------------------------------------------------------------------
 
+const _requestFormPath = '/requests/new';
+
+RouteMatchBase? _requestForm(GoRouter router) => router
+    .routerDelegate
+    .currentConfiguration
+    .matches
+    .where((match) => match.matchedLocation == _requestFormPath)
+    .firstOrNull;
+
+void _returnToRequestForm(GoRouter router) {
+  if (_requestForm(router) == null) return;
+  router.routerDelegate.navigatorKey.currentState?.popUntil(
+    (route) => route.settings.name == Routes.requestCreate || route.isFirst,
+  );
+}
+
 /// Typed navigation, so a caller cannot mistype a route name or forget a
 /// parameter.
 extension AppNavigation on BuildContext {
@@ -855,6 +896,10 @@ extension AppNavigation on BuildContext {
   }) async {
     final router = GoRouter.of(this);
     if (!await ensureAccount(this, AccountReason.postRequest)) return;
+    if (_requestForm(router) != null) {
+      _returnToRequestForm(router);
+      return;
+    }
     await router.pushNamed<void>(
       Routes.requestCreate,
       extra: pickup == null && delivery == null && tripStops.isEmpty
