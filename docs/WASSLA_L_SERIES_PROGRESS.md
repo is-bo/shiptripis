@@ -120,6 +120,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review 18 | Protect evidence access during settings failures | Codex | | merged | `codex/staff-evidence-fallback` | #179 | `2206dd30` | `docs/PHASE_REVIEW_STAFF_EVIDENCE.md` |
 | Review 19 | Keep recipient email ownership private | Codex | | merged | `codex/neutral-recipient-error` | #180 | `adb06323` | `docs/PHASE_REVIEW_RECIPIENT_PRIVACY.md` |
 | Review 20 | Explain photo and retention rules in all three languages | Codex | | merged | `codex/retention-copy` | #181 | `c67ba2b3` | `docs/PHASE_REVIEW_RETENTION_COPY.md` |
+| Review 21 | Specify restricted account access and unresolved cases | Codex | | merged | `codex/staged-deletion-boundaries` | #182 | `7eb5450e` | `docs/PHASE_REVIEW_DELETION_PLAN.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

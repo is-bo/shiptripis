@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Specify restricted account access and unresolved cases (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_DELETION_PLAN.md).
+
 ## Explain photo and retention rules in all three languages (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_RETENTION_COPY.md).

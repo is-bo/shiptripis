@@ -30,12 +30,13 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 
 ## Owner decisions on 2026-12-12
 
-- Keep delivery photos, chat, payment evidence and contact details until 90 days after the last linked delivery, dispute, refund or payout closes. Keep required accounting records separate. Keep the existing 90 days from decision for ID and ticket photos.
+- Keep delivery photos, chat, payment evidence and contact details for at least 90 days after the last related case closes. Card cases also require 180 days from the last card payment. Open chargebacks and preservation orders protect the evidence. Keep required accounting records separate. Keep the existing 90 days from decision for ID and ticket photos.
 - For deletion requests, hide the profile and stop new bookings immediately. Keep only access and evidence needed for open cases. Finish erasure when obligations close, subject to the retention rules above.
+- Apply the remaining deposit to the delivery after a partial refund. On a €20 delivery, €3 remaining reduces the balance to €17.
 
 ## Review
 
-Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`. No merge to main or deployment.
+Independent review of `a68299cf` complete. All 21 review items passed CI, including Schema drift, and are merged into `next-phase`. Staged deletion remains a plan only. Ready for independent review. No open owner questions. Nothing was merged to main or deployed.
 
 - [x] 1. Staff refund identity and automatic returns (#162)
 - [x] 2. Apply the remaining deposit after a partial refund (#163)
@@ -57,3 +58,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 18. Protect evidence access during settings failures (#179)
 - [x] 19. Keep recipient email ownership private (#180)
 - [x] 20. Explain photo and retention rules in all three languages (#181)
+- [x] 21. Specify restricted account access and unresolved cases (#182)
