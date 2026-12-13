@@ -117,6 +117,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review 15 | Verify Google identity again before deletion | Codex | | merged | `codex/google-deletion-proof` | #176 | `9afaa687` | `docs/PHASE_REVIEW_GOOGLE_PROOF.md` |
 | Review 16 | Protect legitimate sign-ins and retire old staff sessions | Codex | | merged | `codex/account-access-and-returns` | #177 | `d031006e` | `docs/PHASE_REVIEW_ACCESS_AND_RETURNS.md` |
 | Review 17 | Lock a dispute before accepting uploaded evidence | Codex | | merged | `codex/close-evidence-race` | #178 | `92d4a67a` | `docs/PHASE_REVIEW_DISPUTE_UPLOAD.md` |
+| Review 18 | Protect evidence access during settings failures | Codex | | merged | `codex/staff-evidence-fallback` | #179 | `2206dd30` | `docs/PHASE_REVIEW_STAFF_EVIDENCE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

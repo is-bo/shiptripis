@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Protect evidence access during settings failures (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_STAFF_EVIDENCE.md).
+
 ## Lock a dispute before accepting uploaded evidence (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_DISPUTE_UPLOAD.md).
