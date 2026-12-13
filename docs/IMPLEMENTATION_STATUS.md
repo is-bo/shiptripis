@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Keep card evidence through the chargeback window (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_CARD_WINDOW.md).
+
 ## Enforce the 90-day retention minimum (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_RETENTION_MINIMUM.md).

@@ -106,6 +106,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review 4 | Keep payout confirmations valid through routine checks | Codex | | merged | `codex/lasting-payout-confirmation` | #165 | `a51325bd` | `docs/PHASE_REVIEW_PAYOUT_CONFIRMATION.md` |
 | Review 5 | Allow incident reports during and after disputes | Codex | | merged | `codex/incident-dispute-window` | #166 | `3b1b0366` | `docs/PHASE_REVIEW_INCIDENT_WINDOW.md` |
 | Review 6 | Enforce the 90-day retention minimum | Codex | | merged | `codex/retention-minimum` | #167 | `ca70f88b` | `docs/PHASE_REVIEW_RETENTION_MINIMUM.md` |
+| Review 7 | Keep card evidence through the chargeback window | Codex | | merged | `codex/card-evidence-window` | #168 | `6f1dd7e6` | `docs/PHASE_REVIEW_CARD_WINDOW.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
