@@ -124,6 +124,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Final 1 | Require fresh email proof after repeated failed sign-ins and resets | Codex | | merged | `codex/sign-in-email-challenge` | #183 | `b76b1ba5` | `docs/PHASE_FINAL_EMAIL_CHALLENGE.md` |
 | Final 2 | Require a stable request ID for every staff refund | Codex | | merged | `codex/require-refund-request-id` | #184 | `8155b091` | `docs/PHASE_FINAL_REFUND_REQUESTS.md` |
 | Final 3 | Verify all 14 checks on the combined branch | Codex | | merged | `codex/combined-ci-check` | #186 | `7c56eb7c` | `docs/PHASE_FINAL_COMBINED_CI.md` |
+| Final 4 | Bound routine polling of confirmed bank settlements | Codex | | merged | `codex/bound-settled-payout-sweep` | #187 | `72e248a7` | `docs/PHASE_FINAL_PAYOUT_SWEEP.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
