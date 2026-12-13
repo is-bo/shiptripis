@@ -927,6 +927,56 @@ class TestWorker:
         assert balances(payout.deal_id)[LedgerAccount.CONNECT_FUNDS] == 4500
         assert_balanced(payout.deal_id)
 
+    def test_ten_sweeps_do_not_postpone_a_pending_reconcile(self, world, monkeypatch):
+        from apps.finance import payout_reconciliation
+        from apps.finance.jobs import claim_due_jobs, run_job
+        from apps.finance.payout_sweeper import sweep_reconciliation
+
+        _, payout, _, _ = world
+        gateway = FakeConnect()
+        drive(payout, gateway, times=2)
+        gateway.payout_status = "paid"
+        monkeypatch.setattr(payout_reconciliation, "get_connect_gateway", lambda: gateway)
+        ScheduledJob.objects.all().delete()
+        start = timezone.now()
+        now = start
+        monkeypatch.setattr(timezone, "now", lambda: now)
+        assert sweep_reconciliation() == 1
+        job = ScheduledJob.objects.get(key=f"payout_reconcile:{payout.pk}")
+        due = start + timedelta(minutes=5)
+        assert job.run_at == due
+        for tick in range(1, 11):
+            now = start + timedelta(seconds=30 * tick)
+            assert sweep_reconciliation() == 0
+            job.refresh_from_db()
+            assert job.status == ScheduledJob.Status.PENDING
+            assert job.run_at == due
+        assert not claim_due_jobs(limit=1, at=due - timedelta(microseconds=1))
+        [claimed] = claim_due_jobs(limit=1, at=due)
+        assert claimed.pk == job.pk
+        run_job(claimed)
+        payout.refresh_from_db()
+        assert payout.status == Payout.Status.PAID
+
+    def test_execution_sweep_respects_pending_balance_wait(self, world):
+        from apps.finance.payout_sweeper import sweep_execution
+
+        _, payout, _, _ = world
+        later = timezone.now() + timedelta(hours=1)
+        job, _ = ScheduledJob.objects.update_or_create(
+            key=f"payout_execute:{payout.pk}",
+            defaults={
+                "kind": "payout_execute", "payload": {"payout_id": payout.pk},
+                "status": "pending", "run_at": later, "attempts": 2,
+                "last_error_code": "connected_balance_pending",
+            },
+        )
+        assert sweep_execution() == 0
+        job.refresh_from_db()
+        assert job.status == ScheduledJob.Status.PENDING
+        assert job.run_at == later and job.attempts == 2
+        assert job.last_error_code == "connected_balance_pending"
+
     def test_the_sweeper_rearms_lost_work(self, world):
         _, payout, _, _ = world
         from apps.finance.payout_sweeper import sweep_payouts
