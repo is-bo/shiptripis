@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Require fresh email proof after repeated failed sign-ins and resets (2026-12-13)
+
+See the [phase record](PHASE_FINAL_EMAIL_CHALLENGE.md).
+
 ## Email staff when their work needs them (2026-12-13)
 
 See the [phase record](PHASE_STAFF_WORK_EMAILS.md).
