@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Retain audited dinar payout details (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_DINAR_DETAILS.md).
+
 ## Keep held files from blocking cleanup (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_FAIR_PURGE.md).

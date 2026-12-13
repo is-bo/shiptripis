@@ -46,3 +46,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 7. Keep card evidence through the chargeback window (#168)
 - [x] 8. Manage preservation orders in the console (#169)
 - [x] 9. Keep held files from blocking cleanup (#170)
+- [x] 10. Retain audited dinar payout details (#171)
