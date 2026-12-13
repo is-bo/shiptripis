@@ -7368,6 +7368,10 @@ class LFr extends L {
       'Un trajet publié ou en cours. Annulez-le ou terminez-le depuis Livraisons.';
 
   @override
+  String get deleteAccountBlockerPreservation =>
+      'Nous devons conserver vos données pour le moment. Contactez l’assistance pour obtenir de l’aide.';
+
+  @override
   String get deleteAccountBlockerOther =>
       'Quelque chose encore en cours sur votre compte';
 

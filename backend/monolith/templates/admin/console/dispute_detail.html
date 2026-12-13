@@ -16,6 +16,7 @@
       <span class="st-chip st-{{ dispute.status|status_tone }}">{{ dispute.get_status_display }}</span>
     </div>
   </header>
+  {% include "admin/console/_preservation.html" %}
 
   <nav class="st-anchor-nav" aria-label="Dispute sections">
     <span><strong>{{ dispute.public_reference|stringformat:"s"|slice:":8" }}</strong> &middot; {{ dispute.get_status_display }} &middot; {{ terms.sender_total_minor|eur }}</span>

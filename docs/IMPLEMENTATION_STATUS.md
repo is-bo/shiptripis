@@ -1,5 +1,29 @@
 # Waçla V1 Implementation Status
 
+## Manage preservation orders in the console (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PRESERVATION_ORDERS.md).
+
+## Keep card evidence through the chargeback window (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_CARD_WINDOW.md).
+
+## Enforce the 90-day retention minimum (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_RETENTION_MINIMUM.md).
+
+## Allow incident reports during and after disputes (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_INCIDENT_WINDOW.md).
+
+## Keep payout confirmations valid through routine checks (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PAYOUT_CONFIRMATION.md).
+
+## Reopen bank checks and protect unsettled cases (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_BANK_WAKES.md).
+
 ## Apply the remaining deposit after a partial refund (2026-12-12)
 
 See the [phase record](PHASE_REVIEW_PARTIAL_DEPOSIT.md).

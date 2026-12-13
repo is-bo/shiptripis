@@ -33,6 +33,7 @@ from apps.problems.services import (
     record_no_show_link_party,
 )
 
+from .console_account import preservation_panel
 from . import tracking_search
 from .console_forms import ConsoleForm
 from .console_presenters import age_label, ref_cell, status_cell, text_cell
@@ -282,6 +283,7 @@ def problem_detail(request, pk: int):
         {
             "title": f"{problem.get_kind_display()} · {tracking.for_deal(problem.deal)}",
             "problem": problem,
+            "preservation": preservation_panel(request.user, deal=problem.deal),
             "reported_ago": age_label(problem.created_at),
             "deal": problem.deal,
             "tracking_number": tracking.for_deal(problem.deal),

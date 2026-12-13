@@ -35,7 +35,7 @@ def purge_chat(*, cutoff, now, limit):
                 match__chat_messages__pk=pk
             )
             row = messages.select_for_update(of=("self",)).filter(pk=pk).first()
-            if not row or not deal_due(deal, cutoff=cutoff):
+            if not row or not deal_due(deal, cutoff=cutoff, now=now):
                 continue
             forget_text_in_inbox(row.pk)
             row.reports.update(note="", decision_reason="")
@@ -58,7 +58,7 @@ def _clear_mail(messages, cutoff):
     return True
 
 
-def _purge_recipients(cutoff, limit):
+def _purge_recipients(cutoff, limit, now):
     recipients = DealRecipient.objects.filter(deal=OuterRef("pk"))
     messages = OutboundMessage.objects.exclude(to_email="")
     candidates = Deal.objects.filter(
@@ -68,7 +68,7 @@ def _purge_recipients(cutoff, limit):
     for pk in candidate_ids("recipient", candidates, limit):
         with transaction.atomic():
             deal = Deal.objects.select_for_update(no_key=True).get(pk=pk)
-            if not deal_due(deal, cutoff=cutoff):
+            if not deal_due(deal, cutoff=cutoff, now=now):
                 continue
             recipient = (
                 DealRecipient.objects.select_for_update().filter(deal=deal).first()
@@ -80,17 +80,17 @@ def _purge_recipients(cutoff, limit):
 
 
 @transaction.atomic
-def _purge_guest(snapshot, cutoff):
+def _purge_guest(snapshot, cutoff, now):
     # Posting deposits can be used by a later delivery on the same parcel.
     if snapshot.deal_id:
         deal = Deal.objects.select_for_update(no_key=True).get(pk=snapshot.deal_id)
-        if not deal_due(deal, cutoff=cutoff):
+        if not deal_due(deal, cutoff=cutoff, now=now):
             return
     elif snapshot.delivery_request_id:
         request = ParcelRequest.objects.select_for_update(no_key=True).get(
             pk=snapshot.delivery_request_id
         )
-        if not request_due(request, cutoff):
+        if not request_due(request, cutoff, now=now):
             return
     else:
         return
@@ -101,7 +101,7 @@ def _purge_guest(snapshot, cutoff):
     ):
         return
     if on_hold(order.owner_id) or not payments_due(
-        PaymentOrder.objects.filter(pk=order.pk), cutoff=cutoff
+        PaymentOrder.objects.filter(pk=order.pk), cutoff=cutoff, now=now
     ):
         return
     links = GuestPaymentLink.objects.filter(order=order)
@@ -132,8 +132,8 @@ def _purge_guest(snapshot, cutoff):
             event.save(update_fields=("normalized_event",))
 
 
-def purge_contacts(*, cutoff, limit):
-    _purge_recipients(cutoff, limit)
+def purge_contacts(*, cutoff, limit, now=None):
+    _purge_recipients(cutoff, limit, now)
     links = GuestPaymentLink.objects.filter(order=OuterRef("pk"))
     attempts = PaymentAttempt.objects.filter(order=OuterRef("pk")).exclude(
         guest_email=""
@@ -150,4 +150,4 @@ def purge_contacts(*, cutoff, limit):
     for order in PaymentOrder.objects.filter(
         pk__in=candidate_ids("guest", candidates, limit)
     ):
-        _purge_guest(order, cutoff)
+        _purge_guest(order, cutoff, now)

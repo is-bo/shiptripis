@@ -126,7 +126,7 @@ def _purge_candidate(queryset, pk, cutoff, now):
     if model in (DisputeEvidence, ShipmentProblem):
         link = Q(disputes__evidence__pk=pk) if model is DisputeEvidence else Q(problems__pk=pk)
         deal = Deal.objects.select_for_update(no_key=True, of=("self",)).filter(link).first()
-        if not deal or not deal_due(deal, cutoff=cutoff):
+        if not deal or not deal_due(deal, cutoff=cutoff, now=now):
             return None
     elif model is ParcelMedia:
         request = (
@@ -134,7 +134,7 @@ def _purge_candidate(queryset, pk, cutoff, now):
             .filter(media__pk=pk)
             .first()
         )
-        if not request or not request_due(request, cutoff):
+        if not request or not request_due(request, cutoff, now=now):
             return None
         queryset = queryset.filter(parcel=request)
     row = queryset.select_for_update(of=("self",)).filter(pk=pk).first()
@@ -279,7 +279,7 @@ def purge_case_data(*, now=None, limit=100):
         (
             "contacts",
             lambda: purge_contacts(
-                cutoff=now - timedelta(days=days["contacts"]), limit=limit
+                now=now, cutoff=now - timedelta(days=days["contacts"]), limit=limit
             ),
         ),
         (

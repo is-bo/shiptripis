@@ -612,6 +612,9 @@ def apply_bank_payout_observation(
             or (not current.paid_at and not previous)
             or (current.paid_at and previous in ("pending", "in_transit"))
         ):
+            # Preserve the verified failure signal without booking an unproven return.
+            bank.provider_object_status = snapshot.status
+            bank.save(update_fields=["provider_object_status"])
             return "bank_payout_needs_reconciliation"
 
         first = current.submitted_at is None

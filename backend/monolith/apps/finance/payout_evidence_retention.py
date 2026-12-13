@@ -35,8 +35,9 @@ def require_available_evidence(evidence):
         days = retention_days()["payment_evidence"]
     except (NoActiveBusinessSettings, InvalidRetentionPolicy):
         raise ValidationError("The evidence retention period is unavailable.") from None
+    now = timezone.now()
     if _retired(evidence) or _due(
-        evidence, cutoff=timezone.now() - timedelta(days=days)
+        evidence, now=now, cutoff=now - timedelta(days=days)
     ):
         raise EvidenceExpired("The retention period for this image has ended.")
 
@@ -45,7 +46,7 @@ def _retired(evidence):
     return RetiredObject.objects.filter(scope="payout", object_id=evidence.pk).exists()
 
 
-def _due(evidence, *, cutoff, locked_ids=None):
+def _due(evidence, *, now, cutoff, locked_ids=None):
     if evidence.created_at > cutoff:
         return False
     if on_hold(evidence.owner_id) or _profile_needed(evidence, cutoff):
@@ -59,7 +60,7 @@ def _due(evidence, *, cutoff, locked_ids=None):
     for deal in _linked_deals(evidence.pk):
         if locked_ids is not None and deal.pk not in locked_ids:
             return False  # A case attached while the worker was acquiring locks.
-        if not deal_due(deal, cutoff=cutoff):
+        if not deal_due(deal, cutoff=cutoff, now=now):
             return False
     return True
 
@@ -129,7 +130,7 @@ def _purge_one(pk, *, now, cutoff):
         _linked_deals(pk).select_for_update(no_key=True).values_list("pk", flat=True)
     )
     evidence = PayoutEvidence.objects.select_for_update(no_key=True).get(pk=pk)
-    if _retired(evidence) or not _due(evidence, cutoff=cutoff, locked_ids=locked_ids):
+    if _retired(evidence) or not _due(evidence, now=now, cutoff=cutoff, locked_ids=locked_ids):
         return False
     try:
         storage_for("payout").delete(evidence.object_key)

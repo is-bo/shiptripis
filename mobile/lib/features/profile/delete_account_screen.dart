@@ -327,6 +327,8 @@ class _Blockers extends StatelessWidget {
         AccountDeletionBlocker.pendingRefunds => l.deleteAccountBlockerRefunds,
         AccountDeletionBlocker.openRequests => l.deleteAccountBlockerRequests,
         AccountDeletionBlocker.activeJourneys => l.deleteAccountBlockerJourneys,
+        AccountDeletionBlocker.preservationOrder =>
+          l.deleteAccountBlockerPreservation,
         AccountDeletionBlocker.unknown => l.deleteAccountBlockerOther,
       };
 }

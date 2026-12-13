@@ -34,7 +34,7 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 - Only the sender or the traveler of that delivery. Anyone else gets "No such delivery." (404, `not_a_party`).
 - General reports run from funding through carriage. The server records the time and stage of each report.
 - Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. It leaves the delivery and codes unchanged. The existing cancellation quote and no-show process remain separate.
-- After pickup, either party may report loss, theft, seizure, delay, non-delivery or damage. After delivery these reports remain available while a dispute can still be opened.
+- After pickup, either party may report loss, theft, seizure, delay, non-delivery or damage. An open dispute does not block incident reports. After delivery these reports remain available until the protection deadline, even after a dispute decision.
 - Only the sender may include a parcel value claim. Enter a positive euro amount for loss, theft, seizure, damage or non-delivery. The service stores integer cents. The other member does not see the amount or outcome. Review of the delivery fee still requires the existing dispute process.
 - Both people and staff can read the note. It is optional except for pickup refusal and can contain up to 1,000 characters.
 - Each person can have one live report per delivery and kind. A retry returns that report. A different refusal reason or claim amount on a retry is rejected.

@@ -45,6 +45,10 @@
     <dl class="st-facts">
       <div><dt>Retired account</dt><dd>{{ destination.old_destination }}</dd></div>
       <div><dt>New account</dt><dd>{{ destination.new_destination }}</dd></div>
+      <div><dt>Account holder country</dt><dd>{{ destination.holder_country }}</dd></div>
+      <div><dt>New account readiness</dt><dd>{% if destination.needs_refresh %}Recheck required on approval{% else %}Ready{% endif %}</dd></div>
+      <div><dt>Last checked</dt><dd>{{ destination.checked_at|date:"Y-m-d H:i T" }}</dd></div>
+      <div><dt>Traveler confirmed</dt><dd>{{ destination.confirmed_at|date:"Y-m-d H:i T" }}</dd></div>
     </dl>
     <p>Approval changes only this payout’s destination. The amount and release date stay the same.</p>
     <form method="post" class="st-form" action="{% url 'admin_console:payout-approve-destination' record.pk destination.confirmation_reference %}">

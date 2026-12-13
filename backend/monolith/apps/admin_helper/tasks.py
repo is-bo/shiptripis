@@ -96,6 +96,20 @@ TASKS: tuple[Task, ...] = (
         covers=("user-ban",),
     ),
     Task(
+        code="preservation_orders",
+        title="Place or lift a preservation order",
+        asks=("How do I preserve case evidence?", "How do I lift a preservation order?"),
+        steps=(
+            "Open the member in People, then Users. If you are a party to the case, another Super Admin must act.",
+            "To protect the account and its linked cases, select Place a preservation order and enter its reference.",
+            "To end one order, verify the release and select Lift order beside the matching reference.",
+            "Enter the reason and confirm in the console. Other active orders continue to protect the records.",
+        ),
+        permission=("manage_users",),
+        route="admin_console:users",
+        covers=("preservation-place", "preservation-lift"),
+    ),
+    Task(
         code="remove_profile_photo",
         title="Remove a member's profile photo",
         asks=("How do I remove an offensive profile photo?", "Can a member add a new photo after I removed one?"),

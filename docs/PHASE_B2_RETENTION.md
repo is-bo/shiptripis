@@ -1,7 +1,7 @@
 # B2 · Personal data retention
 
 The existing hourly worker runs the sweeps. Business settings has four
-independently versioned periods in whole days. Each defaults to 90 days.
+independently versioned periods in whole days. Each defaults to 90 days and accepts 90 to 36,500 days inclusive.
 Changing a period requires the settings permission, current revision,
 confirmation and a reason. A shorter period can make rows due on the next
 pass. Invalid or incomplete settings cannot authorize a purge.

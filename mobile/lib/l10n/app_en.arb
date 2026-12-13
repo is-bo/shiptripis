@@ -3886,6 +3886,7 @@
   "deleteAccountBlockerRefunds": "A refund that hasn’t reached you yet",
   "deleteAccountBlockerRequests": "A parcel request that is still open. Cancel it from Deliveries.",
   "deleteAccountBlockerJourneys": "A trip that is published or under way. Cancel or finish it from Deliveries.",
+  "deleteAccountBlockerPreservation": "We must keep your records for now. Contact support for help.",
   "deleteAccountBlockerOther": "Something still open on your account",
   "deleteAccountOpenDeliveries": "Open Deliveries",
   "deleteAccountCheckAgain": "Check again",

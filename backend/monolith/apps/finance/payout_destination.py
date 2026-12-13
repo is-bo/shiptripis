@@ -1,5 +1,7 @@
 """Replacing the retired destination of an existing, still-local EUR obligation."""
 
+import hashlib
+import json
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -15,12 +17,12 @@ from apps.disputes.models import Dispute
 from . import payout_execution as execution
 from .models import (
     Payout,
-    PayoutInstructionConfirmation,
     PayoutMethodVersion,
     PayoutProviderOperation,
     StripePayoutAccount,
 )
-from .payout_accounts import account_country, evaluate_readiness, in_this_environment
+from .payout_accounts import account_country, evaluate_readiness, in_this_environment, refresh_account
+from .providers.base import ProviderError
 from .payout_domain import active_holds, amend_instruction
 from .payout_profiles import _traveler, member_refusal, require_capabilities
 
@@ -46,12 +48,38 @@ class Change:
     version: PayoutMethodVersion
     allocations: tuple
 
+    def fingerprint(self):
+        old = self.payout.active_instruction_version
+        facts = [
+            self.payout.pk, self.payout.traveler_id, self.payout.payout_amount_minor,
+            self.payout.payout_currency, old.pk, old.stripe_account.external_account_id,
+            self.version.pk, self.version.stripe_account.external_account_id,
+            account_country(self.version.stripe_account),
+        ]
+        return hashlib.sha256(json.dumps(facts).encode()).hexdigest()
+
     def confirmation(self):
-        return self.payout.instruction_confirmations.filter(
-            traveler_id=self.payout.traveler_id,
-            new_version=self.version,
-            expected_state_version=self.payout.state_version,
-        ).first()
+        row = self.payout.instruction_confirmations.order_by("-pk").first()
+        if (
+            not row or row.traveler_id != self.payout.traveler_id
+            or row.new_version_id != self.version.pk
+            or row.destination_fingerprint != self.fingerprint()
+        ):
+            return None
+        # Only the worker's daily check of the same retired account is harmless.
+        delta = self.payout.state_version - row.expected_state_version
+        if delta and self.payout.events.filter(
+            sequence__gt=row.expected_state_version, actor__isnull=True,
+        ).filter(
+            Q(previous_state="blocked", new_state="eligible", reason_code="block_recheck")
+            | Q(previous_state="eligible", new_state="blocked", reason_code="account_missing")
+        ).count() != delta:
+            return None
+        return row
+
+    def needs_refresh(self):
+        checked = self.version.stripe_account.readiness_checked_at
+        return checked < timezone.now() - timedelta(seconds=execution.READINESS_MAX_AGE_SECONDS)
 
 
 def _local_allocations(payout, *, lock):
@@ -103,7 +131,7 @@ def _local_allocations(payout, *, lock):
     return slices
 
 
-def _candidate(payout, *, lock=False):
+def _candidate(payout, *, lock=False, allow_stale=False):
     old = payout.active_instruction_version
     if (
         not settings.PAYOUT_PROFILES_ENABLED
@@ -172,15 +200,16 @@ def _candidate(payout, *, lock=False):
         or not account.active
         or account.status != "ready"
         or not account.readiness_checked_at
-        or not now - timedelta(seconds=execution.READINESS_MAX_AGE_SECONDS)
-        <= account.readiness_checked_at
-        <= now
+        or account.readiness_checked_at > now
         or not evaluate_readiness(account).ready
         or active_holds(payout).exists()
         or payout.deal.disputes.filter(status__in=Dispute.ACTIVE_STATUSES).exists()
     ):
         raise _changed()
-    return Change(payout, new, _local_allocations(payout, lock=lock))
+    change = Change(payout, new, _local_allocations(payout, lock=lock))
+    if not allow_stale and change.needs_refresh():
+        raise _changed()
+    return change
 
 
 def lock_change(seed, new_version_id, expected_state_version, *, reviewer=None):
@@ -194,7 +223,7 @@ def lock_change(seed, new_version_id, expected_state_version, *, reviewer=None):
     if (
         payout.traveler_id != seed.traveler_id
         or payout.traveler_id != payout.deal.traveler_id
-        or payout.state_version != expected_state_version
+        or (not reviewer and payout.state_version != expected_state_version)
     ):
         raise _changed()
     _traveler(payout.traveler)
@@ -222,20 +251,23 @@ def lock_change(seed, new_version_id, expected_state_version, *, reviewer=None):
 
 def destination_change(payout):
     try:
-        change = _candidate(payout)
+        change = _candidate(payout, allow_stale=True)
     except ValidationError:
+        return None
+    confirmed = change.confirmation() is not None
+    if not confirmed and change.needs_refresh():
         return None
     return {
         "version_id": str(change.version.public_reference),
         "masked_destination": masked_destination(change.version.stripe_account),
         "expected_state_version": payout.state_version,
-        "confirmed": change.confirmation() is not None,
+        "confirmed": confirmed,
     }
 
 
 def review_change(payout):
     try:
-        change = _candidate(payout)
+        change = _candidate(payout, allow_stale=True)
     except ValidationError:
         return None
     confirmation = change.confirmation()
@@ -247,18 +279,30 @@ def review_change(payout):
             payout.active_instruction_version.stripe_account
         ),
         "new_destination": masked_destination(change.version.stripe_account),
+        "holder_country": account_country(change.version.stripe_account),
+        "confirmed_at": confirmation.confirmed_at,
+        "checked_at": change.version.stripe_account.readiness_checked_at,
+        "needs_refresh": change.needs_refresh(),
     }
 
 
 def approve_change(*, actor, payout_id, confirmation_reference, reason):
     require_capabilities(actor, "review_payout_profiles", "view_payout_sensitive")
-    confirmation = (
-        PayoutInstructionConfirmation.objects.select_related("traveler")
-        .filter(payout_id=payout_id, public_reference=confirmation_reference)
-        .first()
-    )
-    if not confirmation:
+    payout = Payout.objects.select_related("deal").get(pk=payout_id)
+    refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
+    change = _candidate(payout, allow_stale=True)
+    confirmation = change.confirmation()
+    if not confirmation or str(confirmation.public_reference) != str(confirmation_reference):
         raise _changed()
+    if not reason.strip() or len(reason.strip()) > 500:
+        raise ValidationError("Enter the reason for replacing the retired account.")
+    if change.needs_refresh():
+        # Fetch outside financial locks. The refresh locks the method and account,
+        # then amendment rechecks readiness and the exact consent under all locks.
+        try:
+            refresh_account(change.version.stripe_account)
+        except ProviderError as exc:
+            raise _changed() from exc
     return amend_instruction(
         actor=actor,
         payout_id=payout_id,
