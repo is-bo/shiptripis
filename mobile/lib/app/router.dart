@@ -537,7 +537,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               final matches =
                   router.routerDelegate.currentConfiguration.matches;
               if (matches.isNotEmpty && matches.last.pageKey == state.pageKey) {
-                _returnToRequestForm(router);
+                final incoming = state.extra;
+                _returnToRequestForm(
+                  router,
+                  incoming is RequestRoutePrefill ? incoming : null,
+                );
               }
             });
             return CustomTransitionPage<void>(
@@ -555,6 +559,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             name: state.name,
             restorationId: state.pageKey.value,
             child: RequestCreateScreen(
+              key: GlobalObjectKey<RequestCreateScreenState>(state.pageKey),
               prefill: prefill is RequestRoutePrefill ? prefill : null,
             ),
           );
@@ -868,11 +873,15 @@ RouteMatchBase? _requestForm(GoRouter router) => router
     .where((match) => match.matchedLocation == _requestFormPath)
     .firstOrNull;
 
-void _returnToRequestForm(GoRouter router) {
-  if (_requestForm(router) == null) return;
+void _returnToRequestForm(GoRouter router, RequestRoutePrefill? incoming) {
+  final original = _requestForm(router);
+  if (original == null) return;
   router.routerDelegate.navigatorKey.currentState?.popUntil(
     (route) => route.settings.name == Routes.requestCreate || route.isFirst,
   );
+  // Notify this exact editor after the intervening pages have popped.
+  final key = GlobalObjectKey<RequestCreateScreenState>(original.pageKey);
+  key.currentState?.offerRoute(incoming);
 }
 
 /// Typed navigation, so a caller cannot mistype a route name or forget a
@@ -896,20 +905,18 @@ extension AppNavigation on BuildContext {
   }) async {
     final router = GoRouter.of(this);
     if (!await ensureAccount(this, AccountReason.postRequest)) return;
+    final incoming = pickup == null && delivery == null && tripStops.isEmpty
+        ? null
+        : RequestRoutePrefill(
+            pickup: pickup,
+            delivery: delivery,
+            tripStops: tripStops,
+          );
     if (_requestForm(router) != null) {
-      _returnToRequestForm(router);
+      _returnToRequestForm(router, incoming);
       return;
     }
-    await router.pushNamed<void>(
-      Routes.requestCreate,
-      extra: pickup == null && delivery == null && tripStops.isEmpty
-          ? null
-          : RequestRoutePrefill(
-              pickup: pickup,
-              delivery: delivery,
-              tripStops: tripStops,
-            ),
-    );
+    await router.pushNamed<void>(Routes.requestCreate, extra: incoming);
   }
 
   void openRequest(int id) =>

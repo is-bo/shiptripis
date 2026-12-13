@@ -279,7 +279,7 @@ class RequestCreateScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<RequestCreateScreen> createState() =>
-      _RequestCreateScreenState();
+      RequestCreateScreenState();
 }
 
 /// The complete set sent to the draft pricing endpoint. Record equality keeps
@@ -337,7 +337,7 @@ bool requestQuoteResponseMayApply({
 /// What has happened to the required item photo so far.
 enum _PhotoState { empty, uploading, ready, failed }
 
-class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
+class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// Every server field key this form has an input for. Anything outside it is
   /// surfaced as a form-level notice rather than silently dropped.
   ///
@@ -490,6 +490,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   late final int? _accountId;
   late String _generation;
   bool _loadingDraft = false;
+  Future<void>? _draftLoad;
   Object? _loadError;
   bool _picking = false;
 
@@ -563,7 +564,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       // only when this form is checkpointed or left.
       if (widget.prefill == null && _accountId != null) {
         _loadingDraft = true;
-        unawaited(_loadDraft());
+        _draftLoad = _loadDraft();
       }
     }
   }
@@ -1101,6 +1102,59 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   // -------------------------------------------------------------------------
   // Actions
   // -------------------------------------------------------------------------
+
+  Future<void> offerRoute(RequestRoutePrefill? incoming) async {
+    // Wait for the editor to be visible and any earlier draft to finish loading.
+    await WidgetsBinding.instance.endOfFrame;
+    await _draftLoad;
+    if (!mounted || !_canReceiveRoute) return;
+    final l = L.of(context);
+    if (incoming == null || _busy || _loadingDraft || _loadError != null) {
+      AppSnack.info(context, l.requestAlreadyOpen);
+      return;
+    }
+    final places = [
+      if (incoming.pickup != null) incoming.pickup!,
+      if (incoming.delivery != null) incoming.delivery!,
+    ];
+    final apply = await confirmAction(
+      context,
+      title: l.requestAlreadyOpen,
+      body: l.requestOfferRoute,
+      consequence: Text(
+        (places.isEmpty ? incoming.tripStops : places)
+            .map(placeLabel)
+            .join(
+              Directionality.of(context) == TextDirection.rtl ? ' ← ' : ' → ',
+            ),
+      ),
+      confirmLabel: l.requestApplyRoute,
+      cancelLabel: l.requestKeepRoute,
+    );
+    if (!mounted || !apply || !_canReceiveRoute || _busy) return;
+    _rewardDebounceTimer?.cancel();
+    _quoteCancel?.cancel();
+    _quoteSeq++;
+    setState(() {
+      _pickup = incoming.pickup;
+      _delivery = incoming.delivery;
+      _tripStops = incoming.tripStops;
+      _errors = _errors.without(const ['pickup_place_id', 'delivery_place_id']);
+      _step = 0;
+      _bouncedBySubmit = false;
+      _pricingQuote = null;
+      _quotedInputs = null;
+      _pricingError = null;
+      _pricingLoading = false;
+    });
+    _jumpToTop();
+  }
+
+  bool get _canReceiveRoute =>
+      !_posted &&
+      _draftStore.owns(_generation) &&
+      _accountId == ref.read(accountProvider)?.id &&
+      ModalRoute.isCurrentOf(context) == true;
 
   Future<void> _pickPlace({required bool isPickup}) async {
     final l = L.of(context);
@@ -1920,7 +1974,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
                     _loadError = null;
                     _loadingDraft = true;
                   });
-                  unawaited(_loadDraft());
+                  _draftLoad = _loadDraft();
                 },
               ),
       );
@@ -2066,8 +2120,7 @@ class _RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   // ---- Step 1: route -------------------------------------------------------
 
   /// The trip's stops, when the form was opened from one.
-  List<CanonicalPlace> get _tripStops =>
-      widget.prefill?.tripStops ?? const <CanonicalPlace>[];
+  late List<CanonicalPlace> _tripStops = widget.prefill?.tripStops ?? const [];
 
   /// One-tap pickup choices: the trip's stops except its last (a pickup there
   /// would leave nowhere to deliver), or the sender's recent cities.

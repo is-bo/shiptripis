@@ -567,6 +567,19 @@ class LAr extends L {
   String get requestCreateTitle => 'أرسل طردًا';
 
   @override
+  String get requestAlreadyOpen => 'لديك نموذج طرد مفتوح';
+
+  @override
+  String get requestOfferRoute =>
+      'هل تريد استخدام هذا المسار لطردك؟ ستبقى بقية التفاصيل كما هي.';
+
+  @override
+  String get requestApplyRoute => 'استخدام المسار';
+
+  @override
+  String get requestKeepRoute => 'الاحتفاظ بالمسار الحالي';
+
+  @override
   String get requestStepRoute => 'المسار';
 
   @override
