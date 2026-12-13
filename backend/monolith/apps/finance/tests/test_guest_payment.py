@@ -15,6 +15,7 @@ from copy import deepcopy
 from dataclasses import replace
 from datetime import timedelta
 from unittest import mock
+from uuid import uuid4
 
 import pytest
 
@@ -396,7 +397,7 @@ class GuestAuthorityDenialTests(GuestPaymentTestCase):
             reverse(
                 "finance-admin-refund", args=[str(self.order.public_reference)]
             ),
-            {"attempt_id": 1, "amount_eur_cents": 1, "reason": "admin"},
+            {"attempt_id": 1, "amount_eur_cents": 1, "reason": "admin", "request_id": str(uuid4())},
             format="json",
         )
 

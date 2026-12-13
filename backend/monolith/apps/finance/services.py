@@ -3369,11 +3369,14 @@ def request_refund(
     if standalone:
         if requested_by_id is None or reason not in PaymentRefund.STAFF_REASONS:
             raise RefundNotPermitted("Choose a staff refund reason.")
-        try:
-            request_id = UUID(str(idempotency_key))
-        except ValueError:
-            raise RefundNotPermitted("A valid refund request ID is required.") from None
-        key = f"refund:staff:{requested_by_id}:{attempt_id}:{request_id}"
+        if isinstance(idempotency_key, str):
+            try:
+                idempotency_key = UUID(idempotency_key)
+            except ValueError:
+                idempotency_key = None
+        if not isinstance(idempotency_key, UUID):
+            raise RefundNotPermitted("A valid refund request ID is required.")
+        key = f"refund:staff:{requested_by_id}:{attempt_id}:{idempotency_key}"
     else:
         key = idempotency_key or refund_key(attempt_id, reason)
 

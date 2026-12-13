@@ -551,6 +551,7 @@ def test_approval_serializes_with_money_work(race, other):
                     reason="admin",
                     requested_by_id=scenario.admin.pk,
                     standalone=True,
+                    idempotency_key=uuid4(),
                 )
 
     with (

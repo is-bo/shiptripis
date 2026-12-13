@@ -532,13 +532,21 @@ class ManualPayoutCompleteSerializer(serializers.Serializer):
     )
 
 
+class _RefundRequestIDField(serializers.UUIDField):
+    def to_internal_value(self, data):
+        # DRF otherwise treats JSON true and 1 as the same valid UUID.
+        if isinstance(data, int):
+            self.fail("invalid", value=data)
+        return super().to_internal_value(data)
+
+
 class RefundRequestSerializer(serializers.Serializer):
     """Admin-only refund request against one attempt."""
 
     attempt_id = serializers.IntegerField(min_value=1)
     amount_eur_cents = serializers.IntegerField(min_value=1)
     reason = serializers.ChoiceField(choices=PaymentRefund.STAFF_REASONS)
-    request_id = serializers.UUIDField()
+    request_id = _RefundRequestIDField()
 
 
 class ManualRefundSettleSerializer(serializers.Serializer):

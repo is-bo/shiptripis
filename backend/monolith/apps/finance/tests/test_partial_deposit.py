@@ -1,6 +1,7 @@
 """A posting deposit is entirely credited or returned, including partial staff refunds."""
 
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
 from django.utils import timezone
@@ -33,6 +34,7 @@ class PartialDepositTests(CrossCurrencyCase):
     def refund(self, capture, amount):
         return request_refund(
             actor=self.staff, attempt_id=capture.pk, amount_eur_cents=amount, reason="admin",
+            idempotency_key=uuid4(),
         )
 
     def _partly_refunded_deposit(self):

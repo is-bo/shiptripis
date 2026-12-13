@@ -141,6 +141,7 @@ class ConfirmTests(TestCase):
             confirm(self.console, change)
             change.refresh_from_db()
             assert change.status == PreparedAction.Status.CONFIRMED, change.outcome
+            assert attempt.refunds.filter(idempotency_key__endswith=f":{change.pk}").count() == 1
         assert list(attempt.refunds.values_list("amount_eur_cents", flat=True)) == [100, 100]
         assert attempt.refunds.filter(idempotency_key__startswith="refund:staff:").count() == 2
         assert AdminAuditLog.objects.filter(
