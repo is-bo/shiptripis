@@ -2,14 +2,30 @@ package kyc
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	stdjpeg "image/jpeg"
 	"image/png"
 )
 
-// normalizedImage keeps document resolution and format. Only decoded pixels
+// A single 48 MP decoding can consume hundreds of MiB. Share the slot across
+// members and release it before storage I/O.
+var decodeSlot = make(chan struct{}, 1)
+
+func normalizeUpload(ctx context.Context, raw []byte, format string) (*bytes.Reader, error) {
+	select {
+	case decodeSlot <- struct{}{}:
+		defer func() { <-decodeSlot }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return normalizedImage(raw, format)
+}
+
+// normalizedImage preserves the document format. Only decoded pixels
 // cross the storage boundary, never metadata, thumbnails or trailing data.
 func normalizedImage(raw []byte, format string) (*bytes.Reader, error) {
 	cfg, actual, err := image.DecodeConfig(bytes.NewReader(raw))
@@ -38,16 +54,39 @@ func normalizedImage(raw []byte, format string) (*bytes.Reader, error) {
 		src = uprightImage{src, orientation}
 	}
 	var out imageBuffer
-	if format == "png" {
-		err = png.Encode(&out, src)
-	} else {
-		err = stdjpeg.Encode(&out, src, &stdjpeg.Options{Quality: 95})
+	// Try a lower JPEG quality on the same pixels before reducing resolution.
+	// Retry only on our byte limit and reuse the bounded output allocation.
+	quality := 95
+	for {
+		out.buf.Reset()
+		if format == "png" {
+			err = png.Encode(&out, src)
+		} else {
+			err = stdjpeg.Encode(&out, src, &stdjpeg.Options{Quality: quality})
+		}
+		if err == nil {
+			return bytes.NewReader(out.buf.Bytes()), nil
+		}
+		if !errors.Is(err, errBadSize) {
+			return nil, err
+		}
+		if format == "jpeg" && quality > 75 {
+			quality -= 10
+			continue
+		}
+		src = halfImage{src}
 	}
-	if err != nil {
-		return nil, err
-	}
-	return bytes.NewReader(out.buf.Bytes()), nil
 }
+
+// Sample a smaller view of the oriented image without another full bitmap.
+type halfImage struct{ image.Image }
+
+func (im halfImage) Bounds() image.Rectangle {
+	b := im.Image.Bounds()
+	return image.Rect(0, 0, (b.Dx()+1)/2, (b.Dy()+1)/2)
+}
+
+func (im halfImage) At(x, y int) color.Color { return im.Image.At(2*x, 2*y) }
 
 // Enforce the cap during encoding. The seekable storage path relies on the
 // caller to do this, and a small input can produce a much larger output.

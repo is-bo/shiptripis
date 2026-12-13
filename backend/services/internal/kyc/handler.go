@@ -375,7 +375,7 @@ func (h *Handler) uploadImage(
 	if !ok {
 		return "", errBadType
 	}
-	clean, err := normalizedImage(raw, allowedImageFormats[contentType])
+	clean, err := normalizeUpload(ctx, raw, allowedImageFormats[contentType])
 	if err != nil {
 		return "", err
 	}
