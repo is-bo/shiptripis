@@ -56,3 +56,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 17. Lock a dispute before accepting uploaded evidence (#178)
 - [x] 18. Protect evidence access during settings failures (#179)
 - [x] 19. Keep recipient email ownership private (#180)
+- [x] 20. Explain photo and retention rules in all three languages (#181)

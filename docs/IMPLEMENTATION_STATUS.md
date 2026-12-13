@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Explain photo and retention rules in all three languages (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_RETENTION_COPY.md).
+
 ## Keep recipient email ownership private (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_RECIPIENT_PRIVACY.md).
