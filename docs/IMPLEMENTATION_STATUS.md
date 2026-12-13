@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Offer the incoming route in an existing parcel form (2026-12-13)
+
+See the [phase record](PHASE_FINAL_PARCEL_ROUTE.md).
+
 ## End chargeback protection after a loss (2026-12-13)
 
 See the [phase record](PHASE_FINAL_CHARGEBACK_CLOSURE.md).
