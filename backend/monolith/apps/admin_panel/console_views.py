@@ -179,7 +179,7 @@ from .staff_actions import can_manage_job
 from .console_sea import crossing_rows, may_manage_crossings, sea_switch_state
 from .health import storage_health
 from .console_notes import notes_panel
-from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep
+from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import may_open_people, person_href
 from .permissions import (
@@ -683,8 +683,11 @@ def overview_context(request) -> dict:
     recent = []
     if has_admin_permission(request.user, "view_audit_log"):
         recent = list(AdminAuditLog.objects.select_related("actor")[:6])
+    alert_setting = StaffAlertSetting.objects.filter(user=request.user).first()
     return {
         "title": "What needs attention",
+        "alert_modes": StaffAlertSetting.Mode.choices,
+        "alert_mode": alert_setting.mode if alert_setting else StaffAlertSetting.Mode.URGENT_DAILY,
         "media_backlog": has_admin_permission(request.user, "view_settings")
         and cache.get(MEDIA_BACKLOG_KEY, False),
         "attention": attention,
@@ -704,6 +707,21 @@ def overview_context(request) -> dict:
 @capability_required("view_dashboard")
 def overview(request):
     return _render(request, "admin/console/overview.html", overview_context(request))
+
+
+@capability_required("view_dashboard")
+def staff_alerts(request):
+    """Save the admin's own choice of work emails (`apps.admin_panel.staff_alerts`)."""
+
+    if request.method != "POST":
+        return redirect("admin_console:overview")
+    mode = request.POST.get("mode", "")
+    if mode not in StaffAlertSetting.Mode.values:
+        messages.error(request, "Choose one of the email options. Nothing was changed.")
+    else:
+        StaffAlertSetting.objects.update_or_create(user=request.user, defaults={"mode": mode})
+        messages.success(request, "Your work emails are saved.")
+    return redirect(f"{reverse('admin_console:overview')}#st-work-emails")
 
 
 @capability_required("view_users")

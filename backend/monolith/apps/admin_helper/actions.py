@@ -1245,6 +1245,7 @@ NEVER: dict[str, str] = {
     "ai-helper-create": _KEYS,
     "ai-helper-stop": _KEYS,
     "ai-helper-change": "Confirming or rejecting a prepared change: the admin's own click.",
+    "staff-alerts": "The admin's own work-email choice.",
     "kyc-detail": "Identity reviews: they need the document, and revealing it.",
     "proof-detail": "Ticket reviews: they need the document.",
     "payout-review-detail": "Payout-method reviews and revealing payout details.",
