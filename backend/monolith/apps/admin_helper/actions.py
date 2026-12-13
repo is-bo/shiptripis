@@ -18,9 +18,8 @@ each, and `NEVER` the console POSTs the helper never reaches. Each entry names:
   (`apps.admin_panel.staff_actions` or the domain service the view calls).
   No entry has a second implementation and none calls a model's ``save``.
 
-The reason the action runs with fills the console form's own free-text field
-(``reason`` or ``note``); for a refund, whose console reason is a reason code,
-and a bank payout retry, which has none, it is kept in the audit metadata.
+The reason fills the same field as on the console. Refunds and bank retries
+also keep the staff confirmation reason in the audit metadata.
 """
 
 from __future__ import annotations
@@ -217,8 +216,7 @@ class Action:
     allowed: Callable[[object, object], bool] | None = None
     #: The longest reason the console form's field takes.
     reason_max_length: int = REASON_MAX_LENGTH
-    #: The console action has no free-text reason of its own (a refund's is a
-    #: reason code; a bank payout retry has none), so the admin's typed
+    #: For refunds and bank retries the admin's typed
     #: reason is kept in the audit metadata as ``confirmed_reason``.
     reason_in_metadata: bool = False
     #: Locks, at confirm, the rows ``basis`` reads, in the same order the
@@ -762,6 +760,8 @@ def _job_resolve_run(admin, job, cleaned, reason, basis):
 def _payout_check(admin, payout, params, reason):
     from apps.admin_panel.console_views import _stripe_payout_panel, bank_retry_offered
 
+    if admin.pk in (payout.traveler_id, payout.deal.sender_id):
+        raise Refused(NOT_OFFERED, "You cannot retry a bank payout on your own case.")
     if not bank_retry_offered(payout, _stripe_payout_panel(payout)):
         raise Refused(
             NOT_OFFERED,
@@ -780,7 +780,7 @@ def _payout_run(admin, payout, cleaned, reason, basis):
     # The version the admin read: a payout that moved since is refused by the
     # service itself ("This payout changed while the page was open").
     admin_retry_bank_payout(
-        actor=admin, payout_id=payout.pk, expected_state_version=basis["state_version"]
+        actor=admin, payout_id=payout.pk, expected_state_version=basis["state_version"], reason=reason
     )
     return (
         "A new bank payout is authorised. The original transfer is untouched and is not repeated."

@@ -160,7 +160,12 @@
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="refresh"><button class="button st-button-quiet" type="submit">Re-read Stripe state</button></form>
       {% endif %}
       {% if may_retry_bank %}
-      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="retry_bank"><input type="hidden" name="expected_state_version" value="{{ record.state_version }}"><button class="button" type="submit">Retry bank payout</button></form>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="retry_bank">
+        <input type="hidden" name="expected_state_version" value="{{ record.state_version }}">
+        <label>What was corrected? <input name="reason" required maxlength="500"></label>
+        <button class="button" type="submit">Retry bank payout</button>
+      </form>
       {% endif %}
       {% if may_flag %}
       <form method="post">{% csrf_token %}<input type="hidden" name="action" value="flag"><input type="hidden" name="reason" value="operation_under_review"><button class="button st-button-quiet" type="submit">Hold for Finance review</button></form>

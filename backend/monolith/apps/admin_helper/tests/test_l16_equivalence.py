@@ -354,7 +354,7 @@ def test_payout_retry_is_the_console_retry(settings):
     def by_console():
         reply = console_client.post(
             reverse("admin_console:payout-detail", args=(payout.pk,)),
-            {"action": "retry_bank", "expected_state_version": payout.state_version},
+            {"action": "retry_bank", "expected_state_version": payout.state_version, "reason": REASON},
         )
         assert reply.status_code == 302
 

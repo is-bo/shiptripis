@@ -3075,6 +3075,7 @@ def payout_detail(request, pk: int):
             "may_refresh": bool(stripe_panel)
             and has_admin_permission(request.user, "reconcile_finance"),
             "may_retry_bank": has_admin_permission(request.user, "retry_payouts")
+            and request.user.pk not in (payout.traveler_id, payout.deal.sender_id)
             and bank_retry_offered(payout, stripe_panel),
             "may_flag": bool(stripe_panel)
             and has_admin_permission(request.user, "manage_payout_holds"),
@@ -3118,6 +3119,7 @@ def _payout_recovery_action(request, payout: Payout, action: str):
                 actor=request.user,
                 payout_id=payout.pk,
                 expected_state_version=expected,
+                reason=request.POST.get("reason", ""),
             )
             messages.success(
                 request,
