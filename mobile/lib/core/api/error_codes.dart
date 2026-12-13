@@ -85,6 +85,16 @@ class ApiErrorCode {
     'account_deletion_blocked',
   );
 
+  static const googleAuthorizationRequired = ApiErrorCode(
+    'google_authorization_required',
+  );
+  static const googleAuthorizationRefused = ApiErrorCode(
+    'google_authorization_refused',
+  );
+  static const googleAuthorizationUnavailable = ApiErrorCode(
+    'google_authorization_unavailable',
+  );
+
   /// The account signs in with Apple and the request carried no fresh code.
   static const appleAuthorizationRequired = ApiErrorCode(
     'apple_authorization_required',

@@ -40,7 +40,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from . import apple_revoke, photos, sessions
+from . import apple_revoke, google, photos, sessions
 from .models import (
     AccountDeletionRequest,
     EmailVerificationCode,
@@ -110,6 +110,7 @@ class DeletionCheck:
     blockers: tuple[str, ...]
     password_required: bool
     apple_authorization_required: bool
+    google_authorization_required: bool
     request: AccountDeletionRequest | None
 
 
@@ -177,16 +178,54 @@ def open_request(user) -> AccountDeletionRequest | None:
     ).first()
 
 
+GOOGLE_PROOF_MAX_AGE_SECONDS = 300
+
+
+def _google_only(user, *, apple):
+    return not user.has_usable_password() and not apple and OAuthIdentity.objects.filter(
+        user=user, provider=OAuthIdentity.Provider.GOOGLE
+    ).exists()
+
+
+def _google_proof(token):
+    if not token:
+        raise AccountDeletionRefused("google_authorization_required", 409)
+    try:
+        return google.verify_id_token(token)
+    except google.GoogleAuthUnavailable:
+        raise AccountDeletionRefused("google_authorization_unavailable", 503) from None
+    except google.GoogleAuthError:
+        raise AccountDeletionRefused("google_authorization_refused", 400) from None
+
+
+def _check_google_proof(user, claims):
+    subject = claims.get("sub")
+    issued_at = claims.get("iat")
+    if (
+        not isinstance(subject, str) or not subject
+        or type(issued_at) is not int
+        or not 0 <= int(timezone.now().timestamp()) - issued_at <= GOOGLE_PROOF_MAX_AGE_SECONDS
+        or not OAuthIdentity.objects.select_for_update().filter(
+            user=user, provider=OAuthIdentity.Provider.GOOGLE, subject=subject
+        ).exists()
+    ):
+        raise AccountDeletionRefused("google_authorization_refused", 400)
+
+
 def check(user) -> DeletionCheck:
+    apple = has_apple_identity(user)
     return DeletionCheck(
         blockers=blockers_for(user),
         password_required=user.has_usable_password(),
-        apple_authorization_required=has_apple_identity(user),
+        apple_authorization_required=apple,
+        google_authorization_required=_google_only(user, apple=apple),
         request=open_request(user),
     )
 
 
-def delete_account(user, *, password: str = "", apple_authorization_code: str = "") -> None:
+def delete_account(
+    user, *, password: str = "", apple_authorization_code: str = "", google_id_token: str = ""
+) -> None:
     """Delete ``user``'s account, or raise `AccountDeletionRefused`.
 
     The checks that need no lock run first, so a wrong password or a blocker
@@ -207,6 +246,11 @@ def delete_account(user, *, password: str = "", apple_authorization_code: str = 
         .values_list("subject", flat=True)
         .first()
     )
+    # Only certificate verification needs the network. Match the signed subject
+    # and check the age after acquiring the same account lock as erasure.
+    claims = None
+    if _google_only(user, apple=apple_subject is not None):
+        claims = _google_proof(google_id_token)
     if apple_subject is not None:
         if not apple_authorization_code:
             raise AccountDeletionRefused("apple_authorization_required", 409)
@@ -229,6 +273,17 @@ def delete_account(user, *, password: str = "", apple_authorization_code: str = 
         )
         if locked is None:
             raise AccountDeletionRefused("account_deleted", 410)
+        if locked.is_staff:
+            raise AccountDeletionRefused("staff_account", 403)
+        if locked.password != user.password:
+            raise AccountDeletionRefused("password_incorrect", 400)
+        apple = has_apple_identity(locked)
+        if apple and apple_subject is None:
+            raise AccountDeletionRefused("apple_authorization_required", 409)
+        if claims is not None:
+            _check_google_proof(locked, claims)
+        elif _google_only(locked, apple=apple):
+            raise AccountDeletionRefused("google_authorization_required", 409)
         blockers = blockers_for(locked)
         if blockers:
             # Raised after the atomic block commits the request it keeps.

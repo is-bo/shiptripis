@@ -7257,6 +7257,10 @@ class LAr extends L {
   String get deleteAccountCheckAgain => 'التحقق من جديد';
 
   @override
+  String get deleteAccountGoogleNote =>
+      'لتأكيد الحذف، سجّل الدخول مجددًا بحساب Google الذي تستخدمه في وصلة.';
+
+  @override
   String get deleteAccountAppleNote =>
       'تستخدم تسجيل الدخول عبر Apple. ستطلب Apple تأكيدك، ثم تتوقف Wassla عن استخدام معرّف Apple الخاص بك.';
 

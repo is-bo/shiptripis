@@ -82,26 +82,43 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
     setState(() => _busy = true);
     try {
+      String? googleToken;
+      if (check.googleAuthorizationRequired) {
+        final social = ref.read(socialSignInProvider);
+        await social.signOut();
+        if (!mounted) return;
+        final credential = await social.google();
+        if (!mounted || credential == null) return;
+        googleToken = credential.idToken;
+      }
       String? appleCode;
       if (check.appleAuthorizationRequired) {
         appleCode = await ref
             .read(socialSignInProvider)
             .appleAuthorizationCode();
         // The person closed Apple's sheet: nothing happens.
-        if (appleCode == null) return;
+        if (!mounted || appleCode == null) return;
       }
       await ref
           .read(authRepositoryProvider)
           .deleteAccount(
             password: check.passwordRequired ? _password.text : null,
             appleAuthorizationCode: appleCode,
+            googleIdToken: googleToken,
           );
       if (!mounted) return;
       // The member's screens end with the account: the next ones open on
       // Home, which says the account was deleted.
       await ref.read(sessionProvider.notifier).accountDeleted();
-    } on SocialSignInFailure {
-      if (mounted) AppSnack.info(context, l.socialAppleFailed);
+    } on SocialSignInFailure catch (error) {
+      if (mounted) {
+        AppSnack.info(
+          context,
+          error.provider == SocialProvider.google
+              ? l.socialGoogleFailed
+              : l.socialAppleFailed,
+        );
+      }
     } on ApiException catch (error) {
       if (mounted) _explain(error);
     } on Object catch (error) {
@@ -125,7 +142,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         ),
       );
       ref.invalidate(accountDeletionCheckProvider);
-    } else if (code == ApiErrorCode.appleAuthorizationRequired) {
+    } else if (code == ApiErrorCode.googleAuthorizationRefused) {
+      AppSnack.info(context, l.deleteAccountGoogleNote);
+    } else if (code == ApiErrorCode.googleAuthorizationUnavailable) {
+      AppSnack.info(context, l.socialGoogleUnavailable);
+    } else if (code == ApiErrorCode.appleAuthorizationRequired ||
+        code == ApiErrorCode.googleAuthorizationRequired) {
       // Something changed since the screen read it: read it again.
       ref.invalidate(accountDeletionCheckProvider);
       AppSnack.info(context, l.deleteAccountChanged);
@@ -147,7 +169,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final ready = check.value;
     final appleBlocked =
         ready != null && ready.appleAuthorizationRequired && !_canAskApple;
-    final mayDelete = ready != null && ready.canDelete && !appleBlocked;
+    final googleBlocked =
+        ready != null &&
+        ready.googleAuthorizationRequired &&
+        !ref.read(socialSignInProvider).offersGoogle;
+    final mayDelete =
+        ready != null && ready.canDelete && !appleBlocked && !googleBlocked;
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
@@ -173,9 +200,21 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                     ref.invalidate(accountDeletionCheckProvider);
                   },
                 )
+              else if (googleBlocked)
+                InfoNotice(
+                  message: l.socialGoogleUnavailable,
+                  icon: Icons.lock_outline_rounded,
+                )
               else if (appleBlocked)
                 _AppleElsewhere()
               else ...[
+                if (value.googleAuthorizationRequired) ...[
+                  InfoNotice(
+                    message: l.deleteAccountGoogleNote,
+                    icon: Icons.lock_outline_rounded,
+                  ),
+                  const SizedBox(height: AppSpace.lg),
+                ],
                 if (value.appleAuthorizationRequired) ...[
                   InfoNotice(
                     message: l.deleteAccountAppleNote,

@@ -557,6 +557,40 @@ void main() {
       });
     });
 
+    testWidgets('Google cancellation sends nothing, then fresh proof deletes', (
+      tester,
+    ) async {
+      final server = _DeletionServer()
+        ..passwordRequired = false
+        ..googleRequired = true;
+      final social = FakeSocialSignIn();
+      social.googleAnswers.insert(0, () => null);
+      final container = await _openDeletion(tester, server, social: social);
+      expect(find.text(_en.deleteAccountGoogleNote), findsOneWidget);
+      expect(find.text(_en.deleteAccountPasswordLabel), findsNothing);
+
+      Future<void> confirm() async {
+        await tester.tap(find.text(_en.deleteAccountAction));
+        await _settle(tester);
+        await tester.tap(find.text(_en.deleteAccountConfirm));
+        await _settle(tester);
+      }
+
+      await confirm();
+      expect(social.googleCalls, 1);
+      expect(server.backend.to('POST', _DeletionServer.path), isEmpty);
+      expect(container.read(sessionProvider), isA<SessionSignedIn>());
+      await confirm();
+      expect(social.googleCalls, 2);
+      expect(server.backend.lastTo('POST', _DeletionServer.path)!.body, {
+        'google_id_token': 'google-id-token',
+      });
+      expect(
+        shownContainer(tester).read(sessionProvider),
+        isA<SessionSignedOut>(),
+      );
+    });
+
     testWidgets('an Apple account asks Apple for a code first, and cancelling '
         "Apple's sheet deletes nothing", (tester) async {
       final server = _DeletionServer()
@@ -771,6 +805,7 @@ class _DeletionServer {
           'blockers': blockers,
           'password_required': passwordRequired,
           'apple_authorization_required': appleRequired,
+          'google_authorization_required': googleRequired,
           'request': request,
         }),
       )
@@ -803,6 +838,7 @@ class _DeletionServer {
   Map<String, dynamic>? request;
   bool passwordRequired = true;
   bool appleRequired = false;
+  bool googleRequired = false;
   bool deleted = false;
   final String password = 'correct horse battery';
 

@@ -2064,6 +2064,7 @@
   "deleteAccountBlockerOther": "Quelque chose encore en cours sur votre compte",
   "deleteAccountOpenDeliveries": "Ouvrir Livraisons",
   "deleteAccountCheckAgain": "Vérifier à nouveau",
+  "deleteAccountGoogleNote": "Pour confirmer la suppression, reconnectez-vous avec le compte Google que vous utilisez pour Wassla.",
   "deleteAccountAppleNote": "Vous utilisez Se connecter avec Apple. Apple vous demandera de confirmer, puis Wassla cessera d’utiliser votre identifiant Apple.",
   "deleteAccountAppleElsewhereTitle": "Supprimez-le depuis un iPhone",
   "deleteAccountAppleElsewhereBody": "Votre compte utilise Se connecter avec Apple, et seul Apple peut en confirmer la suppression. Ouvrez Wassla sur un iPhone ou un iPad pour le supprimer, ou écrivez au support.",

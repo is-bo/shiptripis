@@ -575,6 +575,7 @@ class AccountDeletionView(APIView):
                 "blockers": list(result.blockers),
                 "password_required": result.password_required,
                 "apple_authorization_required": result.apple_authorization_required,
+                "google_authorization_required": result.google_authorization_required,
                 "request": (
                     {
                         "reference": open_request.reference,

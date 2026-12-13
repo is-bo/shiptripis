@@ -298,6 +298,7 @@ class AccountDeletionSerializer(serializers.Serializer):
     password = serializers.CharField(
         required=False, allow_blank=True, trim_whitespace=False, max_length=128
     )
+    google_id_token = serializers.CharField(required=False, write_only=True, max_length=8192)
     apple_authorization_code = serializers.CharField(
         required=False, allow_blank=True, max_length=1024
     )
