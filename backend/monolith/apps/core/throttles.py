@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 
+from django.conf import settings
 from rest_framework.throttling import (
     AnonRateThrottle,
     ScopedRateThrottle,
@@ -32,6 +33,12 @@ class AccountEmailThrottle(SimpleRateThrottle):
         digest = sha256(email.strip().lower().encode(errors="surrogatepass")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}
 
+    @classmethod
+    def record_failure(cls, request, view):
+        throttle = cls()
+        if not throttle.allow_request(request, view):
+            view.throttled(request, throttle.wait())
+
 
 class LoginAccountThrottle(AccountEmailThrottle):
     scope = "login_account"
@@ -39,6 +46,24 @@ class LoginAccountThrottle(AccountEmailThrottle):
 
 class ResetAccountThrottle(AccountEmailThrottle):
     scope = "password_reset_account"
+
+
+class ResetEmailThrottle(ResetAccountThrottle):
+    """Bound mail delivery independently of guesses, even for unknown addresses."""
+
+    cache_format = "send_" + ResetAccountThrottle.cache_format
+
+    def __init__(self):
+        super().__init__()
+        if self.rate:
+            self.duration = min(self.duration, settings.PASSWORD_RESET_CODE_TTL_SECONDS)
+
+
+class ResetEmailLimitCheck(ResetEmailThrottle):
+    """A bad confirmation respects the send limit without consuming a send."""
+
+    def throttle_success(self):
+        return True
 
 
 class GuestRateThrottle(AnonRateThrottle):

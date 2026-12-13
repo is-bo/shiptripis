@@ -11,12 +11,17 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.core.throttles import LoginAccountThrottle, ResetAccountThrottle
+from apps.core.throttles import (
+    LoginAccountThrottle,
+    ResetAccountThrottle,
+    ResetEmailLimitCheck,
+    ResetEmailThrottle,
+)
 from apps.notifications.models import OutboundMessage
 from apps.notifications.outbox import cancel_message, enqueue_secret_message
 
@@ -145,13 +150,15 @@ class SignUpView(APIView):
 
 class SignInView(APIView):
     permission_classes = (AllowAny,)
-    throttle_classes = (ScopedRateThrottle, LoginAccountThrottle)
+    throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "login"
 
     def post(self, request: Request) -> Response:
         def identify() -> User:
             s = SignInSerializer(data=request.data, context={"request": request})
-            s.is_valid(raise_exception=True)
+            if not s.is_valid():
+                LoginAccountThrottle.record_failure(request, self)
+                raise ValidationError(s.errors)
             return s.validated_data["user"]
 
         return _sign_in(identify)
@@ -340,7 +347,7 @@ class PasswordResetRequestView(APIView):
     """Always returns 202, even if email is unknown — prevents account enumeration."""
 
     permission_classes = (AllowAny,)
-    throttle_classes = (ScopedRateThrottle, ResetAccountThrottle)
+    throttle_classes = (ScopedRateThrottle, ResetEmailThrottle)
     throttle_scope = "password_reset"
 
     @transaction.atomic
@@ -364,12 +371,19 @@ class PasswordResetRequestView(APIView):
 
 class PasswordResetConfirmView(APIView):
     permission_classes = (AllowAny,)
-    throttle_classes = (ScopedRateThrottle, ResetAccountThrottle)
+    throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "password_reset"
 
     def post(self, request: Request) -> Response:
         s = PasswordResetConfirmSerializer(data=request.data)
-        s.is_valid(raise_exception=True)
+        if s.is_valid() and self._confirm(s):
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        # The per-code attempt counter must commit before raising a throttle error.
+        ResetAccountThrottle.record_failure(request, self)
+        ResetEmailLimitCheck.record_failure(request, self)
+        raise ValidationError(s.errors or {"detail": "Invalid code."})
+
+    def _confirm(self, s: PasswordResetConfirmSerializer) -> bool:
         email = s.validated_data["email"].lower().strip()
         code = s.validated_data["code"]
         new_password = s.validated_data["new_password"]
@@ -377,18 +391,14 @@ class PasswordResetConfirmView(APIView):
         with transaction.atomic():
             user = User.objects.select_for_update(no_key=True).filter(email__iexact=email).first()
             if user is None:
-                return Response(
-                    {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
-                )
+                return False
 
             active = (
                 user.password_reset_codes.order_by("-created_at", "-pk")
                 .first()
             )
             if active is None or not active.verify(code):
-                return Response(
-                    {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
-                )
+                return False
 
             # The code went to the address, so this proves the email (L18A,
             # item 5): the new password, the end of every older session and
@@ -405,7 +415,7 @@ class PasswordResetConfirmView(APIView):
                 recipient_user_id=user.pk,
                 context={"event": "password_reset_completed"},
             )
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return True
 
 
 class VerifyEmailView(APIView):
