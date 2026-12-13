@@ -2,10 +2,53 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/design/components/forms.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/theme.dart';
+
+import '../support/harness.dart';
 import 'package:shiptrip/design/tokens.dart';
 
 void main() {
+  testWidgets('large choices wrap and retain 48 dp targets in a narrow form', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: IntrinsicHeight(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppSegmentedChoice<int>(
+                options: const [
+                  AppChoice(value: 0, label: 'Actives'),
+                  AppChoice(value: 1, label: 'Votre attention'),
+                  AppChoice(value: 2, label: 'Historique'),
+                ],
+                selected: 0,
+                onSelect: (_) {},
+              ),
+              AppButton(label: 'Continuer', onPressed: () {}),
+            ],
+          ),
+        ),
+      ),
+      locale: const Locale('fr'),
+      device: const DeviceProfile(
+        name: 'large',
+        size: Size(360, 800),
+        textScale: 1.6,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Historique')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Votre attention')).dy),
+    );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
   for (final brightness in Brightness.values) {
     final theme = buildAppTheme(
       brightness: brightness,

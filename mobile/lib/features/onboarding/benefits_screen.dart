@@ -448,10 +448,10 @@ class _PostHeroState extends State<_PostHero>
                 'TO',
                 style: AppTypography.dataLabel(context, color: c.textTertiary),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpace.xs),
               for (final width in [86.0, 64.0, 72.0]) ...[
                 Container(width: width, height: 1.4, color: c.hairline),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.sm),
               ],
             ],
           ),
@@ -1285,7 +1285,7 @@ class _AdvanceButton extends StatelessWidget {
                             ).textTheme.labelLarge?.copyWith(color: c.onAccent),
                           ),
                         )
-                      : const SizedBox(width: 2),
+                      : const SizedBox(width: AppSpace.xs),
                 ),
               ),
               Container(

@@ -267,10 +267,7 @@ class _TagChip extends StatelessWidget {
             onTap: onTap,
             borderRadius: AppRadius.rPill,
             child: Container(
-              constraints: const BoxConstraints(
-                minHeight: AppSpace.minTapTarget,
-                minWidth: AppSpace.minTapTarget,
-              ),
+              constraints: AppSpace.tapConstraints,
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
               alignment: Alignment.center,
               child: Text(

@@ -1,0 +1,147 @@
+# French at 160%
+
+[All screens and languages](README.md)
+
+<a name="home"></a>
+
+## Home
+
+| Before | After |
+|---|---|
+| ![Home before](before/home-fr-1.6.png) | ![Home after](after/home-fr-1.6.png) |
+
+<a name="matches"></a>
+
+## Matches on Home
+
+| Before | After |
+|---|---|
+| ![Matches on Home before](before/matches-fr-1.6.png) | ![Matches on Home after](after/matches-fr-1.6.png) |
+
+<a name="trips"></a>
+
+## Browse trips
+
+| Before | After |
+|---|---|
+| ![Browse trips before](before/trips-fr-1.6.png) | ![Browse trips after](after/trips-fr-1.6.png) |
+
+<a name="deliveries"></a>
+
+## Deliveries
+
+| Before | After |
+|---|---|
+| ![Deliveries before](before/deliveries-fr-1.6.png) | ![Deliveries after](after/deliveries-fr-1.6.png) |
+
+<a name="delivery-detail"></a>
+
+## Delivery detail
+
+| Before | After |
+|---|---|
+| ![Delivery detail before](before/delivery-detail-fr-1.6.png) | ![Delivery detail after](after/delivery-detail-fr-1.6.png) |
+
+<a name="chat"></a>
+
+## Chat list
+
+| Before | After |
+|---|---|
+| ![Chat list before](before/chat-fr-1.6.png) | ![Chat list after](after/chat-fr-1.6.png) |
+
+<a name="conversation"></a>
+
+## Conversation
+
+| Before | After |
+|---|---|
+| ![Conversation before](before/conversation-fr-1.6.png) | ![Conversation after](after/conversation-fr-1.6.png) |
+
+<a name="profile"></a>
+
+## Profile
+
+| Before | After |
+|---|---|
+| ![Profile before](before/profile-fr-1.6.png) | ![Profile after](after/profile-fr-1.6.png) |
+
+<a name="payments"></a>
+
+## Payment
+
+| Before | After |
+|---|---|
+| ![Payment before](before/payments-fr-1.6.png) | ![Payment after](after/payments-fr-1.6.png) |
+
+<a name="payouts"></a>
+
+## Payouts
+
+| Before | After |
+|---|---|
+| ![Payouts before](before/payouts-fr-1.6.png) | ![Payouts after](after/payouts-fr-1.6.png) |
+
+<a name="payout-methods"></a>
+
+## Payout methods
+
+| Before | After |
+|---|---|
+| ![Payout methods before](before/payout-methods-fr-1.6.png) | ![Payout methods after](after/payout-methods-fr-1.6.png) |
+
+<a name="settings"></a>
+
+## Notification settings
+
+| Before | After |
+|---|---|
+| ![Notification settings before](before/settings-fr-1.6.png) | ![Notification settings after](after/settings-fr-1.6.png) |
+
+<a name="language"></a>
+
+## Language
+
+| Before | After |
+|---|---|
+| ![Language before](before/language-fr-1.6.png) | ![Language after](after/language-fr-1.6.png) |
+
+<a name="appearance"></a>
+
+## Appearance
+
+| Before | After |
+|---|---|
+| ![Appearance before](before/appearance-fr-1.6.png) | ![Appearance after](after/appearance-fr-1.6.png) |
+
+<a name="sign-in"></a>
+
+## Sign-in
+
+| Before | After |
+|---|---|
+| ![Sign-in before](before/sign-in-fr-1.6.png) | ![Sign-in after](after/sign-in-fr-1.6.png) |
+
+<a name="trip-form"></a>
+
+## Trip form
+
+| Before | After |
+|---|---|
+| ![Trip form before](before/trip-form-fr-1.6.png) | ![Trip form after](after/trip-form-fr-1.6.png) |
+
+<a name="parcel-form"></a>
+
+## Parcel form
+
+| Before | After |
+|---|---|
+| ![Parcel form before](before/parcel-form-fr-1.6.png) | ![Parcel form after](after/parcel-form-fr-1.6.png) |
+
+<a name="dialog"></a>
+
+## Sign-out confirmation
+
+| Before | After |
+|---|---|
+| ![Sign-out confirmation before](before/dialog-fr-1.6.png) | ![Sign-out confirmation after](after/dialog-fr-1.6.png) |

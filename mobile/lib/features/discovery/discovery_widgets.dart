@@ -153,7 +153,7 @@ class RatingOrNew extends StatelessWidget {
               size: AppIconSize.small,
               color: c.attention,
             ),
-            const SizedBox(width: 2),
+            const SizedBox(width: AppSpace.xs),
             Text(
               value,
               style: text.labelMedium?.copyWith(
@@ -265,10 +265,7 @@ class TripListingCard extends StatelessWidget {
                             zone: departureZone,
                           ),
                         ),
-                        style: text.bodySmall?.copyWith(
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: text.titleMedium,
                       ),
                     ),
                 ],

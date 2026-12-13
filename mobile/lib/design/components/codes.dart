@@ -314,7 +314,8 @@ class _WhyDisclosureState extends State<_WhyDisclosure> {
           hint: _open ? l.a11yCollapseSection : l.a11yExpandSection,
           child: InkWell(
             onTap: () => setState(() => _open = !_open),
-            child: Padding(
+            child: Container(
+              constraints: AppSpace.tapConstraints,
               padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
               child: Row(
                 children: [

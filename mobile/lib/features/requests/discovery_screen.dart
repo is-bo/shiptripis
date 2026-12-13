@@ -846,6 +846,7 @@ class _SortPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadius.rPill,
         child: Container(
+          constraints: AppSpace.tapConstraints,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.sm,
             vertical: AppSpace.xs,

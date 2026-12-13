@@ -277,7 +277,7 @@ class _Option extends StatelessWidget {
                     color: c.brandInk,
                   )
                 else
-                  const SizedBox(width: 20),
+                  const SizedBox(width: AppIconSize.medium),
               ],
             ),
           ),

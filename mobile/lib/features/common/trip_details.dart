@@ -130,7 +130,7 @@ class ItineraryTimeline extends StatelessWidget {
         Flexible(
           child: Text(
             LocaleFormats.weekdayDayMonth(locale, at, zone: stop.timeZone),
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
+            style: text.titleMedium,
           ),
         ),
       ],
@@ -691,7 +691,7 @@ class TravelerPanel extends StatelessWidget {
                               size: AppIconSize.small,
                               color: c.onSuccessSoft,
                             ),
-                            const SizedBox(width: 3),
+                            const SizedBox(width: AppSpace.xs),
                             Flexible(
                               child: Text(
                                 l.findTravelersIdentityVerified,

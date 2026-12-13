@@ -588,6 +588,14 @@ class AppSegmentedChoice<T> extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
+    final labelSize = MediaQuery.textScalerOf(
+      context,
+    ).scale(text.labelLarge!.fontSize!);
+    // Keep a short word per segment readable at large text scales.
+    final available =
+        MediaQuery.sizeOf(context).width - 2 * (AppSpace.gutter + AppSpace.xs);
+    final stack = available < options.length * labelSize * 6;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -609,83 +617,73 @@ class AppSegmentedChoice<T> extends StatelessWidget {
             color: c.surfaceSunken,
             borderRadius: AppRadius.rMd,
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final size = MediaQuery.textScalerOf(
-                context,
-              ).scale(text.labelLarge!.fontSize!);
-              final stack = constraints.maxWidth / options.length < size * 6;
-              return Flex(
-                direction: stack ? Axis.vertical : Axis.horizontal,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final option in options)
-                    Flexible(
-                      fit: stack ? FlexFit.loose : FlexFit.tight,
-                      child: Semantics(
-                        button: true,
-                        enabled: enabled,
-                        selected: option.value == selected,
-                        label: option.label,
-                        onTap: enabled ? () => onSelect(option.value) : null,
-                        child: ExcludeSemantics(
-                          child: Material(
-                            color: option.value == selected
-                                ? c.surface
-                                : Colors.transparent,
-                            borderRadius: AppRadius.rSm,
-                            child: InkWell(
-                              onTap: enabled
-                                  ? () => onSelect(option.value)
-                                  : null,
-                              borderRadius: AppRadius.rSm,
-                              child: Container(
-                                constraints: const BoxConstraints(
-                                  minHeight: AppSpace.minTapTarget,
-                                ),
-                                alignment: Alignment.center,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpace.sm,
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (option.icon != null) ...[
-                                      Icon(
-                                        option.icon,
-                                        size: AppIconSize.small,
-                                        color: !enabled
-                                            ? c.textTertiary
-                                            : option.value == selected
-                                            ? c.brandInk
-                                            : c.textTertiary,
-                                      ),
-                                      const SizedBox(width: AppSpace.sm),
-                                    ],
-                                    Flexible(
-                                      child: Text(
-                                        option.label,
-                                        textAlign: TextAlign.center,
-                                        style: text.labelLarge?.copyWith(
-                                          color: !enabled
-                                              ? c.textTertiary
-                                              : option.value == selected
-                                              ? c.textPrimary
-                                              : c.textSecondary,
-                                        ),
-                                      ),
+          child: Flex(
+            direction: stack ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final option in options)
+                Flexible(
+                  fit: stack ? FlexFit.loose : FlexFit.tight,
+                  child: Semantics(
+                    button: true,
+                    enabled: enabled,
+                    selected: option.value == selected,
+                    label: option.label,
+                    onTap: enabled ? () => onSelect(option.value) : null,
+                    child: ExcludeSemantics(
+                      child: Material(
+                        color: option.value == selected
+                            ? c.surface
+                            : Colors.transparent,
+                        borderRadius: AppRadius.rSm,
+                        child: InkWell(
+                          onTap: enabled ? () => onSelect(option.value) : null,
+                          borderRadius: AppRadius.rSm,
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: AppSpace.minTapTarget,
+                            ),
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.sm,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (option.icon != null) ...[
+                                  Icon(
+                                    option.icon,
+                                    size: AppIconSize.small,
+                                    color: !enabled
+                                        ? c.textTertiary
+                                        : option.value == selected
+                                        ? c.brandInk
+                                        : c.textTertiary,
+                                  ),
+                                  const SizedBox(width: AppSpace.sm),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    option.label,
+                                    textAlign: TextAlign.center,
+                                    style: text.labelLarge?.copyWith(
+                                      color: !enabled
+                                          ? c.textTertiary
+                                          : option.value == selected
+                                          ? c.textPrimary
+                                          : c.textSecondary,
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ),
                       ),
                     ),
-                ],
-              );
-            },
+                  ),
+                ),
+            ],
           ),
         ),
         if (helper != null || errorText != null)
@@ -788,12 +786,17 @@ class AppCheckTile extends StatelessWidget {
                           padding: const EdgeInsets.only(top: AppSpace.xs),
                           child: GestureDetector(
                             onTap: onLink,
-                            child: Text(
-                              linkLabel!,
-                              style: text.labelMedium?.copyWith(
-                                color: c.brandInk,
-                                decoration: TextDecoration.underline,
-                                decorationColor: c.brandInk,
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              constraints: AppSpace.tapConstraints,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                linkLabel!,
+                                style: text.labelMedium?.copyWith(
+                                  color: c.brandInk,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: c.brandInk,
+                                ),
                               ),
                             ),
                           ),
@@ -1350,11 +1353,13 @@ class AppStepIndicator extends StatelessWidget {
                             ? () => onStepTapped!.call(i)
                             : null,
                         behavior: HitTestBehavior.opaque,
-                        child: Padding(
+                        child: Container(
+                          constraints: AppSpace.tapConstraints,
                           padding: EdgeInsetsDirectional.only(
                             end: i == steps.length - 1 ? 0 : AppSpace.sm,
                           ),
                           child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(

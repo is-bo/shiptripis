@@ -66,7 +66,7 @@ class TimeDiffRow extends StatelessWidget {
               label,
               style: text.labelMedium?.copyWith(color: c.textTertiary),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xs),
             if (shown == null)
               Text('—', style: text.bodyMedium)
             else if (!moved)

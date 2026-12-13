@@ -210,10 +210,7 @@ ThemeData buildAppTheme({
         foregroundColor: c.textOnInverse,
         disabledBackgroundColor: c.neutralSoft,
         disabledForegroundColor: c.textTertiary,
-        minimumSize: const Size(
-          AppSpace.minTapTarget,
-          AppSpace.minTapTarget + AppSpace.sm,
-        ),
+        minimumSize: AppSpace.buttonSize,
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.x3l),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
         textStyle: text.labelLarge,
@@ -227,10 +224,7 @@ ThemeData buildAppTheme({
         foregroundColor: c.textPrimary,
         disabledForegroundColor: c.textTertiary,
         side: BorderSide(color: c.hairlineStrong, width: 1.4),
-        minimumSize: const Size(
-          AppSpace.minTapTarget,
-          AppSpace.minTapTarget + AppSpace.sm,
-        ),
+        minimumSize: AppSpace.buttonSize,
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.x3l),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
         textStyle: text.labelLarge,
@@ -256,7 +250,7 @@ ThemeData buildAppTheme({
       ),
     ),
 
-    iconTheme: IconThemeData(color: c.textSecondary, size: 22),
+    iconTheme: IconThemeData(color: c.textSecondary, size: AppIconSize.large),
 
     // A selected chip is the brand fill with ink text, not the faint tint it
     // used to be: a choice has to read as chosen at a glance. The states are

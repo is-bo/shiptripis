@@ -610,8 +610,9 @@ class _NoticeAction extends StatelessWidget {
     child: InkWell(
       onTap: onPressed,
       borderRadius: AppRadius.rXs,
-      child: Padding(
-        // Keeps the 48 dp target without making the notice look like a form.
+      child: Container(
+        constraints: AppSpace.tapConstraints,
+        alignment: AlignmentDirectional.centerStart,
         padding: const EdgeInsets.symmetric(
           vertical: AppSpace.md,
           horizontal: AppSpace.xs,

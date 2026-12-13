@@ -51,10 +51,7 @@ class TermsCheckTile extends StatelessWidget {
         onTap: () => openLegalUrl(context, path),
         borderRadius: AppRadius.rSm,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSpace.minTapTarget,
-            minWidth: AppSpace.minTapTarget,
-          ),
+          constraints: AppSpace.tapConstraints,
           child: Align(
             widthFactor: 1,
             heightFactor: 1,

@@ -1,4 +1,5 @@
 /// Shared heading for account screens.
+library;
 
 import 'package:flutter/material.dart';
 

@@ -284,7 +284,7 @@ class StampChip extends StatelessWidget {
             children: [
               if (icon != null) ...[
                 Icon(icon, size: AppIconSize.small, color: tint),
-                const SizedBox(width: 5),
+                const SizedBox(width: AppSpace.xs),
               ],
               // Shrinks rather than clips. A stamp is a graphic, so scaling
               // it down a few percent on a narrow phone costs nothing —
@@ -475,7 +475,7 @@ class PostageStamp extends StatelessWidget {
                         color: c.sealSoft,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpace.xs),
                     Container(
                       width: width * 0.37,
                       height: width * 0.37,
@@ -492,7 +492,7 @@ class PostageStamp extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       denomination,
                       maxLines: 1,

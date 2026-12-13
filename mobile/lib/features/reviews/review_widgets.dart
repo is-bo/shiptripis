@@ -98,10 +98,7 @@ class ReviewsLink extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadius.rSm,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: AppSpace.minTapTarget,
-            minWidth: AppSpace.minTapTarget,
-          ),
+          constraints: AppSpace.tapConstraints,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

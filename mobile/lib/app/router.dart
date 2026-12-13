@@ -1145,7 +1145,7 @@ class RouteNotFoundScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.explore_off_rounded, size: 40),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             FilledButton(
               onPressed: () => context.goHome(),
               child: const Text('Wassla'),

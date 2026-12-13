@@ -164,7 +164,7 @@ class TravelerCandidateCard extends StatelessWidget {
                         size: AppIconSize.small,
                         color: c.attention,
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: AppSpace.xs),
                       Text(
                         traveler.rating.average!.toStringAsFixed(1),
                         style: text.labelMedium?.copyWith(
@@ -300,7 +300,7 @@ class TravelerCandidateCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpace.xs),
                     Icon(
                       Icons.chevron_right_rounded,
                       size: AppIconSize.small,

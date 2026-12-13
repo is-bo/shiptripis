@@ -483,8 +483,12 @@ abstract final class AppSpace {
   static const cardMargin = EdgeInsets.zero;
   static const iconGap = sm;
 
-  /// Minimum tappable size (WCAG 2.5.5 / Material). Enforced by AppTapTarget.
   static const minTapTarget = 48.0;
+  static const tapConstraints = BoxConstraints(
+    minWidth: minTapTarget,
+    minHeight: minTapTarget,
+  );
+  static const buttonSize = Size(minTapTarget, minTapTarget + sm);
 }
 
 abstract final class AppIconSize {

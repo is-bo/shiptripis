@@ -216,9 +216,10 @@ class _Badge extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         count > 9 ? '9+' : '$count',
-        style: Theme.of(
-          context,
-        ).textTheme.labelSmall?.copyWith(color: Colors.white, height: 1.1),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSecondary,
+          height: 1.1,
+        ),
       ),
     );
   }
@@ -278,8 +279,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   int _lines(BuildContext context) {
     if (subtitle == null ||
         showBack ||
-        MediaQuery.orientationOf(context) == Orientation.landscape)
+        MediaQuery.orientationOf(context) == Orientation.landscape) {
       return 1;
+    }
     final style = Theme.of(context).textTheme.headlineSmall!;
     final width =
         MediaQuery.sizeOf(context).width -

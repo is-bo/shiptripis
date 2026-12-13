@@ -846,7 +846,8 @@ class _DelaySheetState extends ConsumerState<_DelaySheet> {
                 _error = null;
                 _tooLate = false;
               }),
-        child: Padding(
+        child: Container(
+          constraints: AppSpace.tapConstraints,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.md,
             vertical: AppSpace.sm,

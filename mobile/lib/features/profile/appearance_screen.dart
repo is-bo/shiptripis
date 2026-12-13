@@ -85,7 +85,7 @@ class AppearanceScreen extends ConsumerWidget {
                             color: c.brandInk,
                           )
                         else
-                          const SizedBox(width: 20),
+                          const SizedBox(width: AppIconSize.medium),
                       ],
                     ),
                   ),

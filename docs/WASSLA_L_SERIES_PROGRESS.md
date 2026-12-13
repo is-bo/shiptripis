@@ -210,6 +210,15 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
 
+### Mobile design system (2026-12-13)
+
+- Contract as built — Flutter visual changes only. [Phase record](PHASE_MOBILE_DESIGN.md).
+- Left for a later package — none. Owner review pending on PR #190.
+- Switches added and their defaults — none.
+- Deviations from the plan — Ismail requested `next-phase` and a review stop.
+- Tests — five new checks for type, contrast and layout. [Screenshot comparisons](screenshots/design/README.md).
+- Known limits — captures use Flutter widget tests and synthetic data.
+
 ### L1A. Backend cleanup, including Railway removal
 
 - Contract as built (names that differ from the plan): no tombstones. Every removed route answers
