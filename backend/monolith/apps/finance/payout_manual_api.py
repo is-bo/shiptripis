@@ -75,13 +75,17 @@ class EvidenceReadView(StaffSessionMixin, ProfileView):
         return response
 
 
+class RevealInput(StrictInput):
+    reason = serializers.CharField(max_length=500, required=False, default="")
+
+
 class RevealView(StaffSessionMixin, ProfileView):
     permission_classes = [IsVerifiedStaff]
 
     def post(self, request, reference):
-        data = StrictInput(data=request.data)
+        data = RevealInput(data=request.data)
         data.is_valid(raise_exception=True)
-        response = Response(reveal_profile(actor=request.user, reference=reference))
+        response = Response(reveal_profile(actor=request.user, reference=reference, **data.validated_data))
         response["Cache-Control"] = "no-store, private"
         return response
 

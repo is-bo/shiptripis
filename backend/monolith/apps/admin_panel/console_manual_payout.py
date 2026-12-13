@@ -269,7 +269,8 @@ def manual_detail(request, payout):
         try:
             if action == "reveal" and profile:
                 revealed = reveal_profile(
-                    actor=request.user, reference=profile.public_reference
+                    actor=request.user, reference=profile.public_reference,
+                    reason=request.POST.get("reason", ""),
                 )
             elif action == "proof" and profile and profile.evidence_id:
                 body, mime = read_evidence(
