@@ -72,3 +72,4 @@ Independent review of `a68299cf` complete. All 21 review items passed CI, includ
 ## Final review of 43436f93
 
 - [x] 1. Require fresh email proof after repeated failed sign-ins and resets (#183)
+- [x] 2. Require a stable request ID for every staff refund (#184)

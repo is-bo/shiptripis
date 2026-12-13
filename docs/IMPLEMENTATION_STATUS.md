@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Require a stable request ID for every staff refund (2026-12-13)
+
+See the [phase record](PHASE_FINAL_REFUND_REQUESTS.md).
+
 ## Require fresh email proof after repeated failed sign-ins and resets (2026-12-13)
 
 See the [phase record](PHASE_FINAL_EMAIL_CHALLENGE.md).

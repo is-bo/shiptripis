@@ -122,6 +122,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review 20 | Explain photo and retention rules in all three languages | Codex | | merged | `codex/retention-copy` | #181 | `c67ba2b3` | `docs/PHASE_REVIEW_RETENTION_COPY.md` |
 | Review 21 | Specify restricted account access and unresolved cases | Codex | | merged | `codex/staged-deletion-boundaries` | #182 | `7eb5450e` | `docs/PHASE_REVIEW_DELETION_PLAN.md` |
 | Final 1 | Require fresh email proof after repeated failed sign-ins and resets | Codex | | merged | `codex/sign-in-email-challenge` | #183 | `b76b1ba5` | `docs/PHASE_FINAL_EMAIL_CHALLENGE.md` |
+| Final 2 | Require a stable request ID for every staff refund | Codex | | merged | `codex/require-refund-request-id` | #184 | `8155b091` | `docs/PHASE_FINAL_REFUND_REQUESTS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
