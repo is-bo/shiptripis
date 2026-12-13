@@ -374,7 +374,7 @@ def apply_transfer_accepted(operation, snapshot) -> None:
             failure_code="",
             retry_after=None,
             last_request_at=now,
-            last_observed_at=now,
+            last_observed_at=max(now, current.last_observed_at or now),
             observation_generation=int(current.observation_generation) + 1,
         )
         if first_acceptance:
@@ -396,12 +396,15 @@ def apply_transfer_observation(operation, snapshot) -> str:
         current = PayoutProviderOperation.objects.select_for_update(no_key=True).get(
             pk=operation.pk
         )
-        if current.last_observed_at and current.last_observed_at > now:
-            return "superseded_by_newer_observation"
         if current.provider_object_id and current.provider_object_id != snapshot.transfer_id:
             raise ProviderError("Stripe returned a different transfer for this operation identity.")
         reversed_now = int(snapshot.amount_reversed_minor)
-        if reversed_now < current.amount_reversed_minor:
+        # Observation times can cross while waiting for the payout lock.
+        # A higher cumulative reversal is always new money evidence.
+        if reversed_now < current.amount_reversed_minor or (
+            reversed_now == current.amount_reversed_minor
+            and current.last_observed_at and current.last_observed_at > now
+        ):
             return "superseded_by_newer_observation"
         PayoutProviderOperation.objects.filter(pk=current.pk).update(
             provider_object_id=snapshot.transfer_id,
@@ -409,7 +412,7 @@ def apply_transfer_observation(operation, snapshot) -> str:
             amount_reversed_minor=reversed_now,
             balance_transaction_id=snapshot.balance_transaction_id[:255],
             destination_payment_id=snapshot.destination_payment[:255],
-            last_observed_at=now,
+            last_observed_at=max(now, current.last_observed_at or now),
             observation_generation=int(current.observation_generation) + 1,
             reconciled_at=now,
         )

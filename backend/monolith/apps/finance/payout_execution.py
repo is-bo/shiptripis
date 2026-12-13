@@ -1654,8 +1654,12 @@ def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: in
     from .payout_profiles import require_capabilities
     from .services import schedule_job
 
-    require_capabilities(actor, "retry_payouts", "view_payouts")
+    from django.contrib.auth import get_user_model
+
     with transaction.atomic():
+        # Revocation locks the same account. Serialize it with the entire retry.
+        actor = get_user_model().objects.select_for_update(no_key=True).filter(pk=actor.pk).first()
+        require_capabilities(actor, "retry_payouts", "view_payouts")
         payout, _, _ = _lock_payout_aggregate(payout_id)
         refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
         reason = reason.strip()

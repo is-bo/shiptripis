@@ -580,6 +580,12 @@ class TestBankPayoutFailure:
                 admin_retry_bank_payout(actor=actor, reason="Reviewed", **args)
         with pytest.raises(PayoutBlocked, match="reason"):
             admin_retry_bank_payout(actor=scenario.admin, reason="  ", **args)
+        # A stale authenticated staff instance cannot restore revoked authority.
+        admins = type(scenario.admin).objects.filter(pk=scenario.admin.pk)
+        admins.update(is_active=False)
+        with pytest.raises(PermissionDenied):
+            admin_retry_bank_payout(actor=scenario.admin, reason="Reviewed", **args)
+        admins.update(is_active=True)
         assert not AdminAuditLog.objects.filter(action="payout.bank_payout_retry").exists()
         admin_retry_bank_payout(actor=scenario.admin, reason="Bank confirmed correction", **args)
         _assert_rearmed(job)
@@ -895,6 +901,29 @@ class TestWorker:
         higher = replace(original, amount_reversed_minor=1500)
         apply_transfer_accepted(operation, higher)
         assert apply_transfer_observation(operation, higher) == "transfer_observed"
+        assert balances(payout.deal_id)[LedgerAccount.CONNECT_FUNDS] == 4500
+        assert_balanced(payout.deal_id)
+
+    def test_higher_reversal_survives_observations_that_finish_out_of_order(self, world):
+        from dataclasses import replace
+        from apps.finance.payout_reconciliation import apply_transfer_accepted, apply_transfer_observation
+
+        _, payout, _, _ = world
+        gateway = FakeConnect()
+        drive(payout, gateway)
+        operation = PayoutProviderOperation.objects.get(kind="transfer_create")
+        original = gateway.retrieve_transfer(operation.provider_object_id)
+        later = timezone.now() + timedelta(seconds=10)
+        PayoutProviderOperation.objects.filter(pk=operation.pk).update(last_observed_at=later)
+        assert apply_transfer_observation(operation, original) == "superseded_by_newer_observation"
+        higher = replace(original, amount_reversed_minor=1000)
+        assert apply_transfer_observation(operation, higher) == "transfer_reversed"
+        operation.refresh_from_db()
+        assert operation.last_observed_at == later
+        apply_transfer_accepted(operation, replace(original, amount_reversed_minor=1500))
+        operation.refresh_from_db()
+        assert operation.last_observed_at == later
+        assert operation.amount_reversed_minor == 1500
         assert balances(payout.deal_id)[LedgerAccount.CONNECT_FUNDS] == 4500
         assert_balanced(payout.deal_id)
 
