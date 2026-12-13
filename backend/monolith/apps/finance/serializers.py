@@ -538,7 +538,7 @@ class RefundRequestSerializer(serializers.Serializer):
     attempt_id = serializers.IntegerField(min_value=1)
     amount_eur_cents = serializers.IntegerField(min_value=1)
     reason = serializers.ChoiceField(choices=PaymentRefund.STAFF_REASONS)
-    request_id = serializers.UUIDField(required=False)
+    request_id = serializers.UUIDField()
 
 
 class ManualRefundSettleSerializer(serializers.Serializer):

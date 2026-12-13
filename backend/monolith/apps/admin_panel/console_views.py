@@ -2583,7 +2583,7 @@ def refund_request(request, attempt_id: int):
                 attempt_id=attempt.pk,
                 amount_eur_cents=form.amount_eur_cents(),
                 reason=form.cleaned_data["reason"],
-                idempotency_key=str(form.cleaned_data["request_id"]),
+                idempotency_key=form.cleaned_data["request_id"],
             )
             messages.success(request, "The refund request is recorded and audited.")
             return redirect("admin_console:refund-detail", pk=refund.pk)

@@ -17,6 +17,8 @@ that forgot its own gate still cannot act.
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -135,7 +137,7 @@ def resolve_dispute(
 
 def request_refund(
     *, actor, attempt_id: int, amount_eur_cents: int, reason: str,
-    idempotency_key: str | None = None, order_id: int | None = None,
+    idempotency_key: UUID, order_id: int | None = None,
 ):
     """Ask for a refund of one captured payment. ``reason`` is a refund reason code."""
 
@@ -145,24 +147,15 @@ def request_refund(
     _require(actor, "issue_refunds")
     if order_id is None:
         order_id = PaymentAttempt.objects.values_list("order_id", flat=True).get(pk=attempt_id)
-    with transaction.atomic():
-        refund = create_refund(
-            standalone=True,
-            idempotency_key=idempotency_key,
-            order_id=order_id,
-            attempt_id=attempt_id,
-            amount_eur_cents=amount_eur_cents,
-            reason=reason,
-            requested_by_id=actor.pk,
-        )
-        record_admin_action(
-            actor=actor,
-            action="refund.requested",
-            target=refund,
-            after={"status": refund.status, "amount_eur_cents": refund.amount_eur_cents},
-            reason=reason,
-        )
-    return refund
+    return create_refund(
+        standalone=True,
+        idempotency_key=idempotency_key,
+        order_id=order_id,
+        attempt_id=attempt_id,
+        amount_eur_cents=amount_eur_cents,
+        reason=reason,
+        requested_by_id=actor.pk,
+    )
 
 
 # --- background jobs (moved from `console_views.background_job_*`) -----------------

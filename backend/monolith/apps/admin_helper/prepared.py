@@ -533,7 +533,8 @@ def confirm(*, request, action_id, reason: str) -> Decision | None:
         extra = {"confirmed_reason": reason} if entry.reason_in_metadata else {}
         try:
             with transaction.atomic(), audit_via(marker(prepared.key_id, prepared.pk, **extra)):
-                done = entry.run(request.user, obj, cleaned, reason, prepared.basis)
+                basis = {**prepared.basis, "prepared_action_id": prepared.pk}
+                done = entry.run(request.user, obj, cleaned, reason, basis)
         except actions.domain_errors() as exc:
             refused = actions.refusal_of(exc)
             return _fail(prepared, refused.code, _sentence(refused.message), reason=reason, at=now)
