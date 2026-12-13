@@ -763,6 +763,40 @@ class DisputeEvidenceTests(TestCase):
                 text="   ",
             )
 
+    def test_resolution_during_upload_rejects_and_removes_the_photo(self):
+        from apps.disputes.services import _StoredFile, add_evidence
+
+        def upload_then_resolve(**kwargs):
+            resolve_dispute(
+                dispute_id=self.dispute.pk,
+                admin_actor_id=self.scenario.admin.pk,
+                resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
+            )
+            return _StoredFile("private", "disputes/new.jpg", "image/jpeg", 42, "a" * 64)
+
+        with (
+            patch("apps.disputes.services._store_evidence_photo", side_effect=upload_then_resolve),
+            patch("apps.disputes.services.store_for_bucket") as store,
+            self.assertRaises(DisputeError) as refused,
+        ):
+            add_evidence(
+                dispute_id=self.dispute.pk,
+                actor_id=self.scenario.sender.pk,
+                kind=DisputeEvidence.Kind.PHOTO,
+                upload=object(),
+            )
+        assert refused.exception.code == "dispute_not_active"
+        store.return_value.delete.assert_called_once_with("disputes/new.jpg")
+        self.dispute.refresh_from_db()
+        assert self.dispute.status == Dispute.Status.RESOLVED
+        assert not self.dispute.evidence.exists()
+        assert not DisputeEvent.objects.filter(
+            dispute=self.dispute, kind=DisputeEvent.Kind.EVIDENCE_ADDED
+        ).exists()
+        assert not DealEvent.objects.filter(
+            deal=self.scenario.deal, kind=DealEvent.Kind.DISPUTE_EVIDENCE_ADDED
+        ).exists()
+
     def test_evidence_is_refused_once_the_dispute_is_resolved(self):
         from apps.disputes.services import add_evidence
 
