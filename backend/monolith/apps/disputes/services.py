@@ -44,7 +44,7 @@ from django.db import transaction
 from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 
-from apps.admin_panel.permissions import refuse_own_subject
+from apps.admin_panel.permissions import has_admin_permission, refuse_own_subject, users_with_admin_permission
 from apps.parcels import tracking
 from apps.core.event_resources import deal_resources
 from apps.core.financial_locks import (
@@ -1063,11 +1063,16 @@ def evidence_download_url(*, evidence_id: int, actor_id: int, is_staff: bool) ->
         pk=evidence_id
     )
     deal = evidence.dispute.deal
-    if not is_staff and actor_id not in (deal.sender_id, deal.traveler_id):
+    if is_staff:
+        reviewer = users_with_admin_permission("view_evidence").filter(pk=actor_id).first()
+        if not reviewer or not has_admin_permission(reviewer, "view_disputes"):
+            raise NotAuthorized("Private evidence access is required.")
+        refuse_own_subject(actor_id, deal.sender_id, deal.traveler_id)
+    elif actor_id not in (deal.sender_id, deal.traveler_id):
         raise NotAuthorized("This evidence belongs to someone else's delivery.")
     from apps.core.case_retention import delivery_media_expired
 
-    if evidence.media_deleted_at is not None or delivery_media_expired(deal=deal):
+    if evidence.media_deleted_at is not None or delivery_media_expired(deal=deal, staff_review=is_staff):
         raise EvidenceDeleted("This file was deleted after the retention period.")
     if not evidence.storage_key:
         raise DisputeError(

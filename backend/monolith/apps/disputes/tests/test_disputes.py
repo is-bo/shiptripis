@@ -712,6 +712,38 @@ class DisputeEvidenceTests(TestCase):
         assert response["Cache-Control"] == "no-store"
         assert response["Referrer-Policy"] == "no-referrer"
 
+    @patch("apps.disputes.services.store_for_bucket")
+    def test_broken_settings_hide_member_links_but_preserve_authorized_review(self, store):
+        from django.utils import timezone
+
+        from apps.admin_helper.tests.world import make_staff
+        from apps.admin_panel.permissions import AdminRole
+        from apps.core.business_settings import NoActiveBusinessSettings
+        from apps.disputes.services import EvidenceDeleted, evidence_download_url
+
+        evidence = DisputeEvidence.objects.create(
+            dispute=self.dispute, submitted_by=self.scenario.sender,
+            kind=DisputeEvidence.Kind.PHOTO, content_type="image/jpeg",
+            storage_bucket="evidence", storage_key="disputes/evidence.jpg",
+        )
+        Deal.objects.filter(pk=self.scenario.deal.pk).update(status="cancelled", cancelled_at=timezone.now())
+        staff = make_staff("review@example.test", AdminRole.TRUST)
+        store.return_value.presigned_get.return_value = "https://signed.invalid/private"
+
+        def link(actor, *, review):
+            return evidence_download_url(evidence_id=evidence.pk, actor_id=actor.pk, is_staff=review)
+
+        with patch("apps.core.case_retention.retention_days", side_effect=NoActiveBusinessSettings):
+            with self.assertRaises(EvidenceDeleted):
+                link(self.scenario.sender, review=False)
+            with self.assertRaises(NotAuthorized):
+                link(self.scenario.outsider, review=True)
+            assert link(staff, review=True) == "https://signed.invalid/private"
+            DisputeEvidence.objects.filter(pk=evidence.pk).update(media_deleted_at=timezone.now())
+            with self.assertRaises(EvidenceDeleted):
+                link(staff, review=True)
+        store.assert_called_once()
+
     def test_a_party_may_add_text_evidence(self):
         from apps.disputes.services import add_evidence
 

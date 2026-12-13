@@ -2217,6 +2217,7 @@ def dispute_evidence(request, pk: int, evidence_id: int):
     record_admin_action(
         actor=request.user,
         action="dispute.evidence_viewed",
+        reason="Review dispute evidence",
         target=evidence,
         metadata={"kind": evidence.kind, "content_type": evidence.content_type},
     )
