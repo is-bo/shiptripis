@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Bound identity photo uploads and decoding (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_KYC_IMAGE_SIZE.md).
+
 ## Retain audited dinar payout details (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_DINAR_DETAILS.md).

@@ -110,6 +110,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review 8 | Manage preservation orders in the console | Codex | | merged | `codex/preservation-orders` | #169 | `a24256c3` | `docs/PHASE_REVIEW_PRESERVATION_ORDERS.md` |
 | Review 9 | Keep held files from blocking cleanup | Codex | | merged | `codex/fair-media-purge` | #170 | `f3268ff4` | `docs/PHASE_REVIEW_FAIR_PURGE.md` |
 | Review 10 | Retain audited dinar payout details | Codex | | merged | `codex/dzd-retained-details` | #171 | `a2648403` | `docs/PHASE_REVIEW_DINAR_DETAILS.md` |
+| Review 11 | Bound identity photo uploads and decoding | Codex | | merged | `codex/kyc-photo-size` | #172 | `b117a7ab` | `docs/PHASE_REVIEW_KYC_IMAGE_SIZE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
