@@ -471,8 +471,12 @@ class _PassportCard extends StatelessWidget {
                     const SizedBox(height: AppSpace.lg),
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final width =
-                            (constraints.maxWidth - AppSpace.lg * 2) / 3;
+                        final labelSize = MediaQuery.textScalerOf(
+                          context,
+                        ).scale(text.labelSmall!.fontSize!);
+                        final width = constraints.maxWidth < labelSize * 21
+                            ? constraints.maxWidth
+                            : (constraints.maxWidth - AppSpace.lg * 2) / 3;
                         return Wrap(
                           spacing: AppSpace.lg,
                           runSpacing: AppSpace.lg,
@@ -619,12 +623,7 @@ class _PassportFact extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpace.xs),
-          Text(
-            value,
-            style: text.titleSmall?.copyWith(color: c.textOnInverse),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+          Text(value, style: text.titleSmall?.copyWith(color: c.textOnInverse)),
         ],
       ),
     );

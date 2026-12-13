@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/design/theme.dart';
+import 'package:shiptrip/design/tokens.dart';
 
 import '../support/harness.dart';
-import 'package:shiptrip/design/tokens.dart';
 
 void main() {
   testWidgets('large choices wrap and retain 48 dp targets in a narrow form', (

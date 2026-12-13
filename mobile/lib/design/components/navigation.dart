@@ -276,39 +276,41 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize =>
       Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
-  int _lines(BuildContext context) {
-    if (subtitle == null ||
-        showBack ||
-        MediaQuery.orientationOf(context) == Orientation.landscape) {
+  int _lineLimit(BuildContext context) {
+    if (showMark ||
+        titleLeading != null ||
+        MediaQuery.orientationOf(context) == Orientation.landscape ||
+        MediaQuery.viewInsetsOf(context).bottom > 0) {
       return 1;
     }
-    final style = Theme.of(context).textTheme.headlineSmall!;
-    final width =
-        MediaQuery.sizeOf(context).width -
-        AppSpace.gutter -
-        AppSpace.sm -
-        actions.length * AppSpace.minTapTarget;
-    final painter = TextPainter(
-      text: TextSpan(text: title, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 4,
-    )..layout(maxWidth: width.clamp(0, double.infinity));
-    final lines = painter.computeLineMetrics().length;
-    painter.dispose();
-    return lines.clamp(1, 4);
+    return showBack ? 2 : 4;
   }
 
   double toolbarHeight(BuildContext context) {
     final theme = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
+    final titleStyle = theme.headlineSmall!;
+    final limit = _lineLimit(context);
     double line(TextStyle style) =>
         (scaler.scale(style.fontSize!) * style.height!).ceilToDouble();
-    final height =
-        line(theme.headlineSmall!) * _lines(context) +
-        (subtitle == null ? 0 : line(theme.bodySmall!)) +
-        AppSpace.sm;
-    return height.clamp(kToolbarHeight, double.infinity);
+    var height = line(titleStyle);
+    if (limit > 1) {
+      final width =
+          MediaQuery.sizeOf(context).width -
+          (showBack || leading != null ? kToolbarHeight : AppSpace.gutter) -
+          AppSpace.sm -
+          actions.length * AppSpace.minTapTarget;
+      final painter = TextPainter(
+        text: TextSpan(text: title, style: titleStyle),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: limit,
+      )..layout(maxWidth: width.clamp(0, double.infinity));
+      height = painter.height.ceilToDouble();
+      painter.dispose();
+    }
+    if (subtitle != null) height += line(theme.bodySmall!);
+    return (height + AppSpace.sm).clamp(kToolbarHeight, double.infinity);
   }
 
   @override
@@ -334,7 +336,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               title,
               style: text.headlineSmall,
               textScaler: MediaQuery.textScalerOf(context),
-              maxLines: _lines(context),
+              maxLines: _lineLimit(context),
               overflow: TextOverflow.ellipsis,
             ),
           ),

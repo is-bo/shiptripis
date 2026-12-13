@@ -1336,10 +1336,21 @@ class AppStepIndicator extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final showLabels = constraints.maxWidth / steps.length >= 78;
-          return Row(
+          final labelSize = MediaQuery.textScalerOf(
+            context,
+          ).scale(text.labelSmall!.fontSize!);
+          final columns =
+              showLabels && constraints.maxWidth / steps.length < labelSize * 6
+              ? (steps.length / 2).ceil()
+              : (constraints.maxWidth / AppSpace.minTapTarget).floor().clamp(
+                  1,
+                  steps.length,
+                );
+          return Wrap(
             children: [
               for (var i = 0; i < steps.length; i++)
-                Expanded(
+                SizedBox(
+                  width: constraints.maxWidth / columns,
                   // Only a step the form offers gets an identity of its own.
                   // Wrapping the whole row in `ExcludeSemantics` announced the
                   // progress correctly and threw the navigation away with it.
@@ -1375,8 +1386,6 @@ class AppStepIndicator extends StatelessWidget {
                                 const SizedBox(height: AppSpace.sm),
                                 Text(
                                   steps[i],
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: text.labelSmall?.copyWith(
                                     color: i == currentIndex
                                         ? c.textPrimary
