@@ -74,6 +74,7 @@ urlpatterns = [
     # L14, spec 19.2. Streamed CSV downloads, `export_finance` only.
     path("finance/exports/", finance_exports, name="finance-exports"),
     path("", views.overview, name="overview"),
+    path("work-emails/", views.staff_alerts, name="staff-alerts"),
     # L15, spec 20. The AI helper's keys: created behind a fresh two-step code,
     # shown once, stopped by their admin or by a Super Admin.
     path(

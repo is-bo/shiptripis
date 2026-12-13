@@ -14,6 +14,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
+from apps.admin_panel.staff_alerts import run_due as run_staff_alerts
 from apps.core.ops_snapshot import log_ops_snapshot
 from apps.finance.jobs import requeue_stuck_jobs, run_due_jobs
 from apps.notifications.outbox import dispatch_due_messages
@@ -48,6 +49,10 @@ class Command(BaseCommand):
             # recipient with no account and no way to ask again.
             dispatched = dispatch_due_messages(limit=options["limit"])
             push_results = consume_fcm_results(limit=options["limit"])
+            try:
+                run_staff_alerts()
+            except Exception as exc:  # noqa: BLE001 - alerts never stop money jobs
+                self.stderr.write(f"staff alerts failed: {exc!r}")
             if report.claimed or dispatched or push_results:
                 self.stdout.write(
                     f"claimed={report.claimed} succeeded={report.succeeded} "
