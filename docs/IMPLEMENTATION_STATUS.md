@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Verify all 14 checks on the combined branch (2026-12-13)
+
+See the [phase record](PHASE_FINAL_COMBINED_CI.md).
+
 ## Require a stable request ID for every staff refund (2026-12-13)
 
 See the [phase record](PHASE_FINAL_REFUND_REQUESTS.md).
