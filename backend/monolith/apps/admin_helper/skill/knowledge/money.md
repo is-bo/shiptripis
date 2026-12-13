@@ -152,7 +152,7 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - Automatic execution needs ALL: deployment flags (payout profiles, Stripe Connect, Connect payouts on) AND the setting `payments.payout.auto_stripe_enabled` (seeded false). Otherwise payouts wait (checked every 6 h). No manual "Pay" button exists on this rail.
 - Account readiness is re-read before sending (reused up to 15 min). Not ready: deferred, retried.
 - Unknown outcome (timeout) is never resent blindly; the same idempotency key is replayed within 23 h or Finance investigates.
-- Retry by staff: capability `retry_payouts`, only on a `failed` bank payout with a completed transfer, no Finance hold, nothing unknown, no live bank payout. Errors: "Only a failed bank payout can be retried.", "A Finance hold is active.", "This payout changed while the page was open."
+- Staff must have `retry_payouts` and `view_payouts`, give an audited reason and have no part in the delivery. Only staff can retry after a bank rejection. Retry only on a `failed` bank payout with a completed transfer, no Finance hold, nothing unknown, no live bank payout. Errors: "Only a failed bank payout can be retried.", "A Finance hold is active.", "This payout changed while the page was open."
 - Bank payout stages: planned, committed, unknown, pending, in_transit, paid, failed, canceled, returned.
 <!-- src: finance/payout_execution.py, payout_accounts.py, config/settings/connect.py -->
 

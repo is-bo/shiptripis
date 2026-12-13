@@ -69,7 +69,7 @@ See settings-and-helper.md for every setting.
 - Parcels: title, description, category, weight, size, declared value, one photo, pickup and delivery places, handling notes.
 - Locations: coarse place for everyone; exact addresses only for the parties after funding.
 - Recipient (no account): name, email, optional phone, delivery note, collected after funding.
-- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute text, photos and videos.
+- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute notes and photos.
 - Money: payment and refund records, provider references, ledger, payout records. Payout destination for DZD: CCP account numbers and a cheque photo, numbers encrypted.
 - Technical: a push token per phone, audit rows of staff actions, AI helper call log (30 days).
 - Cards: Wassla never handles card numbers. The sender pays on the provider's hosted page.
@@ -98,8 +98,11 @@ See admin-console.md for the role table.
 ## How long is data kept? Can a user delete their account?
 - Use Profile > "Delete account" in the app or the /delete-account web page (see accounts-and-verification). Direct access and correction requests to the support mailbox on the website.
 - Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; unclaimed parcel photos are reclaimable after 48 hours; notifications, audit rows and ledger rows are never deleted.
-- Financial, safety and dispute records are kept (the privacy page says they may need to stay for legal reasons).
-- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). ID and ticket photos keep their fixed 90 days from the decision.
+- Financial, safety and dispute records may remain for legal reasons.
+- You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.
+- Vous pouvez joindre des notes et des photos fixes à un litige. Nous conservons normalement les photos de livraison, les messages, les justificatifs de paiement et les coordonnées du dossier pendant 90 jours après la clôture de la dernière livraison, du dernier incident, litige, remboursement ou versement lié au dossier. Chaque délai peut être prolongé. En cas de paiement par carte, nous conservons ces données au moins 180 jours après le dernier paiement par carte. Un dossier en cours, une contestation bancaire ou une obligation de conservation peut retarder leur suppression.
+- يمكنك إرفاق ملاحظات وصور ثابتة بالنزاع. نحتفظ عادةً بصور التوصيل والمحادثات وإثباتات الدفع وبيانات التواصل الخاصة بالملف لمدة 90 يومًا بعد إغلاق آخر عملية توصيل أو بلاغ أو نزاع أو استرداد أو تحويل أرباح مرتبط بالملف. قد تطول كل مدة. عند الدفع بالبطاقة، نحتفظ بهذه البيانات لمدة 180 يومًا على الأقل بعد آخر دفعة بالبطاقة. قد يتأخر الحذف بسبب ملف مفتوح أو اعتراض على عملية دفع أو أمر بحفظ البيانات.
+- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
 <!-- src: core/retention_policy.py, finance/management/commands/prune_scheduled_jobs.py, admin_helper/calls.py, notifications/management/commands/prune_push_devices.py, config/settings/base.py, web/privacy.html -->
 
 ## What security measures protect the system? (in plain words)
@@ -123,7 +126,7 @@ See admin-console.md for the role table.
 - Delivery code: belongs to the recipient; the traveler cannot get it; locked 30 minutes after pickup.
 - Money held: the sender pays before pickup; payout waits 48 hours after delivery; a dispute freezes payout.
 - Blind two-way reviews (1 to 5, 14-day window, hidden until both rate or the window ends) plus staff moderation of reported reviews.
-- Reports: problem reports, no-show reports (staff decide), disputes with photo and video evidence.
+- Reports: problem reports, no-show reports (staff decide), disputes with notes and photos.
 - Sender declarations: five ticks (description accurate, item legal, no prohibited goods, value accurate, customs understood).
 - Staff can ban a user, hide a profile, pause a journey.
 - Not claimed by the app: insurance or a guarantee. The home page says these checks "are not an insurance policy".

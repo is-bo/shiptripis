@@ -44,7 +44,7 @@ Not on any console form either: matching limits, ranking weights, distance bands
 
 ## How long is personal data kept?
 - Under Business settings, open Data retention. Delivery photos, chat messages and attachments, payment evidence and contact details each default to 90 days. Check the four current periods there.
-- Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. ID and ticket photos keep their fixed 90 days from the decision.
+- Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
 - Enter all four periods in whole days (90 to 36,500). Give a reason without personal details and confirm. Shorter periods can permanently erase existing data at the next cleanup. If settings changed, reload and review them first. The staff API cannot activate retention changes.
 - Invalid periods pause cleanup for these four categories. The helper cannot see or change the active periods.
 <!-- src: core/retention_policy.py, admin_panel/console_forms.py, admin_panel/console_views.py, admin_panel/views.py -->
@@ -113,7 +113,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | cancellation.sender_late_platform_fee_bps | Wassla share of its base fee kept on a late cancel | 100% | 0 to 100% |
 | disputes.max_evidence_items | Files per dispute | 20 | 1 to 200 |
 | disputes.max_evidence_bytes | Evidence size limit | 26,214,400 bytes (25 MB) | 1 KB to 512 MB |
-| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp, mp4, quicktime | list, at most 64 |
+| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp for new photo uploads, regardless of wider stored settings | list, at most 64 |
 | disputes.partial_split_fee_mode | Fee on a partial split | proportional | proportional or platform_waives |
 | ratings.review_window_seconds | Time to review after delivery | 1,209,600 s (14 days) | 1 h to 365 days |
 | ratings.max_comment_length | Comment characters | 1,000 | 1 to 4,000 |

@@ -74,9 +74,10 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 ## How does a member delete their account?
 - In the app: Profile > "Delete account" (under Sign out). On the web: the page /delete-account (English, French, Arabic) gives the steps and the email route (contact@wassla.eu, subject "Delete my account").
 - It is refused while anything is open, each listed in the app: a delivery not closed, an open dispute, a payout or refund not yet reached them, an open parcel request, a published or under-way trip. The member finishes or cancels those first; deletion never cancels anything or moves money.
+- A preservation order blocks erasure. Google-only accounts must sign in again with the same Google account. The server checks identity and accepts a token issued within the last five minutes.
 - The password is asked when the account has one (`password_incorrect` if wrong). An account with Sign in with Apple confirms with Apple on an iPhone; the server revokes Apple's token first, and if Apple refuses or cannot be reached nothing is deleted. On Android such an account is told to delete from an iPhone or write to support.
 - Deleting is immediate and permanent: every session ends; name, email (replaced by an address that cannot receive mail, so the real email can sign up again), phone, region, language, password, Google and Apple links, sign-in and email codes, push devices, inbox, notification settings, route alerts, public profile and profile photo (the stored image too) are erased; pending emails are cancelled.
-- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat.
+- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat. The case retention periods still apply. See settings-and-helper.
 - Staff accounts cannot be deleted from the app (`staff_account`).
 <!-- src: backend/monolith/apps/accounts/deletion.py, apple_revoke.py, views.py (AccountDeletionView), mobile/lib/features/profile/delete_account_screen.dart, web/delete-account.html -->
 

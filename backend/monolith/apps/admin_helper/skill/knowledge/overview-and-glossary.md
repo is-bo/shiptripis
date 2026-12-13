@@ -146,7 +146,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Dispute categories: `not_delivered`, `damaged`, `wrong_item`, `late`, `no_show`, `payment`, `other`.
 - Dispute opened by: `sender`, `traveler` or `admin`.
 - Dispute resolutions: `full_sender_refund`, `full_traveler_payout`, `partial_split` (fee mode "proportional").
-- Evidence kinds: `text`, `photo`, `video`. Up to 20 items and 25 MB each (26,214,400 bytes) by default (Settings: disputes).
+- Evidence kinds: `text` and `photo`. Up to 20 items and 25 MiB each (26,214,400 bytes) by default (Settings: disputes).
 - A shipment problem is a report on a delivery. It can be open, escalated, acknowledged or closed. No-shows, refusals, mismatches and parcel incidents go directly to staff. Parcel value claims and their outcomes are separate from financial decisions. See problems-and-disputes.md for the kinds and eligibility rules.
 - No-show: one party did not turn up. Staff record who (`sender` or `traveler`); there is no automatic risk scoring. A verified traveler no-show refunds the sender in full by default (staff can override).
 - Handover code: pickup code (sender to traveler) and delivery code (recipient to traveler). Length 8 (Crockford base32), 5 wrong tries lock it for 900 s, up to 3 lockouts, then it locks; also at most 12 tries per hour (Settings: handover). Only the sender can ask for a new code. Statuses: `buffered`, `active`, `used`, `locked`, `superseded` (replaced by a rotation), `cancelled`. Attempt results: `succeeded`, `mismatch`, `not_available`, `locked`, `rate_limited`, `not_authorized`, `wrong_state`.
