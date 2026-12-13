@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Protect legitimate sign-ins and retire old staff sessions (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_ACCESS_AND_RETURNS.md).
+
 ## Verify Google identity again before deletion (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_GOOGLE_PROOF.md).
