@@ -870,6 +870,36 @@ void main() {
     },
   );
 
+  testWidgets('a parcel route offer keeps pickup first in Arabic', (
+    tester,
+  ) async {
+    final container = await _boot(
+      tester,
+      _Server(),
+      member: true,
+      store: _Store(locale: 'ar'),
+      size: const Size(360, 700),
+    );
+    final router = _router(container);
+    router.push('/requests/new');
+    await _settle(tester);
+    final top = router.routerDelegate.navigatorKey.currentContext!;
+    await top.openRequestCreate(
+      pickup: cityPlace(3, 'Lyon', 'FR'),
+      delivery: cityPlace(5, 'Oran', 'DZ'),
+    );
+    await _settle(tester);
+    expect(find.text(_ar.requestAlreadyOpen), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Lyon')).dx,
+      greaterThan(tester.getCenter(find.text('Oran')).dx),
+    );
+    await tester.tap(find.text(_ar.requestKeepRoute));
+    await _settle(tester);
+    expect(find.byType(RequestCreateScreen), findsOneWidget);
+    await _shutdown(tester);
+  });
+
   for (final rawLink in [false, true]) {
     testWidgets(
       'an open parcel form offers a new route from ${rawLink ? 'a link' : 'a trip'}',

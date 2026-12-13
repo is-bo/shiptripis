@@ -1121,12 +1121,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       context,
       title: l.requestAlreadyOpen,
       body: l.requestOfferRoute,
-      consequence: Text(
-        (places.isEmpty ? incoming.tripStops : places)
-            .map(placeLabel)
-            .join(
-              Directionality.of(context) == TextDirection.rtl ? ' ← ' : ' → ',
-            ),
+      consequence: InlineRoute(
+        stops: [
+          for (final place in places.isEmpty ? incoming.tripStops : places)
+            InlineRouteStop(label: placeLabel(place)),
+        ],
       ),
       confirmLabel: l.requestApplyRoute,
       cancelLabel: l.requestKeepRoute,
