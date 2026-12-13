@@ -175,6 +175,44 @@ class CaseRetentionTests(TestCase):
         assert receipt.last_error_code != "event_id_payload_mismatch"
         assert list(LedgerEntry.objects.order_by("pk").values()) == ledger
 
+    def test_lost_chargeback_releases_only_its_own_evidence_protection(self):
+        attempt = pending_test_capture(self.order, provider="stripe")
+        assert reconcile_test_capture(attempt) == "applied"
+        attempt.refresh_from_db()
+        PaymentAttempt.objects.filter(pk=attempt.pk).update(provider_charge_id="ch_lost")
+        message = ChatMessage.objects.create(
+            match_id=self.deal.match_id, sender=self.world.sender, body="case"
+        )
+        self.close()
+        Payout.objects.filter(deal=self.deal).update(status="cancelled")
+        dispute = ProviderDispute.objects.create(
+            provider=attempt.provider, provider_mode=attempt.provider_mode,
+            provider_object_id="dp_lost", source_charge_id="ch_lost",
+            amount_minor=attempt.provider_amount_minor, currency="eur", status="lost",
+        )
+        end = attempt.succeeded_at + timedelta(days=180)
+        cutoff = end - timedelta(days=90)
+        assert not deal_due(self.deal, now=end - timedelta(seconds=1), cutoff=cutoff)
+        assert not deal_due(self.deal, now=end, cutoff=end - timedelta(days=200))
+        assert deal_due(self.deal, now=end, cutoff=cutoff)
+
+        # A second dispute on the same capture keeps the evidence available.
+        other = ProviderDispute.objects.create(
+            provider=attempt.provider, provider_mode=attempt.provider_mode,
+            provider_object_id="dp_other", source_attempt=attempt,
+            amount_minor=attempt.provider_amount_minor, currency="eur", status="under_review",
+        )
+        purge_case_data(now=end)
+        message.refresh_from_db()
+        assert message.body == "case"
+        other.status = "lost"
+        other.save(update_fields=["status"])
+        purge_case_data(now=end)
+        message.refresh_from_db()
+        assert not message.body
+        dispute.refresh_from_db()
+        assert dispute.status == "lost"
+
     @patch("apps.core.retention.storage_for")
     @patch("apps.core.retention.store_for_bucket")
     def test_card_window_and_unresolved_chargeback_protect_every_case_copy(self, bucket, storage):

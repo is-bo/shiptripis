@@ -74,7 +74,7 @@ def _card_evidence_needed(attempts, now):
     ).exclude(provider_charge_id="").values("provider_charge_id")
     return ProviderDispute.objects.filter(
         Q(source_attempt__in=cards) | Q(source_charge_id__in=charges)
-    ).exclude(status__in=("won", "warning_closed")).exists()
+    ).exclude(status__in=("won", "lost", "warning_closed")).exists()
 
 
 def _unsettled_bank_payouts(payouts, cutoff):
