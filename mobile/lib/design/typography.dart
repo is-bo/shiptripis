@@ -57,7 +57,7 @@ abstract final class AppTypography {
     BuildContext context, {
     Color? color,
     double size = body,
-    double weight = 600,
+    int weight = 600,
   }) => Theme.of(context).textTheme.titleMedium!.copyWith(
     color: color,
     fontSize: size,
@@ -74,7 +74,7 @@ abstract final class AppTypography {
   static TextStyle code({
     required Color color,
     double size = page,
-    double weight = 600,
+    int weight = 600,
   }) => TextStyle(
     fontFamily: AppFonts.sans,
     fontFamilyFallback: AppFonts.fallback,
@@ -91,16 +91,12 @@ abstract final class AppTypography {
   static TextStyle stamp(BuildContext context, {required Color color}) =>
       eyebrow(context, color: color).copyWith(fontWeight: FontWeight.w700);
 
-  static TextStyle monoLabel(
+  static TextStyle dataLabel(
     BuildContext context, {
     Color? color,
-    double size = caption,
-    double weight = 500,
-    double tracking = 0,
-  }) => eyebrow(context, color: color).copyWith(
-    fontFeatures: _digits,
-    fontWeight: FontWeight(weight),
-    fontSize: size,
-    letterSpacing: tracking,
-  );
+    int weight = 500,
+  }) => eyebrow(
+    context,
+    color: color,
+  ).copyWith(fontFeatures: _digits, fontWeight: FontWeight(weight));
 }

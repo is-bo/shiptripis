@@ -25,10 +25,10 @@ class ReviewStars extends StatelessWidget {
         children: [
           for (var i = 1; i <= 5; i++)
             Padding(
-              padding: const EdgeInsetsDirectional.only(end: 2),
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.xs),
               child: Icon(
                 i <= score ? Icons.star_rounded : Icons.star_outline_rounded,
-                size: 18,
+                size: AppIconSize.medium,
                 color: i <= score ? c.attention : c.hairlineStrong,
               ),
             ),
@@ -98,11 +98,18 @@ class ReviewsLink extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadius.rSm,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(
+            minHeight: AppSpace.minTapTarget,
+            minWidth: AppSpace.minTapTarget,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.star_rounded, size: 18, color: c.attention),
+              Icon(
+                Icons.star_rounded,
+                size: AppIconSize.medium,
+                color: c.attention,
+              ),
               const SizedBox(width: AppSpace.xs),
               Flexible(
                 child: Text(
@@ -119,7 +126,7 @@ class ReviewsLink extends StatelessWidget {
                 Directionality.of(context) == TextDirection.rtl
                     ? Icons.chevron_left_rounded
                     : Icons.chevron_right_rounded,
-                size: 20,
+                size: AppIconSize.medium,
                 color: c.brandInk,
               ),
             ],

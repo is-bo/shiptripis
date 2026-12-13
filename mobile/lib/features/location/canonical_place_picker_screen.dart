@@ -576,7 +576,7 @@ class _SelectedCountryRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: AppRadius.rXs,
                     child: SizedBox(
                       height: 16,
                       width: 24,
@@ -595,7 +595,7 @@ class _SelectedCountryRow extends StatelessWidget {
                   const SizedBox(width: AppSpace.md),
                   Icon(
                     Icons.swap_horiz_rounded,
-                    size: 16,
+                    size: AppIconSize.small,
                     color: c.textTertiary,
                   ),
                   const SizedBox(width: AppSpace.xs),

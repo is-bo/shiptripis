@@ -159,7 +159,11 @@ class TravelerCandidateCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.star_rounded, size: 16, color: c.attention),
+                      Icon(
+                        Icons.star_rounded,
+                        size: AppIconSize.small,
+                        color: c.attention,
+                      ),
                       const SizedBox(width: 2),
                       Text(
                         traveler.rating.average!.toStringAsFixed(1),
@@ -174,8 +178,8 @@ class TravelerCandidateCard extends StatelessWidget {
               else
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
+                    horizontal: AppSpace.sm,
+                    vertical: AppSpace.xs,
                   ),
                   decoration: BoxDecoration(
                     color: c.brandSoft,
@@ -222,21 +226,11 @@ class TravelerCandidateCard extends StatelessWidget {
                   children: [
                     Icon(
                       candidate.primaryMode.icon,
-                      size: 14,
+                      size: AppIconSize.small,
                       color: modeAccentColor(context, candidate.primaryMode),
                     ),
                     const SizedBox(width: AppSpace.xs),
-                    Flexible(
-                      child: Text(
-                        travelMeta,
-                        style: text.bodySmall?.copyWith(
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    Flexible(child: Text(travelMeta, style: text.titleMedium)),
                   ],
                 ),
               ),
@@ -309,7 +303,7 @@ class TravelerCandidateCard extends StatelessWidget {
                     const SizedBox(width: 2),
                     Icon(
                       Icons.chevron_right_rounded,
-                      size: 16,
+                      size: AppIconSize.small,
                       color: c.brandInk,
                     ),
                   ],
@@ -413,7 +407,10 @@ class _RouteFitBadge extends StatelessWidget {
         maxWidth: MediaQuery.of(context).size.width - 64,
       ),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.xs,
+        ),
         decoration: BoxDecoration(
           color: style.background,
           borderRadius: AppRadius.rPill,

@@ -37,10 +37,10 @@ class SizePricingNote extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 1),
+          padding: const EdgeInsets.only(top: AppSpace.xs),
           child: Icon(
             Icons.straighten_rounded,
-            size: 17,
+            size: AppIconSize.small,
             color: c.textTertiary,
           ),
         ),
@@ -56,7 +56,7 @@ class SizePricingNote extends StatelessWidget {
                 ),
                 style: style?.copyWith(color: c.textSecondary),
               ),
-              const SizedBox(height: AppSpace.xxs),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 l.sizePricingWhy,
                 style: style?.copyWith(color: c.textTertiary),

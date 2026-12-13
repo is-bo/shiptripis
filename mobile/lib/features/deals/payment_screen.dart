@@ -187,7 +187,7 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
                   const SizedBox.shrink()
                 else
                   Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.xl),
+                    padding: const EdgeInsets.only(bottom: AppSpace.lg),
                     child: _Summary(
                       state: state,
                       order: order,

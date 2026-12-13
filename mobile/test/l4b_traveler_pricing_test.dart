@@ -581,6 +581,9 @@ void main() {
       expect(find.text(l.journeyPricePerKgValue('€12.00')), findsOneWidget);
       expect(find.text(l.journeyPriceMinimumValue('€15.00')), findsOneWidget);
 
+      await tester.ensureVisible(find.text(l.journeyPriceChange));
+      await tester.pumpAndSettle();
+      expect(find.text(l.journeyPriceChange).hitTestable(), findsOneWidget);
       await tester.tap(find.text(l.journeyPriceChange));
       await tester.pumpAndSettle();
       backend.handle(
@@ -607,6 +610,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text(l.journeyPriceChange));
+      await tester.pumpAndSettle();
+      expect(find.text(l.journeyPriceChange).hitTestable(), findsOneWidget);
       await tester.tap(find.text(l.journeyPriceChange));
       await tester.pumpAndSettle();
       backend.handle(
@@ -632,6 +638,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text(l.journeyPriceSet));
+      await tester.pumpAndSettle();
+      expect(find.text(l.journeyPriceSet).hitTestable(), findsOneWidget);
       await tester.tap(find.text(l.journeyPriceSet));
       await tester.pumpAndSettle();
       backend.handle(

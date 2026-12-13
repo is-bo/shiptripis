@@ -79,7 +79,7 @@ class ProfileScreen extends ConsumerWidget {
               rating: rating,
             ),
             ProfilePhotoNotices(account: account),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             _VerificationCard(account: account),
             if (!account.isEmailVerified) ...[
@@ -95,7 +95,7 @@ class ProfileScreen extends ConsumerWidget {
                 },
               ),
             ],
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             SectionHeader(title: l.profilePayments),
             _Row(
@@ -113,7 +113,7 @@ class ProfileScreen extends ConsumerWidget {
               label: l.profileRatings,
               onTap: () => context.pushNamed(Routes.profileRatings),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             SectionHeader(title: l.profileAccount),
             _Row(
@@ -148,7 +148,7 @@ class ProfileScreen extends ConsumerWidget {
               label: l.blockedPeopleTitle,
               onTap: () => context.pushNamed(Routes.profileBlocked),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             SectionHeader(title: l.profileSupport),
             _Row(
@@ -250,7 +250,11 @@ class _GuestProfile extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.person_outline_rounded, size: 28, color: c.brandInk),
+                Icon(
+                  Icons.person_outline_rounded,
+                  size: AppIconSize.large,
+                  color: c.brandInk,
+                ),
                 const SizedBox(height: AppSpace.md),
                 Text(l.guestProfileTitle, style: text.titleMedium),
                 const SizedBox(height: AppSpace.sm),
@@ -273,7 +277,7 @@ class _GuestProfile extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
 
           SectionHeader(title: l.guestSettings),
           _Row(
@@ -296,7 +300,7 @@ class _GuestProfile extends ConsumerWidget {
             ),
             onTap: () => context.pushNamed(Routes.profileAppearance),
           ),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
 
           SectionHeader(title: l.profileSupport),
           _Row(
@@ -391,7 +395,7 @@ class _PassportCard extends StatelessWidget {
             children: [
               const Positioned.fill(child: PaperGrain(density: 0.7)),
               Padding(
-                padding: const EdgeInsets.all(AppSpace.xl),
+                padding: const EdgeInsets.all(AppSpace.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -400,7 +404,7 @@ class _PassportCard extends StatelessWidget {
                       color: c.accent,
                       angle: -0.025,
                     ),
-                    const SizedBox(height: AppSpace.xl),
+                    const SizedBox(height: AppSpace.lg),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -459,7 +463,7 @@ class _PassportCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpace.xl),
+                    const SizedBox(height: AppSpace.lg),
                     Divider(
                       height: 1,
                       color: c.textOnInverse.withValues(alpha: 0.16),
@@ -568,7 +572,7 @@ class _PassportMarker extends StatelessWidget {
       children: [
         Icon(
           icon,
-          size: 14,
+          size: AppIconSize.small,
           color: highlighted
               ? c.accent
               : c.textOnInverse.withValues(alpha: 0.65),
@@ -741,7 +745,7 @@ class _Row extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, box) => Row(
                 children: [
-                  Icon(icon, size: 20, color: c.textTertiary),
+                  Icon(icon, size: AppIconSize.medium, color: c.textTertiary),
                   const SizedBox(width: AppSpace.lg),
                   Expanded(child: Text(label, style: text.bodyLarge)),
                   if (value != null) ...[
@@ -763,7 +767,7 @@ class _Row extends StatelessWidget {
                   const SizedBox(width: AppSpace.sm),
                   Icon(
                     Icons.chevron_right_rounded,
-                    size: 20,
+                    size: AppIconSize.medium,
                     color: enabled ? c.textTertiary : c.hairlineStrong,
                   ),
                 ],

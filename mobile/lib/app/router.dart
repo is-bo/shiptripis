@@ -33,6 +33,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/session/session.dart';
+import '../design/tokens.dart';
 import '../domain/canonical_place.dart';
 import '../domain/progress.dart';
 import '../domain/public_discovery.dart';
@@ -1139,7 +1140,7 @@ class RouteNotFoundScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpace.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

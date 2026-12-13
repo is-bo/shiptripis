@@ -259,7 +259,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
 
         SectionHeader(title: l.requestParcelSection),
         AppCard(
@@ -311,7 +311,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
               if (request.handlingNotes.isNotEmpty)
                 DetailRow(
                   label: l.requestNoteLabel,
-                  value: Text(request.handlingNotes),
+                  value: Text(request.handlingNotes, style: text.bodyLarge),
                 ),
               // The required photograph of the item, shown rather than
               // counted. Phase 8F-B made one mandatory precisely so a
@@ -336,7 +336,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
 
         SectionHeader(title: l.requestTimingSection),
         AppCard(
@@ -389,7 +389,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
 
         if (reward != null) ...[
           SectionHeader(title: l.requestProposedReward),
@@ -405,7 +405,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
               ],
             ),
           ),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
         ],
 
         // Unpaid, the request is invisible to travellers: Boost is bought for
@@ -512,7 +512,7 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                 ],
               );
             },
@@ -702,7 +702,6 @@ class _MatchRow extends StatelessWidget {
                       MoneyText(
                         offer!.senderTotal!,
                         semanticPrefix: l.moneyYouPay,
-                        size: 14,
                         color: c.textSecondary,
                       ),
                     ],

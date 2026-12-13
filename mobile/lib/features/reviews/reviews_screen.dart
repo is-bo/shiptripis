@@ -182,7 +182,11 @@ class _Summary extends StatelessWidget {
         excludeSemantics: true,
         child: Row(
           children: [
-            Icon(Icons.star_rounded, size: 28, color: c.attention),
+            Icon(
+              Icons.star_rounded,
+              size: AppIconSize.large,
+              color: c.attention,
+            ),
             const SizedBox(width: AppSpace.md),
             Text(
               rating.average!.toStringAsFixed(1),
@@ -256,7 +260,7 @@ class _ReviewCard extends StatelessWidget {
                         children: [
                           Icon(
                             Icons.flag_outlined,
-                            size: 20,
+                            size: AppIconSize.medium,
                             color: c.textSecondary,
                           ),
                           const SizedBox(width: AppSpace.md),
@@ -285,7 +289,7 @@ class _ReviewCard extends StatelessWidget {
                     children: [
                       Icon(
                         Icons.visibility_off_outlined,
-                        size: 16,
+                        size: AppIconSize.small,
                         color: c.textTertiary,
                       ),
                       const SizedBox(width: AppSpace.sm),
@@ -311,7 +315,11 @@ class _ReviewCard extends StatelessWidget {
                   const SizedBox(height: AppSpace.md),
                   Row(
                     children: [
-                      Icon(Icons.flag_rounded, size: 16, color: c.textTertiary),
+                      Icon(
+                        Icons.flag_rounded,
+                        size: AppIconSize.small,
+                        color: c.textTertiary,
+                      ),
                       const SizedBox(width: AppSpace.sm),
                       Expanded(
                         child: Text(

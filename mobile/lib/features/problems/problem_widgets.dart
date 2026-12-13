@@ -182,7 +182,7 @@ class NoShowBlock extends ConsumerWidget {
     if (children.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
@@ -302,7 +302,7 @@ class ProblemsSection extends ConsumerWidget {
 
     final l = L.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -353,7 +353,11 @@ class _ReportCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(_kindIcon(report.kind), size: 20, color: c.textSecondary),
+                Icon(
+                  _kindIcon(report.kind),
+                  size: AppIconSize.medium,
+                  color: c.textSecondary,
+                ),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Text(

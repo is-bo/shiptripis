@@ -207,7 +207,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
             : AppScrollPadding.pageWithFooter(context),
         children: [
           _StatusBlock(status: status, reason: account?.kycRejectionReason),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
 
           if (!isTerminal) ...[
             AppInsetGroup(
@@ -228,7 +228,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             AppSegmentedChoice<KycDocumentType>(
               label: l.kycDocumentType,
@@ -249,7 +249,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             if (_fileError != null) ...[
               InfoNotice(
@@ -291,7 +291,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
             ),
 
             if (_busy) ...[
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               Semantics(
                 liveRegion: true,
                 label: l.kycUploading,

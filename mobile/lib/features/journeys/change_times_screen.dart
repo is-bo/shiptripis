@@ -448,12 +448,12 @@ class _Review extends StatelessWidget {
             icon: Icons.confirmation_number_outlined,
           ),
         ],
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
 
         SectionHeader(title: l.scheduleNewTimesTitle),
         FullWidthGroup(child: LegChangeList(legs: preview.legs)),
 
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         SectionHeader(title: l.scheduleAffectedTitle),
         if (preview.parcels.isEmpty)
           Text(l.scheduleNoParcelsAffected, style: text.bodyMedium)
@@ -475,7 +475,7 @@ class _Review extends StatelessWidget {
         ],
 
         if (mustAgree.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           AppTextField(
             label: l.scheduleReasonLabel,
             hint: l.scheduleReasonHint,

@@ -112,9 +112,9 @@ class StatusPill extends StatelessWidget {
       child: Container(
         padding: EdgeInsetsDirectional.only(
           start: compact ? AppSpace.sm : AppSpace.md,
-          end: compact ? AppSpace.md : AppSpace.lg - 2,
-          top: compact ? AppSpace.xs : AppSpace.sm - 2,
-          bottom: compact ? AppSpace.xs : AppSpace.sm - 2,
+          end: AppSpace.md,
+          top: compact ? AppSpace.xs : AppSpace.sm,
+          bottom: compact ? AppSpace.xs : AppSpace.sm,
         ),
         decoration: BoxDecoration(
           color: style.background,
@@ -123,16 +123,13 @@ class StatusPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: compact ? 13 : 15, color: style.accent),
-            SizedBox(width: compact ? AppSpace.xs : AppSpace.sm - 2),
+            Icon(icon, size: AppIconSize.small, color: style.accent),
+            SizedBox(width: compact ? AppSpace.xs : AppSpace.iconGap),
             Flexible(
               child: Text(
                 label,
-                style: (compact ? text.labelSmall : text.labelMedium)?.copyWith(
-                  color: style.foreground,
-                ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
+                style: (compact ? text.labelMedium : text.titleMedium)
+                    ?.copyWith(color: style.foreground),
               ),
             ),
           ],
@@ -198,8 +195,8 @@ class ModeChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(mode.icon, size: 15, color: accent),
-          const SizedBox(width: AppSpace.xs + 2),
+          Icon(mode.icon, size: AppIconSize.small, color: accent),
+          const SizedBox(width: AppSpace.iconGap),
           Text(
             label,
             style: Theme.of(

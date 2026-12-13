@@ -155,7 +155,7 @@ class _OfferDeadlineState extends ConsumerState<OfferDeadline> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 1),
+              padding: const EdgeInsets.only(top: AppSpace.xs),
               child: Icon(
                 icon,
                 size: widget.dense ? 14 : 16,

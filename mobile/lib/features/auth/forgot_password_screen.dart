@@ -186,7 +186,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   errorText: _codeError,
                   enabled: !_busy,
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
                 AppTextField(
                   label: l.authNewPassword,
                   controller: _newPassword,

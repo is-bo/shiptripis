@@ -271,7 +271,11 @@ class _Option extends StatelessWidget {
                     ),
                   )
                 else if (selected)
-                  Icon(Icons.check_rounded, size: 20, color: c.brandInk)
+                  Icon(
+                    Icons.check_rounded,
+                    size: AppIconSize.medium,
+                    color: c.brandInk,
+                  )
                 else
                   const SizedBox(width: 20),
               ],

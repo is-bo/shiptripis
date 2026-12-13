@@ -275,12 +275,15 @@ class StampChip extends StatelessWidget {
       child: CustomPaint(
         painter: _DashedBorderPainter(color: tint.withValues(alpha: 0.75)),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.sm,
+            vertical: AppSpace.xs,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 12, color: tint),
+                Icon(icon, size: AppIconSize.small, color: tint),
                 const SizedBox(width: 5),
               ],
               // Shrinks rather than clips. A stamp is a graphic, so scaling
@@ -321,7 +324,7 @@ class _DashedBorderPainter extends CustomPainter {
       ..addRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(0, 0, size.width, size.height),
-          const Radius.circular(4),
+          const Radius.circular(AppRadius.xs),
         ),
       );
     const dash = 4.0;
@@ -372,11 +375,9 @@ class WaxSeal extends StatelessWidget {
           child: Center(
             child: Text(
               glyph,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: c.surface,
-                fontSize: diameter * 0.32,
-                height: 1,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: c.surface, height: 1),
             ),
           ),
         ),
@@ -445,7 +446,7 @@ class PostageStamp extends StatelessWidget {
         child: Container(
           width: width,
           height: width * 1.13,
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(AppSpace.xs),
           decoration: BoxDecoration(
             color: c.surface,
             boxShadow: context.elevation.card,
@@ -460,7 +461,7 @@ class PostageStamp extends StatelessWidget {
               // The face is a fixed size, as on a real stamp: at a large text
               // size, or with a long label ("EMBARQUEMENT"), its print shrinks
               // to fit rather than spilling off the stamp.
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(AppSpace.xs),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Column(
@@ -469,11 +470,9 @@ class PostageStamp extends StatelessWidget {
                     Text(
                       label.toUpperCase(),
                       maxLines: 1,
-                      style: AppTypography.monoLabel(
+                      style: AppTypography.dataLabel(
                         context,
                         color: c.sealSoft,
-                        size: 9,
-                        tracking: 1.6,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -497,11 +496,9 @@ class PostageStamp extends StatelessWidget {
                     Text(
                       denomination,
                       maxLines: 1,
-                      style: AppTypography.monoLabel(
+                      style: AppTypography.dataLabel(
                         context,
                         color: c.sealSoft,
-                        size: 8,
-                        tracking: 1.2,
                       ),
                     ),
                   ],
@@ -555,7 +552,7 @@ class BoardingCard extends StatelessWidget {
     this.onTap,
     this.color,
     this.notchAt = 0.62,
-    this.padding = const EdgeInsetsDirectional.all(AppSpace.xl),
+    this.padding = const EdgeInsetsDirectional.all(AppSpace.lg),
     this.semanticLabel,
     this.accent,
     super.key,
@@ -836,7 +833,7 @@ class PassportDots extends StatelessWidget {
         children: [
           for (var i = 0; i < count; i++)
             Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
+              padding: const EdgeInsetsDirectional.only(end: AppSpace.sm),
               child: AnimatedContainer(
                 duration: AppMotion.respecting(context, AppMotion.normal),
                 curve: AppMotion.enter,

@@ -190,7 +190,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             padding: AppScrollPadding.pageWithFooter(context),
             children: [
               _Explanation(),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               if (!value.canDelete)
                 _Blockers(
                   blockers: value.blockers,
@@ -277,7 +277,7 @@ class _Explanation extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l.deleteAccountIntro, style: text.bodyLarge),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         SectionHeader(title: l.deleteAccountKeptTitle),
         Text(
           l.deleteAccountKeptBody,
@@ -326,7 +326,7 @@ class _Blockers extends StatelessWidget {
               children: [
                 Icon(
                   Icons.pending_outlined,
-                  size: 20,
+                  size: AppIconSize.medium,
                   color: context.colors.textTertiary,
                 ),
                 const SizedBox(width: AppSpace.md),

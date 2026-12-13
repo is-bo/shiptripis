@@ -140,7 +140,7 @@ class _RateScreenState extends ConsumerState<RateScreen> {
                   message: l.ratingBlindNote,
                   icon: Icons.visibility_off_outlined,
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 _Stars(
                   score: _score,
@@ -267,7 +267,10 @@ class _TagChip extends StatelessWidget {
             onTap: onTap,
             borderRadius: AppRadius.rPill,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 40),
+              constraints: const BoxConstraints(
+                minHeight: AppSpace.minTapTarget,
+                minWidth: AppSpace.minTapTarget,
+              ),
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
               alignment: Alignment.center,
               child: Text(

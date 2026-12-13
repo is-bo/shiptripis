@@ -98,7 +98,7 @@ class _TrackingNumberViewState extends State<TrackingNumberView> {
         softWrap: false,
         style: AppTypography.code(
           color: c.textPrimary,
-          size: widget.dense ? 13 : 17,
+          size: widget.dense ? AppTypography.secondary : AppTypography.body,
           weight: 500,
         ).copyWith(letterSpacing: widget.dense ? 0.6 : 1.2),
       ),
@@ -167,7 +167,7 @@ class _TrackingNumberViewState extends State<TrackingNumberView> {
                 tooltip: l.trackingNumberCopy,
                 icon: Icon(
                   _copied ? Icons.check_rounded : Icons.copy_rounded,
-                  size: 20,
+                  size: AppIconSize.medium,
                   color: _copied ? c.success : c.textSecondary,
                 ),
               ),

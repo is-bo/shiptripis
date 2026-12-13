@@ -105,7 +105,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
           for (final country in eur.supportedCountries)
             SimpleDialogOption(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.xl,
+                horizontal: AppSpace.lg,
                 vertical: AppSpace.lg,
               ),
               onPressed: () => Navigator.of(ctx).pop(country),
@@ -113,7 +113,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
             ),
           SimpleDialogOption(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.xl,
+              horizontal: AppSpace.lg,
               vertical: AppSpace.lg,
             ),
             onPressed: () => Navigator.of(ctx).pop(),
@@ -516,7 +516,11 @@ class _EurCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.euro_rounded, size: 22, color: c.brandInk),
+              Icon(
+                Icons.euro_rounded,
+                size: AppIconSize.large,
+                color: c.brandInk,
+              ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
@@ -668,7 +672,11 @@ class _DzdCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.account_balance_rounded, size: 22, color: c.brandInk),
+              Icon(
+                Icons.account_balance_rounded,
+                size: AppIconSize.large,
+                color: c.brandInk,
+              ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(

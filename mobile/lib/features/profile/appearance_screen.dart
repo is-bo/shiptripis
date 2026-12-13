@@ -66,7 +66,11 @@ class AppearanceScreen extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
                     child: Row(
                       children: [
-                        Icon(option.icon, size: 20, color: c.textTertiary),
+                        Icon(
+                          option.icon,
+                          size: AppIconSize.medium,
+                          color: c.textTertiary,
+                        ),
                         const SizedBox(width: AppSpace.lg),
                         Expanded(
                           child: Text(
@@ -75,7 +79,11 @@ class AppearanceScreen extends ConsumerWidget {
                           ),
                         ),
                         if (option.mode == mode)
-                          Icon(Icons.check_rounded, size: 20, color: c.brandInk)
+                          Icon(
+                            Icons.check_rounded,
+                            size: AppIconSize.medium,
+                            color: c.brandInk,
+                          )
                         else
                           const SizedBox(width: 20),
                       ],

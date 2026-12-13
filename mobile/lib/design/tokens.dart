@@ -48,7 +48,7 @@ class _Ramp {
   static const ink0 = Color(0xFF0E1F2C);
   static const ink1 = Color(0xFF1B2E3C);
   static const ink2 = Color(0xFF2A3B49);
-  static const ink3 = Color(0xFF616C79);
+  static const ink3 = Color(0xFF525E69);
   static const ink4 = Color(0xFF6B7785);
   static const ink5 = Color(0xFFA9B3BD);
 
@@ -319,10 +319,10 @@ class AppColorScheme {
     success: _Ramp.emerald2,
     successSoft: _Ramp.emerald6,
     onSuccessSoft: _Ramp.emerald0,
-    attention: _Ramp.clay2,
+    attention: _Ramp.clay1,
     attentionSoft: _Ramp.clay5,
     onAttentionSoft: _Ramp.clay0,
-    waiting: _Ramp.amber1,
+    waiting: _Ramp.amber0,
     waitingSoft: _Ramp.amber5,
     onWaitingSoft: _Ramp.amber0,
     danger: _Ramp.rust2,
@@ -378,10 +378,10 @@ class AppColorScheme {
     waiting: _Ramp.amber3,
     waitingSoft: Color(0xFF352706),
     onWaitingSoft: _Ramp.amber4,
-    danger: _Ramp.rust3,
+    danger: Color(0xFFFF9186),
     dangerSoft: Color(0xFF361310),
     onDangerSoft: _Ramp.rust4,
-    info: _Ramp.lapis3,
+    info: Color(0xFF89B9EF),
     infoSoft: Color(0xFF10243B),
     onInfoSoft: _Ramp.lapis4,
     neutralSoft: Color(0xFF1B2C38),
@@ -469,27 +469,33 @@ class AppColorScheme {
 /// 4pt spacing scale. Names are sizes, not positions, so they survive layout
 /// changes: `AppSpace.md` stays correct when a row becomes a column.
 abstract final class AppSpace {
-  static const xxs = 2.0;
   static const xs = 4.0;
   static const sm = 8.0;
   static const md = 12.0;
   static const lg = 16.0;
-  static const xl = 20.0;
   static const xxl = 24.0;
   static const x3l = 32.0;
-  static const x4l = 40.0;
-  static const x5l = 48.0;
-  static const x6l = 64.0;
 
   /// Horizontal page gutter. One value, used by every screen, so nothing
   /// drifts a few pixels out of alignment with the screen next to it.
-  static const gutter = 20.0;
+  static const gutter = lg;
+  static const cardPadding = EdgeInsets.all(lg);
+  static const cardMargin = EdgeInsets.zero;
+  static const iconGap = sm;
 
   /// Minimum tappable size (WCAG 2.5.5 / Material). Enforced by AppTapTarget.
   static const minTapTarget = 48.0;
 }
 
+abstract final class AppIconSize {
+  static const small = 16.0;
+  static const medium = 20.0;
+  static const large = 24.0;
+}
+
 abstract final class AppRadius {
+  static const card = rLg;
+  static const button = rPill;
   static const xs = 6.0;
   static const sm = 10.0;
   static const md = 14.0;
