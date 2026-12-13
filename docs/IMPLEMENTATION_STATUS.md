@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Lock a dispute before accepting uploaded evidence (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_DISPUTE_UPLOAD.md).
+
 ## Protect legitimate sign-ins and retire old staff sessions (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_ACCESS_AND_RETURNS.md).
