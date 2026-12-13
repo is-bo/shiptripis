@@ -50,10 +50,8 @@ void main() {
   if (_capture) {
     setUpAll(() async {
       for (final (family, file) in [
-        ('Fraunces', 'assets/fonts/Fraunces-Variable.ttf'),
-        ('DMSans', 'assets/fonts/DMSans-Variable.ttf'),
+        ('Inter', 'assets/fonts/Inter-Variable.ttf'),
         ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
-        ('JetBrainsMono', 'assets/fonts/JetBrainsMono-Variable.ttf'),
         ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
       ]) {
         await (FontLoader(family)..addFont(rootBundle.load(file))).load();

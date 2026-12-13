@@ -25,10 +25,7 @@ ThemeData buildAppTheme({
   final isDark = brightness == Brightness.dark;
   final c = isDark ? AppColorScheme.dark : AppColorScheme.light;
   final ext = isDark ? AppTheme.darkExtension : AppTheme.lightExtension;
-  final text = AppTypography.textTheme(
-    locale: locale,
-    onSurface: c.textPrimary,
-  );
+  final text = AppTypography.textTheme(onSurface: c.textPrimary);
 
   final scheme = ColorScheme(
     brightness: brightness,
@@ -69,6 +66,8 @@ ThemeData buildAppTheme({
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: AppFonts.sans,
+    fontFamilyFallback: AppFonts.fallback,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: c.canvas,
