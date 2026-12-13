@@ -83,24 +83,11 @@ flutter:
     - assets/fonts/
     - assets/branding/
 
-  # Bundled, not fetched. A runtime font download means a font swap on a slow
-  # connection and no type at all offline — unacceptable on the corridor this
-  # product serves.
-  #
-  # All four are variable fonts declared as a single face each; weight is
-  # applied through `FontVariation('wght', …)` in `design/typography.dart`
-  # alongside `fontWeight`, so the renderer picks the right instance instead
-  # of synthesising a bold.
+  # Flutter maps FontWeight to the variable weight axis for both families.
   fonts:
-    - family: Fraunces
+    - family: Inter
       fonts:
-        - asset: assets/fonts/Fraunces-Variable.ttf
-    - family: DMSans
-      fonts:
-        - asset: assets/fonts/DMSans-Variable.ttf
+        - asset: assets/fonts/Inter-Variable.ttf
     - family: NotoSansArabic
       fonts:
         - asset: assets/fonts/NotoSansArabic-Variable.ttf
-    - family: JetBrainsMono
-      fonts:
-        - asset: assets/fonts/JetBrainsMono-Variable.ttf
