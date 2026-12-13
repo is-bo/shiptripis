@@ -1137,6 +1137,30 @@ abstract class L {
   /// **'Send a parcel'**
   String get requestCreateTitle;
 
+  /// No description provided for @requestAlreadyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'A parcel form is already open'**
+  String get requestAlreadyOpen;
+
+  /// No description provided for @requestOfferRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this route for your parcel? Your other details will stay the same.'**
+  String get requestOfferRoute;
+
+  /// No description provided for @requestApplyRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply route'**
+  String get requestApplyRoute;
+
+  /// No description provided for @requestKeepRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current route'**
+  String get requestKeepRoute;
+
   /// No description provided for @requestStepRoute.
   ///
   /// In en, this message translates to:

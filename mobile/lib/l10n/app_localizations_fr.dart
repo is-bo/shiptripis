@@ -579,6 +579,19 @@ class LFr extends L {
   String get requestCreateTitle => 'Envoyer un colis';
 
   @override
+  String get requestAlreadyOpen => 'Un formulaire de colis est déjà ouvert';
+
+  @override
+  String get requestOfferRoute =>
+      'Utiliser ce trajet pour votre colis ? Les autres informations seront conservées.';
+
+  @override
+  String get requestApplyRoute => 'Appliquer ce trajet';
+
+  @override
+  String get requestKeepRoute => 'Garder le trajet actuel';
+
+  @override
   String get requestStepRoute => 'Trajet';
 
   @override

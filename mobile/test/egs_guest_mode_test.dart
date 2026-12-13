@@ -55,6 +55,7 @@ import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/features/shell/app_shell.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
+import 'support/discovery_harness.dart' show cityPlace;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
@@ -862,11 +863,128 @@ void main() {
       final top = router.routerDelegate.navigatorKey.currentContext!;
       await top.openRequestCreate();
       await _settle(tester);
+      expect(find.text(_en.requestAlreadyOpen), findsOneWidget);
       expect(tester.state(form), same(original));
       expect(find.text('Green backpack'), findsOneWidget);
       await _shutdown(tester);
     },
   );
+
+  testWidgets('a parcel route offer keeps pickup first in Arabic', (
+    tester,
+  ) async {
+    final container = await _boot(
+      tester,
+      _Server(),
+      member: true,
+      store: _Store(locale: 'ar'),
+      size: const Size(360, 700),
+    );
+    final router = _router(container);
+    router.push('/requests/new');
+    await _settle(tester);
+    final top = router.routerDelegate.navigatorKey.currentContext!;
+    await top.openRequestCreate(
+      pickup: cityPlace(3, 'Lyon', 'FR'),
+      delivery: cityPlace(5, 'Oran', 'DZ'),
+    );
+    await _settle(tester);
+    expect(find.text(_ar.requestAlreadyOpen), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Lyon')).dx,
+      greaterThan(tester.getCenter(find.text('Oran')).dx),
+    );
+    await tester.tap(find.text(_ar.requestKeepRoute));
+    await _settle(tester);
+    expect(find.byType(RequestCreateScreen), findsOneWidget);
+    await _shutdown(tester);
+  });
+
+  for (final rawLink in [false, true]) {
+    testWidgets(
+      'an open parcel form offers a new route from ${rawLink ? 'a link' : 'a trip'}',
+      (tester) async {
+        final container = await _boot(tester, _Server(), member: true);
+        final router = _router(container);
+        await tester.tap(find.text('Samira').first);
+        await _settle(tester);
+        await tester.tap(_button(_en.tripPostForRoute));
+        await _settle(tester);
+        final form = find.byType(RequestCreateScreen, skipOffstage: false);
+        final original = tester.state(form);
+        await tester.tap(_button(_en.actionNext));
+        await _settle(tester);
+        final title = _field(_en.requestTitle);
+        await tester.ensureVisible(title);
+        await tester.enterText(title, 'Blue backpack');
+        await _settle(tester);
+
+        final pickup = cityPlace(3, 'Lyon', 'FR');
+        final delivery = cityPlace(5, 'Oran', 'DZ');
+        final stops = [pickup, cityPlace(4, 'Marseille', 'FR'), delivery];
+
+        Future<void> offerRoute() async {
+          router.push('/how-it-works');
+          await _settle(tester);
+          if (rawLink) {
+            router.push(
+              '/requests/new',
+              extra: RequestRoutePrefill(
+                pickup: pickup,
+                delivery: delivery,
+                tripStops: stops,
+              ),
+            );
+          } else {
+            final top = router.routerDelegate.navigatorKey.currentContext!;
+            unawaited(
+              top.openRequestCreate(
+                pickup: pickup,
+                delivery: delivery,
+                tripStops: stops,
+              ),
+            );
+          }
+          await _settle(tester);
+          expect(form, findsOneWidget);
+          expect(tester.state(form), same(original));
+          expect(find.text(_en.requestAlreadyOpen), findsOneWidget);
+        }
+
+        void expectRoute(String from, String to) {
+          expect(
+            tester
+                .widgetList<AppSelectField>(find.byType(AppSelectField))
+                .map((field) => field.value),
+            [from, to],
+          );
+        }
+
+        await offerRoute();
+        await tester.tap(find.text(_en.requestKeepRoute));
+        await _settle(tester);
+        expect(find.text('Blue backpack'), findsOneWidget);
+        await tester.tap(_button(_en.actionBack));
+        await _settle(tester);
+        expectRoute('Paris', 'Algiers');
+        expect(find.widgetWithText(ChoiceChip, 'Marseille'), findsNothing);
+
+        await tester.tap(_button(_en.actionNext));
+        await _settle(tester);
+        await offerRoute();
+        await tester.tap(find.text(_en.requestApplyRoute));
+        await _settle(tester);
+        expectRoute('Lyon', 'Oran');
+        expect(find.widgetWithText(ChoiceChip, 'Marseille'), findsNWidgets(2));
+        expect(find.widgetWithText(ChoiceChip, 'Paris'), findsNothing);
+        await tester.tap(_button(_en.actionNext));
+        await _settle(tester);
+        expect(tester.state(form), same(original));
+        expect(find.text('Blue backpack'), findsOneWidget);
+        await _shutdown(tester);
+      },
+    );
+  }
 
   group('the account moment', () {
     testWidgets('"Send a parcel": sign in, and the form opens over Home; '

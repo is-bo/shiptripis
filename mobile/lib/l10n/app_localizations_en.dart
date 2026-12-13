@@ -573,6 +573,19 @@ class LEn extends L {
   String get requestCreateTitle => 'Send a parcel';
 
   @override
+  String get requestAlreadyOpen => 'A parcel form is already open';
+
+  @override
+  String get requestOfferRoute =>
+      'Use this route for your parcel? Your other details will stay the same.';
+
+  @override
+  String get requestApplyRoute => 'Apply route';
+
+  @override
+  String get requestKeepRoute => 'Keep current route';
+
+  @override
   String get requestStepRoute => 'Route';
 
   @override
