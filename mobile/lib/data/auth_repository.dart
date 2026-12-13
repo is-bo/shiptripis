@@ -205,11 +205,13 @@ class AuthRepository {
   Future<void> deleteAccount({
     String? password,
     String? appleAuthorizationCode,
+    String? googleIdToken,
   }) => _api.postVoid(
     '/api/me/deletion',
     body: {
       'password': ?password,
       'apple_authorization_code': ?appleAuthorizationCode,
+      'google_id_token': ?googleIdToken,
     },
   );
 

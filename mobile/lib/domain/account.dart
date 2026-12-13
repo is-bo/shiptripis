@@ -222,6 +222,7 @@ class AccountDeletionCheck {
     required this.blockers,
     required this.passwordRequired,
     required this.appleAuthorizationRequired,
+    required this.googleAuthorizationRequired,
     required this.request,
   });
 
@@ -233,6 +234,9 @@ class AccountDeletionCheck {
           AccountDeletionBlocker.parse(raw),
       ],
       passwordRequired: readBool(json['password_required']),
+      googleAuthorizationRequired: readBool(
+        json['google_authorization_required'],
+      ),
       appleAuthorizationRequired: readBool(
         json['apple_authorization_required'],
       ),
@@ -251,6 +255,7 @@ class AccountDeletionCheck {
 
   /// The account signs in with Apple, so deleting it asks Apple first.
   final bool appleAuthorizationRequired;
+  final bool googleAuthorizationRequired;
 
   /// The saved request behind a blocked deletion, if there is one.
   final AccountDeletionRequest? request;

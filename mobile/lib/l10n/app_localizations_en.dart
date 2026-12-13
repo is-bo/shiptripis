@@ -7287,6 +7287,10 @@ class LEn extends L {
   String get deleteAccountCheckAgain => 'Check again';
 
   @override
+  String get deleteAccountGoogleNote =>
+      'To confirm deletion, sign in again with the Google account you use for Wassla.';
+
+  @override
   String get deleteAccountAppleNote =>
       'You use Sign in with Apple. Apple asks you to confirm, then Wassla stops using your Apple ID.';
 

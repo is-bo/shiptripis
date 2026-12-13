@@ -12494,6 +12494,12 @@ abstract class L {
   /// **'Check again'**
   String get deleteAccountCheckAgain;
 
+  /// No description provided for @deleteAccountGoogleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'To confirm deletion, sign in again with the Google account you use for Wassla.'**
+  String get deleteAccountGoogleNote;
+
   /// No description provided for @deleteAccountAppleNote.
   ///
   /// In en, this message translates to:

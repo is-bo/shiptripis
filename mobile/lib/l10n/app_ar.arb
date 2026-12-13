@@ -2065,6 +2065,7 @@
   "deleteAccountBlockerOther": "شيء لا يزال مفتوحًا في حسابك",
   "deleteAccountOpenDeliveries": "فتح التوصيلات",
   "deleteAccountCheckAgain": "التحقق من جديد",
+  "deleteAccountGoogleNote": "لتأكيد الحذف، سجّل الدخول مجددًا بحساب Google الذي تستخدمه في وصلة.",
   "deleteAccountAppleNote": "تستخدم تسجيل الدخول عبر Apple. ستطلب Apple تأكيدك، ثم تتوقف Wassla عن استخدام معرّف Apple الخاص بك.",
   "deleteAccountAppleElsewhereTitle": "احذفه من جهاز iPhone",
   "deleteAccountAppleElsewhereBody": "يستخدم حسابك تسجيل الدخول عبر Apple، ولا يمكن تأكيد حذفه إلا عبر Apple. افتح Wassla على iPhone أو iPad لحذفه، أو راسل الدعم.",

@@ -7382,6 +7382,10 @@ class LFr extends L {
   String get deleteAccountCheckAgain => 'Vérifier à nouveau';
 
   @override
+  String get deleteAccountGoogleNote =>
+      'Pour confirmer la suppression, reconnectez-vous avec le compte Google que vous utilisez pour Wassla.';
+
+  @override
   String get deleteAccountAppleNote =>
       'Vous utilisez Se connecter avec Apple. Apple vous demandera de confirmer, puis Wassla cessera d’utiliser votre identifiant Apple.';
 

@@ -3890,6 +3890,7 @@
   "deleteAccountBlockerOther": "Something still open on your account",
   "deleteAccountOpenDeliveries": "Open Deliveries",
   "deleteAccountCheckAgain": "Check again",
+  "deleteAccountGoogleNote": "To confirm deletion, sign in again with the Google account you use for Wassla.",
   "deleteAccountAppleNote": "You use Sign in with Apple. Apple asks you to confirm, then Wassla stops using your Apple ID.",
   "deleteAccountAppleElsewhereTitle": "Delete it from an iPhone",
   "deleteAccountAppleElsewhereBody": "Your account uses Sign in with Apple, and only Apple can confirm its deletion. Open Wassla on an iPhone or iPad to delete it, or write to support.",
