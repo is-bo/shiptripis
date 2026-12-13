@@ -1,14 +1,22 @@
 """Email confirmation always requires a code. Credential limits follow the account."""
 
+from datetime import timedelta
 from hashlib import sha256
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APITestCase
 from rest_framework.throttling import SimpleRateThrottle
 
-from apps.accounts.models import EmailChallenge, EmailVerificationCode, PasswordResetCode, User
+from apps.accounts.models import (
+    EmailChallenge,
+    EmailVerificationCode,
+    PasswordResetCode,
+    SignInSession,
+    User,
+)
 from apps.notifications.models import OutboundMessage
 from apps.notifications.outbox import resolve_secret
 from apps.core.throttles import LoginAccountThrottle, ResetAccountThrottle
@@ -103,6 +111,102 @@ class AccountLimitsTests(APITestCase):
         assert login(password, 7) == 429
         assert login(password, 9, email_code=self.mailbox_code("login")) == 200
         assert login("bad", 8) == 429
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, login_account="20/hour")
+    def test_twenty_failures_require_one_fresh_email_code_before_session_issue(self):
+        email = "twenty@example.test"
+        password = "Correct-Password-123!"
+        user = User.objects.create_user(username=email, email=email, password=password)
+
+        def login(address, value=password, **extra):
+            return self.client.post(
+                reverse("auth-sign-in"),
+                {"email": email.upper(), "password": value, **extra},
+                format="json", REMOTE_ADDR=f"198.51.100.{address}",
+            )
+
+        sessions = SignInSession.objects.filter(user=user)
+        assert login(1).status_code == 200
+        assert sessions.count() == 1
+        for address in range(2, 22):
+            assert login(address, "incorrect").status_code == 400
+        assert not EmailChallenge.objects.exists()
+        first = login(22)
+        assert first.status_code == 429
+        assert first.data["code"] == "email_challenge_required"
+        assert login(23, "incorrect").data == first.data
+        assert login(24).data == first.data
+        code = self.mailbox_code("login")
+        bad = "000000" if code != "000000" else "111111"
+        invalid = login(25, email_code=bad)
+        assert invalid.status_code == 429
+        assert invalid.data["code"] == "email_challenge_invalid"
+        assert login(26, "incorrect", email_code=code).data == invalid.data
+        assert sessions.count() == 1
+        assert login(27, email_code=code).status_code == 200
+        assert login(28, email_code=code).status_code == 429
+        assert sessions.count() == 2
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, login_account="1/hour")
+    def test_challenge_has_a_guess_budget_expiry_and_credential_binding(self):
+        email = "budget@example.test"
+        password = "Budget-Password-123!"
+        user = User.objects.create_user(username=email, email=email, password=password)
+
+        def login(address, **extra):
+            return self.client.post(
+                reverse("auth-sign-in"), {"email": email, "password": password, **extra},
+                format="json", REMOTE_ADDR=f"192.0.2.{address}",
+            ).status_code
+
+        assert login(1, password="bad") == 400
+        assert login(2) == 429
+        code = self.mailbox_code("login")
+        wrong = "000000" if code != "000000" else "111111"
+        for address in range(3, 8):
+            assert login(address, email_code=wrong) == 429
+        assert login(8, email_code=code) == 429
+        row = EmailChallenge.objects.get()
+        assert row.attempts == 5
+        row.attempts = 0
+        row.expires_at = timezone.now() - timedelta(seconds=1)
+        row.save()
+        assert login(9, email_code=code) == 429
+        row.expires_at = timezone.now() + timedelta(minutes=1)
+        row.save()
+        from apps.accounts.sessions import end_all_sessions
+
+        end_all_sessions(user)
+        assert login(10, email_code=code) == 429
+        assert not SignInSession.objects.filter(user=user).exists()
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="1/hour")
+    def test_extra_reset_code_cannot_replace_the_primary_or_follow_a_new_reset(self):
+        email = "primary@example.test"
+        user = User.objects.create_user(username=email, email=email, password="Original-Password-123!")
+        new = "New-Password-123!"
+
+        def confirm(address, code, **extra):
+            return self.client.post(
+                reverse("auth-password-reset-confirm"),
+                {"email": email, "new_password": new, "code": code, **extra},
+                format="json", REMOTE_ADDR=f"192.0.2.{address}",
+            )
+
+        assert confirm(1, "000000").status_code == 400
+        row, primary = PasswordResetCode.issue(user)
+        assert confirm(2, primary).data["code"] == "email_challenge_required"
+        second = self.mailbox_code("reset")
+        wrong = "000000" if primary != "000000" else "111111"
+        assert confirm(3, wrong, email_code=second).status_code == 429
+        row.refresh_from_db()
+        assert row.used_at is None and row.attempts == 1
+        latest, fresh = PasswordResetCode.issue(user)
+        assert confirm(4, fresh, email_code=second).status_code == 429
+        latest.refresh_from_db()
+        user.refresh_from_db()
+        assert latest.used_at is None
+        assert user.check_password("Original-Password-123!")
 
     @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="1/hour")
     def test_reset_mail_quota_keeps_its_configured_period_independent_of_code_expiry(self):

@@ -165,7 +165,7 @@ class SignInView(APIView):
                 raise ValidationError(s.errors)
             user = s.validated_data["user"]
             code = s.validated_data.get("email_code")
-            if not user.is_staff and (code or throttle.at_limit(request, self)):
+            if code or throttle.at_limit(request, self):
                 with transaction.atomic():
                     current = User.objects.select_for_update().get(pk=user.pk)
                     if (

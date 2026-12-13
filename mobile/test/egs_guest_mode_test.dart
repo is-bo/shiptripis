@@ -33,6 +33,7 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
+import 'package:shiptrip/design/components/codes.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/navigation.dart';
@@ -403,6 +404,180 @@ void _expectOnlyPublicReads(_Server server) {
 const _bearer = 'Authorization';
 
 void main() {
+  group('email challenge', () {
+    const required = FakeResponse(429, {'code': 'email_challenge_required'});
+    const invalid = FakeResponse(429, {'code': 'email_challenge_invalid'});
+
+    Finder codeField() => find.descendant(
+      of: find.byType(CodeEntryField),
+      matching: find.byType(TextField),
+    );
+
+    testWidgets(
+      'a sign-in waits for the new code and preserves its destination',
+      (tester) async {
+        const path = '/api/auth/sign-in';
+        final server = _Server();
+        server.backend.handle(
+          'POST',
+          path,
+          (request) => switch (request.body['email_code']) {
+            null => required,
+            '012345' => server._signedIn(200),
+            _ => invalid,
+          },
+        );
+        final container = await _boot(tester, server);
+        _router(container).go('/notifications');
+        await _settle(tester);
+        await _signIn(tester);
+        expect(find.text(_en.authChallengeSignIn), findsOneWidget);
+        expect(
+          server.posts(path).single.body.containsKey('email_code'),
+          isFalse,
+        );
+        expect(container.read(sessionProvider), isA<SessionSignedOut>());
+        expect(find.text(_en.authResendCode), findsNothing);
+
+        await tester.enterText(codeField(), '12345');
+        await tester.tap(_button(_en.actionConfirm));
+        await _settle(tester);
+        expect(server.posts(path), hasLength(1));
+        expect(find.text(_en.validationCodeSixDigits), findsOneWidget);
+
+        await tester.enterText(codeField(), '123456');
+        await tester.tap(_button(_en.actionConfirm));
+        await _settle(tester);
+        expect(find.text(_en.authChallengeInvalid), findsOneWidget);
+        expect(container.read(sessionProvider), isA<SessionSignedOut>());
+
+        await tester.pump(const Duration(minutes: 1));
+        await tester.ensureVisible(_button(_en.authResendCode));
+        await tester.tap(_button(_en.authResendCode));
+        await _settle(tester);
+        expect(server.posts(path), hasLength(3));
+        expect(server.posts(path).last.body, server.posts(path).first.body);
+        expect(find.text(_en.authChallengeInvalid), findsNothing);
+        expect(tester.widget<TextField>(codeField()).controller!.text, isEmpty);
+
+        await tester.enterText(codeField(), '012345');
+        await tester.tap(_button(_en.actionConfirm));
+        await _settle(tester);
+        expect(server.posts(path).last.body, {
+          ...server.posts(path).first.body,
+          'email_code': '012345',
+        });
+        expect(container.read(sessionProvider), isA<SessionSignedIn>());
+        expect(_at(container).path, '/notifications');
+        await _shutdown(tester);
+      },
+    );
+
+    testWidgets(
+      'back discards the code and lets the owner correct their details in French',
+      (tester) async {
+        const path = '/api/auth/sign-in';
+        final fr = lookupL(const Locale('fr'));
+        final server = _Server();
+        server.backend.on('POST', path, required);
+        final container = await _boot(
+          tester,
+          server,
+          store: _Store(locale: 'fr'),
+          size: const Size(360, 700),
+        );
+        _router(container).go('/auth/sign-in');
+        await _settle(tester);
+        await tester.enterText(_field(fr.authEmail), 'sender@example.com');
+        await tester.enterText(_field(fr.authPassword), 'first password');
+        await tester.tap(_button(fr.authSignIn));
+        await _settle(tester);
+        expect(find.text(fr.authChallengeSignIn), findsOneWidget);
+        await tester.enterText(codeField(), '123456');
+        await _systemBack(tester);
+        expect(find.text(fr.authChallengeSignIn), findsNothing);
+        expect(find.text('sender@example.com'), findsOneWidget);
+        await tester.enterText(_field(fr.authPassword), 'correct password');
+        await tester.tap(_button(fr.authSignIn));
+        await _settle(tester);
+        expect(server.posts(path).last.body, {
+          'email': 'sender@example.com',
+          'password': 'correct password',
+        });
+        expect(tester.widget<TextField>(codeField()).controller!.text, isEmpty);
+        await _shutdown(tester);
+      },
+    );
+
+    testWidgets(
+      'reset keeps its first code separate from the extra code in Arabic',
+      (tester) async {
+        const request = '/api/auth/password/reset/request';
+        const confirm = '/api/auth/password/reset/confirm';
+        final server = _Server();
+        server.backend
+          ..on('POST', request, const FakeResponse(202))
+          ..handle(
+            'POST',
+            confirm,
+            (r) => switch (r.body['email_code']) {
+              null => required,
+              '234567' => const FakeResponse(204),
+              _ => invalid,
+            },
+          );
+        final container = await _boot(
+          tester,
+          server,
+          store: _Store(locale: 'ar'),
+          size: const Size(360, 700),
+        );
+        _router(container).go('/auth/forgot?email=sender@example.com');
+        await _settle(tester);
+        await tester.tap(_button(_ar.authSendCode));
+        await _settle(tester);
+        await tester.enterText(codeField(), '001234');
+        await tester.enterText(
+          find.byType(TextFormField).last,
+          'new-password-123',
+        );
+        await tester.tap(_button(_ar.actionConfirm));
+        await _settle(tester);
+        expect(find.text(_ar.authChallengeReset), findsOneWidget);
+        expect(find.text(_ar.authChallengeCode), findsOneWidget);
+        expect(server.posts(confirm).single.body, {
+          'email': 'sender@example.com',
+          'code': '001234',
+          'new_password': 'new-password-123',
+        });
+        await tester.enterText(codeField(), '111111');
+        await tester.tap(_button(_ar.actionConfirm));
+        await _settle(tester);
+        expect(find.text(_ar.authChallengeInvalid), findsOneWidget);
+        await tester.pump(const Duration(minutes: 1));
+        await tester.ensureVisible(_button(_ar.authResendCode));
+        await tester.tap(_button(_ar.authResendCode));
+        await _settle(tester);
+        expect(server.posts(confirm), hasLength(3));
+        expect(
+          server.posts(confirm).last.body,
+          server.posts(confirm).first.body,
+        );
+        await tester.enterText(codeField(), '234567');
+        await tester.tap(_button(_ar.actionConfirm));
+        await _settle(tester);
+        expect(server.posts(request), hasLength(1));
+        expect(server.posts(confirm).last.body, {
+          ...server.posts(confirm).first.body,
+          'email_code': '234567',
+        });
+        expect(container.read(sessionProvider), isA<SessionSignedOut>());
+        expect(find.byType(SignInScreen), findsOneWidget);
+        await _shutdown(tester);
+      },
+    );
+  });
+
   group('the guard', () {
     test('one list says where a guest may be', () {
       for (final path in [

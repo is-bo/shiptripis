@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from hashlib import sha256
 
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from rest_framework.throttling import (
     AnonRateThrottle,
     ScopedRateThrottle,
@@ -31,6 +33,16 @@ class AccountEmailThrottle(SimpleRateThrottle):
             return None
         digest = sha256(email.strip().lower().encode(errors="surrogatepass")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}
+
+    @transaction.atomic
+    def allow_request(self, request, view):
+        # Serialize DRF's cache read/modify/write across workers for an existing account.
+        email = request.data.get("email") if isinstance(request.data, dict) else None
+        if isinstance(email, str) and email.strip():
+            get_user_model().objects.select_for_update(no_key=True).filter(
+                email=email.strip().lower()
+            ).exists()
+        return super().allow_request(request, view)
 
     def at_limit(self, request, view):
         """Read the same rolling window without charging a successful proof."""
