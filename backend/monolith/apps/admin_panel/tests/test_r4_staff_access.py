@@ -1,5 +1,6 @@
 """Removing staff access revokes live authority and records who did it and why."""
 
+from django.contrib.auth import get_user
 from django.contrib.sessions.models import Session
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import Client, TestCase
@@ -64,6 +65,21 @@ class StaffAccessTests(TestCase):
         set_admin_access(actor=self.owner, user_id=self.staff.pk, enabled=True, reason="Returned")
         self.assert_ended("admin.access_disabled")
         assert AdminAuditLog.objects.get(action="admin.access_enabled").reason == "Returned"
+
+    def test_staff_login_saved_after_disable_cannot_revive_on_restore(self):
+        from types import SimpleNamespace
+
+        client = Client()
+        staff_login(client, self.staff)
+        late_session = client.session
+        assert get_user(SimpleNamespace(session=late_session)) == self.staff
+        set_admin_access(actor=self.owner, user_id=self.staff.pk, enabled=False, reason="Leave")
+        late_session.create()  # An in-flight request writes its old credentials after the scan.
+        set_admin_access(actor=self.owner, user_id=self.staff.pk, enabled=True, reason="Return")
+        assert get_user(SimpleNamespace(session=late_session)).is_anonymous
+        self.staff.refresh_from_db()
+        staff_login(client, self.staff)
+        assert get_user(SimpleNamespace(session=client.session)) == self.staff
 
     def test_losing_a_capability_ends_access_even_when_the_new_role_has_more(self):
         self.open_access()

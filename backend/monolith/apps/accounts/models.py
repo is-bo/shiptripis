@@ -7,6 +7,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import AbstractUser
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from apps.core.languages import CommunicationLanguage
 
@@ -58,6 +59,18 @@ class User(AbstractUser):
 
     def __str__(self) -> str:
         return self.email
+
+    def _get_session_auth_hash(self, secret=None):
+        # A staff login can finish saving after the session deletion scan.
+        # Bind both current and fallback Django hashes to the revocation epoch.
+        if not self.is_staff:
+            return super()._get_session_auth_hash(secret)
+        return salted_hmac(
+            "accounts.User.staff_session",
+            f"{self.session_epoch}:{self.password}",
+            secret=secret,
+            algorithm="sha256",
+        ).hexdigest()
 
     def fill_blank_name(self, name: str) -> bool:
         """Set ``name`` only while the stored name is blank; True if it was set.
