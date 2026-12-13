@@ -660,3 +660,18 @@ msgstr "في هذه القوائم عمل عاجل ينتظر."
 
 msgid "You can change these emails on the console's front page."
 msgstr "يمكنك تغيير هذه الرسائل من الصفحة الرئيسية للوحة التحكم."
+
+msgid "Confirm your password reset"
+msgstr "أكّد إعادة تعيين كلمة المرور"
+
+msgid "Confirm your sign-in"
+msgstr "أكّد تسجيل الدخول"
+
+msgid "Use this additional code only in the Wassla app."
+msgstr "استخدم هذا الرمز الإضافي في تطبيق وصلة فقط."
+
+msgid "Enter this additional code on the screen where you requested it."
+msgstr "أدخل هذا الرمز الإضافي في الشاشة التي طلبته منها."
+
+msgid "Never share this code. If you did not request it, secure your account."
+msgstr "لا تشارك هذا الرمز مع أي شخص. إذا لم تطلبه، فاتخذ خطوات لحماية حسابك."

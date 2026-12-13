@@ -660,3 +660,18 @@ msgstr "Ces files ont du travail urgent en attente."
 
 msgid "You can change these emails on the console's front page."
 msgstr "Vous pouvez modifier ces e-mails sur la page d'accueil de la console."
+
+msgid "Confirm your password reset"
+msgstr "Confirmez la réinitialisation de votre mot de passe"
+
+msgid "Confirm your sign-in"
+msgstr "Confirmez votre connexion"
+
+msgid "Use this additional code only in the Wassla app."
+msgstr "Utilisez ce code supplémentaire uniquement dans l’application Wassla."
+
+msgid "Enter this additional code on the screen where you requested it."
+msgstr "Saisissez ce code supplémentaire sur l’écran où vous l’avez demandé."
+
+msgid "Never share this code. If you did not request it, secure your account."
+msgstr "Ne communiquez jamais ce code. Si vous ne l’avez pas demandé, sécurisez votre compte."

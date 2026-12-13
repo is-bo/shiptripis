@@ -2790,6 +2790,28 @@ class LFr extends L {
       'Si cette adresse est associée à un compte, nous lui avons envoyé un code à six chiffres.';
 
   @override
+  String get authChallengeTitle => 'Consultez vos e-mails';
+
+  @override
+  String get authChallengeSignIn =>
+      'Si votre adresse et votre mot de passe sont corrects, vous recevrez un code à six chiffres. Si rien n’arrive, revenez en arrière et vérifiez vos informations.';
+
+  @override
+  String get authChallengeReset =>
+      'Si vos informations de réinitialisation sont correctes, vous recevrez un deuxième code à six chiffres. Saisissez ce nouveau code ici.';
+
+  @override
+  String get authChallengeCode => 'Nouveau code reçu par e-mail';
+
+  @override
+  String get authChallengeInvalid =>
+      'Ce code est incorrect ou a expiré. Réessayez ou demandez un nouveau code.';
+
+  @override
+  String get authChallengeWait =>
+      'Vous pouvez demander un autre code au bout d’une minute.';
+
+  @override
   String get authResetCodeLabel => 'Code à six chiffres';
 
   @override

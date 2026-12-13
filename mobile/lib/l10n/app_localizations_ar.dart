@@ -2771,6 +2771,27 @@ class LAr extends L {
       'إذا كان هذا العنوان مرتبطًا بحساب، فقد أرسلنا إليه رمزًا مكونًا من ستة أرقام.';
 
   @override
+  String get authChallengeTitle => 'تحقّق من بريدك الإلكتروني';
+
+  @override
+  String get authChallengeSignIn =>
+      'إذا كان بريدك الإلكتروني وكلمة المرور صحيحين، فستتلقى رمزًا من ستة أرقام. إذا لم يصلك شيء، ارجع وتحقّق من بياناتك.';
+
+  @override
+  String get authChallengeReset =>
+      'إذا كانت بيانات إعادة تعيين كلمة المرور صحيحة، فستتلقى رمزًا ثانيًا من ستة أرقام. أدخل الرمز الجديد هنا.';
+
+  @override
+  String get authChallengeCode => 'الرمز الجديد من البريد الإلكتروني';
+
+  @override
+  String get authChallengeInvalid =>
+      'الرمز غير صحيح أو انتهت صلاحيته. حاول مجددًا أو اطلب رمزًا جديدًا.';
+
+  @override
+  String get authChallengeWait => 'يمكنك طلب رمز آخر بعد دقيقة واحدة.';
+
+  @override
   String get authResetCodeLabel => 'رمز من ستة أرقام';
 
   @override

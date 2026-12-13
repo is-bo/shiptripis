@@ -46,6 +46,11 @@ class ApiErrorCode {
   // Sign-in and the profile
   // ---------------------------------------------------------------------------
 
+  static const emailChallengeRequired = ApiErrorCode(
+    'email_challenge_required',
+  );
+  static const emailChallengeInvalid = ApiErrorCode('email_challenge_invalid');
+
   /// A banned or disabled account, for a password and a social sign-in alike.
   static const accountDisabled = ApiErrorCode('account_disabled');
 

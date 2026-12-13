@@ -68,3 +68,7 @@ Independent review of `a68299cf` complete. All 21 review items passed CI, includ
 - [x] 19. Keep recipient email ownership private (#180)
 - [x] 20. Explain photo and retention rules in all three languages (#181)
 - [x] 21. Specify restricted account access and unresolved cases (#182)
+
+## Final review of 43436f93
+
+- [x] 1. Require fresh email proof after repeated failed sign-ins and resets (#183)
