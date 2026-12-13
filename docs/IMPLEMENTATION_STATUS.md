@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Sweep every payout and secure bank retries (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_BANK_RETRY.md).
+
 ## Keep one parcel draft open (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_SINGLE_FORM.md).
