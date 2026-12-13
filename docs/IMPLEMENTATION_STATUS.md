@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Keep held files from blocking cleanup (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_FAIR_PURGE.md).
+
 ## Manage preservation orders in the console (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_PRESERVATION_ORDERS.md).
