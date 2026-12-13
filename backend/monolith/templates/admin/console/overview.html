@@ -18,6 +18,13 @@
     </div>
   </header>
 
+  {% if media_backlog %}
+  <div class="st-alert st-alert-bad" role="alert">
+    <strong>Media cleanup is incomplete.</strong>
+    The next hourly run will retry. If this continues, check retention settings and storage errors.
+  </div>
+  {% endif %}
+
   {% if helper.issued %}{% include "admin/console/_ai_helper_card.html" with from="overview" %}{% endif %}
 
   {% comment %}The action panel is the operator's anchor. It stays on the page when it is empty, because a panel that disappears reads as a broken page rather than as a clear queue.{% endcomment %}

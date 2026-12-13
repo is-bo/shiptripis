@@ -41,7 +41,7 @@ CLOSED_DEALS = (
 )
 
 
-def candidate_ids(scope, queryset, limit):
+def candidate_ids(scope, queryset, limit, *, advance=True):
     """Rotate past long holds and failed deletes. Each pass reads at most limit keys."""
     if limit <= 0:
         return []
@@ -51,7 +51,8 @@ def candidate_ids(scope, queryset, limit):
     batch = list(ids.filter(pk__gt=after)[:limit])
     if after and len(batch) < limit:
         batch.extend(ids.filter(pk__lte=after)[: limit - len(batch)])
-    cache.set(key, batch[-1] if batch else 0, timeout=None)
+    if advance:
+        cache.set(key, batch[-1] if batch else 0, timeout=None)
     return batch
 
 
