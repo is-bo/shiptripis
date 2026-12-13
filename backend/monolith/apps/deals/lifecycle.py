@@ -177,7 +177,6 @@ def rating_window(deal: Deal) -> timedelta:
 def snapshot_on_funding(
     deal: Deal,
     *,
-    agreed_pickup_at: datetime | None,
     match=None,
     journey=None,
     journey_legs=(),
@@ -211,7 +210,6 @@ def snapshot_on_funding(
             "deals.lifecycle_policy_unavailable deal=%s; defaults apply", deal.pk
         )
         deal.lifecycle_policy = {}
-    deal.agreed_pickup_at = agreed_pickup_at
 
     from .arrival import build_funding_snapshot
 
@@ -225,42 +223,6 @@ def snapshot_on_funding(
     )
     deal.funded_scheduled_arrival_floor_at = floor
     deal.arrival_snapshot = snapshot
-
-
-def resolve_agreed_pickup_at(*, deal: Deal, match, journey_legs) -> datetime | None:
-    """The instant the cancellation cutoff is measured against.
-
-    Preference order, most specific first: the server's own interpolated pickup
-    instant from the compatibility snapshot, the sender's declared ready-window
-    start, then the matched start leg's departure. All three are server-computed;
-    none of them is client-supplied.
-    """
-
-    snapshot = getattr(match, "compatibility_snapshot", None) or {}
-    raw = snapshot.get("pickup_at")
-    if isinstance(raw, str) and raw:
-        parsed = _parse_instant(raw)
-        if parsed is not None:
-            return parsed
-    ready_start = getattr(deal.delivery_request, "ready_window_start", None)
-    if ready_start is not None:
-        return ready_start
-    start_leg_id = getattr(match, "start_leg_id", None)
-    for leg in journey_legs:
-        if leg.pk == start_leg_id:
-            return leg.depart_at
-    return None
-
-
-def _parse_instant(raw: str) -> datetime | None:
-    from django.utils.dateparse import parse_datetime
-
-    parsed = parse_datetime(raw)
-    if parsed is None:
-        return None
-    if timezone.is_naive(parsed):
-        return timezone.make_aware(parsed, timezone.get_default_timezone())
-    return parsed
 
 
 def apply_pickup_ready(

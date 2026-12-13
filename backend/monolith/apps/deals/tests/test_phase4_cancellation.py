@@ -66,6 +66,42 @@ def total_refunds(deal_id: int) -> int:
     )
 
 
+class AcceptedPickupTests(TestCase):
+    def test_pending_trip_change_sets_both_cancellation_and_no_show_times(self):
+        from apps.deals.tests.phase4_factories import enable_mock_rail
+        from apps.finance.tests.factories import build_scenario, pay_order_with_mock
+        from apps.problems.services import no_show_window
+
+        enable_mock_rail()
+        scenario = build_scenario(prefix="pending-pickup")
+        request = scenario.delivery_request
+        request.ready_window_end += timedelta(days=1)
+        request.deadline_at += timedelta(days=1)
+        request.save(update_fields=["ready_window_end", "deadline_at"])
+        offer = scenario.propose()
+        original = scenario.leg.depart_at
+        assert offer.match.compatibility_snapshot["pickup_at"] == original.isoformat()
+        leg = scenario.leg
+        leg.depart_at += timedelta(days=1)
+        leg.arrive_at += timedelta(days=1)
+        leg.save(update_fields=["depart_at", "arrive_at"])
+
+        deal = scenario.accept()
+        assert deal.agreed_pickup_at == leg.depart_at
+        pay_order_with_mock(self.client, scenario.balance_order())
+        deal.refresh_from_db()
+        assert deal.status == Deal.Status.FUNDED
+        assert deal.effective_pickup_at == leg.depart_at
+        quote = quote_cancellation(deal_id=deal.pk, actor_id=scenario.sender.pk)
+        assert not quote.is_late
+        assert quote.cutoff_at == leg.depart_at - timedelta(hours=24)
+        early = no_show_window(deal, now=original)
+        assert not early.allowed and early.available_at == leg.depart_at
+        assert no_show_window(deal, now=leg.depart_at).allowed
+        offer.match.refresh_from_db()
+        assert offer.match.compatibility_snapshot["pickup_at"] == original.isoformat()
+
+
 class CancellationPolicyTests(TestCase):
     def setUp(self):
         self.scenario = fund_scenario(self.client, prefix="cnl", reward_eur_cents=20_000)

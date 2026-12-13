@@ -375,9 +375,6 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
     )
     lifecycle.snapshot_on_funding(
         deal,
-        agreed_pickup_at=lifecycle.resolve_agreed_pickup_at(
-            deal=deal, match=match, journey_legs=aggregate.journey_legs
-        ),
         match=match,
         journey=aggregate.journey,
         journey_legs=aggregate.journey_legs,
@@ -391,7 +388,6 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
             "status",
             "funded_at",
             "lifecycle_policy",
-            "agreed_pickup_at",
             "funded_scheduled_arrival_floor_at",
             "arrival_snapshot",
             "updated_at",
