@@ -2061,6 +2061,7 @@
   "deleteAccountBlockerRefunds": "استرداد لم يصلك بعد",
   "deleteAccountBlockerRequests": "طلب إرسال طرد لا يزال مفتوحًا. ألغِه من التوصيلات.",
   "deleteAccountBlockerJourneys": "رحلة منشورة أو جارية. ألغِها أو أنهِها من التوصيلات.",
+  "deleteAccountBlockerPreservation": "علينا الاحتفاظ ببياناتك حاليًا. تواصل مع الدعم للمساعدة.",
   "deleteAccountBlockerOther": "شيء لا يزال مفتوحًا في حسابك",
   "deleteAccountOpenDeliveries": "فتح التوصيلات",
   "deleteAccountCheckAgain": "التحقق من جديد",

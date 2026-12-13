@@ -60,6 +60,7 @@ BLOCKER_PAYOUTS = "pending_payouts"
 BLOCKER_REFUNDS = "pending_refunds"
 #: A dispute on one of the member's deliveries that is still open.
 BLOCKER_DISPUTES = "open_disputes"
+BLOCKER_PRESERVATION = "preservation_order"
 
 #: In the order the app lists them.
 BLOCKERS = (
@@ -69,6 +70,7 @@ BLOCKERS = (
     BLOCKER_REFUNDS,
     BLOCKER_REQUESTS,
     BLOCKER_JOURNEYS,
+    BLOCKER_PRESERVATION,
 )
 
 _CLOSED_REQUEST_STATUSES = ("completed", "cancelled", "expired")
@@ -116,6 +118,7 @@ class DeletionCheck:
 def blockers_for(user) -> tuple[str, ...]:
     """Every blocker that stands for ``user`` now, in `BLOCKERS` order."""
 
+    from apps.core.case_retention import on_hold
     from apps.deals.models import Deal
     from apps.disputes.models import Dispute
     from apps.finance.models import PaymentRefund, Payout
@@ -124,6 +127,7 @@ def blockers_for(user) -> tuple[str, ...]:
 
     party = Q(sender=user) | Q(traveler=user)
     found = {
+        BLOCKER_PRESERVATION: on_hold(user.pk),
         BLOCKER_REQUESTS: ParcelRequest.objects.filter(sender=user)
         .exclude(status__in=_CLOSED_REQUEST_STATUSES)
         .exists(),

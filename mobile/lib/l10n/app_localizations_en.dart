@@ -7273,6 +7273,10 @@ class LEn extends L {
       'A trip that is published or under way. Cancel or finish it from Deliveries.';
 
   @override
+  String get deleteAccountBlockerPreservation =>
+      'We must keep your records for now. Contact support for help.';
+
+  @override
   String get deleteAccountBlockerOther =>
       'Something still open on your account';
 

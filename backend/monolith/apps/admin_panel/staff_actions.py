@@ -20,15 +20,18 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from apps.accounts.sessions import end_all_sessions
+from apps.core.models import RetentionHold
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import ScheduledJob
 
 from .models import AdminNote
 from .people_links import PROFILE_CAPABILITIES
-from .permissions import has_all_admin_permissions, has_admin_permission
+from .permissions import has_all_admin_permissions, has_admin_permission, refuse_own_subject
 from .services import record_admin_action
 
 User = get_user_model()
@@ -382,3 +385,43 @@ def set_account_ban(*, actor, user_id: int, banned: bool, reason: str):
             reason=reason,
         )
     return person
+
+
+def shares_case(actor_id, user_id):
+    return Deal.objects.filter(
+        Q(sender_id=actor_id, traveler_id=user_id) | Q(sender_id=user_id, traveler_id=actor_id)
+    ).exists()
+
+
+@transaction.atomic
+def change_preservation_order(*, actor, user_id, reason, reference="", lift_id=None):
+    """Serialize against account deletion and keep the evidence and audit decision together."""
+    _require(actor, "manage_users")
+    reason = _reason(reason)
+    person = User.objects.select_for_update(no_key=True).get(pk=user_id)
+    refuse_own_subject(actor.pk, person.pk)
+    if shares_case(actor.pk, person.pk):
+        raise PermissionDenied("You cannot change a preservation order on your own case.")
+    orders = RetentionHold.objects.filter(user=person)
+    placing = lift_id is None
+    if placing:
+        reference = reference.strip()
+        if not reference or len(reference) > 96 or orders.filter(reference=reference).exists():
+            raise StaffActionError("invalid_reference", "Provide a new reference of up to 96 characters.")
+        order = orders.create(user=person, reference=reference)
+    else:
+        order = orders.select_for_update().filter(pk=lift_id, released_at__isnull=True).first()
+        if not order:
+            raise StaffActionError("inactive_order", "This order is no longer active for this member.")
+        order.released_at = timezone.now()
+        order.save(update_fields=["released_at"])
+    record_admin_action(
+        actor=actor,
+        action="preservation.placed" if placing else "preservation.lifted",
+        target=person,
+        reference=order.reference,
+        before={"order_id": order.pk, "active": not placing},
+        after={"order_id": order.pk, "active": placing},
+        reason=reason,
+    )
+    return order

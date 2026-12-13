@@ -117,6 +117,7 @@ from apps.trips.proofs import STATE_REJECTED as PROOF_STATE_REJECTED
 from apps.trips.proofs import leg_proof_state, leg_requires_proof
 from apps.trips.stops import effective_stops
 
+from .console_account import preservation_panel
 from .console_forms import (
     BoostEconomicsSettingsForm,
     DisputeResolutionForm,
@@ -1894,6 +1895,7 @@ def deal_detail(request, pk: int):
         "admin/console/deal_detail.html",
         {
             "title": tracking.for_deal(deal),
+            "preservation": preservation_panel(request.user, deal=deal),
             "deal": deal,
             "tracking_number": tracking.for_deal(deal),
             "terms": getattr(deal, "terms", None),
@@ -2062,6 +2064,7 @@ def _dispute_context(
         # reference is still on the page for anyone who has to quote it.
         "title": f"{dispute.get_category_display()} · {tracking.for_deal(dispute.deal)}",
         "dispute": dispute,
+        "preservation": preservation_panel(request.user, deal=dispute.deal),
         "tracking_number": tracking.for_deal(dispute.deal),
         "status_form": status_form
         or DisputeStatusForm(

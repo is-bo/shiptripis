@@ -12470,6 +12470,12 @@ abstract class L {
   /// **'A trip that is published or under way. Cancel or finish it from Deliveries.'**
   String get deleteAccountBlockerJourneys;
 
+  /// No description provided for @deleteAccountBlockerPreservation.
+  ///
+  /// In en, this message translates to:
+  /// **'We must keep your records for now. Contact support for help.'**
+  String get deleteAccountBlockerPreservation;
+
   /// No description provided for @deleteAccountBlockerOther.
   ///
   /// In en, this message translates to:

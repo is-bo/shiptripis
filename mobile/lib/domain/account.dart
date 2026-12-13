@@ -182,6 +182,7 @@ enum AccountDeletionBlocker {
   pendingRefunds,
   openRequests,
   activeJourneys,
+  preservationOrder,
   unknown;
 
   static AccountDeletionBlocker parse(Object? raw) => readEnum(

@@ -13,6 +13,11 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.views.decorators.http import require_POST
+
+from apps.core.models import RetentionHold
+
+from . import staff_actions
 
 from .console_forms import ConsoleForm
 from .people_links import display_name
@@ -98,3 +103,30 @@ def account_ban(request, pk: int):
             "back_url": back,
         },
     )
+
+
+def preservation_panel(actor, *, person=None, deal=None):
+    ids = [person.pk] if person else [deal.sender_id, deal.traveler_id]
+    can_manage = has_admin_permission(actor, "manage_users")
+    orders = RetentionHold.objects.filter(user_id__in=ids, released_at__isnull=True)
+    return {
+        "orders": orders.order_by("created_at", "pk"),
+        "show_reference": can_manage,
+        "editable": person is not None and can_manage and person.pk != actor.pk
+        and not staff_actions.shares_case(actor.pk, person.pk),
+    }
+
+
+@require_POST
+def preservation_order(request, pk, lift_id=None):
+    get_object_or_404(User, pk=pk)
+    try:
+        staff_actions.change_preservation_order(
+            actor=request.user, user_id=pk, lift_id=lift_id,
+            reference=request.POST.get("reference", ""), reason=request.POST.get("reason", ""),
+        )
+    except StaffActionError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, "Preservation order lifted." if lift_id else "Preservation order placed.")
+    return redirect("admin_console:user-detail", pk=pk)
