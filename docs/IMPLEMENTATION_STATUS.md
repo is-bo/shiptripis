@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## End chargeback protection after a loss (2026-12-13)
+
+See the [phase record](PHASE_FINAL_CHARGEBACK_CLOSURE.md).
+
 ## Bound routine polling of confirmed bank settlements (2026-12-13)
 
 See the [phase record](PHASE_FINAL_PAYOUT_SWEEP.md).
