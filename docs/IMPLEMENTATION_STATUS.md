@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Keep recipient email ownership private (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_RECIPIENT_PRIVACY.md).
+
 ## Protect evidence access during settings failures (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_STAFF_EVIDENCE.md).
