@@ -210,9 +210,10 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 ## How does a member delete their account?
 - In the app: Profile > "Delete account" (under Sign out). On the web: the page /delete-account (English, French, Arabic) gives the steps and the email route (contact@wassla.eu, subject "Delete my account").
 - It is refused while anything is open, each listed in the app: a delivery not closed, an open dispute, a payout or refund not yet reached them, an open parcel request, a published or under-way trip. The member finishes or cancels those first; deletion never cancels anything or moves money.
+- A preservation order blocks erasure. Google-only accounts must sign in again with the same Google account. The server checks identity and accepts a token issued within the last five minutes.
 - The password is asked when the account has one (`password_incorrect` if wrong). An account with Sign in with Apple confirms with Apple on an iPhone; the server revokes Apple's token first, and if Apple refuses or cannot be reached nothing is deleted. On Android such an account is told to delete from an iPhone or write to support.
 - Deleting is immediate and permanent: every session ends; name, email (replaced by an address that cannot receive mail, so the real email can sign up again), phone, region, language, password, Google and Apple links, sign-in and email codes, push devices, inbox, notification settings, route alerts, public profile and profile photo (the stored image too) are erased; pending emails are cancelled.
-- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat.
+- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat. The case retention periods still apply. See settings-and-helper.
 - Staff accounts cannot be deleted from the app (`staff_account`).
 
 ## What does a ban do, and what does restore do?
@@ -544,7 +545,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Refunds: "Request refund" (issue_refunds) on a succeeded payment that an order absorbed; amount in EUR (min 0.01) and a reason; refund states Pending, Processing, Succeeded, Failed. "Manual required" refunds are settled by hand (settle_manual_refunds): settlement reference (max 128), optional note, confirm tick that it was sent outside Wassla.
 - Payouts: states Not eligible (protection window open, 48 hours), Blocked, Eligible, Scheduled, Processing, Sent, Paid, Failed, Cancelled, Frozen by a dispute. Open holds show as "On hold". The list shows "Waiting on" so staff see which rows need a person.
 - Manual DZD payout steps (all four capabilities view_payouts, retry_payouts, view_payout_sensitive, view_payout_evidence: Finance, Super; also needs server flag PAYOUT_DZD_EXECUTION_ENABLED, default off): reveal destination (audited) and open the crossed cheque; "Claim" the instruction; "Begin transfer"; or "Release" the claim before it is committed; then upload the bank receipt with a confirm tick (and a settled tick) to reach Paid. Another operator who already claimed blocks you. Open or clear a hold: manage_payout_holds plus view_payouts (Finance, Super).
-- Reviewed DZD payouts use the frozen manual instruction and receipt workflow. The older completion form cannot settle an unversioned payout. Stripe payouts: "Refresh" (reconcile_finance), "Retry bank payout" (retry_payouts, only on a failed one with nothing in flight and no hold), "Flag" opens a Finance hold (manage_payout_holds).
+- Reviewed DZD payouts use the frozen manual instruction and receipt workflow. The older completion form cannot settle an unversioned payout. Stripe payouts: "Refresh" (reconcile_finance), "Retry bank payout" (retry_payouts, with view_payouts and a recorded reason, never on your own case, only on a failed one with nothing in flight and no hold), "Flag" opens a Finance hold (manage_payout_holds).
 - Payout method reviews (review_payout_profiles, only when PAYOUT_PROFILES_ENABLED): Approve, Reject, Ask for a correction. Approval needs an approved ID, a complete crossed-cheque photo and a confirmed legal name; a name mismatch needs an explicit accept. Account numbers show only in one audited reveal.
 - Finance exports (export_finance): kinds Transactions, Commissions, Payouts; money mode Live, Test or Unknown (never mixed); date range up to 366 days, end not in the future. Streamed CSV with only ids and names, no emails or bank data. Each download is audited with kind, range and line count before sending.
 
@@ -562,7 +563,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
   - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
   - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
-  - Data retention defaults to 90 days each for delivery photos, chat, payment evidence and contact details after the last related delivery, dispute, refund or payout closes. Open cases and holds prevent deletion. See settings-and-helper for the limits and confirmation.
+  - Data retention defaults to 90 days each for delivery photos, chat, payment evidence and contact details after the last related delivery, dispute, refund or payout closes. Card cases also require at least 180 days from the last card payment. Open cases, chargebacks and preservation orders prevent deletion. See settings-and-helper for the limits and confirmation.
   - Marketplace features: show trips and requests on Home; show public profiles on Home; "I can carry this" signals per traveler per day (1 to 100); tell travelers when a parcel fits (on/off), max travelers told (1 to 100), alerts per traveler per day (1 to 50); allow sea legs (off by default); let travelers set a price, with largest price per kg (1 to 1000 EUR) and largest minimum per parcel (1 to 10000 EUR); proposal response deadline on/off, hours to answer (1 to 168), reminder hours before deadline (0 to 167, shorter than the answer hours).
   - AI helper: on/off, read key hours (1 to 8, default 8), change key minutes (5 to 60, default 30), prepared change waits hours (1 to 72, default 24), calls per minute per key (10 to 300, default 60). Switching it off stops every key for good.
 - Read-only on the page: protection and handover guardrails (delivery-code buffer after pickup, payout protection window, payment grace, free-cancellation cutoff, late-cancellation compensation and cap, rating review window, dispute evidence limit), boost minimum and maximum, retired visibility packages, and every stored value with its key. These are not editable on this page.
@@ -746,7 +747,7 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 ## How does a user open a dispute?
 - Delivery screen > "Open a dispute" (only if the server allows it). Either party can open one from pickup until protection ends (48 hours after delivery). Staff cannot open one. Before pickup: "You can't open a dispute yet ... cancel the delivery instead." After: "The dispute window has closed ... Contact support if you still need help." The screen offers "Contact support" there when the server has an address.
 - Form: "What happened?" (Never arrived, Arrived damaged, Wrong item, Arrived too late, The other person didn't show up, Something is wrong with the money, Something else), "Describe the problem". Warning: "The traveler's payout goes on hold / Nothing is paid out while we look into this." Button "Open dispute".
-- Dispute screen: status Open, Waiting for evidence, Being reviewed, Resolved, Closed; timeline; Evidence (photo, video, note; JPEG, PNG, WebP, MP4, MOV; max 20 items, 25 MB each by default; "Add photo", "Add video", "Add a note"). Outcome: "Refunded to the sender", "Paid to the traveler", "Split between both sides". Amounts are Wassla's decision. If the payout already went out: "The payout had already gone out before this dispute was opened."
+- Dispute screen: status Open, Waiting for evidence, Being reviewed, Resolved, Closed; timeline; Evidence (photo or note, JPEG, PNG or WebP, up to 20 items and 25 MiB per photo by default, "Add photo" or "Add a note"). Outcome: "Refunded to the sender", "Paid to the traveler", "Split between both sides". Amounts are Wassla's decision. If the payout already went out: "The payout had already gone out before this dispute was opened."
 - One open dispute per delivery ("You already have a dispute open on this delivery. We've taken you to it.").
 
 ## How do ratings and reviews work?
@@ -1100,7 +1101,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 
  DISPUTE (sender or traveler, from pickup to end of 48 h protection)
    open <--> awaiting_evidence <--> under_review   (staff move it,
-     |  evidence: text, photo, video; payout frozen  any direction)
+     |  evidence: notes or photos, payout frozen  any direction)
      v  (from any of the three)
    resolved (Finance or Super Admin):
      full_sender_refund   -> deal refunded
@@ -1807,7 +1808,7 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - Automatic execution needs ALL: deployment flags (payout profiles, Stripe Connect, Connect payouts on) AND the setting `payments.payout.auto_stripe_enabled` (seeded false). Otherwise payouts wait (checked every 6 h). No manual "Pay" button exists on this rail.
 - Account readiness is re-read before sending (reused up to 15 min). Not ready: deferred, retried.
 - Unknown outcome (timeout) is never resent blindly; the same idempotency key is replayed within 23 h or Finance investigates.
-- Retry by staff: capability `retry_payouts`, only on a `failed` bank payout with a completed transfer, no Finance hold, nothing unknown, no live bank payout. Errors: "Only a failed bank payout can be retried.", "A Finance hold is active.", "This payout changed while the page was open."
+- Staff must have `retry_payouts` and `view_payouts`, give an audited reason and have no part in the delivery. Only staff can retry after a bank rejection. Retry only on a `failed` bank payout with a completed transfer, no Finance hold, nothing unknown, no live bank payout. Errors: "Only a failed bank payout can be retried.", "A Finance hold is active.", "This payout changed while the page was open."
 - Bank payout stages: planned, committed, unknown, pending, in_transit, paid, failed, canceled, returned.
 
 ## How does the DZD manual payout work?
@@ -2012,7 +2013,7 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Dispute categories: `not_delivered`, `damaged`, `wrong_item`, `late`, `no_show`, `payment`, `other`.
 - Dispute opened by: `sender`, `traveler` or `admin`.
 - Dispute resolutions: `full_sender_refund`, `full_traveler_payout`, `partial_split` (fee mode "proportional").
-- Evidence kinds: `text`, `photo`, `video`. Up to 20 items and 25 MB each (26,214,400 bytes) by default (Settings: disputes).
+- Evidence kinds: `text` and `photo`. Up to 20 items and 25 MiB each (26,214,400 bytes) by default (Settings: disputes).
 - A shipment problem is a report on a delivery. It can be open, escalated, acknowledged or closed. No-shows, refusals, mismatches and parcel incidents go directly to staff. Parcel value claims and their outcomes are separate from financial decisions. See problems-and-disputes.md for the kinds and eligibility rules.
 - No-show: one party did not turn up. Staff record who (`sender` or `traveler`); there is no automatic risk scoring. A verified traveler no-show refunds the sender in full by default (staff can override).
 - Handover code: pickup code (sender to traveler) and delivery code (recipient to traveler). Length 8 (Crockford base32), 5 wrong tries lock it for 900 s, up to 3 lockouts, then it locks; also at most 12 tries per hour (Settings: handover). Only the sender can ask for a new code. Statuses: `buffered`, `active`, `used`, `locked`, `superseded` (replaced by a rotation), `cancelled`. Attempt results: `succeeded`, `mismatch`, `not_available`, `locked`, `rate_limited`, `not_authorized`, `wrong_state`.
@@ -2334,9 +2335,9 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 
 ## What evidence can be added?
 - Who: either party, and staff with the evidence capability. Only while the dispute is active ("This dispute is no longer accepting evidence.").
-- Kinds: text statement (up to 4,000 characters), photo, video.
-- Limits (stored business settings; the item count shows read-only as "Dispute evidence limit" in the console Business settings "Lifecycle guardrails" table, with no form to change it): 20 items, 25 MiB (26,214,400 bytes) per file, types JPEG, PNG, WebP, MP4, MOV (QuickTime). Files are also checked against their real content. A photo is stored as a new JPEG made from its pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date); an animated image is refused. A video is stored as sent.
-- Evidence cannot be edited or removed. Files open only through a short-lived link (5 minutes).
+- Kinds: text statement (up to 4,000 characters) or still photo.
+- Limits (stored business settings; the item count shows read-only as "Dispute evidence limit" in the console Business settings "Lifecycle guardrails" table, with no form to change it): 20 items, 25 MiB (26,214,400 bytes) per file, types JPEG, PNG or WebP. Files are also checked against their real content. A photo is stored as a new JPEG made from its pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date); an animated image is refused.
+- Members cannot edit or remove submissions. Retention rules apply to stored photos. Files open only through a short-lived link (5 minutes).
 - Staff view of evidence files needs `view_evidence` and is audited.
 - Refusals: "That file type is not accepted as dispute evidence.", "That file is larger than the evidence size limit.", "This dispute already holds the maximum number of evidence items."
 
@@ -2651,7 +2652,7 @@ Not on any console form either: matching limits, ranking weights, distance bands
 
 ## How long is personal data kept?
 - Under Business settings, open Data retention. Delivery photos, chat messages and attachments, payment evidence and contact details each default to 90 days. Check the four current periods there.
-- Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. ID and ticket photos keep their fixed 90 days from the decision.
+- Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
 - Enter all four periods in whole days (90 to 36,500). Give a reason without personal details and confirm. Shorter periods can permanently erase existing data at the next cleanup. If settings changed, reload and review them first. The staff API cannot activate retention changes.
 - Invalid periods pause cleanup for these four categories. The helper cannot see or change the active periods.
 
@@ -2716,7 +2717,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | cancellation.sender_late_platform_fee_bps | Wassla share of its base fee kept on a late cancel | 100% | 0 to 100% |
 | disputes.max_evidence_items | Files per dispute | 20 | 1 to 200 |
 | disputes.max_evidence_bytes | Evidence size limit | 26,214,400 bytes (25 MB) | 1 KB to 512 MB |
-| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp, mp4, quicktime | list, at most 64 |
+| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp for new photo uploads, regardless of wider stored settings | list, at most 64 |
 | disputes.partial_split_fee_mode | Fee on a partial split | proportional | proportional or platform_waives |
 | ratings.review_window_seconds | Time to review after delivery | 1,209,600 s (14 days) | 1 h to 365 days |
 | ratings.max_comment_length | Comment characters | 1,000 | 1 to 4,000 |
@@ -2937,7 +2938,7 @@ See settings-and-helper.md for every setting.
 - Parcels: title, description, category, weight, size, declared value, one photo, pickup and delivery places, handling notes.
 - Locations: coarse place for everyone; exact addresses only for the parties after funding.
 - Recipient (no account): name, email, optional phone, delivery note, collected after funding.
-- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute text, photos and videos.
+- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute notes and photos.
 - Money: payment and refund records, provider references, ledger, payout records. Payout destination for DZD: CCP account numbers and a cheque photo, numbers encrypted.
 - Technical: a push token per phone, audit rows of staff actions, AI helper call log (30 days).
 - Cards: Wassla never handles card numbers. The sender pays on the provider's hosted page.
@@ -2963,8 +2964,11 @@ See admin-console.md for the role table.
 ## How long is data kept? Can a user delete their account?
 - Use Profile > "Delete account" in the app or the /delete-account web page (see accounts-and-verification). Direct access and correction requests to the support mailbox on the website.
 - Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; unclaimed parcel photos are reclaimable after 48 hours; notifications, audit rows and ledger rows are never deleted.
-- Financial, safety and dispute records are kept (the privacy page says they may need to stay for legal reasons).
-- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). ID and ticket photos keep their fixed 90 days from the decision.
+- Financial, safety and dispute records may remain for legal reasons.
+- You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.
+- Vous pouvez joindre des notes et des photos fixes à un litige. Nous conservons normalement les photos de livraison, les messages, les justificatifs de paiement et les coordonnées du dossier pendant 90 jours après la clôture de la dernière livraison, du dernier incident, litige, remboursement ou versement lié au dossier. Chaque délai peut être prolongé. En cas de paiement par carte, nous conservons ces données au moins 180 jours après le dernier paiement par carte. Un dossier en cours, une contestation bancaire ou une obligation de conservation peut retarder leur suppression.
+- يمكنك إرفاق ملاحظات وصور ثابتة بالنزاع. نحتفظ عادةً بصور التوصيل والمحادثات وإثباتات الدفع وبيانات التواصل الخاصة بالملف لمدة 90 يومًا بعد إغلاق آخر عملية توصيل أو بلاغ أو نزاع أو استرداد أو تحويل أرباح مرتبط بالملف. قد تطول كل مدة. عند الدفع بالبطاقة، نحتفظ بهذه البيانات لمدة 180 يومًا على الأقل بعد آخر دفعة بالبطاقة. قد يتأخر الحذف بسبب ملف مفتوح أو اعتراض على عملية دفع أو أمر بحفظ البيانات.
+- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
 
 ## What security measures protect the system? (in plain words)
 - Staff sign-in: password plus a 6-digit code from an authenticator app, every time. 5 wrong codes lock the second step for 15 minutes. 10 one-time recovery codes. Sensitive steps (change a role, reset two-step, create an AI key) need a code entered in the last 10 minutes. The staff data interface answers only inside a verified console session.
@@ -2986,7 +2990,7 @@ See admin-console.md for the role table.
 - Delivery code: belongs to the recipient; the traveler cannot get it; locked 30 minutes after pickup.
 - Money held: the sender pays before pickup; payout waits 48 hours after delivery; a dispute freezes payout.
 - Blind two-way reviews (1 to 5, 14-day window, hidden until both rate or the window ends) plus staff moderation of reported reviews.
-- Reports: problem reports, no-show reports (staff decide), disputes with photo and video evidence.
+- Reports: problem reports, no-show reports (staff decide), disputes with notes and photos.
 - Sender declarations: five ticks (description accurate, item legal, no prohibited goods, value accurate, customs understood).
 - Staff can ban a user, hide a profile, pause a journey.
 - Not claimed by the app: insurance or a guarantee. The home page says these checks "are not an insurance policy".

@@ -35,6 +35,17 @@ class SkillFilesTests(SimpleTestCase):
         assert skill.INSTRUCTIONS_FILE.read_text(encoding="utf-8") == skill.instructions_text()
         call_command("build_helper_instructions", "--check", stdout=io.StringIO())
 
+    def test_dispute_guidance_explains_still_photos_and_card_retention_in_each_language(self):
+        text = skill.instructions_text()
+        for photo, window in (
+            ("still photos", "180 days"),
+            ("photos fixes", "180 jours"),
+            ("صور ثابتة", "180 يوم"),
+        ):
+            assert photo in text and window in text
+        assert "Add video" not in text
+        assert "A video is stored as sent" not in text
+
     def test_the_check_fails_when_the_file_is_out_of_date(self):
         original = skill.INSTRUCTIONS_FILE.read_text(encoding="utf-8")
         try:

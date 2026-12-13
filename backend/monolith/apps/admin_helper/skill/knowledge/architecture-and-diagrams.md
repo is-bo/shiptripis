@@ -321,7 +321,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 
  DISPUTE (sender or traveler, from pickup to end of 48 h protection)
    open <--> awaiting_evidence <--> under_review   (staff move it,
-     |  evidence: text, photo, video; payout frozen  any direction)
+     |  evidence: notes or photos, payout frozen  any direction)
      v  (from any of the three)
    resolved (Finance or Super Admin):
      full_sender_refund   -> deal refunded
