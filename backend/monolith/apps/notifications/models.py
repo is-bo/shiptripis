@@ -228,6 +228,7 @@ class OutboundMessage(models.Model):
         DEAL_CANCELLED = "deal_cancelled", "Deal cancelled"
         RATING_AVAILABLE = "rating_available", "Rating available"
         SECURITY_EVENT = "security_event", "Security/account event"
+        STAFF_ALERT = "staff_alert", "Staff work alert"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

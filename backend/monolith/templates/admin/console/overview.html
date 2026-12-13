@@ -67,6 +67,22 @@
   </section>
   {% endif %}
 
+  <section class="st-card" id="st-work-emails" aria-labelledby="st-work-emails-title">
+    <div class="st-card-head">
+      <div><p class="st-eyebrow">Email</p><h2 id="st-work-emails-title">Work emails to {{ request.user.email }}</h2></div>
+    </div>
+    <p>Urgent work is emailed within minutes, at most once every 30 minutes. The daily summary lists everything waiting at 9:00, Algeria time, on days with work waiting. The emails name queues and counts only.</p>
+    <form method="post" action="{% url 'admin_console:staff-alerts' %}" class="st-split-actions">{% csrf_token %}
+      <div class="st-field">
+        <label for="st-work-emails-mode">Email me</label>
+        <select id="st-work-emails-mode" name="mode">
+          {% for value, label in alert_modes %}<option value="{{ value }}"{% if value == alert_mode %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <button type="submit">Save</button>
+    </form>
+  </section>
+
   {% if helper and not helper.issued %}{% include "admin/console/_ai_helper_card.html" with from="overview" %}{% endif %}
 
   {% operations_destinations as sections %}
