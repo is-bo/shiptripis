@@ -82,6 +82,7 @@ class SignUpSerializer(serializers.Serializer):
 
 
 class SignInSerializer(serializers.Serializer):
+    email_code = serializers.RegexField(r"^[0-9]{6}$", required=False, write_only=True)
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True)
 
@@ -154,6 +155,7 @@ class PasswordResetRequestSerializer(serializers.Serializer):
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
+    email_code = serializers.RegexField(r"^[0-9]{6}$", required=False, write_only=True)
     email = serializers.EmailField()
     code = serializers.RegexField(regex=r"^\d{6}$")
     new_password = serializers.CharField(min_length=8, max_length=128, write_only=True)

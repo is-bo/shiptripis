@@ -43,6 +43,7 @@ from django.utils import timezone
 from . import apple_revoke, google, photos, sessions
 from .models import (
     AccountDeletionRequest,
+    EmailChallenge,
     EmailVerificationCode,
     OAuthIdentity,
     PasswordResetCode,
@@ -377,6 +378,7 @@ def _erase(user) -> None:
     OAuthIdentity.objects.filter(user=user).delete()
     PasswordResetCode.objects.filter(user=user).delete()
     EmailVerificationCode.objects.filter(user=user).delete()
+    EmailChallenge.objects.filter(user=user).delete()
 
     user.email = f"deleted-{user.pk}@{DELETED_EMAIL_DOMAIN}"
     user.username = f"deleted-{user.pk}"

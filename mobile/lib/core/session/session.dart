@@ -396,8 +396,13 @@ class SessionController extends Notifier<SessionState> {
     await tokens.writeRoleContext(side.wire);
   }
 
-  Future<bool> signIn({required String email, required String password}) =>
-      signInWith(() => _auth.signIn(email: email, password: password));
+  Future<bool> signIn({
+    required String email,
+    required String password,
+    String? emailCode,
+  }) => signInWith(
+    () => _auth.signIn(email: email, password: password, emailCode: emailCode),
+  );
 
   Future<bool> signUp({
     required String fullName,

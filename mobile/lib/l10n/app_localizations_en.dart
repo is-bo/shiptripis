@@ -2767,6 +2767,28 @@ class LEn extends L {
       'If that address has an account, we\'ve sent it a six-digit code.';
 
   @override
+  String get authChallengeTitle => 'Check your email';
+
+  @override
+  String get authChallengeSignIn =>
+      'If your email and password are correct, look for a six-digit code. If nothing arrives, go back and check your details.';
+
+  @override
+  String get authChallengeReset =>
+      'If your reset details are correct, look for a second six-digit code. Enter the new code here.';
+
+  @override
+  String get authChallengeCode => 'New email code';
+
+  @override
+  String get authChallengeInvalid =>
+      'That code is incorrect or has expired. Try again or request a new one.';
+
+  @override
+  String get authChallengeWait =>
+      'You can request another code after one minute.';
+
+  @override
   String get authResetCodeLabel => 'Six-digit code';
 
   @override

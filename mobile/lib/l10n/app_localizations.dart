@@ -4821,6 +4821,42 @@ abstract class L {
   /// **'If that address has an account, we\'ve sent it a six-digit code.'**
   String get authResetCodeSent;
 
+  /// No description provided for @authChallengeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email'**
+  String get authChallengeTitle;
+
+  /// No description provided for @authChallengeSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'If your email and password are correct, look for a six-digit code. If nothing arrives, go back and check your details.'**
+  String get authChallengeSignIn;
+
+  /// No description provided for @authChallengeReset.
+  ///
+  /// In en, this message translates to:
+  /// **'If your reset details are correct, look for a second six-digit code. Enter the new code here.'**
+  String get authChallengeReset;
+
+  /// No description provided for @authChallengeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'New email code'**
+  String get authChallengeCode;
+
+  /// No description provided for @authChallengeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is incorrect or has expired. Try again or request a new one.'**
+  String get authChallengeInvalid;
+
+  /// No description provided for @authChallengeWait.
+  ///
+  /// In en, this message translates to:
+  /// **'You can request another code after one minute.'**
+  String get authChallengeWait;
+
   /// No description provided for @authResetCodeLabel.
   ///
   /// In en, this message translates to:
