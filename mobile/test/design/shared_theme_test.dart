@@ -55,21 +55,37 @@ void main() {
       locale: const Locale('ar'),
     );
     test('$brightness uses the bundled type scale and Arabic fallback', () {
-      final t = theme.textTheme;
-      for (final (role, size, weight) in [
-        (t.headlineSmall!, 24, FontWeight.w700),
-        (t.titleLarge!, 20, FontWeight.w600),
-        (t.titleMedium!, 16, FontWeight.w600),
-        (t.bodyLarge!, 16, FontWeight.w400),
-        (t.bodyMedium!, 14, FontWeight.w400),
-        (t.bodySmall!, 12, FontWeight.w400),
-        (t.labelLarge!, 16, FontWeight.w600),
-        (t.labelMedium!, 12, FontWeight.w500),
-      ]) {
-        expect(role.fontFamily, 'Inter');
-        expect(role.fontFamilyFallback, contains('NotoSansArabic'));
-        expect(role.fontSize, size);
-        expect(role.fontWeight, weight);
+      for (final language in ['en', 'fr', 'ar']) {
+        final t = buildAppTheme(
+          brightness: brightness,
+          locale: Locale(language),
+        ).textTheme;
+        for (final (role, size, weight) in [
+          (t.headlineSmall!, 24, FontWeight.w700),
+          (t.titleLarge!, 20, FontWeight.w600),
+          (t.titleMedium!, 16, FontWeight.w600),
+          (t.bodyLarge!, 16, FontWeight.w400),
+          (t.bodyMedium!, 14, FontWeight.w400),
+          (t.bodySmall!, 12, FontWeight.w400),
+          (t.labelLarge!, 16, FontWeight.w600),
+          (t.labelMedium!, 12, FontWeight.w500),
+        ]) {
+          final arabic = language == 'ar';
+          expect(
+            role.fontFamily,
+            arabic
+                ? 'NotoSansArabic'
+                : size >= 20
+                ? 'Fraunces'
+                : 'DMSans',
+          );
+          expect(
+            role.fontFamilyFallback,
+            contains(arabic ? 'DMSans' : 'NotoSansArabic'),
+          );
+          expect(role.fontSize, size);
+          expect(role.fontWeight, weight);
+        }
       }
     });
     test('$brightness text and status pairs meet AA for normal text', () {

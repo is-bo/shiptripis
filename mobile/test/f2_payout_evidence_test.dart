@@ -50,7 +50,8 @@ void main() {
   if (_capture) {
     setUpAll(() async {
       for (final (family, file) in [
-        ('Inter', 'assets/fonts/Inter-Variable.ttf'),
+        ('Fraunces', 'assets/fonts/Fraunces-Variable.ttf'),
+        ('DMSans', 'assets/fonts/DMSans-Variable.ttf'),
         ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
         ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
       ]) {

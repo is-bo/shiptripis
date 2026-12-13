@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppFonts {
-  static const sans = 'Inter';
-  static const fallback = ['NotoSansArabic'];
+  static const display = 'Fraunces';
+  static const sans = 'DMSans';
+  static const arabic = 'NotoSansArabic';
+  static const fallback = [arabic];
 }
 
 abstract final class AppTypography {
@@ -16,18 +18,36 @@ abstract final class AppTypography {
   static const secondary = 14.0;
   static const caption = 12.0;
 
-  static TextTheme textTheme({required Color onSurface}) {
+  static TextTheme textTheme({
+    required Locale locale,
+    required Color onSurface,
+  }) {
+    final arabic = locale.languageCode == 'ar';
     TextStyle role(double size, FontWeight weight, double height) => TextStyle(
-      fontFamily: AppFonts.sans,
-      fontFamilyFallback: AppFonts.fallback,
+      fontFamily: arabic ? AppFonts.arabic : AppFonts.sans,
+      fontFamilyFallback: arabic ? const [AppFonts.sans] : AppFonts.fallback,
       fontSize: size,
       fontWeight: weight,
       height: height,
       color: onSurface,
       letterSpacing: 0,
     );
-    final heading = role(page, FontWeight.w700, 1.3);
-    final subheading = role(section, FontWeight.w600, 1.35);
+    TextStyle headingRole(double size, FontWeight weight, double height) {
+      final base = role(size, weight, height);
+      if (arabic) return base;
+      return base.copyWith(
+        fontFamily: AppFonts.display,
+        fontFamilyFallback: const [AppFonts.sans, AppFonts.arabic],
+        fontVariations: [
+          FontVariation.opticalSize(size),
+          const FontVariation('WONK', 1),
+        ],
+        letterSpacing: -size * 0.018,
+      );
+    }
+
+    final heading = headingRole(page, FontWeight.w700, 1.3);
+    final subheading = headingRole(section, FontWeight.w600, 1.35);
     final title = role(body, FontWeight.w600, 1.4);
     final small = role(caption, FontWeight.w400, 1.5);
     return TextTheme(
@@ -49,9 +69,13 @@ abstract final class AppTypography {
     );
   }
 
-  static TextStyle heroMoney(BuildContext context, {Color? color}) => Theme.of(
-    context,
-  ).textTheme.displayMedium!.copyWith(color: color, fontFeatures: _digits);
+  static TextStyle heroMoney(BuildContext context, {Color? color}) =>
+      Theme.of(context).textTheme.titleMedium!.copyWith(
+        color: color,
+        fontSize: page,
+        fontWeight: FontWeight.w700,
+        fontFeatures: _digits,
+      );
 
   static TextStyle money(
     BuildContext context, {

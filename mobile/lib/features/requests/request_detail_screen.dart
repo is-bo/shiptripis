@@ -168,11 +168,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           ? AppScrollPadding.page(context)
           : AppScrollPadding.pageWithFooter(context),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.md,
+          runSpacing: AppSpace.sm,
           children: [
-            Expanded(child: Text(request.title, style: text.headlineSmall)),
-            const SizedBox(width: AppSpace.md),
+            Text(request.title, style: text.headlineSmall),
             StatusPill(
               label: status.label,
               tone: status.tone,

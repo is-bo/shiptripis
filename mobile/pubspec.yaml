@@ -83,11 +83,14 @@ flutter:
     - assets/fonts/
     - assets/branding/
 
-  # Flutter maps FontWeight to the variable weight axis for both families.
+  # Bundled variable fonts. Flutter maps FontWeight to the weight axis.
   fonts:
-    - family: Inter
+    - family: Fraunces
       fonts:
-        - asset: assets/fonts/Inter-Variable.ttf
+        - asset: assets/fonts/Fraunces-Variable.ttf
+    - family: DMSans
+      fonts:
+        - asset: assets/fonts/DMSans-Variable.ttf
     - family: NotoSansArabic
       fonts:
         - asset: assets/fonts/NotoSansArabic-Variable.ttf

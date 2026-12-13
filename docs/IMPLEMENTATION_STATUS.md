@@ -2,7 +2,7 @@
 
 ## Shared phone design system (2026-12-13)
 
-[PR #190](https://github.com/is-bo/shiptripis/pull/190) targets `next-phase` and awaits owner review. See the [phase record](PHASE_MOBILE_DESIGN.md) and [visual comparisons](screenshots/design/README.md).
+[PR #190](https://github.com/is-bo/shiptripis/pull/190) targets `next-phase` and awaits owner review. See the [phase record](PHASE_MOBILE_DESIGN.md).
 
 ## Offer the incoming route in an existing parcel form (2026-12-13)
 

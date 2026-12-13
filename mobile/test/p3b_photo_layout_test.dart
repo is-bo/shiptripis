@@ -378,7 +378,8 @@ void main() {
     // make 1.6x text several times wider than any phone draws it, and a
     // reachability check would fail on a layout no member ever sees.
     for (final (family, file) in [
-      ('Inter', 'assets/fonts/Inter-Variable.ttf'),
+      ('Fraunces', 'assets/fonts/Fraunces-Variable.ttf'),
+      ('DMSans', 'assets/fonts/DMSans-Variable.ttf'),
       ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
       ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
     ]) {
