@@ -439,6 +439,20 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
     context = dict(message.context)
     kind = message.kind
 
+    if kind == OutboundMessage.Kind.EMAIL_VERIFICATION and context.get("challenge"):
+        heading = (
+            _("Confirm your password reset")
+            if context["challenge"] == "reset" else _("Confirm your sign-in")
+        )
+        return EmailDocument(
+            subject=heading,
+            preheader=_("Use this additional code only in the Wassla app."),
+            eyebrow=_("Account security"),
+            heading=heading,
+            paragraphs=(_("Enter this additional code on the screen where you requested it."),),
+            highlight=(_("Your verification code"), resolve_secret(message)),
+            callout=_("Never share this code. If you did not request it, secure your account."),
+        )
     if kind == OutboundMessage.Kind.EMAIL_VERIFICATION:
         return EmailDocument(
             subject=_("Confirm your Wassla email"),

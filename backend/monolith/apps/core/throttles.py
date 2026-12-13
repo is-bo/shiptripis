@@ -32,11 +32,13 @@ class AccountEmailThrottle(SimpleRateThrottle):
         digest = sha256(email.strip().lower().encode(errors="surrogatepass")).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": digest}
 
-    @classmethod
-    def record_failure(cls, request, view):
-        throttle = cls()
-        if not throttle.allow_request(request, view):
-            view.throttled(request, throttle.wait())
+    def at_limit(self, request, view):
+        """Read the same rolling window without charging a successful proof."""
+        key = self.get_cache_key(request, view)
+        if key is None or not self.rate:
+            return False
+        cutoff = self.timer() - self.duration
+        return sum(t > cutoff for t in self.cache.get(key, [])) >= self.num_requests
 
 
 class LoginAccountThrottle(AccountEmailThrottle):
@@ -51,13 +53,6 @@ class ResetEmailThrottle(ResetAccountThrottle):
     """Bound mail delivery independently of guesses, even for unknown addresses."""
 
     cache_format = "send_" + ResetAccountThrottle.cache_format
-
-
-class ResetEmailLimitCheck(ResetEmailThrottle):
-    """A bad confirmation respects the send limit without consuming a send."""
-
-    def throttle_success(self):
-        return True
 
 
 class GuestRateThrottle(AnonRateThrottle):

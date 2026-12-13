@@ -8,7 +8,9 @@ from django.urls import reverse
 from rest_framework.test import APITestCase
 from rest_framework.throttling import SimpleRateThrottle
 
-from apps.accounts.models import EmailVerificationCode, PasswordResetCode, User
+from apps.accounts.models import EmailChallenge, EmailVerificationCode, PasswordResetCode, User
+from apps.notifications.models import OutboundMessage
+from apps.notifications.outbox import resolve_secret
 from apps.core.throttles import LoginAccountThrottle, ResetAccountThrottle
 
 
@@ -74,15 +76,22 @@ class AccountLimitsTests(APITestCase):
             )
             assert response.status_code == 429
 
+    def mailbox_code(self, purpose):
+        mail = OutboundMessage.objects.get(context__challenge=purpose)
+        code = resolve_secret(mail)
+        assert code and len(code) == 6 and code not in str(mail.context)
+        assert EmailChallenge.objects.get(purpose=purpose).code_hash != code
+        return code
+
     @patch.dict(SimpleRateThrottle.THROTTLE_RATES, login_account="2/hour")
     def test_correct_password_survives_distributed_failures_and_never_spends_the_limit(self):
         email = "owner-login@example.test"
         password = "Sign-in-test!973"
         User.objects.create_user(username=email, email=email, password=password)
 
-        def login(value, address):
+        def login(value, address, **extra):
             return self.client.post(
-                reverse("auth-sign-in"), {"email": email, "password": value},
+                reverse("auth-sign-in"), {"email": email, "password": value, **extra},
                 format="json", REMOTE_ADDR=f"192.0.2.{address}",
             ).status_code
 
@@ -91,7 +100,8 @@ class AccountLimitsTests(APITestCase):
         assert login("bad", 4) == 400
         assert login("bad", 5) == 400
         assert login("bad", 6) == 429
-        assert login(password, 7) == 200
+        assert login(password, 7) == 429
+        assert login(password, 9, email_code=self.mailbox_code("login")) == 200
         assert login("bad", 8) == 429
 
     @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="1/hour")
@@ -139,6 +149,10 @@ class AccountLimitsTests(APITestCase):
         row.refresh_from_db()
         assert row.attempts == 1
         data["code"] = code
+        assert confirm(7) == 429
+        row.refresh_from_db()
+        assert row.used_at is None and row.attempts == 1
+        data["email_code"] = self.mailbox_code("reset")
         assert confirm(7) == 204
         assert confirm(8) == 429
         user.refresh_from_db()

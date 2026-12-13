@@ -625,3 +625,18 @@ msgstr "Lisez le motif ci-dessous et envoyez de nouveau le billet."
 #, python-format
 msgid "Wassla uses your name and email only to deliver this parcel. Privacy notice: %(url)s"
 msgstr "Wassla utilise votre nom et votre e-mail uniquement pour livrer ce colis. Politique de confidentialité : %(url)s"
+
+msgid "Confirm your password reset"
+msgstr "Confirmez la réinitialisation de votre mot de passe"
+
+msgid "Confirm your sign-in"
+msgstr "Confirmez votre connexion"
+
+msgid "Use this additional code only in the Wassla app."
+msgstr "Utilisez ce code supplémentaire uniquement dans l’application Wassla."
+
+msgid "Enter this additional code on the screen where you requested it."
+msgstr "Saisissez ce code supplémentaire sur l’écran où vous l’avez demandé."
+
+msgid "Never share this code. If you did not request it, secure your account."
+msgstr "Ne communiquez jamais ce code. Si vous ne l’avez pas demandé, sécurisez votre compte."

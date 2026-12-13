@@ -19,13 +19,13 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.core.throttles import (
     LoginAccountThrottle,
     ResetAccountThrottle,
-    ResetEmailLimitCheck,
     ResetEmailThrottle,
 )
 from apps.notifications.models import OutboundMessage
 from apps.notifications.outbox import cancel_message, enqueue_secret_message
 
 from . import deletion, photos, terms
+from .email_challenge import challenge_response, confirm_email_code
 from .permissions import TermsAcceptedToWrite
 from .authentication import MemberJWTAuthentication
 from .apple import AppleAuthError, AppleAuthUnavailable, verify_identity_token
@@ -83,7 +83,7 @@ def _tokens_for_user(user: User) -> dict[str, str]:
 _SIGN_IN_CHECKS = 2
 
 
-def _sign_in(identify: Callable[[], User]) -> Response:
+def _sign_in(identify: Callable[[], User | Response]) -> Response:
     """Sign in the account whose credentials ``identify`` checks.
 
     A password reset, a Google claim or a deletion that commits between the
@@ -95,6 +95,8 @@ def _sign_in(identify: Callable[[], User]) -> Response:
 
     for _ in range(_SIGN_IN_CHECKS):
         user = identify()
+        if isinstance(user, Response):
+            return user
         try:
             tokens = _tokens_for_user(user)
         except SignInInterrupted:
@@ -154,12 +156,26 @@ class SignInView(APIView):
     throttle_scope = "login"
 
     def post(self, request: Request) -> Response:
-        def identify() -> User:
+        def identify() -> User | Response:
             s = SignInSerializer(data=request.data, context={"request": request})
+            throttle = LoginAccountThrottle()
             if not s.is_valid():
-                LoginAccountThrottle.record_failure(request, self)
+                if not throttle.allow_request(request, self):
+                    return challenge_response(request)
                 raise ValidationError(s.errors)
-            return s.validated_data["user"]
+            user = s.validated_data["user"]
+            code = s.validated_data.get("email_code")
+            if not user.is_staff and (code or throttle.at_limit(request, self)):
+                with transaction.atomic():
+                    current = User.objects.select_for_update().get(pk=user.pk)
+                    if (
+                        current.session_epoch != user.session_epoch
+                        or current.email != user.email or current.is_staff
+                        or not current.is_active or current.is_banned
+                        or not confirm_email_code(current, code)
+                    ):
+                        return challenge_response(request)
+            return user
 
         return _sign_in(identify)
 
@@ -376,14 +392,17 @@ class PasswordResetConfirmView(APIView):
 
     def post(self, request: Request) -> Response:
         s = PasswordResetConfirmSerializer(data=request.data)
-        if s.is_valid() and self._confirm(s):
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        # The per-code attempt counter must commit before raising a throttle error.
-        ResetAccountThrottle.record_failure(request, self)
-        ResetEmailLimitCheck.record_failure(request, self)
+        throttle = ResetAccountThrottle()
+        if s.is_valid():
+            result = self._confirm(s, throttle)
+            if result is not None:
+                return result
+        # Commit each failed guess before returning a refusal.
+        if not throttle.allow_request(request, self) or ResetEmailThrottle().at_limit(request, self):
+            return challenge_response(request)
         raise ValidationError(s.errors or {"detail": "Invalid code."})
 
-    def _confirm(self, s: PasswordResetConfirmSerializer) -> bool:
+    def _confirm(self, s: PasswordResetConfirmSerializer, throttle) -> Response | None:
         email = s.validated_data["email"].lower().strip()
         code = s.validated_data["code"]
         new_password = s.validated_data["new_password"]
@@ -391,14 +410,18 @@ class PasswordResetConfirmView(APIView):
         with transaction.atomic():
             user = User.objects.select_for_update(no_key=True).filter(email__iexact=email).first()
             if user is None:
-                return False
+                return None
 
-            active = (
-                user.password_reset_codes.order_by("-created_at", "-pk")
-                .first()
-            )
-            if active is None or not active.verify(code):
-                return False
+            active = user.password_reset_codes.order_by("-created_at", "-pk").first()
+            extra = s.validated_data.get("email_code")
+            challenge = bool(extra) or throttle.at_limit(self.request, self)
+            if active is None or not active.verify(code, consume=not challenge):
+                return None
+            if challenge:
+                if not confirm_email_code(user, extra, reset=active):
+                    return challenge_response(self.request)
+                active.used_at = timezone.now()
+                active.save(update_fields=("used_at",))
 
             # The code went to the address, so this proves the email (L18A,
             # item 5): the new password, the end of every older session and
@@ -415,7 +438,7 @@ class PasswordResetConfirmView(APIView):
                 recipient_user_id=user.pk,
                 context={"event": "password_reset_completed"},
             )
-        return True
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class VerifyEmailView(APIView):
