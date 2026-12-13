@@ -867,6 +867,15 @@ class _StoredFile:
     sha256: str
 
 
+def _assert_accepting_evidence(dispute: Dispute) -> None:
+    if dispute.status not in Dispute.ACTIVE_STATUSES:
+        raise DisputeError(
+            "This dispute is no longer accepting evidence.",
+            code="dispute_not_active",
+            dispute_status=dispute.status,
+        )
+
+
 def _assert_evidence_budget(dispute: Dispute, policy: DisputePolicy) -> None:
     count = DisputeEvidence.objects.filter(dispute_id=dispute.pk).count()
     if count >= policy.max_evidence_items:
@@ -961,12 +970,8 @@ def add_evidence(
     surface as a sender complaining -- and nobody else. Evidence is
     append-only, so nothing here edits or replaces a row.
 
-    No Deal lock is taken. Evidence moves no money, and holding the aggregate
-    across an object-store upload would block every other writer on this Deal
-    for the length of a photo upload. The item budget is therefore
-    checked before and after the upload rather than under a lock: the worst a
-    lost race can produce is one item over the cap, and the alternative costs a
-    real invariant to defend a policy limit.
+    Upload without holding database locks. Serialize the final state and
+    budget checks with resolution and other submissions on the dispute row.
     """
 
     dispute = Dispute.objects.select_related("deal").get(pk=dispute_id)
@@ -975,12 +980,7 @@ def add_evidence(
         raise NotAuthorized(
             "Only a party to this delivery can add evidence to its dispute."
         )
-    if dispute.status not in Dispute.ACTIVE_STATUSES:
-        raise DisputeError(
-            "This dispute is no longer accepting evidence.",
-            code="dispute_not_active",
-            dispute_status=dispute.status,
-        )
+    _assert_accepting_evidence(dispute)
     if kind not in EVIDENCE_SUBMISSION_KINDS:
         raise DisputeError(
             "Add a note or a photo.",
@@ -1002,43 +1002,51 @@ def add_evidence(
     else:
         stored = _store_evidence_photo(dispute=dispute, upload=upload, policy=policy)
 
-    with transaction.atomic():
-        # Re-checked after the upload. An orphaned object in a private bucket is
-        # a cheaper failure than a lock held across the network.
-        _assert_evidence_budget(dispute, policy)
-        evidence = DisputeEvidence.objects.create(
-            dispute=dispute,
-            submitted_by_id=actor_id,
-            kind=kind,
-            text=body_text,
-            storage_bucket=stored.bucket if stored else "",
-            storage_key=stored.key if stored else "",
-            content_type=stored.content_type if stored else "",
-            size_bytes=stored.size_bytes if stored else None,
-            content_sha256=stored.sha256 if stored else "",
-        )
-        _dispute_event(
-            dispute,
-            DisputeEvent.Kind.EVIDENCE_ADDED,
-            {
-                "evidence_id": evidence.pk,
-                "evidence_kind": evidence.kind,
-                "content_type": evidence.content_type,
-                "size_bytes": evidence.size_bytes,
-                "content_sha256": evidence.content_sha256,
-            },
-            actor_id=actor_id,
-        )
-        lifecycle.record_event(
-            deal,
-            DealEvent.Kind.DISPUTE_EVIDENCE_ADDED,
-            {
-                "dispute_id": dispute.pk,
-                "evidence_id": evidence.pk,
-                "evidence_kind": evidence.kind,
-            },
-            actor_id=actor_id,
-        )
+    try:
+        with transaction.atomic():
+            dispute = Dispute.objects.select_for_update(no_key=True).get(pk=dispute_id)
+            _assert_accepting_evidence(dispute)
+            _assert_evidence_budget(dispute, policy)
+            evidence = DisputeEvidence.objects.create(
+                dispute=dispute,
+                submitted_by_id=actor_id,
+                kind=kind,
+                text=body_text,
+                storage_bucket=stored.bucket if stored else "",
+                storage_key=stored.key if stored else "",
+                content_type=stored.content_type if stored else "",
+                size_bytes=stored.size_bytes if stored else None,
+                content_sha256=stored.sha256 if stored else "",
+            )
+            _dispute_event(
+                dispute,
+                DisputeEvent.Kind.EVIDENCE_ADDED,
+                {
+                    "evidence_id": evidence.pk,
+                    "evidence_kind": evidence.kind,
+                    "content_type": evidence.content_type,
+                    "size_bytes": evidence.size_bytes,
+                    "content_sha256": evidence.content_sha256,
+                },
+                actor_id=actor_id,
+            )
+            lifecycle.record_event(
+                deal,
+                DealEvent.Kind.DISPUTE_EVIDENCE_ADDED,
+                {
+                    "dispute_id": dispute.pk,
+                    "evidence_id": evidence.pk,
+                    "evidence_kind": evidence.kind,
+                },
+                actor_id=actor_id,
+            )
+    except DisputeError:
+        if stored:
+            try:
+                store_for_bucket(stored.bucket, default="dispute").delete(stored.key)
+            except Exception:  # noqa: BLE001 - preserve the submission error
+                logger.error("dispute.rejected_upload_cleanup_failed dispute=%s", dispute_id)
+        raise
     return evidence
 
 
