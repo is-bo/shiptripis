@@ -94,6 +94,24 @@ class AccountLimitsTests(APITestCase):
         assert login(password, 7) == 200
         assert login("bad", 8) == 429
 
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="1/hour")
+    def test_reset_mail_quota_keeps_its_configured_period_independent_of_code_expiry(self):
+        email = "mail-budget@example.test"
+
+        def send(address):
+            return self.client.post(
+                reverse("auth-password-reset-request"), {"email": email},
+                format="json", REMOTE_ADDR=f"198.51.100.{address}",
+            ).status_code
+
+        with patch.object(SimpleRateThrottle, "timer") as clock:
+            clock.return_value = 1000
+            assert send(21) == 202
+            clock.return_value += 20 * 60
+            assert send(22) == 429
+            clock.return_value += 40 * 60
+            assert send(23) == 202
+
     @patch.dict(SimpleRateThrottle.THROTTLE_RATES, password_reset_account="2/hour")
     def test_reset_failures_cannot_block_a_new_code_or_valid_confirmation(self):
         email = "owner-reset@example.test"

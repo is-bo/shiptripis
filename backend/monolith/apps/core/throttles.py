@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from hashlib import sha256
 
-from django.conf import settings
 from rest_framework.throttling import (
     AnonRateThrottle,
     ScopedRateThrottle,
@@ -52,11 +51,6 @@ class ResetEmailThrottle(ResetAccountThrottle):
     """Bound mail delivery independently of guesses, even for unknown addresses."""
 
     cache_format = "send_" + ResetAccountThrottle.cache_format
-
-    def __init__(self):
-        super().__init__()
-        if self.rate:
-            self.duration = min(self.duration, settings.PASSWORD_RESET_CODE_TTL_SECONDS)
 
 
 class ResetEmailLimitCheck(ResetEmailThrottle):
