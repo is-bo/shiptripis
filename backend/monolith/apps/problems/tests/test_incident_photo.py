@@ -135,6 +135,27 @@ class IncidentPhotoTests(ProblemWorld, TestCase):
         self.store.put.side_effect = None
         assert self.upload(image()).status_code == 201
 
+    @patch("apps.problems.photos.store_for_bucket")
+    def test_open_incident_keeps_staff_access_when_retention_settings_break(self, signing):
+        from apps.core.case_retention import delivery_media_expired
+        from apps.core.retention_policy import InvalidRetentionPolicy
+
+        assert self.upload(image()).status_code == 201
+        self.deal.status = "cancelled"
+        self.deal.cancelled_at = timezone.now()
+        self.deal.save(update_fields=["status", "cancelled_at"])
+        staff = self.staff_user("review@example.com", AdminRole.TRUST)
+        signing.return_value.presigned_get.return_value = "https://signed.invalid/private"
+        with patch("apps.core.case_retention.retention_days", side_effect=InvalidRetentionPolicy):
+            assert delivery_media_expired(deal=self.deal)
+            assert photo_url(problem_id=self.problem.pk, actor=staff) == "https://signed.invalid/private"
+            assert AdminAuditLog.objects.filter(actor=staff, action="problem.photo_viewed").exists()
+            ShipmentProblem.objects.filter(pk=self.problem.pk).update(photo_deleted_at=timezone.now())
+            with self.assertRaises(ProblemError) as gone:
+                photo_url(problem_id=self.problem.pk, actor=staff)
+            assert gone.exception.http_status == 410
+        signing.assert_called_once()
+
     @override_settings(DISPUTE_EVIDENCE_URL_TTL_SECONDS=3600)
     @patch("apps.problems.photos.store_for_bucket")
     def test_short_private_link_requires_both_permissions_and_independent_staff(self, signing):

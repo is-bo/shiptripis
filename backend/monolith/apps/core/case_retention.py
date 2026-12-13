@@ -198,7 +198,7 @@ def deal_due(deal, *, cutoff, now=None):
     )
 
 
-def delivery_media_expired(*, deal=None, parcel=None):
+def delivery_media_expired(*, deal=None, parcel=None, staff_review=False):
     """Stop issuing links even if deletion is delayed by a storage outage."""
     if deal is not None and deal.status not in CLOSED_DEALS:
         return False
@@ -207,7 +207,9 @@ def delivery_media_expired(*, deal=None, parcel=None):
     try:
         cutoff = timezone.now() - timedelta(days=retention_days()["delivery_media"])
     except (NoActiveBusinessSettings, InvalidRetentionPolicy):
-        return True
+        # Invalid settings cannot establish expiry. Only an authorized review
+        # may still get a link, and callers check actual deletion separately.
+        return not staff_review
     if deal is not None:
         return deal_due(deal, cutoff=cutoff)
     return request_due(parcel, cutoff, lock=False)
