@@ -114,6 +114,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review 12 | Freeze pickup at acceptance | Codex | | merged | `codex/accepted-pickup-time` | #173 | `16732330` | `docs/PHASE_REVIEW_PICKUP_TIME.md` |
 | Review 13 | Keep one parcel draft open | Codex | | merged | `codex/single-parcel-form` | #174 | `5d2498d6` | `docs/PHASE_REVIEW_SINGLE_FORM.md` |
 | Review 14 | Sweep every payout and secure bank retries | Codex | | merged | `codex/bank-retry-reconciliation` | #175 | `36bb994f` | `docs/PHASE_REVIEW_BANK_RETRY.md` |
+| Review 15 | Verify Google identity again before deletion | Codex | | merged | `codex/google-deletion-proof` | #176 | `9afaa687` | `docs/PHASE_REVIEW_GOOGLE_PROOF.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and

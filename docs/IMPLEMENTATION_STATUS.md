@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Verify Google identity again before deletion (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_GOOGLE_PROOF.md).
+
 ## Sweep every payout and secure bank retries (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_BANK_RETRY.md).

@@ -51,3 +51,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 12. Freeze pickup at acceptance (#173)
 - [x] 13. Keep one parcel draft open (#174)
 - [x] 14. Sweep every payout and secure bank retries (#175)
+- [x] 15. Verify Google identity again before deletion (#176)
