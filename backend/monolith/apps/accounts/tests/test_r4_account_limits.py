@@ -1,5 +1,6 @@
 """Email confirmation always requires a code. Credential limits follow the account."""
 
+import json
 from datetime import timedelta
 from hashlib import sha256
 from types import SimpleNamespace
@@ -18,7 +19,7 @@ from apps.accounts.models import (
     User,
 )
 from apps.notifications.models import OutboundMessage
-from apps.notifications.outbox import resolve_secret
+from apps.notifications.outbox import SecretUnavailable, resolve_secret
 from apps.core.throttles import LoginAccountThrottle, ResetAccountThrottle
 
 
@@ -84,6 +85,16 @@ class AccountLimitsTests(APITestCase):
             )
             assert response.status_code == 429
 
+    def test_invalid_database_characters_never_reach_the_account_lock(self):
+        for endpoint in ("sign-in", "password-reset-request", "password-reset-confirm"):
+            for char in ("\x00", "\ud800"):
+                response = self.client.post(
+                    reverse("auth-" + endpoint),
+                    json.dumps({"email": f"bad{char}@example.test", "password": "incorrect"}),
+                    content_type="application/json",
+                )
+                assert response.status_code == 400
+
     def mailbox_code(self, purpose):
         mail = OutboundMessage.objects.get(context__challenge=purpose)
         code = resolve_secret(mail)
@@ -146,6 +157,37 @@ class AccountLimitsTests(APITestCase):
         assert login(27, email_code=code).status_code == 200
         assert login(28, email_code=code).status_code == 429
         assert sessions.count() == 2
+        with self.assertRaises(SecretUnavailable):
+            resolve_secret(OutboundMessage.objects.get(context__challenge="login"))
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, login_account="1/hour")
+    def test_only_current_challenge_can_leave_the_mail_queue(self):
+        email = "rotate@example.test"
+        password = "Rotate-Password-123!"
+        user = User.objects.create_user(username=email, email=email, password=password)
+
+        def login(value):
+            return self.client.post(
+                reverse("auth-sign-in"), {"email": email, "password": value}, format="json"
+            ).status_code
+
+        assert login("incorrect") == 400
+        assert login(password) == 429
+        old = OutboundMessage.objects.get()
+        assert resolve_secret(old)
+        EmailChallenge.objects.update(sent_at=timezone.now() - timedelta(minutes=2))
+        assert login(password) == 429
+        current = OutboundMessage.objects.exclude(pk=old.pk).get()
+        with self.assertRaises(SecretUnavailable):
+            resolve_secret(old)
+        assert resolve_secret(current)
+        current.to_email = "changed@example.test"
+        with self.assertRaises(SecretUnavailable):
+            resolve_secret(current)
+        current.to_email = email
+        User.objects.filter(pk=user.pk).update(session_epoch=user.session_epoch + 1)
+        with self.assertRaises(SecretUnavailable):
+            resolve_secret(current)
 
     @patch.dict(SimpleRateThrottle.THROTTLE_RATES, login_account="1/hour")
     def test_challenge_has_a_guess_budget_expiry_and_credential_binding(self):
@@ -202,6 +244,8 @@ class AccountLimitsTests(APITestCase):
         row.refresh_from_db()
         assert row.used_at is None and row.attempts == 1
         latest, fresh = PasswordResetCode.issue(user)
+        with self.assertRaises(SecretUnavailable):
+            resolve_secret(OutboundMessage.objects.get(context__challenge="reset"))
         assert confirm(4, fresh, email_code=second).status_code == 429
         latest.refresh_from_db()
         user.refresh_from_db()

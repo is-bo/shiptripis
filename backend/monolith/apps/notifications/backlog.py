@@ -71,6 +71,21 @@ def secret_problem(message):
             )
             if latest.pk != row.pk:
                 return "superseded"
+        elif prefix == "account_challenge":
+            from apps.accounts.email_challenge import can_deliver_challenge
+            from apps.accounts.models import EmailChallenge
+
+            if not valid_row_id(identity):
+                return "invalid_reference"
+            row = EmailChallenge.objects.select_related("user").filter(pk=identity).first()
+            if not row or not can_deliver_challenge(row):
+                return "consumed_or_expired"
+            if (
+                row.user_id != message.recipient_user_id
+                or row.user.email.casefold() != message.to_email.casefold()
+                or row.purpose != message.context.get("challenge")
+            ):
+                return "recipient_changed"
         elif prefix == "admin_invitation":
             from apps.admin_panel.models import AdminInvitation
 

@@ -11,6 +11,7 @@ and `user` rates.
 
 from __future__ import annotations
 
+import re
 from hashlib import sha256
 
 from django.contrib.auth import get_user_model
@@ -38,7 +39,8 @@ class AccountEmailThrottle(SimpleRateThrottle):
     def allow_request(self, request, view):
         # Serialize DRF's cache read/modify/write across workers for an existing account.
         email = request.data.get("email") if isinstance(request.data, dict) else None
-        if isinstance(email, str) and email.strip():
+        # This also runs before validation. PostgreSQL text cannot contain NUL or surrogates.
+        if isinstance(email, str) and email.strip() and not re.search(r"[\x00\ud800-\udfff]", email):
             get_user_model().objects.select_for_update(no_key=True).filter(
                 email=email.strip().lower()
             ).exists()
