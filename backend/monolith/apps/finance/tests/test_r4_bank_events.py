@@ -132,6 +132,28 @@ def test_sweep_retires_both_paths_only_after_180_days_of_settlement(bank, monkey
     _assert_rearmed(job)
 
 
+def test_signed_unresolved_transfer_reversal_reopens_even_an_old_settlement(bank):
+    _, payout, disbursement, gateway = bank
+    gateway.payout_status = "paid"
+    reconciliation.reconcile_payout(payout.pk, gateway=gateway)
+    StripeDisbursement.objects.filter(pk=disbursement.pk).update(
+        paid_at=timezone.now() - timedelta(days=365)
+    )
+    operation = PayoutProviderOperation.objects.get(kind="transfer_create")
+    record = PaymentProviderEvent.objects.create(
+        provider="stripe", provider_event_id="evt_reversal", event_type="transfer.reversed",
+        provider_mode=operation.provider_mode, object_id=operation.provider_object_id,
+        signature_verified=True, processing_result="retryable",
+    )
+    job = _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    assert sweep_reconciliation() == 1
+    _assert_rearmed(job)
+    record.processing_result = "applied"
+    record.save(update_fields=["processing_result"])
+    _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    assert sweep_reconciliation() == 0
+
+
 def test_sweep_keeps_old_unsettled_work_and_late_bank_events(bank, client):
     _, payout, disbursement, gateway = bank
     old = timezone.now() - timedelta(days=365)

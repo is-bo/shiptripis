@@ -24,10 +24,11 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from .models import (
+    PaymentProviderEvent,
     Payout,
     PayoutProviderOperation,
     ScheduledJob,
@@ -114,11 +115,17 @@ def sweep_reconciliation(*, limit: int = SWEEP_PAGE) -> int:
     settled = settled_bank_allocations(timezone.now() - SETTLED_LOOKBACK).filter(
         payout__status=Payout.Status.PAID,
     )
+    unresolved_reversal = PaymentProviderEvent.objects.filter(
+        provider="stripe", endpoint_scope="platform", signature_verified=True,
+        provider_mode=OuterRef("provider_mode"), event_type="transfer.reversed",
+        object_id=OuterRef("provider_object_id"),
+    ).exclude(processing_result__in=("applied", "ignored"))
     transfers = PayoutProviderOperation.objects.filter(
         status__in=["committed", "unknown", "accepted"],
         attempt__isnull=False,
         kind__in=["transfer_create", "bank_payout_create"],
     ).exclude(
+        ~Exists(unresolved_reversal),
         status="accepted", attempt__payout_id__in=settled.values("payout_id"),
     ).order_by().values("attempt__payout_id")
     bank = StripeDisbursementAllocation.objects.filter(
