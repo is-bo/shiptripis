@@ -685,7 +685,7 @@ class _CandidateListView extends StatelessWidget {
             if (candidateIndex < state.candidates.length) {
               final candidate = state.candidates[candidateIndex];
               return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

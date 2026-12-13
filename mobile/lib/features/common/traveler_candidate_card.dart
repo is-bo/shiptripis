@@ -113,7 +113,10 @@ class TravelerCandidateCard extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
       semanticLabel: [
         if (hasName) displayName,
         if (routeLabel.isNotEmpty) routeLabel,
@@ -135,7 +138,7 @@ class TravelerCandidateCard extends StatelessWidget {
                 initials: travelerInitial(traveler.displayName),
                 name: hasName ? displayName : '',
                 photo: traveler.photo,
-                size: 34,
+                size: AppSpace.x3l,
                 isVerified: traveler.identityVerified,
               ),
               const SizedBox(width: AppSpace.sm),
@@ -196,7 +199,7 @@ class TravelerCandidateCard extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.xs),
 
           // Row 2 — Route: Horizontal InlineRoute with strict RTL travel sequence
           InlineRoute(
@@ -208,7 +211,7 @@ class TravelerCandidateCard extends StatelessWidget {
           // sheet's job.
           PartialMatchNotice(lines: partialLines.take(1).toList()),
 
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.xs),
 
           // Row 3 — Travel meta (Mode · Date) + Match quality (Route fit)
           Wrap(
@@ -273,7 +276,7 @@ class TravelerCandidateCard extends StatelessWidget {
             ),
           ],
 
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.xs),
 
           // Row 4 — Trust + Action (Deliveries count + View trip)
           Row(
