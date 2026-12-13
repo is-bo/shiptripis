@@ -49,3 +49,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 10. Retain audited dinar payout details (#171)
 - [x] 11. Bound identity photo uploads and decoding (#172)
 - [x] 12. Freeze pickup at acceptance (#173)
+- [x] 13. Keep one parcel draft open (#174)
