@@ -179,6 +179,9 @@ def test_superseded_cheque_and_receipts_wait_for_settlement_and_both_parties(sto
         settled=True,
     )
     balances = list(LedgerEntry.objects.order_by("pk").values())
+    # A settled Chargily card payment still protects both payment images.
+    assert purge_payment_evidence(now=future, days=90, limit=10) == 0
+    future = timezone.now() + timedelta(days=180)
     hold = RetentionHold.objects.create(
         user=scenario.sender, reference="hold-on-sender"
     )

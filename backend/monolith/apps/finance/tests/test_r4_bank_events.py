@@ -92,6 +92,7 @@ def _due(payout):
     return payments_due(
         PaymentOrder.objects.filter(deal_id=payout.deal_id),
         payouts=Payout.objects.filter(pk=payout.pk), cutoff=timezone.now() + timedelta(days=365),
+        now=timezone.now() + timedelta(days=455),
     )
 
 
