@@ -24,14 +24,16 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from .models import (
+    PaymentProviderEvent,
     Payout,
     PayoutProviderOperation,
     ScheduledJob,
     StripeDisbursement,
+    StripeDisbursementAllocation,
     StripePayoutAccount,
 )
 
@@ -44,6 +46,10 @@ SWEEP_PAGE = 50
 
 #: In-flight external work is re-read every five minutes, per H0.
 RECONCILE_INTERVAL_SECONDS = 300
+
+# Cover the card evidence window after the bank actually paid. Late provider
+# events still wake reconciliation directly, regardless of settlement age.
+SETTLED_LOOKBACK = timedelta(days=180)
 
 #: A readiness observation older than this under an unpaid obligation is
 #: refreshed even if nothing asked for it.
@@ -99,20 +105,32 @@ def _arm(kind: str, key: str, payload: dict, *, delay_seconds: int = 0) -> bool:
 
 
 def sweep_reconciliation(*, limit: int = SWEEP_PAGE) -> int:
-    """Re-drive every nonterminal external operation and disbursement."""
+    """Reconcile all unsettled work and recent settlements on every page."""
+    from .payout_reconciliation import settled_bank_allocations
 
     if limit <= 0:
         return 0
-    # Accepted transfers and paid bank payouts remain candidates for later
-    # reversals. Stream every page of distinct payout IDs from both sources.
+    # An accepted transfer can still be waiting on a bank. Retire both paths
+    # together only after the active bank payment has a verified paid date.
+    settled = settled_bank_allocations(timezone.now() - SETTLED_LOOKBACK).filter(
+        payout__status=Payout.Status.PAID,
+    )
+    unresolved_reversal = PaymentProviderEvent.objects.filter(
+        provider="stripe", endpoint_scope="platform", signature_verified=True,
+        provider_mode=OuterRef("provider_mode"), event_type="transfer.reversed",
+        object_id=OuterRef("provider_object_id"),
+    ).exclude(processing_result__in=("applied", "ignored"))
     transfers = PayoutProviderOperation.objects.filter(
         status__in=["committed", "unknown", "accepted"],
         attempt__isnull=False,
         kind__in=["transfer_create", "bank_payout_create"],
+    ).exclude(
+        ~Exists(unresolved_reversal),
+        status="accepted", attempt__payout_id__in=settled.values("payout_id"),
     ).order_by().values("attempt__payout_id")
-    bank = StripeDisbursement.objects.filter(
-        status__in=StripeDisbursement.LIVE_STATUSES,
-    ).order_by().values("allocations__payout_id")
+    bank = StripeDisbursementAllocation.objects.filter(
+        disbursement__status__in=StripeDisbursement.LIVE_STATUSES,
+    ).exclude(pk__in=settled.values("pk")).order_by().values("payout_id")
     payout_ids = Payout.objects.filter(pk__in=transfers.union(bank)).order_by("pk").values_list("pk", flat=True)
     armed = 0
     for payout_id in payout_ids.iterator(chunk_size=limit):

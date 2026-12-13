@@ -22,6 +22,7 @@ from apps.finance.models import (
     StripeDisbursement,
 )
 from apps.finance.payout_execution import admin_retry_bank_payout
+from apps.finance.payout_sweeper import sweep_reconciliation
 from apps.finance.providers.stripe_connect import ProviderResponse, _bank_payout_snapshot
 
 from .payout_execution_harness import CONNECTED, FakeConnect, authorise_auto_stripe, build_stripe_payout
@@ -107,6 +108,70 @@ def test_retention_needs_settled_active_bank_evidence_even_when_payout_says_paid
     StripeDisbursement.objects.filter(pk=disbursement.pk).update(status="paid")
     disbursement.allocations.update(active=False, released_at=timezone.now(), released_reason="returned")
     assert not _due(payout)
+
+
+def test_sweep_retires_both_paths_only_after_180_days_of_settlement(bank, monkeypatch):
+    _, payout, disbursement, gateway = bank
+    gateway.payout_status = "paid"
+    reconciliation.reconcile_payout(payout.pk, gateway=gateway)
+    disbursement.refresh_from_db()
+    end = disbursement.paid_at + timedelta(days=180)
+    job = _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    monkeypatch.setattr(timezone, "now", lambda: end - timedelta(microseconds=1))
+    assert sweep_reconciliation(limit=1) == 1
+    _assert_rearmed(job)
+    _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    monkeypatch.setattr(timezone, "now", lambda: end)
+    assert sweep_reconciliation() == 0
+    job.refresh_from_db()
+    assert job.status == "succeeded"
+
+    # Even an old settlement needs another check after a conflicting bank observation.
+    disbursement.operations.filter(kind="bank_payout_create").update(provider_object_status="failed")
+    assert sweep_reconciliation() == 1
+    _assert_rearmed(job)
+
+
+def test_signed_unresolved_transfer_reversal_reopens_even_an_old_settlement(bank):
+    _, payout, disbursement, gateway = bank
+    gateway.payout_status = "paid"
+    reconciliation.reconcile_payout(payout.pk, gateway=gateway)
+    StripeDisbursement.objects.filter(pk=disbursement.pk).update(
+        paid_at=timezone.now() - timedelta(days=365)
+    )
+    operation = PayoutProviderOperation.objects.get(kind="transfer_create")
+    record = PaymentProviderEvent.objects.create(
+        provider="stripe", provider_event_id="evt_reversal", event_type="transfer.reversed",
+        provider_mode=operation.provider_mode, object_id=operation.provider_object_id,
+        signature_verified=True, processing_result="retryable",
+    )
+    job = _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    assert sweep_reconciliation() == 1
+    _assert_rearmed(job)
+    record.processing_result = "applied"
+    record.save(update_fields=["processing_result"])
+    _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    assert sweep_reconciliation() == 0
+
+
+def test_sweep_keeps_old_unsettled_work_and_late_bank_events(bank, client):
+    _, payout, disbursement, gateway = bank
+    old = timezone.now() - timedelta(days=365)
+    PayoutProviderOperation.objects.update(created_at=old, first_request_at=old)
+    StripeDisbursement.objects.update(submitted_at=old)
+    _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    assert sweep_reconciliation() == 1
+
+    gateway.payout_status = "paid"
+    reconciliation.reconcile_payout(payout.pk, gateway=gateway)
+    StripeDisbursement.objects.update(paid_at=old)
+    job = _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    assert sweep_reconciliation() == 0
+    assert post_connect(client, event(disbursement, "failed", previous="paid")).status_code == 500
+    assert PaymentProviderEvent.objects.get(provider_event_id="evt_failed").processing_result == "retryable"
+    _completed_job("payout_reconcile", payout.pk, {"payout_id": payout.pk})
+    assert sweep_reconciliation() == 1
+    _assert_rearmed(job)
 
 
 def test_a_newer_arrival_estimate_cannot_rewind_paid_or_sent(bank, client):
