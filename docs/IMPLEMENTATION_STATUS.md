@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Manage preservation orders in the console (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PRESERVATION_ORDERS.md).
+
 ## Keep card evidence through the chargeback window (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_CARD_WINDOW.md).

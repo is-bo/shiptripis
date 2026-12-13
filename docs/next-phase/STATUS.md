@@ -44,3 +44,4 @@ Independent review of `a68299cf` complete. Apply fixes in order on `next-phase`.
 - [x] 5. Allow incident reports during and after disputes (#166)
 - [x] 6. Enforce the 90-day retention minimum (#167)
 - [x] 7. Keep card evidence through the chargeback window (#168)
+- [x] 8. Manage preservation orders in the console (#169)
