@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Email staff when their work needs them (2026-12-13)
+
+See the [phase record](PHASE_STAFF_WORK_EMAILS.md).
+
 ## Specify restricted account access and unresolved cases (2026-12-13)
 
 See the [phase record](PHASE_REVIEW_DELETION_PLAN.md).

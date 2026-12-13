@@ -319,3 +319,34 @@ class AdminNote(models.Model):
 
     def __str__(self) -> str:
         return f"Note on {self.target_type} {self.target_id} ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+class StaffAlertSetting(models.Model):
+    """One staff member's email alerts about their work list.
+
+    `apps.admin_panel.staff_alerts` is the only writer besides the console
+    choice. ``notified`` holds the urgent counts the last urgent email
+    reported, by work item code, so only new urgent work sends another.
+    """
+
+    class Mode(models.TextChoices):
+        OFF = "off", "Off"
+        URGENT = "urgent", "Urgent only"
+        URGENT_DAILY = "urgent_daily", "Urgent, and a daily summary"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="staff_alert_setting",
+    )
+    mode = models.CharField(max_length=16, choices=Mode.choices, default=Mode.URGENT_DAILY)
+    notified = models.JSONField(default=dict, blank=True)
+    last_checked_at = models.DateTimeField(null=True, blank=True)
+    last_urgent_at = models.DateTimeField(null=True, blank=True)
+    last_summary_on = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "admin_panel_staff_alert_setting"
+
+    def __str__(self) -> str:
+        return f"Staff alerts for user {self.user_id}: {self.mode}"

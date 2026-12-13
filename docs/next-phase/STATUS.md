@@ -28,6 +28,15 @@ Integration branch `next-phase`, starting from `de7134c1`. A checkmark means the
 - [ ] 19. EUR-only commercial payments — deferred by owner
 - [ ] 20. Commercial route, customs and claim rules — deferred by owner
 
+## Added by Claude on 2026-12-13 (while Astra was paused)
+
+- [x] Staff work emails (#185). Owner asked to be emailed when the console needs him. Read this before touching the files below.
+  - What it does: `apps/admin_panel/staff_alerts.py` reads each staff member's work list (`worklist.work_items`, the overview page) and emails through the outbox (new kind `staff_alert`). Urgent email when an urgent item gets more rows than the last email reported, checked every 5 minutes, at most one per 30 minutes. Daily summary from 09:00 Africa/Algiers, none on empty days. Urgency is `worklist.py`'s own severity rules: change those, and the emails follow.
+  - Who: active staff who can open the console (`view_dashboard`), each only their role's items. Each picks Off / Urgent only / Urgent and a daily summary on the console overview (card `#st-work-emails`, POST `admin/work-emails/`). Default is both.
+  - Files: `apps/admin_panel/staff_alerts.py`, `StaffAlertSetting` in `apps/admin_panel/models.py`, `console_views.py` (`overview_context`, `staff_alerts` view), `console_urls.py`, `templates/admin/console/overview.html`, `_staff_alert` in `apps/notifications/outbox.py`, `OutboundMessage.Kind.STAFF_ALERT`, fr/ar `.po`/`.mo` (11 entries), `run_finance_worker.py` (calls `run_due()` each round inside its own `try`, so it never stops money jobs).
+  - Migrations: `admin_panel 0012_staff_alerts` (new table `admin_panel_staff_alert_setting`), `notifications 0010_staff_alerts` (choices only). `schema.sql` re-exported. Renumber your own next migrations after these.
+  - Keep: the email carries queue names, counts, waiting times and a console link only, never member or record data. Queue names stay in English (the console's page names). Tests: `apps/admin_panel/tests/test_staff_alerts.py`.
+
 ## Owner decisions on 2026-12-12
 
 - Keep delivery photos, chat, payment evidence and contact details for at least 90 days after the last related case closes. Card cases also require 180 days from the last card payment. Open chargebacks and preservation orders protect the evidence. Keep required accounting records separate. Keep the existing 90 days from decision for ID and ticket photos.
