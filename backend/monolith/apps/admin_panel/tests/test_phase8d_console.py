@@ -992,10 +992,11 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
             self.assertEqual(self.dispatch(url, "post", data, finance).status_code, 302)
         refund = PaymentRefund.objects.get(attempt=attempt)
         self.assertEqual(refund.amount_eur_cents, 100)
-        self.assertTrue(
+        self.assertEqual(
             AdminAuditLog.objects.filter(
                 action="refund.requested", target_id=str(refund.pk), actor=finance
-            ).exists()
+            ).count(),
+            1,
         )
         self.assertEqual(
             self.dispatch(

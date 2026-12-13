@@ -38,7 +38,7 @@ import logging
 import secrets
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import UUID
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -3334,6 +3334,19 @@ def refund_key(attempt_id: int, reason: str) -> str:
     return f"refund:system:{attempt_id}:{reason}"
 
 
+def _audit_staff_refund(refund: PaymentRefund, *, retry: bool = False) -> None:
+    from apps.admin_panel.services import record_admin_action
+
+    record_admin_action(
+        actor=refund.requested_by,
+        action="refund.requested",
+        target=refund,
+        before={"status": PaymentRefund.Status.FAILED} if retry else {},
+        after={"status": refund.status, "amount_eur_cents": refund.amount_eur_cents},
+        reason=refund.reason,
+    )
+
+
 def request_refund(
     *,
     order_id: int,
@@ -3342,7 +3355,7 @@ def request_refund(
     reason: str,
     requested_by_id: int | None,
     standalone: bool = False,
-    idempotency_key: str | None = None,
+    idempotency_key: str | UUID | None = None,
 ) -> PaymentRefund:
     """Refund captured money against one attempt. Idempotent on the key.
 
@@ -3356,7 +3369,14 @@ def request_refund(
     if standalone:
         if requested_by_id is None or reason not in PaymentRefund.STAFF_REASONS:
             raise RefundNotPermitted("Choose a staff refund reason.")
-        key = f"refund:staff:{requested_by_id}:{attempt_id}:{idempotency_key or uuid4()}"
+        if isinstance(idempotency_key, str):
+            try:
+                idempotency_key = UUID(idempotency_key)
+            except ValueError:
+                idempotency_key = None
+        if not isinstance(idempotency_key, UUID):
+            raise RefundNotPermitted("A valid refund request ID is required.")
+        key = f"refund:staff:{requested_by_id}:{attempt_id}:{idempotency_key}"
     else:
         key = idempotency_key or refund_key(attempt_id, reason)
 
@@ -3407,6 +3427,8 @@ def request_refund(
             existing.save(update_fields=["status", "requires_manual_action", "next_retry_at", "updated_at"])
             _recompute_order_money(order)
             _schedule_refund_reconciliation(existing.pk, run_at=existing.next_retry_at)
+            if standalone:
+                _audit_staff_refund(existing, retry=True)
             return existing
 
         refund = PaymentRefund.objects.create(
@@ -3430,6 +3452,8 @@ def request_refund(
         )
         _recompute_order_money(order)
 
+        if standalone:
+            _audit_staff_refund(refund)
         _enqueue_refund_status_email(refund=refund, status="pending")
 
     # The callback runs only after the outermost transaction commits. If this

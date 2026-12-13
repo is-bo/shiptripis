@@ -427,6 +427,7 @@ def _refund_run(admin, attempt, cleaned, reason, basis):
         attempt_id=attempt.pk,
         amount_eur_cents=cleaned["amount_eur_cents"],
         reason=cleaned["refund_reason"],
+        idempotency_key=basis["prepared_action_id"],
     )
     # What the service did, not what was asked.
     return (
