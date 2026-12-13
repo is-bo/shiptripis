@@ -144,9 +144,9 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
-        _errors = error.code == ApiErrorCode.recipientIsTraveler
+        _errors = error.code == ApiErrorCode.recipientEmailUnavailable
             ? FieldErrorMap({
-                'email': [l.recipientIsTraveler],
+                'email': [l.recipientEmailUnavailable],
               })
             : FieldErrorMap.from(error);
       });

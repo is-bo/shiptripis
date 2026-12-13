@@ -1763,12 +1763,12 @@ class LEn extends L {
   String get recipientEmail => 'Recipient\'s email';
 
   @override
-  String get recipientIsTraveler =>
-      'This is the traveler\'s email. Enter the person who will receive the parcel.';
+  String get recipientEmailUnavailable =>
+      'This email cannot be used. Enter another email for the recipient.';
 
   @override
   String get recipientEmailConflictAfterPickup =>
-      'The recipient\'s email now belongs to the traveler. Contact support to correct it.';
+      'The recipient email cannot be used. Contact support to update it.';
 
   @override
   String get recipientEmailHelp =>

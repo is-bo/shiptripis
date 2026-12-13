@@ -1783,12 +1783,12 @@ class LFr extends L {
   String get recipientEmail => 'E-mail du destinataire';
 
   @override
-  String get recipientIsTraveler =>
-      'C’est l’e-mail du voyageur. Saisissez celui du destinataire.';
+  String get recipientEmailUnavailable =>
+      'Cette adresse e-mail ne peut pas être utilisée. Saisissez une autre adresse pour le destinataire.';
 
   @override
   String get recipientEmailConflictAfterPickup =>
-      'L’adresse e-mail du destinataire appartient désormais au voyageur. Contactez l’assistance pour la corriger.';
+      'Cette adresse e-mail ne peut pas être utilisée. Contactez l’assistance pour la modifier.';
 
   @override
   String get recipientEmailHelp =>

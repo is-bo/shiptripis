@@ -210,7 +210,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
       return;
     }
 
-    if (error.code == ApiErrorCode.recipientIsTraveler) {
+    if (error.code == ApiErrorCode.recipientEmailUnavailable) {
       setState(() {
         _recipientConflict = true;
         _blocking = null;
