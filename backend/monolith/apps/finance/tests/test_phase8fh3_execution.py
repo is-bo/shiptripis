@@ -977,6 +977,28 @@ class TestWorker:
         assert job.run_at == later and job.attempts == 2
         assert job.last_error_code == "connected_balance_pending"
 
+    def test_the_sweeper_revives_a_failed_job_once(self, world):
+        from apps.finance.payout_sweeper import sweep_execution
+
+        _, payout, _, _ = world
+        job, _ = ScheduledJob.objects.update_or_create(
+            key=f"payout_execute:{payout.pk}",
+            defaults={
+                "kind": "payout_execute", "payload": {"payout_id": payout.pk},
+                "status": "failed", "run_at": timezone.now() - timedelta(hours=1),
+                "attempts": 32,
+            },
+        )
+        assert sweep_execution() == 1
+        job.refresh_from_db()
+        assert job.status == ScheduledJob.Status.PENDING and job.attempts == 0
+        revived_at = job.run_at
+        # The revived job is now live: a second pass neither re-arms nor moves it.
+        assert sweep_execution() == 0
+        job.refresh_from_db()
+        assert job.status == ScheduledJob.Status.PENDING and job.run_at == revived_at
+        assert ScheduledJob.objects.filter(key=job.key).count() == 1
+
     def test_the_sweeper_rearms_lost_work(self, world):
         _, payout, _, _ = world
         from apps.finance.payout_sweeper import sweep_payouts
