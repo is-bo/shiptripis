@@ -85,7 +85,7 @@ def test_finance_releases_a_closed_chargeback_hold_with_an_audited_reason(
     hold = FinanceHold.objects.get(kind="provider_dispute")
     assert hold.source_attempt_id == capture.pk and hold.payout_id is None
     assert active_holds(payout).filter(pk=hold.pk).exists()
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied, match="closed provider dispute"):
         release(s, payout, hold)
 
     deliver_stripe_dispute(Client(), capture, "dp_a4", outcome, event)
@@ -93,13 +93,13 @@ def test_finance_releases_a_closed_chargeback_hold_with_an_audited_reason(
     payout.refresh_from_db()
     assert hold.cleared_at is None
     before = (payout.status, payout.amount_eur_cents, payout.attempts.count())
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="reason"):
         release(s, payout, hold, reason="   ")
     assign_admin_roles(s.outsider, ["support"])
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied, match="capability"):
         release(s, payout, hold, actor=s.outsider)
     assign_admin_roles(s.sender, ["finance"])
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied, match="your own account"):
         release(s, payout, hold, actor=s.sender)
     assert not AdminAuditLog.objects.filter(action="payout.hold_cleared").exists()
 
@@ -132,9 +132,9 @@ def test_only_the_closed_disputes_own_hold_on_this_payout_is_released(configured
         FinanceHold.objects.get(source_reference=f"stripe_dispute:{dispute}")
         for dispute in ("dp_closed", "dp_open", "dp_other")
     )
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied, match="closed provider dispute"):
         release(s, payout, still_open)
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied, match="closed provider dispute"):
         release(s, payout, other)
     release(s, payout, closed)
     assert list(active_holds(payout)) == [still_open]
