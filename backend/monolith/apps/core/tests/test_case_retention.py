@@ -13,7 +13,12 @@ from apps.accounts.terms import accept_for_guest
 from apps.chat.models import ChatMessage, ChatMessageReport
 from apps.chat.moderation import ChatModerationError, available_decisions, file_report
 from apps.core import channels
-from apps.core.case_retention import candidate_ids, deal_due, delivery_media_expired
+from apps.core.case_retention import (
+    candidate_ids,
+    deal_due,
+    delivery_media_expired,
+    request_due,
+)
 from apps.core.contact_retention import purge_chat, purge_contacts
 from apps.core.models import RetentionHold
 from apps.core.retention import purge_case_data, purge_expired_media
@@ -31,9 +36,11 @@ from apps.finance.services import create_guest_link
 from apps.finance.tests.factories import (
     build_scenario,
     deliver_mock_webhook,
+    deliver_stripe_dispute,
     open_mock_checkout,
     pending_test_capture,
     reconcile_test_capture,
+    refundable_deposit,
     succeed_attempt,
 )
 from apps.notifications.models import Notification, OutboundMessage
@@ -212,6 +219,105 @@ class CaseRetentionTests(TestCase):
         assert not message.body
         dispute.refresh_from_db()
         assert dispute.status == "lost"
+
+    def _closed_chargeback_frees_the_case(self, outcome):
+        attempt = pending_test_capture(self.order, provider="stripe")
+        assert reconcile_test_capture(attempt) == "applied"
+        attempt.refresh_from_db()
+        message = ChatMessage.objects.create(
+            match_id=self.deal.match_id, sender=self.world.sender, body="case"
+        )
+        self.close()
+        Payout.objects.filter(deal=self.deal).update(status="cancelled")
+        deliver_stripe_dispute(
+            self.client, attempt, "dp_case", "needs_response", "charge.dispute.created"
+        )
+        hold = FinanceHold.objects.get(deal=self.deal, kind="provider_dispute")
+        end = attempt.succeeded_at + timedelta(days=180)
+        later = end + timedelta(days=365)
+        assert not deal_due(self.deal, now=later, cutoff=later - timedelta(days=90))
+
+        deliver_stripe_dispute(
+            self.client, attempt, "dp_case", outcome, "charge.dispute.closed"
+        )
+        cutoff = end - timedelta(days=90)
+        assert not deal_due(self.deal, now=end - timedelta(seconds=1), cutoff=cutoff)
+        assert not deal_due(self.deal, now=end, cutoff=end - timedelta(days=200))
+        assert deal_due(self.deal, now=end, cutoff=cutoff)
+        purge_case_data(now=end)
+        message.refresh_from_db()
+        assert not message.body
+        # Only a won dispute's webhook clears its hold. The others wait for Finance.
+        hold.refresh_from_db()
+        assert (hold.cleared_at is not None) == (outcome == "won")
+
+    def test_lost_chargeback_hold_from_the_webhook_frees_the_case_after_its_period(self):
+        self._closed_chargeback_frees_the_case("lost")
+
+    def test_won_chargeback_frees_the_case_after_its_period(self):
+        self._closed_chargeback_frees_the_case("won")
+
+    def test_closed_inquiry_frees_the_case_after_its_period(self):
+        self._closed_chargeback_frees_the_case("warning_closed")
+
+    def test_after_a_lost_chargeback_other_protection_still_keeps_the_case(self):
+        attempt = pending_test_capture(self.order, provider="stripe")
+        assert reconcile_test_capture(attempt) == "applied"
+        attempt.refresh_from_db()
+        self.close()
+        Payout.objects.filter(deal=self.deal).update(status="cancelled")
+        for status, event in (
+            ("needs_response", "charge.dispute.created"),
+            ("lost", "charge.dispute.closed"),
+        ):
+            deliver_stripe_dispute(self.client, attempt, "dp_lost", status, event)
+        end = attempt.succeeded_at + timedelta(days=180)
+        cutoff = end - timedelta(days=90)
+        assert deal_due(self.deal, now=end, cutoff=cutoff)
+
+        deliver_stripe_dispute(
+            self.client, attempt, "dp_open", "needs_response", "charge.dispute.created"
+        )
+        assert not deal_due(self.deal, now=end, cutoff=cutoff)
+        deliver_stripe_dispute(self.client, attempt, "dp_open", "lost", "charge.dispute.closed")
+        assert deal_due(self.deal, now=end, cutoff=cutoff)
+
+        order = RetentionHold.objects.create(user=self.world.sender, reference="order-a4")
+        assert not deal_due(self.deal, now=end, cutoff=cutoff)
+        order.released_at = timezone.now()
+        order.save(update_fields=["released_at"])
+        assert deal_due(self.deal, now=end, cutoff=cutoff)
+
+        FinanceHold.objects.create(
+            deal=self.deal,
+            kind="refund",
+            reason_code="external_provider_refund",
+            source_reference="stripe_refund:re_case",
+        )
+        assert not deal_due(self.deal, now=end, cutoff=cutoff)
+        assert FinanceHold.objects.filter(
+            kind="provider_dispute", cleared_at__isnull=True
+        ).count() == 2
+
+    def test_lost_chargeback_on_a_deposit_capture_frees_its_request_after_its_period(self):
+        capture = refundable_deposit("case-deposit")
+        request = ParcelRequest.objects.get(pk=capture.order.delivery_request_id)
+        ParcelRequest.objects.filter(pk=request.pk).update(status="cancelled")
+        request.refresh_from_db()
+        deliver_stripe_dispute(
+            self.client, capture, "dp_deposit", "needs_response", "charge.dispute.created"
+        )
+        hold = FinanceHold.objects.get(source_attempt=capture, kind="provider_dispute")
+        end = capture.succeeded_at + timedelta(days=180)
+        cutoff = end - timedelta(days=90)
+        assert not request_due(request, cutoff, lock=False, now=end)
+        deliver_stripe_dispute(
+            self.client, capture, "dp_deposit", "lost", "charge.dispute.closed"
+        )
+        assert not request_due(request, cutoff, lock=False, now=end - timedelta(seconds=1))
+        assert request_due(request, cutoff, lock=False, now=end)
+        hold.refresh_from_db()
+        assert hold.cleared_at is None
 
     @patch("apps.core.retention.storage_for")
     @patch("apps.core.retention.store_for_bucket")

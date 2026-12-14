@@ -241,7 +241,10 @@ def test_hold_even_if_later_cleared_invalidates_decision():
     with pytest.raises(ValidationError):
         approve(scenario, payout, confirmation)
     clear_hold(
-        actor=scenario.admin, hold_id=hold.pk, expected_generation=hold.generation
+        actor=scenario.admin,
+        payout_id=payout.pk,
+        hold_id=hold.pk,
+        expected_generation=hold.generation,
     )
     with pytest.raises(ValidationError):
         approve(scenario, payout, confirmation)

@@ -74,7 +74,16 @@ def _card_evidence_needed(attempts, now):
     ).exclude(provider_charge_id="").values("provider_charge_id")
     return ProviderDispute.objects.filter(
         Q(source_attempt__in=cards) | Q(source_charge_id__in=charges)
-    ).exclude(status__in=("won", "lost", "warning_closed")).exists()
+    ).exclude(status__in=ProviderDispute.CLOSED_STATUSES).exists()
+
+
+def _holding(holds, cutoff):
+    from apps.finance.payout_provider_events import closed_dispute_hold
+
+    # A closed dispute's uncleared hold only waits for Finance; it no longer keeps the case.
+    return holds.exclude(cleared_at__lte=cutoff).exclude(
+        closed_dispute_hold(), cleared_at__isnull=True
+    ).exists()
 
 
 def _unsettled_bank_payouts(payouts, cutoff):
@@ -136,9 +145,7 @@ def payments_due(orders, *, cutoff, payouts=None, now=None):
         holds |= Q(payout__in=payouts) | Q(
             account_id__in=payouts.values("stripe_account_id")
         )
-    return (
-        not FinanceHold.objects.filter(holds).exclude(cleared_at__lte=cutoff).exists()
-    )
+    return not _holding(FinanceHold.objects.filter(holds), cutoff)
 
 
 def deal_due(deal, *, cutoff, now=None):
@@ -171,7 +178,7 @@ def deal_due(deal, *, cutoff, now=None):
         return False
     if deal.arrival_reports.exclude(decided_at__lte=cutoff).exists():
         return False
-    if deal.finance_holds.exclude(cleared_at__lte=cutoff).exists():
+    if _holding(deal.finance_holds.all(), cutoff):
         return False
     orders = PaymentOrder.objects.filter(
         Q(deal_id=deal.pk)
