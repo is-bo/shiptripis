@@ -621,6 +621,9 @@ class FinanceHold(models.Model):
 
 
 class ProviderDispute(models.Model):
+    #: A dispute's final outcomes. Nothing more happens to a dispute in one of these.
+    CLOSED_STATUSES = ("won", "lost", "warning_closed")
+
     provider = models.CharField(max_length=16)
     platform_id = models.CharField(max_length=255)
     provider_mode = models.CharField(max_length=16, choices=FinancialMode.choices)
