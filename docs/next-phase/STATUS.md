@@ -87,3 +87,4 @@ Eight problems from the latest independent review. One PR each into `next-phase`
 - [x] A7. Refresh a replacement payout account before the traveler confirms (#195)
 - [x] A4. Release closed chargeback holds for retention and audited staff clearance (#194)
 - [x] A2. Keep unknown payouts unknown after a credentials error (#193)
+- [x] A3. Surface bank payouts Stripe created but we could not bind (#196)
