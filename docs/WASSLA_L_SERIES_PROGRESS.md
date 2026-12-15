@@ -128,6 +128,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Final 5 | End chargeback protection after a loss | Codex | | merged | `codex/close-lost-chargebacks` | #188 | `aba67d89` | `docs/PHASE_FINAL_CHARGEBACK_CLOSURE.md` |
 | Final 6 | Offer the incoming route in an existing parcel form | Codex | | merged | `codex/offer-existing-parcel-route` | #189 | `395f611b` | `docs/PHASE_FINAL_PARCEL_ROUTE.md` |
 | Review A1 | Keep pending payout deadlines when the sweep runs | Claude | | merged | `codex/preserve-pending-payout-jobs` | #191 | `2b8af157` | `docs/PHASE_FINAL_PAYOUT_DEADLINES.md` |
+| Review A5 | Recover the agreed pickup of older deals at funding | Claude | | merged | `codex/recover-agreed-pickup-at-funding` | #192 | `6e3c2285` | `docs/PHASE_FINAL_PICKUP_AT_FUNDING.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
