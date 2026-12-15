@@ -123,9 +123,8 @@ abstract final class AppTypography {
 }
 
 extension AppTextWeight on TextStyle {
-  /// Changes the weight of a theme style. The bundled fonts are variable, and
-  /// Flutter does not move their `wght` axis from [fontWeight], so the axis is
-  /// set with it.
+  /// Changes the weight of a theme style. The bundled fonts are variable, so
+  /// the `wght` axis is set with [fontWeight] rather than left to the engine.
   TextStyle weighted(FontWeight weight) => copyWith(
     fontWeight: weight,
     fontVariations: [
