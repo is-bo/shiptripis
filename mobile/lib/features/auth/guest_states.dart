@@ -55,7 +55,7 @@ class SignedOutNotice extends ConsumerWidget {
                 deleted
                     ? Icons.check_circle_outline_rounded
                     : Icons.logout_rounded,
-                size: 19,
+                size: AppIconSize.medium,
                 color: style.accent,
               ),
               const SizedBox(width: AppSpace.md),

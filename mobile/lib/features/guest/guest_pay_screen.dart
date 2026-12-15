@@ -373,7 +373,7 @@ class _PayForm extends StatelessWidget {
               context,
             ).textTheme.bodyMedium?.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
 
           if (view.receiptEmailRequired) ...[
             AppTextField(
@@ -409,10 +409,10 @@ class _PayForm extends StatelessWidget {
             children: [
               ExcludeSemantics(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 2),
+                  padding: const EdgeInsets.only(top: AppSpace.xs),
                   child: Icon(
                     Icons.lock_outline_rounded,
-                    size: 16,
+                    size: AppIconSize.small,
                     color: c.textTertiary,
                   ),
                 ),
@@ -489,7 +489,7 @@ class _ProviderTile extends StatelessWidget {
           accent: selected ? StatusTone.progress : null,
           child: Row(
             children: [
-              Icon(icon, size: 22, color: c.textSecondary),
+              Icon(icon, size: AppIconSize.large, color: c.textSecondary),
               const SizedBox(width: AppSpace.lg),
               Expanded(
                 child: Column(
@@ -515,7 +515,7 @@ class _ProviderTile extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: AppSpace.xxs),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       subtitle,
                       style: Theme.of(
@@ -529,7 +529,7 @@ class _ProviderTile extends StatelessWidget {
                 selected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_unchecked_rounded,
-                size: 20,
+                size: AppIconSize.medium,
                 color: selected ? c.brandInk : c.hairlineStrong,
               ),
             ],

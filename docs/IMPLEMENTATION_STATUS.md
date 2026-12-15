@@ -28,6 +28,10 @@ See the [phase record](PHASE_FINAL_PICKUP_AT_FUNDING.md).
 
 See the [phase record](PHASE_FINAL_PAYOUT_DEADLINES.md).
 
+## Shared phone design system (2026-12-13)
+
+[PR #190](https://github.com/is-bo/shiptripis/pull/190) targets `next-phase` and merges last. No style pins the variable fonts' weight axis: Flutter sets it from each style's weight, so the phone's Bold Text setting still makes text bold (tested). See the [phase record](PHASE_MOBILE_DESIGN.md).
+
 ## Offer the incoming route in an existing parcel form (2026-12-13)
 
 See the [phase record](PHASE_FINAL_PARCEL_ROUTE.md).

@@ -67,7 +67,7 @@ class PayoutsScreen extends ConsumerWidget {
                     body: l.payoutEmptyBody,
                     icon: Icons.payments_outlined,
                   ),
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                   AppButton(
                     label: l.payoutMethodsTitle,
                     variant: AppButtonVariant.secondary,
@@ -158,7 +158,6 @@ class _PayoutItemCard extends StatelessWidget {
               MoneyText(
                 mobile?.canonicalEurAmount ?? item.amountEur,
                 semanticPrefix: l.moneyYourEarnings,
-                size: 20,
               ),
               StatusPill(
                 label: stateCopy.label,
@@ -175,7 +174,7 @@ class _PayoutItemCard extends StatelessWidget {
               runSpacing: AppSpace.xs,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                MoneyText(Money.minor(dzdAmount, 'DZD', 0), size: 16),
+                MoneyText(Money.minor(dzdAmount, 'DZD', 0)),
                 if (fxRate != null)
                   Text(
                     l.payoutRateLabel(dzdRateEquation(context, fxRate)),
@@ -198,7 +197,7 @@ class _PayoutItemCard extends StatelessWidget {
                 rail == PayoutRail.stripeEur
                     ? Icons.credit_card_rounded
                     : Icons.account_balance_rounded,
-                size: 14,
+                size: AppIconSize.small,
                 color: c.textTertiary,
               ),
               Text(

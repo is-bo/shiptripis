@@ -461,7 +461,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
               padding: AppScrollPadding.pageWithFooter(context),
               children: [
                 _Header(match: data, viewerId: account.id),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 if (current == null)
                   AppEmptyState(
@@ -478,7 +478,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                       error: refusal.error,
                       perspective: perspective,
                     ),
-                    const SizedBox(height: AppSpace.xl),
+                    const SizedBox(height: AppSpace.lg),
                   ],
                   _CurrentOffer(
                     offer: current,
@@ -487,7 +487,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                     updated: _updatedOfferId == current.id,
                     onDeadlinePassed: () => refreshVolatileState(ref),
                   ),
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                 ],
 
                 _History(

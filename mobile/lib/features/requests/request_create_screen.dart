@@ -2009,7 +2009,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
                 ],
                 onStepTapped: _goBackToStep,
               ),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
 
               // What the form kept from the last visit. Start over is the
               // only way to decline it: carrying on from the restored answers
@@ -2313,7 +2313,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         onRetry: _uploadPhoto,
         onRemove: _removePhoto,
       ),
-      const SizedBox(height: AppSpace.xl),
+      const SizedBox(height: AppSpace.lg),
 
       if (!documents) ...[
         AppTextField(
@@ -2421,7 +2421,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
               context,
             ).textTheme.bodySmall?.copyWith(color: context.colors.textTertiary),
           ),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
         ],
       ],
 
@@ -2690,7 +2690,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           ],
         ),
       ),
-      const SizedBox(height: AppSpace.xl),
+      const SizedBox(height: AppSpace.lg),
 
       SectionHeader(title: l.requestAcknowledgementsTitle),
       // Five separate statements, not one blanket agreement: each is a
@@ -3158,7 +3158,7 @@ class _PhotoPreview extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(icon, size: 18, color: style.accent),
+                    Icon(icon, size: AppIconSize.medium, color: style.accent),
                     const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Text(
@@ -3321,7 +3321,7 @@ class _OfferBandCell extends StatelessWidget {
                   fontWeight: emphasised ? FontWeight.w600 : null,
                 ),
               ),
-              const SizedBox(height: AppSpace.xxs),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 value,
                 style: text.titleMedium?.copyWith(
@@ -3394,7 +3394,7 @@ class _PricingTotalsCard extends StatelessWidget {
             label: l.depositSectionTitle,
             value: Text(
               quote.deposit.recommendedDeposit.format(locale),
-              style: const TextStyle(fontWeight: FontWeight.w500),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
         ),

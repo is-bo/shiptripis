@@ -282,7 +282,7 @@ class _ProfilePhotoAvatarState extends ConsumerState<ProfilePhotoAvatar>
                   end: -2,
                   child: ExcludeSemantics(
                     child: Container(
-                      padding: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(AppSpace.xs),
                       decoration: BoxDecoration(
                         color: c.canvas,
                         shape: BoxShape.circle,

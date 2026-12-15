@@ -212,7 +212,7 @@ class _StopRow extends StatelessWidget {
                   ),
                   if (stop.detail != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.xxs),
+                      padding: const EdgeInsets.only(top: AppSpace.xs),
                       child: Text(
                         stop.detail!,
                         style: text.bodySmall?.copyWith(color: c.textSecondary),
@@ -220,11 +220,8 @@ class _StopRow extends StatelessWidget {
                     ),
                   if (stop.timeLabel != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: AppSpace.xxs),
-                      child: Text(
-                        stop.timeLabel!,
-                        style: text.bodySmall?.copyWith(color: c.textTertiary),
-                      ),
+                      padding: const EdgeInsets.only(top: AppSpace.xs),
+                      child: Text(stop.timeLabel!, style: text.titleMedium),
                     ),
                   for (final note in stop.notes)
                     Padding(
@@ -265,8 +262,12 @@ class RouteNoteLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(note.icon, size: 15, color: style.accent),
+            padding: const EdgeInsets.only(top: AppSpace.xs),
+            child: Icon(
+              note.icon,
+              size: AppIconSize.small,
+              color: style.accent,
+            ),
           ),
           const SizedBox(width: AppSpace.xs),
           Expanded(
@@ -335,9 +336,13 @@ class _SegmentRow extends StatelessWidget {
                 // The mode badge breaks the rail rather than sitting beside
                 // it, so the eye reads "this is how you cross this gap".
                 Container(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                   color: c.surface,
-                  child: Icon(segment.mode.icon, size: 15, color: accent),
+                  child: Icon(
+                    segment.mode.icon,
+                    size: AppIconSize.small,
+                    color: accent,
+                  ),
                 ),
               ],
             ),
@@ -429,7 +434,7 @@ class RouteSummary extends StatelessWidget {
       child: Row(
         children: [
           if (mode != null) ...[
-            Icon(mode!.icon, size: 16, color: c.textTertiary),
+            Icon(mode!.icon, size: AppIconSize.small, color: c.textTertiary),
             const SizedBox(width: AppSpace.sm),
           ],
           Flexible(
@@ -444,7 +449,7 @@ class RouteSummary extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
             child: Icon(
               Icons.arrow_forward_rounded,
-              size: 15,
+              size: AppIconSize.small,
               color: c.textTertiary,
             ),
           ),
@@ -564,11 +569,15 @@ class InlineRoute extends StatelessWidget {
 
     Widget buildArrow() => Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-      child: Icon(arrowIcon, size: 14, color: effectiveArrowColor),
+      child: Icon(
+        arrowIcon,
+        size: AppIconSize.small,
+        color: effectiveArrowColor,
+      ),
     );
 
     Widget buildEllipsis() => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xxs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
       child: Text(
         '…',
         style: effectiveStyle?.copyWith(color: effectiveArrowColor),
@@ -604,7 +613,7 @@ class InlineRoute extends StatelessWidget {
     final content = wrap
         ? Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
-            runSpacing: AppSpace.xxs,
+            runSpacing: AppSpace.xs,
             children: children,
           )
         : Row(mainAxisSize: MainAxisSize.min, children: children);

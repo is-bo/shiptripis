@@ -342,7 +342,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
                       SliverList.list(
                         children: [
                           _Header(journey: data),
-                          const SizedBox(height: AppSpace.xl),
+                          const SizedBox(height: AppSpace.lg),
 
                           if (isOwner && data.isPaused) ...[
                             _PausedBanner(
@@ -350,7 +350,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
                               busy: _busy,
                               onResume: _resume,
                             ),
-                            const SizedBox(height: AppSpace.xl),
+                            const SizedBox(height: AppSpace.lg),
                           ],
 
                           if (isOwner && data.status.isEditable) ...[
@@ -359,7 +359,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
                               kycVerified: kycOk,
                               journeyId: data.id,
                             ),
-                            const SizedBox(height: AppSpace.xl),
+                            const SizedBox(height: AppSpace.lg),
                           ],
 
                           Row(
@@ -414,7 +414,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
                           ],
 
                           if (data.notes.isNotEmpty) ...[
-                            const SizedBox(height: AppSpace.xl),
+                            const SizedBox(height: AppSpace.lg),
                             SectionHeader(title: l.journeyNotesLabel),
                             AppInsetGroup(
                               child: Text(
@@ -428,7 +428,7 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
 
                       if (isOwner && data.status.isLive) ...[
                         const SliverToBoxAdapter(
-                          child: SizedBox(height: AppSpace.xl),
+                          child: SizedBox(height: AppSpace.lg),
                         ),
                         _CompatibleRequests(journeyId: data.id),
                       ],
@@ -593,7 +593,7 @@ class _Blockers extends StatelessWidget {
                 children: [
                   Icon(
                     leg.mode.icon,
-                    size: 20,
+                    size: AppIconSize.medium,
                     color: modeAccentColor(context, leg.mode),
                   ),
                   const SizedBox(width: AppSpace.md),
@@ -609,7 +609,7 @@ class _Blockers extends StatelessWidget {
                           ),
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
-                        const SizedBox(height: AppSpace.xxs),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           legProofStateStyle(l, leg.proofState).label,
                           style: Theme.of(context).textTheme.bodySmall
@@ -620,7 +620,7 @@ class _Blockers extends StatelessWidget {
                   ),
                   Icon(
                     Icons.chevron_right_rounded,
-                    size: 20,
+                    size: AppIconSize.medium,
                     color: context.colors.textTertiary,
                   ),
                 ],

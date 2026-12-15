@@ -277,7 +277,7 @@ class _Body extends ConsumerWidget {
           tone: tone,
           icon: icon,
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
 
         SectionHeader(title: l.scheduleCompareTitle),
         FullWidthGroup(
@@ -324,7 +324,7 @@ class _Body extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: AppSpace.xs),
                     child: Icon(Icons.circle, size: 6, color: c.textSecondary),
                   ),
                   const SizedBox(width: AppSpace.sm),
@@ -363,12 +363,12 @@ class _Body extends ConsumerWidget {
         ],
 
         if (change.declinedAndWaiting) ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           _DeclinedConsequence(dealId: dealId),
         ],
 
         if (change.informed && change.actions.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           _InformedActions(dealId: dealId, actions: change.actions),
         ],
       ],

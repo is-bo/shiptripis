@@ -542,7 +542,7 @@ class _ProgressQuestionState extends ConsumerState<ProgressQuestion> {
           style: text.titleSmall,
         ),
         if (timeLine.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.xxs),
+          const SizedBox(height: AppSpace.xs),
           Text(
             timeLine,
             style: text.bodySmall?.copyWith(color: c.textSecondary),
@@ -640,10 +640,10 @@ class ProgressQuestionCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: AppSpace.xs),
             child: Icon(
               _questionIcon(question.mode, question.kind),
-              size: 20,
+              size: AppIconSize.medium,
               color: context.colors.attention,
             ),
           ),
@@ -846,7 +846,8 @@ class _DelaySheetState extends ConsumerState<_DelaySheet> {
                 _error = null;
                 _tooLate = false;
               }),
-        child: Padding(
+        child: Container(
+          constraints: AppSpace.tapConstraints,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.md,
             vertical: AppSpace.sm,
@@ -857,7 +858,7 @@ class _DelaySheetState extends ConsumerState<_DelaySheet> {
                 selected
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked_rounded,
-                size: 20,
+                size: AppIconSize.medium,
                 color: selected ? c.brandInk : c.textTertiary,
               ),
               const SizedBox(width: AppSpace.md),

@@ -10,8 +10,8 @@ library;
 import 'package:flutter/material.dart';
 
 import '../identity.dart';
-import '../layout/app_scaffold.dart';
 import '../tokens.dart';
+import '../typography.dart';
 import 'primitives.dart';
 
 /// One destination.
@@ -48,11 +48,18 @@ class AppNavigationBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onSelect;
 
-  /// Total height this bar occupies for a given context, including the system
-  /// gesture inset or home indicator beneath it. Published through
-  /// [NavigationInsetScope] for the few widgets that need the number.
+  static double _height(BuildContext context) {
+    final label = Theme.of(context).textTheme.labelMedium!;
+    final line =
+        MediaQuery.textScalerOf(context).scale(label.fontSize!) * label.height!;
+    return (AppIconSize.large + AppSpace.md + line).ceilToDouble().clamp(
+      kNavBarContentHeight,
+      double.infinity,
+    );
+  }
+
   static double occupiedHeight(BuildContext context) =>
-      kNavBarContentHeight + MediaQuery.viewPaddingOf(context).bottom;
+      _height(context) + MediaQuery.viewPaddingOf(context).bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -66,11 +73,18 @@ class AppNavigationBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: kNavBarContentHeight,
+          height: _height(context),
           child: Row(
             children: [
               for (var i = 0; i < destinations.length; i++)
                 Expanded(
+                  flex:
+                      MediaQuery.textScalerOf(
+                            context,
+                          ).scale(AppTypography.caption) >
+                          AppTypography.body
+                      ? destinations[i].label.length.clamp(6, 10)
+                      : 1,
                   child: _NavItem(
                     destination: destinations[i],
                     isSelected: i == currentIndex,
@@ -137,25 +151,16 @@ class _NavItem extends StatelessWidget {
                     duration: AppMotion.respecting(context, AppMotion.fast),
                     curve: AppMotion.standard,
                     padding: EdgeInsets.symmetric(
-                      horizontal: isSelected ? 16 : 10,
-                      vertical: 3,
+                      horizontal: isSelected ? AppSpace.lg : AppSpace.md,
+                      vertical: AppSpace.xs,
                     ),
                     decoration: BoxDecoration(
                       color: isSelected ? c.accent : Colors.transparent,
                       borderRadius: AppRadius.rPill,
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: c.accent.withValues(alpha: 0.35),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
                     ),
                     child: Icon(
                       isSelected ? destination.selectedIcon : destination.icon,
-                      size: 22,
+                      size: AppIconSize.large,
                       color: tint,
                     ),
                   ),
@@ -167,7 +172,7 @@ class _NavItem extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: AppSpace.xs),
               // Labels always shown. Icon-only navigation is a guess in any
               // language and more so across three.
               Flexible(
@@ -175,12 +180,11 @@ class _NavItem extends StatelessWidget {
                   destination.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: text.labelSmall?.copyWith(
+                  style: text.labelMedium?.copyWith(
                     // Not `tint`: the label is on the bar, not on the sun
                     // lozenge, so it takes ink rather than the on-accent
                     // colour.
                     color: isSelected ? c.textPrimary : c.textTertiary,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                   ),
                 ),
               ),
@@ -201,9 +205,9 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
       constraints: const BoxConstraints(minWidth: 16),
-      height: 16,
+
       decoration: BoxDecoration(
         color: c.attention,
         borderRadius: AppRadius.rPill,
@@ -213,8 +217,7 @@ class _Badge extends StatelessWidget {
       child: Text(
         count > 9 ? '9+' : '$count',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: Colors.white,
-          fontSize: 9,
+          color: Theme.of(context).colorScheme.onSecondary,
           height: 1.1,
         ),
       ),
@@ -271,7 +274,44 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize =>
-      Size.fromHeight(56 + (bottom?.preferredSize.height ?? 0));
+      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
+
+  int _lineLimit(BuildContext context) {
+    if (showMark ||
+        titleLeading != null ||
+        MediaQuery.orientationOf(context) == Orientation.landscape ||
+        MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return 1;
+    }
+    return showBack ? 2 : 4;
+  }
+
+  double toolbarHeight(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final titleStyle = theme.headlineSmall!;
+    final limit = _lineLimit(context);
+    double line(TextStyle style) =>
+        (scaler.scale(style.fontSize!) * style.height!).ceilToDouble();
+    var height = line(titleStyle);
+    if (limit > 1) {
+      final width =
+          MediaQuery.sizeOf(context).width -
+          (showBack || leading != null ? kToolbarHeight : AppSpace.gutter) -
+          AppSpace.sm -
+          actions.length * AppSpace.minTapTarget;
+      final painter = TextPainter(
+        text: TextSpan(text: title, style: titleStyle),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: limit,
+      )..layout(maxWidth: width.clamp(0, double.infinity));
+      height = painter.height.ceilToDouble();
+      painter.dispose();
+    }
+    if (subtitle != null) height += line(theme.bodySmall!);
+    return (height + AppSpace.sm).clamp(kToolbarHeight, double.infinity);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +335,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             child: Text(
               title,
               style: text.headlineSmall,
-              maxLines: 1,
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: _lineLimit(context),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -310,6 +351,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     );
 
     return AppBar(
+      toolbarHeight: toolbarHeight(context),
       automaticallyImplyLeading: false,
       leading:
           leading ??

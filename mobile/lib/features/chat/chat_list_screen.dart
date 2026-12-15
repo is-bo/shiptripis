@@ -153,7 +153,7 @@ class _ThreadRow extends StatelessWidget {
                           ],
                         ],
                       ),
-                      const SizedBox(height: AppSpace.xxs),
+                      const SizedBox(height: AppSpace.xs),
                       Text(
                         thread.route,
                         style: text.bodySmall?.copyWith(color: c.textTertiary),
@@ -197,7 +197,9 @@ class _ThreadRow extends StatelessWidget {
                 if (thread.hasUnread) ...[
                   const SizedBox(width: AppSpace.sm),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.xs,
+                    ),
                     constraints: const BoxConstraints(minWidth: 20),
                     height: 20,
                     alignment: Alignment.center,

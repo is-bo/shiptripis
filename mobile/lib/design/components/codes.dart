@@ -179,7 +179,7 @@ class _CodeTiles extends StatelessWidget {
               const SizedBox(width: AppSpace.md)
             else
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                 child: Container(
                   width: 38,
                   height: 52,
@@ -203,7 +203,6 @@ class _CodeTiles extends StatelessWidget {
                         char,
                         style: AppTypography.code(
                           color: foreground,
-                          size: 26,
                         ).copyWith(letterSpacing: 0),
                       ),
                     ],
@@ -261,7 +260,11 @@ class LockedCodePanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.lock_clock_rounded, size: 19, color: c.waiting),
+              Icon(
+                Icons.lock_clock_rounded,
+                size: AppIconSize.medium,
+                color: c.waiting,
+              ),
               const SizedBox(width: AppSpace.sm),
               Expanded(child: Text(title, style: text.titleSmall)),
             ],
@@ -311,7 +314,8 @@ class _WhyDisclosureState extends State<_WhyDisclosure> {
           hint: _open ? l.a11yCollapseSection : l.a11yExpandSection,
           child: InkWell(
             onTap: () => setState(() => _open = !_open),
-            child: Padding(
+            child: Container(
+              constraints: AppSpace.tapConstraints,
               padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
               child: Row(
                 children: [
@@ -325,7 +329,7 @@ class _WhyDisclosureState extends State<_WhyDisclosure> {
                     _open
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
-                    size: 18,
+                    size: AppIconSize.medium,
                     color: c.brandInk,
                   ),
                 ],
@@ -466,7 +470,9 @@ class _CodeCountdownState extends State<CodeCountdown> {
               style: AppTypography.timer(
                 context,
                 color: c.textPrimary,
-                size: widget.compact ? 14 : 17,
+                size: widget.compact
+                    ? AppTypography.secondary
+                    : AppTypography.body,
               ),
             ),
           ),
@@ -582,13 +588,13 @@ class CodeEntryField extends StatelessWidget {
                 FilteringTextInputFormatter.digitsOnly,
               LengthLimitingTextInputFormatter(length),
             ],
-            style: AppTypography.code(color: c.textPrimary, size: 26),
+            style: AppTypography.code(color: c.textPrimary),
             decoration: InputDecoration(
               counterText: '',
               errorText: errorText,
               errorMaxLines: 3,
               hintText: '•' * length,
-              hintStyle: AppTypography.code(color: c.textTertiary, size: 26),
+              hintStyle: AppTypography.code(color: c.textTertiary),
             ),
           ),
         ),
@@ -600,7 +606,7 @@ class CodeEntryField extends StatelessWidget {
               children: [
                 Icon(
                   Icons.info_outline_rounded,
-                  size: 15,
+                  size: AppIconSize.small,
                   color: attemptsRemaining! <= 1 ? c.danger : c.textTertiary,
                 ),
                 const SizedBox(width: AppSpace.sm),

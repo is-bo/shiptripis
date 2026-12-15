@@ -72,7 +72,7 @@ class JourneyPriceCard extends ConsumerWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: AppSpace.xxs),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       l.journeyPriceMinimumValue(
                         Money.eurCents(price.minimumEurCents).format(locale),

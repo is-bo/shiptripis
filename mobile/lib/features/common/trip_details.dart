@@ -121,12 +121,16 @@ class ItineraryTimeline extends StatelessWidget {
     Widget dateLine(ItineraryStop stop, DateTime at) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.calendar_today_outlined, size: 14, color: c.textTertiary),
+        Icon(
+          Icons.calendar_today_outlined,
+          size: AppIconSize.small,
+          color: c.textTertiary,
+        ),
         const SizedBox(width: AppSpace.xs),
         Flexible(
           child: Text(
             LocaleFormats.weekdayDayMonth(locale, at, zone: stop.timeZone),
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
+            style: text.titleMedium,
           ),
         ),
       ],
@@ -138,7 +142,7 @@ class ItineraryTimeline extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(entry.icon, size: 16, color: c.textTertiary),
+          Icon(entry.icon, size: AppIconSize.small, color: c.textTertiary),
           const SizedBox(width: AppSpace.xs),
           Flexible(
             child: Text.rich(
@@ -149,7 +153,7 @@ class ItineraryTimeline extends StatelessWidget {
                         TextSpan(text: entry.text.substring(0, at)),
                         TextSpan(
                           text: entry.time,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                         TextSpan(
                           text: entry.text.substring(at + entry.time.length),
@@ -201,7 +205,7 @@ class ItineraryTimeline extends StatelessWidget {
     Widget transferPill(Duration duration) => Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.md,
-        vertical: AppSpace.xxs,
+        vertical: AppSpace.xs,
       ),
       decoration: BoxDecoration(
         color: c.accentSoft,
@@ -210,7 +214,11 @@ class ItineraryTimeline extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.schedule_rounded, size: 14, color: c.textPrimary),
+          Icon(
+            Icons.schedule_rounded,
+            size: AppIconSize.small,
+            color: c.textPrimary,
+          ),
           const SizedBox(width: AppSpace.xs),
           Flexible(
             child: Text(
@@ -228,7 +236,7 @@ class ItineraryTimeline extends StatelessWidget {
     Widget parcelPill(String label) => Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpace.sm,
-        vertical: AppSpace.xxs,
+        vertical: AppSpace.xs,
       ),
       decoration: BoxDecoration(
         color: c.brandSoft,
@@ -280,7 +288,7 @@ class ItineraryTimeline extends StatelessWidget {
           children: [
             Icon(
               leg.mode.icon,
-              size: 16,
+              size: AppIconSize.small,
               color: muted
                   ? c.textTertiary
                   : modeAccentColor(context, leg.mode),
@@ -381,7 +389,7 @@ class ItineraryTimeline extends StatelessWidget {
                   text:
                       '${locale.languageCode == 'ar' ? '، ' : ', '}'
                       '${countryName(l, countryCode)}',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: c.textSecondary,
                     fontWeight: FontWeight.w400,
                   ),
@@ -389,7 +397,7 @@ class ItineraryTimeline extends StatelessWidget {
               if (stop.airportIata != null && stop.airportIata!.isNotEmpty)
                 TextSpan(
                   text: ' · ${stop.airportIata}',
-                  style: TextStyle(
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: c.textTertiary,
                     fontWeight: FontWeight.w400,
                   ),
@@ -411,7 +419,7 @@ class ItineraryTimeline extends StatelessWidget {
         content.addAll([
           for (final widget in times)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpace.xxs),
+              padding: const EdgeInsets.only(top: AppSpace.xs),
               child: widget,
             ),
         ]);
@@ -527,10 +535,10 @@ class ItineraryTimeline extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 1),
+                padding: const EdgeInsets.only(top: AppSpace.xs),
                 child: Icon(
                   Icons.schedule_rounded,
-                  size: 15,
+                  size: AppIconSize.small,
                   color: c.textTertiary,
                 ),
               ),
@@ -659,17 +667,17 @@ class TravelerPanel extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: AppSpace.xxs),
+                const SizedBox(height: AppSpace.xs),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: AppSpace.xs,
-                  runSpacing: AppSpace.xxs,
+                  runSpacing: AppSpace.xs,
                   children: [
                     if (verified)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
+                          horizontal: AppSpace.sm,
+                          vertical: AppSpace.xs,
                         ),
                         decoration: BoxDecoration(
                           color: c.successSoft,
@@ -680,10 +688,10 @@ class TravelerPanel extends StatelessWidget {
                           children: [
                             Icon(
                               Icons.verified_rounded,
-                              size: 12,
+                              size: AppIconSize.small,
                               color: c.onSuccessSoft,
                             ),
-                            const SizedBox(width: 3),
+                            const SizedBox(width: AppSpace.xs),
                             Flexible(
                               child: Text(
                                 l.findTravelersIdentityVerified,
@@ -701,8 +709,8 @@ class TravelerPanel extends StatelessWidget {
                     else
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
+                          horizontal: AppSpace.sm,
+                          vertical: AppSpace.xs,
                         ),
                         decoration: BoxDecoration(
                           color: c.brandSoft,
@@ -769,7 +777,11 @@ class CapacityPanel extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(Icons.luggage_outlined, size: 18, color: c.brandStrong),
+            child: Icon(
+              Icons.luggage_outlined,
+              size: AppIconSize.medium,
+              color: c.brandStrong,
+            ),
           ),
           const SizedBox(width: AppSpace.md),
           Expanded(

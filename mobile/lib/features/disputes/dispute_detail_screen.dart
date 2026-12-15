@@ -235,11 +235,11 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
             children: [
               _Header(dispute: data),
               ContactSupportButton(trackingNumber: data.trackingNumber),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
 
               if (data.hasResolution) ...[
                 _Settlement(dispute: data),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
               ],
 
               _Evidence(
@@ -250,7 +250,7 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                 onAddPhoto: _addPhoto,
                 onView: _view,
               ),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
 
               _Timeline(dispute: data),
             ],
@@ -566,7 +566,7 @@ class _EvidenceRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: c.textTertiary),
+          Icon(icon, size: AppIconSize.medium, color: c.textTertiary),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
@@ -633,7 +633,7 @@ class _Timeline extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Padding(
-                  padding: EdgeInsets.only(top: 5),
+                  padding: EdgeInsets.only(top: AppSpace.xs),
                   child: StatusDot(tone: StatusTone.neutral),
                 ),
                 const SizedBox(width: AppSpace.md),
@@ -646,7 +646,7 @@ class _Timeline extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       if (event.createdAt != null) ...[
-                        const SizedBox(height: AppSpace.xxs),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           LocaleFormats.dateTime(locale, event.createdAt!),
                           style: Theme.of(context).textTheme.bodySmall

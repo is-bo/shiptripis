@@ -362,7 +362,7 @@ class _Row extends StatelessWidget {
                   ),
                   child: Icon(
                     icon,
-                    size: 18,
+                    size: AppIconSize.medium,
                     color: notification.isUnread ? c.brandInk : c.textTertiary,
                   ),
                 ),
@@ -394,7 +394,7 @@ class _Row extends StatelessWidget {
                 if (navigable)
                   Icon(
                     Icons.chevron_right_rounded,
-                    size: 20,
+                    size: AppIconSize.medium,
                     color: c.textTertiary,
                   )
                 else

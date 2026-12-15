@@ -685,7 +685,7 @@ class _CandidateListView extends StatelessWidget {
             if (candidateIndex < state.candidates.length) {
               final candidate = state.candidates[candidateIndex];
               return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                padding: const EdgeInsets.only(bottom: AppSpace.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -747,7 +747,7 @@ class _PartialSectionHeader extends StatelessWidget {
             l.findTravelersOtherTripsTitle,
             style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: AppSpace.xxs),
+          const SizedBox(height: AppSpace.xs),
           Text(
             l.findTravelersOtherTripsBody,
             style: text.bodySmall?.copyWith(color: c.textSecondary),
@@ -846,7 +846,11 @@ class _SortPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadius.rPill,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          constraints: AppSpace.tapConstraints,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.sm,
+            vertical: AppSpace.xs,
+          ),
           decoration: BoxDecoration(
             borderRadius: AppRadius.rPill,
             border: Border.all(color: isSelected ? c.brandInk : c.hairline),
@@ -924,7 +928,7 @@ class _ListFooter extends StatelessWidget {
       );
     }
 
-    return const SizedBox(height: AppSpace.xl);
+    return const SizedBox(height: AppSpace.lg);
   }
 }
 
@@ -1473,15 +1477,15 @@ class _WhyThisTripFits extends StatelessWidget {
         children: [
           for (final item in items)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: AppSpace.xs),
                     child: Icon(
                       Icons.check_circle_rounded,
-                      size: 16,
+                      size: AppIconSize.small,
                       color: c.success,
                     ),
                   ),
@@ -1540,15 +1544,15 @@ class _TripChecks extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
           for (final item in {...items})
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: AppSpace.xs),
                     child: Icon(
                       Icons.verified_user_outlined,
-                      size: 16,
+                      size: AppIconSize.small,
                       color: c.success,
                     ),
                   ),
@@ -1946,7 +1950,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                     l.offerListedLabel,
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
-                  const SizedBox(height: AppSpace.xxs),
+                  const SizedBox(height: AppSpace.xs),
                   Text(
                     Money.eurCents(offeringListed.reward).format(locale),
                     style: text.headlineSmall?.copyWith(
@@ -2004,7 +2008,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpace.xxs),
+                    const SizedBox(height: AppSpace.xs),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [

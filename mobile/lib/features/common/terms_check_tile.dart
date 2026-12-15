@@ -50,7 +50,14 @@ class TermsCheckTile extends StatelessWidget {
       child: InkWell(
         onTap: () => openLegalUrl(context, path),
         borderRadius: AppRadius.rSm,
-        child: Text(label, style: linkStyle),
+        child: ConstrainedBox(
+          constraints: AppSpace.tapConstraints,
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(label, style: linkStyle),
+          ),
+        ),
       ),
     );
 
@@ -89,7 +96,7 @@ class TermsCheckTile extends StatelessWidget {
         if (errorText != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(
-              start: AppSpace.x5l,
+              start: AppSpace.minTapTarget,
               top: AppSpace.xs,
             ),
             child: Semantics(

@@ -87,7 +87,6 @@ class _BenefitsScreenState extends State<BenefitsScreen> {
     final l = L.of(context);
     final c = context.colors;
     final size = MediaQuery.sizeOf(context);
-    final isShort = size.height < 720;
 
     final chapters = <_Chapter>[
       _Chapter(
@@ -151,10 +150,9 @@ class _BenefitsScreenState extends State<BenefitsScreen> {
                     const SizedBox(width: AppSpace.lg),
                     Text(
                       l.benefitsIndex(_index + 1, chapters.length),
-                      style: AppTypography.monoLabel(
+                      style: AppTypography.dataLabel(
                         context,
                         color: c.textTertiary,
-                        tracking: 2,
                       ),
                     ),
                   ],
@@ -171,7 +169,6 @@ class _BenefitsScreenState extends State<BenefitsScreen> {
                       key: ValueKey('chapter-$i'),
                       chapter: chapters[i],
                       isActive: i == _index,
-                      titleSize: isShort ? 34 : 42,
                       heroHeight: (size.height * 0.32).clamp(200.0, 300.0),
                     ),
                   ),
@@ -219,14 +216,12 @@ class _ChapterPage extends StatelessWidget {
   const _ChapterPage({
     required this.chapter,
     required this.isActive,
-    required this.titleSize,
     required this.heroHeight,
     super.key,
   });
 
   final _Chapter chapter;
   final bool isActive;
-  final double titleSize;
   final double heroHeight;
 
   @override
@@ -252,25 +247,11 @@ class _ChapterPage extends StatelessWidget {
             style: AppTypography.eyebrow(context, color: c.textTertiary),
           ),
           const SizedBox(height: AppSpace.md),
-          Text(
-            chapter.title,
-            style: text.displayLarge?.copyWith(
-              fontSize: titleSize,
-              height: 1.02,
-            ),
-          ),
+          Text(chapter.title, style: text.headlineLarge),
           const SizedBox(height: AppSpace.md),
-          // The second voice: the same idea, said shorter, in italic serif
-          // and terracotta. It is what stops the panel reading as a slide in
-          // a deck.
           Text(
             chapter.accent,
-            style: text.headlineSmall?.copyWith(
-              fontSize: 18,
-              height: 1.25,
-              color: c.attention,
-              fontStyle: FontStyle.italic,
-            ),
+            style: text.titleLarge?.copyWith(height: 1.25, color: c.attention),
           ),
           const SizedBox(height: AppSpace.lg),
           Text(
@@ -465,17 +446,12 @@ class _PostHeroState extends State<_PostHero>
             children: [
               Text(
                 'TO',
-                style: AppTypography.monoLabel(
-                  context,
-                  color: c.textTertiary,
-                  size: 9,
-                  tracking: 1.4,
-                ),
+                style: AppTypography.dataLabel(context, color: c.textTertiary),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpace.xs),
               for (final width in [86.0, 64.0, 72.0]) ...[
                 Container(width: width, height: 1.4, color: c.hairline),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.sm),
               ],
             ],
           ),
@@ -590,7 +566,7 @@ class _ParcelFlightPainter extends CustomPainter {
     const h = 16.0;
     final body = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset.zero, width: w, height: h),
-      const Radius.circular(3),
+      const Radius.circular(AppRadius.xs),
     );
     final outline = Paint()
       ..color = ink
@@ -660,56 +636,38 @@ class _SuitcaseHero extends StatelessWidget {
               fromLabel: _painted(
                 context,
                 'FROM',
-                AppTypography.monoLabel(
-                  context,
-                  color: c.textTertiary,
-                  size: 9,
-                  tracking: 1.4,
-                ),
+                AppTypography.dataLabel(context, color: c.textTertiary),
               ),
               fromValue: _painted(
                 context,
                 'ALG',
-                Theme.of(
-                  context,
-                ).textTheme.headlineMedium!.copyWith(fontSize: 22, height: 1),
+                Theme.of(context).textTheme.titleLarge!,
               ),
               toLabel: _painted(
                 context,
                 'TO',
-                AppTypography.monoLabel(
-                  context,
-                  color: c.textTertiary,
-                  size: 9,
-                  tracking: 1.4,
-                ),
+                AppTypography.dataLabel(context, color: c.textTertiary),
               ),
               toValue: _painted(
                 context,
                 'CDG',
-                Theme.of(
-                  context,
-                ).textTheme.headlineMedium!.copyWith(fontSize: 22, height: 1),
+                Theme.of(context).textTheme.titleLarge!,
               ),
               stubText: _painted(
                 context,
                 l.benefitsKilosFree,
-                AppTypography.monoLabel(
+                AppTypography.dataLabel(
                   context,
                   color: c.onAttentionSoft,
-                  size: 11,
-                  tracking: 1.4,
                 ).copyWith(height: 1.1),
                 align: TextAlign.center,
               ),
               currencyStamp: _painted(
                 context,
                 'EUR',
-                AppTypography.monoLabel(
+                AppTypography.dataLabel(
                   context,
                   color: c.attention,
-                  size: 11,
-                  tracking: 2,
                   weight: 700,
                 ),
               ),
@@ -904,7 +862,7 @@ class _BoardingPassPainter extends CustomPainter {
     canvas.restore();
 
     canvas.drawRRect(
-      RRect.fromRectAndRadius(r, const Radius.circular(8)),
+      RRect.fromRectAndRadius(r, const Radius.circular(AppRadius.xs)),
       Paint()
         ..color = mute
         ..strokeWidth = 1
@@ -1002,19 +960,17 @@ class _CoinStackState extends State<_CoinStack>
                       height: 12,
                       decoration: BoxDecoration(
                         color: c.seal,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: AppRadius.rXs,
                         border: Border.all(color: c.textPrimary, width: 1.2),
                       ),
                       alignment: Alignment.center,
                       child: i == 3
                           ? Text(
                               'EUR',
-                              style: AppTypography.monoLabel(
+                              style: AppTypography.dataLabel(
                                 context,
                                 color: c.textPrimary,
-                                size: 8,
                                 weight: 700,
-                                tracking: 1.2,
                               ),
                             )
                           : null,
@@ -1108,7 +1064,7 @@ class _SealHeroState extends State<_SealHero>
         ),
         Center(
           child: Padding(
-            padding: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.only(top: AppSpace.sm),
             child: FittedBox(
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1118,8 +1074,8 @@ class _SealHeroState extends State<_SealHero>
                   for (var i = 0; i < _sample.length; i++)
                     Padding(
                       padding: EdgeInsets.symmetric(
-                        horizontal: i == 2 ? 8 : 3,
-                        vertical: 4,
+                        horizontal: i == 2 ? 8 : AppSpace.xs,
+                        vertical: AppSpace.xs,
                       ),
                       child: _CodeTile(
                         glyph: _sample[i],
@@ -1141,19 +1097,20 @@ class _SealHeroState extends State<_SealHero>
           top: 8,
           start: 8,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.sm,
+              vertical: AppSpace.xs,
+            ),
             decoration: BoxDecoration(
               color: c.surfaceInverse,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: AppRadius.rXs,
             ),
             child: Text(
               l.benefitsHandoverCaption,
-              style: AppTypography.monoLabel(
+              style: AppTypography.dataLabel(
                 context,
                 color: c.textOnInverse,
-                size: 9,
                 weight: 700,
-                tracking: 1.6,
               ),
             ),
           ),
@@ -1193,7 +1150,7 @@ class _CodeTile extends StatelessWidget {
           decoration: BoxDecoration(
             color: c.canvas,
             border: Border.all(color: c.textPrimary, width: 1.4),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: AppRadius.rXs,
             boxShadow: context.elevation.stamped,
           ),
           alignment: Alignment.center,
@@ -1212,7 +1169,7 @@ class _CodeTile extends StatelessWidget {
                   offset: Offset(0, -22 * (1 - AppMotion.enter.transform(t))),
                   child: Text(
                     glyph,
-                    style: AppTypography.code(color: c.textPrimary, size: 28),
+                    style: AppTypography.code(color: c.textPrimary),
                   ),
                 ),
               ),
@@ -1300,18 +1257,11 @@ class _AdvanceButton extends StatelessWidget {
           duration: AppMotion.respecting(context, AppMotion.normal),
           curve: AppMotion.enter,
           height: 56,
-          padding: EdgeInsets.symmetric(horizontal: isLast ? 12 : 12),
+          padding: EdgeInsets.symmetric(horizontal: AppSpace.md),
           decoration: BoxDecoration(
             color: c.accent,
             borderRadius: AppRadius.rPill,
             border: Border.all(color: c.textPrimary, width: 1.4),
-            boxShadow: [
-              BoxShadow(
-                color: c.accent.withValues(alpha: 0.45),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1323,8 +1273,8 @@ class _AdvanceButton extends StatelessWidget {
                   child: isLast
                       ? Padding(
                           padding: const EdgeInsetsDirectional.only(
-                            start: 12,
-                            end: 10,
+                            start: AppSpace.md,
+                            end: AppSpace.sm,
                           ),
                           child: Text(
                             label,
@@ -1335,7 +1285,7 @@ class _AdvanceButton extends StatelessWidget {
                             ).textTheme.labelLarge?.copyWith(color: c.onAccent),
                           ),
                         )
-                      : const SizedBox(width: 2),
+                      : const SizedBox(width: AppSpace.xs),
                 ),
               ),
               Container(
@@ -1347,7 +1297,7 @@ class _AdvanceButton extends StatelessWidget {
                 ),
                 child: Icon(
                   Icons.arrow_forward_rounded,
-                  size: 18,
+                  size: AppIconSize.medium,
                   color: c.textOnInverse,
                   // Points the way the page turns, which is leftward in
                   // Arabic.

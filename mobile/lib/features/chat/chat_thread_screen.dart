@@ -309,7 +309,7 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
                 if (controller.isInitialLoading) {
                   return const Padding(
                     padding: EdgeInsets.all(AppSpace.gutter),
-                    child: SkeletonLines(count: 6, spacing: AppSpace.xl),
+                    child: SkeletonLines(count: 6, spacing: AppSpace.lg),
                   );
                 }
                 if (controller.initialError case final error?) {
@@ -625,12 +625,16 @@ class _Bubble extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.block_rounded, size: 16, color: ink),
+                        Icon(
+                          Icons.block_rounded,
+                          size: AppIconSize.small,
+                          color: ink,
+                        ),
                         const SizedBox(width: AppSpace.xs),
                         Flexible(
                           child: Text(
                             l.chatMessageRemoved,
-                            style: text.bodyMedium?.copyWith(
+                            style: text.bodyLarge?.copyWith(
                               color: ink,
                               fontStyle: FontStyle.italic,
                             ),
@@ -641,7 +645,7 @@ class _Bubble extends StatelessWidget {
                   else
                     Text(
                       message.body,
-                      style: text.bodyMedium?.copyWith(color: ink),
+                      style: text.bodyLarge?.copyWith(color: ink),
                     ),
                   if (when != null) ...[
                     const SizedBox(height: AppSpace.xs),
@@ -720,7 +724,7 @@ class _PendingBubble extends StatelessWidget {
                 ),
                 child: Text(
                   message.body,
-                  style: text.bodyMedium?.copyWith(
+                  style: text.bodyLarge?.copyWith(
                     color: message.hasFailed ? c.onDangerSoft : c.textPrimary,
                   ),
                 ),
@@ -750,7 +754,7 @@ class _CodeWarning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpace.xl),
+    padding: const EdgeInsets.only(bottom: AppSpace.lg),
     child: InfoNotice(
       message: L.of(context).chatNeverShareCodes,
       tone: StatusTone.waiting,

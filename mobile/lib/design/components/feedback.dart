@@ -279,7 +279,7 @@ class AppEmptyState extends StatelessWidget {
     final content = Padding(
       padding: EdgeInsets.symmetric(
         horizontal: AppSpace.gutter,
-        vertical: compact ? AppSpace.xxl : AppSpace.x5l,
+        vertical: compact ? AppSpace.xxl : AppSpace.x3l,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -582,9 +582,9 @@ class SkeletonDetail extends StatelessWidget {
             SkeletonBox(width: 180, height: 22),
             SizedBox(height: AppSpace.lg),
             SkeletonBox(height: 96, radius: AppRadius.rLg),
-            SizedBox(height: AppSpace.xl),
+            SizedBox(height: AppSpace.lg),
             SkeletonLines(count: 4),
-            SizedBox(height: AppSpace.xl),
+            SizedBox(height: AppSpace.lg),
             SkeletonBox(height: 72, radius: AppRadius.rLg),
           ],
         );
@@ -598,7 +598,7 @@ class SkeletonDetail extends StatelessWidget {
         // changing the Phase 5C skeleton proportions.
         final body = constraints.maxHeight.isFinite
             ? SingleChildScrollView(
-                padding: const EdgeInsets.only(bottom: AppSpace.xl),
+                padding: const EdgeInsets.only(bottom: AppSpace.lg),
                 child: content,
               )
             : content;
@@ -696,7 +696,7 @@ class OfflineBanner extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.wifi_off_rounded,
-                          size: 16,
+                          size: AppIconSize.small,
                           color: c.onWaitingSoft,
                         ),
                         const SizedBox(width: AppSpace.sm),
@@ -758,7 +758,7 @@ abstract final class AppSnack {
             children: [
               Icon(
                 icon,
-                size: 18,
+                size: AppIconSize.medium,
                 color: accent ?? context.colors.textOnInverse,
               ),
               const SizedBox(width: AppSpace.md),

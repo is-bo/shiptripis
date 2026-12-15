@@ -41,11 +41,11 @@ ThemeData buildAppTheme({
     secondaryContainer: c.attentionSoft,
     onSecondaryContainer: c.onAttentionSoft,
     tertiary: c.info,
-    onTertiary: Colors.white,
+    onTertiary: isDark ? c.canvas : Colors.white,
     tertiaryContainer: c.infoSoft,
     onTertiaryContainer: c.onInfoSoft,
     error: c.danger,
-    onError: Colors.white,
+    onError: isDark ? c.canvas : Colors.white,
     errorContainer: c.dangerSoft,
     onErrorContainer: c.onDangerSoft,
     surface: c.surface,
@@ -69,6 +69,8 @@ ThemeData buildAppTheme({
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: text.bodyLarge!.fontFamily,
+    fontFamilyFallback: text.bodyLarge!.fontFamilyFallback,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: c.canvas,
@@ -108,9 +110,9 @@ ThemeData buildAppTheme({
       color: c.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      margin: EdgeInsets.zero,
+      margin: AppSpace.cardMargin,
       shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.rLg,
+        borderRadius: AppRadius.card,
         // Paper has an edge. Without the hairline a parchment card on a
         // parchment ground has nothing to separate it but a shadow, and the
         // whole screen goes soft.
@@ -211,9 +213,9 @@ ThemeData buildAppTheme({
         foregroundColor: c.textOnInverse,
         disabledBackgroundColor: c.neutralSoft,
         disabledForegroundColor: c.textTertiary,
-        minimumSize: const Size(0, AppSpace.minTapTarget + 6),
+        minimumSize: AppSpace.buttonSize,
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.x3l),
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.rPill),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
         textStyle: text.labelLarge,
         elevation: 0,
       ),
@@ -225,9 +227,9 @@ ThemeData buildAppTheme({
         foregroundColor: c.textPrimary,
         disabledForegroundColor: c.textTertiary,
         side: BorderSide(color: c.hairlineStrong, width: 1.4),
-        minimumSize: const Size(0, AppSpace.minTapTarget + 6),
+        minimumSize: AppSpace.buttonSize,
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.x3l),
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.rPill),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
         textStyle: text.labelLarge,
       ),
     ),
@@ -236,9 +238,9 @@ ThemeData buildAppTheme({
       style: TextButton.styleFrom(
         foregroundColor: c.textPrimary,
         disabledForegroundColor: c.textTertiary,
-        minimumSize: const Size(0, AppSpace.minTapTarget),
+        minimumSize: const Size.square(AppSpace.minTapTarget),
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-        shape: const RoundedRectangleBorder(borderRadius: AppRadius.rPill),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.button),
         textStyle: text.labelLarge,
       ),
     ),
@@ -251,7 +253,7 @@ ThemeData buildAppTheme({
       ),
     ),
 
-    iconTheme: IconThemeData(color: c.textSecondary, size: 22),
+    iconTheme: IconThemeData(color: c.textSecondary, size: AppIconSize.large),
 
     // A selected chip is the brand fill with ink text, not the faint tint it
     // used to be: a choice has to read as chosen at a glance. The states are

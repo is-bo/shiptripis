@@ -197,7 +197,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                         children: [
                           Icon(
                             Icons.verified_outlined,
-                            size: 16,
+                            size: AppIconSize.small,
                             color: context.colors.success,
                           ),
                           const SizedBox(width: AppSpace.xs),
@@ -311,7 +311,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                         label: l.boostTravelerBonusLabel,
                         value: Text(
                           Money.eurCents(currentCents).format(locale),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
                       if (feeCents != null)
@@ -319,9 +319,8 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                           label: l.moneyBoostFee,
                           value: Text(
                             Money.eurCents(feeCents).format(locale),
-                            style: TextStyle(
-                              color: context.colors.textSecondary,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: context.colors.textSecondary),
                           ),
                         ),
                       if (totalCents != null) ...[
@@ -346,7 +345,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                         ),
                       ),
                       if (!isSaved && totalCents != null) ...[
-                        const SizedBox(height: AppSpace.xxs),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           l.boostEstimateNotice,
                           style: Theme.of(context).textTheme.bodySmall
@@ -367,7 +366,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                 ],
 
                 if (state.history.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                   SectionHeader(title: l.boostHistoryTitle),
                   for (final ev in state.history) ...[
                     AppCard(
@@ -381,7 +380,7 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                                   _historyReason(l, ev.reason),
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
-                                const SizedBox(height: AppSpace.xxs),
+                                const SizedBox(height: AppSpace.xs),
                                 Text(
                                   LocaleFormats.fullDate(
                                     Localizations.localeOf(context),

@@ -154,7 +154,6 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                               MoneyText(
                                 payout.canonicalEurAmount,
                                 semanticPrefix: l.moneyYourEarnings,
-                                size: 28,
                               ),
                             ],
                           ),
@@ -186,10 +185,7 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                               runSpacing: AppSpace.xs,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                MoneyText(
-                                  Money.minor(dzdAmount, 'DZD', 0),
-                                  size: 22,
-                                ),
+                                MoneyText(Money.minor(dzdAmount, 'DZD', 0)),
                                 if (fxRate != null)
                                   Text(
                                     l.payoutRateLabel(
@@ -210,7 +206,7 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 if (change != null) ...[
                   InfoNotice(
@@ -232,7 +228,7 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                           : () => _confirm(change),
                     ),
                   ],
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                 ] else if (blockingText != null) ...[
                   InfoNotice(
                     message: blockingText,
@@ -245,7 +241,7 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                         ? Icons.error_outline_rounded
                         : Icons.lock_clock_rounded,
                   ),
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                 ],
 
                 if (change == null &&
@@ -281,7 +277,7 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                         }
                       },
                     ),
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                 ],
 
                 // Method / Rail Info
@@ -311,7 +307,7 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 if (payout.eligibleAt != null ||
                     payout.sentAt != null ||

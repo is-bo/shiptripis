@@ -68,7 +68,7 @@ class RatingsScreen extends ConsumerWidget {
                   return counted.isEmpty
                       ? const SizedBox.shrink()
                       : Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpace.xl),
+                          padding: const EdgeInsets.only(bottom: AppSpace.lg),
                           child: _Summary(ratings: counted),
                         );
                 }
@@ -111,7 +111,7 @@ class _Summary extends StatelessWidget {
     return AppInsetGroup(
       child: Row(
         children: [
-          Icon(Icons.star_rounded, size: 26, color: c.attention),
+          Icon(Icons.star_rounded, size: AppIconSize.large, color: c.attention),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Text(
@@ -183,7 +183,7 @@ class _RatingCard extends ConsumerWidget {
                         children: [
                           Icon(
                             Icons.flag_outlined,
-                            size: 20,
+                            size: AppIconSize.medium,
                             color: c.textSecondary,
                           ),
                           const SizedBox(width: AppSpace.md),
@@ -260,7 +260,7 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Icon(icon, size: 16, color: color),
+      Icon(icon, size: AppIconSize.small, color: color),
       const SizedBox(width: AppSpace.sm),
       Expanded(
         child: Text(
