@@ -1,8 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Keep pending payout deadlines when the sweep runs (2026-12-14)
+
+See the [phase record](PHASE_FINAL_PAYOUT_DEADLINES.md).
+
 ## Shared phone design system (2026-12-13)
 
-[PR #190](https://github.com/is-bo/shiptripis/pull/190) targets `next-phase` and awaits owner review. See the [phase record](PHASE_MOBILE_DESIGN.md).
+[PR #190](https://github.com/is-bo/shiptripis/pull/190) targets `next-phase` and merges last, after the typography weight fix. See the [phase record](PHASE_MOBILE_DESIGN.md).
 
 ## Offer the incoming route in an existing parcel form (2026-12-13)
 
