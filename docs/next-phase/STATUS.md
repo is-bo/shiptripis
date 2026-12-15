@@ -81,4 +81,6 @@ Independent review of `a68299cf` complete. All 21 review items passed CI, includ
 ## Review of 52126f36 (taken over by Claude from Astra on 2026-12-14)
 
 Eight problems from the latest independent review. One PR each into `next-phase`; #190 merges last.
+
 - [x] A1. Keep pending payout deadlines when the sweep runs (#191)
+- [x] A5. Recover the agreed pickup of older deals at funding (#192)
