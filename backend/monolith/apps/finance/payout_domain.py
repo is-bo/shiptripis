@@ -6,6 +6,7 @@ from django.db.models import Sum, Q, Max
 from django.utils import timezone
 
 from apps.core.financial_locks import lock_deal_lifecycle
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.admin_panel.services import record_admin_action
 from .models import (
     Payout,
@@ -578,19 +579,32 @@ def open_hold(*, actor, payout_id, kind, reason_code, source_reference):
 
 
 @transaction.atomic
-def clear_hold(*, actor, hold_id, expected_generation):
+def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason=""):
+    """Release one hold stopping this payout. Nothing here moves money.
+
+    An operator releases a hold they opened on the payout. A provider dispute's
+    hold, which may sit on the Deal or on a source capture, is released by
+    Finance with a reason, and only once that dispute is closed.
+    """
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
     seed = FinanceHold.objects.get(pk=hold_id)
-    if (
-        not seed.payout_id
+    dispute = seed.kind == "provider_dispute"
+    reason = reason.strip()
+    if not dispute and (
+        seed.payout_id != payout_id
         or seed.kind not in ("manual", "treasury", "compliance")
         or seed.opened_by_id != actor.pk
     ):
         raise PermissionDenied("Only the owning operator may clear this hold source.")
-    payout_seed = Payout.objects.get(pk=seed.payout_id)
+    if dispute and (not reason or len(reason) > 500):
+        raise ValidationError("Enter the reason for releasing this hold.")
+    payout_seed = Payout.objects.select_related("deal").get(pk=payout_id)
+    if dispute:
+        refuse_own_subject(actor.pk, payout_seed.traveler_id, payout_seed.deal.sender_id)
     lock_deal_lifecycle(payout_seed.deal_id)
-    payout = Payout.objects.select_for_update(no_key=True).get(pk=seed.payout_id)
+    payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     from .mode_safety import require_object_mode
+    from .payout_provider_events import closed_dispute_hold
 
     require_object_mode(payout.provider_mode)
     hold = FinanceHold.objects.select_for_update(no_key=True).get(pk=hold_id)
@@ -598,11 +612,21 @@ def clear_hold(*, actor, hold_id, expected_generation):
         raise ValidationError("Hold generation conflict.")
     if hold.cleared_at:
         return hold
+    if dispute and not active_holds(payout).filter(closed_dispute_hold(), pk=hold.pk).exists():
+        raise PermissionDenied("Only a closed provider dispute's hold on this payout may be released.")
+    before = {"cleared_at": None, "generation": hold.generation}
     hold.cleared_at, hold.cleared_by = timezone.now(), actor
     hold.generation += 1
     hold.save(update_fields=["cleared_at", "cleared_by", "generation"])
     append_event_locked(
         payout, previous=payout.status, reason="hold_cleared", actor=actor
     )
-    record_admin_action(actor=actor, action="payout.hold_cleared", target=hold)
+    record_admin_action(
+        actor=actor,
+        action="payout.hold_cleared",
+        target=hold,
+        before=before,
+        after={"cleared_at": hold.cleared_at, "generation": hold.generation},
+        reason=reason,
+    )
     return hold
