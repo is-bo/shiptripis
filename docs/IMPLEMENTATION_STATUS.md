@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Apply the member no-show window to staff (2026-12-15)
+
+See the [phase record](PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md).
+
 ## Surface bank payouts Stripe created but we could not bind (2026-12-15)
 
 See the [phase record](PHASE_FINAL_UNBOUND_BANK_PAYOUTS.md).

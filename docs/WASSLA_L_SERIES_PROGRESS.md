@@ -133,6 +133,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A4 | Release closed chargeback holds for retention and audited staff clearance | Claude | | merged | `codex/closed-dispute-holds` | #194 | `385ce6b4` | `docs/PHASE_FINAL_CLOSED_DISPUTE_HOLDS.md` |
 | Review A2 | Keep unknown payouts unknown after a credentials error | Claude | | merged | `codex/keep-unknown-payout-replays` | #193 | `6d566afa` | `docs/PHASE_FINAL_UNKNOWN_PAYOUT_REPLAYS.md` |
 | Review A3 | Surface bank payouts Stripe created but we could not bind | Claude | | merged | `codex/surface-bank-binding-failures` | #196 | `92641f59` | `docs/PHASE_FINAL_UNBOUND_BANK_PAYOUTS.md` |
+| Review A6 | Apply the member no-show window to staff | Claude | | merged | `codex/enforce-staff-no-show-window` | #197 | `1c4b074d` | `docs/PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
