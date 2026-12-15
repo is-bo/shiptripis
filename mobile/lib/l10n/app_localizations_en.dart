@@ -2518,6 +2518,39 @@ class LEn extends L {
   String get countryNameGermany => 'Germany';
 
   @override
+  String get countryNameUnitedKingdom => 'United Kingdom';
+
+  @override
+  String get countryNamePortugal => 'Portugal';
+
+  @override
+  String get countryNameTurkiye => 'Türkiye';
+
+  @override
+  String get countryNameUnitedArabEmirates => 'United Arab Emirates';
+
+  @override
+  String get countryNameChina => 'China';
+
+  @override
+  String get countryNameQatar => 'Qatar';
+
+  @override
+  String get countryNameSaudiArabia => 'Saudi Arabia';
+
+  @override
+  String get countryNameCanada => 'Canada';
+
+  @override
+  String get countryNameUnitedStates => 'United States';
+
+  @override
+  String get countryNameMorocco => 'Morocco';
+
+  @override
+  String get countryNameTunisia => 'Tunisia';
+
+  @override
   String get locationCountryQuestion => 'Which country?';
 
   @override

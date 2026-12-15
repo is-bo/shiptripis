@@ -220,6 +220,9 @@ ONS_NAME_ALIASES = {
 #: recorded in the manifest's ``sources`` list.
 REVIEWED_CORRECTIONS_PATH = Path(__file__).with_name("catalogue_corrections_2026.json")
 REVIEWED_PLACE_NAMES_PATH = Path(__file__).with_name("place_names_2026.json")
+#: Reviewed French and Arabic names for the GeoNames countries, kept apart from
+#: the launch countries' file so each stays readable on its own.
+NEW_COUNTRY_NAMES_PATH = Path(__file__).with_name("new_country_names_2026.json")
 
 #: The review file's alternate names carry this source, and its source ids
 #: name the place and language directly (``<source>:<id>:<lang>`` for a
@@ -1382,6 +1385,7 @@ def apply_reviewed_place_data(
     manifest: dict[str, Any],
     corrections_path: Path,
     names_path: Path,
+    extra_names_paths: tuple[Path, ...] = (),
 ) -> None:
     """Apply the two reviewed files and project searchable display names.
 
@@ -1396,11 +1400,32 @@ def apply_reviewed_place_data(
     names. They become ``display_names`` on the place (the read-time
     projection) and source-backed alternate names (the search index). Nothing
     here invents a translation: a row is present only where a reviewer checked
-    the name.
+    the name. ``extra_names_paths`` are further files in the same format
+    (``new_country_names_2026.json``); a place or airport may be named by one
+    file only.
     """
 
     corrections = json.loads(Path(corrections_path).read_text(encoding="utf-8"))
     reviewed = json.loads(Path(names_path).read_text(encoding="utf-8"))
+    for extra_path in extra_names_paths:
+        extra = json.loads(Path(extra_path).read_text(encoding="utf-8"))
+        named = {_reviewed_row_key(row) for row in reviewed.get("places", [])}
+        named_airports = {row["iata"].upper() for row in reviewed.get("airports", [])}
+        for row in extra.get("places", []):
+            if _reviewed_row_key(row) in named:
+                raise ValueError(
+                    f"{Path(extra_path).name} names {row['source']}:{row['source_id']} "
+                    "a second time"
+                )
+        for row in extra.get("airports", []):
+            if row["iata"].upper() in named_airports:
+                raise ValueError(
+                    f"{Path(extra_path).name} names airport {row['iata']} a second time"
+                )
+        reviewed = {
+            "places": [*reviewed.get("places", []), *extra.get("places", [])],
+            "airports": [*reviewed.get("airports", []), *extra.get("airports", [])],
+        }
     places = manifest["places"]
     place_by_key = {(row["source"], str(row["source_id"])): row for row in places}
     alternate_by_source_id = {
@@ -1615,6 +1640,15 @@ def apply_reviewed_place_data(
             "role": "reviewed English, French and Arabic display names",
             "sha256": _sha256(Path(names_path)),
         },
+        *(
+            {
+                "name": "ShipTrip reviewed place names (GeoNames countries)",
+                "file": Path(extra_path).name,
+                "role": "reviewed French and Arabic display names",
+                "sha256": _sha256(Path(extra_path)),
+            }
+            for extra_path in extra_names_paths
+        ),
     ]
     reviewed_files = {entry["file"] for entry in entries}
     manifest["sources"] = [
@@ -2553,7 +2587,10 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     derive_airport_mappings(manifest)
     add_reviewed_served_locality_aliases(manifest)
     apply_reviewed_place_data(
-        manifest, REVIEWED_CORRECTIONS_PATH, REVIEWED_PLACE_NAMES_PATH
+        manifest,
+        REVIEWED_CORRECTIONS_PATH,
+        REVIEWED_PLACE_NAMES_PATH,
+        (NEW_COUNTRY_NAMES_PATH,),
     )
     validate_manifest(manifest)
     return manifest
@@ -2614,7 +2651,10 @@ def patch_manifest(args: argparse.Namespace) -> dict[str, Any]:
                 json.dumps(left_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
     apply_reviewed_place_data(
-        manifest, REVIEWED_CORRECTIONS_PATH, REVIEWED_PLACE_NAMES_PATH
+        manifest,
+        REVIEWED_CORRECTIONS_PATH,
+        REVIEWED_PLACE_NAMES_PATH,
+        (NEW_COUNTRY_NAMES_PATH,),
     )
     derive_airport_mappings(manifest)
     manifest["generated_at"] = date.today().isoformat()

@@ -37,18 +37,29 @@ import 'primitives.dart';
 // Labels
 // ---------------------------------------------------------------------------
 
-/// The four launch countries, named in the reader's language.
+/// The catalogue's countries, named in the reader's language.
 ///
 /// The catalogue serves one canonical (English) country name per row, which is
 /// correct for a catalogue and wrong on an Arabic screen. The server name is
-/// still the fallback, so a fifth country appearing in the API shows up under
-/// its own name rather than not at all.
+/// still the fallback, so a country added to the API later shows up under its
+/// own name rather than not at all.
 String countryDisplayName(L l, String code, {String? fallback}) =>
     switch (code.toUpperCase()) {
       'DZ' => l.countryNameAlgeria,
       'FR' => l.countryNameFrance,
       'ES' => l.countryNameSpain,
       'DE' => l.countryNameGermany,
+      'GB' => l.countryNameUnitedKingdom,
+      'PT' => l.countryNamePortugal,
+      'TR' => l.countryNameTurkiye,
+      'AE' => l.countryNameUnitedArabEmirates,
+      'CN' => l.countryNameChina,
+      'QA' => l.countryNameQatar,
+      'SA' => l.countryNameSaudiArabia,
+      'CA' => l.countryNameCanada,
+      'US' => l.countryNameUnitedStates,
+      'MA' => l.countryNameMorocco,
+      'TN' => l.countryNameTunisia,
       _ => fallback ?? code.toUpperCase(),
     };
 

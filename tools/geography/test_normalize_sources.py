@@ -610,6 +610,65 @@ class ReviewedPlaceDataTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["language"], "en")
 
+    def test_a_second_names_file_adds_its_places_and_its_digest(self):
+        manifest = self._manifest()
+        names = self._names()
+        names["places"] = [row for row in names["places"] if row["source_id"] != "75056"]
+        extra_path = self._write(
+            "new_country_names.json",
+            {
+                "places": [
+                    {
+                        "source": "insee-cog-commune",
+                        "source_id": "75056",
+                        "official": "Paris",
+                        "ar": "باريس",
+                        "review": "checked",
+                    }
+                ],
+                "airports": [],
+            },
+        )
+        corrections_path = self._write("corrections.json", self._corrections())
+        names_path = self._write("names.json", names)
+
+        normalizer.apply_reviewed_place_data(
+            manifest, corrections_path, names_path, (extra_path,)
+        )
+
+        paris = self._place(manifest, "insee-cog-commune", "75056")
+        self.assertEqual(paris["display_names"], {"ar": "باريس"})
+        self.assertEqual(
+            self._alternate(manifest, "insee-cog-commune:75056:ar")["name"], "باريس"
+        )
+        self.assertIn(
+            "new_country_names.json", {row.get("file") for row in manifest["sources"]}
+        )
+
+    def test_a_place_named_by_two_files_is_refused(self):
+        extra_path = self._write(
+            "new_country_names.json",
+            {
+                "places": [
+                    {
+                        "source": "insee-cog-commune",
+                        "source_id": "75056",
+                        "official": "Paris",
+                        "ar": "باريس",
+                        "review": "checked",
+                    }
+                ],
+                "airports": [],
+            },
+        )
+        corrections_path = self._write("corrections.json", self._corrections())
+        names_path = self._write("names.json", self._names())
+
+        with self.assertRaisesRegex(ValueError, "a second time"):
+            normalizer.apply_reviewed_place_data(
+                self._manifest(), corrections_path, names_path, (extra_path,)
+            )
+
     def test_patch_mode_rederives_served_mappings_and_is_idempotent(self):
         manifest = {
             "format_version": 1,
@@ -657,12 +716,18 @@ class ReviewedPlaceDataTests(unittest.TestCase):
             "corrections.json", {"commune_records": [], "commune_points": [], "airport_parents": []}
         )
         names_path = self._write("names.json", {"places": [], "airports": []})
+        new_country_names_path = self._write(
+            "new_country_names.json", {"places": [], "airports": []}
+        )
         args = argparse.Namespace(patch_manifest=str(manifest_path))
 
         with (
             mock.patch.object(normalizer, "validate_manifest"),
             mock.patch.object(normalizer, "REVIEWED_CORRECTIONS_PATH", corrections_path),
             mock.patch.object(normalizer, "REVIEWED_PLACE_NAMES_PATH", names_path),
+            mock.patch.object(
+                normalizer, "NEW_COUNTRY_NAMES_PATH", new_country_names_path
+            ),
         ):
             first = normalizer.patch_manifest(args)
             manifest_path.write_text(json.dumps(first), encoding="utf-8")
@@ -680,7 +745,8 @@ class ReviewedPlaceDataTests(unittest.TestCase):
             "reviewed_source_municipality_context",
         )
         self.assertEqual(
-            first["sources"][-1]["file"], names_path.name
+            [row["file"] for row in first["sources"][-2:]],
+            [names_path.name, new_country_names_path.name],
         )
         self.assertEqual(second, first)
 

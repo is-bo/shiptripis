@@ -2514,6 +2514,39 @@ class LAr extends L {
   String get countryNameGermany => 'ألمانيا';
 
   @override
+  String get countryNameUnitedKingdom => 'المملكة المتحدة';
+
+  @override
+  String get countryNamePortugal => 'البرتغال';
+
+  @override
+  String get countryNameTurkiye => 'تركيا';
+
+  @override
+  String get countryNameUnitedArabEmirates => 'الإمارات العربية المتحدة';
+
+  @override
+  String get countryNameChina => 'الصين';
+
+  @override
+  String get countryNameQatar => 'قطر';
+
+  @override
+  String get countryNameSaudiArabia => 'المملكة العربية السعودية';
+
+  @override
+  String get countryNameCanada => 'كندا';
+
+  @override
+  String get countryNameUnitedStates => 'الولايات المتحدة';
+
+  @override
+  String get countryNameMorocco => 'المغرب';
+
+  @override
+  String get countryNameTunisia => 'تونس';
+
+  @override
   String get locationCountryQuestion => 'أي بلد؟';
 
   @override

@@ -179,6 +179,34 @@ the Algerian supplement carries. A European place with no checked Arabic name
 shows its official spelling and is listed in
 `docs/PLACE_NAMES_ARABIC_REVIEW.md` for a native speaker.
 
+## Names for the new countries (2026-12-15)
+
+`new_country_names_2026.json` gives Arabic and French display names to the
+eleven new countries' places, in the same format as `place_names_2026.json`.
+Both files are applied together; a place or airport named by both is refused.
+Every row carries `review: "checked"`, and its `about` text says how it was
+made:
+
+- All 264 regions have an Arabic name; 50 have a French one. They start from
+  CLDR `subdivisions` (all marked provisional there) and were read through by
+  hand. Morocco's twelve regions are named by hand, since CLDR still lists the
+  2009 regions.
+- 1,580 towns have an Arabic name and 68 a French exonym (Londres, Fès,
+  Dubaï). An Arabic name is taken where the dr5hn countries-states-cities
+  dataset (v5.2.0, ODbL) and a GeoNames Arabic alternate agree, but only for
+  towns in Arabic-speaking countries, towns of 50,000 or more and towns served
+  by an airport, and each was read against its official spelling. Big towns
+  without such agreement were named by hand.
+- 375 airports have a French name and 281 an Arabic one: 42 hubs by hand, and
+  the rest composed from their served town
+  when the airport's name is exactly "<town> International/Regional/Municipal
+  Airport" ("Aéroport international de Dubaï", "مطار دبي الدولي").
+
+Everything else keeps its official spelling, as the R3F rule says: the
+catalogue never invents a translation. The digests of the CLDR, dr5hn and
+GeoNames files used are in the names file's `sources`. Because dr5hn is under
+ODbL, names that came from it carry its attribution and share-alike terms.
+
 The runtime rule is intentionally small: a locality matches itself and an
 airport matches its single active primary served locality. Preferred exact
 `Location` coordinates are operational details only and never participate in

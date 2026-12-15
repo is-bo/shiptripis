@@ -5,7 +5,9 @@
 - The geography catalogue now carries Great Britain, Portugal, Türkiye, the UAE, China, Qatar, Saudi
   Arabia, Canada, the United States, Morocco and Tunisia: towns from GeoNames, ISO regions, and
   1,064 airports each linked to the town it serves. Clocks and road networks cover them, and matching
-  is tested on their real rows. The app still offers only the four launch countries. See the
+  is tested on their real rows. Their regions, big towns and main airports read in Arabic and
+  French, and the app names the eleven countries in all three languages. The app still offers only
+  the four launch countries. See the
   [phase record](PHASE_NC_NEW_COUNTRIES_CATALOGUE.md).
 
 ## Fix: saving a journey failed after choosing another city's airport (2026-12-11)

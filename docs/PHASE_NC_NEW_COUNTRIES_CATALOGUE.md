@@ -38,7 +38,11 @@ new countries are **not offered in the app yet**: the place picker's `_launchCou
    payment rails, customs and courier rules).
 5. **Road networks:** confirm the groups above, and whether any route (Morocco to Spain by ferry,
    Great Britain by the Channel) should be offered.
-6. **Arabic names:** the new places have no reviewed Arabic display names yet.
+6. **Arabic and French names:** all 264 regions, 1,580 towns and 281 airports now read in Arabic,
+   and 50 regions, 68 towns and 375 airports in French (`tools/geography/new_country_names_2026.json`,
+   described in `tools/geography/README.md`). They were checked by hand against their official
+   spelling, not by a native Arabic reader; a native review is still advised. Smaller towns keep their
+   official spelling. The app names the eleven countries in English, French and Arabic.
 7. **Left-out airports:** 295 scheduled airports with no town of 1,000 people within reach are not in
    the catalogue; GeoNames cities500 could bring some back.
 

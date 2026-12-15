@@ -4437,6 +4437,72 @@ abstract class L {
   /// **'Germany'**
   String get countryNameGermany;
 
+  /// No description provided for @countryNameUnitedKingdom.
+  ///
+  /// In en, this message translates to:
+  /// **'United Kingdom'**
+  String get countryNameUnitedKingdom;
+
+  /// No description provided for @countryNamePortugal.
+  ///
+  /// In en, this message translates to:
+  /// **'Portugal'**
+  String get countryNamePortugal;
+
+  /// No description provided for @countryNameTurkiye.
+  ///
+  /// In en, this message translates to:
+  /// **'Türkiye'**
+  String get countryNameTurkiye;
+
+  /// No description provided for @countryNameUnitedArabEmirates.
+  ///
+  /// In en, this message translates to:
+  /// **'United Arab Emirates'**
+  String get countryNameUnitedArabEmirates;
+
+  /// No description provided for @countryNameChina.
+  ///
+  /// In en, this message translates to:
+  /// **'China'**
+  String get countryNameChina;
+
+  /// No description provided for @countryNameQatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Qatar'**
+  String get countryNameQatar;
+
+  /// No description provided for @countryNameSaudiArabia.
+  ///
+  /// In en, this message translates to:
+  /// **'Saudi Arabia'**
+  String get countryNameSaudiArabia;
+
+  /// No description provided for @countryNameCanada.
+  ///
+  /// In en, this message translates to:
+  /// **'Canada'**
+  String get countryNameCanada;
+
+  /// No description provided for @countryNameUnitedStates.
+  ///
+  /// In en, this message translates to:
+  /// **'United States'**
+  String get countryNameUnitedStates;
+
+  /// No description provided for @countryNameMorocco.
+  ///
+  /// In en, this message translates to:
+  /// **'Morocco'**
+  String get countryNameMorocco;
+
+  /// No description provided for @countryNameTunisia.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunisia'**
+  String get countryNameTunisia;
+
   /// No description provided for @locationCountryQuestion.
   ///
   /// In en, this message translates to:

@@ -40,7 +40,7 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 #: and that has to be a deliberate reviewed change with this constant updated in
 #: the same commit, not a quiet one that lands on a phone.
 REVIEWED_MANIFEST_SHA256 = (
-    "e4591bbe60147d4fd0d6329b59fdebc913d2a6f81b02c33eb2ee90c7bd565321"
+    "4d3426059615f0118930bb23d67282ed5a567779da5618ff15ca9dac4c3c1e2a"
 )
 
 #: The Phase 8B/8C reviewed coverage, per `docs/GEOGRAPHY_CATALOGUE.md`.
@@ -130,7 +130,7 @@ class BundledManifestTests(TestCase):
 
         assert counted == REVIEWED_COUNTS
         assert len(self.manifest["places"]) == 91_890
-        assert len(self.manifest["alternate_names"]) == 4_362
+        assert len(self.manifest["alternate_names"]) == 6_960
         assert {row["code"] for row in self.manifest["countries"]} == (
             CATALOGUE_COUNTRIES
         )
@@ -185,6 +185,52 @@ class BundledManifestTests(TestCase):
         for iata, town in expected.items():
             with self.subTest(iata=iata):
                 assert served[airports[iata]] == ("geonames", town)
+
+    def test_new_countries_read_in_arabic_and_french(self):
+        # new_country_names_2026.json: every region is named in Arabic, and the
+        # towns and airports people travel through read in the reader's
+        # language. A place without a checked name keeps its official spelling.
+        places = {
+            (place["source"], str(place["source_id"])): place
+            for place in self.manifest["places"]
+        }
+        airports = {
+            place["iata_code"]: place
+            for place in self.manifest["places"]
+            if place["place_type"] == "airport" and place.get("iata_code")
+        }
+        expected = {
+            ("iso-3166-2", "GB-WLS"): ("Wales", "ويلز", "Pays de Galles"),
+            ("iso-3166-2", "MA-03"): ("Fès-Meknès", "فاس مكناس", None),
+            ("iso-3166-2", "SA-02"): ("Makkah", "مكة المكرمة", "La Mecque"),
+            ("geonames", "2643743"): ("London", "لندن", "Londres"),
+            ("geonames", "2548885"): ("Fes", "فاس", "Fès"),
+            ("geonames", "292223"): ("Dubai", "دبي", "Dubaï"),
+            ("geonames", "2464470"): ("Tunis", "تونس", None),
+            ("geonames", "745044"): ("Istanbul", "إسطنبول", None),
+            ("geonames", "1796236"): ("Shanghai", "شانغهاي", None),
+        }
+        for key, (official, arabic, french) in expected.items():
+            with self.subTest(place=key):
+                place = places[key]
+                assert place["name"] == official
+                assert place["display_names"].get("ar") == arabic
+                assert place["display_names"].get("fr") == french
+        assert airports["DXB"]["display_names"] == {
+            "ar": "مطار دبي الدولي",
+            "fr": "Aéroport international de Dubaï",
+        }
+        assert airports["LHR"]["display_names"]["ar"] == "مطار هيثرو"
+
+        new_regions = [
+            place
+            for place in self.manifest["places"]
+            if place["place_type"] == "admin_region"
+            and place["country_code"] not in {"DZ", "FR", "ES", "DE"}
+        ]
+        assert len(new_regions) == 264
+        assert all(place["display_names"].get("ar") for place in new_regions)
+        assert all("[" not in place["name"] for place in new_regions)
 
     def test_every_catalogue_city_has_coordinates(self):
         # Road pricing and airport suggestions measure between city points. A
