@@ -85,3 +85,4 @@ Eight problems from the latest independent review. One PR each into `next-phase`
 - [x] A1. Keep pending payout deadlines when the sweep runs (#191)
 - [x] A5. Recover the agreed pickup of older deals at funding (#192)
 - [x] A7. Refresh a replacement payout account before the traveler confirms (#195)
+- [x] A4. Release closed chargeback holds for retention and audited staff clearance (#194)
