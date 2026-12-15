@@ -73,6 +73,7 @@ from apps.ratings.models import Rating
 from apps.ratings.public import countable
 from apps.routing.providers import route_provider_status
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+from apps.trips.schedule_changes import applied_pickup_shift
 
 from . import tracking_search, two_step
 from .staff_api import StaffAPIView
@@ -655,6 +656,7 @@ class AdminDealListView(StaffAPIView):
             .annotate(
                 event_count=Count("events", distinct=True),
                 dispute_count=Count("disputes", distinct=True),
+                applied_pickup_shift=applied_pickup_shift(),
             )
             .order_by("-created_at"),
             request,

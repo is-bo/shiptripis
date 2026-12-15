@@ -20,7 +20,6 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 
 from apps.deals.cancellation import CancellationError
-from apps.deals.lifecycle import PRE_PICKUP_STATUSES
 from apps.deals.models import Deal
 from apps.parcels import tracking
 from apps.problems.models import ShipmentProblem
@@ -29,6 +28,7 @@ from apps.problems.services import (
     ProblemError,
     acknowledge_problem,
     close_problem,
+    no_show_window,
     photo_url,
     record_no_show_link_party,
 )
@@ -107,13 +107,9 @@ def acknowledgeable(problem: ShipmentProblem) -> bool:
 
 
 def no_show_recordable(deal: Deal) -> bool:
-    """A funded delivery whose pickup was never confirmed and has no no-show yet."""
+    """The members' no-show window is open, so `record_no_show` would accept it."""
 
-    return (
-        not deal.no_show_party
-        and deal.pickup_confirmed_at is None
-        and deal.status in PRE_PICKUP_STATUSES
-    )
+    return no_show_window(deal).allowed
 
 
 def _queryset(request):
@@ -201,6 +197,7 @@ def _no_show_link(problem: ShipmentProblem, *, user) -> dict | None:
         not party
         or problem.status == ShipmentProblem.Status.CLOSED
         or not has_admin_permission(user, "record_no_show")
+        or not no_show_recordable(problem.deal)
     ):
         return None
     return {
@@ -349,15 +346,17 @@ def deal_no_show(request, pk: int):
         {
             "title": f"Record a no-show · {tracking.for_deal(deal)}",
             "description": (
-                "Only for a funded delivery whose pickup was never confirmed. A "
+                "Only for a funded delivery whose pickup time has passed and whose "
+                "pickup was never confirmed. A "
                 "traveler no-show refunds the sender in full and cancels the "
                 "delivery; a sender no-show settles like a late cancellation "
                 "(the traveler is compensated, Wassla keeps its fee, the rest "
                 "goes back) and also cancels it. Open no-show reports on this "
                 "delivery are closed with this decision."
                 if recordable
-                else "This delivery cannot take a no-show decision: it is not a "
-                "funded delivery waiting for pickup, or a no-show is already recorded."
+                else "This delivery cannot take a no-show decision: its pickup time "
+                "has not passed or is unknown, it is not a funded delivery waiting "
+                "for pickup, or a no-show is already recorded."
             ),
             "form": form if recordable else None,
             "submit_label": "Record the no-show",

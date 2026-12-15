@@ -402,6 +402,8 @@ class NoShowTests(TestCase):
     def setUp(self):
         self.scenario = fund_scenario(self.client, prefix="nsh")
         record_recipient(self.scenario)
+        # Staff record a no-show only once the pickup time has passed (A6).
+        set_pickup_in(self.scenario, -timedelta(minutes=1))
 
     def test_a_verified_traveler_no_show_refunds_the_sender_in_full(self):
         money = read_deal_money(self.scenario.deal)

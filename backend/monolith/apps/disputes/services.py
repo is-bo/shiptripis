@@ -495,7 +495,7 @@ def _deal_block(deal: Deal) -> dict:
         "lifecycle_policy": dict(deal.lifecycle_policy or {}),
         "created_at": _instant(deal.created_at),
         "funded_at": _instant(deal.funded_at),
-        "agreed_pickup_at": _instant(deal.agreed_pickup_at),
+        "agreed_pickup_at": _instant(deal.effective_pickup_at),
         "pickup_confirmed_at": _instant(deal.pickup_confirmed_at),
         "delivery_code_available_at": _instant(deal.delivery_code_available_at),
         "delivery_code_released_at": _instant(deal.delivery_code_released_at),
