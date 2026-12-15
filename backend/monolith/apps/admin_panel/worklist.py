@@ -453,7 +453,11 @@ QUEUES: tuple[_Queue, ...] = (
         permission=("view_payouts",),
         title="Unresolved payout operations",
         hint="Stripe may already have moved this money, and automatic recovery cannot confirm it yet.",
-        next_step="Open each payout, check its operations at Stripe, and fix the Stripe keys or settings that stop recovery.",
+        next_step=(
+            "Open each payout and check its operations at Stripe. Fix the Stripe keys or "
+            "settings that stop recovery; a payout held because Stripe's answer did not "
+            "match stays held for a Finance decision."
+        ),
         route="admin_console:payouts",
         query="unresolved=1",
         # A replay settles a lost answer within minutes, so one still open after
