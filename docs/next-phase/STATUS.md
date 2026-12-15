@@ -89,3 +89,4 @@ Eight problems from the latest independent review. One PR each into `next-phase`
 - [x] A2. Keep unknown payouts unknown after a credentials error (#193)
 - [x] A3. Surface bank payouts Stripe created but we could not bind (#196)
 - [x] A6. Apply the member no-show window to staff (#197)
+- [x] A8. Merge the mobile design system with Bold Text intact (#190)
