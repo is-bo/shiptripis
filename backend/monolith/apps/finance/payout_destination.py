@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.utils import timezone
 
@@ -23,7 +23,7 @@ from .models import (
 )
 from .payout_accounts import account_country, evaluate_readiness, in_this_environment, refresh_account
 from .providers.base import ProviderError
-from .payout_domain import active_holds, amend_instruction
+from .payout_domain import active_holds, amend_instruction, confirm_instruction
 from .payout_profiles import _traveler, member_refusal, require_capabilities
 
 REPLACEMENT = "account_retired_replacement"
@@ -249,20 +249,46 @@ def lock_change(seed, new_version_id, expected_state_version, *, reviewer=None):
     return change
 
 
+def _refresh(change):
+    if change.needs_refresh():
+        # Fetch outside financial locks. The refresh locks the method and account,
+        # then the caller relocks and rechecks readiness and the exact change.
+        try:
+            refresh_account(change.version.stripe_account)
+        except ProviderError as exc:
+            raise _changed() from exc
+
+
 def destination_change(payout):
     try:
         change = _candidate(payout, allow_stale=True)
+        confirmed = change.confirmation() is not None
+        if not confirmed and change.needs_refresh():
+            _refresh(change)
+            change = _candidate(Payout.objects.get(pk=payout.pk))
     except ValidationError:
-        return None
-    confirmed = change.confirmation() is not None
-    if not confirmed and change.needs_refresh():
         return None
     return {
         "version_id": str(change.version.public_reference),
         "masked_destination": masked_destination(change.version.stripe_account),
-        "expected_state_version": payout.state_version,
+        "expected_state_version": change.payout.state_version,
         "confirmed": confirmed,
     }
+
+
+def confirm_change(*, actor, payout, new_version_id, expected_state_version):
+    if payout.traveler_id != actor.pk:
+        raise PermissionDenied("Payout owner confirmation required.")
+    change = _candidate(payout, allow_stale=True)
+    if change.version.pk != new_version_id or payout.state_version != expected_state_version:
+        raise _changed()
+    _refresh(change)
+    return confirm_instruction(
+        actor=actor,
+        payout_id=payout.pk,
+        new_version_id=new_version_id,
+        expected_state_version=expected_state_version,
+    )
 
 
 def review_change(payout):
@@ -296,13 +322,7 @@ def approve_change(*, actor, payout_id, confirmation_reference, reason):
         raise _changed()
     if not reason.strip() or len(reason.strip()) > 500:
         raise ValidationError("Enter the reason for replacing the retired account.")
-    if change.needs_refresh():
-        # Fetch outside financial locks. The refresh locks the method and account,
-        # then amendment rechecks readiness and the exact consent under all locks.
-        try:
-            refresh_account(change.version.stripe_account)
-        except ProviderError as exc:
-            raise _changed() from exc
+    _refresh(change)
     return amend_instruction(
         actor=actor,
         payout_id=payout_id,
