@@ -28,6 +28,7 @@ from apps.finance.models import (
     LedgerEntry,
     PaymentAttempt,
     PaymentOrder,
+    PaymentProviderEvent,
     ProviderDispute,
     PaymentRefund,
     Payout,
@@ -259,6 +260,50 @@ class CaseRetentionTests(TestCase):
 
     def test_closed_inquiry_frees_the_case_after_its_period(self):
         self._closed_chargeback_frees_the_case("warning_closed")
+
+    def _closing_chargeback_keeps_the_case_for_its_period(self, outcome):
+        attempt = pending_test_capture(self.order, provider="stripe")
+        assert reconcile_test_capture(attempt) == "applied"
+        self.close()
+        # The deal closed and the card was paid long ago: only the dispute is recent.
+        long_ago = timezone.now() - timedelta(days=400)
+        Deal.objects.filter(pk=self.deal.pk).update(cancelled_at=long_ago)
+        self.deal.refresh_from_db()
+        PaymentAttempt.objects.update(updated_at=long_ago)
+        PaymentAttempt.objects.filter(pk=attempt.pk).update(succeeded_at=long_ago)
+        PaymentOrder.objects.update(updated_at=long_ago)
+        Payout.objects.update(status="cancelled", updated_at=long_ago)
+        attempt.refresh_from_db()
+        for status, event in (
+            ("needs_response", "charge.dispute.created"),
+            (outcome, "charge.dispute.updated"),
+        ):
+            deliver_stripe_dispute(self.client, attempt, "dp_late", status, event)
+        now = timezone.now()
+        later = now + timedelta(days=91)
+        # Without its signed closing event, the dispute still keeps the case.
+        assert not deal_due(self.deal, now=later, cutoff=later - timedelta(days=90))
+
+        deliver_stripe_dispute(
+            self.client, attempt, "dp_late", outcome, "charge.dispute.closed"
+        )
+        assert not deal_due(self.deal, now=now, cutoff=now - timedelta(days=90))
+        assert deal_due(self.deal, now=later, cutoff=later - timedelta(days=90))
+        # Only the closure was recent: dated back, the case is due at once.
+        PaymentProviderEvent.objects.filter(event_type="charge.dispute.closed").update(
+            received_at=long_ago
+        )
+        FinanceHold.objects.filter(cleared_at__isnull=False).update(cleared_at=long_ago)
+        assert deal_due(self.deal, now=now, cutoff=now - timedelta(days=90))
+
+    def test_lost_chargeback_keeps_the_case_until_its_closure_passes_the_cutoff(self):
+        self._closing_chargeback_keeps_the_case_for_its_period("lost")
+
+    def test_closed_inquiry_keeps_the_case_until_its_closure_passes_the_cutoff(self):
+        self._closing_chargeback_keeps_the_case_for_its_period("warning_closed")
+
+    def test_won_chargeback_keeps_the_case_until_its_closure_passes_the_cutoff(self):
+        self._closing_chargeback_keeps_the_case_for_its_period("won")
 
     def test_after_a_lost_chargeback_other_protection_still_keeps_the_case(self):
         attempt = pending_test_capture(self.order, provider="stripe")

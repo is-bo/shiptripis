@@ -80,9 +80,10 @@ def _card_evidence_needed(attempts, now):
 def _holding(holds, cutoff):
     from apps.finance.payout_provider_events import closed_dispute_hold
 
-    # A closed dispute's uncleared hold only waits for Finance; it no longer keeps the case.
+    # A dispute closed by the cutoff leaves its uncleared hold to Finance; it no
+    # longer keeps the case, just as a won dispute's hold cleared at closure.
     return holds.exclude(cleared_at__lte=cutoff).exclude(
-        closed_dispute_hold(), cleared_at__isnull=True
+        closed_dispute_hold(closed_by=cutoff), cleared_at__isnull=True
     ).exists()
 
 
