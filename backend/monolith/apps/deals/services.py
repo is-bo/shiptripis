@@ -15,6 +15,7 @@ from apps.parcels.models import ParcelRequest
 from apps.trips.models import Journey
 
 from . import lifecycle
+from .arrival import parse_instant
 from .models import Deal, DealEvent, DealLegAllocation, DealTermsSnapshot
 
 
@@ -373,6 +374,12 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
         (row for row in aggregate.request_graph.matches if row.pk == deal.match_id),
         None,
     )
+    if deal.agreed_pickup_at is None and match is not None:
+        # Deals accepted before pickup was frozen at acceptance take the
+        # instant the server matched against, never a client value.
+        raw = (match.compatibility_snapshot or {}).get("pickup_at")
+        if isinstance(raw, str) and raw:
+            deal.agreed_pickup_at = parse_instant(raw)
     lifecycle.snapshot_on_funding(
         deal,
         match=match,
@@ -387,6 +394,7 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
         update_fields=[
             "status",
             "funded_at",
+            "agreed_pickup_at",
             "lifecycle_policy",
             "funded_scheduled_arrival_floor_at",
             "arrival_snapshot",
