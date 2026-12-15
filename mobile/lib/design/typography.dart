@@ -28,7 +28,6 @@ abstract final class AppTypography {
       fontFamilyFallback: arabic ? const [AppFonts.sans] : AppFonts.fallback,
       fontSize: size,
       fontWeight: weight,
-      fontVariations: [FontVariation.weight(weight.value.toDouble())],
       height: height,
       color: onSurface,
       letterSpacing: 0,
@@ -40,7 +39,6 @@ abstract final class AppTypography {
         fontFamily: AppFonts.display,
         fontFamilyFallback: const [AppFonts.sans, AppFonts.arabic],
         fontVariations: [
-          ...base.fontVariations!,
           FontVariation.opticalSize(size),
           const FontVariation('WONK', 1),
         ],
@@ -72,18 +70,24 @@ abstract final class AppTypography {
   }
 
   static TextStyle heroMoney(BuildContext context, {Color? color}) =>
-      Theme.of(context).textTheme.titleMedium!
-          .copyWith(color: color, fontSize: page, fontFeatures: _digits)
-          .weighted(FontWeight.w700);
+      Theme.of(context).textTheme.titleMedium!.copyWith(
+        color: color,
+        fontSize: page,
+        fontWeight: FontWeight.w700,
+        fontFeatures: _digits,
+      );
 
   static TextStyle money(
     BuildContext context, {
     Color? color,
     double size = body,
     int weight = 600,
-  }) => Theme.of(context).textTheme.titleMedium!
-      .copyWith(color: color, fontSize: size, fontFeatures: _digits)
-      .weighted(FontWeight(weight));
+  }) => Theme.of(context).textTheme.titleMedium!.copyWith(
+    color: color,
+    fontSize: size,
+    fontWeight: FontWeight(weight),
+    fontFeatures: _digits,
+  );
 
   static TextStyle timer(
     BuildContext context, {
@@ -101,7 +105,6 @@ abstract final class AppTypography {
     color: color,
     fontSize: size,
     fontWeight: FontWeight(weight),
-    fontVariations: [FontVariation.weight(weight.toDouble())],
     fontFeatures: _digits,
     height: 1.3,
   );
@@ -110,7 +113,7 @@ abstract final class AppTypography {
       Theme.of(context).textTheme.labelMedium!.copyWith(color: color);
 
   static TextStyle stamp(BuildContext context, {required Color color}) =>
-      eyebrow(context, color: color).weighted(FontWeight.w700);
+      eyebrow(context, color: color).copyWith(fontWeight: FontWeight.w700);
 
   static TextStyle dataLabel(
     BuildContext context, {
@@ -119,17 +122,5 @@ abstract final class AppTypography {
   }) => eyebrow(
     context,
     color: color,
-  ).copyWith(fontFeatures: _digits).weighted(FontWeight(weight));
-}
-
-extension AppTextWeight on TextStyle {
-  /// Changes the weight of a theme style. The bundled fonts are variable, so
-  /// the `wght` axis is set with [fontWeight] rather than left to the engine.
-  TextStyle weighted(FontWeight weight) => copyWith(
-    fontWeight: weight,
-    fontVariations: [
-      ...?fontVariations?.where((v) => v.axis != 'wght'),
-      FontVariation.weight(weight.value.toDouble()),
-    ],
-  );
+  ).copyWith(fontFeatures: _digits, fontWeight: FontWeight(weight));
 }

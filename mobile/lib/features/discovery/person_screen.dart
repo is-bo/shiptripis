@@ -23,7 +23,6 @@ import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
@@ -204,7 +203,7 @@ class _PersonHeader extends StatelessWidget {
               children: [
                 Text(
                   person.displayName,
-                  style: text.titleLarge?.weighted(FontWeight.w700),
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: AppSpace.xs),
                 if (person.hasRating)
@@ -366,7 +365,9 @@ class _RouteAlertRowState extends ConsumerState<_RouteAlertRow> {
                   children: [
                     InlineRoute(
                       stops: stops,
-                      style: text.titleSmall?.weighted(FontWeight.w700),
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: AppSpace.xs),
                     Text(

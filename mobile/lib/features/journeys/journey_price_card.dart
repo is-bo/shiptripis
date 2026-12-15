@@ -17,7 +17,6 @@ import '../../design/components/feedback.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/sheets.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/journey.dart';
 import '../../l10n/app_localizations.dart';
 import 'journey_price.dart';
@@ -69,7 +68,9 @@ class JourneyPriceCard extends ConsumerWidget {
                       l.journeyPricePerKgValue(
                         Money.eurCents(price.perKgEurCents).format(locale),
                       ),
-                      style: text.titleSmall?.weighted(FontWeight.w700),
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: AppSpace.xs),
                     Text(

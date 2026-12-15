@@ -23,7 +23,6 @@ import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/notification.dart';
 import '../../domain/progress.dart';
 import '../../domain/transport_mode.dart';
@@ -374,8 +373,8 @@ class _Row extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: text.titleSmall?.weighted(
-                          notification.isUnread
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: notification.isUnread
                               ? FontWeight.w700
                               : FontWeight.w500,
                         ),

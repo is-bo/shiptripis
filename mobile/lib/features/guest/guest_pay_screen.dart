@@ -37,7 +37,6 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/terms_check_tile.dart';
@@ -510,9 +509,8 @@ class _ProviderTile extends StatelessWidget {
                           const SizedBox(width: AppSpace.sm),
                           MoneyText(
                             charge,
-                            style: Theme.of(
-                              context,
-                            ).textTheme.titleSmall?.weighted(FontWeight.w600),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ],
                       ],

@@ -19,7 +19,6 @@ import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/find_travelers.dart';
 import '../../domain/reviews.dart';
 import '../../l10n/app_localizations.dart';
@@ -191,7 +190,7 @@ class _Summary extends StatelessWidget {
             const SizedBox(width: AppSpace.md),
             Text(
               rating.average!.toStringAsFixed(1),
-              style: text.headlineSmall?.weighted(FontWeight.w700),
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(width: AppSpace.md),
             Expanded(

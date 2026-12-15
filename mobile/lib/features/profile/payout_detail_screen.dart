@@ -25,7 +25,6 @@ import '../../design/components/tracking.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
@@ -290,7 +289,9 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                         label: l.payoutRailLabel,
                         value: Text(
                           payoutRailLabel(context, payout.rail),
-                          style: text.bodyMedium?.weighted(FontWeight.w500),
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                       const SizedBox(height: AppSpace.sm),
@@ -319,7 +320,9 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                       children: [
                         Text(
                           l.deliveriesFilterHistory,
-                          style: text.titleSmall?.weighted(FontWeight.w600),
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         if (payout.eligibleAt != null) ...[
                           const SizedBox(height: AppSpace.md),

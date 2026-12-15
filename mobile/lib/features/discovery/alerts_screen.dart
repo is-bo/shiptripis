@@ -21,7 +21,6 @@ import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/traveler_candidate_card.dart' show travelerInitial;
@@ -176,7 +175,9 @@ class _AlertCardState extends ConsumerState<_AlertCard> {
                 children: [
                   InlineRoute(
                     stops: stops,
-                    style: text.titleSmall?.weighted(FontWeight.w700),
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: AppSpace.xs),
                   Row(

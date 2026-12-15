@@ -20,7 +20,6 @@ library;
 import 'package:flutter/material.dart';
 
 import '../tokens.dart';
-import '../typography.dart';
 import 'primitives.dart';
 import 'route.dart';
 import 'status.dart';
@@ -225,15 +224,12 @@ class _StepRow extends StatelessWidget {
                       Flexible(
                         child: Text(
                           step.label,
-                          style: text.titleSmall
-                              ?.copyWith(
-                                color: isFuture
-                                    ? c.textTertiary
-                                    : c.textPrimary,
-                              )
-                              .weighted(
-                                isCurrent ? FontWeight.w700 : FontWeight.w600,
-                              ),
+                          style: text.titleSmall?.copyWith(
+                            color: isFuture ? c.textTertiary : c.textPrimary,
+                            fontWeight: isCurrent
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                          ),
                         ),
                       ),
                       if (step.timeLabel != null) ...[

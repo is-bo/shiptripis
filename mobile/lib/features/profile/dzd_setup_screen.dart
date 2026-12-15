@@ -36,7 +36,6 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
 import '../common/status_copy.dart';
@@ -472,7 +471,9 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
                       Expanded(
                         child: Text(
                           l.dzdChequeProofLabel,
-                          style: text.titleSmall?.weighted(FontWeight.w600),
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],

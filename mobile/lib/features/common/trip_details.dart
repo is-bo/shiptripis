@@ -15,7 +15,6 @@ import '../../core/time/place_clock.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/find_travelers.dart' show TravelerRating;
 import '../../domain/person_photo.dart';
 import '../../l10n/app_localizations.dart';
@@ -224,9 +223,10 @@ class ItineraryTimeline extends StatelessWidget {
           Flexible(
             child: Text(
               l.itineraryTransferTime(formatDuration(context, duration)),
-              style: text.labelSmall
-                  ?.copyWith(color: c.textPrimary)
-                  .weighted(FontWeight.w600),
+              style: text.labelSmall?.copyWith(
+                color: c.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -244,9 +244,10 @@ class ItineraryTimeline extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: text.labelSmall
-            ?.copyWith(color: c.brandStrong)
-            .weighted(FontWeight.w700),
+        style: text.labelSmall?.copyWith(
+          color: c.brandStrong,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
 
@@ -388,22 +389,25 @@ class ItineraryTimeline extends StatelessWidget {
                   text:
                       '${locale.languageCode == 'ar' ? '، ' : ', '}'
                       '${countryName(l, countryCode)}',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: c.textSecondary)
-                      .weighted(FontWeight.w400),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               if (stop.airportIata != null && stop.airportIata!.isNotEmpty)
                 TextSpan(
                   text: ' · ${stop.airportIata}',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: c.textTertiary)
-                      .weighted(FontWeight.w400),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: c.textTertiary,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
             ],
           ),
-          style: text.titleMedium
-              ?.copyWith(color: c.textPrimary)
-              .weighted(FontWeight.w700),
+          style: text.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: c.textPrimary,
+          ),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
@@ -656,9 +660,10 @@ class TravelerPanel extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: text.titleMedium
-                      ?.copyWith(color: c.textPrimary)
-                      .weighted(FontWeight.w700),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -690,9 +695,10 @@ class TravelerPanel extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 l.findTravelersIdentityVerified,
-                                style: text.labelSmall
-                                    ?.copyWith(color: c.onSuccessSoft)
-                                    .weighted(FontWeight.w600),
+                                style: text.labelSmall?.copyWith(
+                                  color: c.onSuccessSoft,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -712,9 +718,10 @@ class TravelerPanel extends StatelessWidget {
                         ),
                         child: Text(
                           l.findTravelersNewTraveller,
-                          style: text.labelSmall
-                              ?.copyWith(color: c.brandStrong)
-                              .weighted(FontWeight.w700),
+                          style: text.labelSmall?.copyWith(
+                            color: c.brandStrong,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     if (completedDeliveries > 0)
@@ -783,7 +790,7 @@ class CapacityPanel extends StatelessWidget {
               children: [
                 Text(
                   l.tripSpace,
-                  style: text.titleSmall?.weighted(FontWeight.w700),
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 if (value.isNotEmpty)
                   Text(

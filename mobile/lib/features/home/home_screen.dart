@@ -37,7 +37,6 @@ import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/account.dart';
 import '../../domain/deal.dart';
 import '../../domain/journey.dart';
@@ -235,7 +234,7 @@ class _GuestWelcome extends StatelessWidget {
         children: [
           Text(
             l.guestWelcomeTitle,
-            style: text.titleMedium?.weighted(FontWeight.w700),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpace.xs),
           Text(

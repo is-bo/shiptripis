@@ -41,7 +41,6 @@ import '../../design/components/status.dart';
 import '../../design/components/tracking.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/location.dart';
 import '../../domain/offer.dart';
@@ -449,9 +448,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                                   l.boostCurrentActive(
                                     boostAmount.format(locale),
                                   ),
-                                  style: text.titleMedium
-                                      ?.copyWith(color: c.brandInk)
-                                      .weighted(FontWeight.bold),
+                                  style: text.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: c.brandInk,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: AppSpace.sm),

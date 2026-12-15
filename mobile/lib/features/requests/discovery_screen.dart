@@ -38,7 +38,6 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/find_travelers.dart';
 import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
@@ -746,7 +745,7 @@ class _PartialSectionHeader extends StatelessWidget {
         children: [
           Text(
             l.findTravelersOtherTripsTitle,
-            style: text.titleSmall?.weighted(FontWeight.w700),
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpace.xs),
           Text(
@@ -790,9 +789,10 @@ class _SortHeader extends StatelessWidget {
           Text(
             // Was a bare "4" floating over the list with no noun attached.
             l.findTravelersCount(total),
-            style: text.labelMedium
-                ?.copyWith(color: c.textSecondary)
-                .weighted(FontWeight.w600),
+            style: text.labelMedium?.copyWith(
+              color: c.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           Wrap(
             spacing: AppSpace.xs,
@@ -857,9 +857,10 @@ class _SortPill extends StatelessWidget {
           ),
           child: Text(
             label,
-            style: text.labelSmall
-                ?.copyWith(color: isSelected ? c.onBrand : c.textSecondary)
-                .weighted(isSelected ? FontWeight.w700 : FontWeight.w500),
+            style: text.labelSmall?.copyWith(
+              color: isSelected ? c.onBrand : c.textSecondary,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            ),
           ),
         ),
       ),
@@ -1121,7 +1122,7 @@ class _TripDetailSheet extends StatelessWidget {
             partialLines.isEmpty
                 ? l.findTravelersWhyThisFits
                 : l.findTravelersRouteDetails,
-            style: text.titleSmall?.weighted(FontWeight.w700),
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpace.sm),
           _WhyThisTripFits(
@@ -1538,7 +1539,7 @@ class _TripChecks extends StatelessWidget {
         children: [
           Text(
             l.findTravelersTrustTitle,
-            style: text.titleSmall?.weighted(FontWeight.w700),
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpace.sm),
           for (final item in {...items})
@@ -1952,9 +1953,10 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                   const SizedBox(height: AppSpace.xs),
                   Text(
                     Money.eurCents(offeringListed.reward).format(locale),
-                    style: text.headlineSmall
-                        ?.copyWith(color: c.brandStrong)
-                        .weighted(FontWeight.w700),
+                    style: text.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: c.brandStrong,
+                    ),
                   ),
                 ],
               ),
@@ -1999,9 +2001,10 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                           Money.eurCents(
                             request.chosenRewardEurCents,
                           ).format(locale),
-                          style: text.bodySmall
-                              ?.copyWith(color: c.textPrimary)
-                              .weighted(FontWeight.w600),
+                          style: text.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
                         ),
                       ],
                     ),
@@ -2015,9 +2018,10 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                         ),
                         Text(
                           '+${Money.eurCents(request.boostEurCents).format(locale)}',
-                          style: text.bodySmall
-                              ?.copyWith(color: c.brandStrong)
-                              .weighted(FontWeight.w700),
+                          style: text.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: c.brandStrong,
+                          ),
                         ),
                       ],
                     ),
@@ -2027,17 +2031,19 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                       children: [
                         Text(
                           l.moneyTravelerReceives,
-                          style: text.bodyMedium
-                              ?.copyWith(color: c.textPrimary)
-                              .weighted(FontWeight.w700),
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: c.textPrimary,
+                          ),
                         ),
                         Text(
                           Money.eurCents(
                             request.totalOfferedRewardEurCents,
                           ).format(locale),
-                          style: text.titleSmall
-                              ?.copyWith(color: c.brandStrong)
-                              .weighted(FontWeight.w700),
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: c.brandStrong,
+                          ),
                         ),
                       ],
                     ),

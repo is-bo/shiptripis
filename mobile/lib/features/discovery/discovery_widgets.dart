@@ -26,7 +26,6 @@ import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
-import '../../design/typography.dart';
 import '../../domain/discovery.dart' show DiscoveryCandidate;
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
@@ -112,9 +111,10 @@ class PublicPersonRow extends StatelessWidget {
             name,
             style:
                 nameStyle ??
-                text.titleSmall
-                    ?.copyWith(color: c.textPrimary)
-                    .weighted(FontWeight.w700),
+                text.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -156,9 +156,10 @@ class RatingOrNew extends StatelessWidget {
             const SizedBox(width: AppSpace.xs),
             Text(
               value,
-              style: text.labelMedium
-                  ?.copyWith(color: c.textPrimary)
-                  .weighted(FontWeight.w700),
+              style: text.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: c.textPrimary,
+              ),
             ),
           ],
         ),
@@ -176,9 +177,10 @@ class RatingOrNew extends StatelessWidget {
       ),
       child: Text(
         l.findTravelersNewTraveller,
-        style: text.labelSmall
-            ?.copyWith(color: c.brandStrong)
-            .weighted(FontWeight.w700),
+        style: text.labelSmall?.copyWith(
+          color: c.brandStrong,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -271,9 +273,10 @@ class TripListingCard extends StatelessWidget {
               if (capacity.isNotEmpty)
                 Text(
                   capacity,
-                  style: text.labelMedium
-                      ?.copyWith(color: c.brandInk)
-                      .weighted(FontWeight.w600),
+                  style: text.labelMedium?.copyWith(
+                    color: c.brandInk,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
             ],
           ),
@@ -281,9 +284,10 @@ class TripListingCard extends StatelessWidget {
             const SizedBox(height: AppSpace.sm),
             Text(
               priceLine,
-              style: text.labelLarge
-                  ?.copyWith(color: c.brandInk)
-                  .weighted(FontWeight.w700),
+              style: text.labelLarge?.copyWith(
+                color: c.brandInk,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ],
           if (card.traveler.completedDeliveries > 0) ...[
@@ -339,7 +343,7 @@ class RequestListingCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   card.title,
-                  style: text.titleSmall?.weighted(FontWeight.w700),
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -882,9 +886,10 @@ class _CorridorChip extends StatelessWidget {
               border: Border.all(color: selected ? c.brandInk : c.hairline),
             ),
             child: DefaultTextStyle.merge(
-              style: text.labelLarge
-                  ?.copyWith(color: foreground)
-                  .weighted(selected ? FontWeight.w700 : FontWeight.w500),
+              style: text.labelLarge?.copyWith(
+                color: foreground,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
               child: builder(context, foreground, arrow),
             ),
           ),

@@ -29,7 +29,6 @@ import 'package:flutter/services.dart';
 import '../../core/api/api_exception.dart';
 import '../../l10n/app_localizations.dart';
 import '../tokens.dart';
-import '../typography.dart';
 import 'primitives.dart';
 
 // ---------------------------------------------------------------------------
@@ -1387,17 +1386,14 @@ class AppStepIndicator extends StatelessWidget {
                                 const SizedBox(height: AppSpace.sm),
                                 Text(
                                   steps[i],
-                                  style: text.labelSmall
-                                      ?.copyWith(
-                                        color: i == currentIndex
-                                            ? c.textPrimary
-                                            : c.textTertiary,
-                                      )
-                                      .weighted(
-                                        i == currentIndex
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
+                                  style: text.labelSmall?.copyWith(
+                                    color: i == currentIndex
+                                        ? c.textPrimary
+                                        : c.textTertiary,
+                                    fontWeight: i == currentIndex
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
                                 ),
                               ],
                             ],
