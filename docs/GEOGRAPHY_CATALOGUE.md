@@ -91,6 +91,24 @@ them to the city travellers name), and 63 resolve uniquely from authoritative
 source municipality context. Airport display-name parsing is never used as a
 fallback.
 
+### The eleven GeoNames countries (2026-12-15)
+
+Great Britain, Portugal, Türkiye, the United Arab Emirates, China, Qatar,
+Saudi Arabia, Canada, the United States, Morocco and Tunisia are in the
+catalogue ahead of their launch, from GeoNames cities1000 towns, ISO 3166-2
+parents and OurAirports airports (see `tools/geography/README.md` for the
+source policy and how each airport's served town is chosen). The manifest
+now holds 91,890 places in 15 countries and 1,225 airports, each with one
+primary served town. Per country (regions/towns/airports): GB 4/4,637/42,
+PT 20/962/18, TR 81/2,650/51, AE 7/104/7, CN 31/4,955/255, QA 8/42/1,
+SA 13/157/24, CA 13/2,817/144, US 51/17,341/498, MA 12/478/17,
+TN 24/285/7. Matching needs nothing new for them: an airport resolves
+through its served town, distances use catalogue coordinates, and road legs
+follow the road networks in `apps/trips/transport_rules.py` (Portugal joins
+the western European network, Tunisia Algeria's, the United States and
+Canada share one, and Saudi Arabia, Qatar and the UAE share one; Great
+Britain, Türkiye, Morocco and China drive only at home).
+
 R3F adds two reviewed files beside the tool. `catalogue_corrections_2026.json`
 fixes the swapped El Ogla commune pair, eleven town points hundreds of
 kilometres off, four Algerian airport wilayas and their Arabic names;
@@ -247,6 +265,10 @@ name is written into a model field (the legacy `Airport.name` and
   JORADP parent assignment separately; a future ONS post-law CGN publication
   should be reviewed before replacing these source IDs. The importer rejects
   any missing/duplicate ONS identity or Law 26-06 membership mismatch.
+- The eleven GeoNames countries use GeoNames, not national registers, for
+  their towns, so a town's identity is a `geonameid`. Places under 1,000
+  people are not in it, and 295 scheduled airports with no town within reach
+  are left out. They have no Arabic display names yet.
 - Source schemas and administrative changes are versioned yearly/quarterly;
   run the normalizer and focused data-quality tests before activating a new
   version. Any source change that breaks deterministic airport resolution must

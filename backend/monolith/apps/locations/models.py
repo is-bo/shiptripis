@@ -533,7 +533,12 @@ class Place(models.Model):
     def time_zone(self) -> str | None:
         """The clock this place keeps; derived from the catalogue, never stored."""
 
-        return time_zone_for(self.country_id, self.latitude, self.longitude)
+        source_zone = (
+            self.metadata.get("time_zone") if isinstance(self.metadata, dict) else None
+        )
+        return time_zone_for(
+            self.country_id, self.latitude, self.longitude, source_zone=source_zone
+        )
 
     def resolve_matching_locality(self):
         """Return the canonical locality identity used by V1 compatibility.

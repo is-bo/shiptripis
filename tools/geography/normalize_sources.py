@@ -15,6 +15,7 @@ import csv
 import gzip
 import hashlib
 import json
+import math
 import re
 import unicodedata
 import urllib.request
@@ -28,7 +29,24 @@ from xml.etree import ElementTree as ET
 
 
 YEAR = "2026"
-EXPECTED_SELECTABLE_AIRPORTS = {"DZ": 31, "FR": 49, "ES": 42, "DE": 39}
+EXPECTED_SELECTABLE_AIRPORTS = {
+    "DZ": 31,
+    "FR": 49,
+    "ES": 42,
+    "DE": 39,
+    # The GeoNames countries; see add_geonames_countries.
+    "GB": 42,
+    "PT": 18,
+    "TR": 51,
+    "AE": 7,
+    "CN": 255,
+    "QA": 1,
+    "SA": 24,
+    "CA": 144,
+    "US": 498,
+    "MA": 17,
+    "TN": 7,
+}
 DOWNLOADS = {
     "algeria_official": "https://www.joradp.dz/FTP/jo-francais/2026/F2026025.pdf",
     "algeria_ons": "https://www.ons.dz/IMG/pdf/code_geo_2021.pdf",
@@ -1193,7 +1211,19 @@ def derive_airport_mappings(manifest: dict[str, Any]) -> None:
         if airport_key in covered:
             continue
         override = AIRPORT_LOCALITY_OVERRIDES.get(airport["source_id"])
-        if override is not None:
+        metadata = airport.get("metadata", {})
+        if metadata.get("served_locality_source_id"):
+            # A GeoNames-country airport: its served town was decided, with
+            # its basis, when the airport row was built.
+            locality = by_key.get(
+                (metadata["served_locality_source"], metadata["served_locality_source_id"])
+            )
+            if locality is None:
+                raise ValueError(
+                    f"Airport served town is missing: {airport['source_id']}"
+                )
+            method = metadata["served_basis"]
+        elif override is not None:
             locality = by_key.get(override)
             if locality is None:
                 raise ValueError(
@@ -1811,6 +1841,403 @@ def download_coordinate_sources(source_dir: Path) -> None:
         _download(url, source_dir / COORDINATE_FILES[key])
 
 
+# --- Countries built from GeoNames (2026) -----------------------------------
+#
+# These countries have no allow-listed official register in this tool. Their
+# localities are GeoNames populated places (the cities1000 extract: every place
+# of 1,000 people or more, plus seats of administration), their parents are
+# ISO 3166-2 top-level subdivisions, and their airports follow the same
+# OurAirports rule as the launch countries. Every judgement the build makes is
+# in the reviewed file ``new_countries_2026.json``, so the result is repeatable.
+
+GEONAMES_COUNTRIES = ("GB", "PT", "TR", "AE", "CN", "QA", "SA", "CA", "US", "MA", "TN")
+CATALOGUE_COUNTRIES = LAUNCH_COUNTRIES + GEONAMES_COUNTRIES
+NEW_COUNTRIES_PATH = Path(__file__).with_name("new_countries_2026.json")
+GEONAMES_SOURCE = "geonames"
+ISO_SUBDIVISION_SOURCE = "iso-3166-2"
+ISO_COUNTRY_SOURCE = "iso-3166-1"
+#: Countries whose places carry their own reviewed clock (metadata time_zone).
+SOURCE_TIME_ZONE_COUNTRIES = ("US", "CA")
+#: A municipality label names a town within this distance of the airport.
+AIRPORT_NAME_MATCH_KM = 60.0
+#: Without a name match, the largest catalogue town within this distance.
+AIRPORT_NEAREST_TOWN_KM = 25.0
+#: Expected (admin_region, locality, airport) counts; a source refresh that
+#: moves any of them must be reviewed, exactly like the official registers.
+EXPECTED_GEONAMES_COUNTS = {
+    "GB": {"admin_region": 4, "locality": 4637},
+    "PT": {"admin_region": 20, "locality": 962},
+    "TR": {"admin_region": 81, "locality": 2650},
+    "AE": {"admin_region": 7, "locality": 104},
+    "CN": {"admin_region": 31, "locality": 4955},
+    "QA": {"admin_region": 8, "locality": 42},
+    "SA": {"admin_region": 13, "locality": 157},
+    "CA": {"admin_region": 13, "locality": 2817},
+    "US": {"admin_region": 51, "locality": 17341},
+    "MA": {"admin_region": 12, "locality": 478},
+    "TN": {"admin_region": 24, "locality": 285},
+}
+_GEONAMES_TSV_COLUMNS = (
+    "geonameid", "name", "asciiname", "alternatenames", "latitude", "longitude",
+    "feature_class", "feature_code", "countrycode", "cc2", "admin1code",
+    "admin2code", "admin3code", "admin4code", "population", "elevation", "dem",
+    "timezone", "modification_date",
+)
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    rad = math.radians
+    a = (
+        math.sin(rad(lat2 - lat1) / 2) ** 2
+        + math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.sin(rad(lon2 - lon1) / 2) ** 2
+    )
+    return 6371.0088 * 2 * math.asin(math.sqrt(a))
+
+
+def _match_key(value: str) -> str:
+    # Turkish dotless i does not decompose under NFKD.
+    return _name_key(value.replace("ı", "i").replace("İ", "I"))
+
+
+def load_geonames_cities(path: Path) -> list[dict[str, Any]]:
+    """GeoNames cities rows, from the official dump or geonamescache's JSON."""
+
+    if path.suffix == ".json":
+        rows = list(json.loads(path.read_text(encoding="utf-8")).values())
+    else:
+        text = path.read_text(encoding="utf-8")
+        rows = []
+        for line in text.splitlines():
+            if not line.strip():
+                continue
+            values = dict(zip(_GEONAMES_TSV_COLUMNS, line.split("\t")))
+            values["alternatenames"] = [
+                name for name in values["alternatenames"].split(",") if name
+            ]
+            rows.append(values)
+    cities = []
+    for row in rows:
+        cities.append(
+            {
+                "geonameid": str(row["geonameid"]),
+                "name": str(row["name"]).strip(),
+                "latitude": float(row["latitude"]),
+                "longitude": float(row["longitude"]),
+                "countrycode": str(row["countrycode"]),
+                "admin1code": str(row.get("admin1code") or ""),
+                "population": int(row.get("population") or 0),
+                "timezone": str(row.get("timezone") or ""),
+                "alternatenames": [str(name) for name in row.get("alternatenames") or []],
+            }
+        )
+    return cities
+
+
+def _drop_countries(manifest: dict[str, Any], countries: Iterable[str]) -> None:
+    """Remove every row of ``countries`` so a rebuild replaces them whole."""
+
+    codes = set(countries)
+    dropped = {
+        (row["source"], str(row["source_id"]))
+        for row in manifest["places"]
+        if row["country_code"] in codes
+    }
+    manifest["countries"] = [
+        row for row in manifest["countries"] if row["code"] not in codes
+    ]
+    manifest["places"] = [
+        row for row in manifest["places"] if row["country_code"] not in codes
+    ]
+    manifest["alternate_names"] = [
+        row
+        for row in manifest["alternate_names"]
+        if (row.get("place_source", row.get("source")), str(row.get("place_source_id", "")))
+        not in dropped
+    ]
+    manifest["airport_mappings"] = [
+        row
+        for row in manifest["airport_mappings"]
+        if (row.get("airport_source"), str(row.get("airport_source_id", ""))) not in dropped
+    ]
+
+
+def add_geonames_countries(
+    manifest: dict[str, Any],
+    cities_path: Path,
+    airports_path: Path,
+    reviewed_path: Path = NEW_COUNTRIES_PATH,
+) -> list[dict[str, Any]]:
+    """Add (or rebuild) the GeoNames countries; returns the airports left out.
+
+    An airport is left out only when no catalogue town can be its served city:
+    no town its municipality label names within ``AIRPORT_NAME_MATCH_KM`` and
+    no town at all within ``AIRPORT_NEAREST_TOWN_KM``. Matching works on an
+    airport's served town, so an airport without one could never match.
+    """
+
+    reviewed = json.loads(reviewed_path.read_text(encoding="utf-8"))
+    spec = reviewed["countries"]
+    if set(spec) != set(GEONAMES_COUNTRIES):
+        raise ValueError("The reviewed file must cover exactly GEONAMES_COUNTRIES")
+    region_aliases = reviewed["ourairports_region_aliases"]
+    zone_countries = set(reviewed["source_time_zone_countries"])
+    zone_corrections = {
+        code: rows
+        for code, rows in reviewed["time_zone_corrections"].items()
+        if not code.startswith("_")
+    }
+    overrides = {
+        key: value[0]
+        for key, value in reviewed["airport_served_overrides"].items()
+        if not key.startswith("_")
+    }
+    _drop_countries(manifest, GEONAMES_COUNTRIES)
+
+    cities_digest = _sha256(cities_path)
+    airports_digest = _sha256(airports_path)
+    reviewed_digest = _sha256(reviewed_path)
+    iso_version = f"iso-codes-{reviewed['iso_codes_version']}"
+    geonames_version = f"GeoNames-cities1000-{cities_digest[:12]}"
+    airports_version = f"OurAirports-{airports_digest[:12]}"
+
+    def zone_for(city: dict[str, Any]) -> str | None:
+        code = city["countrycode"]
+        if code not in zone_countries:
+            return None
+        zone = city["timezone"]
+        return zone_corrections.get(code, {}).get(zone, zone)
+
+    for code in GEONAMES_COUNTRIES:
+        manifest["countries"].append(
+            _country(code, spec[code]["name"], ISO_COUNTRY_SOURCE, code, iso_version)
+        )
+        for suffix, parent in sorted(spec[code]["parents"].items()):
+            manifest["places"].append(
+                _place(
+                    source=ISO_SUBDIVISION_SOURCE,
+                    source_id=f"{code}-{suffix}",
+                    version=iso_version,
+                    country=code,
+                    place_type="admin_region",
+                    name=parent["name"],
+                    admin_level=parent["type"].casefold(),
+                    metadata={
+                        "iso_name": parent["iso_name"],
+                        "identity_authority": "ISO 3166-2",
+                    },
+                )
+            )
+
+    towns: dict[str, list[dict[str, Any]]] = {code: [] for code in GEONAMES_COUNTRIES}
+    for city in sorted(load_geonames_cities(cities_path), key=lambda row: int(row["geonameid"])):
+        code = city["countrycode"]
+        if code not in spec:
+            continue
+        admin1 = city["admin1code"]
+        if admin1 in spec[code]["excluded_geonames_admin1"]:
+            continue
+        suffix = spec[code]["geonames_admin1"].get(admin1)
+        if suffix is None:
+            raise ValueError(
+                f"GeoNames place {city['geonameid']} has an unreviewed admin1 {code}.{admin1}"
+            )
+        metadata: dict[str, Any] = {
+            "identity_authority": "GeoNames cities1000",
+            "geonames_admin1": admin1,
+            "population": city["population"],
+        }
+        zone = zone_for(city)
+        if zone is not None:
+            metadata["time_zone"] = zone
+        row = _place(
+            source=GEONAMES_SOURCE,
+            source_id=city["geonameid"],
+            version=geonames_version,
+            country=code,
+            place_type="locality",
+            name=city["name"],
+            parent_source=ISO_SUBDIVISION_SOURCE,
+            parent_source_id=f"{code}-{suffix}",
+            admin_level="populated_place",
+            latitude=city["latitude"],
+            longitude=city["longitude"],
+            metadata=metadata,
+        )
+        manifest["places"].append(row)
+        towns[code].append({**city, "zone": zone})
+
+    names: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for code, rows in towns.items():
+        for town in rows:
+            for name in {town["name"], *town["alternatenames"]}:
+                key = _match_key(name)
+                if key:
+                    names.setdefault((code, key), []).append(town)
+    by_id = {town["geonameid"]: town for rows in towns.values() for town in rows}
+
+    def largest(candidates: list[dict[str, Any]]) -> dict[str, Any]:
+        return max(candidates, key=lambda town: (town["population"], -int(town["geonameid"])))
+
+    left_out: list[dict[str, Any]] = []
+    with airports_path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            code = row.get("iso_country")
+            if code not in spec or row.get("scheduled_service") != "yes":
+                continue
+            airport_type = row.get("type") or ""
+            if airport_type not in {"large_airport", "medium_airport", "small_airport"}:
+                continue
+            iso_region = region_aliases.get(row.get("iso_region") or "", row.get("iso_region") or "")
+            suffix = iso_region.partition("-")[2]
+            if suffix not in spec[code]["parents"]:
+                raise ValueError(
+                    f"Airport {row['id']} has no reviewed canonical admin crosswalk for {iso_region}"
+                )
+            latitude = float(row["latitude_deg"])
+            longitude = float(row["longitude_deg"])
+            hint = row.get("municipality") or ""
+            town = None
+            if row["id"] in overrides:
+                town = by_id.get(overrides[row["id"]])
+                if town is None or town["countrycode"] != code:
+                    raise ValueError(f"Airport override points to missing town: {row['id']}")
+                basis = "reviewed_source_context_override"
+            else:
+                parts = [hint, *re.split(r"[,/()]| - ", hint)]
+                for part in parts:
+                    key = _match_key(part)
+                    candidates = [
+                        candidate
+                        for candidate in names.get((code, key), [])
+                        if key
+                        and _haversine_km(latitude, longitude, candidate["latitude"], candidate["longitude"])
+                        <= AIRPORT_NAME_MATCH_KM
+                    ]
+                    if candidates:
+                        # A town of that very name is the nearest one (many
+                        # towns share a name); a town that only lists it
+                        # among its alternate names is the largest one
+                        # ("New York" is New York City, not a district).
+                        named = [
+                            candidate
+                            for candidate in candidates
+                            if _match_key(candidate["name"]) == key
+                        ]
+                        town = (
+                            min(
+                                named,
+                                key=lambda candidate: (
+                                    _haversine_km(
+                                        latitude,
+                                        longitude,
+                                        candidate["latitude"],
+                                        candidate["longitude"],
+                                    ),
+                                    int(candidate["geonameid"]),
+                                ),
+                            )
+                            if named
+                            else largest(candidates)
+                        )
+                        basis = "geonames_municipality_name"
+                        break
+                if town is None:
+                    nearby = [
+                        candidate
+                        for candidate in towns[code]
+                        if _haversine_km(latitude, longitude, candidate["latitude"], candidate["longitude"])
+                        <= AIRPORT_NEAREST_TOWN_KM
+                    ]
+                    if nearby:
+                        town = largest(nearby)
+                        basis = "geonames_largest_town_nearby"
+            if town is None:
+                left_out.append(
+                    {
+                        "id": row["id"],
+                        "ident": row.get("ident") or "",
+                        "iata_code": row.get("iata_code") or "",
+                        "name": row.get("name") or "",
+                        "country_code": code,
+                        "airport_type": airport_type,
+                        "municipality": hint,
+                    }
+                )
+                continue
+            iata = (row.get("iata_code") or "").upper()
+            icao = (row.get("icao_code") or row.get("gps_code") or "").upper()
+            if not (len(icao) == 4 and icao.isascii() and icao.isalnum()):
+                icao = ""
+            metadata = {
+                "scheduled_service": True,
+                "iso_region": row.get("iso_region") or "",
+                "municipality_hint": hint,
+                "mapping_policy": "explicit-maintained-mapping-required",
+                "served_locality_source": GEONAMES_SOURCE,
+                "served_locality_source_id": town["geonameid"],
+                "served_basis": basis,
+                "served_distance_km": round(
+                    _haversine_km(latitude, longitude, town["latitude"], town["longitude"]), 1
+                ),
+            }
+            if code in zone_countries:
+                nearest = min(
+                    towns[code],
+                    key=lambda candidate: _haversine_km(
+                        latitude, longitude, candidate["latitude"], candidate["longitude"]
+                    ),
+                )
+                metadata["time_zone"] = nearest["zone"]
+            manifest["places"].append(
+                _place(
+                    source="ourairports",
+                    source_id=row["id"],
+                    version=airports_version,
+                    country=code,
+                    place_type="airport",
+                    name=row["name"],
+                    parent_source_id=f"{code}-{suffix}",
+                    parent_source=ISO_SUBDIVISION_SOURCE,
+                    admin_level="airport",
+                    latitude=row["latitude_deg"],
+                    longitude=row["longitude_deg"],
+                    iata_code=iata,
+                    icao_code=icao,
+                    airport_type=airport_type,
+                    passenger_use=True,
+                    legacy_city=hint,
+                    metadata=metadata,
+                )
+            )
+
+    new_sources = [
+        {
+            "name": "GeoNames cities1000",
+            "url": "https://download.geonames.org/export/dump/cities1000.zip",
+            "role": "localities of the GeoNames countries (populated places, coordinates, clocks)",
+            "sha256": cities_digest,
+            "file": cities_path.name,
+        },
+        {
+            "name": "OurAirports (GeoNames countries)",
+            "url": "https://github.com/davidmegginson/ourairports-data/blob/main/airports.csv",
+            "role": "airports of the GeoNames countries",
+            "sha256": airports_digest,
+        },
+        {
+            "name": "ShipTrip reviewed new-country inputs",
+            "file": reviewed_path.name,
+            "role": "ISO 3166-2 parents, GeoNames admin1 crosswalk, clocks and served-city overrides",
+            "sha256": reviewed_digest,
+        },
+    ]
+    new_names = {source["name"] for source in new_sources}
+    manifest["sources"] = [
+        source for source in manifest.get("sources", []) if source.get("name") not in new_names
+    ] + new_sources
+    return left_out
+
+
 def validate_manifest(manifest: dict[str, Any]) -> None:
     """Fail closed on the launch-country and identity invariants."""
 
@@ -1866,12 +2293,12 @@ def validate_manifest(manifest: dict[str, Any]) -> None:
         f"{row['source']}:{row['source_id']}"
         for row in places
         if row["place_type"] == "locality"
-        and row["country_code"] in LAUNCH_COUNTRIES
+        and row["country_code"] in CATALOGUE_COUNTRIES
         and (row.get("latitude") in (None, "") or row.get("longitude") in (None, ""))
     ]
     if uncoordinated:
         raise ValueError(
-            f"{len(uncoordinated)} launch-country localities lack coordinates, "
+            f"{len(uncoordinated)} catalogue localities lack coordinates, "
             f"e.g. {uncoordinated[:5]!r}"
         )
     airports = [row for row in places if row["place_type"] == "airport"]
@@ -1889,7 +2316,7 @@ def validate_manifest(manifest: dict[str, Any]) -> None:
     for row in airports:
         if row.get("latitude") in (None, "") or row.get("longitude") in (None, ""):
             raise ValueError(f"Airport lacks coordinates: {row['source_id']}")
-        if row["country_code"] not in {"DZ", "FR", "ES", "DE"}:
+        if row["country_code"] not in CATALOGUE_COUNTRIES:
             raise ValueError(
                 f"Airport has an unsupported country: {row['country_code']}"
             )
@@ -1910,6 +2337,31 @@ def validate_manifest(manifest: dict[str, Any]) -> None:
         if parent is None or parent["place_type"] != "admin_region":
             raise ValueError(
                 f"Airport lacks canonical admin context: {row['source_id']}"
+            )
+    iata_codes = [row["iata_code"] for row in airports if row.get("iata_code")]
+    if len(iata_codes) != len(set(iata_codes)):
+        raise ValueError("Two selectable airports share an IATA code")
+    country_codes = {row["code"] for row in manifest["countries"]}
+    if country_codes != set(CATALOGUE_COUNTRIES):
+        raise ValueError(f"Unexpected catalogue countries: {sorted(country_codes)!r}")
+    for code, place_type, expected in (
+        (code, place_type, expected)
+        for code, counts in EXPECTED_GEONAMES_COUNTS.items()
+        for place_type, expected in counts.items()
+    ):
+        if by_country_type.get((code, place_type)) != expected:
+            raise ValueError(
+                f"GeoNames-country coverage changed unexpectedly: {code} {place_type} "
+                f"{by_country_type.get((code, place_type))} != {expected}"
+            )
+    for row in places:
+        if row["country_code"] not in SOURCE_TIME_ZONE_COUNTRIES:
+            continue
+        if row["place_type"] in {"locality", "airport"} and not row.get(
+            "metadata", {}
+        ).get("time_zone"):
+            raise ValueError(
+                f"Place lacks its reviewed clock: {row['source']}:{row['source_id']}"
             )
     alternate_keys = [
         (row.get("source"), row.get("source_id")) for row in manifest["alternate_names"]
@@ -2080,6 +2532,13 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     parse_germany(source_dir / "germany.xlsx", manifest)
     apply_coordinate_supplements(source_dir, manifest)
     parse_airports(source_dir / "airports.csv", manifest)
+    # The GeoNames countries come from files outside the official allow-list,
+    # which this tool does not download; pass them explicitly.
+    if not (getattr(args, "geonames_cities", None) and getattr(args, "ourairports", None)):
+        raise SystemExit("A full build needs --geonames-cities and --ourairports")
+    add_geonames_countries(
+        manifest, Path(args.geonames_cities), Path(args.ourairports)
+    )
     if args.airport_mappings:
         mapping_path = Path(args.airport_mappings)
         load_airport_mappings(mapping_path, manifest)
@@ -2144,6 +2603,16 @@ def patch_manifest(args: argparse.Namespace) -> dict[str, Any]:
         for row in manifest["airport_mappings"]
         if not str(row.get("source_id", "")).endswith(":served-derived")
     ]
+    if getattr(args, "add_countries", False):
+        if not (args.geonames_cities and args.ourairports):
+            raise SystemExit("--add-countries needs --geonames-cities and --ourairports")
+        left_out = add_geonames_countries(
+            manifest, Path(args.geonames_cities), Path(args.ourairports)
+        )
+        if args.left_out_report:
+            Path(args.left_out_report).write_text(
+                json.dumps(left_out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
     apply_reviewed_place_data(
         manifest, REVIEWED_CORRECTIONS_PATH, REVIEWED_PLACE_NAMES_PATH
     )
@@ -2190,6 +2659,25 @@ def main() -> None:
             "overrides) to an already-normalized manifest (plain or .gz), "
             "leaving every other identity, name and mapping as reviewed."
         ),
+    )
+    parser.add_argument(
+        "--add-countries",
+        action="store_true",
+        help=(
+            "With --patch-manifest: add (or rebuild) the GeoNames countries "
+            "from --geonames-cities and --ourairports and new_countries_2026.json"
+        ),
+    )
+    parser.add_argument(
+        "--geonames-cities",
+        metavar="PATH",
+        help="GeoNames cities1000.txt (official dump) or geonamescache's cities1000.json",
+    )
+    parser.add_argument("--ourairports", metavar="PATH", help="OurAirports airports.csv")
+    parser.add_argument(
+        "--left-out-report",
+        metavar="PATH",
+        help="Write the airports left out (no catalogue town to serve) as JSON",
     )
     args = parser.parse_args()
     if args.patch_manifest:
