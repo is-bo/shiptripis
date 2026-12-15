@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Refresh a replacement payout account before the traveler confirms (2026-12-15)
+
+See the [phase record](PHASE_FINAL_REPLACEMENT_REFRESH.md).
+
+## Recover the agreed pickup of older deals at funding (2026-12-15)
+
+See the [phase record](PHASE_FINAL_PICKUP_AT_FUNDING.md).
+
 ## Keep pending payout deadlines when the sweep runs (2026-12-14)
 
 See the [phase record](PHASE_FINAL_PAYOUT_DEADLINES.md).
