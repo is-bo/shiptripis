@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Recover the agreed pickup of older deals at funding (2026-12-15)
+
+See the [phase record](PHASE_FINAL_PICKUP_AT_FUNDING.md).
+
+## Keep pending payout deadlines when the sweep runs (2026-12-14)
+
+See the [phase record](PHASE_FINAL_PAYOUT_DEADLINES.md).
+
 ## Offer the incoming route in an existing parcel form (2026-12-13)
 
 See the [phase record](PHASE_FINAL_PARCEL_ROUTE.md).

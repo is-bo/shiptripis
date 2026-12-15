@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
@@ -57,32 +58,20 @@ ACCOUNT_STALE_SECONDS = 6 * 3600
 
 
 def _arm(kind: str, key: str, payload: dict, *, delay_seconds: int = 0) -> bool:
-    """Make sure a live obligation exists for this work, and re-arm a spent one.
-
-    `schedule_job` is idempotent on the key and will revive a *failed* job, but
-    it deliberately leaves a `succeeded` one alone — for a one-shot obligation
-    that is exactly right. The payout kinds are not one-shot: a payout blocked
-    below the provider minimum, or one waiting on a condition that may resolve
-    later, needs looking at again, and its job has already succeeded by
-    correctly reporting "still blocked". Without this it would be armed once and
-    then never re-checked, which is a payout quietly falling out of the queue.
-
-    Only a job whose own `run_at` has already passed is revived, so this cannot
-    shorten a deliberate wait.
-    """
-
+    """Restore missing or spent work without changing a live job's deadline."""
     from .services import schedule_job
 
     now = timezone.now()
     run_at = now + timedelta(seconds=delay_seconds)
-    existing = ScheduledJob.objects.filter(key=key).first()
-    if (
-        existing is not None
-        and existing.status == ScheduledJob.Status.SUCCEEDED
-        and existing.run_at <= now
-    ):
-        ScheduledJob.objects.filter(
-            pk=existing.pk, status=ScheduledJob.Status.SUCCEEDED
+    # Get or create in one step so a concurrent scheduler's deadline also wins.
+    job, created = ScheduledJob.objects.get_or_create(
+        key=key, defaults={"kind": kind, "run_at": run_at, "payload": payload, "max_attempts": 32},
+    )
+    if created:
+        return True
+    if job.status == ScheduledJob.Status.SUCCEEDED:
+        return bool(ScheduledJob.objects.filter(
+            pk=job.pk, status=ScheduledJob.Status.SUCCEEDED, run_at__lte=now,
         ).update(
             status=ScheduledJob.Status.PENDING,
             run_at=run_at,
@@ -91,17 +80,20 @@ def _arm(kind: str, key: str, payload: dict, *, delay_seconds: int = 0) -> bool:
             locked_by="",
             completed_at=None,
             updated_at=now,
+        ))
+    if job.status != ScheduledJob.Status.FAILED:
+        return False
+    # Only revive a failure if another worker hasn't already rearmed it.
+    with transaction.atomic():
+        if not ScheduledJob.objects.select_for_update(no_key=True).filter(
+            pk=job.pk, status=ScheduledJob.Status.FAILED,
+        ).exists():
+            return False
+        schedule_job(
+            kind=kind, key=key, run_at=run_at, payload=payload,
+            max_attempts=32, reactivate_failed=True,
         )
         return True
-    schedule_job(
-        kind=kind,
-        key=key,
-        run_at=run_at,
-        payload=payload,
-        max_attempts=32,
-        reactivate_failed=True,
-    )
-    return existing is None or existing.status != ScheduledJob.Status.PENDING
 
 
 def sweep_reconciliation(*, limit: int = SWEEP_PAGE) -> int:

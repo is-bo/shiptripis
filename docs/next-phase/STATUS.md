@@ -77,3 +77,10 @@ Independent review of `a68299cf` complete. All 21 review items passed CI, includ
 - [x] 4. Bound routine polling of confirmed bank settlements (#187)
 - [x] 5. End chargeback protection after a loss (#188)
 - [x] 6. Offer the incoming route in an existing parcel form (#189)
+
+## Review of 52126f36 (taken over by Claude from Astra on 2026-12-14)
+
+Eight problems from the latest independent review. One PR each into `next-phase`; #190 merges last.
+
+- [x] A1. Keep pending payout deadlines when the sweep runs (#191)
+- [x] A5. Recover the agreed pickup of older deals at funding (#192)
