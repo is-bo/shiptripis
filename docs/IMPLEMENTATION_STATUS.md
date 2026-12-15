@@ -1,5 +1,17 @@
 # Waçla V1 Implementation Status
 
+## Surface bank payouts Stripe created but we could not bind (2026-12-15)
+
+See the [phase record](PHASE_FINAL_UNBOUND_BANK_PAYOUTS.md).
+
+## Keep unknown payouts unknown after a credentials error (2026-12-15)
+
+See the [phase record](PHASE_FINAL_UNKNOWN_PAYOUT_REPLAYS.md).
+
+## Release closed chargeback holds for retention and audited staff clearance (2026-12-15)
+
+See the [phase record](PHASE_FINAL_CLOSED_DISPUTE_HOLDS.md).
+
 ## Refresh a replacement payout account before the traveler confirms (2026-12-15)
 
 See the [phase record](PHASE_FINAL_REPLACEMENT_REFRESH.md).

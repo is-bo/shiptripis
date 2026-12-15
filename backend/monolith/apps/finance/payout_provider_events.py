@@ -30,6 +30,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import CharField, Exists, OuterRef, Q, Value
+from django.db.models.functions import Concat
 from django.utils import timezone
 
 from .models import (
@@ -91,6 +93,41 @@ DISPUTE_OPEN_STATUSES = frozenset(
         "lost",
     }
 )
+
+
+def closed_dispute_hold(closed_by=None) -> Q:
+    """A provider-dispute hold whose own dispute has a final outcome.
+
+    With `closed_by`, only one whose signed `charge.dispute.closed` event was
+    received by then: the dispute row keeps no closing time. The hold itself
+    still stands until it is cleared: by the webhook when the dispute is won,
+    otherwise by Finance (`payout_domain.clear_hold`).
+    """
+
+    disputes = ProviderDispute.objects.filter(
+        provider="stripe", status__in=ProviderDispute.CLOSED_STATUSES
+    )
+    if closed_by is not None:
+        disputes = disputes.filter(
+            Exists(
+                PaymentProviderEvent.objects.filter(
+                    provider="stripe",
+                    signature_verified=True,
+                    event_type="charge.dispute.closed",
+                    object_id=OuterRef("provider_object_id"),
+                    received_at__lte=closed_by,
+                )
+            )
+        )
+    return Q(
+        kind="provider_dispute",
+        source_reference__in=disputes.annotate(
+            reference=Concat(
+                Value("stripe_dispute:"), "provider_object_id", output_field=CharField()
+            )
+        )
+        .values("reference"),
+    )
 
 
 def _event_object(payload: dict) -> dict:

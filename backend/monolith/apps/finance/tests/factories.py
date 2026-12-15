@@ -606,6 +606,61 @@ def deliver_mock_webhook(client, raw_body: bytes, *, signature: str | None = Non
     )
 
 
+def deliver_stripe_dispute(client, attempt, dispute_id: str, status: str, event_type: str):
+    """POST a signed Stripe dispute event about `attempt`'s charge through the real webhook.
+
+    Only the network edges are substituted: the real Stripe adapter verifies a
+    real signature, and Stripe answers the handler's own dispute read with
+    `status`.
+    """
+
+    import time
+    import uuid
+    from unittest.mock import Mock, patch
+
+    from django.urls import reverse
+
+    from apps.finance.providers.stripe import StripeGateway
+
+    secret = "whsec_dispute_test"
+    dispute = {
+        "id": dispute_id,
+        "object": "dispute",
+        "charge": attempt.provider_charge_id,
+        "payment_intent": attempt.provider_payment_id,
+        "amount": attempt.provider_amount_minor,
+        "currency": attempt.payment_currency.lower(),
+        "status": status,
+        "livemode": False,
+    }
+    body = json.dumps(
+        {
+            "id": f"evt_{uuid.uuid4().hex}",
+            "object": "event",
+            "type": event_type,
+            "livemode": False,
+            "data": {"object": dispute},
+        }
+    ).encode()
+    stamp = int(time.time())
+    digest = hmac.new(
+        secret.encode(), f"{stamp}.".encode() + body, hashlib.sha256
+    ).hexdigest()
+    gateway = StripeGateway(secret_key="sk_test_dispute", webhook_secret=secret)
+    stripe = Mock(retrieve_dispute=Mock(return_value=dispute))
+    with (
+        patch("apps.finance.webhooks.get_gateway", return_value=gateway),
+        patch("apps.finance.payout_provider_events.get_connect_gateway", return_value=stripe),
+    ):
+        response = client.post(
+            reverse("finance-webhook-stripe"),
+            data=body,
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE=f"t={stamp},v1={digest}",
+        )
+    assert response.status_code == 200, response.content
+
+
 def pay_order_with_mock(client, order: PaymentOrder, **kwargs) -> PaymentAttempt:
     """Open a checkout and settle it through a signed provider event."""
 

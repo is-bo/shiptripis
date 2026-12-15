@@ -2829,6 +2829,10 @@ def payouts(request):
             Q(status=Payout.Status.FAILED)
             | Q(status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL)
         )
+    elif request.GET.get("unresolved") == "1":
+        queryset = queryset.filter(
+            pk__in=worklist.rows("unresolved_payouts", request.user).values("pk")
+        )
     else:
         queryset = _filter_choice(queryset, request)
     queryset = _search(queryset, request, (), tracking_paths=tracking_search.PAYOUT)

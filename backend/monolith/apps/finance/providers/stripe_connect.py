@@ -491,7 +491,15 @@ class StripeConnectGateway:
         ):
             # Re-read the platform before issuing LIVE money instructions. This
             # GET recurses only into the transport, never into this POST guard.
-            self.platform_identity()
+            try:
+                self.platform_identity()
+            except ProviderCheckoutRejected as exc:
+                # Stripe refused the identity read, not the money instruction,
+                # which was never sent: a recovery must not take it for one.
+                raise ProviderNotConfigured(
+                    "Stripe refused the platform identity check.",
+                    provider_code=exc.provider_code,
+                ) from exc
         started = time.monotonic()
         outcome = "internal_error"
         try:

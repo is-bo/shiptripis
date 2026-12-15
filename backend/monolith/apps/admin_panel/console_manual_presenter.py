@@ -40,6 +40,7 @@ from apps.finance.models import (
     PayoutProfileReview,
 )
 from apps.finance.payout_domain import active_holds
+from apps.finance.payout_provider_events import closed_dispute_hold
 from apps.finance.payout_evidence import CHEQUE_LABELS, RECEIPT_LABELS
 from apps.finance.payout_manual_profiles import approved_profile
 from apps.finance.payout_setup_reconciliation import SETTLEMENT_BASES
@@ -779,6 +780,10 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         else payout.attempts.select_related("operator").order_by("-sequence").first()
     )
     holds = list(active_holds(payout).select_related("opened_by").order_by("pk"))
+    closed_disputes = set(
+        active_holds(payout).filter(closed_dispute_hold()).values_list("pk", flat=True)
+    )
+    own_case = user.pk in (payout.traveler_id, payout.deal.sender_id)
     destination = destination_of(payout, profile, version)
     receipts = receipts_of(payout)
     blockers = blockers_of(payout, destination, holds=holds)
@@ -823,7 +828,14 @@ def manual_view(payout, *, user, revealed=None) -> dict:
                 "generation": hold.generation,
                 "opened_at": hold.opened_at,
                 "opened_by": _person(hold.opened_by),
-                "mine": hold.opened_by_id == user.pk,
+                # Mirrors `clear_hold`: an operator's own hold, or a closed
+                # provider dispute's hold on a case that is not the staff's own.
+                "releasable": may("manage_payout_holds")
+                and (
+                    hold.pk in closed_disputes and not own_case
+                    if hold.kind == "provider_dispute"
+                    else hold.opened_by_id == user.pk
+                ),
             }
             for hold in holds
         ],

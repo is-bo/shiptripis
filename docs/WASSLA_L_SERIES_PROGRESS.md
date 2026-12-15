@@ -130,6 +130,9 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A1 | Keep pending payout deadlines when the sweep runs | Claude | | merged | `codex/preserve-pending-payout-jobs` | #191 | `2b8af157` | `docs/PHASE_FINAL_PAYOUT_DEADLINES.md` |
 | Review A5 | Recover the agreed pickup of older deals at funding | Claude | | merged | `codex/recover-agreed-pickup-at-funding` | #192 | `6e3c2285` | `docs/PHASE_FINAL_PICKUP_AT_FUNDING.md` |
 | Review A7 | Refresh a replacement payout account before the traveler confirms | Claude | | merged | `codex/refresh-replacement-account` | #195 | `aaaeff72` | `docs/PHASE_FINAL_REPLACEMENT_REFRESH.md` |
+| Review A4 | Release closed chargeback holds for retention and audited staff clearance | Claude | | merged | `codex/closed-dispute-holds` | #194 | `385ce6b4` | `docs/PHASE_FINAL_CLOSED_DISPUTE_HOLDS.md` |
+| Review A2 | Keep unknown payouts unknown after a credentials error | Claude | | merged | `codex/keep-unknown-payout-replays` | #193 | `6d566afa` | `docs/PHASE_FINAL_UNKNOWN_PAYOUT_REPLAYS.md` |
+| Review A3 | Surface bank payouts Stripe created but we could not bind | Claude | | merged | `codex/surface-bank-binding-failures` | #196 | `92641f59` | `docs/PHASE_FINAL_UNBOUND_BANK_PAYOUTS.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
