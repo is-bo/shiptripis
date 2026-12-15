@@ -100,6 +100,66 @@ class AcceptedPickupTests(TestCase):
         assert no_show_window(deal, now=leg.depart_at).allowed
         offer.match.refresh_from_db()
         assert offer.match.compatibility_snapshot["pickup_at"] == original.isoformat()
+        # Funding never replaces the pickup frozen at acceptance.
+        assert deal.agreed_pickup_at == leg.depart_at
+
+    def _older_deal(self, *, prefix, snapshot_pickup):
+        """A deal accepted before acceptance froze its pickup instant."""
+
+        from apps.deals.tests.phase4_factories import enable_mock_rail
+        from apps.finance.tests.factories import build_scenario
+
+        enable_mock_rail()
+        scenario = build_scenario(prefix=prefix)
+        offer = scenario.propose()
+        snapshot = dict(offer.match.compatibility_snapshot)
+        snapshot["pickup_at"] = snapshot_pickup
+        type(offer.match).objects.filter(pk=offer.match.pk).update(
+            compatibility_snapshot=snapshot
+        )
+        deal = scenario.accept()
+        Deal.objects.filter(pk=deal.pk).update(agreed_pickup_at=None)
+        return scenario, deal
+
+    def _fund(self, scenario, deal):
+        from apps.finance.tests.factories import pay_order_with_mock
+
+        pay_order_with_mock(self.client, scenario.balance_order())
+        deal.refresh_from_db()
+        assert deal.status == Deal.Status.FUNDED
+        return deal
+
+    def test_an_older_deal_takes_the_match_pickup_when_funded(self):
+        from apps.problems.services import no_show_window
+
+        pickup = (timezone.now() + timedelta(hours=2)).replace(microsecond=0)
+        scenario, deal = self._older_deal(
+            prefix="older-pickup", snapshot_pickup=pickup.isoformat()
+        )
+        deal = self._fund(scenario, deal)
+
+        assert deal.agreed_pickup_at == pickup
+        # The approved consequence: a sender cancelling inside the cutoff now
+        # pays the existing late-cancellation compensation.
+        quote = quote_cancellation(deal_id=deal.pk, actor_id=scenario.sender.pk)
+        assert quote.is_late and quote.traveler_compensation_eur_cents > 0
+        assert quote.agreed_pickup_at == pickup
+        assert not no_show_window(deal, now=pickup - timedelta(minutes=1)).allowed
+        assert no_show_window(deal, now=pickup).allowed
+
+    def test_an_older_deal_without_a_snapshot_pickup_stays_unknown(self):
+        from apps.problems.services import NO_SHOW_PICKUP_TIME_UNKNOWN, no_show_window
+
+        for prefix, missing in (("no-pickup", None), ("blank-pickup", "")):
+            scenario, deal = self._older_deal(prefix=prefix, snapshot_pickup=missing)
+            deal = self._fund(scenario, deal)
+
+            assert deal.agreed_pickup_at is None
+            quote = quote_cancellation(deal_id=deal.pk, actor_id=scenario.sender.pk)
+            assert not quote.is_late
+            assert quote.sender_refund_eur_cents == quote.collected_eur_cents
+            window = no_show_window(deal)
+            assert not window.allowed and window.reason == NO_SHOW_PICKUP_TIME_UNKNOWN
 
 
 class CancellationPolicyTests(TestCase):
