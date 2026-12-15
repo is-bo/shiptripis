@@ -5,6 +5,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -111,10 +112,9 @@ class ReviewsLink extends StatelessWidget {
               Flexible(
                 child: Text(
                   '$value · ${l.reviewsCount(rating.count)}',
-                  style: text.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: c.brandInk,
-                  ),
+                  style: text.labelLarge
+                      ?.copyWith(color: c.brandInk)
+                      .weighted(FontWeight.w700),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

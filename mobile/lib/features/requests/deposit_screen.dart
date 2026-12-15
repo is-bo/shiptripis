@@ -38,6 +38,7 @@ import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/payment.dart';
 import '../../l10n/app_localizations.dart';
@@ -364,10 +365,9 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                 label: l.depositAmount,
                 value: Text(
                   Money.eurCents(effectiveDeposit).format(locale),
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: context.colors.brandInk,
-                  ),
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(color: context.colors.brandInk)
+                      .weighted(FontWeight.bold),
                 ),
               ),
               // `depositCreditedNote` is a sentence, not a label, and it used
@@ -384,12 +384,13 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                   label: l.depositRemainingBalance,
                   value: Text(
                     Money.eurCents(remainingBalanceCents).format(locale),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: remainingBalanceCents == 0
-                          ? context.colors.success
-                          : context.colors.textPrimary,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(
+                          color: remainingBalanceCents == 0
+                              ? context.colors.success
+                              : context.colors.textPrimary,
+                        )
+                        .weighted(FontWeight.w600),
                   ),
                 ),
               ],

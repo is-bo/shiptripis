@@ -104,6 +104,7 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/delivery_request.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/pricing.dart';
@@ -3316,18 +3317,18 @@ class _OfferBandCell extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: text.bodySmall?.copyWith(
-                  color: emphasised ? c.brandInk : c.textSecondary,
-                  fontWeight: emphasised ? FontWeight.w600 : null,
-                ),
+                style: emphasised
+                    ? text.bodySmall
+                          ?.copyWith(color: c.brandInk)
+                          .weighted(FontWeight.w600)
+                    : text.bodySmall?.copyWith(color: c.textSecondary),
               ),
               const SizedBox(height: AppSpace.xs),
               Text(
                 value,
-                style: text.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: emphasised ? c.brandInk : c.textPrimary,
-                ),
+                style: text.titleMedium
+                    ?.copyWith(color: emphasised ? c.brandInk : c.textPrimary)
+                    .weighted(FontWeight.bold),
               ),
             ],
           ),

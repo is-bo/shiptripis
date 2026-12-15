@@ -23,6 +23,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/boost.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -181,9 +182,9 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                     children: [
                       Text(
                         l.boostSectionTitle,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleSmall?.weighted(FontWeight.w600),
                       ),
                       const SizedBox(height: AppSpace.xs),
                       Text(
@@ -302,9 +303,9 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                     children: [
                       Text(
                         l.boostBreakdownTitle,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleSmall?.weighted(FontWeight.bold),
                       ),
                       const SizedBox(height: AppSpace.sm),
                       DetailRow(
@@ -330,10 +331,8 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                           value: Text(
                             Money.eurCents(totalCents).format(locale),
                             style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: context.colors.brandInk,
-                                ),
+                                ?.copyWith(color: context.colors.brandInk)
+                                .weighted(FontWeight.bold),
                           ),
                         ),
                       ],
@@ -396,8 +395,9 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                           ),
                           Text(
                             ev.amount.format(locale),
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w600),
+                            style: Theme.of(
+                              context,
+                            ).textTheme.titleSmall?.weighted(FontWeight.w600),
                           ),
                         ],
                       ),

@@ -22,6 +22,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/journey.dart';
 import '../../domain/schedule_change.dart';
 import '../../l10n/app_localizations.dart';
@@ -529,7 +530,7 @@ class _ParcelGroup extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             Text(
               parcel.trackingNumber ?? l.scheduleParcelFallback,
-              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+              style: text.bodyLarge?.weighted(FontWeight.w600),
             ),
             if (showReasons)
               for (final reason in parcel.reasons)

@@ -17,6 +17,7 @@ import '../../design/components/feedback.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/schedule_change.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -81,7 +82,7 @@ class TimeDiffRow extends StatelessWidget {
               ),
               Text(
                 fmt(after!),
-                style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                style: text.bodyLarge?.weighted(FontWeight.w600),
               ),
             ],
           ],

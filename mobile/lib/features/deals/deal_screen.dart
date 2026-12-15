@@ -42,6 +42,7 @@ import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/components/timeline.dart';
+import '../../design/typography.dart';
 import '../../domain/schedule_change.dart';
 import '../problems/problem_widgets.dart';
 import '../../design/layout/app_scaffold.dart';
@@ -1400,12 +1401,12 @@ class _RevealedRating extends StatelessWidget {
               Expanded(
                 child: Text(
                   l.ratingTheirsTitle,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  style: text.titleSmall?.weighted(FontWeight.w600),
                 ),
               ),
               Text(
                 l.ratingScoreLabel(value.score),
-                style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: text.bodyMedium?.weighted(FontWeight.w600),
               ),
             ],
           ),

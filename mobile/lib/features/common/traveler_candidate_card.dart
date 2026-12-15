@@ -9,6 +9,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/find_travelers.dart';
 import '../../l10n/app_localizations.dart';
 import 'partial_match.dart';
@@ -146,10 +147,9 @@ class TravelerCandidateCard extends StatelessWidget {
                 child: hasName
                     ? Text(
                         displayName,
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: c.textPrimary,
-                        ),
+                        style: text.titleSmall
+                            ?.copyWith(color: c.textPrimary)
+                            .weighted(FontWeight.w700),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       )
@@ -170,10 +170,9 @@ class TravelerCandidateCard extends StatelessWidget {
                       const SizedBox(width: AppSpace.xs),
                       Text(
                         traveler.rating.average!.toStringAsFixed(1),
-                        style: text.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: c.textPrimary,
-                        ),
+                        style: text.labelMedium
+                            ?.copyWith(color: c.textPrimary)
+                            .weighted(FontWeight.w700),
                       ),
                     ],
                   ),
@@ -190,10 +189,9 @@ class TravelerCandidateCard extends StatelessWidget {
                   ),
                   child: Text(
                     l.findTravelersNewTraveller,
-                    style: text.labelSmall?.copyWith(
-                      color: c.brandStrong,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: text.labelSmall
+                        ?.copyWith(color: c.brandStrong)
+                        .weighted(FontWeight.w700),
                   ),
                 ),
             ],
@@ -269,10 +267,9 @@ class TravelerCandidateCard extends StatelessWidget {
               l.findTravelersListedPrice(
                 Money.eurCents(listed.reward).format(locale),
               ),
-              style: text.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: c.brandInk,
-              ),
+              style: text.titleSmall
+                  ?.copyWith(color: c.brandInk)
+                  .weighted(FontWeight.w700),
             ),
           ],
 
@@ -285,10 +282,9 @@ class TravelerCandidateCard extends StatelessWidget {
                 child: traveler.completedDeliveries > 0
                     ? Text(
                         l.findTravelersDeliveries(traveler.completedDeliveries),
-                        style: text.bodySmall?.copyWith(
-                          color: c.textTertiary,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: text.bodySmall
+                            ?.copyWith(color: c.textTertiary)
+                            .weighted(FontWeight.w500),
                       )
                     : const SizedBox.shrink(),
               ),
@@ -298,10 +294,9 @@ class TravelerCandidateCard extends StatelessWidget {
                   children: [
                     Text(
                       l.findTravelersViewTrip,
-                      style: text.labelMedium?.copyWith(
-                        color: c.brandInk,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: text.labelMedium
+                          ?.copyWith(color: c.brandInk)
+                          .weighted(FontWeight.w600),
                     ),
                     const SizedBox(width: AppSpace.xs),
                     Icon(
@@ -426,10 +421,9 @@ class _RouteFitBadge extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                style: text.labelSmall?.copyWith(
-                  color: style.foreground,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: text.labelSmall
+                    ?.copyWith(color: style.foreground)
+                    .weighted(FontWeight.w600),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

@@ -24,6 +24,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/canonical_place.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
@@ -554,12 +555,13 @@ class _FilterPill extends StatelessWidget {
                         constraints: const BoxConstraints(maxWidth: 160),
                         child: Text(
                           value ?? label,
-                          style: text.labelLarge?.copyWith(
-                            color: active ? c.brandInk : c.textSecondary,
-                            fontWeight: active
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
+                          style: text.labelLarge
+                              ?.copyWith(
+                                color: active ? c.brandInk : c.textSecondary,
+                              )
+                              .weighted(
+                                active ? FontWeight.w700 : FontWeight.w500,
+                              ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

@@ -19,6 +19,7 @@ import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/chat.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
@@ -133,8 +134,8 @@ class _ThreadRow extends StatelessWidget {
                           Expanded(
                             child: Text(
                               name,
-                              style: text.titleSmall?.copyWith(
-                                fontWeight: thread.hasUnread
+                              style: text.titleSmall?.weighted(
+                                thread.hasUnread
                                     ? FontWeight.w700
                                     : FontWeight.w600,
                               ),

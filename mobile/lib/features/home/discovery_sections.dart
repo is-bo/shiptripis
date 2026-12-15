@@ -25,6 +25,7 @@ import '../../design/components/feedback.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/tokens.dart';
+import '../../design/typography.dart';
 import '../../domain/discovery.dart' show DiscoveryCandidate;
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
@@ -211,9 +212,7 @@ class _MatchGroup extends StatelessWidget {
                   children: [
                     InlineRoute(
                       stops: route,
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: text.titleSmall?.weighted(FontWeight.w700),
                     ),
                     if (deadline != null)
                       Text(
@@ -507,7 +506,7 @@ class _ProfileOptInCardState extends ConsumerState<ProfileOptInCard> {
           children: [
             Text(
               l.optInTitle,
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: text.titleMedium?.weighted(FontWeight.w700),
             ),
             const SizedBox(height: AppSpace.xs),
             Text(

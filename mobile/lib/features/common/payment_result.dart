@@ -515,10 +515,9 @@ class PaymentResultView extends StatelessWidget {
               Center(
                 child: InlineRoute(
                   stops: routeStops!,
-                  style: text.bodyMedium?.copyWith(
-                    color: c.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: text.bodyMedium
+                      ?.copyWith(color: c.textSecondary)
+                      .weighted(FontWeight.w500),
                 ),
               ),
             ],

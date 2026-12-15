@@ -15,6 +15,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../tokens.dart';
+import '../typography.dart';
 import 'status.dart';
 
 /// What the traveler reported about a step at this stop: a confirmation, an
@@ -276,10 +277,9 @@ class RouteNoteLine extends StatelessWidget {
               children: [
                 Text(
                   note.text,
-                  style: text.bodySmall?.copyWith(
-                    color: style.foreground,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: text.bodySmall
+                      ?.copyWith(color: style.foreground)
+                      .weighted(FontWeight.w600),
                 ),
                 if (note.secondary != null)
                   Text(
@@ -548,10 +548,9 @@ class InlineRoute extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final effectiveStyle =
         style ??
-        textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: c.textPrimary,
-        );
+        textTheme.titleSmall
+            ?.copyWith(color: c.textPrimary)
+            .weighted(FontWeight.w600);
     final effectiveArrowColor = arrowColor ?? c.textTertiary;
     // `matchTextDirection` is true on this glyph, so Flutter mirrors it under
     // an RTL Directionality and it already points the way the text runs.
