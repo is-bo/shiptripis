@@ -710,7 +710,7 @@ class ConfirmDestinationView(ProfileView):
     def post(self, request, reference):
         from django.core.exceptions import ValidationError
         from .models import Payout, PayoutMethodVersion
-        from .payout_domain import confirm_instruction
+        from .payout_destination import confirm_change
 
         payout = get_object_or_404(Payout, traveler=request.user, public_reference=reference)
         data = DestinationConfirmationInput(data=request.data)
@@ -723,8 +723,8 @@ class ConfirmDestinationView(ProfileView):
         try:
             if not version or payout.method != "stripe_transfer":
                 raise ValidationError("Destination unavailable.")
-            confirm_instruction(
-                actor=request.user, payout_id=payout.pk, new_version_id=version.pk,
+            confirm_change(
+                actor=request.user, payout=payout, new_version_id=version.pk,
                 expected_state_version=data.validated_data["expected_state_version"],
             )
         except ValidationError:
