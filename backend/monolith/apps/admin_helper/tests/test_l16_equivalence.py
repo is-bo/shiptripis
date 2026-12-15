@@ -9,18 +9,21 @@ helper's audit rows carry ``{"via": "ai_helper", "key", "prepared_action"}``.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.admin_helper import actions
 from apps.admin_helper.models import PreparedAction
 from apps.admin_panel import staff_actions
 from apps.admin_panel.permissions import AdminRole
 from apps.admin_panel.tests.two_step_helpers import staff_login
+from apps.deals.models import Deal
 from apps.discovery.profiles import set_profile_hidden
 from apps.ratings.moderation import decide
 from apps.trips.services import pause_journey
@@ -182,6 +185,9 @@ class SameAsTheConsoleTests(TestCase):
 
     def test_deal_record_no_show(self):
         deal = self.world.deal
+        Deal.objects.filter(pk=deal.pk).update(
+            agreed_pickup_at=timezone.now() - timedelta(minutes=1)
+        )
         self.assert_same(
             self.by_console(
                 reverse("admin_console:deal-no-show", args=(deal.pk,)),

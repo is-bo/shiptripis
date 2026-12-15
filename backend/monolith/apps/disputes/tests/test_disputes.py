@@ -26,6 +26,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Sum
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.admin_panel.tests.two_step_helpers import staff_login
@@ -616,6 +617,9 @@ class DisputeApiTests(TestCase):
     def test_the_no_show_route_requires_its_own_permission(self):
         scenario = fund_scenario(self.client, prefix="dapi-ns")
         record_recipient(scenario)
+        Deal.objects.filter(pk=scenario.deal.pk).update(
+            agreed_pickup_at=timezone.now() - timedelta(minutes=1)
+        )
         support = grant(scenario.outsider, "Support")
         refused = staff_client_for(support).post(
             reverse("admin-deal-no-show", args=[scenario.deal.pk]),

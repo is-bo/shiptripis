@@ -549,8 +549,9 @@ def _no_show_check(admin, deal, params, reason):
     if not no_show_recordable(deal):
         raise Refused(
             NOT_OFFERED,
-            "This delivery cannot take a no-show: it is not a funded delivery waiting for "
-            "pickup, or a no-show is already recorded.",
+            "This delivery cannot take a no-show: its pickup time has not passed or is "
+            "unknown, it is not a funded delivery waiting for pickup, or a no-show is "
+            "already recorded.",
         )
     return dict(params)
 

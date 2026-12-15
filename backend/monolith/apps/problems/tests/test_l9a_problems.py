@@ -9,7 +9,7 @@ the audit row.
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -466,6 +466,166 @@ class StaffTests(ProblemWorld, TestCase):
         ).content.decode()
         assert "The traveler did not come" in html
         assert reverse("admin_console:deal-no-show", args=(self.deal.pk,)) in html
+
+
+@override_settings(STORAGES=STATIC_STORES)
+class StaffNoShowWindowTests(ProblemWorld, TestCase):
+    """Staff record a no-show only inside the members' window (owner, A6)."""
+
+    def setUp(self):
+        self.build_problem_world()
+        self.ops = self.staff_user("a6-ops@example.com", "ops")
+        self.api = APIClient()
+        staff_login(self.api, self.ops)
+        self.url = reverse("admin-deal-no-show", args=(self.deal.pk,))
+
+    def record(self):
+        return self.api.post(self.url, {"party": "traveler", "note": "Checked"}, format="json")
+
+    def assert_refused(self, code: str):
+        before = deal_row(self.deal)
+        response = self.record()
+        assert response.status_code == 409, response.content
+        assert response.json()["code"] == code
+        assert deal_row(self.deal) == before
+        assert not AdminAuditLog.objects.filter(action="deal.no_show_recorded").exists()
+        assert not PaymentRefund.objects.filter(order__deal=self.deal).exists()
+        return response.json()
+
+    def test_refused_before_the_pickup_time(self):
+        body = self.assert_refused("pickup_time_not_reached")
+        assert body["available_at"] == self.deal.effective_pickup_at.isoformat()
+
+    def test_refused_when_the_pickup_time_is_unknown(self):
+        Deal.objects.filter(pk=self.deal.pk).update(agreed_pickup_at=None)
+        self.assert_refused("pickup_time_unknown")
+
+    def test_refused_after_pickup_and_in_every_state_members_cannot_report(self):
+        self.pickup_passed()
+        Deal.objects.filter(pk=self.deal.pk).update(pickup_confirmed_at=timezone.now())
+        self.assert_refused("pickup_already_confirmed")
+        Deal.objects.filter(pk=self.deal.pk).update(
+            pickup_confirmed_at=None, status=Deal.Status.CANCELLED
+        )
+        self.assert_refused("deal_not_active")
+        Deal.objects.filter(pk=self.deal.pk).update(
+            status=Deal.Status.FUNDED, funded_at=None, funded_scheduled_arrival_floor_at=None
+        )
+        self.assert_refused("deal_not_funded")
+
+    def test_allowed_once_the_pickup_time_passed_and_audited(self):
+        self.pickup_passed(minutes=0)
+        response = self.record()
+        assert response.status_code == 200, response.content
+        self.deal.refresh_from_db()
+        assert self.deal.no_show_party == "traveler"
+        audit = AdminAuditLog.objects.get(action="deal.no_show_recorded")
+        assert (audit.actor_id, audit.target_type, audit.target_id) == (
+            self.ops.pk,
+            "deals.deal",
+            str(self.deal.pk),
+        )
+        assert audit.after == {"party": "traveler", "sender_refunded": True}
+        assert audit.reason == "Checked"
+
+    def test_staff_without_the_capability_are_refused(self):
+        self.pickup_passed()
+        support = self.staff_user("a6-support@example.com", "support")
+        staff_login(self.api, support)
+        assert self.record().status_code == 403
+        staff_login(self.client, support)
+        page = reverse("admin_console:deal-no-show", args=(self.deal.pk,))
+        assert self.client.post(page, {"party": "traveler", "note": "x"}).status_code == 403
+        self.deal.refresh_from_db()
+        assert not self.deal.no_show_party
+        assert not AdminAuditLog.objects.filter(action="deal.no_show_recorded").exists()
+
+    def test_own_case_is_refused_inside_the_window(self):
+        from django.core.exceptions import PermissionDenied
+
+        from apps.admin_panel.services import record_deal_no_show
+
+        self.pickup_passed()
+        self.sender.is_staff = True
+        self.sender.save(update_fields=["is_staff"])
+        assign_admin_roles(self.sender, ["ops"])
+        with self.assertRaises(PermissionDenied):
+            record_deal_no_show(
+                actor=self.sender, deal_id=self.deal.pk, party="traveler", note="Mine"
+            )
+        self.deal.refresh_from_db()
+        assert not self.deal.no_show_party
+
+    def test_the_console_offers_the_action_only_inside_the_window(self):
+        self.pickup_passed(minutes=-5)  # five minutes ahead
+        staff_login(self.client, self.ops)
+        page = reverse("admin_console:deal-no-show", args=(self.deal.pk,))
+        deal_html = self.client.get(
+            reverse("admin_console:deal-detail", args=(self.deal.pk,))
+        ).content.decode()
+        assert page not in deal_html
+        assert 'name="party"' not in self.client.get(page).content.decode()
+
+        self.pickup_passed()
+        deal_html = self.client.get(
+            reverse("admin_console:deal-detail", args=(self.deal.pk,))
+        ).content.decode()
+        assert page in deal_html
+        assert 'name="party"' in self.client.get(page).content.decode()
+        self.report(self.sender_client, Kind.TRAVELER_NO_SHOW, "Nobody at the gate")
+        problem_page = reverse(
+            "admin_console:problem-detail", args=(ShipmentProblem.objects.get().pk,)
+        )
+        assert "?party=traveler" in self.client.get(problem_page).content.decode()
+
+        Deal.objects.filter(pk=self.deal.pk).update(pickup_confirmed_at=timezone.now())
+        assert "?party=" not in self.client.get(problem_page).content.decode()
+
+    def test_a_rescheduled_pickup_moves_the_window_for_staff_and_the_console(self):
+        from django.utils.dateformat import format as date_format
+
+        self.report(self.sender_client, Kind.CUSTOMS_DELAY)
+        problem = ShipmentProblem.objects.get(deal=self.deal)
+        legs = []
+        for leg in (self.first, self.second):
+            leg.refresh_from_db()
+            legs.append({
+                "id": leg.pk,
+                "depart_at": (leg.depart_at + timedelta(minutes=420)).isoformat(),
+                "arrive_at": (leg.arrive_at + timedelta(minutes=420)).isoformat(),
+            })
+        proposed = self.traveler_client.post(
+            reverse("journey-schedule-changes", args=(self.journey.pk,)),
+            {"legs": legs, "reason": "Flight moved"},
+            format="json",
+        )
+        assert proposed.status_code == 201, proposed.content
+        for client, deal in (
+            (self.sender_client, self.deal_a),
+            (client_for(self.other_sender), self.deal_b),
+        ):
+            answer = client.post(reverse("deal-schedule-change-answer", args=(deal.pk, "accept")))
+            assert answer.status_code == 200, answer.content
+
+        # The old time has passed; the new one, seven hours later, has not.
+        self.pickup_passed()
+        self.deal.refresh_from_db()
+        effective = self.deal.effective_pickup_at
+        assert effective == self.deal.agreed_pickup_at + timedelta(minutes=420)
+        self.assert_refused("pickup_time_not_reached")
+
+        staff_login(self.client, self.ops)
+        html = self.client.get(
+            reverse("admin_console:problem-detail", args=(problem.pk,))
+        ).content.decode()
+        assert date_format(timezone.localtime(effective), "d M Y, H:i") in html
+        detail = self.api.get(reverse("admin-deal-detail", args=(self.deal.pk,))).json()
+        assert datetime.fromisoformat(detail["agreed_pickup_at"]) == effective
+
+        self.pickup_passed(minutes=421)
+        assert self.record().status_code == 200
+        self.deal.refresh_from_db()
+        assert self.deal.no_show_party == "traveler"
 
 
 # ---------------------------------------------------------------------------
