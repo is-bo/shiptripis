@@ -558,6 +558,7 @@ def record_no_show(
         plan_settlement,
         read_deal_money,
     )
+    from apps.problems.services import no_show_window
 
     if party not in (Deal.NoShowParty.SENDER, Deal.NoShowParty.TRAVELER):
         raise CancellationError(
@@ -576,16 +577,14 @@ def record_no_show(
                 "recorded_at": deal.no_show_recorded_at,
             }
         refuse_own_subject(admin_actor_id, deal.sender_id, deal.traveler_id)
-        if deal.pickup_confirmed_at is not None:
+        # The members' window, judged on the locked deal and journey so a
+        # pickup confirmation or an applied schedule change cannot slip past it.
+        window = no_show_window(deal, now=at)
+        if not window.allowed:
             raise CancellationError(
-                "A no-show cannot be recorded once pickup was confirmed.",
-                code="pickup_already_confirmed",
-            )
-        if deal.status not in lifecycle.PRE_PICKUP_STATUSES:
-            raise CancellationError(
-                "A no-show can only be recorded on a funded, pre-pickup delivery.",
-                code="deal_not_cancellable",
-                deal_status=deal.status,
+                "A no-show can only be recorded from the pickup time until pickup is confirmed.",
+                code=window.reason,
+                available_at=window.available_at.isoformat() if window.available_at else None,
             )
 
         settle = refund_sender is not False

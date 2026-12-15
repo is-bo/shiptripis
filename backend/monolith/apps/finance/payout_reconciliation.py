@@ -620,6 +620,20 @@ def apply_bank_payout_observation(
             or (not operation and not current.provider_payout_id)
             or not _bank_matches(current, snapshot, bank, allocations)
         ):
+            if (
+                operation and operation.pk == bank.pk
+                and bank.status in ("committed", "unknown") and not bank.provider_object_id
+            ):
+                # Stripe answered for this operation's own key or metadata and
+                # nothing could bind it: recovery would ask forever, unseen. The
+                # hold stops it; `unknown` puts it on the staff work list.
+                from .payout_execution import open_execution_hold
+
+                open_execution_hold(bank.attempt.payout, reason="bank_payout_binding_mismatch")
+                if bank.status == "committed":
+                    mark_operation_unknown(
+                        bank, reason="bank_payout_binding_mismatch", disbursement=current
+                    )
             return "bank_payout_identity_mismatch"
         if current.status == target:
             return "bank_payout_observed"

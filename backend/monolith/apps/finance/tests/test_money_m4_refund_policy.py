@@ -287,6 +287,10 @@ class FullRefundTests(TestCase):
     def setUp(self):
         self.scenario = fund_scenario(self.client, prefix="m4-full")
         record_recipient(self.scenario)
+        # A no-show is recorded only once the pickup time has passed (A6).
+        Deal.objects.filter(pk=self.scenario.deal.pk).update(
+            agreed_pickup_at=timezone.now() - timedelta(minutes=1)
+        )
 
     def test_a_traveler_cancellation_refunds_the_fee_in_full(self):
         money = read_deal_money(self.scenario.deal)
@@ -317,6 +321,10 @@ class SenderNoShowTests(TestCase):
     def setUp(self):
         self.scenario = fund_scenario(self.client, prefix="m4-noshow")
         record_recipient(self.scenario)
+        # A no-show is recorded only once the pickup time has passed (A6).
+        Deal.objects.filter(pk=self.scenario.deal.pk).update(
+            agreed_pickup_at=timezone.now() - timedelta(minutes=1)
+        )
 
     def test_the_default_moves_the_same_money_as_a_late_cancellation(self):
         money = read_deal_money(self.scenario.deal)

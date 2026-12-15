@@ -1899,6 +1899,8 @@ def deals(request):
 
 @capability_required("view_deals")
 def deal_detail(request, pk: int):
+    from .console_problems import no_show_recordable
+
     queryset = _deal_queryset(request).prefetch_related(
         Prefetch(
             "events",
@@ -1931,9 +1933,7 @@ def deal_detail(request, pk: int):
             "schedule_changes": _deal_schedule_changes(deal),
             "notes": notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
             "may_record_no_show": has_admin_permission(request.user, "record_no_show")
-            and not deal.no_show_party
-            and deal.pickup_confirmed_at is None
-            and deal.status in (Deal.Status.FUNDED, Deal.Status.PICKUP_READY),
+            and no_show_recordable(deal),
         },
     )
 
@@ -2828,6 +2828,10 @@ def payouts(request):
         queryset = queryset.filter(
             Q(status=Payout.Status.FAILED)
             | Q(status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL)
+        )
+    elif request.GET.get("unresolved") == "1":
+        queryset = queryset.filter(
+            pk__in=worklist.rows("unresolved_payouts", request.user).values("pk")
         )
     else:
         queryset = _filter_choice(queryset, request)

@@ -42,7 +42,7 @@
         <div><dt>Reported</dt><dd>{{ problem.created_at|date:"d M Y, H:i" }}</dd></div>
         {% if problem.stage %}<div><dt>Stage at report</dt><dd>{{ problem.get_stage_display }}</dd></div>{% endif %}
         <div><dt>Delivery state</dt><dd>{{ deal.get_status_display }}</dd></div>
-        <div><dt>Agreed pickup</dt><dd>{{ deal.agreed_pickup_at|date:"d M Y, H:i"|default:"Not recorded" }}</dd></div>
+        <div><dt>Agreed pickup</dt><dd>{{ deal.effective_pickup_at|date:"d M Y, H:i"|default:"Not recorded" }}</dd></div>
         <div><dt>Pickup confirmed</dt><dd>{{ deal.pickup_confirmed_at|date:"d M Y, H:i"|default:"Not yet" }}</dd></div>
       </dl>
       {% if can_view_photo %}

@@ -403,6 +403,7 @@ class AdminDealSerializer(serializers.ModelSerializer):
     event_count = serializers.IntegerField(read_only=True)
     dispute_count = serializers.IntegerField(read_only=True)
     payout_status = serializers.SerializerMethodField()
+    agreed_pickup_at = serializers.DateTimeField(source="effective_pickup_at", read_only=True)
 
     class Meta:
         model = Deal

@@ -81,4 +81,11 @@ Independent review of `a68299cf` complete. All 21 review items passed CI, includ
 ## Review of 52126f36 (taken over by Claude from Astra on 2026-12-14)
 
 Eight problems from the latest independent review. One PR each into `next-phase`; #190 merges last.
+
 - [x] A1. Keep pending payout deadlines when the sweep runs (#191)
+- [x] A5. Recover the agreed pickup of older deals at funding (#192)
+- [x] A7. Refresh a replacement payout account before the traveler confirms (#195)
+- [x] A4. Release closed chargeback holds for retention and audited staff clearance (#194)
+- [x] A2. Keep unknown payouts unknown after a credentials error (#193)
+- [x] A3. Surface bank payouts Stripe created but we could not bind (#196)
+- [x] A6. Apply the member no-show window to staff (#197)

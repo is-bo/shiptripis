@@ -16,11 +16,12 @@ from apps.finance.models import Payout, ScheduledJob, StripePayoutAccount
 from apps.finance.payout_accounts import _bind, retire_account
 from apps.finance.payout_destination import (
     approve_change,
+    confirm_change,
     destination_change,
     review_change,
 )
 from apps.finance.payout_domain import confirm_instruction
-from apps.finance.providers.base import ProviderUnavailable
+from apps.finance.providers.base import ProviderNotConfigured, ProviderUnavailable
 from .test_phase8fh2_accounts import ready_snapshot
 
 from .payout_execution_harness import (
@@ -39,15 +40,15 @@ def enabled():
         yield
 
 
-def replace_account(scenario, payout, old):
+def replace_account(scenario, payout, old, provider_account_id="acct_newDestination9876"):
     retire_account(
         actor=scenario.admin, account_id=old.pk, reason="New country declaration"
     )
     account = StripePayoutAccount.objects.get(pk=old.pk)
     account.pk = None
     account.public_reference = uuid4()
-    account.provider_account_id = "acct_newDestination9876"
-    account.creation_operation_key = "replacement"
+    account.provider_account_id = provider_account_id
+    account.creation_operation_key = f"replacement:{provider_account_id}"
     account.external_account_id = "ba_newDestination4321"
     account.active = True
     account.status, account.status_reason = "ready", ""
@@ -241,7 +242,10 @@ def test_hold_even_if_later_cleared_invalidates_decision():
     with pytest.raises(ValidationError):
         approve(scenario, payout, confirmation)
     clear_hold(
-        actor=scenario.admin, hold_id=hold.pk, expected_generation=hold.generation
+        actor=scenario.admin,
+        payout_id=payout.pk,
+        hold_id=hold.pk,
+        expected_generation=hold.generation,
     )
     with pytest.raises(ValidationError):
         approve(scenario, payout, confirmation)
@@ -339,6 +343,167 @@ def test_approval_revalidates_after_readiness_refresh(monkeypatch, change):
     assert payout.active_instruction_version.stripe_account_id == old.pk
     assert not payout.instruction_amendments.exists()
     assert not AdminAuditLog.objects.filter(action="payout.instruction_amended").exists()
+
+
+def stale(account):
+    checked = timezone.now() - timedelta(minutes=16)
+    StripePayoutAccount.objects.filter(pk=account.pk).update(readiness_checked_at=checked)
+    return checked
+
+
+def provider(monkeypatch, retrieve):
+    gateway = Mock()
+    gateway.retrieve_account.side_effect = retrieve
+    monkeypatch.setattr("apps.finance.payout_accounts.get_connect_gateway", lambda: gateway)
+    return gateway
+
+
+def member(user, payout):
+    client = APIClient()
+    client.force_authenticate(user)
+    return client, f"/api/payouts/{payout.public_reference}"
+
+
+def shown(client, url):
+    data = client.get(url).data["destination_change"]
+    return {key: data[key] for key in ("version_id", "expected_state_version")}
+
+
+def test_member_refreshes_a_stale_replacement_outside_locks(monkeypatch):
+    from django.db import connection
+
+    scenario, payout, old, account = replacement()
+    depth = len(connection.atomic_blocks)
+
+    def retrieve(account_id):
+        assert len(connection.atomic_blocks) == depth
+        return ready_snapshot(
+            account_id=account_id, eur_bank_account_id=account.external_account_id
+        )
+
+    gateway = provider(monkeypatch, retrieve)
+    client, url = member(scenario.traveler, payout)
+    stale(account)
+    body = shown(client, url)
+    assert shown(client, url) == body
+    gateway.retrieve_account.assert_called_once_with(account.provider_account_id)
+    stale(account)
+    response = client.post(url + "/confirm-destination", body, format="json")
+    assert response.status_code == 200 and response.data["destination_change"]["confirmed"]
+    assert gateway.retrieve_account.call_count == 2
+    confirmation = payout.instruction_confirmations.get()
+    payout.refresh_from_db()
+    assert payout.active_instruction_version.stripe_account_id == old.pk
+    approve(scenario, payout, confirmation)
+    payout.refresh_from_db()
+    assert payout.active_instruction_version.stripe_account_id == account.pk
+
+
+def test_fresh_replacement_is_not_fetched_again(monkeypatch):
+    scenario, payout, _, _ = replacement()
+    gateway = provider(monkeypatch, ProviderUnavailable("Offline"))
+    client, url = member(scenario.traveler, payout)
+    body = shown(client, url)
+    assert client.post(url + "/confirm-destination", body, format="json").status_code == 200
+    assert client.get(url).data["destination_change"]["confirmed"]
+    gateway.retrieve_account.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", ["unavailable", "not_configured", "not_ready"])
+def test_failed_refresh_refuses_confirmation_and_changes_nothing(monkeypatch, failure):
+    scenario, payout, old, account = replacement()
+    errors = {
+        "unavailable": ProviderUnavailable("Offline"),
+        "not_configured": ProviderNotConfigured("No key"),
+    }
+
+    def retrieve(account_id):
+        if failure in errors:
+            raise errors[failure]
+        return ready_snapshot(
+            account_id=account_id,
+            eur_bank_account_id=account.external_account_id,
+            payouts_enabled=False,
+        )
+
+    gateway = provider(monkeypatch, retrieve)
+    client, url = member(scenario.traveler, payout)
+    body = shown(client, url)
+    checked = stale(account)
+    assert client.post(url + "/confirm-destination", body, format="json").status_code == 409
+    response = client.get(url)
+    assert response.status_code == 200 and "destination_change" not in response.data
+    account.refresh_from_db()
+    if failure in errors:
+        # The outage leaves the readiness stale, so the read tried again.
+        assert gateway.retrieve_account.call_count == 2
+        assert account.readiness_checked_at == checked
+    else:
+        gateway.retrieve_account.assert_called_once()
+        assert account.status != "ready"
+    before = (payout.state_version, payout.status, payout.block_reason)
+    payout.refresh_from_db()
+    assert before == (payout.state_version, payout.status, payout.block_reason)
+    assert payout.active_instruction_version.stripe_account_id == old.pk
+    assert not payout.instruction_confirmations.exists()
+
+
+@pytest.mark.parametrize("change", ["replaced", "retired", "other_account", "hold", "amount"])
+def test_member_confirmation_revalidates_after_readiness_refresh(monkeypatch, change):
+    from apps.finance.payout_domain import open_hold, revise_amount_locked
+
+    scenario, payout, old, account = replacement()
+    client, url = member(scenario.traveler, payout)
+    body = shown(client, url)
+    stale(account)
+
+    def retrieve(account_id):
+        if change == "replaced":
+            replace_account(scenario, payout, account, "acct_thirdDestination5555")
+        elif change == "retired":
+            retire_account(actor=scenario.admin, account_id=account.pk, reason="Wrong country")
+        elif change == "hold":
+            open_hold(actor=scenario.admin, payout_id=payout.pk, kind="manual",
+                      reason_code="check", source_reference="refresh")
+        elif change == "amount":
+            locked = Payout.objects.get(pk=payout.pk)
+            revise_amount_locked(locked, amount=locked.amount_eur_cents - 1,
+                                 settlement_reference="refresh", reason_code="settlement")
+        return ready_snapshot(
+            account_id="acct_other" if change == "other_account" else account_id,
+            eur_bank_account_id=account.external_account_id,
+        )
+
+    gateway = provider(monkeypatch, retrieve)
+    assert client.post(url + "/confirm-destination", body, format="json").status_code == 409
+    gateway.retrieve_account.assert_called_once_with(account.provider_account_id)
+    payout.refresh_from_db()
+    assert payout.active_instruction_version.stripe_account_id == old.pk
+    assert not payout.instruction_confirmations.exists()
+    assert not payout.instruction_amendments.exists()
+
+
+def test_only_the_payout_traveler_can_refresh_or_confirm(monkeypatch):
+    scenario, payout, _, account = replacement()
+    gateway = provider(monkeypatch, ProviderUnavailable("Offline"))
+    body = shown(*member(scenario.traveler, payout))
+    checked = stale(account)
+    for user in (scenario.outsider, scenario.sender):
+        client, url = member(user, payout)
+        assert client.get(url).status_code == 404
+        response = client.post(url + "/confirm-destination", body, format="json")
+        assert response.status_code in (403, 404)
+    with pytest.raises(PermissionDenied):
+        confirm_change(
+            actor=scenario.outsider,
+            payout=payout,
+            new_version_id=payout.active_instruction_version.method.current_version_id,
+            expected_state_version=payout.state_version,
+        )
+    gateway.retrieve_account.assert_not_called()
+    account.refresh_from_db()
+    assert account.readiness_checked_at == checked
+    assert not payout.instruction_confirmations.exists()
 
 
 def test_consent_binds_both_destinations_and_amount():
