@@ -886,8 +886,9 @@ def _send_transfers(plan: DispatchPlan, *, gateway) -> str:
             results.append(f"transfer_unknown:{safe_reason(exc)}")
             continue
         except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
-            # Stripe validated and refused before executing. This is the one
-            # case where the reservation may safely be handed back.
+            # Stripe refused before executing, or never got the request, and
+            # no earlier request carries this key. This is the one case where
+            # the reservation may safely be handed back.
             apply_transfer_rejected(operation, reason=safe_reason(exc))
             results.append(f"transfer_rejected:{safe_reason(exc)}")
             continue
@@ -916,19 +917,21 @@ def _recover_unknown_transfer(operation, *, gateway) -> str:
                 idempotency_key=operation.idempotency_key,
                 metadata=_operation_metadata(operation, payout),
             )
-        except ProviderUnavailable as exc:
-            raise PayoutDeferred(
-                "Stripe is still unavailable for this recovery.",
-                code=f"recover_{exc.code}"[:64],
-                delay=timedelta(minutes=10),
-            ) from exc
-        except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
+        except ProviderCheckoutRejected as exc:
             # Past the point of ambiguity: an idempotent replay that Stripe
             # rejects outright means no Transfer was created under this key.
             from .payout_reconciliation import apply_transfer_rejected
 
             apply_transfer_rejected(operation, reason=safe_reason(exc))
             return f"transfer_rejected:{safe_reason(exc)}"
+        except ProviderError as exc:
+            # An outage, refused credentials or a wrong configuration stop
+            # this replay but say nothing about the first request.
+            raise PayoutDeferred(
+                "Stripe could not answer this recovery.",
+                code=f"recover_{exc.code}"[:64],
+                delay=timedelta(minutes=10),
+            ) from exc
         apply_transfer_accepted(operation, snapshot)
         return "transfer_recovered_by_replay"
 
@@ -1187,17 +1190,18 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
                 idempotency_key=operation.idempotency_key,
                 metadata=_operation_metadata(operation, payout),
             )
-        except ProviderUnavailable as exc:
-            raise PayoutDeferred(
-                "Stripe is still unavailable for this recovery.",
-                code=f"recover_{exc.code}"[:64],
-                delay=timedelta(minutes=10),
-            ) from exc
-        except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
+        except ProviderCheckoutRejected as exc:
             apply_bank_payout_rejected(
                 operation, disbursement, reason=safe_reason(exc)
             )
             return f"bank_payout_rejected:{safe_reason(exc)}"
+        except ProviderError as exc:
+            # As for a Transfer: the bank payout may exist, so it stays unknown.
+            raise PayoutDeferred(
+                "Stripe could not answer this recovery.",
+                code=f"recover_{exc.code}"[:64],
+                delay=timedelta(minutes=10),
+            ) from exc
         return apply_bank_payout_accepted(operation, disbursement, snapshot, gateway=gateway)
 
     found = gateway.find_bank_payout_by_metadata(
