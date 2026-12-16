@@ -92,6 +92,7 @@
       </dl>
       {% if review.may.reveal %}
       <form method="post" class="st-review-reveal" data-once>{% csrf_token %}
+        <label>Reason for access <input name="reason" required maxlength="500"></label>
         <button name="action" value="reveal" type="submit" class="st-button-quiet">Show full details</button>
         <span class="st-muted">Recorded in the audit log.</span>
       </form>

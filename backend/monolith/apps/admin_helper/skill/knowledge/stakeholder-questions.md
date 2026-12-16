@@ -69,7 +69,7 @@ See settings-and-helper.md for every setting.
 - Parcels: title, description, category, weight, size, declared value, one photo, pickup and delivery places, handling notes.
 - Locations: coarse place for everyone; exact addresses only for the parties after funding.
 - Recipient (no account): name, email, optional phone, delivery note, collected after funding.
-- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute text, photos and videos.
+- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute notes and photos.
 - Money: payment and refund records, provider references, ledger, payout records. Payout destination for DZD: CCP account numbers and a cheque photo, numbers encrypted.
 - Technical: a push token per phone, audit rows of staff actions, AI helper call log (30 days).
 - Cards: Wassla never handles card numbers. The sender pays on the provider's hosted page.
@@ -96,11 +96,14 @@ See admin-console.md for the role table.
 <!-- src: apps/admin_panel/permissions.py, apps/discovery/profiles.py -->
 
 ## How long is data kept? Can a user delete their account?
-- Yes: Profile > "Delete account" in the app, or the /delete-account web page (steps and an email route). It waits until nothing is open, then erases the person's details at once; records others and the law rely on stay without them (see accounts-and-verification). Other privacy requests (access, correction) go to the support mailbox on the website (see legal pages below). The privacy page says retention periods are not yet decided and will be published before launch.
+- Use Profile > "Delete account" in the app or the /delete-account web page (see accounts-and-verification). Direct access and correction requests to the support mailbox on the website.
 - Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; unclaimed parcel photos are reclaimable after 48 hours; notifications, audit rows and ledger rows are never deleted.
-- Financial, safety and dispute records are kept (the privacy page says they may need to stay for legal reasons).
-- There is no data-retention policy in the code. The public privacy page states no retention periods. Say so, and say that it is an open business decision.
-<!-- src: finance/management/commands/prune_scheduled_jobs.py, admin_helper/calls.py, notifications/management/commands/prune_push_devices.py, config/settings/base.py, web/privacy.html -->
+- Financial, safety and dispute records may remain for legal reasons.
+- You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.
+- Vous pouvez joindre des notes et des photos fixes à un litige. Nous conservons normalement les photos de livraison, les messages, les justificatifs de paiement et les coordonnées du dossier pendant 90 jours après la clôture de la dernière livraison, du dernier incident, litige, remboursement ou versement lié au dossier. Chaque délai peut être prolongé. En cas de paiement par carte, nous conservons ces données au moins 180 jours après le dernier paiement par carte. Un dossier en cours, une contestation bancaire ou une obligation de conservation peut retarder leur suppression.
+- يمكنك إرفاق ملاحظات وصور ثابتة بالنزاع. نحتفظ عادةً بصور التوصيل والمحادثات وإثباتات الدفع وبيانات التواصل الخاصة بالملف لمدة 90 يومًا بعد إغلاق آخر عملية توصيل أو بلاغ أو نزاع أو استرداد أو تحويل أرباح مرتبط بالملف. قد تطول كل مدة. عند الدفع بالبطاقة، نحتفظ بهذه البيانات لمدة 180 يومًا على الأقل بعد آخر دفعة بالبطاقة. قد يتأخر الحذف بسبب ملف مفتوح أو اعتراض على عملية دفع أو أمر بحفظ البيانات.
+- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
+<!-- src: core/retention_policy.py, finance/management/commands/prune_scheduled_jobs.py, admin_helper/calls.py, notifications/management/commands/prune_push_devices.py, config/settings/base.py, web/privacy.html -->
 
 ## What security measures protect the system? (in plain words)
 - Staff sign-in: password plus a 6-digit code from an authenticator app, every time. 5 wrong codes lock the second step for 15 minutes. 10 one-time recovery codes. Sensitive steps (change a role, reset two-step, create an AI key) need a code entered in the last 10 minutes. The staff data interface answers only inside a verified console session.
@@ -123,7 +126,7 @@ See admin-console.md for the role table.
 - Delivery code: belongs to the recipient; the traveler cannot get it; locked 30 minutes after pickup.
 - Money held: the sender pays before pickup; payout waits 48 hours after delivery; a dispute freezes payout.
 - Blind two-way reviews (1 to 5, 14-day window, hidden until both rate or the window ends) plus staff moderation of reported reviews.
-- Reports: problem reports, no-show reports (staff decide), disputes with photo and video evidence.
+- Reports: problem reports, no-show reports (staff decide), disputes with notes and photos.
 - Sender declarations: five ticks (description accurate, item legal, no prohibited goods, value accurate, customs understood).
 - Staff can ban a user, hide a profile, pause a journey.
 - Not claimed by the app: insurance or a guarantee. The home page says these checks "are not an insurance policy".
@@ -214,7 +217,7 @@ See problems-and-disputes.md and money.md.
 |---|---|---|
 | Home (`/en/`, `/fr/`, `/ar/`) | What Wassla is, how it works, trust statement | Live in three languages |
 | Terms of Service | Use, matching, payment and 48-hour protection, handoffs, cancellations, disputes, ratings | Draft, marked "Review required before launch"; needs French, EU and Algerian legal review; English only |
-| Privacy Policy | Data used, why, sharing, rights | Draft; retention periods deliberately not stated; English only |
+| Privacy Policy | Data used, why, sharing, retention and rights | Subject to legal review |
 | Prohibited items and acceptable use | Weapons, drugs, counterfeit, live animals, stolen goods, anything illegal in a country on the route; customs responsibility sits with the sender | Draft; not an exhaustive list per country |
 | Support and contact | Four mailboxes: general, safety and disputes, privacy, payments | Addresses are placeholders to replace before launch |
 - The footer says: "Product and policy pages are drafts pending final French, EU and Algerian legal review."
@@ -252,7 +255,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - VAT, sales tax, income tax treatment, invoicing, accounting rules, tax reporting for travelers.
 - Licences: payment institution or e-money licence, money transmitter status, courier or transport licence, customs authority approval. The terms only say funds are held pending delivery and this is not a regulatory or custody guarantee.
 - Insurance: any cover of parcels, liability or cyber (the app states it is not insurance).
-- Legal review outcome, final terms and privacy text, effective dates, retention periods, data protection officer, GDPR registration or Algerian data-law filings.
+- Legal review outcome, final terms and privacy text, effective dates, live retention settings, data protection officer, GDPR registration or Algerian data-law filings.
 - Pricing outside the app: partner deals, discounts, promotions.
 - Security audits, penetration tests, certifications.
 - Support staffing, response times (the app promises none; "less than a day" for ID review is only app text), verified support mailboxes.

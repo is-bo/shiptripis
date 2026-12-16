@@ -40,6 +40,7 @@
     </div>
     {% endif %}
   </header>
+  {% include "admin/console/_preservation.html" %}
 
   {% if person.is_banned or not person.is_active %}
   <div class="st-alert st-alert-bad" role="status">

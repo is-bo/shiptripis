@@ -700,6 +700,34 @@ class PushPublicationTests(TestCase):
         )
 
     @patch("apps.core.redis_bus.get_client")
+    def test_lower_boost_notification_carries_no_price(self, get_client):
+        recorder = _RedisRecorder()
+        get_client.return_value = recorder
+        for language, title in (
+            ("en", "Review your total"),
+            ("fr", "Vérifiez votre total"),
+            ("ar", "راجع المبلغ الإجمالي"),
+        ):
+            user = _user(f"total-{language}@example.com", language)
+            self._device(user, f"total-{language}")
+            event = f"total-{language}"
+            Notification.objects.create(
+                recipient=user, channel="offer.updated", event_id=event,
+            )
+            enqueue_fcm_for_event(
+                channel="offer.updated", event_id=event, targets=[user.pk],
+                payload={
+                    "kind": "offer_total_changed", "status": "offer_total_changed",
+                    "match_id": 7, "offer_id": 4, "traveler_total_minor": 12345,
+                },
+            )
+            payload = json.loads(recorder.entries[-1][1]["payload"])
+            self.assertEqual(payload["title"], title)
+            self.assertNotIn("traveler_total_minor", payload["data"])
+            self.assertNotIn("12345", payload["body"])
+            self.assertEqual(str(payload["data"]["match_id"]), "7")
+
+    @patch("apps.core.redis_bus.get_client")
     def test_kyc_decision_copy_matches_status_and_language(self, get_client):
         recorder = _RedisRecorder()
         get_client.return_value = recorder

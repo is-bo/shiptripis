@@ -168,6 +168,7 @@
         <p class="st-muted st-decision-note">Asking for a new upload and rejecting both send your reason, and both let them submit again. Every decision is audited.</p>
         <form method="post" action="#st-decision-head" class="st-form">{% csrf_token %}
           {{ form.non_field_errors }}
+          {% if kind != 'kyc' %}{{ form.expected_leg_revision }}{{ form.expected_leg_revision.errors }}{% endif %}
           <div class="st-field">
             <label for="{{ form.reason.id_for_label }}">Reason, required unless you approve</label>
             {{ form.reason }}

@@ -270,7 +270,11 @@ class AppTextField extends StatelessWidget {
             hintText: hint,
             prefixIcon: prefixIcon == null
                 ? null
-                : Icon(prefixIcon, size: 19, color: c.textTertiary),
+                : Icon(
+                    prefixIcon,
+                    size: AppIconSize.medium,
+                    color: c.textTertiary,
+                  ),
             suffixIcon: unit == null ? suffix : _FieldUnit(label: unit!),
             // A unit is text, and text has to line up with the number beside
             // it. The default 48pt minimum turns the slot into a tap target
@@ -361,7 +365,7 @@ class _FieldLabel extends StatelessWidget {
         ),
         if (isRequired)
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 3),
+            padding: const EdgeInsetsDirectional.only(start: AppSpace.xs),
             child: ExcludeSemantics(
               child: Text(
                 '*',
@@ -456,7 +460,11 @@ class AppSelectField extends StatelessWidget {
                   child: Row(
                     children: [
                       if (icon != null) ...[
-                        Icon(icon, size: 19, color: c.textTertiary),
+                        Icon(
+                          icon,
+                          size: AppIconSize.medium,
+                          color: c.textTertiary,
+                        ),
                         const SizedBox(width: AppSpace.md),
                       ],
                       Expanded(
@@ -477,7 +485,7 @@ class AppSelectField extends StatelessWidget {
                             if (secondary != null && hasValue)
                               Padding(
                                 padding: const EdgeInsets.only(
-                                  top: AppSpace.xxs,
+                                  top: AppSpace.xs,
                                 ),
                                 child: Text(
                                   secondary!,
@@ -492,7 +500,11 @@ class AppSelectField extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpace.sm),
-                      Icon(trailingIcon, size: 20, color: c.textTertiary),
+                      Icon(
+                        trailingIcon,
+                        size: AppIconSize.medium,
+                        color: c.textTertiary,
+                      ),
                     ],
                   ),
                 ),
@@ -576,6 +588,14 @@ class AppSegmentedChoice<T> extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
+    final labelSize = MediaQuery.textScalerOf(
+      context,
+    ).scale(text.labelLarge!.fontSize!);
+    // Keep a short word per segment readable at large text scales.
+    final available =
+        MediaQuery.sizeOf(context).width - 2 * (AppSpace.gutter + AppSpace.xs);
+    final stack = available < options.length * labelSize * 6;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -592,15 +612,18 @@ class AppSegmentedChoice<T> extends StatelessWidget {
           const SizedBox(height: AppSpace.sm),
         ],
         Container(
-          padding: const EdgeInsets.all(3),
+          padding: const EdgeInsets.all(AppSpace.xs),
           decoration: BoxDecoration(
             color: c.surfaceSunken,
             borderRadius: AppRadius.rMd,
           ),
-          child: Row(
+          child: Flex(
+            direction: stack ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
             children: [
               for (final option in options)
-                Expanded(
+                Flexible(
+                  fit: stack ? FlexFit.loose : FlexFit.tight,
                   child: Semantics(
                     button: true,
                     enabled: enabled,
@@ -617,7 +640,9 @@ class AppSegmentedChoice<T> extends StatelessWidget {
                           onTap: enabled ? () => onSelect(option.value) : null,
                           borderRadius: AppRadius.rSm,
                           child: Container(
-                            height: AppSpace.minTapTarget - 4,
+                            constraints: const BoxConstraints(
+                              minHeight: AppSpace.minTapTarget,
+                            ),
                             alignment: Alignment.center,
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpace.sm,
@@ -628,7 +653,7 @@ class AppSegmentedChoice<T> extends StatelessWidget {
                                 if (option.icon != null) ...[
                                   Icon(
                                     option.icon,
-                                    size: 17,
+                                    size: AppIconSize.small,
                                     color: !enabled
                                         ? c.textTertiary
                                         : option.value == selected
@@ -638,24 +663,15 @@ class AppSegmentedChoice<T> extends StatelessWidget {
                                   const SizedBox(width: AppSpace.sm),
                                 ],
                                 Flexible(
-                                  // Shrink-to-fit rather than ellipsise.
-                                  // These labels are the choice itself, and a
-                                  // language picker that offers "França..."
-                                  // at large text scale has failed at the one
-                                  // thing it exists to do. `scaleDown` never
-                                  // enlarges, so nothing changes at 1x.
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      option.label,
-                                      maxLines: 1,
-                                      style: text.labelLarge?.copyWith(
-                                        color: !enabled
-                                            ? c.textTertiary
-                                            : option.value == selected
-                                            ? c.textPrimary
-                                            : c.textSecondary,
-                                      ),
+                                  child: Text(
+                                    option.label,
+                                    textAlign: TextAlign.center,
+                                    style: text.labelLarge?.copyWith(
+                                      color: !enabled
+                                          ? c.textTertiary
+                                          : option.value == selected
+                                          ? c.textPrimary
+                                          : c.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -711,7 +727,7 @@ class AppCheckTile extends StatelessWidget {
   });
 
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
   final String title;
   final String? subtitle;
   final String? errorText;
@@ -723,13 +739,16 @@ class AppCheckTile extends StatelessWidget {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
+    final change = onChanged;
+    final toggle = change == null ? null : () => change(!value);
     return Semantics(
       checked: value,
+      enabled: change != null,
       label: title,
-      onTap: () => onChanged(!value),
+      onTap: toggle,
       child: ExcludeSemantics(
         child: InkWell(
-          onTap: () => onChanged(!value),
+          onTap: toggle,
           borderRadius: AppRadius.rSm,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
@@ -737,13 +756,13 @@ class AppCheckTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: 26,
-                  height: 26,
+                  width: AppSpace.minTapTarget,
+                  height: AppSpace.minTapTarget,
                   child: Checkbox(
                     value: value,
-                    onChanged: (v) => onChanged(v ?? false),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+                    onChanged: change == null
+                        ? null
+                        : (v) => change(v ?? false),
                   ),
                 ),
                 const SizedBox(width: AppSpace.md),
@@ -754,7 +773,7 @@ class AppCheckTile extends StatelessWidget {
                       Text(title, style: text.bodyMedium),
                       if (subtitle != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.xxs),
+                          padding: const EdgeInsets.only(top: AppSpace.xs),
                           child: Text(
                             subtitle!,
                             style: text.bodySmall?.copyWith(
@@ -767,12 +786,17 @@ class AppCheckTile extends StatelessWidget {
                           padding: const EdgeInsets.only(top: AppSpace.xs),
                           child: GestureDetector(
                             onTap: onLink,
-                            child: Text(
-                              linkLabel!,
-                              style: text.labelMedium?.copyWith(
-                                color: c.brandInk,
-                                decoration: TextDecoration.underline,
-                                decorationColor: c.brandInk,
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              constraints: AppSpace.tapConstraints,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                linkLabel!,
+                                style: text.labelMedium?.copyWith(
+                                  color: c.brandInk,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: c.brandInk,
+                                ),
                               ),
                             ),
                           ),
@@ -883,7 +907,7 @@ class AppAmountField extends StatelessWidget {
 ///
 /// The request form built this control by hand — two `IconButton.outlined`s in
 /// a `Row` either side of an [AppAmountField], each nudged down by a hard-coded
-/// `EdgeInsets.only(top: 8)`. That row aligned on `CrossAxisAlignment.start`,
+/// `EdgeInsets.only(top: AppSpace.sm)`. That row aligned on `CrossAxisAlignment.start`,
 /// and the amount field carries its own label above the input box. So the
 /// buttons started 8 points below the top of the *label* while the input box
 /// started below the whole label line: on a phone the two circles sat visibly
@@ -1312,10 +1336,21 @@ class AppStepIndicator extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final showLabels = constraints.maxWidth / steps.length >= 78;
-          return Row(
+          final labelSize = MediaQuery.textScalerOf(
+            context,
+          ).scale(text.labelSmall!.fontSize!);
+          final columns =
+              showLabels && constraints.maxWidth / steps.length < labelSize * 6
+              ? (steps.length / 2).ceil()
+              : (constraints.maxWidth / AppSpace.minTapTarget).floor().clamp(
+                  1,
+                  steps.length,
+                );
+          return Wrap(
             children: [
               for (var i = 0; i < steps.length; i++)
-                Expanded(
+                SizedBox(
+                  width: constraints.maxWidth / columns,
                   // Only a step the form offers gets an identity of its own.
                   // Wrapping the whole row in `ExcludeSemantics` announced the
                   // progress correctly and threw the navigation away with it.
@@ -1329,11 +1364,13 @@ class AppStepIndicator extends StatelessWidget {
                             ? () => onStepTapped!.call(i)
                             : null,
                         behavior: HitTestBehavior.opaque,
-                        child: Padding(
+                        child: Container(
+                          constraints: AppSpace.tapConstraints,
                           padding: EdgeInsetsDirectional.only(
                             end: i == steps.length - 1 ? 0 : AppSpace.sm,
                           ),
                           child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
@@ -1349,8 +1386,6 @@ class AppStepIndicator extends StatelessWidget {
                                 const SizedBox(height: AppSpace.sm),
                                 Text(
                                   steps[i],
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: text.labelSmall?.copyWith(
                                     color: i == currentIndex
                                         ? c.textPrimary

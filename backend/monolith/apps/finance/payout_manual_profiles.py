@@ -2,13 +2,17 @@
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 
 from apps.admin_panel.permissions import refuse_own_subject
 from apps.admin_panel.services import record_admin_action
+from .payout_evidence_retention import require_available_evidence
 from .models import (
     DzdPayoutProfileRevision,
+    Payout,
+    PayoutEvidence,
     PayoutProfileReview,
     PayoutIdentityAttestation,
     TravelerPayoutMethod,
@@ -99,6 +103,15 @@ REVIEW_DECISIONS = {
 }
 
 
+def _require_document(profile):
+    evidence = PayoutEvidence.objects.select_for_update(no_key=True).filter(
+        pk=profile.evidence_id, upload_state="complete"
+    ).first()
+    if not evidence:
+        raise ValidationError("Full crossed cheque evidence required.")
+    require_available_evidence(evidence)
+
+
 @transaction.atomic
 def _record_profile_review(
     *, actor, reference, approve=None, accept_name_difference=False, decision=None
@@ -129,8 +142,7 @@ def _record_profile_review(
         pk=profile.method_id
     )
     refuse_own_subject(actor.pk, method.traveler_id)
-    if not profile.evidence_id or profile.evidence.upload_state != "complete":
-        raise ValidationError("Full crossed cheque evidence required.")
+    _require_document(profile)
     result = profile_name_consistency(actor=actor, profile=profile)
     identity = (
         PayoutIdentityAttestation.objects.filter(
@@ -215,9 +227,27 @@ def review_profile(
 
 
 @sensitive_variables()
-def reveal_profile(*, actor, reference):
+@transaction.atomic
+def reveal_profile(*, actor, reference, reason=""):
     require_capabilities(actor, "view_payout_sensitive", "view_payouts")
-    profile = DzdPayoutProfileRevision.objects.get(public_reference=reference)
+    profile = DzdPayoutProfileRevision.objects.select_related("method").get(public_reference=reference)
+    refuse_own_subject(actor.pk, profile.method.traveler_id)
+    # Only a retained payout can authorize access independently of the photo.
+    payouts = Payout.objects.filter(
+        Q(active_instruction_version__dzd_profile_revision=profile)
+        | Q(dzd_profile_revision=profile)
+        | Q(method_version__dzd_profile_revision=profile)
+        | Q(attempts__instruction_version__dzd_profile_revision=profile),
+        traveler_id=profile.method.traveler_id, method=Payout.Method.MANUAL, payout_currency="DZD",
+    )
+    sender = payouts.filter(deal__sender_id=actor.pk).values_list("deal__sender_id", flat=True).first()
+    refuse_own_subject(actor.pk, sender)
+    reason = reason.strip()
+    if payouts.filter(status=Payout.Status.PAID).exists():
+        if not reason or len(reason) > 500:
+            raise ValidationError("Give a reason to view a settled payout’s bank details.")
+    elif profile.evidence_id:
+        _require_document(profile)
     values = {}
     for field in ("first_name", "last_name", "ccp_number", "ccp_key", "rip"):
         context = dict(
@@ -235,5 +265,8 @@ def reveal_profile(*, actor, reference):
             values[field] = decrypt(
                 profile.rip_encrypted, **{**context, "field": "nip"}
             )
-    record_admin_action(actor=actor, action="payout_profile.revealed", target=profile)
+    record_admin_action(
+        actor=actor, action="payout_profile.revealed", target=profile, reason=reason,
+        before={"revealed": False}, after={"revealed": True},
+    )
     return values

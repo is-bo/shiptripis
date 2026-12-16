@@ -1,4 +1,4 @@
-"""Throttles for the public reads a guest makes while browsing (plan EGS).
+"""Authentication and public browsing throttles.
 
 Algerian mobile carriers put hundreds of people behind one IPv4 address
 (carrier-grade NAT), so on a public read a per-address bucket is shared by
@@ -11,11 +11,62 @@ and `user` rates.
 
 from __future__ import annotations
 
+import re
+from hashlib import sha256
+
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from rest_framework.throttling import (
     AnonRateThrottle,
     ScopedRateThrottle,
+    SimpleRateThrottle,
     UserRateThrottle,
 )
+
+
+class AccountEmailThrottle(SimpleRateThrottle):
+    """Count the same address across networks without storing an email in cache."""
+
+    def get_cache_key(self, request, view):
+        data = request.data
+        email = data.get("email") if isinstance(data, dict) else None
+        if not isinstance(email, str) or not email.strip():
+            return None
+        digest = sha256(email.strip().lower().encode(errors="surrogatepass")).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": digest}
+
+    @transaction.atomic
+    def allow_request(self, request, view):
+        # Serialize DRF's cache read/modify/write across workers for an existing account.
+        email = request.data.get("email") if isinstance(request.data, dict) else None
+        # This also runs before validation. PostgreSQL text cannot contain NUL or surrogates.
+        if isinstance(email, str) and email.strip() and not re.search(r"[\x00\ud800-\udfff]", email):
+            get_user_model().objects.select_for_update(no_key=True).filter(
+                email=email.strip().lower()
+            ).exists()
+        return super().allow_request(request, view)
+
+    def at_limit(self, request, view):
+        """Read the same rolling window without charging a successful proof."""
+        key = self.get_cache_key(request, view)
+        if key is None or not self.rate:
+            return False
+        cutoff = self.timer() - self.duration
+        return sum(t > cutoff for t in self.cache.get(key, [])) >= self.num_requests
+
+
+class LoginAccountThrottle(AccountEmailThrottle):
+    scope = "login_account"
+
+
+class ResetAccountThrottle(AccountEmailThrottle):
+    scope = "password_reset_account"
+
+
+class ResetEmailThrottle(ResetAccountThrottle):
+    """Bound mail delivery independently of guesses, even for unknown addresses."""
+
+    cache_format = "send_" + ResetAccountThrottle.cache_format
 
 
 class GuestRateThrottle(AnonRateThrottle):

@@ -319,6 +319,7 @@ def _invitation():
     owner.refresh_from_db()
     with override_settings(FRONTEND_BASE_URL="https://app.example.invalid"):
         invitation, token = create_admin_invitation(
+            reason="Staffing change",
             actor=owner, email="invitee.sender@example.invalid", role="support"
         )
     message = OutboundMessage.objects.get(key=f"admin_invitation:{invitation.pk}")

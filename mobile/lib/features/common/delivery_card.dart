@@ -104,18 +104,20 @@ class DeliveryCard extends StatelessWidget {
       onTap: onTap,
       accent: needsYou ? c.attention : null,
       notchAt: _notchAt,
-      padding: const EdgeInsetsDirectional.all(AppSpace.lg),
+      padding: AppSpace.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xs,
             children: [
-              Expanded(
-                child: Text(
-                  (isSender ? l.deliveryCardSending : l.deliveryCardCarrying)
-                      .toUpperCase(),
-                  style: AppTypography.eyebrow(context, color: c.textTertiary),
-                ),
+              Text(
+                (isSender ? l.deliveryCardSending : l.deliveryCardCarrying)
+                    .toUpperCase(),
+                style: AppTypography.eyebrow(context, color: c.textTertiary),
               ),
               StatusPill(
                 label: status.label,
@@ -149,7 +151,7 @@ class DeliveryCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     l.deliveryCardWith(counterpartyName!),
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    style: text.bodyMedium?.copyWith(color: c.textSecondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -163,10 +165,10 @@ class DeliveryCard extends StatelessWidget {
                   children: [
                     Text(
                       amountLabel,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                      style: text.bodyMedium?.copyWith(color: c.textSecondary),
                     ),
-                    const SizedBox(height: AppSpace.xxs),
-                    MoneyText(amount, semanticPrefix: amountLabel, size: 16),
+                    const SizedBox(height: AppSpace.xs),
+                    MoneyText(amount, semanticPrefix: amountLabel),
                   ],
                 ),
               ],
@@ -177,7 +179,11 @@ class DeliveryCard extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             Row(
               children: [
-                Icon(Icons.arrow_forward_rounded, size: 15, color: c.attention),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: AppIconSize.small,
+                  color: c.attention,
+                ),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(
@@ -231,17 +237,19 @@ class JourneyCard extends StatelessWidget {
       onTap: onTap,
       accent: legsNeedingProof > 0 ? c.attention : null,
       notchAt: _notchAt,
-      padding: const EdgeInsetsDirectional.all(AppSpace.lg),
+      padding: AppSpace.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xs,
             children: [
-              Expanded(
-                child: Text(
-                  l.journeyLegCount(legCount).toUpperCase(),
-                  style: AppTypography.eyebrow(context, color: c.textTertiary),
-                ),
+              Text(
+                l.journeyLegCount(legCount).toUpperCase(),
+                style: AppTypography.eyebrow(context, color: c.textTertiary),
               ),
               StatusPill(
                 label: status.label,
@@ -262,7 +270,7 @@ class JourneyCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     departureLabel!,
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    style: text.bodyMedium?.copyWith(color: c.textSecondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -272,7 +280,7 @@ class JourneyCard extends StatelessWidget {
               if (capacityKg != null)
                 Text(
                   formatCapacity(context, capacityKg),
-                  style: text.bodySmall?.copyWith(color: c.textSecondary),
+                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
                 ),
             ],
           ),
@@ -280,7 +288,11 @@ class JourneyCard extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             Row(
               children: [
-                Icon(Icons.upload_file_rounded, size: 15, color: c.attention),
+                Icon(
+                  Icons.upload_file_rounded,
+                  size: AppIconSize.small,
+                  color: c.attention,
+                ),
                 const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(

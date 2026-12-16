@@ -19,6 +19,7 @@ from copy import deepcopy
 from datetime import timedelta
 from threading import Barrier, Event
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 
@@ -535,6 +536,50 @@ class GuestPageRaceTests(FinanceConcurrencyTestCase):
 
 class RefundRaceTests(FinanceConcurrencyTestCase):
     prefix = "conc-refund"
+
+    def test_simultaneous_partials_share_one_dinar_rounding_limit(self):
+        from .factories import enable_test_chargily, refundable_deposit
+
+        enable_test_chargily()
+        capture = refundable_deposit("race-dzd", provider="chargily", rate=279_333_333)
+        barrier = Barrier(2)
+
+        def refund(amount):
+            barrier.wait(timeout=10)
+            return request_refund(
+                order_id=capture.order_id, attempt_id=capture.pk, amount_eur_cents=amount,
+                reason="admin", requested_by_id=self.scenario.admin.pk, standalone=True,
+                idempotency_key=uuid4(),
+            ).provider_amount_minor
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(self._in_thread(refund), (1, 999)))
+        assert sum(results) == capture.provider_amount_minor
+
+    def test_simultaneous_staff_replays_create_one_refund_and_one_audit(self):
+        from apps.admin_panel.models import AdminAuditLog
+        from .factories import enable_test_chargily, refundable_deposit
+
+        enable_test_chargily()
+        capture = refundable_deposit("race-replay", provider="chargily")
+        request_id = uuid4()
+        barrier = Barrier(2)
+
+        def refund(_):
+            barrier.wait(timeout=10)
+            return request_refund(
+                order_id=capture.order_id, attempt_id=capture.pk, amount_eur_cents=100,
+                reason="admin", requested_by_id=self.scenario.admin.pk, standalone=True,
+                idempotency_key=request_id,
+            ).pk
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(self._in_thread(refund), range(2)))
+        refund_id = capture.refunds.get().pk
+        assert results == [refund_id, refund_id]
+        assert AdminAuditLog.objects.filter(
+            action="refund.requested", target_id=str(refund_id), actor=self.scenario.admin,
+        ).count() == 1
 
     def test_two_simultaneous_full_refunds_return_the_money_once(self):
         attempt = pay_order_with_mock(Client(), self.order)

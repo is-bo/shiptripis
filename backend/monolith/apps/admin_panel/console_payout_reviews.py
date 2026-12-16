@@ -51,6 +51,7 @@ from apps.finance.models import (
     TravelerPayoutMethod,
 )
 from apps.finance.payout_evidence import CHEQUE_LABELS, read_evidence
+from apps.finance.payout_evidence_retention import EvidenceExpired
 from apps.finance.payout_manual_profiles import (
     REVIEW_DECISIONS,
     approved_profile,
@@ -858,7 +859,8 @@ def payout_review_detail(request, reference):
         try:
             if action == "reveal":
                 revealed = reveal_profile(
-                    actor=request.user, reference=profile.public_reference
+                    actor=request.user, reference=profile.public_reference,
+                    reason=request.POST.get("reason", ""),
                 )
             elif action == "assign":
                 assign_identity_review(
@@ -1002,6 +1004,13 @@ def payout_review_evidence(request, reference):
     try:
         body, mime = read_evidence(
             actor=request.user, reference=profile.evidence.public_reference
+        )
+    except EvidenceExpired as exc:
+        return HttpResponse(
+            exc.message,
+            content_type="text/plain; charset=utf-8",
+            status=410,
+            headers={"Cache-Control": "no-store, private"},
         )
     except (StorageNotConfigured, BotoCoreError, ClientError, ValidationError):
         return HttpResponse(

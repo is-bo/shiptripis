@@ -17,7 +17,7 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 <!-- src: backend/monolith/apps/accounts/serializers.py, views.py, config/settings/base.py, mobile/lib/features/auth/sign_up_screen.dart -->
 
 ## Which sign-in methods exist?
-- Email and password. Wrong details: "Incorrect email or password." Limit 10 tries per minute per network address (kept tight: there is no per-account lockout, so a looser limit has no other bound; it stays at 10 even though many people share an address).
+- Email and password. Wrong details: "Incorrect email or password." Default limits are 10 tries per minute per network address and 20 per hour per email address across networks.
 - Google sign-in and Sign in with Apple: the server has an endpoint for each (`/api/auth/oauth/google`, `/api/auth/oauth/apple`), and the app offers "Continue with Google" and "Continue with Apple" on the sign-in screen, the sign-up screen and the account screen (see "How does browsing without an account work?"). A button shows only when the build is set up for it: Google needs the Google client ids built into the app, Apple needs `APPLE_SIGN_IN_ENABLED=true` and shows on iPhone only (Android offers Google only). A build with neither shows email sign-up only. Both follow one rule:
   - A Google or Apple account already linked signs in to its Wassla account.
   - A token without an email (Apple, when the person did not share it) still signs in to an Apple account already linked; it cannot link or open an account: `email_missing` "Apple account has no verified email." (400). An email the token carries must be one the provider says is verified, else "Google account email is not verified." (Apple: "Apple account email is not verified."). Otherwise, if the email already has an account, the identity is linked to it. If that account never confirmed its email, the provider's proof wins, because whoever opened it never proved they own the address: its password stops working, every signed-in session ends and every phone stops getting its notifications, what was typed at sign-up is replaced as for a new account (name from the provider; phone, region and language from this sign-in; phone tick cleared), and the account becomes verified. The owner can set a password again with "reset password". A confirmed account is linked and nothing of it changes, except an empty name, which takes the provider's name. If no account exists, a new one is made with a password nobody can use, and the email is marked verified. One email can be linked to both Google and Apple.
@@ -40,14 +40,14 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 - After sign-up a 6-digit code is emailed. It is valid 15 minutes and allows 5 tries in total. Limit 10 attempts per hour. These are server environment settings, not on the console.
 - A signed-in member can ask for a new code: `POST /api/auth/verify-email/resend` (limit 5 per hour, server setting `DRF_EMAIL_VERIFY_RESEND_THROTTLE_RATE`). It always answers "done". A verified account is sent nothing; otherwise every older unused code stops working, its email is withdrawn if still waiting, and a fresh code is emailed. The app's code screen has a "Send the code again" button for it, and says only the code in the newest email works. The same screen opens from Profile ("Verify email", shown while the email is not confirmed) and whenever posting a parcel or changing payout setup is refused with `email_verification_required`; the member returns to the form with what they typed still there.
 - Any wrong code or unknown email gives the same answer: "Invalid code." (so nobody can find out which emails exist).
-- Correct code sets "Email verified". Doing it again for a verified account is fine.
+- Correct code sets "Email verified". Even a verified account needs a valid, unused code. Each successful confirmation consumes it.
 - Posting a parcel needs a verified email (V1 specification: sender verification is email-only). Until then creating a delivery request is refused with `email_verification_required` "Confirm your email address first." Changing payout setup needs it too (see money.md). Nothing else checks the tick: browsing, pricing, travelling, ID upload and everything else stay open. Google or Apple sign-up and invited staff accounts are marked verified automatically; signing in with Google or Apple on an unconfirmed account with the same email verifies it (see sign-in methods above).
 - Staff see "Email verified" or "Email not verified" on the person page.
 <!-- src: backend/monolith/apps/accounts/models.py, views.py (VerifyEmailView, ResendVerifyEmailView), social.py, parcels/views.py (DeliveryV1CreateView), console_people.py -->
 
 ## What if a user forgets the password?
 - They enter their email. The answer is always "accepted" (202) even for unknown emails.
-- A 6-digit code is emailed, valid 15 minutes, 5 tries. Limit 5 per hour, shared by asking for a code and using it. Only the newest code counts.
+- A 6-digit code is emailed, valid 15 minutes, 5 tries. Asking for a code and using it share a limit of 5 per hour per network address and 5 per hour per email address. Only the newest code counts.
 - With the code and a new password (same rules as sign-up) the password changes, every other signed-in session ends (refresh tokens revoked, phones stop getting notifications), and the email counts as confirmed, because the code went to it. A security email "password reset completed" is sent. Wrong or used code: "Invalid code." and nothing changes. A sign-in already open keeps working for at most 5 minutes (the access token's life, `JWT_ACCESS_TTL_SECONDS`).
 - Google-only and Apple-only accounts have no password; they can set one this way.
 <!-- src: backend/monolith/apps/accounts/views.py, models.py -->
@@ -74,9 +74,10 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 ## How does a member delete their account?
 - In the app: Profile > "Delete account" (under Sign out). On the web: the page /delete-account (English, French, Arabic) gives the steps and the email route (contact@wassla.eu, subject "Delete my account").
 - It is refused while anything is open, each listed in the app: a delivery not closed, an open dispute, a payout or refund not yet reached them, an open parcel request, a published or under-way trip. The member finishes or cancels those first; deletion never cancels anything or moves money.
+- A preservation order blocks erasure. Google-only accounts must sign in again with the same Google account. The server checks identity and accepts a token issued within the last five minutes.
 - The password is asked when the account has one (`password_incorrect` if wrong). An account with Sign in with Apple confirms with Apple on an iPhone; the server revokes Apple's token first, and if Apple refuses or cannot be reached nothing is deleted. On Android such an account is told to delete from an iPhone or write to support.
 - Deleting is immediate and permanent: every session ends; name, email (replaced by an address that cannot receive mail, so the real email can sign up again), phone, region, language, password, Google and Apple links, sign-in and email codes, push devices, inbox, notification settings, route alerts, public profile and profile photo (the stored image too) are erased; pending emails are cancelled.
-- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat.
+- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat. The case retention periods still apply. See settings-and-helper.
 - Staff accounts cannot be deleted from the app (`staff_account`).
 <!-- src: backend/monolith/apps/accounts/deletion.py, apple_revoke.py, views.py (AccountDeletionView), mobile/lib/features/profile/delete_account_screen.dart, web/delete-account.html -->
 
@@ -137,6 +138,9 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 <!-- src: backend/monolith/apps/admin_panel/verification_inbox.py, services.py, console_forms.py, console_views.py, permissions.py -->
 
 ## What is ticket-proof verification?
+
+If a trip leg changed during review, reload the ticket and verify the updated details before deciding. A ticket uploaded during an edit must be uploaded again against the current trip.
+
 - Every flight leg and every sea leg of a journey needs an approved ticket proof. Road (driving) legs need none. Nobody is exempt. Sea legs are switched off by default.
 - Traveler screen: "Ticket proof". They upload a boarding pass, ticket or booking confirmation per leg. Kind options: Ticket, Boarding pass, Booking. Advice: show name, flight number, date and both airports (ferry: name, company, date, both ports).
 - Limits: JPEG, PNG or WebP, up to 10 MB; file content checked. Upload limit 20 per hour (shared media upload limit). A retry sent with the same one-time key does not duplicate.

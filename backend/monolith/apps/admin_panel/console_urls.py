@@ -12,12 +12,12 @@ from apps.admin_helper import console as helper_console
 
 from . import console_two_step as two_step
 from . import console_views as views
-from .console_account import account_ban
+from .console_account import account_ban, preservation_order
 from .console_discovery import profile_visibility
 from .console_exports import finance_exports
 from .console_identity_checks import identity_check_detail, identity_checks
 from .console_journey_pause import journey_pause_action
-from .console_payout_account import payout_account_retire
+from .console_payout_account import approve_destination, payout_account_retire
 from .console_notes import NOTE_ROUTE_CAPABILITIES, note_add
 from .console_people import person_profile
 from .console_photos import photo_remove
@@ -74,6 +74,7 @@ urlpatterns = [
     # L14, spec 19.2. Streamed CSV downloads, `export_finance` only.
     path("finance/exports/", finance_exports, name="finance-exports"),
     path("", views.overview, name="overview"),
+    path("work-emails/", views.staff_alerts, name="staff-alerts"),
     # L15, spec 20. The AI helper's keys: created behind a fresh two-step code,
     # shown once, stopped by their admin or by a Super Admin.
     path(
@@ -113,6 +114,16 @@ urlpatterns = [
     # J6.4. The Person profile replaces the old four-count user page at the same
     # route and name, so every existing link lands on the complete profile.
     path("users/<int:pk>/", person_profile, name="user-detail"),
+    path(
+        "users/<int:pk>/preservation/",
+        capability_required("manage_users")(preservation_order),
+        name="preservation-place",
+    ),
+    path(
+        "users/<int:pk>/preservation/<int:lift_id>/lift/",
+        capability_required("manage_users")(preservation_order),
+        name="preservation-lift",
+    ),
     # L16. Ban a member's account or restore it, with a reason (Super Admin).
     path(
         "users/<int:pk>/ban/",
@@ -271,6 +282,11 @@ urlpatterns = [
     path("finance/refunds/<int:pk>/", views.refund_detail, name="refund-detail"),
     path("finance/payouts/", views.payouts, name="payouts"),
     path("finance/payouts/<int:pk>/", views.payout_detail, name="payout-detail"),
+    path(
+        "finance/payouts/<int:pk>/approve-destination/<uuid:confirmation_reference>/",
+        capability_required("view_payouts")(approve_destination),
+        name="payout-approve-destination",
+    ),
     path(
         "finance/payouts/<int:pk>/evidence/<uuid:reference>/",
         views.payout_evidence,

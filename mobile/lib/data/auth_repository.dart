@@ -24,10 +24,15 @@ class AuthRepository {
   Future<SignIn> signIn({
     required String email,
     required String password,
+    String? emailCode,
   }) async => _authenticate(
     await _api.postObject(
       '/api/auth/sign-in',
-      body: {'email': email.trim(), 'password': password},
+      body: {
+        'email': email.trim(),
+        'password': password,
+        'email_code': ?emailCode,
+      },
     ),
   );
 
@@ -205,11 +210,13 @@ class AuthRepository {
   Future<void> deleteAccount({
     String? password,
     String? appleAuthorizationCode,
+    String? googleIdToken,
   }) => _api.postVoid(
     '/api/me/deletion',
     body: {
       'password': ?password,
       'apple_authorization_code': ?appleAuthorizationCode,
+      'google_id_token': ?googleIdToken,
     },
   );
 
@@ -225,12 +232,14 @@ class AuthRepository {
     required String email,
     required String code,
     required String newPassword,
+    String? emailCode,
   }) => _api.postVoid(
     '/api/auth/password/reset/confirm',
     body: {
       'email': email.trim(),
       'code': code.trim(),
       'new_password': newPassword,
+      'email_code': ?emailCode,
     },
   );
 

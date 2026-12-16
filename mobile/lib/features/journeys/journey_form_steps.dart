@@ -58,7 +58,7 @@ class JourneyCarryStep extends StatelessWidget {
         // decide.
         if (draft.stops.length >= 3) ...[
           _RoutesSection(draft: draft, enabled: enabled),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
         ],
         if (draft.stops.length >= 2)
           _CarrySection(draft: draft, enabled: enabled),
@@ -158,7 +158,7 @@ class _RoutesSection extends StatelessWidget {
                   : l.routePairInternational,
               onChanged:
                   !enabled || (lastPairLocked && draft.routeEnabled(i, j))
-                  ? (_) {}
+                  ? null
                   : (value) => draft.setRouteEnabled(i, j, enabled: value),
             ),
         if (lastPairLocked)
@@ -951,7 +951,7 @@ class JourneyReviewStep extends StatelessWidget {
             ] else
               for (var i = 0; i < draft.segments.length; i++)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
                   child: Text(
                     '${l.routeSegmentBetween(end(i, arrival: false), end(i, arrival: true))}: '
                     '${[formatCapacity(context, parseDecimalInput(draft.segments[i].capacity.text)), if (int.tryParse(draft.segments[i].parcels.text.trim()) case final parcels?) l.journeyCapacityParcelsValue(parcels)].where((part) => part.isNotEmpty).join(' · ')}',
@@ -975,7 +975,7 @@ class JourneyReviewStep extends StatelessWidget {
               for (var i = 0; i < draft.stops.length; i++)
                 if (draft.effectiveWindow(i) case final window?)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+                    padding: const EdgeInsets.only(bottom: AppSpace.xs),
                     child: Text(
                       _windowSentence(
                         context,
@@ -987,7 +987,7 @@ class JourneyReviewStep extends StatelessWidget {
                     ),
                   ),
 
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
             JourneyPriceSection(
               draft: price,
               enabled: enabled,
@@ -997,7 +997,7 @@ class JourneyReviewStep extends StatelessWidget {
               perKgFocus: anchors.focusNode('price-per-kg'),
               minimumFocus: anchors.focusNode('price-minimum'),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
             AppTextField(
               label: l.journeyNotesLabel,
               controller: notes,

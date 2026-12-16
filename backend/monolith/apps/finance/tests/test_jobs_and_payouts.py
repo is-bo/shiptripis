@@ -56,6 +56,29 @@ def _enable_mock():
     BusinessSettingsVersion.objects.filter(pk=settings_version.pk).update(policy=policy)
 
 
+@pytest.mark.django_db
+def test_failed_job_sweeps_reach_later_rows_and_wrap(monkeypatch):
+    monkeypatch.setattr(jobs, "_last_failed_job_id", 0)
+    blocked, first, later = ScheduledJob.objects.bulk_create([
+        ScheduledJob(
+            key=f"failed-{index}", kind=ScheduledJob.Kind.ATTEMPT_EXPIRY,
+            payload=payload, status=ScheduledJob.Status.FAILED, run_at=timezone.now(),
+        )
+        for index, payload in enumerate(({}, {}, {"attempt_id": 999999}))
+    ])
+    assert jobs.resolve_satisfied_failed_jobs(limit=2) == 0
+    blocked.payload = {"attempt_id": 999998}
+    blocked.save(update_fields=["payload"])
+    assert jobs.resolve_satisfied_failed_jobs(limit=2) == 2
+    for job in (blocked, later):
+        job.refresh_from_db()
+        assert job.resolution == ScheduledJob.Resolution.SUPERSEDED
+        assert job.resolution_reason == "attempt_missing"
+    first.refresh_from_db()
+    assert first.resolution == ""
+    assert jobs.resolve_satisfied_failed_jobs(limit=2) == 0
+
+
 class ScheduledJobTests(TestCase):
     def setUp(self):
         _enable_mock()
@@ -615,7 +638,11 @@ class ManualRefundSettlementTests(TestCase):
 
         response = self._client(self.scenario.admin).post(
             reverse("finance-admin-refund-settle", args=[refund.pk]),
-            {"settlement_reference": "BANK-OUT-91", "settlement_note": "CCP transfer"},
+            {
+                "settled_amount_minor": refund.provider_amount_minor,
+                "settlement_reference": "BANK-OUT-91",
+                "settlement_note": "CCP transfer",
+            },
             format="json",
         )
 
@@ -642,7 +669,7 @@ class ManualRefundSettlementTests(TestCase):
 
         response = self._client(staff).post(
             reverse("finance-admin-refund-settle", args=[refund.pk]),
-            {"settlement_reference": "BANK-OUT-DENIED"},
+            {"settled_amount_minor": refund.provider_amount_minor, "settlement_reference": "BANK-OUT-DENIED"},
             format="json",
         )
 
@@ -656,13 +683,13 @@ class ManualRefundSettlementTests(TestCase):
         refund = self._pending_refund()
         self._client(self.scenario.admin).post(
             reverse("finance-admin-refund-settle", args=[refund.pk]),
-            {"settlement_reference": "BANK-OUT-92"},
+            {"settled_amount_minor": refund.provider_amount_minor, "settlement_reference": "BANK-OUT-92"},
             format="json",
         )
         # A double submit changes nothing.
         self._client(self.scenario.admin).post(
             reverse("finance-admin-refund-settle", args=[refund.pk]),
-            {"settlement_reference": "BANK-OUT-92"},
+            {"settled_amount_minor": refund.provider_amount_minor, "settlement_reference": "BANK-OUT-92"},
             format="json",
         )
 
@@ -678,7 +705,7 @@ class ManualRefundSettlementTests(TestCase):
         # The HTTP layer refuses a blank reference outright.
         response = self._client(self.scenario.admin).post(
             reverse("finance-admin-refund-settle", args=[refund.pk]),
-            {"settlement_reference": "   "},
+            {"settled_amount_minor": refund.provider_amount_minor, "settlement_reference": "   "},
             format="json",
         )
         assert response.status_code == 400, response.data
@@ -687,6 +714,7 @@ class ManualRefundSettlementTests(TestCase):
         with self.assertRaises(RefundNotPermitted):
             settle_refund_manually(
                 refund_id=refund.pk,
+                settled_amount_minor=refund.provider_amount_minor,
                 admin_actor_id=self.scenario.admin.pk,
                 settlement_reference="   ",
             )
@@ -704,7 +732,7 @@ class ManualRefundSettlementTests(TestCase):
         ):
             response = self._client(user).post(
                 reverse("finance-admin-refund-settle", args=[refund.pk]),
-                {"settlement_reference": "X"},
+                {"settled_amount_minor": refund.provider_amount_minor, "settlement_reference": "X"},
                 format="json",
             )
             assert response.status_code == 403, user

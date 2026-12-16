@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Release payout holds from the Stripe payout page and keep stuck payouts visible (2026-12-16)
+
+See the [phase record](PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md).
+
 ## Catalogue: eleven more countries, not yet offered in the app (2026-12-15)
 
 - The geography catalogue now carries Great Britain, Portugal, Türkiye, the UAE, China, Qatar, Saudi
@@ -9,6 +13,226 @@
   French, and the app names the eleven countries in all three languages. The app still offers only
   the four launch countries. See the
   [phase record](PHASE_NC_NEW_COUNTRIES_CATALOGUE.md).
+
+## Merge the mobile design system with Bold Text intact (2026-12-15)
+
+See the [phase record](PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md).
+
+## Apply the member no-show window to staff (2026-12-15)
+
+See the [phase record](PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md).
+
+## Surface bank payouts Stripe created but we could not bind (2026-12-15)
+
+See the [phase record](PHASE_FINAL_UNBOUND_BANK_PAYOUTS.md).
+
+## Keep unknown payouts unknown after a credentials error (2026-12-15)
+
+See the [phase record](PHASE_FINAL_UNKNOWN_PAYOUT_REPLAYS.md).
+
+## Release closed chargeback holds for retention and audited staff clearance (2026-12-15)
+
+See the [phase record](PHASE_FINAL_CLOSED_DISPUTE_HOLDS.md).
+
+## Refresh a replacement payout account before the traveler confirms (2026-12-15)
+
+See the [phase record](PHASE_FINAL_REPLACEMENT_REFRESH.md).
+
+## Recover the agreed pickup of older deals at funding (2026-12-15)
+
+See the [phase record](PHASE_FINAL_PICKUP_AT_FUNDING.md).
+
+## Keep pending payout deadlines when the sweep runs (2026-12-14)
+
+See the [phase record](PHASE_FINAL_PAYOUT_DEADLINES.md).
+
+## Shared phone design system (2026-12-13)
+
+[PR #190](https://github.com/is-bo/shiptripis/pull/190) targets `next-phase` and merges last. No style pins the variable fonts' weight axis: Flutter sets it from each style's weight, so the phone's Bold Text setting still makes text bold (tested). See the [phase record](PHASE_MOBILE_DESIGN.md).
+
+## Offer the incoming route in an existing parcel form (2026-12-13)
+
+See the [phase record](PHASE_FINAL_PARCEL_ROUTE.md).
+
+## End chargeback protection after a loss (2026-12-13)
+
+See the [phase record](PHASE_FINAL_CHARGEBACK_CLOSURE.md).
+
+## Bound routine polling of confirmed bank settlements (2026-12-13)
+
+See the [phase record](PHASE_FINAL_PAYOUT_SWEEP.md).
+
+## Verify all 14 checks on the combined branch (2026-12-13)
+
+See the [phase record](PHASE_FINAL_COMBINED_CI.md).
+
+## Require a stable request ID for every staff refund (2026-12-13)
+
+See the [phase record](PHASE_FINAL_REFUND_REQUESTS.md).
+
+## Require fresh email proof after repeated failed sign-ins and resets (2026-12-13)
+
+See the [phase record](PHASE_FINAL_EMAIL_CHALLENGE.md).
+
+## Email staff when their work needs them (2026-12-13)
+
+See the [phase record](PHASE_STAFF_WORK_EMAILS.md).
+
+## Specify restricted account access and unresolved cases (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_DELETION_PLAN.md).
+
+## Explain photo and retention rules in all three languages (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_RETENTION_COPY.md).
+
+## Keep recipient email ownership private (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_RECIPIENT_PRIVACY.md).
+
+## Protect evidence access during settings failures (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_STAFF_EVIDENCE.md).
+
+## Lock a dispute before accepting uploaded evidence (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_DISPUTE_UPLOAD.md).
+
+## Protect legitimate sign-ins and retire old staff sessions (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_ACCESS_AND_RETURNS.md).
+
+## Verify Google identity again before deletion (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_GOOGLE_PROOF.md).
+
+## Sweep every payout and secure bank retries (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_BANK_RETRY.md).
+
+## Keep one parcel draft open (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_SINGLE_FORM.md).
+
+## Freeze pickup at acceptance (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PICKUP_TIME.md).
+
+## Bound identity photo uploads and decoding (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_KYC_IMAGE_SIZE.md).
+
+## Retain audited dinar payout details (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_DINAR_DETAILS.md).
+
+## Keep held files from blocking cleanup (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_FAIR_PURGE.md).
+
+## Manage preservation orders in the console (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PRESERVATION_ORDERS.md).
+
+## Keep card evidence through the chargeback window (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_CARD_WINDOW.md).
+
+## Enforce the 90-day retention minimum (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_RETENTION_MINIMUM.md).
+
+## Allow incident reports during and after disputes (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_INCIDENT_WINDOW.md).
+
+## Keep payout confirmations valid through routine checks (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_PAYOUT_CONFIRMATION.md).
+
+## Reopen bank checks and protect unsettled cases (2026-12-13)
+
+See the [phase record](PHASE_REVIEW_BANK_WAKES.md).
+
+## Apply the remaining deposit after a partial refund (2026-12-12)
+
+See the [phase record](PHASE_REVIEW_PARTIAL_DEPOSIT.md).
+
+## Staff refund identity and automatic returns (2026-12-12)
+
+See the [phase record](PHASE_REVIEW_REFUND_IDENTITY.md).
+
+## Plan staged account deletion with limited access for open cases (2026-12-12)
+
+See the [phase record](PHASE_B1_STAGED_DELETION.md).
+
+## Retention settings and automatic purge (2026-12-12)
+
+See the [phase record](PHASE_B2_RETENTION.md).
+
+## Refusal at pickup, incidents and parcel value claims without automatic money changes (2026-12-12)
+
+See the [phase record](PHASE_B3_INCIDENTS.md).
+
+## Replacement Stripe accounts and bank event ordering (2026-12-12)
+
+See the [phase record](PHASE_R4O_PAYOUT_DESTINATION.md).
+
+## Rescheduled pickup, ticket review and trip cancellation (2026-12-12)
+
+See the [phase record](PHASE_R4N_SCHEDULE_SAFETY.md).
+
+## Traveler confirmation after a Boost reduction (2026-12-12)
+
+See the [phase record](PHASE_R4G_BOOST_CONFIRMATION.md).
+
+## Parcel draft recovery and duplicate prevention (2026-12-12)
+
+See the [phase record](PHASE_R4K_PARCEL_DRAFTS.md).
+
+## Staff refunds and dinar refund totals (2026-12-12)
+
+See the [phase record](PHASE_R4A_STAFF_REFUNDS.md).
+
+## Back navigation from notifications (2026-12-12)
+
+See the [phase record](PHASE_R4M_NOTIFICATION_BACK.md).
+
+## Recipient email, route controls and payment messages (2026-12-12)
+
+See the [phase record](PHASE_R4L_RECIPIENT_AND_TRIP_CHOICES.md).
+
+## Payout delay and exchange rate safeguards (2026-12-12)
+
+See the [phase record](PHASE_R4I_CONSOLE_GUARDS.md).
+
+## Repository and workflow safeguards (2026-12-12)
+
+See the [phase record](PHASE_R4J_REPOSITORY_HYGIENE.md).
+
+## Counteroffers and deadlines (2026-12-12)
+
+See the [phase record](PHASE_R4F_OFFER_DEADLINES.md).
+
+## Uploads, connection recovery, checkout and inbox (2026-12-12)
+
+See the [phase record](PHASE_R4H_MOBILE_RECOVERY.md).
+
+## Recovery during service outages (2026-12-12)
+
+See the [phase record](PHASE_R4E_SERVER_RESILIENCE.md).
+
+## Parcel and evidence privacy (2026-12-12)
+
+See the [phase record](PHASE_R4C_PARCEL_PRIVACY.md).
+
+## Account verification and staff access (2026-12-12)
+
+See the [phase record](PHASE_R4D_STAFF_ACCESS.md).
+
+## Euro payment before Stripe payout setup (2026-12-11)
+
+See the [phase record](PHASE_R4B_EURO_PAYOUT_SETUP.md).
 
 ## Fix: saving a journey failed after choosing another city's airport (2026-12-11)
 

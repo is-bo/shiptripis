@@ -40,8 +40,7 @@ CREATE_URL = reverse("parcels-delivery-v1-create")
 QUOTE_URL = reverse("parcels-pricing-quote")
 
 
-@patch("apps.core.redis_bus.publish_after_commit")
-class J2PostingTests(TestCase):
+class _PostingFixtures:
     def setUp(self):
         self.sender = User.objects.create_user(
             username="j2post-sender@example.com",
@@ -145,6 +144,10 @@ class J2PostingTests(TestCase):
         body.update(overrides)
         return self.client.post(QUOTE_URL, body, format="json")
 
+
+
+@patch("apps.core.redis_bus.publish_after_commit")
+class J2PostingTests(_PostingFixtures, TestCase):
     # -- the three prices, before anything is written ----------------------
 
     def test_a_draft_is_priced_before_the_sender_chooses(self, _publish):

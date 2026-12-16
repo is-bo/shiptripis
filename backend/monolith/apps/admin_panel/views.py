@@ -26,6 +26,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.admin_panel import staff_actions
 from apps.accounts.models import User
 from apps.core.business_settings import activate_business_settings
 from apps.core.models import BusinessSettingsVersion
@@ -47,7 +48,11 @@ from apps.finance.models import (
     ScheduledJob,
 )
 from apps.finance.operations import payment_attention_queryset
-from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
+from apps.finance.policy import (
+    InvalidPaymentPolicy,
+    phase3_policy,
+    requires_fx_confirmation,
+)
 from apps.finance.providers import available_providers
 from apps.finance.serializers import (
     ManualPayoutCompleteSerializer,
@@ -57,7 +62,6 @@ from apps.finance.serializers import (
 from apps.finance.services import (
     FinanceError,
     complete_manual_payout,
-    request_refund,
     settle_refund_manually,
 )
 from apps.kyc.models import KycSubmission
@@ -69,6 +73,7 @@ from apps.ratings.models import Rating
 from apps.ratings.public import countable
 from apps.routing.providers import route_provider_status
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
+from apps.trips.schedule_changes import applied_pickup_shift
 
 from . import tracking_search, two_step
 from .staff_api import StaffAPIView
@@ -90,6 +95,7 @@ from .ops_serializers import (
     AdminRefundSerializer,
     AdminRequestSerializer,
     AdminReviewSerializer,
+    TicketReviewSerializer,
     AdminScheduledJobSerializer,
     AdminSettingsCreateSerializer,
     AdminSettingsSerializer,
@@ -139,6 +145,7 @@ from .serializers import (
     AdminInvitationCreateSerializer,
     AdminInvitationSerializer,
     AdminRoleChangeSerializer,
+    StaffReasonSerializer,
 )
 from .services import (
     AdminReviewError,
@@ -532,7 +539,7 @@ class AdminFlightProofReviewView(StaffAPIView):
     permission_classes = (CanReviewFlightProof,)
 
     def post(self, request, pk):
-        serializer = AdminReviewSerializer(data=request.data)
+        serializer = TicketReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
             proof = review_flight_proof(
@@ -649,6 +656,7 @@ class AdminDealListView(StaffAPIView):
             .annotate(
                 event_count=Count("events", distinct=True),
                 dispute_count=Count("disputes", distinct=True),
+                applied_pickup_shift=applied_pickup_shift(),
             )
             .order_by("-created_at"),
             request,
@@ -868,24 +876,13 @@ class AdminRefundRequestView(StaffAPIView):
         data = serializer.validated_data
         attempt = get_object_or_404(PaymentAttempt, pk=data["attempt_id"])
         try:
-            with transaction.atomic():
-                refund = request_refund(
-                    order_id=attempt.order_id,
-                    attempt_id=attempt.pk,
-                    amount_eur_cents=data["amount_eur_cents"],
-                    reason=data["reason"],
-                    requested_by_id=request.user.pk,
-                )
-                record_admin_action(
-                    actor=request.user,
-                    action="refund.requested",
-                    target=refund,
-                    after={
-                        "status": refund.status,
-                        "amount_eur_cents": refund.amount_eur_cents,
-                    },
-                    reason=data["reason"],
-                )
+            refund = staff_actions.request_refund(
+                actor=request.user,
+                attempt_id=attempt.pk,
+                amount_eur_cents=data["amount_eur_cents"],
+                reason=data["reason"],
+                idempotency_key=data["request_id"],
+            )
         except FinanceError as exc:
             return _domain_error(exc, fallback_code="refund_not_permitted")
         return Response(
@@ -910,7 +907,7 @@ class AdminRefundSettleView(StaffAPIView):
                     actor=request.user,
                     action="refund.manually_settled",
                     target=refund,
-                    after={"status": refund.status},
+                    after={"status": refund.status, "settled_amount_minor": refund.provider_amount_minor},
                     reference=refund.settlement_reference,
                 )
         except FinanceError as exc:
@@ -1032,6 +1029,21 @@ class AdminSettingsView(StaffAPIView):
         data = serializer.validated_data
         try:
             with transaction.atomic():
+                if data["activate"]:
+                    active = BusinessSettingsVersion.objects.select_for_update(
+                        no_key=True
+                    ).get(status=BusinessSettingsVersion.Status.ACTIVE)
+                    if active.policy.get("retention_days") != data["policy"].get("retention_days"):
+                        raise serializers.ValidationError(
+                            {"policy": "Confirm retention changes in Business settings."}
+                        )
+                    if requires_fx_confirmation(
+                        active.policy["payments"]["chargily"]["eur_dzd_rate_micros"],
+                        data["policy"]["payments"]["chargily"]["eur_dzd_rate_micros"],
+                    ):
+                        raise serializers.ValidationError(
+                            {"policy": "Confirm rate changes over 10% in Business settings."}
+                        )
                 latest = (
                     BusinessSettingsVersion.objects.select_for_update(no_key=True)
                     .order_by("-version")
@@ -1121,7 +1133,7 @@ class AdminAccountRoleView(StaffAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             user = change_admin_role(
-                actor=request.user, user_id=pk, role=serializer.validated_data["role"]
+                actor=request.user, user_id=pk, **serializer.validated_data
             )
         except User.DoesNotExist:
             return Response(status=http.HTTP_404_NOT_FOUND)
@@ -1155,6 +1167,7 @@ class AdminInvitationListCreateView(StaffAPIView):
                 role=data["role"],
                 ttl=timedelta(hours=data["expires_in_hours"]),
                 communication_language=data["communication_language"],
+                reason=data["reason"],
             )
         except PermissionDenied as exc:
             return Response({"detail": str(exc)}, status=http.HTTP_403_FORBIDDEN)
@@ -1198,8 +1211,12 @@ class AdminInvitationRevokeView(StaffAPIView):
     permission_classes = (CanManageAdmins,)
 
     def post(self, request, pk):
+        serializer = StaffReasonSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         try:
-            invitation = revoke_admin_invitation(actor=request.user, invitation_id=pk)
+            invitation = revoke_admin_invitation(
+                actor=request.user, invitation_id=pk, reason=serializer.validated_data["reason"]
+            )
         except AdminInvitation.DoesNotExist:
             return Response(status=http.HTTP_404_NOT_FOUND)
         return Response(AdminInvitationSerializer(invitation).data)

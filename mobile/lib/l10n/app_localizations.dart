@@ -1137,6 +1137,30 @@ abstract class L {
   /// **'Send a parcel'**
   String get requestCreateTitle;
 
+  /// No description provided for @requestAlreadyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'A parcel form is already open'**
+  String get requestAlreadyOpen;
+
+  /// No description provided for @requestOfferRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this route for your parcel? Your other details will stay the same.'**
+  String get requestOfferRoute;
+
+  /// No description provided for @requestApplyRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply route'**
+  String get requestApplyRoute;
+
+  /// No description provided for @requestKeepRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep current route'**
+  String get requestKeepRoute;
+
   /// No description provided for @requestStepRoute.
   ///
   /// In en, this message translates to:
@@ -1412,6 +1436,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Posted'**
   String get requestCreated;
+
+  /// No description provided for @requestAlreadyCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.'**
+  String get requestAlreadyCreated;
 
   /// No description provided for @depositTitle.
   ///
@@ -2613,6 +2643,30 @@ abstract class L {
   /// **'Offer more than {amount}'**
   String offerMoreThan(String amount);
 
+  /// No description provided for @offerLoweredBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender lowered the Boost. New total {amount}.'**
+  String offerLoweredBoost(String amount);
+
+  /// No description provided for @offerTravelerMustConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The traveler must confirm the new total first.'**
+  String get offerTravelerMustConfirm;
+
+  /// No description provided for @notificationOfferTotalChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your new total'**
+  String get notificationOfferTotalChanged;
+
+  /// No description provided for @offerChooseDifferentPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a different price or confirm the new total.'**
+  String get offerChooseDifferentPrice;
+
   /// No description provided for @offerAccept.
   ///
   /// In en, this message translates to:
@@ -2828,30 +2882,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.'**
   String get offerPayoutCurrencySender;
-
-  /// No description provided for @offerPayoutAccountTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Set up your euro payout account'**
-  String get offerPayoutAccountTitle;
-
-  /// No description provided for @offerPayoutAccountTraveler.
-  ///
-  /// In en, this message translates to:
-  /// **'To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.'**
-  String get offerPayoutAccountTraveler;
-
-  /// No description provided for @offerPayoutAccountSenderTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler isn\'t ready to be paid yet'**
-  String get offerPayoutAccountSenderTitle;
-
-  /// No description provided for @offerPayoutAccountSender.
-  ///
-  /// In en, this message translates to:
-  /// **'They need to finish setting up their euro payout account. Try again later or choose another traveler.'**
-  String get offerPayoutAccountSender;
 
   /// No description provided for @offerFundingUnavailableSenderTitle.
   ///
@@ -3146,6 +3176,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Recipient\'s email'**
   String get recipientEmail;
+
+  /// No description provided for @recipientEmailUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This email cannot be used. Enter another email for the recipient.'**
+  String get recipientEmailUnavailable;
+
+  /// No description provided for @recipientEmailConflictAfterPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient email cannot be used. Contact support to update it.'**
+  String get recipientEmailConflictAfterPickup;
 
   /// No description provided for @recipientEmailHelp.
   ///
@@ -3624,7 +3666,7 @@ abstract class L {
   /// No description provided for @disputeEvidenceExplainer.
   ///
   /// In en, this message translates to:
-  /// **'Photos and video help us understand what happened.'**
+  /// **'Photos and notes help us understand what happened.'**
   String get disputeEvidenceExplainer;
 
   /// No description provided for @disputeAddPhoto.
@@ -3632,12 +3674,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Add photo'**
   String get disputeAddPhoto;
-
-  /// No description provided for @disputeAddVideo.
-  ///
-  /// In en, this message translates to:
-  /// **'Add video'**
-  String get disputeAddVideo;
 
   /// No description provided for @disputeAddNote.
   ///
@@ -3660,7 +3696,7 @@ abstract class L {
   /// No description provided for @disputeFileTypeNotAllowed.
   ///
   /// In en, this message translates to:
-  /// **'That file type isn\'t supported. Use a JPEG, PNG, WebP, MP4 or MOV.'**
+  /// **'Choose a JPEG, PNG or WebP photo.'**
   String get disputeFileTypeNotAllowed;
 
   /// No description provided for @disputeEvidenceLimitReached.
@@ -4874,6 +4910,42 @@ abstract class L {
   /// In en, this message translates to:
   /// **'If that address has an account, we\'ve sent it a six-digit code.'**
   String get authResetCodeSent;
+
+  /// No description provided for @authChallengeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email'**
+  String get authChallengeTitle;
+
+  /// No description provided for @authChallengeSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'If your email and password are correct, look for a six-digit code. If nothing arrives, go back and check your details.'**
+  String get authChallengeSignIn;
+
+  /// No description provided for @authChallengeReset.
+  ///
+  /// In en, this message translates to:
+  /// **'If your reset details are correct, look for a second six-digit code. Enter the new code here.'**
+  String get authChallengeReset;
+
+  /// No description provided for @authChallengeCode.
+  ///
+  /// In en, this message translates to:
+  /// **'New email code'**
+  String get authChallengeCode;
+
+  /// No description provided for @authChallengeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is incorrect or has expired. Try again or request a new one.'**
+  String get authChallengeInvalid;
+
+  /// No description provided for @authChallengeWait.
+  ///
+  /// In en, this message translates to:
+  /// **'You can request another code after one minute.'**
+  String get authChallengeWait;
 
   /// No description provided for @authResetCodeLabel.
   ///
@@ -10574,6 +10646,174 @@ abstract class L {
   /// **'The parcel is damaged'**
   String get problemKindParcelDamaged;
 
+  /// No description provided for @problemRefuseAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse parcel'**
+  String get problemRefuseAction;
+
+  /// No description provided for @problemKindPickupRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel refused at pickup'**
+  String get problemKindPickupRefused;
+
+  /// No description provided for @problemKindParcelLost.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel is lost'**
+  String get problemKindParcelLost;
+
+  /// No description provided for @problemKindParcelStolen.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel was stolen'**
+  String get problemKindParcelStolen;
+
+  /// No description provided for @problemKindParcelSeized.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel was seized'**
+  String get problemKindParcelSeized;
+
+  /// No description provided for @problemKindParcelDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel is late'**
+  String get problemKindParcelDelayed;
+
+  /// No description provided for @problemKindNotDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel was not delivered'**
+  String get problemKindNotDelivered;
+
+  /// No description provided for @problemRefuseReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you refusing the parcel?'**
+  String get problemRefuseReason;
+
+  /// No description provided for @problemRefuseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.'**
+  String get problemRefuseBody;
+
+  /// No description provided for @problemRefuseNext.
+  ///
+  /// In en, this message translates to:
+  /// **'To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.'**
+  String get problemRefuseNext;
+
+  /// No description provided for @problemClaimLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel value claim (optional)'**
+  String get problemClaimLabel;
+
+  /// No description provided for @problemClaimHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you and Wassla staff can see this claim. It does not guarantee compensation.'**
+  String get problemClaimHelp;
+
+  /// No description provided for @problemClaimInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive amount in euros with up to two decimal places.'**
+  String get problemClaimInvalid;
+
+  /// No description provided for @problemClaimPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim under review'**
+  String get problemClaimPending;
+
+  /// No description provided for @problemClaimRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim recorded'**
+  String get problemClaimRecorded;
+
+  /// No description provided for @problemClaimDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim declined'**
+  String get problemClaimDeclined;
+
+  /// No description provided for @problemBeforePickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Before pickup'**
+  String get problemBeforePickup;
+
+  /// No description provided for @problemInTransit.
+  ///
+  /// In en, this message translates to:
+  /// **'In transit'**
+  String get problemInTransit;
+
+  /// No description provided for @problemDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'After delivery'**
+  String get problemDelivered;
+
+  /// No description provided for @problemPhotoIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional photo for Wassla staff only. JPEG or PNG, up to 10 MB.'**
+  String get problemPhotoIntro;
+
+  /// No description provided for @problemPhotoReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report saved'**
+  String get problemPhotoReadyTitle;
+
+  /// No description provided for @problemSendPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Send photo'**
+  String get problemSendPhoto;
+
+  /// No description provided for @problemPhotoReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo selected'**
+  String get problemPhotoReady;
+
+  /// No description provided for @problemPhotoAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo sent to Wassla staff'**
+  String get problemPhotoAttached;
+
+  /// No description provided for @problemPhotoPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Your report was saved, but the photo was not sent. Try uploading just the photo again.'**
+  String get problemPhotoPartial;
+
+  /// No description provided for @problemPhotoInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a JPEG or PNG photo up to 10 MB.'**
+  String get problemPhotoInvalid;
+
+  /// No description provided for @problemPhotoClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your report was saved. It no longer accepts a photo.'**
+  String get problemPhotoClosed;
+
+  /// No description provided for @problemDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'A report already exists. Review it in the delivery details.'**
+  String get problemDuplicate;
+
   /// No description provided for @problemKindTripDisrupted.
   ///
   /// In en, this message translates to:
@@ -10601,13 +10841,13 @@ abstract class L {
   /// No description provided for @problemNoteHint.
   ///
   /// In en, this message translates to:
-  /// **'Add anything that helps, such as where you are.'**
+  /// **'Both parties can read this note. Leave out private details.'**
   String get problemNoteHint;
 
   /// No description provided for @problemNextBody.
   ///
   /// In en, this message translates to:
-  /// **'The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything.'**
+  /// **'The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.'**
   String get problemNextBody;
 
   /// No description provided for @problemSendAction.
@@ -12356,6 +12596,12 @@ abstract class L {
   /// **'A trip that is published or under way. Cancel or finish it from Deliveries.'**
   String get deleteAccountBlockerJourneys;
 
+  /// No description provided for @deleteAccountBlockerPreservation.
+  ///
+  /// In en, this message translates to:
+  /// **'We must keep your records for now. Contact support for help.'**
+  String get deleteAccountBlockerPreservation;
+
   /// No description provided for @deleteAccountBlockerOther.
   ///
   /// In en, this message translates to:
@@ -12373,6 +12619,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Check again'**
   String get deleteAccountCheckAgain;
+
+  /// No description provided for @deleteAccountGoogleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'To confirm deletion, sign in again with the Google account you use for Wassla.'**
+  String get deleteAccountGoogleNote;
 
   /// No description provided for @deleteAccountAppleNote.
   ///
@@ -12620,6 +12872,24 @@ abstract class L {
   /// **'Cheque approved'**
   String get payoutDzdReviewApproved;
 
+  /// No description provided for @payoutDestinationUnderReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Under review'**
+  String get payoutDestinationUnderReview;
+
+  /// No description provided for @payoutDestinationQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout account changed. Send this payout to {account}?'**
+  String payoutDestinationQuestion(String account);
+
+  /// No description provided for @payoutDestinationReview.
+  ///
+  /// In en, this message translates to:
+  /// **'You confirmed {account}. Our finance team will review the change.'**
+  String payoutDestinationReview(String account);
+
   /// No description provided for @payoutDetailSetupScope.
   ///
   /// In en, this message translates to:
@@ -12631,12 +12901,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Payment can begin once the traveler chooses a payout currency.'**
   String get paymentPayoutPreferenceRequired;
-
-  /// No description provided for @paymentPayoutAccountRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler needs to finish setting up their euro payout account before you can pay. Try again later.'**
-  String get paymentPayoutAccountRequired;
 
   /// No description provided for @paymentPayoutProfilesDisabled.
   ///

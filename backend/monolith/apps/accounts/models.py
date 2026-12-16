@@ -7,6 +7,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import AbstractUser
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from apps.core.languages import CommunicationLanguage
 
@@ -58,6 +59,18 @@ class User(AbstractUser):
 
     def __str__(self) -> str:
         return self.email
+
+    def _get_session_auth_hash(self, secret=None):
+        # A staff login can finish saving after the session deletion scan.
+        # Bind both current and fallback Django hashes to the revocation epoch.
+        if not self.is_staff:
+            return super()._get_session_auth_hash(secret)
+        return salted_hmac(
+            "accounts.User.staff_session",
+            f"{self.session_epoch}:{self.password}",
+            secret=secret,
+            algorithm="sha256",
+        ).hexdigest()
 
     def fill_blank_name(self, name: str) -> bool:
         """Set ``name`` only while the stored name is blank; True if it was set.
@@ -189,7 +202,7 @@ class PasswordResetCode(models.Model):
             and self.attempts < settings.PASSWORD_RESET_MAX_ATTEMPTS
         )
 
-    def verify(self, plaintext: str) -> bool:
+    def verify(self, plaintext: str, *, consume: bool = True) -> bool:
         # The attempt budget is a security boundary. Refetch under a row lock
         # so concurrent guesses cannot both observe the same remaining slot.
         with transaction.atomic():
@@ -197,6 +210,8 @@ class PasswordResetCode(models.Model):
             if not current.is_active():
                 return False
             ok = check_password(plaintext, current.code_hash)
+            if ok and not consume:
+                return True
             current.attempts += 1
             if ok:
                 current.used_at = timezone.now()
@@ -204,6 +219,23 @@ class PasswordResetCode(models.Model):
             self.attempts = current.attempts
             self.used_at = current.used_at
             return ok
+
+
+class EmailChallenge(models.Model):
+    """One current second factor per member and operation, serialized on the member."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    purpose = models.CharField(max_length=16)
+    binding = models.CharField(max_length=64)
+    code_hash = models.CharField(max_length=200)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    sent_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("user", "purpose"), name="accounts_one_email_challenge"),
+        ]
 
 
 class EmailVerificationCode(models.Model):

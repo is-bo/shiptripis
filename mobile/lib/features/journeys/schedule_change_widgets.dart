@@ -66,7 +66,7 @@ class TimeDiffRow extends StatelessWidget {
               label,
               style: text.labelMedium?.copyWith(color: c.textTertiary),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xs),
             if (shown == null)
               Text('—', style: text.bodyMedium)
             else if (!moved)
@@ -109,7 +109,7 @@ class LegChangeList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < changed.length; i++) ...[
-          if (i > 0) const Divider(height: AppSpace.xl),
+          if (i > 0) const Divider(height: AppSpace.lg),
           if (changed[i].originName.isNotEmpty ||
               changed[i].destinationName.isNotEmpty)
             Text(
@@ -245,7 +245,7 @@ class _ScheduleChangeSectionState extends ConsumerState<ScheduleChangeSection> {
             onPressed: () => context.openChangeTimes(widget.journeyId),
           ),
         ],
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
       ],
     );
   }
@@ -285,7 +285,7 @@ class _WaitingCard extends StatelessWidget {
           const SizedBox(height: AppSpace.lg),
           LegChangeList(legs: change.legs),
           if (asked.isNotEmpty) ...[
-            const Divider(height: AppSpace.xl),
+            const Divider(height: AppSpace.lg),
             Text(l.scheduleSendersTitle, style: text.titleSmall),
             const SizedBox(height: AppSpace.sm),
             for (final parcel in asked)

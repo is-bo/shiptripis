@@ -362,6 +362,20 @@ def enable_test_chargily():
     return version
 
 
+def refundable_deposit(prefix, *, provider="stripe", rate=260000000):
+    """A captured payment with no negotiation or delivery claiming the deposit."""
+    from apps.finance.services import ensure_posting_deposit_order
+
+    scenario = build_scenario(prefix=prefix, open_request=False)
+    deposit = ensure_posting_deposit_order(
+        delivery_request=scenario.delivery_request, chosen_amount_eur_cents=1000
+    )
+    capture = pending_test_capture(deposit, provider=provider, rate=rate)
+    assert reconcile_test_capture(capture) == "applied"
+    capture.refresh_from_db()
+    return capture
+
+
 def pending_test_capture(order, *, provider, provider_mode="test", rate=260000000):
     from apps.finance.money import convert_eur_cents
 
@@ -416,16 +430,22 @@ def simulated_stripe_rail():
 
 
 def ready_for_test_eur(traveler):
-    from apps.finance.models import PayoutMethodVersion, StripePayoutAccount
     from apps.finance.payout_profiles import set_preference
-    from .payout_execution_harness import CONTROLLER_SUMMARY, PLATFORM
 
     method = set_preference(
         actor=traveler, currency="EUR", enabled=True, country="FR", expected_revision=0,
     )
+    return attach_test_eur_account(method)
+
+
+def attach_test_eur_account(method, *, mode="test"):
+    from apps.finance.models import PayoutMethodVersion, StripePayoutAccount
+    from .payout_execution_harness import CONTROLLER_SUMMARY, PLATFORM
+
+    traveler = method.traveler
     account = StripePayoutAccount.objects.create(
         traveler=traveler, platform_id=PLATFORM, provider_account_id=f"acct_test_{traveler.pk}",
-        provider_mode="test", declared_country="FR", verified_country="FR",
+        provider_mode=mode, declared_country="FR", verified_country="FR",
         creation_operation_key=f"eur-test-{traveler.pk}", status="ready",
         transfers_status="active", payouts_enabled=True, details_submitted=True,
         eur_bank_present=True, default_currency="eur", external_account_id=f"ba_test_{traveler.pk}",
@@ -584,6 +604,61 @@ def deliver_mock_webhook(client, raw_body: bytes, *, signature: str | None = Non
             signature if signature is not None else mock_signature(raw_body)
         ),
     )
+
+
+def deliver_stripe_dispute(client, attempt, dispute_id: str, status: str, event_type: str):
+    """POST a signed Stripe dispute event about `attempt`'s charge through the real webhook.
+
+    Only the network edges are substituted: the real Stripe adapter verifies a
+    real signature, and Stripe answers the handler's own dispute read with
+    `status`.
+    """
+
+    import time
+    import uuid
+    from unittest.mock import Mock, patch
+
+    from django.urls import reverse
+
+    from apps.finance.providers.stripe import StripeGateway
+
+    secret = "whsec_dispute_test"
+    dispute = {
+        "id": dispute_id,
+        "object": "dispute",
+        "charge": attempt.provider_charge_id,
+        "payment_intent": attempt.provider_payment_id,
+        "amount": attempt.provider_amount_minor,
+        "currency": attempt.payment_currency.lower(),
+        "status": status,
+        "livemode": False,
+    }
+    body = json.dumps(
+        {
+            "id": f"evt_{uuid.uuid4().hex}",
+            "object": "event",
+            "type": event_type,
+            "livemode": False,
+            "data": {"object": dispute},
+        }
+    ).encode()
+    stamp = int(time.time())
+    digest = hmac.new(
+        secret.encode(), f"{stamp}.".encode() + body, hashlib.sha256
+    ).hexdigest()
+    gateway = StripeGateway(secret_key="sk_test_dispute", webhook_secret=secret)
+    stripe = Mock(retrieve_dispute=Mock(return_value=dispute))
+    with (
+        patch("apps.finance.webhooks.get_gateway", return_value=gateway),
+        patch("apps.finance.payout_provider_events.get_connect_gateway", return_value=stripe),
+    ):
+        response = client.post(
+            reverse("finance-webhook-stripe"),
+            data=body,
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE=f"t={stamp},v1={digest}",
+        )
+    assert response.status_code == 200, response.content
 
 
 def pay_order_with_mock(client, order: PaymentOrder, **kwargs) -> PaymentAttempt:

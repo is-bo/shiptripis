@@ -149,7 +149,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
           icon: Icons.visibility_off_outlined,
           items: [l.publicNeverContact, l.publicNeverPlaces],
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         AppCard(
           padding: const EdgeInsetsDirectional.only(
             start: AppSpace.lg,
@@ -264,7 +264,7 @@ class _Visibility extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: c.textSecondary),
+              Icon(icon, size: AppIconSize.medium, color: c.textSecondary),
               const SizedBox(width: AppSpace.sm),
               Flexible(
                 child: Text(
@@ -278,9 +278,9 @@ class _Visibility extends StatelessWidget {
           for (final item in items)
             Padding(
               padding: const EdgeInsetsDirectional.only(
-                start: 26,
-                top: 2,
-                bottom: 2,
+                start: AppSpace.xxl,
+                top: AppSpace.xs,
+                bottom: AppSpace.xs,
               ),
               child: Text(
                 item,

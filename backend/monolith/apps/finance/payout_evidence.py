@@ -2,16 +2,16 @@
 
 import hashlib
 import json
-from io import BytesIO
 from pathlib import PurePosixPath
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.views.decorators.debug import sensitive_variables
-from PIL import Image, UnidentifiedImageError
 
-from apps.core.storage import StorageNotConfigured, open_allowed_image, storage_for
+from apps.core.storage import StorageNotConfigured, evidence_without_metadata, storage_for
 from apps.admin_panel.services import record_admin_action
 from .models import PayoutEvidence
+from .payout_evidence_retention import require_available_evidence
 from .payout_profiles import require_capabilities, _traveler
 from .sensitive_data import encrypt, decrypt
 
@@ -76,22 +76,15 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
     if not body or len(body) > MAX_BYTES:
         raise ValidationError("Evidence image exceeds the size limit.")
     try:
-        with open_allowed_image(BytesIO(body), formats=tuple(FORMATS)) as img:
-            expected_mime, extensions = FORMATS[img.format]
-            if img.width * img.height > 20_000_000 or getattr(img, "n_frames", 1) != 1:
-                raise ValueError
-            img.verify()
+        body, fmt = evidence_without_metadata(body, max_pixels=20_000_000)
+        expected_mime, extensions = FORMATS[fmt]
         extension = PurePosixPath(upload.name.replace("\\", "/")).suffix.lower()
         if upload.content_type != expected_mime or extension not in extensions:
             raise ValueError
-    except (
-        ValueError,
-        KeyError,
-        OSError,
-        UnidentifiedImageError,
-        Image.DecompressionBombError,
-    ):
+    except (ValueError, KeyError):
         raise ValidationError("A valid JPEG, PNG or WebP image is required.") from None
+    if len(body) > MAX_BYTES:
+        raise ValidationError("Evidence image exceeds the size limit.")
     import base64
 
     evidence = PayoutEvidence(
@@ -124,11 +117,13 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
 
 
 @sensitive_variables()
+@transaction.atomic
 def read_evidence(*, actor, reference):
     require_capabilities(actor, "view_payout_sensitive", "view_payout_evidence")
-    evidence = PayoutEvidence.objects.get(
+    evidence = PayoutEvidence.objects.select_for_update(no_key=True).get(
         public_reference=reference, upload_state="complete"
     )
+    require_available_evidence(evidence)
     import base64
 
     encrypted = storage_for("payout").get(evidence.object_key).decode()

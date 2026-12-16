@@ -428,7 +428,7 @@ def _balance_order_for(payout):
     return balance
 
 
-def _lock_payout_aggregate(payout_id: int):
+def _lock_payout_aggregate(payout_id: int, *, lock_traveler=False):
     """Canonical order: Deal lifecycle → orders → captures → Payout.
 
     Exactly the order `apps.core.financial_locks` documents and
@@ -438,7 +438,7 @@ def _lock_payout_aggregate(payout_id: int):
     """
 
     seed = Payout.objects.get(pk=payout_id)
-    lock_deal_lifecycle(seed.deal_id)
+    aggregate = lock_deal_lifecycle(seed.deal_id, lock_traveler=lock_traveler)
     balance = _balance_order_for(seed)
     order_ids = source_order_ids(balance)
     list(
@@ -466,6 +466,8 @@ def _lock_payout_aggregate(payout_id: int):
         # Retiring changes `active` under this Payout lock; the join above may
         # predate it, so read it again now that the lock is held.
         version.stripe_account.refresh_from_db(fields=["active"])
+    if lock_traveler and payout.traveler_id != aggregate.deal_aggregate.journey.traveler_id:
+        raise PayoutBlocked("Mismatched payout owner.", code="account_mismatch")
     balance.refresh_from_db()
     return payout, balance, sources
 
@@ -884,8 +886,9 @@ def _send_transfers(plan: DispatchPlan, *, gateway) -> str:
             results.append(f"transfer_unknown:{safe_reason(exc)}")
             continue
         except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
-            # Stripe validated and refused before executing. This is the one
-            # case where the reservation may safely be handed back.
+            # Stripe refused before executing, or never got the request, and
+            # no earlier request carries this key. This is the one case where
+            # the reservation may safely be handed back.
             apply_transfer_rejected(operation, reason=safe_reason(exc))
             results.append(f"transfer_rejected:{safe_reason(exc)}")
             continue
@@ -914,19 +917,21 @@ def _recover_unknown_transfer(operation, *, gateway) -> str:
                 idempotency_key=operation.idempotency_key,
                 metadata=_operation_metadata(operation, payout),
             )
-        except ProviderUnavailable as exc:
-            raise PayoutDeferred(
-                "Stripe is still unavailable for this recovery.",
-                code=f"recover_{exc.code}"[:64],
-                delay=timedelta(minutes=10),
-            ) from exc
-        except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
+        except ProviderCheckoutRejected as exc:
             # Past the point of ambiguity: an idempotent replay that Stripe
             # rejects outright means no Transfer was created under this key.
             from .payout_reconciliation import apply_transfer_rejected
 
             apply_transfer_rejected(operation, reason=safe_reason(exc))
             return f"transfer_rejected:{safe_reason(exc)}"
+        except ProviderError as exc:
+            # An outage, refused credentials or a wrong configuration stop
+            # this replay but say nothing about the first request.
+            raise PayoutDeferred(
+                "Stripe could not answer this recovery.",
+                code=f"recover_{exc.code}"[:64],
+                delay=timedelta(minutes=10),
+            ) from exc
         apply_transfer_accepted(operation, snapshot)
         return "transfer_recovered_by_replay"
 
@@ -1163,8 +1168,7 @@ def _send_bank_payout(*, disbursement_id: int, operation_id: int, gateway) -> st
     except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
         apply_bank_payout_rejected(operation, disbursement, reason=safe_reason(exc))
         return f"bank_payout_rejected:{safe_reason(exc)}"
-    apply_bank_payout_accepted(operation, disbursement, snapshot)
-    return f"bank_payout_{snapshot.status}"
+    return apply_bank_payout_accepted(operation, disbursement, snapshot, gateway=gateway)
 
 
 def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
@@ -1186,19 +1190,19 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
                 idempotency_key=operation.idempotency_key,
                 metadata=_operation_metadata(operation, payout),
             )
-        except ProviderUnavailable as exc:
-            raise PayoutDeferred(
-                "Stripe is still unavailable for this recovery.",
-                code=f"recover_{exc.code}"[:64],
-                delay=timedelta(minutes=10),
-            ) from exc
-        except (ProviderCheckoutRejected, ProviderNotConfigured) as exc:
+        except ProviderCheckoutRejected as exc:
             apply_bank_payout_rejected(
                 operation, disbursement, reason=safe_reason(exc)
             )
             return f"bank_payout_rejected:{safe_reason(exc)}"
-        apply_bank_payout_accepted(operation, disbursement, snapshot)
-        return "bank_payout_recovered_by_replay"
+        except ProviderError as exc:
+            # As for a Transfer: the bank payout may exist, so it stays unknown.
+            raise PayoutDeferred(
+                "Stripe could not answer this recovery.",
+                code=f"recover_{exc.code}"[:64],
+                delay=timedelta(minutes=10),
+            ) from exc
+        return apply_bank_payout_accepted(operation, disbursement, snapshot, gateway=gateway)
 
     found = gateway.find_bank_payout_by_metadata(
         account_id=account.provider_account_id,
@@ -1211,8 +1215,7 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
             "A previous bank payout for this payout has an unresolved outcome.",
             code="bank_payout_unresolved",
         )
-    apply_bank_payout_accepted(operation, disbursement, found)
-    return "bank_payout_recovered_by_search"
+    return apply_bank_payout_accepted(operation, disbursement, found, gateway=gateway)
 
 
 # ---------------------------------------------------------------------------
@@ -1363,7 +1366,7 @@ def _persist_refusals(payout, *, previous_reason: str = ""):
                 payout_id=payout.pk, status__in=_COMMITTED_ATTEMPT_STATUSES
             ).exists()
         ):
-            _block(payout.pk, reason=exc.code, previous_reason=previous_reason)
+            _block(payout, reason=exc.code, previous_reason=previous_reason)
         raise
 
 
@@ -1439,7 +1442,7 @@ def execute_payout(payout_id: int, *, gateway=None) -> str:
                 # no benefit, and would leave the aggregate claiming committed
                 # exposure it did not need to take.
                 _block(
-                    payout_id,
+                    payout,
                     reason="payout_below_minimum",
                     previous_reason=rechecked_reason,
                 )
@@ -1524,7 +1527,7 @@ def _advance_to_bank_payout(payout_id: int, attempt, *, gateway) -> str:
     )
 
 
-def _block(payout_id: int, *, reason: str, previous_reason: str = "") -> None:
+def _block(observed, *, reason: str, previous_reason: str = "") -> None:
     """Record a persistent, still-owed blocked state with a safe reason.
 
     Locks only the Deal lifecycle and the Payout. A refusal such as
@@ -1533,10 +1536,12 @@ def _block(payout_id: int, *, reason: str, previous_reason: str = "") -> None:
     day out without a second event or notification.
     """
 
-    seed = Payout.objects.values("deal_id").get(pk=payout_id)
     with transaction.atomic():
-        lock_deal_lifecycle(seed["deal_id"])
-        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        lock_deal_lifecycle(observed.deal_id)
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=observed.pk)
+        if (payout.state_version != observed.state_version
+                or payout.active_instruction_version_id != observed.active_instruction_version_id):
+            return
         if payout.status == "blocked" and payout.block_reason == reason[:64]:
             Payout.objects.filter(pk=payout.pk).update(
                 next_action_at=timezone.now() + timedelta(days=1),
@@ -1583,15 +1588,21 @@ def release_allocation(allocation, *, reason: str, actor=None):
     )
 
 
-def open_execution_hold(payout, *, reason: str, kind: str = "manual"):
-    """Stop the next stage without pretending the previous one did not happen."""
+def open_execution_hold(payout, *, reason: str, kind: str = "manual", opened_by=None):
+    """Stop the next stage without pretending the previous one did not happen.
+
+    A system hold has no `opened_by`, so no operator can release it.
+    """
 
     hold, _ = FinanceHold.objects.get_or_create(
         payout=payout,
         kind=kind,
         reason_code=reason[:64],
         cleared_at=None,
-        defaults={"source_reference": f"payout:{payout.public_reference}"},
+        defaults={
+            "source_reference": f"payout:{payout.public_reference}",
+            "opened_by": opened_by,
+        },
     )
     return hold
 
@@ -1635,7 +1646,7 @@ def admin_refresh_payout(*, actor, payout_id: int) -> str:
     return result
 
 
-def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: int) -> str:
+def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: int, reason: str) -> str:
     """Retry the **bank payout stage only**, after a verified failure.
 
     Deliberately narrow. There is no operator action that creates a Transfer
@@ -1646,12 +1657,24 @@ def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: in
     is provably not in flight.
     """
 
+    from apps.admin_panel.permissions import refuse_own_subject
     from apps.admin_panel.services import record_admin_action
+    from .models import ScheduledJob
+    from .operations import _reactivate_completed_job
     from .payout_profiles import require_capabilities
+    from .services import schedule_job
 
-    require_capabilities(actor, "retry_payouts", "view_payouts")
+    from django.contrib.auth import get_user_model
+
     with transaction.atomic():
+        # Revocation locks the same account. Serialize it with the entire retry.
+        actor = get_user_model().objects.select_for_update(no_key=True).filter(pk=actor.pk).first()
+        require_capabilities(actor, "retry_payouts", "view_payouts")
         payout, _, _ = _lock_payout_aggregate(payout_id)
+        refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
+        reason = reason.strip()
+        if not reason or len(reason) > 500:
+            raise PayoutBlocked("Enter the reason for retrying this bank payout.", code="reason_required")
         from .mode_safety import require_object_mode
 
         require_object_mode(payout.provider_mode)
@@ -1689,6 +1712,7 @@ def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: in
                 code="disbursement_live",
             )
         previous = payout.status
+        before = {"status": previous, "block_reason": payout.block_reason}
         payout.status = "processing"
         payout.failure_code = ""
         # Clearing the block reason is the whole authorisation. A failed bank
@@ -1713,19 +1737,19 @@ def admin_retry_bank_payout(*, actor, payout_id: int, expected_state_version: in
             actor=actor,
             action="payout.bank_payout_retry",
             target=payout,
-            after={"attempt": attempt.sequence},
+            before=before,
+            after={"attempt": attempt.sequence, "status": payout.status, "block_reason": payout.block_reason},
+            reason=reason,
         )
-    from .services import schedule_job
-    from .models import ScheduledJob
-
-    schedule_job(
-        kind=ScheduledJob.Kind.PAYOUT_EXECUTE,
-        key=f"payout_execute:{payout_id}",
-        run_at=timezone.now(),
-        payload={"payout_id": payout_id},
-        max_attempts=32,
-        reactivate_failed=True,
-    )
+        job = schedule_job(
+            kind=ScheduledJob.Kind.PAYOUT_EXECUTE,
+            key=f"payout_execute:{payout_id}",
+            run_at=timezone.now(),
+            payload={"payout_id": payout_id},
+            max_attempts=32,
+            reactivate_failed=True,
+        )
+        _reactivate_completed_job(job)
     return "bank_payout_retry_armed"
 
 
@@ -1735,17 +1759,20 @@ def admin_flag_unresolved_operation(*, actor, payout_id: int, reason: str) -> st
     This does not resolve anything and does not touch the reservation. H0 is
     explicit that clearing an operational alert must leave the financial
     reservation intact, so the only effect is a hold that stops the next stage
-    and an audited record that a person is looking at it.
+    and an audited record that a person is looking at it. The hold is the
+    flagging operator's own, so they can release it (`clear_hold`).
     """
 
+    from apps.admin_panel.permissions import refuse_own_subject
     from apps.admin_panel.services import record_admin_action
     from .payout_profiles import require_capabilities
 
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
     with transaction.atomic():
         payout, _, _ = _lock_payout_aggregate(payout_id)
+        refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
         hold = open_execution_hold(payout, reason=reason or "operation_under_review",
-                                   kind="compliance")
+                                   kind="compliance", opened_by=actor)
         record_admin_action(
             actor=actor,
             action="payout.operation_flagged",

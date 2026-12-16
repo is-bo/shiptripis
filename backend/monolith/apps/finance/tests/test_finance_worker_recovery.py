@@ -49,14 +49,14 @@ def test_a_database_restart_does_not_wedge_the_worker(tmp_path):
     heartbeat = tmp_path / "finance-worker.heartbeat"
     jobs = quiet_jobs()
     with jobs[0], jobs[1], jobs[2]:
-        assert command.run_round(options(heartbeat)) is True
+        assert command.run_round(options(heartbeat)) is False
         assert heartbeat.exists()
         # Any touch after this point proves a round finished after the kill.
         os.utime(heartbeat, (1, 1))
         connection.ensure_connection()
         connection.connection.close()
         outcomes = [command.run_round(options(heartbeat)) for _ in range(2)]
-    assert any(outcomes), outcomes
+    assert any(outcome is False for outcome in outcomes), outcomes
     assert heartbeat.stat().st_mtime > 1
 
 
@@ -70,10 +70,34 @@ def test_a_failed_round_never_moves_the_heartbeat(tmp_path):
     heartbeat = tmp_path / "finance-worker.heartbeat"
     jobs = quiet_jobs()
     with jobs[0], jobs[1], jobs[2]:
-        assert command.run_round(options(heartbeat)) is True
+        assert command.run_round(options(heartbeat)) is False
         before = heartbeat.stat().st_mtime_ns
         with patch(
             f"{COMMAND}.run_due_jobs", side_effect=RuntimeError("database restarting")
         ):
-            assert command.run_round(options(heartbeat)) is False
+            assert command.run_round(options(heartbeat)) is None
     assert heartbeat.stat().st_mtime_ns == before
+
+
+@pytest.mark.parametrize("claimed,dispatched,processed", [(50, 0, 0), (0, 50, 0), (0, 0, 50)])
+def test_full_round_drains_then_short_round_sleeps(claimed, dispatched, processed, tmp_path):
+    command = Command()
+    heartbeat = tmp_path / "finance-worker.heartbeat"
+    with (
+        patch(f"{COMMAND}.signal.signal") as signals,
+        patch(f"{COMMAND}.time.sleep") as sleep,
+        patch(f"{COMMAND}.requeue_stuck_jobs"),
+        patch(f"{COMMAND}.run_due_jobs", side_effect=[
+            JobRunReport(claimed, claimed, 0, 0, []), JobRunReport(1, 1, 0, 0, []),
+        ]) as jobs,
+        patch(f"{COMMAND}.dispatch_due_messages", side_effect=[dispatched, 0]),
+        patch(f"{COMMAND}.consume_fcm_results", side_effect=[processed, 0]),
+    ):
+        def stop(_seconds):
+            signals.call_args.args[1](None, None)
+
+        sleep.side_effect = stop
+        command.handle(**options(heartbeat), interval=5, ops_snapshot_seconds=0)
+    assert jobs.call_count == 2
+    sleep.assert_called_once_with(1)
+    assert heartbeat.exists()

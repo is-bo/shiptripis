@@ -6,6 +6,7 @@ from django.db.models import Sum, Q, Max
 from django.utils import timezone
 
 from apps.core.financial_locks import lock_deal_lifecycle
+from apps.admin_panel.permissions import refuse_own_subject
 from apps.admin_panel.services import record_admin_action
 from .models import (
     Payout,
@@ -258,11 +259,22 @@ def confirm_instruction(*, actor, payout_id, new_version_id, expected_state_vers
     actor = _traveler(actor)
     if seed.traveler_id != actor.pk:
         raise PermissionDenied("Payout owner confirmation required.")
-    lock_deal_lifecycle(seed.deal_id)
-    payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
-    version = PayoutMethodVersion.objects.select_related("method").get(
-        pk=new_version_id
-    )
+    fingerprint = ""
+    if seed.method == "stripe_transfer":
+        from .payout_destination import lock_change
+
+        change = lock_change(seed, new_version_id, expected_state_version)
+        existing = change.confirmation()
+        if existing:
+            return existing
+        payout, version = change.payout, change.version
+        fingerprint = change.fingerprint()
+    else:
+        lock_deal_lifecycle(seed.deal_id)
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+        version = PayoutMethodVersion.objects.select_related("method").get(
+            pk=new_version_id
+        )
     if (
         payout.state_version != expected_state_version
         or version.method.traveler_id != actor.pk
@@ -274,6 +286,7 @@ def confirm_instruction(*, actor, payout_id, new_version_id, expected_state_vers
     confirmation = PayoutInstructionConfirmation.objects.create(
         payout=payout,
         new_version=version,
+        destination_fingerprint=fingerprint,
         traveler=actor,
         expected_state_version=expected_state_version,
     )
@@ -294,14 +307,25 @@ def amend_instruction(
     reason_code,
     confirmed_at,
     confirmation_reference,
+    reason="",
 ):
     require_capabilities(actor, "review_payout_profiles", "view_payout_sensitive")
     seed = Payout.objects.get(pk=payout_id)
     from .mode_safety import require_object_mode
 
     require_object_mode(seed.provider_mode)
-    lock_deal_lifecycle(seed.deal_id)
-    payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
+    change = None
+    if seed.method == "stripe_transfer":
+        from .payout_destination import REPLACEMENT, lock_change
+
+        reason = reason.strip()
+        if reason_code != REPLACEMENT or not reason or len(reason) > 500:
+            raise ValidationError("Enter the reason for replacing the retired account.")
+        change = lock_change(seed, new_version_id, expected_state_version, reviewer=actor)
+        payout = change.payout
+    else:
+        lock_deal_lifecycle(seed.deal_id)
+        payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     from .payout_profiles import _traveler
 
     traveler = _traveler(traveler)
@@ -321,38 +345,42 @@ def amend_instruction(
         not confirmed_at
         or confirmed_at > timezone.now()
         or not reason_code
-        or payout.state_version != expected_state_version
+        or (change and change.confirmation() != confirmation)
+        or (not change and payout.state_version != expected_state_version)
     ):
         raise ValidationError("Confirmation and current payout version required.")
     require_uncommitted(payout)
     if not payout.snapshot_version or payout.status in ("paid", "cancelled"):
         raise ValidationError("Payout instruction cannot be amended.")
-    version = PayoutMethodVersion.objects.select_related(
-        "method", "stripe_account"
-    ).get(pk=new_version_id)
-    version.method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
-        pk=version.method_id
-    )
-    if version.stripe_account_id:
-        version.stripe_account = StripePayoutAccount.objects.select_for_update(
-            no_key=True
-        ).get(pk=version.stripe_account_id)
-    if (
-        version.method.traveler_id != payout.traveler_id
-        or version.rail != payout.method
-        or version.currency != payout.payout_currency
-    ):
-        raise ValidationError("Amendment must retain owner, rail and currency.")
-    if (
-        version.stripe_account
-        and version.stripe_account.provider_mode != payout.provider_mode
-    ):
-        raise ValidationError("Payout mode mismatch.")
-    if (
-        version.method.status != "ready"
-        or version.method.current_version_id != version.pk
-    ):
-        raise ValidationError("Reviewed current destination required.")
+    if change:
+        version = change.version
+    else:
+        version = PayoutMethodVersion.objects.select_related(
+            "method", "stripe_account"
+        ).get(pk=new_version_id)
+        version.method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
+            pk=version.method_id
+        )
+        if version.stripe_account_id:
+            version.stripe_account = StripePayoutAccount.objects.select_for_update(
+                no_key=True
+            ).get(pk=version.stripe_account_id)
+        if (
+            version.method.traveler_id != payout.traveler_id
+            or version.rail != payout.method
+            or version.currency != payout.payout_currency
+        ):
+            raise ValidationError("Amendment must retain owner, rail and currency.")
+        if (
+            version.stripe_account
+            and version.stripe_account.provider_mode != payout.provider_mode
+        ):
+            raise ValidationError("Payout mode mismatch.")
+        if (
+            version.method.status != "ready"
+            or version.method.current_version_id != version.pk
+        ):
+            raise ValidationError("Reviewed current destination required.")
     old = payout.active_instruction_version
     if old is None or old.pk == version.pk:
         raise ValidationError("A different same-rail destination is required.")
@@ -366,17 +394,35 @@ def amend_instruction(
         reviewed_by=actor,
         reason_code=reason_code,
         expected_state=payout.status,
-        expected_state_version=expected_state_version,
+        expected_state_version=payout.state_version,
     )
     cancel_prepared_locked(payout)
     payout.active_instruction_version = version
-    payout.save(update_fields=["active_instruction_version"])
+    previous = payout.status
+    audit = {}
+    if change:
+        from .payout_destination import masked_destination, resume_release
+
+        # Only setup can be unblocked here. Release must check all other gates.
+        if previous == "scheduled":
+            payout.status = "blocked"
+        if previous in ("blocked", "scheduled") or payout.block_reason == "account_missing":
+            payout.block_reason = "payout_setup_required"
+        audit = {
+            "before": {"destination": masked_destination(old.stripe_account)},
+            "after": {"destination": masked_destination(version.stripe_account)},
+            "reason": reason,
+            "metadata": {"confirmation": str(confirmation.public_reference)},
+        }
+    payout.save(update_fields=["active_instruction_version", "status", "block_reason"])
     append_event_locked(
-        payout, previous=payout.status, reason="instruction_amended", actor=actor
+        payout, previous=previous, reason="instruction_amended", actor=actor
     )
     record_admin_action(
-        actor=actor, action="payout.instruction_amended", target=amendment
+        actor=actor, action="payout.instruction_amended", target=amendment, **audit
     )
+    if change:
+        resume_release(payout)
     return amendment
 
 
@@ -514,7 +560,8 @@ def open_hold(*, actor, payout_id, kind, reason_code, source_reference):
         or not source_reference
     ):
         raise ValidationError("Invalid operator hold.")
-    seed = Payout.objects.get(pk=payout_id)
+    seed = Payout.objects.select_related("deal").get(pk=payout_id)
+    refuse_own_subject(actor.pk, seed.traveler_id, seed.deal.sender_id)
     lock_deal_lifecycle(seed.deal_id)
     payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     hold = FinanceHold.objects.create(
@@ -533,19 +580,33 @@ def open_hold(*, actor, payout_id, kind, reason_code, source_reference):
 
 
 @transaction.atomic
-def clear_hold(*, actor, hold_id, expected_generation):
+def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
+    """Release one hold stopping this payout, always with a reason. Nothing here
+    moves money.
+
+    An operator releases a hold they opened on the payout. A provider dispute's
+    hold, which may sit on the Deal or on a source capture, is released by
+    Finance, and only once that dispute is closed. Never on the staff member's
+    own case.
+    """
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
     seed = FinanceHold.objects.get(pk=hold_id)
-    if (
-        not seed.payout_id
+    dispute = seed.kind == "provider_dispute"
+    reason = reason.strip()
+    if not dispute and (
+        seed.payout_id != payout_id
         or seed.kind not in ("manual", "treasury", "compliance")
         or seed.opened_by_id != actor.pk
     ):
         raise PermissionDenied("Only the owning operator may clear this hold source.")
-    payout_seed = Payout.objects.get(pk=seed.payout_id)
+    if not reason or len(reason) > 500:
+        raise ValidationError("Enter the reason for releasing this hold.")
+    payout_seed = Payout.objects.select_related("deal").get(pk=payout_id)
+    refuse_own_subject(actor.pk, payout_seed.traveler_id, payout_seed.deal.sender_id)
     lock_deal_lifecycle(payout_seed.deal_id)
-    payout = Payout.objects.select_for_update(no_key=True).get(pk=seed.payout_id)
+    payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     from .mode_safety import require_object_mode
+    from .payout_provider_events import closed_dispute_hold
 
     require_object_mode(payout.provider_mode)
     hold = FinanceHold.objects.select_for_update(no_key=True).get(pk=hold_id)
@@ -553,11 +614,21 @@ def clear_hold(*, actor, hold_id, expected_generation):
         raise ValidationError("Hold generation conflict.")
     if hold.cleared_at:
         return hold
+    if dispute and not active_holds(payout).filter(closed_dispute_hold(), pk=hold.pk).exists():
+        raise PermissionDenied("Only a closed provider dispute's hold on this payout may be released.")
+    before = {"cleared_at": None, "generation": hold.generation}
     hold.cleared_at, hold.cleared_by = timezone.now(), actor
     hold.generation += 1
     hold.save(update_fields=["cleared_at", "cleared_by", "generation"])
     append_event_locked(
         payout, previous=payout.status, reason="hold_cleared", actor=actor
     )
-    record_admin_action(actor=actor, action="payout.hold_cleared", target=hold)
+    record_admin_action(
+        actor=actor,
+        action="payout.hold_cleared",
+        target=hold,
+        before=before,
+        after={"cleared_at": hold.cleared_at, "generation": hold.generation},
+        reason=reason,
+    )
     return hold

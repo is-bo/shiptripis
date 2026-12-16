@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import BusinessSettingsVersion
+from .retention_policy import parse_retention_days
 
 
 class NoActiveBusinessSettings(RuntimeError):
@@ -41,6 +42,7 @@ def activate_business_settings(
     )
 
     assert_pricing_bands_preserve_location_privacy(candidate.policy)
+    parse_retention_days(candidate.policy)
 
     now = timezone.now()
     BusinessSettingsVersion.objects.select_for_update(no_key=True).filter(

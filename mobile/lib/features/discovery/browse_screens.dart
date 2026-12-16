@@ -458,7 +458,7 @@ class _FilterBar extends StatelessWidget {
         AppSpace.gutter,
         AppSpace.sm,
         AppSpace.gutter,
-        AppSpace.xs,
+        0,
       ),
       child: Row(
         children: [
@@ -546,7 +546,7 @@ class _FilterPill extends StatelessWidget {
                     children: [
                       Icon(
                         icon,
-                        size: 16,
+                        size: AppIconSize.small,
                         color: active ? c.brandInk : c.textTertiary,
                       ),
                       const SizedBox(width: AppSpace.sm),

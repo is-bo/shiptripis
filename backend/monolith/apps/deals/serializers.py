@@ -118,6 +118,7 @@ LIFECYCLE_TIMESTAMP_FIELDS = (
 class DealSummarySerializer(serializers.ModelSerializer):
     """The list projection. Adds no per-row query."""
 
+    agreed_pickup_at = serializers.DateTimeField(source="effective_pickup_at", read_only=True)
     terms = DealTermsSnapshotSerializer(read_only=True)
     leg_allocations = DealLegAllocationSerializer(many=True, read_only=True)
     tracking_number = serializers.SerializerMethodField()
@@ -198,6 +199,7 @@ class DealSerializer(serializers.ModelSerializer):
     accepted, and neither is ever told anything about the other's secrets.
     """
 
+    agreed_pickup_at = serializers.DateTimeField(source="effective_pickup_at", read_only=True)
     terms = DealTermsSnapshotSerializer(read_only=True)
     leg_allocations = DealLegAllocationSerializer(many=True, read_only=True)
     tracking_number = serializers.SerializerMethodField()

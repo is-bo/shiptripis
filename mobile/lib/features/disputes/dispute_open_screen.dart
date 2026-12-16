@@ -221,7 +221,7 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
                     ),
                   ],
 
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                   AppSelectField(
                     label: l.disputeCategory,
                     placeholder: l.actionSelect,

@@ -151,7 +151,7 @@ class _AccountNameScreenState extends ConsumerState<AccountNameScreen> {
                   alignment: AlignmentDirectional.centerStart,
                   child: PaperCloseButton(onPressed: _leave),
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
                 AuthHeader(
                   stamp: l.accountNameStamp,
                   headline: l.accountNameTitle,

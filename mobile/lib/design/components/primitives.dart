@@ -195,8 +195,8 @@ class _Content extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 19),
-        const SizedBox(width: AppSpace.sm),
+        Icon(icon, size: AppIconSize.medium),
+        const SizedBox(width: AppSpace.iconGap),
         Flexible(child: Text(label, textAlign: TextAlign.center)),
       ],
     );
@@ -251,9 +251,10 @@ class AppIconButton extends StatelessWidget {
                   top: -3,
                   end: -4,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.xs,
+                    ),
                     constraints: const BoxConstraints(minWidth: 17),
-                    height: 17,
                     decoration: BoxDecoration(
                       color: c.attention,
                       borderRadius: AppRadius.rPill,
@@ -263,8 +264,7 @@ class AppIconButton extends StatelessWidget {
                     child: Text(
                       count > 9 ? '9+' : '$count',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.white,
-                        fontSize: 9.5,
+                        color: Theme.of(context).colorScheme.onSecondary,
                         height: 1.1,
                       ),
                     ),
@@ -291,7 +291,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     required this.child,
     this.onTap,
-    this.padding = const EdgeInsets.all(AppSpace.lg),
+    this.padding = AppSpace.cardPadding,
     this.accent,
     this.semanticLabel,
     super.key,
@@ -337,11 +337,11 @@ class AppCard extends StatelessWidget {
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: AppRadius.rLg,
+        borderRadius: AppRadius.card,
         border: Border.all(color: c.hairline),
         boxShadow: context.elevation.card,
       ),
-      child: ClipRRect(borderRadius: AppRadius.rLg, child: body),
+      child: ClipRRect(borderRadius: AppRadius.card, child: body),
     );
 
     if (onTap == null) {
@@ -355,10 +355,10 @@ class AppCard extends StatelessWidget {
       label: semanticLabel,
       child: Material(
         color: Colors.transparent,
-        borderRadius: AppRadius.rLg,
+        borderRadius: AppRadius.card,
         child: InkWell(
           onTap: onTap,
-          borderRadius: AppRadius.rLg,
+          borderRadius: AppRadius.card,
           child: surface,
         ),
       ),
@@ -371,7 +371,7 @@ class AppCard extends StatelessWidget {
 class AppInsetGroup extends StatelessWidget {
   const AppInsetGroup({
     required this.child,
-    this.padding = const EdgeInsets.all(AppSpace.lg),
+    this.padding = AppSpace.cardPadding,
     this.background,
     super.key,
   });
@@ -430,11 +430,7 @@ class SectionHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  // Fraunces, not the sans title role. Section headings were
-                  // set in the display serif throughout the original app, and
-                  // it is most of what makes a list of sections read as
-                  // chapters rather than as form groups.
-                  child: Text(title, style: text.headlineSmall),
+                  child: Text(title, style: text.titleLarge),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: AppSpace.xs),
@@ -488,8 +484,8 @@ class DetailRow extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Icon(icon, size: 17, color: c.textTertiary),
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: Icon(icon, size: AppIconSize.small, color: c.textTertiary),
             ),
             const SizedBox(width: AppSpace.md),
           ],
@@ -560,8 +556,8 @@ class InfoNotice extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Icon(icon, size: 19, color: style.accent),
+              padding: const EdgeInsets.only(top: AppSpace.xs),
+              child: Icon(icon, size: AppIconSize.medium, color: style.accent),
             ),
             const SizedBox(width: AppSpace.md),
             Expanded(
@@ -614,8 +610,9 @@ class _NoticeAction extends StatelessWidget {
     child: InkWell(
       onTap: onPressed,
       borderRadius: AppRadius.rXs,
-      child: Padding(
-        // Keeps the 48 dp target without making the notice look like a form.
+      child: Container(
+        constraints: AppSpace.tapConstraints,
+        alignment: AlignmentDirectional.centerStart,
         padding: const EdgeInsets.symmetric(
           vertical: AppSpace.md,
           horizontal: AppSpace.xs,
@@ -682,10 +679,9 @@ class AppAvatar extends StatelessWidget {
                 initials,
                 // Textual, so it scales with the system font setting like
                 // everything else.
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: c.brandStrong,
-                  fontSize: size * 0.36,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelMedium?.copyWith(color: c.brandStrong),
               ),
             ),
             if (photo case final photo?) _AvatarPhoto(photo: photo, size: size),
@@ -694,7 +690,7 @@ class AppAvatar extends StatelessWidget {
                 bottom: -1,
                 end: -1,
                 child: Container(
-                  padding: const EdgeInsets.all(1.5),
+                  padding: const EdgeInsets.all(AppSpace.xs),
                   decoration: BoxDecoration(
                     color: c.canvas,
                     shape: BoxShape.circle,

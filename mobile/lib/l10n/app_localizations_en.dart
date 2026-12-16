@@ -573,6 +573,19 @@ class LEn extends L {
   String get requestCreateTitle => 'Send a parcel';
 
   @override
+  String get requestAlreadyOpen => 'A parcel form is already open';
+
+  @override
+  String get requestOfferRoute =>
+      'Use this route for your parcel? Your other details will stay the same.';
+
+  @override
+  String get requestApplyRoute => 'Apply route';
+
+  @override
+  String get requestKeepRoute => 'Keep current route';
+
+  @override
   String get requestStepRoute => 'Route';
 
   @override
@@ -718,6 +731,10 @@ class LEn extends L {
 
   @override
   String get requestCreated => 'Posted';
+
+  @override
+  String get requestAlreadyCreated =>
+      'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.';
 
   @override
   String get depositTitle => 'Publish your request';
@@ -1437,6 +1454,22 @@ class LEn extends L {
   }
 
   @override
+  String offerLoweredBoost(String amount) {
+    return 'The sender lowered the Boost. New total $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'The traveler must confirm the new total first.';
+
+  @override
+  String get notificationOfferTotalChanged => 'Review your new total';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'Enter a different price or confirm the new total.';
+
+  @override
   String get offerAccept => 'Accept';
 
   @override
@@ -1565,21 +1598,6 @@ class LEn extends L {
   @override
   String get offerPayoutCurrencySender =>
       'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.';
-
-  @override
-  String get offerPayoutAccountTitle => 'Set up your euro payout account';
-
-  @override
-  String get offerPayoutAccountTraveler =>
-      'To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.';
-
-  @override
-  String get offerPayoutAccountSenderTitle =>
-      'The traveler isn\'t ready to be paid yet';
-
-  @override
-  String get offerPayoutAccountSender =>
-      'They need to finish setting up their euro payout account. Try again later or choose another traveler.';
 
   @override
   String get offerFundingUnavailableSenderTitle =>
@@ -1756,6 +1774,14 @@ class LEn extends L {
 
   @override
   String get recipientEmail => 'Recipient\'s email';
+
+  @override
+  String get recipientEmailUnavailable =>
+      'This email cannot be used. Enter another email for the recipient.';
+
+  @override
+  String get recipientEmailConflictAfterPickup =>
+      'The recipient email cannot be used. Contact support to update it.';
 
   @override
   String get recipientEmailHelp =>
@@ -2037,13 +2063,10 @@ class LEn extends L {
 
   @override
   String get disputeEvidenceExplainer =>
-      'Photos and video help us understand what happened.';
+      'Photos and notes help us understand what happened.';
 
   @override
   String get disputeAddPhoto => 'Add photo';
-
-  @override
-  String get disputeAddVideo => 'Add video';
 
   @override
   String get disputeAddNote => 'Add a note';
@@ -2059,8 +2082,7 @@ class LEn extends L {
   }
 
   @override
-  String get disputeFileTypeNotAllowed =>
-      'That file type isn\'t supported. Use a JPEG, PNG, WebP, MP4 or MOV.';
+  String get disputeFileTypeNotAllowed => 'Choose a JPEG, PNG or WebP photo.';
 
   @override
   String get disputeEvidenceLimitReached =>
@@ -2789,6 +2811,28 @@ class LEn extends L {
   @override
   String get authResetCodeSent =>
       'If that address has an account, we\'ve sent it a six-digit code.';
+
+  @override
+  String get authChallengeTitle => 'Check your email';
+
+  @override
+  String get authChallengeSignIn =>
+      'If your email and password are correct, look for a six-digit code. If nothing arrives, go back and check your details.';
+
+  @override
+  String get authChallengeReset =>
+      'If your reset details are correct, look for a second six-digit code. Enter the new code here.';
+
+  @override
+  String get authChallengeCode => 'New email code';
+
+  @override
+  String get authChallengeInvalid =>
+      'That code is incorrect or has expired. Try again or request a new one.';
+
+  @override
+  String get authChallengeWait =>
+      'You can request another code after one minute.';
 
   @override
   String get authResetCodeLabel => 'Six-digit code';
@@ -6133,6 +6177,98 @@ class LEn extends L {
   String get problemKindParcelDamaged => 'The parcel is damaged';
 
   @override
+  String get problemRefuseAction => 'Refuse parcel';
+
+  @override
+  String get problemKindPickupRefused => 'Parcel refused at pickup';
+
+  @override
+  String get problemKindParcelLost => 'The parcel is lost';
+
+  @override
+  String get problemKindParcelStolen => 'The parcel was stolen';
+
+  @override
+  String get problemKindParcelSeized => 'The parcel was seized';
+
+  @override
+  String get problemKindParcelDelayed => 'The parcel is late';
+
+  @override
+  String get problemKindNotDelivered => 'The parcel was not delivered';
+
+  @override
+  String get problemRefuseReason => 'Why are you refusing the parcel?';
+
+  @override
+  String get problemRefuseBody =>
+      'Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.';
+
+  @override
+  String get problemRefuseNext =>
+      'To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.';
+
+  @override
+  String get problemClaimLabel => 'Parcel value claim (optional)';
+
+  @override
+  String get problemClaimHelp =>
+      'Only you and Wassla staff can see this claim. It does not guarantee compensation.';
+
+  @override
+  String get problemClaimInvalid =>
+      'Enter a positive amount in euros with up to two decimal places.';
+
+  @override
+  String get problemClaimPending => 'Claim under review';
+
+  @override
+  String get problemClaimRecorded => 'Claim recorded';
+
+  @override
+  String get problemClaimDeclined => 'Claim declined';
+
+  @override
+  String get problemBeforePickup => 'Before pickup';
+
+  @override
+  String get problemInTransit => 'In transit';
+
+  @override
+  String get problemDelivered => 'After delivery';
+
+  @override
+  String get problemPhotoIntro =>
+      'Optional photo for Wassla staff only. JPEG or PNG, up to 10 MB.';
+
+  @override
+  String get problemPhotoReadyTitle => 'Report saved';
+
+  @override
+  String get problemSendPhoto => 'Send photo';
+
+  @override
+  String get problemPhotoReady => 'Photo selected';
+
+  @override
+  String get problemPhotoAttached => 'Photo sent to Wassla staff';
+
+  @override
+  String get problemPhotoPartial =>
+      'Your report was saved, but the photo was not sent. Try uploading just the photo again.';
+
+  @override
+  String get problemPhotoInvalid => 'Choose a JPEG or PNG photo up to 10 MB.';
+
+  @override
+  String get problemPhotoClosed =>
+      'Your report was saved. It no longer accepts a photo.';
+
+  @override
+  String get problemDuplicate =>
+      'A report already exists. Review it in the delivery details.';
+
+  @override
   String get problemKindTripDisrupted => 'The trip is cancelled or delayed';
 
   @override
@@ -6146,11 +6282,11 @@ class LEn extends L {
 
   @override
   String get problemNoteHint =>
-      'Add anything that helps, such as where you are.';
+      'Both parties can read this note. Leave out private details.';
 
   @override
   String get problemNextBody =>
-      'The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything.';
+      'The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.';
 
   @override
   String get problemSendAction => 'Send report';
@@ -7205,6 +7341,10 @@ class LEn extends L {
       'A trip that is published or under way. Cancel or finish it from Deliveries.';
 
   @override
+  String get deleteAccountBlockerPreservation =>
+      'We must keep your records for now. Contact support for help.';
+
+  @override
   String get deleteAccountBlockerOther =>
       'Something still open on your account';
 
@@ -7213,6 +7353,10 @@ class LEn extends L {
 
   @override
   String get deleteAccountCheckAgain => 'Check again';
+
+  @override
+  String get deleteAccountGoogleNote =>
+      'To confirm deletion, sign in again with the Google account you use for Wassla.';
 
   @override
   String get deleteAccountAppleNote =>
@@ -7359,16 +7503,25 @@ class LEn extends L {
   String get payoutDzdReviewApproved => 'Cheque approved';
 
   @override
+  String get payoutDestinationUnderReview => 'Under review';
+
+  @override
+  String payoutDestinationQuestion(String account) {
+    return 'Your payout account changed. Send this payout to $account?';
+  }
+
+  @override
+  String payoutDestinationReview(String account) {
+    return 'You confirmed $account. Our finance team will review the change.';
+  }
+
+  @override
   String get payoutDetailSetupScope =>
       'Any saved destination for this payout stays in place. Check its status here after setup.';
 
   @override
   String get paymentPayoutPreferenceRequired =>
       'Payment can begin once the traveler chooses a payout currency.';
-
-  @override
-  String get paymentPayoutAccountRequired =>
-      'The traveler needs to finish setting up their euro payout account before you can pay. Try again later.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

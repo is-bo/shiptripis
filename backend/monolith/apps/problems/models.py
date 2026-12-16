@@ -18,12 +18,28 @@ class ShipmentProblem(models.Model):
     class Kind(models.TextChoices):
         SENDER_UNAVAILABLE = "sender_unavailable", "The sender did not come"
         TRAVELER_NO_SHOW = "traveler_no_show", "The traveler did not come"
+        PICKUP_REFUSED = "pickup_refused", "Parcel refused at pickup"
+        PARCEL_LOST = "parcel_lost", "Parcel lost"
+        PARCEL_STOLEN = "parcel_stolen", "Parcel stolen"
+        PARCEL_SEIZED = "parcel_seized", "Parcel seized"
+        PARCEL_DELAYED = "parcel_delayed", "Parcel delayed"
+        NOT_DELIVERED = "not_delivered", "Parcel not delivered"
         RECIPIENT_UNAVAILABLE = "recipient_unavailable", "Recipient unavailable"
         PARCEL_MISMATCH = "parcel_mismatch", "Parcel does not match"
         PARCEL_DAMAGED = "parcel_damaged", "Parcel damaged"
         TRIP_DISRUPTED = "trip_disrupted", "Trip cancelled or delayed"
         CUSTOMS_DELAY = "customs_delay", "Customs delay"
         OTHER = "other", "Other"
+
+    class Stage(models.TextChoices):
+        BEFORE_PICKUP = "before_pickup", "Before pickup"
+        IN_TRANSIT = "in_transit", "In transit"
+        DELIVERED = "delivered", "After delivery"
+
+    class ClaimOutcome(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        RECORDED = "recorded", "Recorded"
+        DECLINED = "declined", "Declined"
 
     class Status(models.TextChoices):
         #: Recorded and the other party told; not in front of staff yet.
@@ -41,15 +57,13 @@ class ShipmentProblem(models.Model):
     #: The two no-show kinds (spec 12). Each may be reported only by the party
     #: it names the other side of, and only inside the no-show window.
     NO_SHOW_KINDS = frozenset({Kind.SENDER_UNAVAILABLE, Kind.TRAVELER_NO_SHOW})
-    #: Kinds that go to staff the moment they are reported.
-    ESCALATED_KINDS = frozenset(
-        {
-            Kind.PARCEL_DAMAGED,
-            Kind.PARCEL_MISMATCH,
-            Kind.SENDER_UNAVAILABLE,
-            Kind.TRAVELER_NO_SHOW,
-        }
-    )
+    INCIDENT_KINDS = frozenset({
+        Kind.PARCEL_LOST, Kind.PARCEL_STOLEN, Kind.PARCEL_SEIZED,
+        Kind.PARCEL_DELAYED, Kind.NOT_DELIVERED,
+    })
+    CLAIM_KINDS = (INCIDENT_KINDS - {Kind.PARCEL_DELAYED}) | {Kind.PARCEL_DAMAGED}
+    PHOTO_KINDS = INCIDENT_KINDS | {Kind.PICKUP_REFUSED, Kind.PARCEL_DAMAGED, Kind.PARCEL_MISMATCH}
+    ESCALATED_KINDS = PHOTO_KINDS | NO_SHOW_KINDS
     LIVE_STATUSES = (Status.OPEN, Status.ESCALATED, Status.ACKNOWLEDGED)
 
     deal = models.ForeignKey(
@@ -60,6 +74,14 @@ class ShipmentProblem(models.Model):
     )
     reporter_role = models.CharField(max_length=10, choices=Role.choices)
     kind = models.CharField(max_length=24, choices=Kind.choices)
+    stage = models.CharField(max_length=16, choices=Stage.choices, blank=True, default="")
+    claim_eur_cents = models.PositiveBigIntegerField(null=True, blank=True)
+    claim_outcome = models.CharField(max_length=12, choices=ClaimOutcome.choices, blank=True, default="")
+    photo_bucket = models.CharField(max_length=64, blank=True, default="")
+    photo_key = models.CharField(max_length=255, blank=True, default="")
+    photo_sha256 = models.CharField(max_length=64, blank=True, default="")
+    photo_attached_at = models.DateTimeField(null=True, blank=True)
+    photo_deleted_at = models.DateTimeField(null=True, blank=True)
     #: The reporter's own words. Both parties of the deal and staff read it.
     note = models.TextField(blank=True, default="", max_length=1000)
     status = models.CharField(
@@ -105,6 +127,22 @@ class ShipmentProblem(models.Model):
             models.Index(fields=["status", "-created_at"], name="problems_queue_idx"),
         ]
         constraints = [
+            models.CheckConstraint(
+                condition=Q(claim_eur_cents__isnull=True, claim_outcome="")
+                | (
+                    Q(claim_eur_cents__isnull=False, claim_eur_cents__gt=0, reporter_role="sender")
+                    & (
+                        (Q(claim_outcome="pending") & ~Q(status="closed"))
+                        | Q(status="closed", claim_outcome__in=["recorded", "declined"])
+                    )
+                ),
+                name="problems_claim_consistent",
+            ),
+            models.CheckConstraint(
+                condition=~Q(kind="pickup_refused")
+                | (Q(reporter_role="traveler", stage="before_pickup") & ~Q(note="")),
+                name="problems_refusal_at_pickup",
+            ),
             # One live report per person, deal and kind. This is the spec's
             # "one open no-show report per person per delivery" (each person
             # has exactly one no-show kind) and it keeps a double tap or a
@@ -151,6 +189,10 @@ class ShipmentProblem(models.Model):
                 name="problems_escalated_has_time",
             ),
         ]
+
+    @property
+    def has_photo(self) -> bool:
+        return bool(self.photo_key and not self.photo_deleted_at)
 
     @property
     def is_no_show(self) -> bool:

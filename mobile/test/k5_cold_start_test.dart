@@ -76,6 +76,8 @@ class _FakePushMessaging implements PushMessaging {
     this.currentPermission = PushPermission.notDetermined,
     this.requestResult = PushPermission.authorized,
     this.launchMessage,
+    this.launchGate,
+    this.openedMessages = const Stream.empty(),
   });
 
   PushPermission currentPermission;
@@ -85,6 +87,7 @@ class _FakePushMessaging implements PushMessaging {
 
   /// The notification the app was opened from, if any.
   final PushMessage? launchMessage;
+  final Completer<void>? launchGate;
   int requests = 0;
 
   /// Runs at the instant the system is asked, before the dialog opens.
@@ -103,11 +106,15 @@ class _FakePushMessaging implements PushMessaging {
   @override
   Stream<PushMessage> get foregroundMessages => const Stream.empty();
   @override
-  Stream<PushMessage> get openedMessages => const Stream.empty();
+  final Stream<PushMessage> openedMessages;
   @override
   Stream<String> get tokenRefresh => const Stream.empty();
   @override
-  Future<PushMessage?> initialMessage() async => launchMessage;
+  Future<PushMessage?> initialMessage() async {
+    if (launchGate != null) await launchGate!.future;
+    return launchMessage;
+  }
+
   @override
   Future<PushPermission> permission() async => currentPermission;
   @override
@@ -153,6 +160,11 @@ class _HandSession extends SessionController {
     sid: 'sid-a',
   );
   void leave() => state = const SessionSignedOut();
+}
+
+class _RestoringSession extends _HandSession {
+  @override
+  SessionState build() => const SessionRestoring();
 }
 
 class _NoopSocket extends NotificationSocket {
@@ -248,6 +260,14 @@ Future<ProviderContainer> _coordinatorContainer(
     screens.dispose();
   });
   await mountRouter(tester, container, screens);
+  // Model the app router's post-login redirect for these marker screens.
+  container.listen(sessionProvider, (_, session) {
+    final uri = screens.state.uri;
+    if (session is SessionSignedIn && uri.path == '/auth/sign-in') {
+      final next = uri.queryParameters['next'];
+      if (isSafePostLoginLocation(next)) screens.go(next!);
+    }
+  });
   return container;
 }
 
@@ -411,6 +431,226 @@ void main() {
       expect(find.textContaining('could not start'), findsNothing);
       expect(find.textContaining('not configured'), findsNothing);
     });
+  });
+
+  group('notification navigation', () {
+    const reminder = PushMessage(
+      data: {
+        'channel': 'journey.leg_reminder',
+        'journey_id': '9',
+        'leg_id': '100',
+        'progress_kind': 'arrived',
+        'action': 'late',
+        'notification_id': '87',
+      },
+    );
+    const reminderUri = '/journeys/9?leg=100&ask=arrived&late=1';
+    const chat = PushMessage(
+      data: {'channel': 'chat.message.new', 'match_id': '42'},
+    );
+    const read = '/api/notifications/87/read';
+
+    for (final (message, destination) in [
+      (chat, '/chat/thread/42'),
+      (reminder, reminderUri),
+    ]) {
+      for (final cold in [true, false]) {
+        final launch = cold ? 'cold' : 'warm';
+        testWidgets('$launch opens $destination once and keeps Back', (
+          tester,
+        ) async {
+          final backend = FakeBackend()
+            ..on('POST', read, const FakeResponse(204));
+          final taps = StreamController<PushMessage>();
+          addTearDown(taps.close);
+          final router = pushTestRouter(initialLocation: '/deals/5');
+          final container = await _coordinatorContainer(
+            tester,
+            backend,
+            _PushTokenStore(),
+            _FakePushMessaging(
+              launchMessage: cold ? message : null,
+              openedMessages: taps.stream,
+              currentPermission: PushPermission.settingsRequired,
+            ),
+            router: router,
+          );
+          container.read(pushCoordinatorProvider);
+          await _settle(tester);
+          if (!cold) {
+            taps.add(message);
+            await _settle(tester);
+          }
+          expect(router.state.uri.toString(), destination);
+          expect(
+            backend.to('POST', read),
+            hasLength(message == reminder ? 1 : 0),
+          );
+          taps.add(message);
+          await _settle(tester);
+          expect(router.state.uri.toString(), destination);
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await _settle(tester);
+          expect(screenAt(cold ? '/home' : '/deals/5'), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets('the real Home shell stays beneath a cold journey reminder', (
+      tester,
+    ) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on('POST', read, const FakeResponse(204))
+        ..fallback = (_) => const FakeResponse(404);
+      final container = await _boot(
+        tester,
+        backend: backend,
+        tokens: _PushTokenStore(),
+        push: _FakePushMessaging(
+          launchMessage: reminder,
+          currentPermission: PushPermission.settingsRequired,
+        ),
+      );
+      await _settle(tester);
+      final router = container.read(routerProvider);
+      expect(router.state.uri.toString(), reminderUri);
+      expect(backend.to('POST', read), hasLength(1));
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await _settle(tester);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await _shutdown(tester);
+    });
+
+    for (final event in [
+      'a different account',
+      'a guest signing in',
+      'a warm tap',
+    ]) {
+      testWidgets('a delayed launch cannot override $event', (tester) async {
+        final backend = FakeBackend()
+          ..on('POST', read, const FakeResponse(204));
+        final launchGate = Completer<void>();
+        final taps = StreamController<PushMessage>();
+        addTearDown(taps.close);
+        final container = await _coordinatorContainer(
+          tester,
+          backend,
+          _PushTokenStore(),
+          _FakePushMessaging(
+            launchMessage: reminder,
+            launchGate: launchGate,
+            openedMessages: taps.stream,
+            currentPermission: PushPermission.settingsRequired,
+          ),
+          session: _RestoringSession.new,
+        );
+        final session =
+            container.read(sessionProvider.notifier) as _HandSession;
+        container.read(pushCoordinatorProvider);
+        await _settle(tester);
+        if (event != 'a guest signing in') session.enter();
+        if (event == 'a warm tap') {
+          taps.add(chat);
+        } else {
+          session
+            ..leave()
+            ..enter(id: 84);
+        }
+        await _settle(tester);
+        launchGate.complete();
+        await _settle(tester);
+        expect(
+          screenAt(event == 'a warm tap' ? '/chat/thread/42' : '/home'),
+          findsOneWidget,
+        );
+        expect(backend.to('POST', read), isEmpty);
+      });
+    }
+
+    testWidgets(
+      'a newer tap without an id replaces the restoring tap completely',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on('POST', read, const FakeResponse(204));
+        final taps = StreamController<PushMessage>();
+        addTearDown(taps.close);
+        final container = await _coordinatorContainer(
+          tester,
+          backend,
+          _PushTokenStore(),
+          _FakePushMessaging(
+            launchMessage: reminder,
+            openedMessages: taps.stream,
+            currentPermission: PushPermission.settingsRequired,
+          ),
+          session: _RestoringSession.new,
+        );
+        container.read(pushCoordinatorProvider);
+        await _settle(tester);
+        taps.add(chat);
+        await _settle(tester);
+        (container.read(sessionProvider.notifier) as _HandSession).enter();
+        await _settle(tester);
+        expect(screenAt('/chat/thread/42'), findsOneWidget);
+        expect(backend.to('POST', read), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'a new member cannot consume an earlier cold tap during the shell frame',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on('POST', read, const FakeResponse(204));
+        final container = await _coordinatorContainer(
+          tester,
+          backend,
+          _PushTokenStore(),
+          _FakePushMessaging(
+            launchMessage: reminder,
+            currentPermission: PushPermission.settingsRequired,
+          ),
+          session: _RestoringSession.new,
+        );
+        container.read(pushCoordinatorProvider);
+        await _settle(tester);
+        (container.read(sessionProvider.notifier) as _HandSession)
+          ..enter()
+          ..leave()
+          ..enter(id: 84);
+        await _settle(tester);
+        expect(screenAt('/home'), findsOneWidget);
+        expect(backend.to('POST', read), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'real sign-in consumes next once and leaves the guest tap unread',
+      (tester) async {
+        final backend = _guestBackend()
+          ..on('POST', read, const FakeResponse(204))
+          ..fallback = (_) => const FakeResponse(404);
+        final container = await _boot(
+          tester,
+          backend: backend,
+          tokens: _PushTokenStore(),
+          push: _FakePushMessaging(
+            launchMessage: reminder,
+            currentPermission: PushPermission.settingsRequired,
+          ),
+        );
+        await _settle(tester);
+        final router = container.read(routerProvider);
+        expect(router.state.uri.path, '/auth/sign-in');
+        expect(router.state.uri.queryParameters['next'], reminderUri);
+        await backend.session.signedIn(backend.session.reserve()!, signInFor());
+        await _settle(tester);
+        expect(router.state.uri.toString(), reminderUri);
+        expect(router.canPop(), isFalse);
+        expect(backend.to('POST', read), isEmpty);
+        await _shutdown(tester);
+      },
+    );
   });
 
   group('first open asks for notification permission once', () {
@@ -1402,6 +1642,10 @@ void main() {
       await _settle(tester, 5);
       // A guest opened the app from a notification: sign-in comes first.
       expect(screenAt('/auth/sign-in'), findsOneWidget);
+      expect(
+        container.read(routerProvider).state.uri.queryParameters['next'],
+        '/deals/9',
+      );
       expect(push.requests, 0);
 
       (container.read(sessionProvider.notifier) as _HandSession).enter();

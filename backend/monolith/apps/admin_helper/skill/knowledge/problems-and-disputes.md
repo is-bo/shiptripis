@@ -17,6 +17,12 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 | `traveler_no_show` (The traveler did not come) | Yes |
 | `parcel_damaged` (The parcel is damaged) | Yes |
 | `parcel_mismatch` (The parcel is not what was described) | Yes |
+| `pickup_refused` (Parcel refused at pickup) | Yes |
+| `parcel_lost` (Parcel lost) | Yes |
+| `parcel_stolen` (Parcel stolen) | Yes |
+| `parcel_seized` (Parcel seized) | Yes |
+| `parcel_delayed` (Parcel delayed) | Yes |
+| `not_delivered` (Parcel not delivered) | Yes |
 | `recipient_unavailable` (The recipient is not available) | No |
 | `trip_disrupted` (The trip is cancelled or delayed) | No |
 | `customs_delay` (Held up at customs) | No |
@@ -26,12 +32,14 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 
 ## Who can report a problem, and when?
 - Only the sender or the traveler of that delivery. Anyone else gets "No such delivery." (404, `not_a_party`).
-- General kinds: while the delivery is `funded`, `pickup_ready`, `picked_up`, `in_transit` or `delivery_ready`. Not before funding, not after delivery.
-- Refusal wording: "Problems can be reported from funding until delivery. After delivery, open a dispute instead." (`problem_report_not_allowed`).
-- Note: optional, up to 1,000 characters (`problem_note_too_long`: "A note can be 1000 characters at most."). Both people and staff read the note.
-- One live report per person, per delivery, per kind. Sending the same one again returns the existing report instead of making a second one.
+- General reports run from funding through carriage. The server records the time and stage of each report.
+- Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. It leaves the delivery and codes unchanged. The existing cancellation quote and no-show process remain separate.
+- After pickup, either party may report loss, theft, seizure, delay, non-delivery or damage. An open dispute does not block incident reports. After delivery these reports remain available until the protection deadline, even after a dispute decision.
+- Only the sender may include a parcel value claim. Enter a positive euro amount for loss, theft, seizure, damage or non-delivery. The service stores integer cents. The other member does not see the amount or outcome. Review of the delivery fee still requires the existing dispute process.
+- Both people and staff can read the note. It is optional except for pickup refusal and can contain up to 1,000 characters.
+- Each person can have one live report per delivery and kind. A retry returns that report. A different refusal reason or claim amount on a retry is rejected.
 - The other person gets a live notification ("A problem was reported on a delivery").
-- App: the delivery screen shows a "Problems reported" list and a "Report a problem" button. The sheet says: "The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything."
+- A reporter can attach one private photo to a refusal, incident, damage or mismatch report. Staff access is audited.
 <!-- src: backend/monolith/apps/problems/services.py, backend/monolith/apps/problems/views.py, mobile/lib/l10n/app_en.arb -->
 
 ## When can someone report "the other person did not come"?
@@ -57,16 +65,17 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 | `escalated` | In front of staff, nobody has looked yet | "With Wassla staff" |
 | `acknowledged` | A staff member looked and is on it | "Being looked at" |
 | `closed` | Finished | "Closed" |
-- Staff reasons (for acknowledging or closing) are internal and are never shown to members. Members see only the new state.
+- Staff reasons stay internal. Both people see the report status. A sender who claimed parcel value sees the outcome.
 - Acknowledging and closing send only a silent screen refresh, no push.
 <!-- src: backend/monolith/apps/problems/models.py, backend/monolith/apps/problems/services.py, mobile/lib/l10n/app_en.arb -->
 
 ## How does staff handle a problem report? (console)
 - Console page: Disputes, then "Problems" (path `disputes/problems/`). Detail page shows the report, the delivery, and the audit trail.
-- Seeing the queue needs `view_disputes`. Acknowledging or closing needs `manage_disputes` (staff roles with it: ops, trust, super admin; support and finance only view).
+- The queue requires `view_disputes`. Ops, Trust and Super Admin can handle reports with `manage_disputes`. A member of staff cannot handle their own case.
+- Only a case manager with `view_evidence` may choose "View private photo". The console records the action and issues a short-lived link. The helper cannot see the photo.
 - The queue shows escalated first, then open, acknowledged, closed; oldest first inside each. The "attention" filter shows only `escalated`. It can be searched by tracking number or participant email.
 - Acknowledge: a reason is required (up to 500 characters; the form refuses longer). Allowed on `open` or `escalated`. Acknowledging an already acknowledged report changes nothing. A closed report gives "This report is already closed."
-- Close: a reason is required (up to 500 characters). Message: "The problem is closed. The delivery is unchanged." A closed report gives `problem_already_closed`.
+- Closing requires a reason of up to 500 characters. For a pending parcel claim also select Record the claim or Decline the claim. Neither choice grants compensation or changes a refund or payout. A closed report gives `problem_already_closed`.
 - Both are audited and add an entry to the delivery timeline.
 - A staff role without `manage_disputes` is refused: "Your staff role cannot handle problem reports."
 - A no-show report on the detail page carries a "Record a no-show" link (needs `record_no_show`) with the party pre-selected.
@@ -113,9 +122,9 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 
 ## What evidence can be added?
 - Who: either party, and staff with the evidence capability. Only while the dispute is active ("This dispute is no longer accepting evidence.").
-- Kinds: text statement (up to 4,000 characters), photo, video.
-- Limits (stored business settings; the item count shows read-only as "Dispute evidence limit" in the console Business settings "Lifecycle guardrails" table, with no form to change it): 20 items, 25 MiB (26,214,400 bytes) per file, types JPEG, PNG, WebP, MP4, MOV (QuickTime). Files are also checked against their real content. A photo is stored as a new JPEG made from its pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date); an animated image is refused. A video is stored as sent.
-- Evidence cannot be edited or removed. Files open only through a short-lived link (5 minutes).
+- Kinds: text statement (up to 4,000 characters) or still photo.
+- Limits (stored business settings; the item count shows read-only as "Dispute evidence limit" in the console Business settings "Lifecycle guardrails" table, with no form to change it): 20 items, 25 MiB (26,214,400 bytes) per file, types JPEG, PNG or WebP. Files are also checked against their real content. A photo is stored as a new JPEG made from its pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date); an animated image is refused.
+- Members cannot edit or remove submissions. Retention rules apply to stored photos. Files open only through a short-lived link (5 minutes).
 - Staff view of evidence files needs `view_evidence` and is audited.
 - Refusals: "That file type is not accepted as dispute evidence.", "That file is larger than the evidence size limit.", "This dispute already holds the maximum number of evidence items."
 <!-- src: backend/monolith/apps/disputes/services.py, backend/monolith/apps/core/migrations/0006_seed_phase4_business_settings.py -->
@@ -210,7 +219,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 | `dispute.set_status` | Prepared: admin confirms on the console | `manage_disputes` | Moves an active dispute to open, awaiting evidence or under review. |
 | `dispute.resolve` | Prepared | `resolve_disputes` | Resolution `full_sender_refund`, `full_traveler_payout` or `partial_split` (with `sender_refund_eur_cents`, optional `traveler_payout_eur_cents`). Shows the planner preview; if amounts change by the time of confirmation it says "This no longer applies". |
 | `deal.record_no_show` | Prepared | `record_no_show` | Records `party` sender or traveler; the reason fills the note (max 255). |
-- The helper never closes a problem report; staff close it on the console.
+- Staff close reports, decide parcel claims and view incident photos in the console. The helper cannot perform these actions.
 - The helper never cancels a delivery, opens a dispute or answers for members.
 - Refusals use the console's own rules (for example "This report is not waiting for staff", "This dispute is already finished.").
 <!-- src: backend/monolith/apps/admin_helper/actions.py -->

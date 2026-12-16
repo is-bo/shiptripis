@@ -598,7 +598,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
             context,
           ).textTheme.bodyMedium?.copyWith(color: context.colors.textSecondary),
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         AppButton(
           label: l.guestShareAction,
           icon: Icons.share_rounded,
@@ -611,7 +611,7 @@ class _GuestPaymentSheetState extends ConsumerState<GuestPaymentSheet>
           variant: AppButtonVariant.secondary,
           onPressed: () => _copy(link.paymentLink!),
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         _StatusPanel(
           icon: Icons.link_rounded,
           tone: StatusTone.good,
@@ -793,7 +793,9 @@ class _StatusPanel extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ExcludeSemantics(child: Icon(icon, size: 20, color: accent)),
+              ExcludeSemantics(
+                child: Icon(icon, size: AppIconSize.medium, color: accent),
+              ),
               const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Semantics(
@@ -806,7 +808,7 @@ class _StatusPanel extends StatelessWidget {
                       children: [
                         Text(title, style: text.titleSmall),
                         if (body != null) ...[
-                          const SizedBox(height: AppSpace.xxs),
+                          const SizedBox(height: AppSpace.xs),
                           Text(
                             body!,
                             style: text.bodySmall?.copyWith(
@@ -863,12 +865,10 @@ class _LinkPreview extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.left,
-              style: AppTypography.monoLabel(
+              style: AppTypography.dataLabel(
                 context,
                 color: c.textTertiary,
-                size: 11.5,
                 weight: 500,
-                tracking: 0.2,
               ),
             ),
           ),
@@ -921,9 +921,18 @@ class _MoreMenu extends StatelessWidget {
           value: _MoreAction.revoke,
           child: Row(
             children: [
-              Icon(Icons.link_off_rounded, size: 20, color: c.danger),
+              Icon(
+                Icons.link_off_rounded,
+                size: AppIconSize.medium,
+                color: c.danger,
+              ),
               const SizedBox(width: AppSpace.md),
-              Text(l.guestRevokeAction, style: TextStyle(color: c.danger)),
+              Text(
+                l.guestRevokeAction,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: c.danger),
+              ),
             ],
           ),
         ),
@@ -940,7 +949,7 @@ class _LoadingBlock extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SkeletonLines(count: 2),
-      const SizedBox(height: AppSpace.xl),
+      const SizedBox(height: AppSpace.lg),
       SkeletonBox(width: double.infinity, height: AppSpace.minTapTarget + 6),
       const SizedBox(height: AppSpace.sm),
       SkeletonBox(width: double.infinity, height: AppSpace.minTapTarget + 6),
@@ -992,7 +1001,7 @@ class _PaidView extends StatelessWidget {
           textAlign: TextAlign.center,
           style: text.bodyMedium?.copyWith(color: c.textSecondary),
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         AppButton(
           label: l.actionContinue,
           icon: Icons.arrow_forward_rounded,

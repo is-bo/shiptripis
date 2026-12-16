@@ -27,7 +27,7 @@ rather than after.
 from __future__ import annotations
 
 from django.conf import settings
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from apps.disputes.models import Dispute
@@ -40,6 +40,7 @@ from apps.finance.models import (
     PayoutProfileReview,
 )
 from apps.finance.payout_domain import active_holds
+from apps.finance.payout_provider_events import closed_dispute_hold
 from apps.finance.payout_evidence import CHEQUE_LABELS, RECEIPT_LABELS
 from apps.finance.payout_manual_profiles import approved_profile
 from apps.finance.payout_setup_reconciliation import SETTLEMENT_BASES
@@ -761,6 +762,22 @@ def timeline_of(payout, profile=None) -> list[dict]:
     return entries
 
 
+def releasable_hold_ids(user, payout) -> set[int]:
+    """The holds a payout page offers to release, mirroring `clear_hold`.
+
+    On a case that is not the staff member's own: a hold they opened, or a
+    closed provider dispute's hold. `clear_hold` re-checks every one.
+    """
+
+    if not has_admin_permission(user, "manage_payout_holds") or user.pk in (
+        payout.traveler_id,
+        payout.deal.sender_id,
+    ):
+        return set()
+    releasable = (Q(opened_by=user) & ~Q(kind="provider_dispute")) | closed_dispute_hold()
+    return set(active_holds(payout).filter(releasable).values_list("pk", flat=True))
+
+
 def manual_view(payout, *, user, revealed=None) -> dict:
     """Everything the manual DZD payout screen renders, and nothing else."""
 
@@ -779,6 +796,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         else payout.attempts.select_related("operator").order_by("-sequence").first()
     )
     holds = list(active_holds(payout).select_related("opened_by").order_by("pk"))
+    releasable = releasable_hold_ids(user, payout)
     destination = destination_of(payout, profile, version)
     receipts = receipts_of(payout)
     blockers = blockers_of(payout, destination, holds=holds)
@@ -823,7 +841,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
                 "generation": hold.generation,
                 "opened_at": hold.opened_at,
                 "opened_by": _person(hold.opened_by),
-                "mine": hold.opened_by_id == user.pk,
+                "releasable": hold.pk in releasable,
             }
             for hold in holds
         ],

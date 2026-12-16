@@ -17,18 +17,23 @@ that forgot its own gate still cannot act.
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from apps.accounts.sessions import end_all_sessions
+from apps.core.models import RetentionHold
 from apps.deals.models import Deal
 from apps.disputes.models import Dispute
 from apps.finance.models import ScheduledJob
 
 from .models import AdminNote
 from .people_links import PROFILE_CAPABILITIES
-from .permissions import has_all_admin_permissions, has_admin_permission
+from .permissions import has_all_admin_permissions, has_admin_permission, refuse_own_subject
 from .services import record_admin_action
 
 User = get_user_model()
@@ -130,30 +135,27 @@ def resolve_dispute(
 # --- refunds (moved from `console_views.refund_request`) ----------------------------
 
 
-def request_refund(*, actor, attempt_id: int, amount_eur_cents: int, reason: str):
+def request_refund(
+    *, actor, attempt_id: int, amount_eur_cents: int, reason: str,
+    idempotency_key: UUID, order_id: int | None = None,
+):
     """Ask for a refund of one captured payment. ``reason`` is a refund reason code."""
 
     from apps.finance.models import PaymentAttempt
     from apps.finance.services import request_refund as create_refund
 
     _require(actor, "issue_refunds")
-    order_id = PaymentAttempt.objects.values_list("order_id", flat=True).get(pk=attempt_id)
-    with transaction.atomic():
-        refund = create_refund(
-            order_id=order_id,
-            attempt_id=attempt_id,
-            amount_eur_cents=amount_eur_cents,
-            reason=reason,
-            requested_by_id=actor.pk,
-        )
-        record_admin_action(
-            actor=actor,
-            action="refund.requested",
-            target=refund,
-            after={"status": refund.status, "amount_eur_cents": refund.amount_eur_cents},
-            reason=reason,
-        )
-    return refund
+    if order_id is None:
+        order_id = PaymentAttempt.objects.values_list("order_id", flat=True).get(pk=attempt_id)
+    return create_refund(
+        standalone=True,
+        idempotency_key=idempotency_key,
+        order_id=order_id,
+        attempt_id=attempt_id,
+        amount_eur_cents=amount_eur_cents,
+        reason=reason,
+        requested_by_id=actor.pk,
+    )
 
 
 # --- background jobs (moved from `console_views.background_job_*`) -----------------
@@ -376,3 +378,43 @@ def set_account_ban(*, actor, user_id: int, banned: bool, reason: str):
             reason=reason,
         )
     return person
+
+
+def shares_case(actor_id, user_id):
+    return Deal.objects.filter(
+        Q(sender_id=actor_id, traveler_id=user_id) | Q(sender_id=user_id, traveler_id=actor_id)
+    ).exists()
+
+
+@transaction.atomic
+def change_preservation_order(*, actor, user_id, reason, reference="", lift_id=None):
+    """Serialize against account deletion and keep the evidence and audit decision together."""
+    _require(actor, "manage_users")
+    reason = _reason(reason)
+    person = User.objects.select_for_update(no_key=True).get(pk=user_id)
+    refuse_own_subject(actor.pk, person.pk)
+    if shares_case(actor.pk, person.pk):
+        raise PermissionDenied("You cannot change a preservation order on your own case.")
+    orders = RetentionHold.objects.filter(user=person)
+    placing = lift_id is None
+    if placing:
+        reference = reference.strip()
+        if not reference or len(reference) > 96 or orders.filter(reference=reference).exists():
+            raise StaffActionError("invalid_reference", "Provide a new reference of up to 96 characters.")
+        order = orders.create(user=person, reference=reference)
+    else:
+        order = orders.select_for_update().filter(pk=lift_id, released_at__isnull=True).first()
+        if not order:
+            raise StaffActionError("inactive_order", "This order is no longer active for this member.")
+        order.released_at = timezone.now()
+        order.save(update_fields=["released_at"])
+    record_admin_action(
+        actor=actor,
+        action="preservation.placed" if placing else "preservation.lifted",
+        target=person,
+        reference=order.reference,
+        before={"order_id": order.pk, "active": not placing},
+        after={"order_id": order.pk, "active": placing},
+        reason=reason,
+    )
+    return order

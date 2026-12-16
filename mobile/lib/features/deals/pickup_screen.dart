@@ -45,6 +45,7 @@ import '../../design/tokens.dart';
 import '../../domain/deal.dart';
 import '../../domain/handover.dart';
 import '../../l10n/app_localizations.dart';
+import '../problems/problem_widgets.dart';
 
 /// Handover codes are eight alphanumeric characters (`3F7KQP9M`). Declared
 /// here so the entry field and the length check cannot drift apart.
@@ -342,15 +343,17 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           tone: StatusTone.waiting,
           icon: Icons.sync_problem_rounded,
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
       ],
 
       if (handover?.isPickupConfirmed ?? false)
         ..._confirmed(deal, isSender: isSender)
       else if (isSender)
         ..._senderSections(canReveal: canReveal)
-      else
+      else ...[
         ..._travelerSections(canSubmit: canSubmit),
+        if (!_busy) RefuseParcelAction(dealId: deal.id),
+      ],
     ];
   }
 
@@ -392,7 +395,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       ),
 
       if (revealed != null) ...[
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         CodeDisplay(
           // `code` is the plaintext that gets copied and spelled out;
           // `formatted` is the server's own grouping for reading aloud.
@@ -414,7 +417,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           onPressed: _busy ? null : () => _rotate(allowed: canReveal),
         ),
       ] else if (revealed == null) ...[
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         AppEmptyState(
           title: l.pickupAwaitingTitle,
           body: l.pickupAwaitingSenderBody,
@@ -463,7 +466,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           ],
         ),
       ),
-      const SizedBox(height: AppSpace.xl),
+      const SizedBox(height: AppSpace.lg),
 
       CodeEntryField(
         controller: _code,
@@ -541,7 +544,7 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           ],
         ),
       ),
-      const SizedBox(height: AppSpace.xl),
+      const SizedBox(height: AppSpace.lg),
 
       SectionHeader(title: l.pickupNextTitle),
       if (waiting)

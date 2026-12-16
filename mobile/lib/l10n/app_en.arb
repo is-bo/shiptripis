@@ -219,6 +219,10 @@
   "dealStatusPaymentFailed": "Payment failed",
   "dealStatusExpired": "Expired",
   "requestCreateTitle": "Send a parcel",
+  "requestAlreadyOpen": "A parcel form is already open",
+  "requestOfferRoute": "Use this route for your parcel? Your other details will stay the same.",
+  "requestApplyRoute": "Apply route",
+  "requestKeepRoute": "Keep current route",
   "requestStepRoute": "Route",
   "requestStepParcel": "Parcel",
   "requestStepTiming": "Timing",
@@ -276,6 +280,7 @@
   },
   "sizePricingWhy": "Larger parcels take more luggage space.",
   "requestCreated": "Posted",
+  "requestAlreadyCreated": "Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.",
   "depositTitle": "Publish your request",
   "depositExplainer": "Paid now to list your request. 100% credited toward your final delivery payment.",
   "depositAmount": "Deposit",
@@ -621,6 +626,17 @@
       }
     }
   },
+  "offerLoweredBoost": "The sender lowered the Boost. New total {amount}.",
+  "@offerLoweredBoost": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "offerTravelerMustConfirm": "The traveler must confirm the new total first.",
+  "notificationOfferTotalChanged": "Review your new total",
+  "offerChooseDifferentPrice": "Enter a different price or confirm the new total.",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw",
@@ -713,10 +729,6 @@
   "offerChoosePayoutCurrency": "Choose payout currency",
   "offerCannotAcceptTitle": "This offer can't be accepted yet",
   "offerPayoutCurrencySender": "The traveler hasn't chosen how to be paid yet, so this price can't be accepted. Try again a little later, or choose another traveler.",
-  "offerPayoutAccountTitle": "Set up your euro payout account",
-  "offerPayoutAccountTraveler": "To accept deliveries paid in euros, finish setting up your Stripe payout account. It takes a few minutes.",
-  "offerPayoutAccountSenderTitle": "The traveler isn't ready to be paid yet",
-  "offerPayoutAccountSender": "They need to finish setting up their euro payout account. Try again later or choose another traveler.",
   "offerFundingUnavailableSenderTitle": "Payment isn't possible for this traveler right now",
   "offerFundingUnavailableSender": "Choose another traveler, or cancel your request to get your deposit back in full.",
   "offerDepositRouteTraveler": "Wassla can't pay you for this parcel with your current payout choice, so this offer can't be accepted yet. Check your payout methods, or look at other parcels.",
@@ -814,6 +826,8 @@
   "recipientExplainer": "We email the delivery code to the recipient. The traveler can only complete the delivery if the recipient gives them that code.",
   "recipientName": "Recipient's name",
   "recipientEmail": "Recipient's email",
+  "recipientEmailUnavailable": "This email cannot be used. Enter another email for the recipient.",
+  "recipientEmailConflictAfterPickup": "The recipient email cannot be used. Contact support to update it.",
   "recipientEmailHelp": "The delivery code is sent here. Make sure it's right.",
   "recipientLanguage": "Recipient's language",
   "recipientLanguageHelp": "This is the language we'll use for the recipient's delivery email.",
@@ -935,9 +949,8 @@
   "disputeStatusResolved": "Resolved",
   "disputeStatusClosed": "Closed",
   "disputeEvidenceTitle": "Evidence",
-  "disputeEvidenceExplainer": "Photos and video help us understand what happened.",
+  "disputeEvidenceExplainer": "Photos and notes help us understand what happened.",
   "disputeAddPhoto": "Add photo",
-  "disputeAddVideo": "Add video",
   "disputeAddNote": "Add a note",
   "disputeUploading": "Uploading… {percent}%",
   "@disputeUploading": {
@@ -955,7 +968,7 @@
       }
     }
   },
-  "disputeFileTypeNotAllowed": "That file type isn't supported. Use a JPEG, PNG, WebP, MP4 or MOV.",
+  "disputeFileTypeNotAllowed": "Choose a JPEG, PNG or WebP photo.",
   "disputeEvidenceLimitReached": "You've added the maximum number of items.",
   "disputeResolutionTitle": "Outcome",
   "disputeResolutionRefunded": "Refunded to the sender",
@@ -1413,6 +1426,12 @@
   "authHidePassword": "Hide password",
   "authPhone": "Phone number",
   "authResetCodeSent": "If that address has an account, we've sent it a six-digit code.",
+  "authChallengeTitle": "Check your email",
+  "authChallengeSignIn": "If your email and password are correct, look for a six-digit code. If nothing arrives, go back and check your details.",
+  "authChallengeReset": "If your reset details are correct, look for a second six-digit code. Enter the new code here.",
+  "authChallengeCode": "New email code",
+  "authChallengeInvalid": "That code is incorrect or has expired. Try again or request a new one.",
+  "authChallengeWait": "You can request another code after one minute.",
   "authResetCodeLabel": "Six-digit code",
   "authNewPassword": "New password",
   "authResetDone": "Password changed. You were signed out everywhere. Sign in with the new password.",
@@ -3423,12 +3442,40 @@
   "problemKindRecipientUnavailable": "The recipient is not available",
   "problemKindParcelMismatch": "The parcel is not what was described",
   "problemKindParcelDamaged": "The parcel is damaged",
+  "problemRefuseAction": "Refuse parcel",
+  "problemKindPickupRefused": "Parcel refused at pickup",
+  "problemKindParcelLost": "The parcel is lost",
+  "problemKindParcelStolen": "The parcel was stolen",
+  "problemKindParcelSeized": "The parcel was seized",
+  "problemKindParcelDelayed": "The parcel is late",
+  "problemKindNotDelivered": "The parcel was not delivered",
+  "problemRefuseReason": "Why are you refusing the parcel?",
+  "problemRefuseBody": "Leave the parcel with the sender. Do not enter the pickup code. This report does not cancel the delivery or change refunds or payouts.",
+  "problemRefuseNext": "To cancel, check the amounts in the delivery’s cancellation screen first. If the sender did not come, use the no-show option instead.",
+  "problemClaimLabel": "Parcel value claim (optional)",
+  "problemClaimHelp": "Only you and Wassla staff can see this claim. It does not guarantee compensation.",
+  "problemClaimInvalid": "Enter a positive amount in euros with up to two decimal places.",
+  "problemClaimPending": "Claim under review",
+  "problemClaimRecorded": "Claim recorded",
+  "problemClaimDeclined": "Claim declined",
+  "problemBeforePickup": "Before pickup",
+  "problemInTransit": "In transit",
+  "problemDelivered": "After delivery",
+  "problemPhotoIntro": "Optional photo for Wassla staff only. JPEG or PNG, up to 10 MB.",
+  "problemPhotoReadyTitle": "Report saved",
+  "problemSendPhoto": "Send photo",
+  "problemPhotoReady": "Photo selected",
+  "problemPhotoAttached": "Photo sent to Wassla staff",
+  "problemPhotoPartial": "Your report was saved, but the photo was not sent. Try uploading just the photo again.",
+  "problemPhotoInvalid": "Choose a JPEG or PNG photo up to 10 MB.",
+  "problemPhotoClosed": "Your report was saved. It no longer accepts a photo.",
+  "problemDuplicate": "A report already exists. Review it in the delivery details.",
   "problemKindTripDisrupted": "The trip is cancelled or delayed",
   "problemKindCustomsDelay": "Held up at customs",
   "problemKindOther": "Something else",
   "problemNoteLabel": "Note (optional)",
-  "problemNoteHint": "Add anything that helps, such as where you are.",
-  "problemNextBody": "The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything.",
+  "problemNoteHint": "Both parties can read this note. Leave out private details.",
+  "problemNextBody": "The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.",
   "problemSendAction": "Send report",
   "problemSent": "Report sent. The other person has been told.",
   "problemReportedByYou": "Reported by you",
@@ -3860,9 +3907,11 @@
   "deleteAccountBlockerRefunds": "A refund that hasn’t reached you yet",
   "deleteAccountBlockerRequests": "A parcel request that is still open. Cancel it from Deliveries.",
   "deleteAccountBlockerJourneys": "A trip that is published or under way. Cancel or finish it from Deliveries.",
+  "deleteAccountBlockerPreservation": "We must keep your records for now. Contact support for help.",
   "deleteAccountBlockerOther": "Something still open on your account",
   "deleteAccountOpenDeliveries": "Open Deliveries",
   "deleteAccountCheckAgain": "Check again",
+  "deleteAccountGoogleNote": "To confirm deletion, sign in again with the Google account you use for Wassla.",
   "deleteAccountAppleNote": "You use Sign in with Apple. Apple asks you to confirm, then Wassla stops using your Apple ID.",
   "deleteAccountAppleElsewhereTitle": "Delete it from an iPhone",
   "deleteAccountAppleElsewhereBody": "Your account uses Sign in with Apple, and only Apple can confirm its deletion. Open Wassla on an iPhone or iPad to delete it, or write to support.",
@@ -3904,9 +3953,25 @@
   "payoutRevisionChanged": "Your payout settings changed. Review them before trying again.",
   "payoutDzdRevisionChanged": "Your saved DZD information changed. Review this form before submitting it again.",
   "payoutDzdReviewApproved": "Cheque approved",
+  "payoutDestinationUnderReview": "Under review",
+  "payoutDestinationQuestion": "Your payout account changed. Send this payout to {account}?",
+  "@payoutDestinationQuestion": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "payoutDestinationReview": "You confirmed {account}. Our finance team will review the change.",
+  "@payoutDestinationReview": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "payoutDetailSetupScope": "Any saved destination for this payout stays in place. Check its status here after setup.",
   "paymentPayoutPreferenceRequired": "Payment can begin once the traveler chooses a payout currency.",
-  "paymentPayoutAccountRequired": "The traveler needs to finish setting up their euro payout account before you can pay. Try again later.",
   "paymentPayoutProfilesDisabled": "Payments for this delivery are paused while payout setup is unavailable.",
   "paymentCurrencyNotAccepted": "The available payment currencies don’t match the traveler’s payout choice.",
   "paymentFundingRouteUnavailable": "No payment method can be used for this delivery right now.",

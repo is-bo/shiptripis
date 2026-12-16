@@ -135,6 +135,9 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
     active write contract never creates another location-only record.
     """
 
+    idempotency_key = serializers.CharField(max_length=64, required=False)
+    previous: ParcelRequest | None = None
+
     pickup_place_id = serializers.PrimaryKeyRelatedField(
         source="pickup_place",
         queryset=Place.objects.filter(active=True),
@@ -311,6 +314,15 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     {field: "Preferred point must belong to the selected place."}
                 )
+
+        # A committed retry has already consumed its photo and its deadline
+        # may now have passed. The view requires an exact match of all inputs.
+        if key := attrs.get("idempotency_key"):
+            self.previous = ParcelRequest.objects.filter(
+                sender=request.user, client_operation_key=key
+            ).first()
+            if self.previous is not None:
+                return attrs
 
         validate_ready_window(
             attrs["ready_window_start"],

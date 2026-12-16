@@ -40,7 +40,7 @@ from django.db.models import (
     Subquery,
     Value,
 )
-from django.db.models.functions import Cast, Coalesce, Concat
+from django.db.models.functions import Cast, Coalesce, Concat, Now
 from django.urls import reverse
 from django.utils import timezone
 
@@ -48,7 +48,13 @@ from apps.accounts.models import AccountDeletionRequest
 from apps.chat.models import ChatMessageReport
 from apps.discovery.models import ListingReport
 from apps.disputes.models import Dispute
-from apps.finance.models import PaymentAttempt, PaymentRefund, Payout, ScheduledJob
+from apps.finance.models import (
+    PaymentAttempt,
+    PaymentRefund,
+    Payout,
+    PayoutProviderOperation,
+    ScheduledJob,
+)
 from apps.finance.operations import payment_attention_queryset
 from apps.notifications.models import OutboundMessage
 from apps.ratings.models import Rating, RatingReport
@@ -244,6 +250,19 @@ def _payouts(admin=None):
     )
 
 
+def _unresolved_payouts(admin=None):
+    # A `committed` operation past its lease turns `unknown` only once its payout
+    # may be dispatched again, so under a hold or block it stays `committed`.
+    unresolved = PayoutProviderOperation.objects.filter(
+        Q(status="unknown") | Q(status="committed", retry_after__lt=Now()),
+        attempt__payout=OuterRef("pk"),
+    )
+    return _since(
+        Payout.objects.filter(Exists(unresolved)),
+        Subquery(unresolved.order_by("last_request_at").values("last_request_at")[:1]),
+    )
+
+
 def _email(admin=None):
     return _since(
         OutboundMessage.objects.filter(status=OutboundMessage.Status.FAILED), F("updated_at")
@@ -430,6 +449,26 @@ QUEUES: tuple[_Queue, ...] = (
         # A traveler is waiting for earned money: urgent after 24 hours.
         severity=Severity(TODAY, urgent_after=timedelta(hours=24)),
         rows=_payouts,
+        queue_type="payout",
+    ),
+    _Queue(
+        code="unresolved_payouts",
+        permission=("view_payouts",),
+        title="Unresolved payout operations",
+        hint="Stripe may already have moved this money, and automatic recovery cannot confirm it yet.",
+        next_step=(
+            "Open each payout and check its operations at Stripe. Fix the Stripe keys or "
+            "settings that stop recovery; a payout held because Stripe's answer did not "
+            "match stays held for a Finance decision. \"Hold for Finance review\" stops "
+            "automatic recovery until the staff member who placed it releases it on the "
+            "payout page."
+        ),
+        route="admin_console:payouts",
+        query="unresolved=1",
+        # A replay settles a lost answer within minutes, so one still open after
+        # 30 minutes means recovery itself is stuck: urgent.
+        severity=Severity(TODAY, urgent_after=timedelta(minutes=30)),
+        rows=_unresolved_payouts,
         queue_type="payout",
     ),
     _Queue(

@@ -147,7 +147,7 @@ def test_finance_and_admin_routes_have_explicit_query_ceilings(configured_h4):  
             {},
             30,
         ),
-        "Admin Overview": (reverse("admin_console:overview"), {}, 24),  # +2: the A2 and A3 Work list rows
+        "Admin Overview": (reverse("admin_console:overview"), {}, 26),  # +2: the A2 and A3 Work list rows; +1: own work-email setting; +1 Unresolved payout operations (review A2)
         "Disputes": (reverse("admin_console:disputes"), {}, 10),
     }
 

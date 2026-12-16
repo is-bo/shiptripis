@@ -199,8 +199,9 @@ skips any of them.
     <form method="post" action="#st-destination-head" class="st-reveal-ask" data-once>{% csrf_token %}
       <div>
         <strong>The full CCP number, CCP key and RIP are hidden.</strong>
-        <span>Reveal them only when you are about to perform the transfer. The reveal is recorded against your account, appears on this page only, and is never cached.</span>
+        <span>Reveal them only to process or verify this payout. The reveal is recorded against your account, appears on this page only, and is never cached.</span>
       </div>
+      <label>Reason for access <input name="reason" required maxlength="500"></label>
       <button class="button st-button-quiet" name="action" value="reveal" type="submit">Reveal payout details</button>
     </form>
     {% endif %}
@@ -389,7 +390,8 @@ skips any of them.
 
   {% comment %}=====================================================================
   6. Holds. Opening one stops progression; an operator may release only a hold
-  they opened themselves, and only the domain decides whether that is allowed.
+  they opened themselves, or a provider dispute's hold once that dispute is
+  closed, and only the domain decides whether that is allowed.
   ======================================================================{% endcomment %}
   <section class="st-card" aria-labelledby="st-holds-head">
     <p class="st-eyebrow">Holds</p>
@@ -402,10 +404,11 @@ skips any of them.
           <strong>{{ hold.reason }}</strong>
           <small>{{ hold.kind }} &middot; {{ hold.reason_code }} &middot; opened {{ hold.opened_at|date:"d M Y, H:i" }}{% if hold.opened_by %} by {{ hold.opened_by }}{% endif %}</small>
         </div>
-        {% if hold.mine and manual.may.hold %}
+        {% if hold.releasable %}
         <form method="post" action="#st-holds-head" data-once>{% csrf_token %}
           <input type="hidden" name="hold_id" value="{{ hold.id }}">
           <input type="hidden" name="generation" value="{{ hold.generation }}">
+          <label>{% if hold.kind == "provider_dispute" %}The payment provider has closed this dispute. {% endif %}Why release the hold? <input name="reason" required maxlength="500"></label>
           <button class="button st-button-quiet" name="action" value="clear_hold" type="submit">Release this hold</button>
         </form>
         {% endif %}

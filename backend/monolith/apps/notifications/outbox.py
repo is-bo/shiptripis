@@ -319,7 +319,15 @@ def resolve_secret(message: OutboundMessage) -> str:
         # Sending the old value would be worse than not sending at all.
         raise SecretUnavailable("The handover code is not available for this obligation.")
     from apps.deals.models import DealRecipient
-    if not DealRecipient.objects.filter(deal_id=message.deal_id, email=message.to_email).exists():
+    from apps.deals.recipient import recipient_is_traveler
+
+    # The traveler may have changed email while this notification was queued.
+    traveler_email = (
+        DealRecipient.objects.filter(deal_id=message.deal_id, email=message.to_email)
+        .values_list("deal__traveler__email", flat=True)
+        .first()
+    )
+    if traveler_email is None or recipient_is_traveler(message.to_email, traveler_email):
         raise SecretUnavailable("The delivery recipient has changed.")
     try:
         plaintext = unseal_code(
@@ -423,6 +431,50 @@ def _recipient_delivery_code(context: dict, secret: str) -> EmailDocument:
     )
 
 
+def _staff_alert(context: dict) -> EmailDocument:
+    """A staff member's work list: queue names, counts and waiting times only."""
+
+    from django.urls import reverse
+
+    summary = bool(context.get("summary"))
+    rows = []
+    items = context.get("items")
+    for item in items if isinstance(items, list) else ():
+        if not isinstance(item, dict):
+            continue
+        since = _moment(item.get("waiting_since"))
+        values = {"count": item.get("count", ""), "moment": since}
+        rows.append((
+            str(item.get("title", "")),
+            _("%(count)s waiting, the oldest since %(moment)s") % values
+            if since
+            else _("%(count)s waiting") % values,
+        ))
+    base = str(getattr(settings, "FRONTEND_BASE_URL", "") or "").rstrip("/")
+    origin = urlsplit(base)
+    console = (
+        (_("Open the console"), f"{base}{reverse('admin_console:overview')}")
+        if origin.scheme == "https" and origin.hostname
+        else None
+    )
+    return EmailDocument(
+        subject=_("Wassla: your daily work summary") if summary else _("Wassla: work needs you now"),
+        preheader=_("Work is waiting for you on the console."),
+        eyebrow=_("Operations"),
+        heading=(
+            _("What is waiting for you today") if summary else _("Something needs you on the console")
+        ),
+        paragraphs=(
+            _("These queues have work waiting.")
+            if summary
+            else _("These queues have urgent work waiting."),
+        ),
+        action=console,
+        facts=tuple(rows),
+        footnote=_("You can change these emails on the console's front page."),
+    )
+
+
 def _build_document(message: OutboundMessage) -> EmailDocument:
     """Build the document for one obligation. The only place a code becomes text."""
 
@@ -431,6 +483,20 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
     context = dict(message.context)
     kind = message.kind
 
+    if kind == OutboundMessage.Kind.EMAIL_VERIFICATION and context.get("challenge"):
+        heading = (
+            _("Confirm your password reset")
+            if context["challenge"] == "reset" else _("Confirm your sign-in")
+        )
+        return EmailDocument(
+            subject=heading,
+            preheader=_("Use this additional code only in the Wassla app."),
+            eyebrow=_("Account security"),
+            heading=heading,
+            paragraphs=(_("Enter this additional code on the screen where you requested it."),),
+            highlight=(_("Your verification code"), resolve_secret(message)),
+            callout=_("Never share this code. If you did not request it, secure your account."),
+        )
     if kind == OutboundMessage.Kind.EMAIL_VERIFICATION:
         return EmailDocument(
             subject=_("Confirm your Wassla email"),
@@ -1006,6 +1072,8 @@ def _build_document(message: OutboundMessage) -> EmailDocument:
             ),
             facts=_facts(context),
         )
+    if kind == OutboundMessage.Kind.STAFF_ALERT:
+        return _staff_alert(context)
     raise SecretUnavailable(f"No template for outbound message kind {kind!r}.")
 
 

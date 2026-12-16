@@ -1,12 +1,6 @@
-/// Sign in.
-///
-/// The one thing worth noting: the server answers a bad credential with
-/// `400 {"detail": ["Incorrect email or password."]}` — deliberately the same
-/// message whether the address exists or the password is wrong, so an attacker
-/// cannot enumerate accounts. This screen preserves that: the failure is shown
-/// once, above the form, and is **never** attached to the email field, because
-/// a red ring around "email" would tell the attacker exactly what the server
-/// refused to.
+/// Keep sign-in failures generic. After repeated guesses the server shows
+/// the same challenge for correct and incorrect credentials, so the screen
+/// must never claim a new code was sent.
 library;
 
 import 'package:flutter/material.dart';
@@ -15,10 +9,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/api/error_codes.dart';
 import '../../core/session/session.dart';
 import '../../core/session/session_core.dart';
 import 'account_gate.dart';
 import 'auth_header.dart';
+import 'email_challenge_step.dart';
 import 'social_sign_in_buttons.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -44,6 +40,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _passwordFocus = FocusNode();
 
   bool _obscure = true;
+  bool _challenged = false;
   String? _formError;
 
   @override
@@ -54,18 +51,37 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     super.dispose();
   }
 
+  Future<void> _signIn(String? emailCode) async {
+    final signedIn = await ref
+        .read(sessionProvider.notifier)
+        .signIn(
+          email: _email.text,
+          password: _password.text,
+          emailCode: emailCode,
+        );
+    if (signedIn && mounted) finishSignIn(context, widget.flow);
+  }
+
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _formError = null);
 
     final l = L.of(context);
+    final email = _email.text;
+    final password = _password.text;
     try {
-      final signedIn = await ref
-          .read(sessionProvider.notifier)
-          .signIn(email: _email.text, password: _password.text);
-      if (signedIn && mounted) finishSignIn(context, widget.flow);
+      await _signIn(null);
     } on ApiException catch (error) {
       if (!mounted) return;
+      if (error.code == ApiErrorCode.emailChallengeRequired) {
+        // The member may have edited the form while the request was in flight.
+        if (_email.text != email || _password.text != password) return;
+        setState(() {
+          _obscure = true;
+          _challenged = true;
+        });
+        return;
+      }
       setState(() {
         _formError = switch (error.kind) {
           ApiFailureKind.validation ||
@@ -83,6 +99,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    if (_challenged) {
+      return EmailChallengeStep(
+        explanation: l.authChallengeSignIn,
+        submit: _signIn,
+        onBack: () => setState(() => _challenged = false),
+      );
+    }
     final validators = Validators.of(context);
     final session = ref.watch(sessionProvider);
     final expired = session is SessionSignedOut && session.becauseExpired;

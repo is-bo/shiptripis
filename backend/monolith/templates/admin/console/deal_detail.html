@@ -16,6 +16,7 @@
       <span class="st-chip st-{{ deal.status|status_tone }}">{{ deal.get_status_display }}</span>
     </div>
   </header>
+  {% include "admin/console/_preservation.html" %}
 
   {# Money first: it is what every question about a Deal eventually becomes. #}
   <section class="st-card">

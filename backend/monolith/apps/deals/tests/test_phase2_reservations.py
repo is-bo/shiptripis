@@ -392,6 +392,15 @@ class Phase2ReservationLifecycleTests(TestCase):
         assert repeated.data["changed"] is False
         assert repeated.data["released_allocations"] == 0
 
+        # Simulate the worker resuming from just the durable row, then replaying.
+        from apps.finance.jobs import HANDLERS
+        from apps.finance.models import ScheduledJob
+
+        job = ScheduledJob.objects.get(kind=ScheduledJob.Kind.JOURNEY_CANCEL_MATCHES)
+        pending_match.refresh_from_db()
+        assert pending_match.status == Match.Status.PENDING
+        assert HANDLERS[job.kind](job.payload) == "closed"
+        assert HANDLERS[job.kind](job.payload) == "already_closed"
         self.journey.refresh_from_db()
         delivery_request.refresh_from_db()
         accepted_match.refresh_from_db()

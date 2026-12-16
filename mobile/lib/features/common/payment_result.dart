@@ -9,8 +9,8 @@
 /// ```
 ///            (seal ✓)                ← mark: seal / checking / failed / cancelled
 ///   REMAINING DELIVERY PAYMENT       ← purpose, terracotta eyebrow
-///        Payment received            ← one heading, Fraunces
-///            €30.00                  ← what was just paid, Fraunces hero
+///        Payment received            ← one heading
+///            €30.00                  ← what was just paid
 ///         Jijel → Paris              ← only from the request's own route
 ///  Someone else paid €30.00 for …    ← only when they did
 ///  ┌──────────────────────────────┐
@@ -531,7 +531,7 @@ class PaymentResultView extends StatelessWidget {
               ),
             ],
             if (hasLedger) ...[
-              SizedBox(height: compact ? AppSpace.lg : AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               _Ledger(content: item),
             ],
             if (item.nextStep != null) ...[
@@ -560,7 +560,7 @@ class PaymentResultView extends StatelessWidget {
               ),
             ],
             if (primary != null) ...[
-              SizedBox(height: compact ? AppSpace.lg : AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               AppButton(
                 label: primary!.label,
                 icon: primary!.icon,
@@ -611,7 +611,7 @@ class _Ledger extends StatelessWidget {
                 ExcludeSemantics(
                   child: Icon(
                     Icons.verified_outlined,
-                    size: 20,
+                    size: AppIconSize.medium,
                     color: c.onAttentionSoft,
                   ),
                 ),
@@ -628,7 +628,7 @@ class _Ledger extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
           for (final line in content.lines)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
               child: Semantics(
                 container: true,
                 child: Row(

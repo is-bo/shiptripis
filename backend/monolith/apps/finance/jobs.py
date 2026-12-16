@@ -194,11 +194,12 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
             cancel_order(order_id=order_id, reason="deposit_expired_unpaid")
             return "deposit_unpaid_cancelled"
 
-    refunds = refund_order_in_full(
-        order_id=order_id,
-        reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
-    )
-    return f"refunds_raised={len(refunds)}"
+        # Reserve the remainder before a staff refund can claim the same money.
+        refunds = refund_order_in_full(
+            order_id=order_id,
+            reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
+        )
+        return f"refunds_raised={len(refunds)}"
 
 
 def handle_payment_grace_release(payload: dict) -> str:
@@ -506,6 +507,9 @@ def handle_delivery_code_release(payload: dict) -> str:
         # ERROR alert for correct behaviour.
         return f"refused_{exc.code}"
     except HandoverError as exc:
+        if exc.code == "recipient_is_traveler":
+            # The recipient is locked after pickup. A retry cannot fix the address.
+            raise PermanentJobError(str(exc), code=exc.code) from exc
         # `delivery_code_buffer_open` means this fired early. Retrying with
         # backoff is exactly right; the state check is the authority, not the
         # schedule.
@@ -666,6 +670,10 @@ def handle_payout_reconcile(payload: dict) -> str:
     if not Payout.objects.filter(pk=payout_id).exists():
         return "payout_missing"
     result = reconcile_payout(payout_id)
+    if "bank_payout_needs_reconciliation" in result:
+        raise RetryableJobError(
+            "Bank payout reversal evidence is incomplete.", code="bank_payout_needs_reconciliation"
+        )
     if "unavailable" in result:
         raise RetryableJobError(
             "Stripe was unavailable for reconciliation.", code="provider_unavailable"
@@ -741,6 +749,15 @@ def handle_leg_reminder(payload: dict) -> str:
     return run(payload)
 
 
+def handle_journey_cancel_matches(payload: dict) -> str:
+    from apps.trips.services import close_cancelled_journey_matches
+
+    journey_id = payload.get("journey_id")
+    if type(journey_id) is not int or journey_id <= 0:
+        raise PermanentJobError("A journey id is required.", code="invalid_payload")
+    return close_cancelled_journey_matches(journey_id)
+
+
 def handle_schedule_change_settle(payload: dict) -> str:
     """L9A: apply a waiting schedule change once nothing blocks it any more."""
 
@@ -813,6 +830,7 @@ HANDLERS = {
     ScheduledJob.Kind.PAYOUT_SWEEP: handle_payout_sweep,
     ScheduledJob.Kind.DISCOVERY_ROUTE_ALERTS: handle_discovery_route_alerts,
     ScheduledJob.Kind.LEG_REMINDER: handle_leg_reminder,
+    ScheduledJob.Kind.JOURNEY_CANCEL_MATCHES: handle_journey_cancel_matches,
     ScheduledJob.Kind.SCHEDULE_CHANGE_SETTLE: handle_schedule_change_settle,
     ScheduledJob.Kind.OFFER_RESPONSE_REMINDER: handle_offer_response_reminder,
     ScheduledJob.Kind.OFFER_EXPIRY: handle_offer_expiry,
@@ -948,16 +966,26 @@ def _already_satisfied_reason(job: ScheduledJob) -> str:
     return ""
 
 
+# A restart can safely inspect any unresolved job again.
+_last_failed_job_id = 0
+
+
 def resolve_satisfied_failed_jobs(*, limit: int = 100) -> int:
     """Archive dead letters whose authoritative operation already completed."""
 
+    global _last_failed_job_id
     if limit <= 0 or limit > 500:
         raise ValueError("Satisfied-job sweep limit must be between 1 and 500.")
-    candidate_ids = list(
+    cursor = _last_failed_job_id
+    failed = (
         ScheduledJob.objects.filter(status=ScheduledJob.Status.FAILED, resolution="")
-        .order_by("completed_at", "pk")
-        .values_list("pk", flat=True)[:limit]
+        .order_by("pk")
+        .values_list("pk", flat=True)
     )
+    candidate_ids = list(failed.filter(pk__gt=cursor)[:limit])
+    if cursor and len(candidate_ids) < limit:
+        candidate_ids.extend(failed.filter(pk__lte=cursor)[:limit - len(candidate_ids)])
+    _last_failed_job_id = candidate_ids[-1] if candidate_ids else 0
     resolved = 0
     for job_id in candidate_ids:
         with transaction.atomic():
@@ -1190,7 +1218,7 @@ _media_purge_last_run: float | None = None
 
 
 def _purge_expired_media() -> None:
-    """Delete stored ID, ticket and dispute files past their retention period.
+    """Apply personal data and evidence retention on the hourly worker pass.
 
     In the loop for the reason the sweeps are: no job row arms it, so a worker
     that has just started still deletes what the privacy rule promises.
@@ -1210,6 +1238,12 @@ def _purge_expired_media() -> None:
         purge_expired_media()
     except Exception:  # noqa: BLE001 - the purge must never stop the job loop
         logger.exception("finance.media_retention_purge_failed")
+    try:
+        from apps.core.retention import purge_case_data
+
+        purge_case_data()
+    except Exception:
+        logger.exception("finance.case_retention_purge_failed")
 
 
 def run_due_jobs(*, limit: int = 50, at: datetime | None = None) -> JobRunReport:

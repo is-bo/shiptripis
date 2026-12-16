@@ -132,6 +132,14 @@ def check_edge_routing() -> list[str]:
         if "<h1>Privacy Policy</h1>" not in privacy_text:
             errors.append("web/privacy.html missing Privacy Policy header")
 
+    for name in ("privacy.html", "delete-account.html"):
+        page = WEB / name
+        if page.exists():
+            copy = page.read_text(encoding="utf-8")
+            for period in ("90 days", "180 days", "90 jours", "180 jours", "90 يوم", "180 يوم"):
+                if period not in copy:
+                    errors.append(f"{name} missing retention period {period!r}")
+
     deletion_file = WEB / "delete-account.html"
     if not deletion_file.exists():
         errors.append("web/delete-account.html does not exist")

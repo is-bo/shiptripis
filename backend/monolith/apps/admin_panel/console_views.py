@@ -50,6 +50,11 @@ from apps.core.business_settings import (
 from apps.core.marketplace_policy import MarketplacePolicy
 from apps.core.models import BusinessSettingsVersion
 from apps.core.policy_display import boost_packages, policy_rows
+from apps.core.retention_policy import (
+    RETENTION_CLASSES,
+    InvalidRetentionPolicy,
+    parse_retention_days,
+)
 from apps.core.storage import readable_many, store_for_bucket, storage_for
 from apps.deals.models import Deal, DealEvent
 from apps.disputes.models import Dispute, DisputeEvidence
@@ -112,6 +117,7 @@ from apps.trips.proofs import STATE_REJECTED as PROOF_STATE_REJECTED
 from apps.trips.proofs import leg_proof_state, leg_requires_proof
 from apps.trips.stops import effective_stops
 
+from .console_account import preservation_panel
 from .console_forms import (
     BoostEconomicsSettingsForm,
     DisputeResolutionForm,
@@ -130,9 +136,12 @@ from .console_forms import (
     PricingSettingsForm,
     ProviderSettingsForm,
     RefundRequestForm,
+    RetentionSettingsForm,
     ReviewDecisionForm,
+    TicketReviewForm,
     RoleChangeForm,
     StaffAccessForm,
+    StaffReasonForm,
     TwoStepResetForm,
 )
 from .console_presenters import (
@@ -170,7 +179,7 @@ from .staff_actions import can_manage_job
 from .console_sea import crossing_rows, may_manage_crossings, sea_switch_state
 from .health import storage_health
 from .console_notes import notes_panel
-from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep
+from .models import AdminAuditLog, AdminInvitation, AdminNote, AdminTwoStep, StaffAlertSetting
 from .ops_serializers import AdminSettingsCreateSerializer
 from .people_links import may_open_people, person_href
 from .permissions import (
@@ -185,6 +194,7 @@ from .services import (
     change_admin_role,
     create_admin_invitation,
     record_admin_action,
+    TicketLegChanged,
     review_flight_proof,
     review_kyc_submission,
     revoke_admin_invitation,
@@ -658,6 +668,9 @@ def overview_context(request) -> dict:
 
     from apps.admin_helper import console as helper_console
 
+    from django.core.cache import cache
+    from apps.core.retention import MEDIA_BACKLOG_KEY
+
     provider_rows = _provider_rows() if worklist.sees_providers(request.user) else []
     attention = _work_rows(
         worklist.work_items(request.user, provider_rows=provider_rows)
@@ -670,8 +683,13 @@ def overview_context(request) -> dict:
     recent = []
     if has_admin_permission(request.user, "view_audit_log"):
         recent = list(AdminAuditLog.objects.select_related("actor")[:6])
+    alert_setting = StaffAlertSetting.objects.filter(user=request.user).first()
     return {
         "title": "What needs attention",
+        "alert_modes": StaffAlertSetting.Mode.choices,
+        "alert_mode": alert_setting.mode if alert_setting else StaffAlertSetting.Mode.URGENT_DAILY,
+        "media_backlog": has_admin_permission(request.user, "view_settings")
+        and cache.get(MEDIA_BACKLOG_KEY, False),
         "attention": attention,
         "raised_items": raised_items,
         "clear_items": clear_items,
@@ -689,6 +707,21 @@ def overview_context(request) -> dict:
 @capability_required("view_dashboard")
 def overview(request):
     return _render(request, "admin/console/overview.html", overview_context(request))
+
+
+@capability_required("view_dashboard")
+def staff_alerts(request):
+    """Save the admin's own choice of work emails (`apps.admin_panel.staff_alerts`)."""
+
+    if request.method != "POST":
+        return redirect("admin_console:overview")
+    mode = request.POST.get("mode", "")
+    if mode not in StaffAlertSetting.Mode.values:
+        messages.error(request, "Choose one of the email options. Nothing was changed.")
+    else:
+        StaffAlertSetting.objects.update_or_create(user=request.user, defaults={"mode": mode})
+        messages.success(request, "Your work emails are saved.")
+    return redirect(f"{reverse('admin_console:overview')}#st-work-emails")
 
 
 @capability_required("view_users")
@@ -985,9 +1018,13 @@ def _handle_review(request, form, *, kind: str, object_id: int):
             review_flight_proof(
                 actor=request.user,
                 proof_id=object_id,
+                expected_leg_revision=form.cleaned_data["expected_leg_revision"],
                 decision=form.cleaned_data["decision"],
                 reason=form.cleaned_data.get("reason", ""),
             )
+    except TicketLegChanged as exc:
+        form.add_error(None, str(exc))
+        return False
     except Exception as exc:
         _operation_error(request, "Review decision", exc)
         return False
@@ -1297,7 +1334,9 @@ def flight_proof_queue(request):
 @capability_required("view_flight_proofs")
 def flight_proof_detail(request, pk: int):
     proof = get_object_or_404(_proof_queryset(), pk=pk)
-    form = ReviewDecisionForm(request.POST or None)
+    form = TicketReviewForm(
+        request.POST or None, initial={"expected_leg_revision": proof.leg.updated_at.isoformat()}
+    )
     if request.method == "POST":
         if not has_admin_permission(request.user, "review_flight_proofs"):
             raise PermissionDenied("Ticket review permission is required.")
@@ -1860,6 +1899,8 @@ def deals(request):
 
 @capability_required("view_deals")
 def deal_detail(request, pk: int):
+    from .console_problems import no_show_recordable
+
     queryset = _deal_queryset(request).prefetch_related(
         Prefetch(
             "events",
@@ -1879,6 +1920,7 @@ def deal_detail(request, pk: int):
         "admin/console/deal_detail.html",
         {
             "title": tracking.for_deal(deal),
+            "preservation": preservation_panel(request.user, deal=deal),
             "deal": deal,
             "tracking_number": tracking.for_deal(deal),
             "terms": getattr(deal, "terms", None),
@@ -1891,9 +1933,7 @@ def deal_detail(request, pk: int):
             "schedule_changes": _deal_schedule_changes(deal),
             "notes": notes_panel(request, AdminNote.TargetType.DEAL, deal.pk),
             "may_record_no_show": has_admin_permission(request.user, "record_no_show")
-            and not deal.no_show_party
-            and deal.pickup_confirmed_at is None
-            and deal.status in (Deal.Status.FUNDED, Deal.Status.PICKUP_READY),
+            and no_show_recordable(deal),
         },
     )
 
@@ -2047,6 +2087,7 @@ def _dispute_context(
         # reference is still on the page for anyone who has to quote it.
         "title": f"{dispute.get_category_display()} · {tracking.for_deal(dispute.deal)}",
         "dispute": dispute,
+        "preservation": preservation_panel(request.user, deal=dispute.deal),
         "tracking_number": tracking.for_deal(dispute.deal),
         "status_form": status_form
         or DisputeStatusForm(
@@ -2194,6 +2235,7 @@ def dispute_evidence(request, pk: int, evidence_id: int):
     record_admin_action(
         actor=request.user,
         action="dispute.evidence_viewed",
+        reason="Review dispute evidence",
         target=evidence,
         metadata={"kind": evidence.kind, "content_type": evidence.content_type},
     )
@@ -2462,6 +2504,8 @@ def payment_resolve(request, pk: int):
             initial={"failure_code": attempt.failure_code},
             returned_only=attempt.failure_code == PAID_AFTER_DISPOSITION,
         )
+        unit = "EUR cents" if attempt.payment_currency == "EUR" else "DZD"
+        form.fields["returned_amount_minor"].label = f"Amount returned in {unit} (if returned)"
     else:
         form = PaymentAttentionResolutionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -2487,6 +2531,8 @@ def payment_resolve(request, pk: int):
                     reason=form.cleaned_data["reason"],
                     failure_code=form.cleaned_data.get("failure_code", ""),
                     provider_reference=form.cleaned_data.get("provider_reference", ""),
+                    return_reference=form.cleaned_data.get("return_reference", ""),
+                    returned_amount_minor=form.cleaned_data.get("returned_amount_minor"),
                 )
                 record_admin_action(
                     actor=request.user,
@@ -2496,6 +2542,8 @@ def payment_resolve(request, pk: int):
                     after={
                         "operational_resolution": resolved.operational_resolution,
                         "provider_payment_id": resolved.provider_payment_id,
+                        "return_reference": resolved.operational_return_reference,
+                        "returned_amount_minor": resolved.operational_returned_amount_minor,
                     },
                     reason=form.cleaned_data["reason"],
                 )
@@ -2553,8 +2601,9 @@ def refund_request(request, attempt_id: int):
                 attempt_id=attempt.pk,
                 amount_eur_cents=form.amount_eur_cents(),
                 reason=form.cleaned_data["reason"],
+                idempotency_key=form.cleaned_data["request_id"],
             )
-            messages.success(request, "The refund request was created and audited.")
+            messages.success(request, "The refund request is recorded and audited.")
             return redirect("admin_console:refund-detail", pk=refund.pk)
         except Exception as exc:
             _operation_error(request, "Refund request", exc)
@@ -2660,6 +2709,8 @@ def refund_detail(request, pk: int):
         pk=pk,
     )
     form = ManualRefundForm(request.POST or None)
+    unit = "EUR cents" if refund.attempt.payment_currency == "EUR" else "DZD"
+    form.fields["settled_amount_minor"].label = f"Amount sent in {unit}"
     if request.method == "POST":
         if not has_admin_permission(request.user, "settle_manual_refunds"):
             raise PermissionDenied("Manual refund settlement permission is required.")
@@ -2669,6 +2720,7 @@ def refund_detail(request, pk: int):
                     updated = settle_refund_manually(
                         refund_id=refund.pk,
                         admin_actor_id=request.user.pk,
+                        settled_amount_minor=form.cleaned_data["settled_amount_minor"],
                         settlement_reference=form.cleaned_data["settlement_reference"],
                         settlement_note=form.cleaned_data.get("settlement_note", ""),
                     )
@@ -2676,7 +2728,7 @@ def refund_detail(request, pk: int):
                         actor=request.user,
                         action="refund.manually_settled",
                         target=updated,
-                        after={"status": updated.status},
+                        after={"status": updated.status, "settled_amount_minor": updated.provider_amount_minor},
                         reference=updated.settlement_reference,
                     )
                 messages.success(request, "The manual refund evidence was recorded.")
@@ -2690,11 +2742,15 @@ def refund_detail(request, pk: int):
             "title": f"Refund {refund.pk}",
             "kind": "refund",
             "record": refund,
+            "refund_amount": format_minor_amount(
+                refund.provider_amount_minor, refund.attempt.provider_amount_exponent,
+                refund.attempt.payment_currency,
+            ),
             "tracking_number": refund.order.tracking_number,
             "form": form,
             "may_act": has_admin_permission(request.user, "settle_manual_refunds")
             and refund.requires_manual_action
-            and refund.status != PaymentRefund.Status.SUCCEEDED,
+            and refund.status in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING),
         },
     )
 
@@ -2772,6 +2828,10 @@ def payouts(request):
         queryset = queryset.filter(
             Q(status=Payout.Status.FAILED)
             | Q(status=Payout.Status.ELIGIBLE, method=Payout.Method.MANUAL)
+        )
+    elif request.GET.get("unresolved") == "1":
+        queryset = queryset.filter(
+            pk__in=worklist.rows("unresolved_payouts", request.user).values("pk")
         )
     else:
         queryset = _filter_choice(queryset, request)
@@ -2862,6 +2922,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
         PayoutProviderOperation,
         StripeDisbursementAllocation,
     )
+    from apps.finance.payout_destination import masked_destination
     from apps.finance.payout_domain import active_holds, committed_exposure_cents
 
     version = payout.active_instruction_version
@@ -2883,9 +2944,7 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
     )
     holds = list(active_holds(payout).order_by("pk"))
     return {
-        "account_reference": mask_account(account.provider_account_id)
-        if account
-        else None,
+        "account_reference": masked_destination(account) if account else None,
         "account_status": account.status if account else "",
         "account_status_reason": account.status_reason if account else "",
         "account_bank_present": bool(account and account.eur_bank_present),
@@ -2929,7 +2988,13 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
             for row in disbursements
         ],
         "holds": [
-            {"kind": hold.kind, "reason": hold.reason_code, "opened_at": hold.opened_at}
+            {
+                "id": hold.pk,
+                "kind": hold.kind,
+                "reason": hold.reason_code,
+                "opened_at": hold.opened_at,
+                "generation": hold.generation,
+            }
             for hold in holds
         ],
         "events": [
@@ -2971,6 +3036,9 @@ def payout_detail(request, pk: int):
         from .console_manual_payout import manual_detail
 
         return manual_detail(request, payout)
+    from .console_manual_presenter import releasable_hold_ids
+    from .console_payout_account import destination_review
+
     stripe_panel = _stripe_payout_panel(payout)
     form = ManualPayoutForm(
         request.POST or None,
@@ -2980,7 +3048,7 @@ def payout_detail(request, pk: int):
         },
     )
     action = request.POST.get("action", "manual") if request.method == "POST" else ""
-    if action in ("refresh", "retry_bank", "flag"):
+    if action in ("refresh", "retry_bank", "flag", "clear_hold"):
         return _payout_recovery_action(request, payout, action)
     if request.method == "POST":
         if not has_admin_permission(request.user, "settle_payouts"):
@@ -3022,6 +3090,7 @@ def payout_detail(request, pk: int):
             "tracking_number": tracking.for_deal(payout.deal),
             "form": form,
             "stripe": stripe_panel,
+            "destination": destination_review(request.user, payout) if stripe_panel else None,
             # The legacy manual-evidence form. On the Stripe rail there is no
             # "Mark paid": the provider says paid or nobody does. On the DZD
             # rail there is none either — reaching `paid` there requires a
@@ -3036,9 +3105,14 @@ def payout_detail(request, pk: int):
             "may_refresh": bool(stripe_panel)
             and has_admin_permission(request.user, "reconcile_finance"),
             "may_retry_bank": has_admin_permission(request.user, "retry_payouts")
+            and request.user.pk not in (payout.traveler_id, payout.deal.sender_id)
             and bank_retry_offered(payout, stripe_panel),
             "may_flag": bool(stripe_panel)
             and has_admin_permission(request.user, "manage_payout_holds"),
+            # Read only where holds are listed: it costs a query.
+            "releasable_holds": stripe_panel
+            and stripe_panel["holds"]
+            and releasable_hold_ids(request.user, payout),
         },
     )
 
@@ -3059,7 +3133,8 @@ def bank_retry_offered(payout: Payout, panel: dict | None) -> bool:
 
 
 def _payout_recovery_action(request, payout: Payout, action: str):
-    """The three H3 recovery actions, each gated on its own capability."""
+    """The three H3 recovery actions and the hold release, each gated on its own
+    capability."""
 
     from apps.finance.providers import ProviderConfigurationInvalid
     from apps.finance.payout_execution import (
@@ -3068,9 +3143,13 @@ def _payout_recovery_action(request, payout: Payout, action: str):
         admin_refresh_payout,
         admin_retry_bank_payout,
     )
+    from .console_manual_payout import ACTION_SUCCESS, release_hold
 
     try:
-        if action == "refresh":
+        if action == "clear_hold":
+            release_hold(request, payout)
+            messages.success(request, ACTION_SUCCESS[action])
+        elif action == "refresh":
             result = admin_refresh_payout(actor=request.user, payout_id=payout.pk)
             messages.success(request, f"Stripe state re-read: {result}.")
         elif action == "retry_bank":
@@ -3079,6 +3158,7 @@ def _payout_recovery_action(request, payout: Payout, action: str):
                 actor=request.user,
                 payout_id=payout.pk,
                 expected_state_version=expected,
+                reason=request.POST.get("reason", ""),
             )
             messages.success(
                 request,
@@ -3099,6 +3179,7 @@ def _payout_recovery_action(request, payout: Payout, action: str):
         PayoutExecutionError,
         PermissionDenied,
         ValidationError,
+        ValueError,
         ProviderConfigurationInvalid,
     ) as exc:
         _operation_error(request, "Payout recovery", exc)
@@ -3250,6 +3331,7 @@ def staff(request):
                 role=form.cleaned_data["role"],
                 ttl=timedelta(hours=form.cleaned_data["expires_in_hours"]),
                 communication_language=form.cleaned_data["communication_language"] or "en",
+                reason=form.cleaned_data["reason"],
             )
             messages.success(
                 request,
@@ -3330,12 +3412,13 @@ def staff_role(request, pk: int):
                 actor=request.user,
                 user_id=member.pk,
                 role=form.cleaned_data["role"],
+                reason=form.cleaned_data["reason"],
             )
             messages.success(request, f"{member.email}'s role was updated and audited.")
         except Exception as exc:
             _operation_error(request, "Staff role change", exc)
     else:
-        messages.error(request, "Confirm the role change and try again.")
+        messages.error(request, "Give a reason and confirm the role change.")
     return admin_redirect(
         request,
         "admin_console:staff",
@@ -3356,6 +3439,7 @@ def staff_access(request, pk: int):
                 actor=request.user,
                 user_id=member.pk,
                 enabled=form.cleaned_data["enabled"],
+                reason=form.cleaned_data["reason"],
             )
             messages.success(
                 request, f"Access for {member.email} was updated and audited."
@@ -3363,7 +3447,7 @@ def staff_access(request, pk: int):
         except Exception as exc:
             _operation_error(request, "Staff access change", exc)
     else:
-        messages.error(request, "Confirm the access change and try again.")
+        messages.error(request, "Give a reason and confirm the access change.")
     return admin_redirect(
         request,
         "admin_console:staff",
@@ -3416,16 +3500,18 @@ def staff_invitation_action(request, pk, action: str):
     if request.method != "POST":
         return redirect("admin_console:staff")
     invitation = get_object_or_404(AdminInvitation, pk=pk)
-    if request.POST.get("confirm") != "yes":
-        messages.error(request, "Confirm the invitation action and try again.")
+    form = StaffReasonForm(request.POST)
+    if request.POST.get("confirm") != "yes" or not form.is_valid():
+        messages.error(request, "Give a reason and confirm the invitation action.")
         return admin_redirect(
             request,
             "admin_console:staff",
             fragment=f"invitation-{invitation.pk}",
         )
+    reason = form.cleaned_data["reason"]
     try:
         if action == "revoke":
-            revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk)
+            revoke_admin_invitation(actor=request.user, invitation_id=invitation.pk, reason=reason)
             messages.success(request, "The invitation was revoked.")
         elif action == "replace":
             with transaction.atomic():
@@ -3434,7 +3520,7 @@ def staff_invitation_action(request, pk, action: str):
                     raise ValidationError("An accepted invitation cannot be replaced.")
                 if invitation.is_active:
                     revoke_admin_invitation(
-                        actor=request.user, invitation_id=invitation.pk
+                        actor=request.user, invitation_id=invitation.pk, reason=reason
                     )
                 from apps.notifications.models import OutboundMessage
                 language = OutboundMessage.objects.filter(key=f"admin_invitation:{invitation.pk}").values_list("language", flat=True).first() or "en"
@@ -3442,6 +3528,7 @@ def staff_invitation_action(request, pk, action: str):
                     actor=request.user,
                     email=invitation.email,
                     role=invitation.role,
+                    reason=reason,
                     communication_language=language,
                 )
             messages.success(
@@ -3488,12 +3575,19 @@ def _set_path(policy: dict, path: str, value) -> None:
 
 
 def _save_settings_revision(
-    request, *, path_updates: dict, commission_rate_bps: int | None, reason: str
+    request,
+    *,
+    path_updates: dict,
+    commission_rate_bps: int | None,
+    reason: str,
+    expected_version: int | None = None,
 ):
     with transaction.atomic():
         active = BusinessSettingsVersion.objects.select_for_update(no_key=True).get(
             status=BusinessSettingsVersion.Status.ACTIVE
         )
+        if expected_version is not None and active.version != expected_version:
+            raise ValueError("Business settings changed during confirmation.")
         latest = (
             BusinessSettingsVersion.objects.select_for_update(no_key=True)
             .order_by("-version")
@@ -3501,6 +3595,11 @@ def _save_settings_revision(
         )
         policy = deepcopy(active.policy)
         before = {path: _peek(policy, path) for path in path_updates}
+        if "retention_days" in path_updates:
+            try:
+                before["retention_days"] = parse_retention_days(policy)
+            except InvalidRetentionPolicy:
+                before["retention_days"] = None
         for path, value in path_updates.items():
             _set_path(policy, path, value)
         commission = (
@@ -3612,13 +3711,22 @@ def business_settings(request):
     )
     fx_form = FxSettingsForm(
         request.POST if action == "fx" else None,
-        initial=initial["fx"],
+        current_rate=initial["fx"]["eur_dzd_rate"],
         auto_id="id_fx_%s",
     )
     provider_form = ProviderSettingsForm(
         request.POST if action == "providers" else None,
         initial=initial["providers"],
         auto_id="id_providers_%s",
+    )
+    try:
+        days = parse_retention_days(active.policy)
+    except InvalidRetentionPolicy:
+        days = {}
+    retention_form = RetentionSettingsForm(
+        request.POST if action == "retention" else None,
+        initial={"expected_version": active.version, **days},
+        auto_id="id_retention_%s",
     )
     marketplace = MarketplacePolicy.from_settings(active)
     marketplace_form = MarketplaceFeaturesForm(
@@ -3660,6 +3768,7 @@ def business_settings(request):
             boost_form,
             fx_form,
             provider_form,
+            retention_form,
             marketplace_form,
             helper_form,
         ):
@@ -3734,6 +3843,7 @@ def business_settings(request):
                     },
                     commission_rate_bps=None,
                     reason=fx_form.cleaned_data["reason"],
+                    expected_version=active.version,
                 )
                 messages.success(
                     request, "The Chargily FX rate was saved for future attempts."
@@ -3743,6 +3853,26 @@ def business_settings(request):
                     "admin_console:settings",
                     fragment="st-settings-fx",
                 )
+            if action == "retention" and retention_form.is_valid():
+                data = retention_form.cleaned_data
+                if data["expected_version"] != active.version:
+                    retention_form.add_error(
+                        None, "Settings changed. Reload this page and review the current periods."
+                    )
+                else:
+                    _save_settings_revision(
+                        request,
+                        path_updates={
+                            "retention_days": {key: data[key] for key in RETENTION_CLASSES}
+                        },
+                        commission_rate_bps=None,
+                        reason=data["reason"],
+                        expected_version=data["expected_version"],
+                    )
+                    messages.success(request, "Retention periods saved for the next cleanup.")
+                    return admin_redirect(
+                        request, "admin_console:settings", fragment="st-settings-retention"
+                    )
             if action == "marketplace" and marketplace_form.is_valid():
                 data = marketplace_form.cleaned_data
                 bounds = marketplace_form.price_bounds_cents()
@@ -3875,7 +4005,7 @@ def business_settings(request):
     fx_rate = decimal_micros(
         _dig(active.policy, "payments.chargily.eur_dzd_rate_micros")
     )
-    fx = {"rate": f"{fx_rate:,.2f}", "reads": f"1 EUR = {fx_rate:,.2f} DZD"}
+    fx = {"reads": f"1 EUR = {fx_rate:f} DZD"}
     protection_labels = {
         "Delivery-code buffer after pickup",
         "Payout protection window",
@@ -3896,6 +4026,8 @@ def business_settings(request):
             "boost_form": boost_form,
             "fx_form": fx_form,
             "provider_form": provider_form,
+            "retention_form": retention_form,
+            "invalid_retention": not days,
             "marketplace_form": marketplace_form,
             "helper_form": helper_form,
             "may_manage": may_manage,

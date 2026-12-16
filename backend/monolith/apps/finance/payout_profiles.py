@@ -15,6 +15,7 @@ from apps.admin_panel.permissions import has_all_admin_permissions
 from apps.admin_panel.services import record_admin_action
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.kyc.models import KycSubmission
+from .payout_evidence_retention import require_available_evidence
 from .models import (
     TravelerPayoutMethod,
     PayoutMethodVersion,
@@ -270,6 +271,7 @@ def submit_dzd_profile(
     )
     if not proof or DzdPayoutProfileRevision.objects.filter(evidence=proof).exists():
         raise ValidationError("A new owned full crossed cheque image is required.")
+    require_available_evidence(proof)
     method.currency = "DZD"
     method.save(update_fields=["currency"])
     number, key, rip = postal_account(ccp_number=ccp_number, ccp_key=ccp_key, rip=rip)

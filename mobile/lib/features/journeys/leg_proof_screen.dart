@@ -263,7 +263,7 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
               const SizedBox(height: AppSpace.lg),
 
               _ProofGuide(mode: leg.mode),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
 
               if (leg.proofs.isNotEmpty) ...[
                 SectionHeader(title: l.proofExistingTitle),
@@ -300,7 +300,7 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 if (_fileError != null) ...[
                   InfoNotice(
@@ -363,7 +363,7 @@ class _LegProofScreenState extends ConsumerState<LegProofScreen> {
                 ),
 
                 if (_busy) ...[
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                   Semantics(
                     liveRegion: true,
                     label: l.proofUploading,
@@ -455,7 +455,7 @@ class _ProofGuide extends StatelessWidget {
                 color: accent.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(mode.icon, color: accent, size: 22),
+              child: Icon(mode.icon, color: accent, size: AppIconSize.large),
             ),
           ),
           const SizedBox(width: AppSpace.md),
@@ -472,7 +472,7 @@ class _ProofGuide extends StatelessWidget {
                   l.proofChecklistTitle,
                   style: text.labelMedium?.copyWith(color: c.textSecondary),
                 ),
-                const SizedBox(height: AppSpace.xxs),
+                const SizedBox(height: AppSpace.xs),
                 Text(
                   isSea ? l.proofChecklistSea : l.proofChecklistFlight,
                   style: text.bodySmall?.copyWith(color: c.textSecondary),

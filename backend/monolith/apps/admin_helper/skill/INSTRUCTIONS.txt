@@ -159,7 +159,7 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 - Everyone gets the role "both" (sender and traveler). The app does not ask people to pick a role, and nothing in the app, the API or the operations console lets anyone change it. Only the technical Django admin (Technical records, Super Admin only) can edit it. Staff accounts made from an invitation get the role "admin".
 
 ## Which sign-in methods exist?
-- Email and password. Wrong details: "Incorrect email or password." Limit 10 tries per minute per network address (kept tight: there is no per-account lockout, so a looser limit has no other bound; it stays at 10 even though many people share an address).
+- Email and password. Wrong details: "Incorrect email or password." Default limits are 10 tries per minute per network address and 20 per hour per email address across networks.
 - Google sign-in and Sign in with Apple: the server has an endpoint for each (`/api/auth/oauth/google`, `/api/auth/oauth/apple`), and the app offers "Continue with Google" and "Continue with Apple" on the sign-in screen, the sign-up screen and the account screen (see "How does browsing without an account work?"). A button shows only when the build is set up for it: Google needs the Google client ids built into the app, Apple needs `APPLE_SIGN_IN_ENABLED=true` and shows on iPhone only (Android offers Google only). A build with neither shows email sign-up only. Both follow one rule:
   - A Google or Apple account already linked signs in to its Wassla account.
   - A token without an email (Apple, when the person did not share it) still signs in to an Apple account already linked; it cannot link or open an account: `email_missing` "Apple account has no verified email." (400). An email the token carries must be one the provider says is verified, else "Google account email is not verified." (Apple: "Apple account email is not verified."). Otherwise, if the email already has an account, the identity is linked to it. If that account never confirmed its email, the provider's proof wins, because whoever opened it never proved they own the address: its password stops working, every signed-in session ends and every phone stops getting its notifications, what was typed at sign-up is replaced as for a new account (name from the provider; phone, region and language from this sign-in; phone tick cleared), and the account becomes verified. The owner can set a password again with "reset password". A confirmed account is linked and nothing of it changes, except an empty name, which takes the provider's name. If no account exists, a new one is made with a password nobody can use, and the email is marked verified. One email can be linked to both Google and Apple.
@@ -180,13 +180,13 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 - After sign-up a 6-digit code is emailed. It is valid 15 minutes and allows 5 tries in total. Limit 10 attempts per hour. These are server environment settings, not on the console.
 - A signed-in member can ask for a new code: `POST /api/auth/verify-email/resend` (limit 5 per hour, server setting `DRF_EMAIL_VERIFY_RESEND_THROTTLE_RATE`). It always answers "done". A verified account is sent nothing; otherwise every older unused code stops working, its email is withdrawn if still waiting, and a fresh code is emailed. The app's code screen has a "Send the code again" button for it, and says only the code in the newest email works. The same screen opens from Profile ("Verify email", shown while the email is not confirmed) and whenever posting a parcel or changing payout setup is refused with `email_verification_required`; the member returns to the form with what they typed still there.
 - Any wrong code or unknown email gives the same answer: "Invalid code." (so nobody can find out which emails exist).
-- Correct code sets "Email verified". Doing it again for a verified account is fine.
+- Correct code sets "Email verified". Even a verified account needs a valid, unused code. Each successful confirmation consumes it.
 - Posting a parcel needs a verified email (V1 specification: sender verification is email-only). Until then creating a delivery request is refused with `email_verification_required` "Confirm your email address first." Changing payout setup needs it too (see money.md). Nothing else checks the tick: browsing, pricing, travelling, ID upload and everything else stay open. Google or Apple sign-up and invited staff accounts are marked verified automatically; signing in with Google or Apple on an unconfirmed account with the same email verifies it (see sign-in methods above).
 - Staff see "Email verified" or "Email not verified" on the person page.
 
 ## What if a user forgets the password?
 - They enter their email. The answer is always "accepted" (202) even for unknown emails.
-- A 6-digit code is emailed, valid 15 minutes, 5 tries. Limit 5 per hour, shared by asking for a code and using it. Only the newest code counts.
+- A 6-digit code is emailed, valid 15 minutes, 5 tries. Asking for a code and using it share a limit of 5 per hour per network address and 5 per hour per email address. Only the newest code counts.
 - With the code and a new password (same rules as sign-up) the password changes, every other signed-in session ends (refresh tokens revoked, phones stop getting notifications), and the email counts as confirmed, because the code went to it. A security email "password reset completed" is sent. Wrong or used code: "Invalid code." and nothing changes. A sign-in already open keeps working for at most 5 minutes (the access token's life, `JWT_ACCESS_TTL_SECONDS`).
 - Google-only and Apple-only accounts have no password; they can set one this way.
 
@@ -210,9 +210,10 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 ## How does a member delete their account?
 - In the app: Profile > "Delete account" (under Sign out). On the web: the page /delete-account (English, French, Arabic) gives the steps and the email route (contact@wassla.eu, subject "Delete my account").
 - It is refused while anything is open, each listed in the app: a delivery not closed, an open dispute, a payout or refund not yet reached them, an open parcel request, a published or under-way trip. The member finishes or cancels those first; deletion never cancels anything or moves money.
+- A preservation order blocks erasure. Google-only accounts must sign in again with the same Google account. The server checks identity and accepts a token issued within the last five minutes.
 - The password is asked when the account has one (`password_incorrect` if wrong). An account with Sign in with Apple confirms with Apple on an iPhone; the server revokes Apple's token first, and if Apple refuses or cannot be reached nothing is deleted. On Android such an account is told to delete from an iPhone or write to support.
 - Deleting is immediate and permanent: every session ends; name, email (replaced by an address that cannot receive mail, so the real email can sign up again), phone, region, language, password, Google and Apple links, sign-in and email codes, push devices, inbox, notification settings, route alerts, public profile and profile photo (the stored image too) are erased; pending emails are cancelled.
-- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat.
+- Kept, pointing at the emptied account: deliveries, payments, refunds, payouts and payout details, ID check decisions, reviews, problem reports, disputes and chat history. Other members see "Deleted account" in chat. The case retention periods still apply. See settings-and-helper.
 - Staff accounts cannot be deleted from the app (`staff_account`).
 
 ## What does a ban do, and what does restore do?
@@ -267,6 +268,9 @@ Related files: admin-console.md, money.md, trips-and-matching.md, deliveries.md,
 - Viewing a photo needs `view_evidence` (Trust, Super Admin) and every open is written to the audit log ("KYC evidence viewed"). If the private store is down the slot shows "temporarily unavailable, try again".
 
 ## What is ticket-proof verification?
+
+If a trip leg changed during review, reload the ticket and verify the updated details before deciding. A ticket uploaded during an edit must be uploaded again against the current trip.
+
 - Every flight leg and every sea leg of a journey needs an approved ticket proof. Road (driving) legs need none. Nobody is exempt. Sea legs are switched off by default.
 - Traveler screen: "Ticket proof". They upload a boarding pass, ticket or booking confirmation per leg. Kind options: Ticket, Boarding pass, Booking. Advice: show name, flight number, date and both airports (ferry: name, company, date, both ports).
 - Limits: JPEG, PNG or WebP, up to 10 MB; file content checked. Upload limit 20 per hour (shared media upload limit). A retry sent with the same one-time key does not duplicate.
@@ -440,18 +444,19 @@ When the Finance flag is off, the raw Payouts, Refunds, Payout accounts and Ledg
 - Last Super Admin (nobody to reset for them): a server command `reset_admin_two_step <email> --reason "..."` does the same with no actor.
 
 ## How are staff invited, and how is an invitation accepted?
-- Staff & access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days).
+- Staff & access page, invitation form (Super Admin only): work email, role, email language (English, French, Arabic), valid for 1 to 168 hours (default 24, max 7 days), and a reason for the audit log.
 - The one-time link is queued as an email. It is never shown in the browser. Only a hash of it is stored.
 - Only a Super Admin can invite the Super Admin role.
-- The invited person opens the link (`/admin/invitations/accept`), sets a password and optional name (a new account), or signs in first if the email already has an account. Then the role is assigned, staff access is set, and they enrol in two-step at first sign-in.
-- Invitation actions on the Staff page (confirm needed): "revoke" (an unused invitation can no longer be used) and "replace" (revokes the old one if still active and sends a new one, with the default 24 hours; an accepted one cannot be replaced).
+- The invited person opens the link (`/admin/invitations/accept`), sets a password and optional name (a new account), or signs in first if the email belongs to an active member. Staff role and access changes use the Staff page, never an invitation. Then the role is assigned, staff access is set, and they enrol in two-step at first sign-in.
+- Invitation actions on the Staff page (give a reason and confirm): "revoke" (an unused invitation can no longer be used) and "replace" (revokes the old one if still active and sends a new one, with the default 24 hours; an accepted one cannot be replaced).
 - Failure message to the invitee is generic: "The invitation could not be accepted. Check the link and password, or contact your administrator."
 - First Super Admin: created from the server environment by the bootstrap command (not from the console).
 
 ## How do I change a staff role, or disable a staff account?
-- Staff page, member row. Role change needs manage_permissions (Super only), a fresh code and a confirm tick. It replaces the member's role (one role at a time). Audited as `admin.role_changed`.
+- Staff page, member row. Role change needs manage_permissions (Super only), a fresh code, a reason and a confirm tick. It replaces the member's role (one role at a time). Audited as `admin.role_changed`.
 - Only a Super Admin may assign the Super Admin role. A Super Admin cannot demote their own account ("A Super Admin cannot demote their own active account."). Demoting another Super Admin removes their superuser flag.
-- Disable/enable access (manage_admins): stops sign-in at once, keeps the role. You cannot disable yourself; only a Super Admin may change a Super Admin; only staff accounts.
+- Disable or enable staff access (manage_admins) with a reason and confirmation. The role stays the same. You cannot disable yourself. Only a Super Admin may change a Super Admin.
+- Disabling access or removing any permission ends existing console sessions, stops AI helper keys and expires pending helper changes. Restoring access never revives them.
 
 ## What does the Overview work list show, and what are the severities?
 Items are shown only if the staff member can open the page the item links to. Raised items come first, most urgent first, then longest waiting. Items with nothing waiting go below under a "cleared" group so "nothing to do" is never confused with "not checked". Severity: Urgent, Today, or Info (Info means nothing is waiting).
@@ -515,7 +520,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 ## How do I handle Deals, no-shows, journeys and requests?
 - Deals page lists tracking number, parties, route, Traveler reward, Wassla fee, Sender total, payment state, lifecycle status and protection ("Dispute open · payout frozen", "Protected until <time>", or the payout status). Deal statuses: Offer accepted, Payment required, Funded, Pickup ready, Picked up, In transit, Delivery ready, Delivery confirmed, Protection window, Completed, Cancelled, Expired, Payment failed, Disputed, Refunded, Partially refunded.
 - Deal page shows route, money terms, events timeline, payments, problems, schedule changes, audit rows (if view_audit_log) and notes.
-- Record a no-show: `marketplace/deals/<id>/no-show/`, capability record_no_show (Ops, Trust, Super). Offered only on a funded or pickup-ready deal with pickup not confirmed and no no-show already recorded. Needs who did not come (sender or traveler) and a note (required, max 255). Traveler no-show: by default the sender gets back everything collected, the delivery becomes Refunded (Cancelled if nothing was collected), the trip space is released and the codes stop working. Sender no-show: by default the money settles like a late cancellation (traveler compensated from the base reward, Wassla keeps its base fee, the rest goes back) and the delivery becomes Partially refunded (Refunded if nothing was kept, Cancelled if nothing was collected); space is released and the codes stop working. The console form has no override; the staff API can override the refund choice (full refund, or record only). Repeating changes nothing. Recording a no-show closes that delivery's open no-show reports.
+- Record a no-show: `marketplace/deals/<id>/no-show/`, capability record_no_show (Ops, Trust, Super). Offered only from the delivery's pickup time (after any accepted schedule change) until pickup is confirmed, on a funded or pickup-ready deal with a known pickup time and no no-show already recorded, the same window members have. Needs who did not come (sender or traveler) and a note (required, max 255). Traveler no-show: by default the sender gets back everything collected, the delivery becomes Refunded (Cancelled if nothing was collected), the trip space is released and the codes stop working. Sender no-show: by default the money settles like a late cancellation (traveler compensated from the base reward, Wassla keeps its base fee, the rest goes back) and the delivery becomes Partially refunded (Refunded if nothing was kept, Cancelled if nothing was collected); space is released and the codes stop working. The console form has no override; the staff API can override the refund choice (full refund, or record only). Repeating changes nothing. Recording a no-show closes that delivery's open no-show reports.
 - Journeys: pause or resume (manage_journeys: Ops, Super) with a reason (max 500, internal). A pause removes the journey from discovery and blocks new offers; pending offers cannot be accepted until resumed; funded deals are unaffected. The traveler only sees "contact support". A staff pause can only be lifted by staff. Allowed on active and not-yet-live journeys.
 - Delivery requests and Journeys pages are read only lists (filters by status).
 
@@ -524,7 +529,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Change state (Open, Awaiting evidence, Under review): manage_disputes (Ops, Trust, Super), optional note.
 - Resolve: resolve_disputes (Finance, Super). Resolutions: Full sender refund, Full traveler payout, Partial split (sender refund amount required; traveler payout optional). The page first shows a preview of the money, then needs an explicit confirm ("Confirm the financial consequence before resolving."). Audited as `dispute.resolved`.
 - Open an evidence file: view_evidence (Trust, Super); each open is audited (`dispute.evidence_viewed`).
-- Problems (reports parties made on a delivery): kinds sender did not come, traveler did not come, recipient unavailable, parcel does not match, parcel damaged, trip cancelled or delayed, customs delay, other. States: Open, Escalated to staff, Acknowledged, Closed. Escalated at once for parcel damaged, parcel mismatch, sender did not come, traveler did not come. Staff Acknowledge or Close with a reason (manage_disputes). Closing does not change the delivery or money. A live no-show report has a "Record a no-show" link.
+- Problems lists delivery reports with their incident stage. Pickup refusals, parcel incidents, mismatches, damage and no-shows go to staff immediately. Managers may acknowledge or close with an internal reason. A claim requires a separate recorded or declined outcome at closure. A private photo requires both `manage_disputes` and `view_evidence`. Neither reporting nor closing changes money. The no-show decision is separate.
 
 ## How do reported reviews work?
 - Reported reviews page (moderate_ratings: Trust, Super): reviews with reports, open ones first. Report reasons: Offensive, Contains personal information, Not about this delivery, Untrue, Other.
@@ -540,7 +545,7 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 - Refunds: "Request refund" (issue_refunds) on a succeeded payment that an order absorbed; amount in EUR (min 0.01) and a reason; refund states Pending, Processing, Succeeded, Failed. "Manual required" refunds are settled by hand (settle_manual_refunds): settlement reference (max 128), optional note, confirm tick that it was sent outside Wassla.
 - Payouts: states Not eligible (protection window open, 48 hours), Blocked, Eligible, Scheduled, Processing, Sent, Paid, Failed, Cancelled, Frozen by a dispute. Open holds show as "On hold". The list shows "Waiting on" so staff see which rows need a person.
 - Manual DZD payout steps (all four capabilities view_payouts, retry_payouts, view_payout_sensitive, view_payout_evidence: Finance, Super; also needs server flag PAYOUT_DZD_EXECUTION_ENABLED, default off): reveal destination (audited) and open the crossed cheque; "Claim" the instruction; "Begin transfer"; or "Release" the claim before it is committed; then upload the bank receipt with a confirm tick (and a settled tick) to reach Paid. Another operator who already claimed blocks you. Open or clear a hold: manage_payout_holds plus view_payouts (Finance, Super).
-- Reviewed DZD payouts use the frozen manual instruction and receipt workflow. The older completion form cannot settle an unversioned payout. Stripe payouts: "Refresh" (reconcile_finance), "Retry bank payout" (retry_payouts, only on a failed one with nothing in flight and no hold), "Flag" opens a Finance hold (manage_payout_holds).
+- Reviewed DZD payouts use the frozen manual instruction and receipt workflow. The older completion form cannot settle an unversioned payout. Stripe payouts: "Refresh" (reconcile_finance), "Retry bank payout" (retry_payouts, with view_payouts and a recorded reason, never on your own case, only on a failed one with nothing in flight and no hold), "Flag" opens a Finance hold (manage_payout_holds).
 - Payout method reviews (review_payout_profiles, only when PAYOUT_PROFILES_ENABLED): Approve, Reject, Ask for a correction. Approval needs an approved ID, a complete crossed-cheque photo and a confirmed legal name; a name mismatch needs an explicit accept. Account numbers show only in one audited reveal.
 - Finance exports (export_finance): kinds Transactions, Commissions, Payouts; money mode Live, Test or Unknown (never mixed); date range up to 366 days, end not in the future. Streamed CSV with only ids and names, no emails or bank data. Each download is audited with kind, range and line count before sending.
 
@@ -551,13 +556,14 @@ Tabs appear only if the role may read that data: Overview; Identity (view_users,
 
 ## How do I change business settings? (settings revisions)
 - Page `settings/`, Super Admin only (others cannot open it). Every save creates a new numbered, immutable version and activates it; the previous one is retired and never reactivated. Each save needs a reason (max 500) and a confirm tick, and writes the audit row `settings.version_created` with before and after values.
-- Changes apply to future offers/requests from the next request. A Deal already agreed keeps the settings it was priced on.
+- Pricing changes apply to future offers. Each agreed Deal keeps its original pricing. Retention changes also apply to existing data.
 - Validation runs all policy checks before saving; secrets and credentials cannot be put in settings.
 - Forms and ranges:
   - Pricing: commission 0 to 100 percent; posting deposit percent 0 to 100, minimum and maximum EUR (maximum at least minimum); minimum Traveler reward at least 0.01 EUR; weight rate per kg EUR; recommendation multiplier 100 to 500 percent.
   - Boost commission: 0 to 100 percent, future boosts only (the traveler receives the whole boost; the commission is added on top).
-  - Chargily exchange rate: DZD per 1 EUR (positive, up to 6 decimals), used for new Chargily attempts only.
+  - Chargily accepts 100 to 500 DZD per euro with up to six decimal places for new attempts. A change of more than 10% requires a second check of both rates in the console.
   - Provider availability: accept new Stripe payments, allow Chargily, accept new Chargily checkouts. Does not change credentials.
+  - Data retention defaults to 90 days each for delivery photos, chat, payment evidence and contact details after the last related delivery, dispute, refund or payout closes. Card cases also require at least 180 days from the last card payment. Open cases, chargebacks and preservation orders prevent deletion. See settings-and-helper for the limits and confirmation.
   - Marketplace features: show trips and requests on Home; show public profiles on Home; "I can carry this" signals per traveler per day (1 to 100); tell travelers when a parcel fits (on/off), max travelers told (1 to 100), alerts per traveler per day (1 to 50); allow sea legs (off by default); let travelers set a price, with largest price per kg (1 to 1000 EUR) and largest minimum per parcel (1 to 10000 EUR); proposal response deadline on/off, hours to answer (1 to 168), reminder hours before deadline (0 to 167, shorter than the answer hours).
   - AI helper: on/off, read key hours (1 to 8, default 8), change key minutes (5 to 60, default 30), prepared change waits hours (1 to 72, default 24), calls per minute per key (10 to 300, default 60). Switching it off stops every key for good.
 - Read-only on the page: protection and handover guardrails (delivery-code buffer after pickup, payout protection window, payment grace, free-cancellation cutoff, late-cancellation compensation and cap, rating review window, dispute evidence limit), boost minimum and maximum, retired visibility packages, and every stored value with its key. These are not editable on this page.
@@ -733,15 +739,15 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 - If the traveler changed the times and the sender declined, the cancellation is counted against the traveler, not the sender.
 
 ## How does a user report a problem or a no-show?
-- On the delivery screen: "Report a problem" (sheet "What went wrong with this delivery?"). Kinds: "The sender did not come", "The traveler did not come", "The recipient is not available", "The parcel is not what was described", "The parcel is damaged", "The trip is cancelled or delayed", "Held up at customs", "Something else". Optional note up to 1,000 characters. Button "Send report". "The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything."
-- Available while the deal is `funded`, `pickup_ready`, or in carriage (`picked_up`, `in_transit`, `delivery_ready`).
+- Choose "Report a problem" on the delivery screen. At pickup the traveler can refuse a parcel and must explain why. The other person is told and staff review the refusal. Reporting leaves the delivery and money unchanged.
+- During carriage and through the remaining dispute window, report loss, theft, seizure, delay, damage or non-delivery. A sender may add a parcel value claim except for delay. See problems-and-disputes.md for the separate dispute process.
 - No-show buttons ("The sender did not come" shown to the traveler, "The traveler did not come" to the sender) only appear from the agreed pickup time until pickup is confirmed, on a funded deal without a staff decision. Before that time: "This can't be reported right now. The pickup time may not have come yet, or the parcel may already be collected." The other side sees "The traveler says you did not come" with "Reply in chat". "Wassla staff will look at it. Nothing is cancelled or refunded yet."
-- Report statuses: Sent, With Wassla staff (escalated: damaged, mismatch, sender unavailable, traveler no-show), Being looked at, Closed. Offline: "No connection. Nothing was sent."
+- Reports progress from Sent or With Wassla staff to Being looked at and Closed. Refusals, incidents, damage, mismatches and no-shows go immediately to staff.
 
 ## How does a user open a dispute?
 - Delivery screen > "Open a dispute" (only if the server allows it). Either party can open one from pickup until protection ends (48 hours after delivery). Staff cannot open one. Before pickup: "You can't open a dispute yet ... cancel the delivery instead." After: "The dispute window has closed ... Contact support if you still need help." The screen offers "Contact support" there when the server has an address.
 - Form: "What happened?" (Never arrived, Arrived damaged, Wrong item, Arrived too late, The other person didn't show up, Something is wrong with the money, Something else), "Describe the problem". Warning: "The traveler's payout goes on hold / Nothing is paid out while we look into this." Button "Open dispute".
-- Dispute screen: status Open, Waiting for evidence, Being reviewed, Resolved, Closed; timeline; Evidence (photo, video, note; JPEG, PNG, WebP, MP4, MOV; max 20 items, 25 MB each by default; "Add photo", "Add video", "Add a note"). Outcome: "Refunded to the sender", "Paid to the traveler", "Split between both sides". Amounts are Wassla's decision. If the payout already went out: "The payout had already gone out before this dispute was opened."
+- Dispute screen: status Open, Waiting for evidence, Being reviewed, Resolved, Closed; timeline; Evidence (photo or note, JPEG, PNG or WebP, up to 20 items and 25 MiB per photo by default, "Add photo" or "Add a note"). Outcome: "Refunded to the sender", "Paid to the traveler", "Split between both sides". Amounts are Wassla's decision. If the payout already went out: "The payout had already gone out before this dispute was opened."
 - One open dispute per delivery ("You already have a dispute open on this delivery. We've taken you to it.").
 
 ## How do ratings and reviews work?
@@ -1095,7 +1101,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 
  DISPUTE (sender or traveler, from pickup to end of 48 h protection)
    open <--> awaiting_evidence <--> under_review   (staff move it,
-     |  evidence: text, photo, video; payout frozen  any direction)
+     |  evidence: notes or photos, payout frozen  any direction)
      v  (from any of the three)
    resolved (Finance or Super Admin):
      full_sender_refund   -> deal refunded
@@ -1104,7 +1110,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 ```
 ```mermaid
 flowchart TD
-    PR["Problem report"] -->|"damaged, mismatch, no-show"| ES["escalated"]
+    PR["Problem report"] -->|"pickup refusal, parcel incidents, damage, mismatch, no-show"| ES["escalated"]
     PR -->|"other kinds"| OP["open"]
     OP --> AK["acknowledged"] --> CL["closed"]
     ES --> AK
@@ -1119,7 +1125,7 @@ flowchart TD
     RS -->|full_traveler_payout| PO["deal completed"]
     RS -->|partial_split| SP["deal partially_refunded"]
 ```
-- Problem reports can be filed only while the deal is `funded`, `pickup_ready`, `picked_up`, `in_transit` or `delivery_ready`.
+- General reports run from funding until delivery. A traveler may refuse the parcel before pickup. After pickup, incident reports and eligible parcel value claims stay available through the existing dispute window. A report or claim decision leaves the delivery and its money unchanged.
 - A dispute's three review states can be set by staff with the manage right in any order. `resolved` is reached only through a resolution, which moves the money. A resolved dispute cannot be reopened.
 - A `closed` dispute status still exists in the data model, but nothing sets it: the uncalled close step was removed in L18A, so every dispute ends `resolved`.
 - Who may act: Ops, Trust and Super Admin can change a dispute's review state; Finance and Super Admin can resolve; Support can only view (admin-console.md).
@@ -1172,7 +1178,7 @@ Jobs are durable rows in the database (status `pending`, `running`, `succeeded`,
 - Payout: `payout_release_check` (at protection end: `eligible`, `blocked` or `frozen`), `payout_execute`, `payout_reconcile`, `payout_account_refresh`, `payout_sweep` (automatic EUR payout steps, execution off by default).
 - Deal lifecycle: `delivery_code_release` (after the 30 min buffer, emails the recipient), `protection_expiry` (ends the 48 h and completes the deal), `rating_reveal`.
 - Messages: `outbound_message`, `notification_dispatch` (send queued email and notices).
-- Marketplace: `discovery_route_alerts`, `leg_reminder` (nudge traveler to report progress), `schedule_change_settle`, `offer_response_reminder` and `offer_expiry` (unanswered offer, 6 h default).
+- Marketplace: `discovery_route_alerts`, `leg_reminder` (nudge traveler to report progress), `schedule_change_settle`, `journey_cancel_matches` (close negotiations after trip cancellation), `offer_response_reminder` and `offer_expiry` (unanswered offer, 6 h default).
 - AI helper: `admin_helper_call_prune` (call log kept 30 days), `admin_helper_action_expiry` (prepared change unconfirmed, 24 h default).
 - Profile photos: `profile_photo_object_delete` (deletes a stored photo once no member's photo names it; retried until storage confirms).
 - Daily host maintenance (03:15 UTC) only cleans login tokens, checks the event outbox for lost deliveries and runs approved retention commands. It never starts the finance or lifecycle workers.
@@ -1226,7 +1232,7 @@ Size and other options:
 - Description (max 2000, optional), handling notes (max 2000), fragile flag.
 - Preferred pickup/drop-off point (a saved location of the sender, inside the chosen place).
 - Boost (extra reward, see pricing.md).
-- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A private request is not listed, and only the sender and that traveler can open it ("This targeted request is private.").
+- Target traveler: makes the request private to one traveler (a sender cannot target themselves). A targeted request stays private to its sender and target. Parcel details and photos share one rule. The sender and travelers with a negotiation or deal keep access, including after closure. Other members need a visible listing or a request addressed to them. A block in either direction or a staff hide prevents that access ("This request is not available.").
 - Posting deposit amount (otherwise the server recommends one).
 Not allowed: extra unknown fields ("This field is not accepted by the V1 delivery contract.").
 
@@ -1303,7 +1309,7 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 - A deal is created with status `payment_required`. Prices, commission and Boost are frozen on the deal. Space on the traveler's legs is reserved for the payment grace period (seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form). The balance to pay is created after applying posting deposit credit; a deposit captured in another currency pays only Wassla's fee, and the rest of it is refunded once the deal is funded.
 - Offer becomes `accepted`, negotiation `accepted`, request `matched`. Competing pending offers on the same request are expired.
 - Accepting the same offer again returns the existing deal.
-- Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`, `payout_preference_required` (the traveler has no payout currency yet), `payout_account_required` (the traveler's euro payout account is missing in a live/production deployment) and `payout_profiles_disabled`. A posting deposit paid in another currency does not refuse the acceptance: it credits only Wassla's fee. Nothing is created or moved on a refusal; the sender can choose another traveler or cancel for a full deposit refund.
+- Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`, `payout_preference_required` (the traveler has no payout currency yet) and `payout_profiles_disabled`. A posting deposit paid in another currency does not refuse the acceptance: it credits only Wassla's fee. Nothing is created or moved on a refusal; the sender can choose another traveler or cancel for a full deposit refund.
 
 ## What are all the deal statuses and what do they mean?
 | Status | Meaning |
@@ -1333,7 +1339,7 @@ Before paying, either party can cancel: the deal becomes `cancelled`, space free
 ## What changes at funding?
 - Deal `funded`; the funded time is stored. Prices stay as frozen at acceptance.
 - The lifecycle rules are copied onto the deal (30-minute buffer, 48-hour protection, review window, cancellation rules, code limits). A later settings change does not affect this deal.
-- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. It is used for the cancellation cutoff and no-show window.
+- Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. When the sender accepts a new schedule and it takes effect, pickup shifts with the departure. The cancellation cutoff and no-show window use the revised pickup. The original agreement stays on file.
 - The funded arrival time is frozen (used as a payout floor; see Early arrival).
 - Any Boost paid is consumed (cleared from the request).
 - The sender's pickup code is created.
@@ -1396,7 +1402,7 @@ A traveler may re-time legs of an active journey. A parcel is "affected" if on t
 
 ## What are no-show reports and what does staff do?
 - Reporting (parties): the person left waiting reports. A traveler reports `sender_unavailable` ("The sender did not come"); a sender reports `traveler_no_show` ("The traveler did not come"). Allowed only from the agreed pickup time until pickup is confirmed, on a funded, active deal with no no-show already recorded. Refusal `no_show_report_not_allowed` with reason: `deal_not_funded`, `deal_not_active`, `pickup_time_unknown`, `pickup_time_not_reached` (with when), `pickup_already_confirmed`, `no_show_already_recorded`. Wrong person: "Only the person who was left waiting can report this."
-- Other problem types any party can report from funding until delivery: recipient unavailable, parcel mismatch, parcel damaged, trip disrupted, customs delay, other (note max 1000 characters). After delivery use a dispute. Reports of no-show, damage or mismatch go to staff at once (`escalated`); statuses: open, escalated, acknowledged, closed. A report changes no deal status or money.
+- Either party may report delivery problems. The traveler can refuse the parcel before pickup. Parcel incidents can be reported during carriage and while the dispute window remains open after delivery. Reports have no financial effect. See problems-and-disputes.md for parcel value claims, evidence and timing.
 - Staff: Console, Disputes > Problems list shows the reports; a no-show report has a "Record a no-show" link to Marketplace > Deals > (deal) > no-show page. Needs the "record no-show" permission. Staff choose the party (sender or traveler) and add a note (max 255).
 - Traveler no-show: sender refunded in full, deal `refunded` (or `cancelled` if nothing was collected), request cancelled, space freed, reason `traveler_no_show`. Sender no-show: by default the same money as a late sender cancellation (25% of the base reward to the traveler, Wassla keeps its base fee, the rest back to the sender), deal `partially_refunded` (`refunded` if nothing was kept, `cancelled` if nothing was collected), request cancelled, space freed, reason `sender_no_show`; staff may override with a full refund or record only. Not allowed after pickup, or if a no-show was already recorded (the second call returns the first).
 
@@ -1636,7 +1642,7 @@ Every email is tied to a durable record (visible in Django admin "Outbound messa
 ## What does the public website contain?
 Static site in `web/` (no build step). Routes: `/en/`, `/fr/`, `/ar/` (Arabic is right-to-left), plus `/terms.html`, `/privacy.html`, `/prohibited-items.html`, `/support.html`. The root page links to the three languages. The legal and support pages are English only; their language links open the localized home page.
 - Home page sections: hero ("Your package already has a ride"; trust chips: travelers pass identity checks, payment held until delivery, exact addresses private until funded); journeys as legs (flight legs need approved ticket proof, drive legs need no vehicle document at launch, capacity per leg); how to send (request, match, agree, pay, hand over, protection) and how to carry (verify, journey, offers, carry, confirm, payout); protections (private until funded, posting deposit credited not double charged, sender proposes first, two codes, deliberate delay, protection period, disputes freeze payout); price (example: €30.00 reward + €7.50 Wassla fee = €37.50 paid; the fee is added on top, so the traveler gets the full €30.00; EUR is canonical and a Chargily DZD figure at checkout is a platform conversion, not a second price); trust checks; FAQ (what can I send, who can carry, when does the traveler get paid, cancellations, why the traveler cannot see the delivery code, is Wassla available now); contact link.
-- Terms (draft): use of Wassla, matching and agreements, payment and 48-hour protection, handoffs and prohibited use, cancellations/disputes/ratings, contact. Privacy (draft): data used, how, sharing, retention (periods not yet stated), user rights via support, cookies (no advertising cookies). Prohibited items (draft): weapons, illegal drugs and counterfeit goods, live animals/human remains/hazardous materials, stolen goods or cash equivalents or customs evasion, anything illegal in departure/transit/arrival country or by carrier; sender responsible for customs declarations; a match is not customs clearance.
+- Terms (draft): use of Wassla, matching and agreements, payment and 48-hour protection, handoffs and prohibited use, cancellations/disputes/ratings, contact. Privacy (draft): data used, how, sharing, retention (see settings-and-helper for the configurable periods), user rights via support, cookies (no advertising cookies). Prohibited items (draft): weapons, illegal drugs and counterfeit goods, live animals/human remains/hazardous materials, stolen goods or cash equivalents or customs evasion, anything illegal in departure/transit/arrival country or by carrier; sender responsible for customs declarations; a match is not customs clearance.
 - All legal pages say they are drafts pending French, EU and Algerian legal review. The site claims no payment provider is live.
 - The in-app Profile has "Terms" and "Privacy" rows that open these web pages (web base address set in the build; shows "link could not be opened" if missing).
 - The sitemap and robots files name the site's address, `https://wassla.eu`.
@@ -1671,7 +1677,7 @@ Related files: pricing.md (how the price and commission are set), deliveries.md 
 - EUR is the real currency. Every amount is stored as whole euro cents (1250 = 12.50 EUR).
 - The traveler accepts EUR, DZD or both for future deals. Stripe collects and pays out in EUR. Chargily collects in DZD and the traveler is paid in DZD manually. DZD collection and payout use the same frozen rate against canonical EUR cents.
 - Conversion: `EUR cents x rate / 100`, always rounded UP to a whole dinar. Example: 12.00 EUR at rate 150 DZD per EUR = 1800 DZD. 12.34 EUR = 1851 DZD (1851.00 exactly, no rounding needed here); 10.01 EUR at 150.25 = 1504.0025 so 1505 DZD.
-- The rate is a setting: Settings > "Chargily exchange rate" card, field "DZD for €1" (up to 6 decimals) with a required "Rate source or reason". Stored key `payments.chargily.eur_dzd_rate_micros`, shown read-only as "Chargily EUR→DZD rate". Seeded value 150 DZD per EUR is a placeholder; staff must set it. A rate above 100,000 DZD per EUR is refused as a typing error.
+- The rate is a setting: Settings > "Chargily exchange rate" card, field "DZD for €1" (up to 6 decimals) with a required "Rate source or reason". Stored key `payments.chargily.eur_dzd_rate_micros`, shown read-only as "Chargily EUR→DZD rate". Seeded value 150 DZD per EUR is a placeholder; staff must set it. Enter 100 to 500 DZD per euro. The console asks staff to check the old and new rates again when the change exceeds 10%.
 - The rate is frozen on each payment attempt when checkout starts. Changing it later changes nothing already started. The traveler's DZD payout amount is also frozen when the deal is funded (see the DZD payout section for which rate).
 - Smallest Chargily charge: 75 DZD (setting `payments.chargily.min_amount_dzd`, no console form). Below it the server refuses with `amount_below_provider_minimum` and the app shows Chargily as "Below this method's minimum".
 
@@ -1700,7 +1706,8 @@ Order statuses: `pending`, `partially_paid`, `paid`, `refund_pending`, `partiall
 - The sender may choose another amount: minimum 3.00 EUR (`chosen_min_eur_cents` 300), maximum the whole obligation (chosen reward + commission + any Boost with its commission). The 7 EUR cap is NOT a limit on a chosen deposit. Errors: `deposit_below_minimum` ("That deposit is below the minimum."), `deposit_above_obligation` ("A deposit cannot exceed the amount it is paid against.").
 - A chosen deposit can only be changed while its order is pending, nothing paid, no open checkout (`deposit_checkout_in_progress`: "Finish or abandon the open checkout before changing the deposit.").
 - A paid deposit can cover part or all of the deal when its rail matches the traveler's currency; a credited DZD deposit also fixes the balance and award rate. The credit is used at most once.
-- A deposit paid in another currency does not block acceptance. It pays only Wassla's fee (credit = the smaller of deposit paid and the deal's platform total: commission plus any Boost commission); the traveler is paid in full on their own rail, and the unused part is refunded to the sender on the deposit's own payment once the deal is funded (refund reason `deposit_unused`; a Chargily refund waits in the manual queue). A same-currency deposit larger than the agreed total has its excess refunded the same way. Acceptance or a balance checkout still needs a usable rail: in a live/production deployment a euro traveler without a payout account is refused with `payout_account_required` ("The traveler must set up their euro payout account first.").
+- At acceptance the sender gets credit for the remaining deposit after any staff refunds, including refunds still in progress. On cancellation before acceptance or unmatched expiry, the sender gets the remaining amount back.
+- A deposit paid in another currency does not block acceptance. It pays only Wassla's fee (credit = the smaller of the remaining deposit and the deal's platform total: commission plus any Boost commission); the traveler is paid in full on their own rail, and the unused part is refunded to the sender on the deposit's own payment once the deal is funded (refund reason `deposit_unused`; a Chargily refund waits in the manual queue). A same-currency deposit larger than the agreed total has its excess refunded the same way. A traveler who chooses euros can connect Stripe after acceptance and payment. Their payout waits for setup and the usual release checks.
 - App text: "If nobody takes it, or you cancel before accepting an offer, you get it back in full." When the request deadline passes unmatched, a scheduled job refunds the deposit (reason "Request expired unmatched"; extra wait `expiry_grace_seconds`, seeded 0).
 - Settings keys are in Settings, payments section. Quoted order amounts are frozen on the order, so later setting changes do not alter them.
 
@@ -1731,7 +1738,7 @@ When the deal balance order is fully covered (cash paid plus deposit credit). Th
 New deal funding waits for payout profiles and the traveler's explicit currency choice, including when deposit credit could cover it fully. The server offers only accepted rails and checks the current choice again when it applies a capture. A genuine incompatible capture is recorded once and refunded on its original rail. The existing initial posting deposit can still be collected before a traveler is selected; if it was paid in another currency it pays only the platform fee, and the rest is refunded once the deal is funded.
 
 ## Who can request a refund and for what reasons?
-- Only staff with capability `issue_refunds` (Finance and Super Admin) can request a refund by hand: Finance > Payments, open a succeeded payment, "Request refund". Form: "Refund amount (€)" (min 0.01), "Reason", plus the tick-box "I understand the provider may receive this refund request immediately." Users cannot request refunds themselves; refunds also start automatically from the platform.
+- Only staff with capability `issue_refunds` (Finance and Super Admin) can request a refund by hand: Finance > Payments, open a succeeded payment, "Request refund". Form: "Refund amount (€)" (min 0.01), "Reason", plus the tick-box "I understand the provider may receive this refund request immediately." Only Administrative refund (`admin`) is offered for a standalone request. Each request has its own identifier. Staff can only refund uncommitted money here. For money already backing a delivery, use cancellation or dispute resolution. Users cannot request refunds themselves; refunds also start automatically from the platform.
 - Reasons: Request expired unmatched (`deposit_expiry`), Sender cancelled before acceptance (`sender_cancelled`), Payment could not be applied (`unapplied_payment`), Unused part of a deposit returned (`deposit_unused`; the automatic refund of the part of a posting deposit its deal did not need), Deal cancelled before funding (`deal_cancelled`), Administrative refund (`admin`), Deal cancelled after funding (`deal_cancelled_funded`), Dispute resolution (`dispute_resolution`), Verified no-show (`no_show`).
 - Only a `succeeded` payment that an order took can be refunded ("Only a succeeded attempt can be refunded.").
 - Partial refunds are allowed. Total refunds on one payment can never exceed what it captured: "A refund cannot exceed the captured amount." Money already reserved for a traveler payout cannot also be refunded: "This capture is reserved for a Traveler payout and cannot also fund a refund of this size."
@@ -1743,7 +1750,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 - Stripe: the refund is sent to Stripe right away. Provider unreachable: retried with growing waits (1 min, doubling, at most 6 h apart). After 8 tries it is flagged as needing manual action. A refund the provider reports as still pending is re-checked after 5 minutes.
 - Chargily has NO refund API. Its refund stays `pending` with "Manual required" until staff send the money back outside Wassla (bank transfer) and record it. Re-checked every 6 hours.
 - A provider refusal does not cancel the sender's right to the money: it becomes pending with manual action required.
-- Manual settlement: open the refund (Finance > Refunds, or "Refunds & disputes" when the finance dashboard flag is on), enter "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
+- Manual settlement: open the refund (Finance > Refunds, or "Refunds & disputes" when the finance dashboard flag is on), enter the exact amount sent in EUR cents or whole dinars, "Settlement reference" (required, max 128 chars), optional "Note", tick "I confirm the refund was sent outside Wassla and the reference is correct." Needs capability `settle_manual_refunds` (Finance, Super Admin). Allowed on a pending, processing or failed refund ("Only an unresolved refund can be settled by hand"). Without a reference: "A manual refund settlement requires a reference."
 - Order status follows: refund in progress = `refund_pending`; some back = `partially_refunded`; all back = `refunded`.
 - Sender gets refund status emails (pending / done).
 
@@ -1755,7 +1762,7 @@ Statuses: `pending`, `processing`, `succeeded`, `failed`.
 
 ## How does a traveler get paid? The overall path
 1. Funding creates the payout (status `not_eligible`). Its rail is fixed then, from the traveler's payout preference and how the sender paid.
-2. Delivery confirmed by the delivery code starts the 48-hour protection window (172,800 s, setting `payments.payout.protection_window_seconds`, 0 to 30 days).
+2. Delivery confirmed by the delivery code starts the 48-hour protection window (172,800 s, setting `payments.payout.protection_window_seconds`, 2 to 30 days).
 3. A release check runs when protection ends. All must hold: delivery confirmed, protection window passed, the funded arrival floor passed (the agreed arrival time frozen at funding; payout waits for the later of this and protection end), no active dispute, balance fully paid with nothing refunded or being refunded, no finance hold, payout method usable.
 4. If all pass: `eligible`. If setup is missing: `blocked`. If a dispute is active: `frozen`.
 5. EUR: paid automatically (if enabled). DZD: a Finance person sends the dinars by hand.
@@ -1783,7 +1790,6 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - `payout_setup_required`: method chosen but not ready (EUR account not verified, or DZD profile not approved).
 - `fx_snapshot_missing`: DZD amount cannot be fixed without a rate (rate missing at funding).
 - `funding_route_unavailable`: an existing payment source is incompatible with the route or its required funding setup. Every applied source that funds a payout must match its rail, currency, mode and, for DZD, frozen rate; a posting deposit credited in another currency is fee money and is never a payout source. A credit larger than the deal's platform total still refuses.
-- `payout_account_required`: an acceptance or a balance checkout was refused because the traveler's euro payout account is missing in a live/production deployment ("The traveler must set up their euro payout account first.").
 - `provider_mode_mismatch`: payout account is in a different TEST/LIVE mode.
 - `funding_mode_unknown`: old payment with unknown TEST/LIVE mode.
 - `legacy_instruction_required`: old payout from before versioned instructions; not settled by this system.
@@ -1793,6 +1799,8 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - Finance holds (kinds: dispute, provider_dispute, fraud, refund, compliance, treasury, manual) also stop a payout; clearing a hold returns it to where it was.
 
 ## How does the EUR payout (Stripe Connect) work?
+- After retirement, the traveler confirms the replacement account on each eligible payout. Independent Finance staff review the masked accounts, holder country, readiness and confirmation time, then enter a reason. A routine daily check keeps the same consent. Approval refreshes stale readiness and verifies both destinations and the amount again. The helper cannot approve it. Approval keeps the original amount and release rules. A hold, stale confirmation or transfer already in progress prevents a move.
+- An old bank update cannot undo a paid payout. Finance needs a verified bank reversal to treat a paid payout as returned. A return leaves the original transfer in place.
 - Changing payout setup (choosing a payout method, the DZD profile and its proof, Stripe onboarding, refresh and dashboard) needs a confirmed email since L18A: otherwise `email_verification_required`, nothing saved. Reading it does not. Reason: someone who opened an account under another person's email must not leave a payout method behind for the real owner to inherit.
 - When payout setup cannot be changed, the Payout methods read still shows the saved choice and history, offers no button, and names the reason; a direct change is refused with the same code: `payout_profiles_disabled` (deployment flag off), `payout_traveler_required` (sender-only, deactivated or banned account), `email_verification_required`, `stripe_connect_unavailable` (EUR onboarding off), `stripe_connect_no_countries` (EUR on, no country enabled), `payout_country_unsupported` (that country not enabled; use DZD), `payout_evidence_unavailable` (private cheque store missing or down: no DZD form, choosing DZD still works), `payout_setup_in_progress` (a Stripe account is being created: the EUR country and EUR on/off wait, and "continue setup" finishes it). A Stripe outage is `stripe_connect_provider_error`, nothing changed.
 - Traveler sets up a Stripe connected account (Profile, Payout methods, "Set up EUR payouts"), declares the legal country of the account. Allowed countries are FR, DE, ES at most, and only those the deployment lists as enabled (empty by default). Algeria is deliberately not allowed; those travelers use DZD ("If your country is not listed, use DZD payouts.").
@@ -1800,7 +1808,7 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - Automatic execution needs ALL: deployment flags (payout profiles, Stripe Connect, Connect payouts on) AND the setting `payments.payout.auto_stripe_enabled` (seeded false). Otherwise payouts wait (checked every 6 h). No manual "Pay" button exists on this rail.
 - Account readiness is re-read before sending (reused up to 15 min). Not ready: deferred, retried.
 - Unknown outcome (timeout) is never resent blindly; the same idempotency key is replayed within 23 h or Finance investigates.
-- Retry by staff: capability `retry_payouts`, only on a `failed` bank payout with a completed transfer, no Finance hold, nothing unknown, no live bank payout. Errors: "Only a failed bank payout can be retried.", "A Finance hold is active.", "This payout changed while the page was open."
+- Staff must have `retry_payouts` and `view_payouts`, give an audited reason and have no part in the delivery. Only staff can retry after a bank rejection. Retry only on a `failed` bank payout with a completed transfer, no Finance hold, nothing unknown, no live bank payout. Errors: "Only a failed bank payout can be retried.", "A Finance hold is active.", "This payout changed while the page was open."
 - Bank payout stages: planned, committed, unknown, pending, in_transit, paid, failed, canceled, returned.
 
 ## How does the DZD manual payout work?
@@ -2005,8 +2013,8 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 - Dispute categories: `not_delivered`, `damaged`, `wrong_item`, `late`, `no_show`, `payment`, `other`.
 - Dispute opened by: `sender`, `traveler` or `admin`.
 - Dispute resolutions: `full_sender_refund`, `full_traveler_payout`, `partial_split` (fee mode "proportional").
-- Evidence kinds: `text`, `photo`, `video`. Up to 20 items and 25 MB each (26,214,400 bytes) by default (Settings: disputes).
-- Problem (shipment problem): a lighter report on a deal. Kinds: `sender_unavailable`, `traveler_no_show`, `recipient_unavailable`, `parcel_mismatch`, `parcel_damaged`, `trip_disrupted`, `customs_delay`, `other`. Status: `open`, `escalated` (in front of staff), `acknowledged`, `closed`. Damaged, mismatch and both no-show kinds go to staff at once. A no-show can only be reported on a funded deal from the agreed pickup time until pickup is confirmed, and only once staff have not already recorded one.
+- Evidence kinds: `text` and `photo`. Up to 20 items and 25 MiB each (26,214,400 bytes) by default (Settings: disputes).
+- A shipment problem is a report on a delivery. It can be open, escalated, acknowledged or closed. No-shows, refusals, mismatches and parcel incidents go directly to staff. Parcel value claims and their outcomes are separate from financial decisions. See problems-and-disputes.md for the kinds and eligibility rules.
 - No-show: one party did not turn up. Staff record who (`sender` or `traveler`); there is no automatic risk scoring. A verified traveler no-show refunds the sender in full by default (staff can override).
 - Handover code: pickup code (sender to traveler) and delivery code (recipient to traveler). Length 8 (Crockford base32), 5 wrong tries lock it for 900 s, up to 3 lockouts, then it locks; also at most 12 tries per hour (Settings: handover). Only the sender can ask for a new code. Statuses: `buffered`, `active`, `used`, `locked`, `superseded` (replaced by a rotation), `cancelled`. Attempt results: `succeeded`, `mismatch`, `not_available`, `locked`, `rate_limited`, `not_authorized`, `wrong_state`.
 - Ratings: reviews can be left for 14 days (1,209,600 s), comment up to 1000 chars; ratings are revealed by a background job.
@@ -2163,7 +2171,7 @@ Server-side, per parcel and per matched route:
 ## How does the DZD (Chargily) amount work?
 - EUR is always the real amount. Stripe charges in EUR. Chargily charges in Algerian dinars (DZD) using a server-calculated conversion; the app shows "Rate: EUR 1 = {rate} DA" and "You'll be charged". The app never calculates it.
 - DZD = EUR cents x rate / 100, rounded UP to a whole dinar (no fractions). The rate is a setting with 6 decimals. Example at a rate of 150 DZD per EUR: 30.00 EUR = 4,500 DZD; 30.01 EUR = 4,501.5 -> 4,502 DZD.
-- The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Maximum accepted 100,000 DZD per EUR.
+- The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Enter 100 to 500 DZD per euro. Confirm any change over 10% in the console.
 - A new rate applies only to Chargily attempts started afterwards. Each attempt keeps its own frozen rate and DZD amount; refunds use that frozen rate (full refund returns the exact dinars charged).
 - Minimum Chargily charge 75 DZD; below that: "The converted amount is below the provider's minimum charge." (`amount_below_provider_minimum`).
 - Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").
@@ -2230,6 +2238,12 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 | `traveler_no_show` (The traveler did not come) | Yes |
 | `parcel_damaged` (The parcel is damaged) | Yes |
 | `parcel_mismatch` (The parcel is not what was described) | Yes |
+| `pickup_refused` (Parcel refused at pickup) | Yes |
+| `parcel_lost` (Parcel lost) | Yes |
+| `parcel_stolen` (Parcel stolen) | Yes |
+| `parcel_seized` (Parcel seized) | Yes |
+| `parcel_delayed` (Parcel delayed) | Yes |
+| `not_delivered` (Parcel not delivered) | Yes |
 | `recipient_unavailable` (The recipient is not available) | No |
 | `trip_disrupted` (The trip is cancelled or delayed) | No |
 | `customs_delay` (Held up at customs) | No |
@@ -2238,12 +2252,14 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 
 ## Who can report a problem, and when?
 - Only the sender or the traveler of that delivery. Anyone else gets "No such delivery." (404, `not_a_party`).
-- General kinds: while the delivery is `funded`, `pickup_ready`, `picked_up`, `in_transit` or `delivery_ready`. Not before funding, not after delivery.
-- Refusal wording: "Problems can be reported from funding until delivery. After delivery, open a dispute instead." (`problem_report_not_allowed`).
-- Note: optional, up to 1,000 characters (`problem_note_too_long`: "A note can be 1000 characters at most."). Both people and staff read the note.
-- One live report per person, per delivery, per kind. Sending the same one again returns the existing report instead of making a second one.
+- General reports run from funding through carriage. The server records the time and stage of each report.
+- Only the traveler can refuse a parcel on a funded delivery before pickup. A refusal needs a reason and goes to staff. It leaves the delivery and codes unchanged. The existing cancellation quote and no-show process remain separate.
+- After pickup, either party may report loss, theft, seizure, delay, non-delivery or damage. An open dispute does not block incident reports. After delivery these reports remain available until the protection deadline, even after a dispute decision.
+- Only the sender may include a parcel value claim. Enter a positive euro amount for loss, theft, seizure, damage or non-delivery. The service stores integer cents. The other member does not see the amount or outcome. Review of the delivery fee still requires the existing dispute process.
+- Both people and staff can read the note. It is optional except for pickup refusal and can contain up to 1,000 characters.
+- Each person can have one live report per delivery and kind. A retry returns that report. A different refusal reason or claim amount on a retry is rejected.
 - The other person gets a live notification ("A problem was reported on a delivery").
-- App: the delivery screen shows a "Problems reported" list and a "Report a problem" button. The sheet says: "The other person is told. Wassla staff look at damage and mismatches right away. Reporting does not cancel or refund anything."
+- A reporter can attach one private photo to a refusal, incident, damage or mismatch report. Staff access is audited.
 
 ## When can someone report "the other person did not come"?
 - Only the person left waiting: the traveler can report `sender_unavailable`, the sender can report `traveler_no_show`. Anyone else gets 403 "Only the person who was left waiting can report this." (`problem_kind_not_allowed_for_role`).
@@ -2267,15 +2283,16 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 | `escalated` | In front of staff, nobody has looked yet | "With Wassla staff" |
 | `acknowledged` | A staff member looked and is on it | "Being looked at" |
 | `closed` | Finished | "Closed" |
-- Staff reasons (for acknowledging or closing) are internal and are never shown to members. Members see only the new state.
+- Staff reasons stay internal. Both people see the report status. A sender who claimed parcel value sees the outcome.
 - Acknowledging and closing send only a silent screen refresh, no push.
 
 ## How does staff handle a problem report? (console)
 - Console page: Disputes, then "Problems" (path `disputes/problems/`). Detail page shows the report, the delivery, and the audit trail.
-- Seeing the queue needs `view_disputes`. Acknowledging or closing needs `manage_disputes` (staff roles with it: ops, trust, super admin; support and finance only view).
+- The queue requires `view_disputes`. Ops, Trust and Super Admin can handle reports with `manage_disputes`. A member of staff cannot handle their own case.
+- Only a case manager with `view_evidence` may choose "View private photo". The console records the action and issues a short-lived link. The helper cannot see the photo.
 - The queue shows escalated first, then open, acknowledged, closed; oldest first inside each. The "attention" filter shows only `escalated`. It can be searched by tracking number or participant email.
 - Acknowledge: a reason is required (up to 500 characters; the form refuses longer). Allowed on `open` or `escalated`. Acknowledging an already acknowledged report changes nothing. A closed report gives "This report is already closed."
-- Close: a reason is required (up to 500 characters). Message: "The problem is closed. The delivery is unchanged." A closed report gives `problem_already_closed`.
+- Closing requires a reason of up to 500 characters. For a pending parcel claim also select Record the claim or Decline the claim. Neither choice grants compensation or changes a refund or payout. A closed report gives `problem_already_closed`.
 - Both are audited and add an entry to the delivery timeline.
 - A staff role without `manage_disputes` is refused: "Your staff role cannot handle problem reports."
 - A no-show report on the detail page carries a "Record a no-show" link (needs `record_no_show`) with the party pre-selected.
@@ -2318,9 +2335,9 @@ Related files: money.md (payout protection, how payouts are released, refunds), 
 
 ## What evidence can be added?
 - Who: either party, and staff with the evidence capability. Only while the dispute is active ("This dispute is no longer accepting evidence.").
-- Kinds: text statement (up to 4,000 characters), photo, video.
-- Limits (stored business settings; the item count shows read-only as "Dispute evidence limit" in the console Business settings "Lifecycle guardrails" table, with no form to change it): 20 items, 25 MiB (26,214,400 bytes) per file, types JPEG, PNG, WebP, MP4, MOV (QuickTime). Files are also checked against their real content. A photo is stored as a new JPEG made from its pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date); an animated image is refused. A video is stored as sent.
-- Evidence cannot be edited or removed. Files open only through a short-lived link (5 minutes).
+- Kinds: text statement (up to 4,000 characters) or still photo.
+- Limits (stored business settings; the item count shows read-only as "Dispute evidence limit" in the console Business settings "Lifecycle guardrails" table, with no form to change it): 20 items, 25 MiB (26,214,400 bytes) per file, types JPEG, PNG or WebP. Files are also checked against their real content. A photo is stored as a new JPEG made from its pixels, upright, at most 2560 px on the longer side, with no hidden data (no location, camera or date); an animated image is refused.
+- Members cannot edit or remove submissions. Retention rules apply to stored photos. Files open only through a short-lived link (5 minutes).
 - Staff view of evidence files needs `view_evidence` and is audited.
 - Refusals: "That file type is not accepted as dispute evidence.", "That file is larger than the evidence size limit.", "This dispute already holds the maximum number of evidence items."
 
@@ -2406,7 +2423,7 @@ Three outcomes. All amounts are in EUR cents; every cent collected is refunded, 
 | `dispute.set_status` | Prepared: admin confirms on the console | `manage_disputes` | Moves an active dispute to open, awaiting evidence or under review. |
 | `dispute.resolve` | Prepared | `resolve_disputes` | Resolution `full_sender_refund`, `full_traveler_payout` or `partial_split` (with `sender_refund_eur_cents`, optional `traveler_payout_eur_cents`). Shows the planner preview; if amounts change by the time of confirmation it says "This no longer applies". |
 | `deal.record_no_show` | Prepared | `record_no_show` | Records `party` sender or traveler; the reason fills the note (max 255). |
-- The helper never closes a problem report; staff close it on the console.
+- Staff close reports, decide parcel claims and view incident photos in the console. The helper cannot perform these actions.
 - The helper never cancels a delivery, opens a dispute or answers for members.
 - Refusals use the console's own rules (for example "This report is not waiting for staff", "This dispute is already finished.").
 
@@ -2612,11 +2629,11 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 - Exactly one version is active at any time. A retired version can never be activated again.
 - A saved version can never be edited or deleted. Values are frozen at creation.
 - Each console form copies the active version, changes only its own keys, validates the whole result, then saves. Every form needs a reason (max 500 characters) and a confirm tick.
-- Validation runs all the strict readers (matching, payments, lifecycle, marketplace, AI helper). A bad value is refused and nothing is saved.
+- Validation runs all the strict readers (matching, payments, lifecycle, marketplace, data retention, AI helper). A bad value is refused and nothing is saved.
 - The staff API refuses any setting name containing secret, password, token, private_key or webhook ("Provider credentials and secrets are environment-only."). The console forms only write fixed names.
 - Activation also refuses pricing distance bands finer than the public distance privacy ladder (100, 300, 750, 1500, 3000, 5000 km maxima, then open). Finer bands would leak location.
 - Audit: one audit entry "settings.version_created" with who, reason, before and after values.
-- New values apply from the next request. They bind only FUTURE things. A deal, offer or payment already made keeps the numbers it was frozen with (handover, protection window, cancellation terms, review window are copied onto a deal when it is funded).
+- Pricing changes apply to future offers. Funded deals keep their handover, protection, cancellation and review terms. Retention changes also apply to existing data at the next cleanup.
 - A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate" and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
 - A missing or unreadable active version makes money and lifecycle actions refuse (fail closed, a 503-style "settings unavailable" answer).
 
@@ -2624,13 +2641,20 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 | Form (section on the page) | What it saves |
 |---|---|
 | Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, volumetric divisor, recommendation multiplier |
-| Chargily exchange rate | DZD for 1 EUR |
+| Chargily exchange rate | 100 to 500 DZD for 1 EUR. Use this form to confirm any change over 10%. |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
+| Data retention | Days to keep delivery photos, chat, payment evidence and contact details |
 | Discovery, routes, prices and proposals | The marketplace switches (below) |
 | Admins' own AI assistants | The AI helper switch and its four numbers |
 | Boost commission | Wassla commission on boosts |
 The page also shows read-only "guardrails" (delivery-code buffer, payout protection window, payment grace, cancellation cutoff and compensation, rating window, dispute evidence limit, checkout and guest-link lifetimes). These are NOT editable on the console. They change only through a full new version via the staff API.
 Not on any console form either: matching limits, ranking weights, distance bands, urgency adjustments, reminders, route-change threshold, handover, disputes, ratings tags.
+
+## How long is personal data kept?
+- Under Business settings, open Data retention. Delivery photos, chat messages and attachments, payment evidence and contact details each default to 90 days. Check the four current periods there.
+- Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
+- Enter all four periods in whole days (90 to 36,500). Give a reason without personal details and confirm. Shorter periods can permanently erase existing data at the next cleanup. If settings changed, reload and review them first. The staff API cannot activate retention changes.
+- Invalid periods pause cleanup for these four categories. The helper cannot see or change the active periods.
 
 ## Commission and pricing numbers (form "Commission, deposit and floors")
 Percent fields are stored in basis points (1% = 100). Money is stored in euro cents.
@@ -2666,11 +2690,11 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | providers.chargily_enabled | Chargily offered to clients | OFF in the pre-launch version | on/off (console) |
 | providers.mock_enabled | Test provider | off | works only if the server environment also allows it (`PAYMENTS_ALLOW_MOCK_PROVIDER`, off by default); not on a console form |
 | chargily.new_checkouts_enabled | Incident switch: stops NEW Chargily checkouts only; webhooks, refunds, reconciliation continue | OFF in pre-launch | on/off (console) |
-| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | up to 100,000 DZD per EUR |
+| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | 100 to 500 DZD per EUR |
 | chargily.min_amount_dzd | Smallest Chargily payment | 75 DZD | 1 to 1,000,000 |
 | checkout.attempt_ttl_seconds | Checkout attempt lifetime | 3,600 s (1 h) | 300 s to 7 days |
 | guest.link_ttl_seconds | Guest payment link lifetime | 259,200 s (72 h) | 600 s to 30 days; read only on the console |
-| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 0 to 30 days |
+| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 2 to 30 days |
 | payout.auto_stripe_enabled | Automatic Stripe payouts | off (manual payout) | on/off |
 | posting_deposit.expiry_grace_seconds | Extra time before an unmatched deposit expires | 0 | 0 to 30 days |
 - Two Chargily switches differ: "Allow Chargily" removes it from the client list; "Accept new Chargily checkouts" only stops new ones (use in an incident).
@@ -2693,7 +2717,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | cancellation.sender_late_platform_fee_bps | Wassla share of its base fee kept on a late cancel | 100% | 0 to 100% |
 | disputes.max_evidence_items | Files per dispute | 20 | 1 to 200 |
 | disputes.max_evidence_bytes | Evidence size limit | 26,214,400 bytes (25 MB) | 1 KB to 512 MB |
-| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp, mp4, quicktime | list, at most 64 |
+| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp for new photo uploads, regardless of wider stored settings | list, at most 64 |
 | disputes.partial_split_fee_mode | Fee on a partial split | proportional | proportional or platform_waives |
 | ratings.review_window_seconds | Time to review after delivery | 1,209,600 s (14 days) | 1 h to 365 days |
 | ratings.max_comment_length | Comment characters | 1,000 | 1 to 4,000 |
@@ -2791,7 +2815,7 @@ Direct (2):
 1. `note.add`: internal note on a delivery (`view_deals`), dispute (`view_disputes`) or person. Param body, max 2,000 characters. Staff-only.
 2. `problem.acknowledge`: acknowledge a reported problem so both people see staff are on it (`manage_disputes`). Only if waiting for staff.
 Prepared (19):
-3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. One refund per payment and reason.
+3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. Use `admin`. A new confirmation can refund more of the same payment within the remaining limit.
 4. `dispute.set_status`: open, awaiting_evidence or under_review (`manage_disputes`).
 5. `dispute.resolve`: full_sender_refund, full_traveler_payout or partial_split (`resolve_disputes`). Partial split needs sender refund cents; traveler payout cents optional. The server shows the money split before confirm.
 6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: settles like a late cancellation (traveler compensated, Wassla fee kept, rest back) and the delivery is cancelled. Only for a funded delivery waiting for pickup.
@@ -2914,7 +2938,7 @@ See settings-and-helper.md for every setting.
 - Parcels: title, description, category, weight, size, declared value, one photo, pickup and delivery places, handling notes.
 - Locations: coarse place for everyone; exact addresses only for the parties after funding.
 - Recipient (no account): name, email, optional phone, delivery note, collected after funding.
-- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute text, photos and videos.
+- Deals: terms, timeline, codes (hashed, see below), chat messages (text only), ratings, problem reports, dispute notes and photos.
 - Money: payment and refund records, provider references, ledger, payout records. Payout destination for DZD: CCP account numbers and a cheque photo, numbers encrypted.
 - Technical: a push token per phone, audit rows of staff actions, AI helper call log (30 days).
 - Cards: Wassla never handles card numbers. The sender pays on the provider's hosted page.
@@ -2938,10 +2962,13 @@ See accounts-and-verification.md.
 See admin-console.md for the role table.
 
 ## How long is data kept? Can a user delete their account?
-- Yes: Profile > "Delete account" in the app, or the /delete-account web page (steps and an email route). It waits until nothing is open, then erases the person's details at once; records others and the law rely on stay without them (see accounts-and-verification). Other privacy requests (access, correction) go to the support mailbox on the website (see legal pages below). The privacy page says retention periods are not yet decided and will be published before launch.
+- Use Profile > "Delete account" in the app or the /delete-account web page (see accounts-and-verification). Direct access and correction requests to the support mailbox on the website.
 - Fixed in code: finished background-job rows are pruned after 90 days by default (never below 30; money records are never touched); AI helper calls kept 30 days; phones not seen for 180 days are switched off; unclaimed parcel photos are reclaimable after 48 hours; notifications, audit rows and ledger rows are never deleted.
-- Financial, safety and dispute records are kept (the privacy page says they may need to stay for legal reasons).
-- There is no data-retention policy in the code. The public privacy page states no retention periods. Say so, and say that it is an open business decision.
+- Financial, safety and dispute records may remain for legal reasons.
+- You can submit notes and still photos in a dispute. We normally keep delivery photos, chat, payment evidence and case contact details for 90 days after the last related delivery, incident, dispute, refund or payout closes. Each period can be longer. For card payments, we keep this information for at least 180 days after the last card payment. Open cases, chargebacks and preservation orders can delay deletion.
+- Vous pouvez joindre des notes et des photos fixes à un litige. Nous conservons normalement les photos de livraison, les messages, les justificatifs de paiement et les coordonnées du dossier pendant 90 jours après la clôture de la dernière livraison, du dernier incident, litige, remboursement ou versement lié au dossier. Chaque délai peut être prolongé. En cas de paiement par carte, nous conservons ces données au moins 180 jours après le dernier paiement par carte. Un dossier en cours, une contestation bancaire ou une obligation de conservation peut retarder leur suppression.
+- يمكنك إرفاق ملاحظات وصور ثابتة بالنزاع. نحتفظ عادةً بصور التوصيل والمحادثات وإثباتات الدفع وبيانات التواصل الخاصة بالملف لمدة 90 يومًا بعد إغلاق آخر عملية توصيل أو بلاغ أو نزاع أو استرداد أو تحويل أرباح مرتبط بالملف. قد تطول كل مدة. عند الدفع بالبطاقة، نحتفظ بهذه البيانات لمدة 180 يومًا على الأقل بعد آخر دفعة بالبطاقة. قد يتأخر الحذف بسبب ملف مفتوح أو اعتراض على عملية دفع أو أمر بحفظ البيانات.
+- Delivery photos, chat, payment evidence and contact details default to 90 days after the last related delivery, dispute, refund or payout closes. Active holds prevent deletion. For the current periods check Business settings, then Data retention (see settings-and-helper). For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
 
 ## What security measures protect the system? (in plain words)
 - Staff sign-in: password plus a 6-digit code from an authenticator app, every time. 5 wrong codes lock the second step for 15 minutes. 10 one-time recovery codes. Sensitive steps (change a role, reset two-step, create an AI key) need a code entered in the last 10 minutes. The staff data interface answers only inside a verified console session.
@@ -2963,7 +2990,7 @@ See admin-console.md for the role table.
 - Delivery code: belongs to the recipient; the traveler cannot get it; locked 30 minutes after pickup.
 - Money held: the sender pays before pickup; payout waits 48 hours after delivery; a dispute freezes payout.
 - Blind two-way reviews (1 to 5, 14-day window, hidden until both rate or the window ends) plus staff moderation of reported reviews.
-- Reports: problem reports, no-show reports (staff decide), disputes with photo and video evidence.
+- Reports: problem reports, no-show reports (staff decide), disputes with notes and photos.
 - Sender declarations: five ticks (description accurate, item legal, no prohibited goods, value accurate, customs understood).
 - Staff can ban a user, hide a profile, pause a journey.
 - Not claimed by the app: insurance or a guarantee. The home page says these checks "are not an insurance policy".
@@ -3049,7 +3076,7 @@ See problems-and-disputes.md and money.md.
 |---|---|---|
 | Home (`/en/`, `/fr/`, `/ar/`) | What Wassla is, how it works, trust statement | Live in three languages |
 | Terms of Service | Use, matching, payment and 48-hour protection, handoffs, cancellations, disputes, ratings | Draft, marked "Review required before launch"; needs French, EU and Algerian legal review; English only |
-| Privacy Policy | Data used, why, sharing, rights | Draft; retention periods deliberately not stated; English only |
+| Privacy Policy | Data used, why, sharing, retention and rights | Subject to legal review |
 | Prohibited items and acceptable use | Weapons, drugs, counterfeit, live animals, stolen goods, anything illegal in a country on the route; customs responsibility sits with the sender | Draft; not an exhaustive list per country |
 | Support and contact | Four mailboxes: general, safety and disputes, privacy, payments | Addresses are placeholders to replace before launch |
 - The footer says: "Product and policy pages are drafts pending final French, EU and Algerian legal review."
@@ -3085,7 +3112,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - VAT, sales tax, income tax treatment, invoicing, accounting rules, tax reporting for travelers.
 - Licences: payment institution or e-money licence, money transmitter status, courier or transport licence, customs authority approval. The terms only say funds are held pending delivery and this is not a regulatory or custody guarantee.
 - Insurance: any cover of parcels, liability or cyber (the app states it is not insurance).
-- Legal review outcome, final terms and privacy text, effective dates, retention periods, data protection officer, GDPR registration or Algerian data-law filings.
+- Legal review outcome, final terms and privacy text, effective dates, live retention settings, data protection officer, GDPR registration or Algerian data-law filings.
 - Pricing outside the app: partner deals, discounts, promotions.
 - Security audits, penetration tests, certifications.
 - Support staffing, response times (the app promises none; "less than a day" for ID review is only app text), verified support mailboxes.

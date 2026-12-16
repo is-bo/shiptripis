@@ -69,6 +69,7 @@ class KycSubmissionResult {
 /// spending the user's data on an upload that will be refused. The server
 /// remains the authority; a local pass never implies a server pass.
 abstract final class KycLimits {
+  static const maxImageSide = 2560.0;
   static const maxImageBytes = 8 * 1024 * 1024;
   static const maxRequestBytes = 25 * 1024 * 1024;
 

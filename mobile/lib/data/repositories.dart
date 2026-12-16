@@ -12,6 +12,8 @@
 /// does not, that is a backend finding, not a place to improvise.
 library;
 
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +21,7 @@ import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../core/api/error_codes.dart';
 import '../core/env/app_config.dart';
+import '../core/media/photo_prepare.dart' show extensionFor;
 import '../core/money/money.dart';
 import '../core/session/session.dart';
 import '../domain/boost.dart';
@@ -733,10 +736,13 @@ class RequestRepository {
     ),
   );
 
-  Future<CreatedRequest> create(DeliveryRequestDraft draft) async {
+  Future<CreatedRequest> create(
+    DeliveryRequestDraft draft, {
+    required String idempotencyKey,
+  }) async {
     final body = await _api.postObject(
       '/api/parcels/delivery/v1',
-      body: draft.toJson(),
+      body: {...draft.toJson(), 'idempotency_key': idempotencyKey},
     );
     final deposit = body['posting_deposit'];
     return CreatedRequest(
@@ -923,13 +929,25 @@ class MatchingRepository {
   Future<Offer> counter({
     required int offerId,
     required int travelerRewardEurCents,
-    String note = '',
+    Money? shownTravelerTotal,
   }) async => Offer.fromJson(
     await _api.postObject(
       '/api/offers/$offerId/counter',
-      body: {'traveler_reward_eur_cents': travelerRewardEurCents, 'note': note},
+      body: {
+        'traveler_reward_eur_cents': travelerRewardEurCents,
+        if (shownTravelerTotal != null)
+          'shown_traveler_total_minor': shownTravelerTotal.minorUnits,
+      },
     ),
   );
+
+  /// Confirm only the projected payout the traveler just saw.
+  Future<void> confirmTotal(int offerId, Money shownTotal) async {
+    await _api.postObject(
+      '/api/offers/$offerId/confirm-total',
+      body: {'traveler_total_minor': shownTotal.minorUnits},
+    );
+  }
 
   /// The sender replaces their own waiting offer with a strictly higher one.
   /// The old offer becomes `superseded` and the traveler is told once.
@@ -1683,6 +1701,19 @@ class PaymentRepository {
     return PayoutHistoryPage.fromJson(body);
   }
 
+  Future<void> confirmPayoutDestination(
+    String reference,
+    PayoutDestinationChange change,
+  ) async {
+    await _api.postObject(
+      '/api/payouts/$reference/confirm-destination',
+      body: {
+        'version_id': change.versionId,
+        'expected_state_version': change.expectedStateVersion,
+      },
+    );
+  }
+
   /// Single payout detail from `GET /api/payouts/<public UUID>`.
   Future<PayoutMobile> payoutDetail(
     String reference, {
@@ -1722,27 +1753,69 @@ class ProblemRepository {
 
   /// Both people read every report on their delivery, and the server says
   /// which kinds can be reported now.
-  Future<DealProblems> forDeal(int dealId, {CancelToken? cancelToken}) async =>
-      DealProblems.fromJson(
-        await _api.getObject(
-          '/api/deals/$dealId/problems',
-          cancelToken: cancelToken,
-        ),
+  Future<DealProblems> forDeal(int dealId, {CancelToken? cancelToken}) async {
+    final body = await _api.getObject(
+      '/api/deals/$dealId/problems',
+      cancelToken: cancelToken,
+    );
+    final problems = DealProblems.fromJson(body);
+    // The sheet uses the deal ID from this read for both report and photo.
+    if (problems.dealId != dealId) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The problem list did not match the delivery.',
       );
+    }
+    return problems;
+  }
 
-  /// Idempotent: the same person reporting the same kind again gets the live
-  /// report back. A report changes no status and moves no money.
+  /// Repeating a report returns the existing one. A different claim or
+  /// refusal reason must be reviewed instead of overwriting the first.
   Future<ShipmentProblem?> report({
     required int dealId,
     required ProblemKind kind,
     String note = '',
+    int? claimEurCents,
   }) async {
     final body = await _api.postObject(
       '/api/deals/$dealId/problems',
-      body: {'kind': kind.wire, 'note': note.trim()},
+      body: {
+        'kind': kind.wire,
+        'note': note.trim(),
+        'claim_eur_cents': ?claimEurCents,
+      },
     );
     final row = readObject(body['problem']);
     return row == null ? null : ShipmentProblem.maybe(row);
+  }
+
+  Future<void> addPhoto({
+    required int dealId,
+    required int problemId,
+    required Uint8List bytes,
+    required String type,
+  }) async {
+    final body = await _api.upload(
+      '/api/deals/$dealId/problems/$problemId/photo',
+      form: FormData.fromMap({
+        'photo': MultipartFile.fromBytes(
+          bytes,
+          filename: 'photo.${extensionFor(type)}',
+          contentType: DioMediaType.parse(type),
+        ),
+      }),
+    );
+    final receipt = readObject(body['problem']);
+    if (receipt?['id'] != problemId ||
+        receipt?['reported_by_me'] != true ||
+        receipt?['has_photo'] != true) {
+      throw ApiException(
+        kind: ApiFailureKind.malformed,
+        code: ApiErrorCode.unknown,
+        serverDetail: 'The incident photo was not confirmed.',
+      );
+    }
   }
 }
 
@@ -1796,9 +1869,8 @@ class DisputeRepository {
   );
 
   /// The multipart field is literally `file`.
-  Future<DisputeEvidence> addFile({
+  Future<DisputeEvidence> addPhoto({
     required int disputeId,
-    required EvidenceKind kind,
     required String filePath,
     required String fileName,
     void Function(int sent, int total)? onProgress,
@@ -1807,7 +1879,7 @@ class DisputeRepository {
     await _api.upload(
       '/api/disputes/$disputeId/evidence',
       form: FormData.fromMap({
-        'kind': kind.name,
+        'kind': 'photo',
         'file': await MultipartFile.fromFile(filePath, filename: fileName),
       }),
       onProgress: onProgress,

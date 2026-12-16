@@ -65,10 +65,11 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   late final NotificationSocket _socket;
   late final LiveUpdates _live;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
-  String? _pendingLocation;
-  int? _pendingNotificationId;
+  ({String location, int? notificationId, bool coldStart})? _pendingTap;
+  int _tapNumber = 0;
   int? _accountId;
   int _sessionGeneration = 0;
+  int? _launchGeneration;
   int _registrationAttempt = 0;
   bool _resumed = true;
 
@@ -278,7 +279,7 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   }
 
   Future<void> _restoreMessagingState() async {
-    if (!await _messagingReady()) return;
+    if (!await _messagingReady() || !ref.mounted) return;
     // Nothing awaits this, so an escaping exception used to be invisible: the
     // permission stayed `unavailable` for the whole app run, which closes the
     // registration gate below permanently, and the cold-start tap was lost
@@ -295,7 +296,13 @@ class PushCoordinator extends Notifier<PushRuntimeState>
     // a notification stalled on the network before navigating.
     try {
       final initial = await _messaging.initialMessage();
-      if (initial != null) _openMessage(initial);
+      if (!ref.mounted) return;
+      // A later tap or a different account supersedes a slow launch read.
+      final sameSession =
+          _launchGeneration == null || _launchGeneration == _sessionGeneration;
+      if (initial != null && sameSession && _tapNumber == 0) {
+        _openMessage(initial, coldStart: true);
+      }
     } on Object {
       // A lost launch message is not worth failing registration for; the
       // inbox remains the authoritative list.
@@ -409,7 +416,7 @@ class PushCoordinator extends Notifier<PushRuntimeState>
       _messaging.available &&
       _foreground &&
       _request == null &&
-      _pendingLocation == null &&
+      _pendingTap == null &&
       ref.read(sessionProvider) is! SessionRestoring &&
       (!settled || ref.read(routeTransitionTrackerProvider).idle) &&
       _onUsableScreen &&
@@ -478,40 +485,32 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   }
 
   void _sessionChanged(SessionState session) {
-    if (session is! SessionRestoring) _askAfterNextFrame();
     final previousAccountId = _accountId;
     final nextAccountId = switch (session) {
       SessionSignedIn(:final account) => account.id,
       _ => null,
     };
-    if (nextAccountId == _accountId) {
-      if (session is! SessionRestoring) _openPendingIfReady();
-      return;
-    }
-
-    _accountId = nextAccountId;
-    _sessionGeneration++;
-    _live.bindAccount(nextAccountId);
-    unawaited(_socket.stop());
-    if (session is SessionSignedIn) {
-      _startSocketsIfSignedIn();
-      final generation = _sessionGeneration;
+    if (nextAccountId != previousAccountId) {
+      _accountId = nextAccountId;
+      final generation = ++_sessionGeneration;
+      _live.bindAccount(nextAccountId);
+      unawaited(_socket.stop());
+      if (session is SessionSignedIn) _startSocketsIfSignedIn();
       scheduleMicrotask(() {
-        if (generation != _sessionGeneration) return;
+        if (!ref.mounted || generation != _sessionGeneration) return;
         if (previousAccountId != null) {
           state = state.copyWith(registration: PushRegistrationState.idle);
         }
-        unawaited(_syncRegistration(expectedGeneration: generation));
-      });
-      _openPendingIfReady();
-    } else if (session is SessionSignedOut) {
-      scheduleMicrotask(() {
-        if (nextAccountId == _accountId) {
-          state = state.copyWith(registration: PushRegistrationState.idle);
+        if (session is SessionSignedIn) {
+          unawaited(_syncRegistration(expectedGeneration: generation));
         }
       });
-      _openPendingIfReady();
     }
+    if (session is SessionRestoring) return;
+    // The launch belongs to the first resolved session, including a guest.
+    _launchGeneration ??= _sessionGeneration;
+    _askAfterNextFrame();
+    unawaited(_openPendingIfReady());
   }
 
   void _startSocketsIfSignedIn() {
@@ -563,8 +562,8 @@ class PushCoordinator extends Notifier<PushRuntimeState>
   static String _currentLocation(GoRouter router) {
     final configuration = router.routerDelegate.currentConfiguration;
     if (configuration.matches.isEmpty) return configuration.uri.toString();
-    final matched = configuration.last.matchedLocation;
-    return matched.isEmpty ? configuration.uri.toString() : matched;
+    // Unlike matchedLocation, this includes the leg and reminder question.
+    return router.state.uri.toString();
   }
 
   Future<void> _syncRegistration({
@@ -704,51 +703,65 @@ class PushCoordinator extends Notifier<PushRuntimeState>
     _live.ingest(message.data, source: LiveEventSource.firebase);
   }
 
-  void _openMessage(PushMessage message) {
+  void _openMessage(PushMessage message, {bool coldStart = false}) {
     _live.ingest(message.data, source: LiveEventSource.firebase);
     final location = pushLocation(message.data);
     if (location == null) return;
-    _pendingLocation = location;
-    final notificationId = int.tryParse(message.data['notification_id'] ?? '');
-    if (notificationId != null && notificationId > 0) {
-      _pendingNotificationId = notificationId;
-    }
-    _openPendingIfReady();
+    final id = int.tryParse(message.data['notification_id'] ?? '');
+    _tapNumber++;
+    _pendingTap = (
+      location: location,
+      notificationId: id != null && id > 0 ? id : null,
+      coldStart: coldStart,
+    );
+    unawaited(_openPendingIfReady());
   }
 
-  void _openPendingIfReady() {
-    final location = _pendingLocation;
-    if (location == null) return;
+  Future<void> _openPendingIfReady() async {
+    final tap = _pendingTap;
+    if (tap == null) return;
     final session = ref.read(sessionProvider);
     if (session is SessionRestoring) return;
+
+    _pendingTap = null;
     final router = ref.read(routerProvider);
     if (session is SessionSignedOut) {
+      // The router consumes next on sign-in. A guest tap has no account
+      // whose notification we can safely mark read after that sign-in.
       router.go(
         Uri(
           path: '/auth/sign-in',
-          queryParameters: {'next': location},
+          queryParameters: {'next': tap.location},
         ).toString(),
       );
       return;
     }
-    if (session is SessionSignedIn) {
-      _pendingLocation = null;
-      final notificationId = _pendingNotificationId;
-      _pendingNotificationId = null;
-      router.go(location);
-      if (notificationId != null) {
-        unawaited(
-          ref
-              .read(notificationRepositoryProvider)
-              .markRead(notificationId)
-              // Opening from a push marked the row read and then refreshed
-              // nothing, so the bell and the inbox kept counting it. Reconcile
-              // the scope we just navigated to, which re-reads the badge, the
-              // inbox and the destination itself.
-              .then((_) => _reconcileCurrentScope())
-              .catchError((Object _) {}),
-        );
+
+    final generation = _sessionGeneration;
+    if (tap.coldStart) {
+      final number = _tapNumber;
+      router.go('/home');
+      // Mount the shell before pushing so Back always has a destination.
+      await SchedulerBinding.instance.endOfFrame;
+      if (!ref.mounted ||
+          generation != _sessionGeneration ||
+          number != _tapNumber) {
+        return;
       }
+    }
+    if (_currentLocation(router) != tap.location) {
+      unawaited(router.push<void>(tap.location));
+    }
+    final id = tap.notificationId;
+    if (id == null) return;
+    try {
+      await ref.read(notificationRepositoryProvider).markRead(id);
+    } on Object {
+      // The authoritative unread state will return with the next inbox read.
+      return;
+    }
+    if (ref.mounted && generation == _sessionGeneration) {
+      _reconcileCurrentScope();
     }
   }
 }

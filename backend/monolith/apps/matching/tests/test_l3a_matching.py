@@ -173,7 +173,7 @@ class RouteForEveryoneTests(MatchingWorld, APITestCase):
         proof = self.ticket(self.sea_leg, JourneyLegProof.Status.PENDING)
         reviewer = self.person("l3a-trust@example.com", verified=False)
         assign_admin_roles(reviewer, (AdminRole.TRUST,))
-        review_flight_proof(actor=reviewer, proof_id=proof.pk, decision=JourneyLegProof.Status.APPROVED)
+        review_flight_proof(actor=reviewer, proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at, decision=JourneyLegProof.Status.APPROVED)
         published = traveler_client.post(reverse("journeys-publish", args=(self.journey.pk,)))
         assert published.status_code == 200, published.data
         self.journey.refresh_from_db()

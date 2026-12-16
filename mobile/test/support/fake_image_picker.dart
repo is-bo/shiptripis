@@ -20,6 +20,7 @@ class FakeImagePicker extends ImagePicker {
 
   /// Every source a picker was opened for, in order.
   final picks = <ImageSource>[];
+  final imageBounds = <(double?, double?)>[];
 
   /// How many times the lost result was read.
   int lostReads = 0;
@@ -33,6 +34,7 @@ class FakeImagePicker extends ImagePicker {
     CameraDevice preferredCameraDevice = CameraDevice.rear,
     bool requestFullMetadata = true,
   }) async {
+    imageBounds.add((maxWidth, maxHeight));
     picks.add(source);
     return onPick?.call(source);
   }

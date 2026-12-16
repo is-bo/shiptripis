@@ -33,6 +33,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/session/session.dart';
+import '../design/tokens.dart';
 import '../domain/canonical_place.dart';
 import '../domain/progress.dart';
 import '../domain/public_discovery.dart';
@@ -525,13 +526,43 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       GoRoute(
-        path: '/requests/new',
+        path: _requestFormPath,
         name: Routes.requestCreate,
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
+          // Raw links can bypass openRequestCreate. Never mount another
+          // editor, even for one frame, because it would take the draft.
+          final original = _requestForm(router);
+          if (original != null && original.pageKey != state.pageKey) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final matches =
+                  router.routerDelegate.currentConfiguration.matches;
+              if (matches.isNotEmpty && matches.last.pageKey == state.pageKey) {
+                final incoming = state.extra;
+                _returnToRequestForm(
+                  router,
+                  incoming is RequestRoutePrefill ? incoming : null,
+                );
+              }
+            });
+            return CustomTransitionPage<void>(
+              key: state.pageKey,
+              opaque: false,
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+              transitionsBuilder: (_, _, _, child) => child,
+              child: const SizedBox.shrink(),
+            );
+          }
           final prefill = state.extra;
-          return RequestCreateScreen(
-            prefill: prefill is RequestRoutePrefill ? prefill : null,
+          return MaterialPage<void>(
+            key: state.pageKey,
+            name: state.name,
+            restorationId: state.pageKey.value,
+            child: RequestCreateScreen(
+              key: GlobalObjectKey<RequestCreateScreenState>(state.pageKey),
+              prefill: prefill is RequestRoutePrefill ? prefill : null,
+            ),
           );
         },
       ),
@@ -834,6 +865,26 @@ Corridor? _corridor(GoRouterState state) {
 // Navigation helpers
 // ---------------------------------------------------------------------------
 
+const _requestFormPath = '/requests/new';
+
+RouteMatchBase? _requestForm(GoRouter router) => router
+    .routerDelegate
+    .currentConfiguration
+    .matches
+    .where((match) => match.matchedLocation == _requestFormPath)
+    .firstOrNull;
+
+void _returnToRequestForm(GoRouter router, RequestRoutePrefill? incoming) {
+  final original = _requestForm(router);
+  if (original == null) return;
+  router.routerDelegate.navigatorKey.currentState?.popUntil(
+    (route) => route.settings.name == Routes.requestCreate || route.isFirst,
+  );
+  // Notify this exact editor after the intervening pages have popped.
+  final key = GlobalObjectKey<RequestCreateScreenState>(original.pageKey);
+  key.currentState?.offerRoute(incoming);
+}
+
 /// Typed navigation, so a caller cannot mistype a route name or forget a
 /// parameter.
 extension AppNavigation on BuildContext {
@@ -855,16 +906,18 @@ extension AppNavigation on BuildContext {
   }) async {
     final router = GoRouter.of(this);
     if (!await ensureAccount(this, AccountReason.postRequest)) return;
-    await router.pushNamed<void>(
-      Routes.requestCreate,
-      extra: pickup == null && delivery == null && tripStops.isEmpty
-          ? null
-          : RequestRoutePrefill(
-              pickup: pickup,
-              delivery: delivery,
-              tripStops: tripStops,
-            ),
-    );
+    final incoming = pickup == null && delivery == null && tripStops.isEmpty
+        ? null
+        : RequestRoutePrefill(
+            pickup: pickup,
+            delivery: delivery,
+            tripStops: tripStops,
+          );
+    if (_requestForm(router) != null) {
+      _returnToRequestForm(router, incoming);
+      return;
+    }
+    await router.pushNamed<void>(Routes.requestCreate, extra: incoming);
   }
 
   void openRequest(int id) =>
@@ -1087,12 +1140,12 @@ class RouteNotFoundScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpace.xxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.explore_off_rounded, size: 40),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             FilledButton(
               onPressed: () => context.goHome(),
               child: const Text('Wassla'),

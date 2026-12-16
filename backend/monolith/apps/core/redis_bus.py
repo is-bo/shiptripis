@@ -53,6 +53,10 @@ def _payload_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def idempotent_event_id(channel: str, key: str) -> str:
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"shiptrip:{channel}:{key}").hex
+
+
 @transaction.atomic
 def publish_after_commit(
     channel: str,
@@ -73,8 +77,10 @@ def publish_after_commit(
     if not isinstance(payload, dict):
         raise TypeError("payload must be a dict")
 
-    event_id = (uuid.uuid5(uuid.NAMESPACE_URL, f"shiptrip:{channel}:{idempotency_key}").hex
-                if idempotency_key else uuid.uuid4().hex)
+    event_id = (
+        idempotent_event_id(channel, idempotency_key)
+        if idempotency_key else uuid.uuid4().hex
+    )
     target_ids = list(
         dict.fromkeys(int(uid) for uid in (targets or []) if int(uid) > 0)
     )

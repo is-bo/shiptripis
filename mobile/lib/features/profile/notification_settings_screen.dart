@@ -52,7 +52,7 @@ class _NotificationSettingsScreenState
         children: [
           SectionHeader(title: l.pushPermissionHeading),
           _permissionNotice(context, runtime, isGuest: isGuest),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           if (isGuest)
             InfoNotice(
               message: l.pushGuestSignInNote,

@@ -36,8 +36,8 @@ class MoneyText extends StatelessWidget {
     this.amount, {
     this.style,
     this.color,
-    this.size = 15,
-    this.weight = 650,
+    this.size = AppTypography.body,
+    this.weight = 600,
     this.semanticPrefix,
     super.key,
   });
@@ -46,7 +46,7 @@ class MoneyText extends StatelessWidget {
   final TextStyle? style;
   final Color? color;
   final double size;
-  final double weight;
+  final int weight;
 
   /// Prepended for screen readers, e.g. "You pay". Without it an amount read
   /// out of context is just a number.
@@ -245,7 +245,7 @@ class _Line extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.symmetric(
-        vertical: line.isTotal ? AppSpace.xs : AppSpace.sm - 2,
+        vertical: line.isTotal ? AppSpace.xs : AppSpace.sm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,7 +264,9 @@ class _Line extends StatelessWidget {
                   style: AppTypography.money(
                     context,
                     color: amountColor,
-                    size: line.isTotal ? 19 : 15,
+                    size: line.isTotal
+                        ? AppTypography.section
+                        : AppTypography.body,
                     weight: line.isTotal ? 700 : 600,
                   ),
                   maxLines: 1,
@@ -274,7 +276,7 @@ class _Line extends StatelessWidget {
             ),
           ),
           if (line.note != null) ...[
-            const SizedBox(height: AppSpace.xxs),
+            const SizedBox(height: AppSpace.xs),
             Text(
               line.note!,
               style: text.bodySmall?.copyWith(color: c.textTertiary),
@@ -299,10 +301,10 @@ class _Explainer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 1.5),
+          padding: const EdgeInsets.only(top: AppSpace.xs),
           child: Icon(
             Icons.info_outline_rounded,
-            size: 15,
+            size: AppIconSize.small,
             color: tone == StatusTone.neutral
                 ? context.colors.textTertiary
                 : style.accent,
@@ -411,8 +413,8 @@ class _Pair extends StatelessWidget {
         MoneyText(
           amount,
           semanticPrefix: label,
-          size: emphasis ? 22 : 18,
-          weight: emphasis ? 700 : 650,
+          size: emphasis ? AppTypography.section : AppTypography.body,
+          weight: emphasis ? 700 : 600,
           color: emphasis ? c.textPrimary : c.textSecondary,
         ),
       ],

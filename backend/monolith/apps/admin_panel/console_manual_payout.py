@@ -20,6 +20,7 @@ from apps.finance.providers import ProviderConfigurationInvalid
 from apps.finance.payout_profiles import require_capabilities
 from apps.finance.payout_manual_profiles import reveal_profile, review_profile
 from apps.finance.payout_evidence import upload_evidence, read_evidence
+from apps.finance.payout_evidence_retention import EvidenceExpired
 from .console_manual_presenter import manual_payout_for_view, manual_view
 from .utils import admin_redirect, admin_url
 
@@ -161,6 +162,24 @@ def _refuse(request, action, exc):
     messages.error(request, f"{label} was refused. {detail}")
 
 
+def release_hold(request, payout):
+    """Release the hold posted from a payout page (manual or Stripe)."""
+
+    from apps.finance.payout_domain import active_holds, clear_hold
+
+    # A provider dispute's hold sits on the Deal or a source capture.
+    hold = active_holds(payout).filter(pk=int(request.POST.get("hold_id", "-1"))).first()
+    if not hold:
+        raise ValidationError("Hold does not belong to this payout.")
+    clear_hold(
+        actor=request.user,
+        payout_id=payout.pk,
+        hold_id=hold.pk,
+        expected_generation=int(request.POST.get("generation", "-1")),
+        reason=request.POST.get("reason", ""),
+    )
+
+
 def _evidence_response(body, mime):
     response = HttpResponse(body, content_type=mime)
     response["Cache-Control"] = "no-store, private"
@@ -227,6 +246,13 @@ def manual_evidence(request, payout, reference):
         body, mime = read_evidence(
             actor=request.user, reference=evidence.public_reference
         )
+    except EvidenceExpired as exc:
+        return HttpResponse(
+            exc.message,
+            content_type="text/plain; charset=utf-8",
+            status=410,
+            headers={"Cache-Control": "no-store, private"},
+        )
     except (StorageNotConfigured, BotoCoreError, ClientError, ValidationError):
         return HttpResponse(
             "Private payout evidence is temporarily unavailable.",
@@ -261,7 +287,8 @@ def manual_detail(request, payout):
         try:
             if action == "reveal" and profile:
                 revealed = reveal_profile(
-                    actor=request.user, reference=profile.public_reference
+                    actor=request.user, reference=profile.public_reference,
+                    reason=request.POST.get("reason", ""),
                 )
             elif action == "proof" and profile and profile.evidence_id:
                 body, mime = read_evidence(
@@ -330,18 +357,7 @@ def manual_detail(request, payout):
                     source_reference=f"manual:{payout.pk}:{payout.state_version}",
                 )
             elif action == "clear_hold":
-                from apps.finance.payout_domain import clear_hold
-
-                hold = payout.holds.filter(
-                    pk=int(request.POST.get("hold_id", "-1"))
-                ).first()
-                if not hold:
-                    raise ValidationError("Hold does not belong to this payout.")
-                clear_hold(
-                    actor=request.user,
-                    hold_id=hold.pk,
-                    expected_generation=int(request.POST.get("generation", "-1")),
-                )
+                release_hold(request, payout)
             else:
                 raise ValidationError("Unknown manual payout action.")
             if action != "reveal":

@@ -71,6 +71,8 @@ from dataclasses import dataclass
 
 from .models import BusinessSettingsVersion
 
+MIN_PROTECTION_WINDOW_SECONDS = 48 * 3_600
+
 
 class InvalidPhase4Policy(RuntimeError):
     """The active settings revision cannot drive Phase 4 behaviour."""
@@ -248,7 +250,7 @@ class Phase4Policy:
         protection_window_seconds = _int(
             payout.get("protection_window_seconds"),
             "payments.payout.protection_window_seconds",
-            minimum=0,
+            minimum=MIN_PROTECTION_WINDOW_SECONDS,
             maximum=30 * 24 * 3_600,
         )
 

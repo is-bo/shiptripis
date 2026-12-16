@@ -19,11 +19,11 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 - Exactly one version is active at any time. A retired version can never be activated again.
 - A saved version can never be edited or deleted. Values are frozen at creation.
 - Each console form copies the active version, changes only its own keys, validates the whole result, then saves. Every form needs a reason (max 500 characters) and a confirm tick.
-- Validation runs all the strict readers (matching, payments, lifecycle, marketplace, AI helper). A bad value is refused and nothing is saved.
+- Validation runs all the strict readers (matching, payments, lifecycle, marketplace, data retention, AI helper). A bad value is refused and nothing is saved.
 - The staff API refuses any setting name containing secret, password, token, private_key or webhook ("Provider credentials and secrets are environment-only."). The console forms only write fixed names.
 - Activation also refuses pricing distance bands finer than the public distance privacy ladder (100, 300, 750, 1500, 3000, 5000 km maxima, then open). Finer bands would leak location.
 - Audit: one audit entry "settings.version_created" with who, reason, before and after values.
-- New values apply from the next request. They bind only FUTURE things. A deal, offer or payment already made keeps the numbers it was frozen with (handover, protection window, cancellation terms, review window are copied onto a deal when it is funded).
+- Pricing changes apply to future offers. Funded deals keep their handover, protection, cancellation and review terms. Retention changes also apply to existing data at the next cleanup.
 - A staff API also exists: list the last 50 versions (`view_settings`) and create a version (`manage_settings`). Create takes a full policy object, a commission in basis points, a pricing version label, "activate" and a reason (max 500). Sent without "activate", the version is saved as a draft, and no route activates a draft later.
 - A missing or unreadable active version makes money and lifecycle actions refuse (fail closed, a 503-style "settings unavailable" answer).
 <!-- src: core/models.py, core/business_settings.py, admin_panel/console_views.py (_save_settings_revision), admin_panel/ops_serializers.py, admin_panel/views.py -->
@@ -32,14 +32,22 @@ Important for the assistant: the helper has NO endpoint that reads business sett
 | Form (section on the page) | What it saves |
 |---|---|
 | Commission, deposit and floors | Commission %, posting deposit %, deposit min, deposit max, minimum traveler reward, weight rate per kg, volumetric divisor, recommendation multiplier |
-| Chargily exchange rate | DZD for 1 EUR |
+| Chargily exchange rate | 100 to 500 DZD for 1 EUR. Use this form to confirm any change over 10%. |
 | Provider availability | Stripe on/off, Chargily on/off, Chargily new checkouts on/off |
+| Data retention | Days to keep delivery photos, chat, payment evidence and contact details |
 | Discovery, routes, prices and proposals | The marketplace switches (below) |
 | Admins' own AI assistants | The AI helper switch and its four numbers |
 | Boost commission | Wassla commission on boosts |
 The page also shows read-only "guardrails" (delivery-code buffer, payout protection window, payment grace, cancellation cutoff and compensation, rating window, dispute evidence limit, checkout and guest-link lifetimes). These are NOT editable on the console. They change only through a full new version via the staff API.
 Not on any console form either: matching limits, ranking weights, distance bands, urgency adjustments, reminders, route-change threshold, handover, disputes, ratings tags.
 <!-- src: admin_panel/console_forms.py, templates/admin/console/settings.html, core/policy_display.py -->
+
+## How long is personal data kept?
+- Under Business settings, open Data retention. Delivery photos, chat messages and attachments, payment evidence and contact details each default to 90 days. Check the four current periods there.
+- Count from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion. Required accounting records stay separate. For card cases, also keep all four categories for at least 180 days from the last card payment and while any chargeback remains open. ID, selfie and ticket photos normally expire 90 days after review. An open dispute or preservation order can delay removal.
+- Enter all four periods in whole days (90 to 36,500). Give a reason without personal details and confirm. Shorter periods can permanently erase existing data at the next cleanup. If settings changed, reload and review them first. The staff API cannot activate retention changes.
+- Invalid periods pause cleanup for these four categories. The helper cannot see or change the active periods.
+<!-- src: core/retention_policy.py, admin_panel/console_forms.py, admin_panel/console_views.py, admin_panel/views.py -->
 
 ## Commission and pricing numbers (form "Commission, deposit and floors")
 Percent fields are stored in basis points (1% = 100). Money is stored in euro cents.
@@ -77,11 +85,11 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | providers.chargily_enabled | Chargily offered to clients | OFF in the pre-launch version | on/off (console) |
 | providers.mock_enabled | Test provider | off | works only if the server environment also allows it (`PAYMENTS_ALLOW_MOCK_PROVIDER`, off by default); not on a console form |
 | chargily.new_checkouts_enabled | Incident switch: stops NEW Chargily checkouts only; webhooks, refunds, reconciliation continue | OFF in pre-launch | on/off (console) |
-| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | up to 100,000 DZD per EUR |
+| chargily.eur_dzd_rate_micros | DZD per 1 EUR times 1,000,000 | 150.000000 (placeholder, must be set before real use) | 100 to 500 DZD per EUR |
 | chargily.min_amount_dzd | Smallest Chargily payment | 75 DZD | 1 to 1,000,000 |
 | checkout.attempt_ttl_seconds | Checkout attempt lifetime | 3,600 s (1 h) | 300 s to 7 days |
 | guest.link_ttl_seconds | Guest payment link lifetime | 259,200 s (72 h) | 600 s to 30 days; read only on the console |
-| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 0 to 30 days |
+| payout.protection_window_seconds | Payout protection | 172,800 s (48 h) | 2 to 30 days |
 | payout.auto_stripe_enabled | Automatic Stripe payouts | off (manual payout) | on/off |
 | posting_deposit.expiry_grace_seconds | Extra time before an unmatched deposit expires | 0 | 0 to 30 days |
 - Two Chargily switches differ: "Allow Chargily" removes it from the client list; "Accept new Chargily checkouts" only stops new ones (use in an incident).
@@ -105,7 +113,7 @@ Rank only orders results after compatibility. A boost never bypasses compatibili
 | cancellation.sender_late_platform_fee_bps | Wassla share of its base fee kept on a late cancel | 100% | 0 to 100% |
 | disputes.max_evidence_items | Files per dispute | 20 | 1 to 200 |
 | disputes.max_evidence_bytes | Evidence size limit | 26,214,400 bytes (25 MB) | 1 KB to 512 MB |
-| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp, mp4, quicktime | list, at most 64 |
+| disputes.allowed_evidence_content_types | Allowed file types | jpeg, png, webp for new photo uploads, regardless of wider stored settings | list, at most 64 |
 | disputes.partial_split_fee_mode | Fee on a partial split | proportional | proportional or platform_waives |
 | ratings.review_window_seconds | Time to review after delivery | 1,209,600 s (14 days) | 1 h to 365 days |
 | ratings.max_comment_length | Comment characters | 1,000 | 1 to 4,000 |
@@ -211,7 +219,7 @@ Direct (2):
 1. `note.add`: internal note on a delivery (`view_deals`), dispute (`view_disputes`) or person. Param body, max 2,000 characters. Staff-only.
 2. `problem.acknowledge`: acknowledge a reported problem so both people see staff are on it (`manage_disputes`). Only if waiting for staff.
 Prepared (19):
-3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. One refund per payment and reason.
+3. `refund.request`: refund a captured payment (`issue_refunds`). Params amount in euro cents (at least 1) and refund reason code. Not above what can still be refunded. Use `admin`. A new confirmation can refund more of the same payment within the remaining limit.
 4. `dispute.set_status`: open, awaiting_evidence or under_review (`manage_disputes`).
 5. `dispute.resolve`: full_sender_refund, full_traveler_payout or partial_split (`resolve_disputes`). Partial split needs sender refund cents; traveler payout cents optional. The server shows the money split before confirm.
 6. `deal.record_no_show`: party sender or traveler (`record_no_show`). Traveler no-show: sender refunded in full and the delivery cancelled. Sender no-show: settles like a late cancellation (traveler compensated, Wassla fee kept, rest back) and the delivery is cancelled. Only for a funded delivery waiting for pickup.
