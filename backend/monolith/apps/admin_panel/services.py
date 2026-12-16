@@ -128,21 +128,28 @@ def record_deal_no_show(
     actor,
     deal_id: int,
     party: str,
-    note: str = "",
+    note: str,
     refund_sender: bool | None = None,
 ) -> dict:
-    """The one staff path to a no-show decision (API and console alike).
+    """The one staff path to a no-show decision (API, console and helper alike).
 
     Records it through the existing money rule
     (`apps.deals.cancellation.record_no_show`), writes the audit row, and closes
     the deal's open no-show reports with a reference to that row (spec 12,
     L9A), all in one transaction. A replay of an existing decision changes
-    nothing and writes no second audit row.
+    nothing and writes no second audit row. The note, the audit row's reason,
+    is required.
     """
 
-    from apps.deals.cancellation import record_no_show
+    from apps.deals.cancellation import CancellationError, record_no_show
     from apps.problems.services import close_no_show_reports
 
+    note = (note or "").strip()
+    if not 1 <= len(note) <= 255:
+        raise CancellationError(
+            "A no-show needs a note of 1 to 255 characters.",
+            code="no_show_note_required",
+        )
     with transaction.atomic():
         result = record_no_show(
             deal_id=deal_id,

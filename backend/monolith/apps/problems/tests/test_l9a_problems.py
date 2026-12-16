@@ -528,6 +528,28 @@ class StaffNoShowWindowTests(ProblemWorld, TestCase):
         assert audit.after == {"party": "traveler", "sender_refunded": True}
         assert audit.reason == "Checked"
 
+    def test_a_note_is_required_and_its_refusal_moves_no_money(self):
+        from apps.admin_panel.services import record_deal_no_show
+        from apps.deals.cancellation import CancellationError
+
+        self.pickup_passed()
+        before = deal_row(self.deal)
+        for body in ({"party": "traveler"}, {"party": "traveler", "note": ""}, {"party": "traveler", "note": "   "}):
+            response = self.api.post(self.url, body, format="json")
+            assert response.status_code == 400, response.content
+            assert "note" in response.content.decode()
+        # Every caller (API, console, helper) meets the same rule in the service,
+        # refused before any lock is taken.
+        for note in ("", "   ", "x" * 256):
+            with self.assertNumQueries(0), self.assertRaises(CancellationError) as caught:
+                record_deal_no_show(
+                    actor=self.ops, deal_id=self.deal.pk, party="traveler", note=note
+                )
+            assert caught.exception.code == "no_show_note_required"
+        assert deal_row(self.deal) == before
+        assert not AdminAuditLog.objects.filter(action="deal.no_show_recorded").exists()
+        assert not PaymentRefund.objects.filter(order__deal=self.deal).exists()
+
     def test_staff_without_the_capability_are_refused(self):
         self.pickup_passed()
         support = self.staff_user("a6-support@example.com", "support")

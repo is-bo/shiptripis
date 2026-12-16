@@ -38,6 +38,7 @@ from apps.finance.models import (
 from apps.finance.payout_execution import (
     PayoutBlocked,
     PayoutDeferred,
+    admin_flag_unresolved_operation,
     admin_retry_bank_payout,
     execute_payout,
 )
@@ -302,3 +303,45 @@ def test_staff_see_the_payout_and_are_emailed_once_recovery_is_stuck(world):
     text = json.dumps([message.context for message in messages])
     for private in (number, str(payout.public_reference), payout.traveler.email):
         assert private not in text
+
+
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
+def test_a_request_that_crashed_under_a_hold_stays_on_the_work_list(world):
+    scenario, payout, _, _ = world
+    gateway = FakeConnect()
+    gateway.fail["create_transfer"] = RuntimeError("worker killed mid-request")
+    with pytest.raises(RuntimeError):
+        execute_payout(payout.pk, gateway=gateway)
+    operation = PayoutProviderOperation.objects.get(kind="transfer_create")
+    assert operation.status == "committed"
+    number = tracking.for_deal(payout.deal)
+    client = Client()
+    staff_login(client, scenario.admin)
+    url = worklist.work_item("unresolved_payouts", scenario.admin).url
+
+    # Inside its lease the request may still be answered: not listed.
+    assert unresolved_count(scenario.admin) == 0
+    assert number not in client.get(url).content.decode()
+
+    # A hold stops the run before an expired lease is turned `unknown`.
+    admin_flag_unresolved_operation(
+        actor=scenario.admin, payout_id=payout.pk, reason="operation_under_review"
+    )
+    PayoutProviderOperation.objects.filter(pk=operation.pk).update(
+        retry_after=timezone.now() - timedelta(seconds=1)
+    )
+    with pytest.raises(PayoutBlocked):
+        execute_payout(payout.pk, gateway=gateway)
+    operation.refresh_from_db()
+    assert operation.status == "committed"
+
+    assert unresolved_count(scenario.admin) == 1
+    [row] = worklist.rows("unresolved_payouts", scenario.admin)
+    assert (row.pk, row.waiting_since) == (payout.pk, operation.last_request_at)
+    assert number in client.get(url).content.decode()
+    assert gateway.names("create_transfer") and not gateway.transfers

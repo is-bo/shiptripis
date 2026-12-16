@@ -90,7 +90,11 @@ void main() {
         isFalse,
         reason: entity.path,
       );
-      expect(source.contains("'wght'"), isFalse, reason: entity.path);
+      expect(
+        source.contains(RegExp(r'''['"]wght['"]''')),
+        isFalse,
+        reason: entity.path,
+      );
     }
   });
 

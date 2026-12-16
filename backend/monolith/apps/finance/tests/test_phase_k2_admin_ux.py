@@ -121,6 +121,7 @@ def test_review_hold_and_clear_hold_keep_relevant_sections(configured_h4):  # no
             "action": "clear_hold",
             "hold_id": hold.pk,
             "generation": hold.generation,
+            "reason": "Correction checked",
         },
     )
     _assert_location(cleared, fragment="st-holds-head")

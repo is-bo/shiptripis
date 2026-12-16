@@ -408,9 +408,7 @@ skips any of them.
         <form method="post" action="#st-holds-head" data-once>{% csrf_token %}
           <input type="hidden" name="hold_id" value="{{ hold.id }}">
           <input type="hidden" name="generation" value="{{ hold.generation }}">
-          {% if hold.kind == "provider_dispute" %}
-          <label>The payment provider has closed this dispute. Why release the hold? <input name="reason" required maxlength="500"></label>
-          {% endif %}
+          <label>{% if hold.kind == "provider_dispute" %}The payment provider has closed this dispute. {% endif %}Why release the hold? <input name="reason" required maxlength="500"></label>
           <button class="button st-button-quiet" name="action" value="clear_hold" type="submit">Release this hold</button>
         </form>
         {% endif %}

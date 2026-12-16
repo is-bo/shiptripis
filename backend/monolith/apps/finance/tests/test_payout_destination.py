@@ -246,6 +246,7 @@ def test_hold_even_if_later_cleared_invalidates_decision():
         payout_id=payout.pk,
         hold_id=hold.pk,
         expected_generation=hold.generation,
+        reason="Destination checked",
     )
     with pytest.raises(ValidationError):
         approve(scenario, payout, confirmation)

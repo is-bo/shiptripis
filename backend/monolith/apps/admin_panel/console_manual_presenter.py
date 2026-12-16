@@ -27,7 +27,7 @@ rather than after.
 from __future__ import annotations
 
 from django.conf import settings
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from apps.disputes.models import Dispute
@@ -762,6 +762,21 @@ def timeline_of(payout, profile=None) -> list[dict]:
     return entries
 
 
+def releasable_hold_ids(user, payout) -> set[int]:
+    """The holds a payout page offers to release, mirroring `clear_hold`.
+
+    The staff member's own hold, or a closed provider dispute's hold on a case
+    that is not their own. `clear_hold` re-checks every one.
+    """
+
+    if not has_admin_permission(user, "manage_payout_holds"):
+        return set()
+    releasable = Q(opened_by=user) & ~Q(kind="provider_dispute")
+    if user.pk not in (payout.traveler_id, payout.deal.sender_id):
+        releasable |= closed_dispute_hold()
+    return set(active_holds(payout).filter(releasable).values_list("pk", flat=True))
+
+
 def manual_view(payout, *, user, revealed=None) -> dict:
     """Everything the manual DZD payout screen renders, and nothing else."""
 
@@ -780,10 +795,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         else payout.attempts.select_related("operator").order_by("-sequence").first()
     )
     holds = list(active_holds(payout).select_related("opened_by").order_by("pk"))
-    closed_disputes = set(
-        active_holds(payout).filter(closed_dispute_hold()).values_list("pk", flat=True)
-    )
-    own_case = user.pk in (payout.traveler_id, payout.deal.sender_id)
+    releasable = releasable_hold_ids(user, payout)
     destination = destination_of(payout, profile, version)
     receipts = receipts_of(payout)
     blockers = blockers_of(payout, destination, holds=holds)
@@ -828,14 +840,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
                 "generation": hold.generation,
                 "opened_at": hold.opened_at,
                 "opened_by": _person(hold.opened_by),
-                # Mirrors `clear_hold`: an operator's own hold, or a closed
-                # provider dispute's hold on a case that is not the staff's own.
-                "releasable": may("manage_payout_holds")
-                and (
-                    hold.pk in closed_disputes and not own_case
-                    if hold.kind == "provider_dispute"
-                    else hold.opened_by_id == user.pk
-                ),
+                "releasable": hold.pk in releasable,
             }
             for hold in holds
         ],

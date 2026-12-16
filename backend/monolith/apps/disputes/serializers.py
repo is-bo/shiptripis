@@ -265,5 +265,5 @@ class NoShowSerializer(serializers.Serializer):
     """
 
     party = serializers.ChoiceField(choices=Deal.NoShowParty.choices)
-    note = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    note = serializers.CharField(max_length=255)
     refund_sender = serializers.BooleanField(required=False, allow_null=True)

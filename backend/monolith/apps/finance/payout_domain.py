@@ -579,12 +579,13 @@ def open_hold(*, actor, payout_id, kind, reason_code, source_reference):
 
 
 @transaction.atomic
-def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason=""):
-    """Release one hold stopping this payout. Nothing here moves money.
+def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
+    """Release one hold stopping this payout, always with a reason. Nothing here
+    moves money.
 
     An operator releases a hold they opened on the payout. A provider dispute's
     hold, which may sit on the Deal or on a source capture, is released by
-    Finance with a reason, and only once that dispute is closed.
+    Finance, and only once that dispute is closed.
     """
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
     seed = FinanceHold.objects.get(pk=hold_id)
@@ -596,7 +597,7 @@ def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason=""):
         or seed.opened_by_id != actor.pk
     ):
         raise PermissionDenied("Only the owning operator may clear this hold source.")
-    if dispute and (not reason or len(reason) > 500):
+    if not reason or len(reason) > 500:
         raise ValidationError("Enter the reason for releasing this hold.")
     payout_seed = Payout.objects.select_related("deal").get(pk=payout_id)
     if dispute:

@@ -1588,15 +1588,21 @@ def release_allocation(allocation, *, reason: str, actor=None):
     )
 
 
-def open_execution_hold(payout, *, reason: str, kind: str = "manual"):
-    """Stop the next stage without pretending the previous one did not happen."""
+def open_execution_hold(payout, *, reason: str, kind: str = "manual", opened_by=None):
+    """Stop the next stage without pretending the previous one did not happen.
+
+    A system hold has no `opened_by`, so no operator can release it.
+    """
 
     hold, _ = FinanceHold.objects.get_or_create(
         payout=payout,
         kind=kind,
         reason_code=reason[:64],
         cleared_at=None,
-        defaults={"source_reference": f"payout:{payout.public_reference}"},
+        defaults={
+            "source_reference": f"payout:{payout.public_reference}",
+            "opened_by": opened_by,
+        },
     )
     return hold
 
@@ -1753,7 +1759,8 @@ def admin_flag_unresolved_operation(*, actor, payout_id: int, reason: str) -> st
     This does not resolve anything and does not touch the reservation. H0 is
     explicit that clearing an operational alert must leave the financial
     reservation intact, so the only effect is a hold that stops the next stage
-    and an audited record that a person is looking at it.
+    and an audited record that a person is looking at it. The hold is the
+    flagging operator's own, so they can release it (`clear_hold`).
     """
 
     from apps.admin_panel.services import record_admin_action
@@ -1763,7 +1770,7 @@ def admin_flag_unresolved_operation(*, actor, payout_id: int, reason: str) -> st
     with transaction.atomic():
         payout, _, _ = _lock_payout_aggregate(payout_id)
         hold = open_execution_hold(payout, reason=reason or "operation_under_review",
-                                   kind="compliance")
+                                   kind="compliance", opened_by=actor)
         record_admin_action(
             actor=actor,
             action="payout.operation_flagged",
