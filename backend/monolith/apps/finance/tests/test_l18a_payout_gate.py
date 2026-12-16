@@ -31,6 +31,7 @@ WRITES = (
     ("post", reverse("payout-stripe-onboarding"), {"country": "FR"}),
     ("post", reverse("payout-stripe-refresh"), {}),
     ("post", reverse("payout-stripe-dashboard"), {}),
+    ("post", "/api/payouts/00000000-0000-0000-0000-000000000001/confirm-destination", {}),
 )
 READS = (reverse("payout-methods"), reverse("payout-dzd-profile"))
 

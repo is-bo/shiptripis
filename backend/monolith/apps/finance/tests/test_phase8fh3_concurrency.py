@@ -367,7 +367,7 @@ class PayoutDispatchRaceTests(TransactionTestCase):
 
         self.payout.refresh_from_db()
         admin_retry_bank_payout(
-            actor=self.scenario.admin,
+            reason="Destination corrected", actor=self.scenario.admin,
             payout_id=self.payout.pk,
             expected_state_version=self.payout.state_version,
         )

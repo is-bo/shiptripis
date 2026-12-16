@@ -9,7 +9,9 @@ surfaces.
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import pytest
 
@@ -416,6 +418,7 @@ class ConsoleVerificationTests(ConsoleHttpMixin, TestCase):
                         "decision": decision,
                         "confirm": "on",
                         "reason": "Unclear flight details",
+                        "expected_leg_revision": proof.leg.updated_at.isoformat(),
                     },
                     trust,
                 ).status_code,
@@ -491,6 +494,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
                 "email": "new-ops-console@example.com",
                 "role": AdminRole.OPS,
                 "expires_in_hours": "24",
+                "reason": "New staff member",
             },
         )
         self.assertEqual(response.status_code, 302)
@@ -539,6 +543,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         self.assertIn("deposit_max_eur", invalid.errors)
 
         fx = FxSettingsForm(
+            current_rate=Decimal("150"),
             data={
                 "eur_dzd_rate": "145.250000",
                 "reason": "Treasury quote",
@@ -602,6 +607,105 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         )
         self.assertTrue(euro.is_valid(), euro.errors)
         self.assertEqual(euro.service_values()["payout_amount_minor"], 1025)
+
+    def test_fx_form_rate_bounds_and_exact_ten_percent_threshold(self):
+        def form(rate):
+            return FxSettingsForm(
+                current_rate=Decimal("280"),
+                data={"eur_dzd_rate": rate, "reason": "Treasury quote", "confirm": "on"},
+            )
+
+        for rate in ("99.999999", "500.000001"):
+            assert "eur_dzd_rate" in form(rate).errors
+        for rate in ("100", "500", "251.999999", "308.000001"):
+            errors = form(rate).errors
+            assert len(errors) == 1
+            assert next(iter(errors)).startswith("confirm_fx_")
+        for rate in ("252", "308"):
+            assert form(rate).is_valid()
+
+    def test_fx_change_checks_the_actual_rate_pair_before_creating_a_revision(self):
+        previous = BusinessSettingsVersion.objects.get(status="active")
+        previous.policy["payments"]["chargily"]["eur_dzd_rate_micros"] = 280_000_000
+        BusinessSettingsVersion.objects.filter(pk=previous.pk).update(policy=previous.policy)
+        data = {
+            "action": "fx",
+            "eur_dzd_rate": "350",
+            "reason": "Treasury quote",
+            "confirm": "on",
+        }
+        url = "/admin/settings/"
+        warning = self.client.post(url, data)
+        self.assertContains(warning, "It changes by 25% from 280 to 350 DZD")
+        check = "confirm_fx_280000000_350000000"
+        self.assertContains(warning, f'name="{check}"')
+        changed = self.client.post(url, {**data, check: "on", "eur_dzd_rate": "360"})
+        self.assertContains(changed, "from 280 to 360 DZD")
+        assert not AdminAuditLog.objects.filter(action="settings.version_created").exists()
+        assert BusinessSettingsVersion.objects.get(status="active") == previous
+
+        confirmed = self.client.post(url, {**data, check: "on"})
+        assert confirmed.status_code == 302
+        audit = AdminAuditLog.objects.get(action="settings.version_created")
+        assert audit.before["payments.chargily.eur_dzd_rate_micros"] == 280_000_000
+        assert audit.after["payments.chargily.eur_dzd_rate_micros"] == 350_000_000
+        previous.refresh_from_db()
+        assert previous.policy["payments"]["chargily"]["eur_dzd_rate_micros"] == 280_000_000
+
+    def test_small_fx_change_saves_but_invalidates_an_earlier_confirmation(self):
+        active = BusinessSettingsVersion.objects.get(status="active")
+        active.policy["payments"]["chargily"]["eur_dzd_rate_micros"] = 280_000_000
+        BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=active.policy)
+        data = {"action": "fx", "reason": "Treasury quote", "confirm": "on"}
+        url = "/admin/settings/"
+        response = self.client.post(url, {**data, "eur_dzd_rate": "300"})
+        assert response.status_code == 302
+        stale = self.client.post(
+            url,
+            {**data, "eur_dzd_rate": "350", "confirm_fx_280000000_350000000": "on"},
+        )
+        self.assertContains(stale, "from 300 to 350 DZD")
+        active = BusinessSettingsVersion.objects.get(status="active")
+        assert active.policy["payments"]["chargily"]["eur_dzd_rate_micros"] == 300_000_000
+
+    def test_fx_confirmation_is_rechecked_against_the_locked_revision(self):
+        active = BusinessSettingsVersion.objects.get(status="active")
+        stale = BusinessSettingsVersion.objects.get(pk=active.pk)
+        stale.version += 1
+        stale.policy["payments"]["chargily"]["eur_dzd_rate_micros"] = 280_000_001
+        with patch(
+            "apps.admin_panel.console_views.get_active_business_settings",
+            side_effect=[stale, active],
+        ):
+            response = self.client.post(
+                "/admin/settings/",
+                {
+                    "action": "fx",
+                    "eur_dzd_rate": "300",
+                    "reason": "Treasury quote",
+                    "confirm": "on",
+                },
+            )
+        assert response.status_code == 200
+        assert BusinessSettingsVersion.objects.get(status="active") == active
+        assert not AdminAuditLog.objects.filter(action="settings.version_created").exists()
+
+    def test_raw_settings_api_cannot_activate_an_unconfirmed_large_rate_change(self):
+        active = BusinessSettingsVersion.objects.get(status="active")
+        active.policy["payments"]["chargily"]["eur_dzd_rate_micros"] = 350_000_000
+        response = self.client.post(
+            "/api/admin/settings",
+            {
+                "activate": True,
+                "commission_rate_bps": active.commission_rate_bps,
+                "pricing_version": active.pricing_version,
+                "policy": active.policy,
+                "reason": "Treasury quote",
+            },
+            content_type="application/json",
+        )
+        self.assertContains(response, "Confirm rate changes over 10%", status_code=400)
+        assert BusinessSettingsVersion.objects.get(status="active") == active
 
     def test_fx_update_creates_audited_immutable_revision(self):
         before = BusinessSettingsVersion.objects.count()
@@ -688,6 +792,7 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
                 "email": "invite-task@example.com",
                 "role": AdminRole.SUPPORT,
                 "expires_in_hours": 24,
+                "reason": "New staff member",
             },
         )
         invitation = AdminInvitation.objects.get(email="invite-task@example.com")
@@ -695,10 +800,10 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         self.assertIn("Pending acceptance", body)
         self.assertNotIn(invitation.token_hash, body)
         path = f"/admin/staff/invitations/{invitation.pk}/revoke/"
-        self.dispatch(path, "post")
+        self.dispatch(path, "post", {"reason": "Invitation expired"})
         invitation.refresh_from_db()
         self.assertTrue(invitation.is_active)
-        self.dispatch(path, "post", {"confirm": "yes"})
+        self.dispatch(path, "post", {"confirm": "yes", "reason": "Invitation expired"})
         invitation.refresh_from_db()
         self.assertFalse(invitation.is_active)
         self.assertTrue(
@@ -711,15 +816,15 @@ class ConsoleOwnerWorkflowTests(ConsoleHttpMixin, TestCase):
         self.dispatch(
             f"/admin/staff/{member.pk}/role/",
             "post",
-            {"role": AdminRole.FINANCE, "confirm": "on"},
+            {"role": AdminRole.FINANCE, "confirm": "on", "reason": "Role transfer"},
         )
         member.refresh_from_db()
         self.assertEqual(user_admin_roles(member), (AdminRole.FINANCE,))
         access_path = f"/admin/staff/{member.pk}/access/"
-        self.dispatch(access_path, "post", {"enabled": "False"})
+        self.dispatch(access_path, "post", {"enabled": "False", "reason": "Leave"})
         member.refresh_from_db()
         self.assertTrue(member.is_active)
-        self.dispatch(access_path, "post", {"enabled": "False", "confirm": "on"})
+        self.dispatch(access_path, "post", {"enabled": "False", "confirm": "on", "reason": "Leave"})
         member.refresh_from_db()
         self.assertFalse(member.is_active)
         self.assertTrue(
@@ -855,32 +960,43 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
         response = self.dispatch(
             f"/admin/finance/refunds/new/{attempt.pk}/",
             "post",
-            {"amount_eur": "1.00", "reason": PaymentRefund.Reason.DISPUTE_RESOLUTION},
+            {"amount_eur": "1.00", "reason": "admin", "request_id": uuid4()},
             finance,
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(PaymentRefund.objects.count(), before)
 
-    def test_finance_refund_request_creates_an_audited_obligation(self):
+    def test_finance_cannot_refund_a_funded_delivery_outside_its_dispute(self):
         finance = self.staff_user(AdminRole.FINANCE)
         attempt = self.scenario.base.balance_order().attempts.get(status="succeeded")
         response = self.dispatch(
-            f"/admin/finance/refunds/new/{attempt.pk}/",
-            "post",
-            {
-                "amount_eur": "1.00",
-                "reason": PaymentRefund.Reason.DISPUTE_RESOLUTION,
-                "confirm": "on",
-            },
-            finance,
+            f"/admin/finance/refunds/new/{attempt.pk}/", "post",
+            {"amount_eur": "1.00", "reason": "admin", "request_id": uuid4(), "confirm": "on"}, finance,
         )
-        self.assertEqual(response.status_code, 302)
+        assert response.status_code == 200
+        assert not PaymentRefund.objects.filter(attempt=attempt).exists()
+
+    def test_finance_refund_request_creates_an_audited_obligation(self):
+        from apps.finance.tests.factories import refundable_deposit
+
+        finance = self.staff_user(AdminRole.FINANCE)
+        attempt = refundable_deposit("console-free")
+        url = f"/admin/finance/refunds/new/{attempt.pk}/"
+        form = self.dispatch(url, user=finance).context["form"]
+        self.assertEqual(list(form.fields["reason"].choices), [("admin", "Administrative refund")])
+        data = {
+            "amount_eur": "1.00", "reason": "admin", "confirm": "on",
+            "request_id": form["request_id"].value(),
+        }
+        for _ in range(2):
+            self.assertEqual(self.dispatch(url, "post", data, finance).status_code, 302)
         refund = PaymentRefund.objects.get(attempt=attempt)
         self.assertEqual(refund.amount_eur_cents, 100)
-        self.assertTrue(
+        self.assertEqual(
             AdminAuditLog.objects.filter(
                 action="refund.requested", target_id=str(refund.pk), actor=finance
-            ).exists()
+            ).count(),
+            1,
         )
         self.assertEqual(
             self.dispatch(

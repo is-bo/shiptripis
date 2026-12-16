@@ -268,7 +268,7 @@ class DecisionTests(InboxWorld, TestCase):
         proof = self.ticket(leg or self.sea_leg, JourneyLegProof.Status.PENDING)
         with patch("apps.core.redis_bus.publish_after_commit") as publish:
             review_flight_proof(
-                actor=self.trust, proof_id=proof.pk, decision=decision, reason=reason
+                actor=self.trust, proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at, decision=decision, reason=reason
             )
         proof.refresh_from_db()
         return proof, publish
@@ -342,7 +342,7 @@ class DecisionTests(InboxWorld, TestCase):
                         actor=self.trust, submission_id=submission.pk, decision=decision, reason="  "
                     )
                 with self.assertRaises(AdminReviewError):
-                    review_flight_proof(actor=self.trust, proof_id=proof.pk, decision=decision)
+                    review_flight_proof(actor=self.trust, proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at, decision=decision)
                 submission.refresh_from_db()
                 proof.refresh_from_db()
                 self.assertEqual((submission.status, proof.status), ("pending", "pending"))
@@ -370,7 +370,7 @@ class DecisionTests(InboxWorld, TestCase):
             )
         proof, _ = self.decide_ticket("rejected", "No")
         with self.assertRaises(AdminReviewError):
-            review_flight_proof(actor=self.trust, proof_id=proof.pk, decision=ASK, reason="Again")
+            review_flight_proof(actor=self.trust, proof_id=proof.pk, expected_leg_revision=proof.leg.updated_at, decision=ASK, reason="Again")
 
     def test_asking_for_more_keeps_the_leg_unmatchable_and_approval_still_opens_it(self):
         proof, _ = self.decide_ticket(ASK, "Blurred", leg=self.flight_leg)
@@ -440,7 +440,7 @@ class ResubmissionTests(InboxWorld, TestCase):
         leg = journey.legs.get()
         first = self.ticket(leg, JourneyLegProof.Status.PENDING)
         review_flight_proof(
-            actor=self.trust, proof_id=first.pk, decision=ASK, reason="Blurred"
+            actor=self.trust, proof_id=first.pk, expected_leg_revision=first.leg.updated_at, decision=ASK, reason="Blurred"
         )
         api = APIClient()
         api.force_authenticate(self.traveler)
@@ -472,6 +472,30 @@ class ReviewScreenTests(InboxWorld, TestCase):
         self.kyc_url = reverse("admin_console:kyc-detail", args=(self.kyc.pk,))
         self.proof_url = reverse("admin_console:proof-detail", args=(self.proof.pk,))
 
+    def test_ticket_decision_is_bound_to_the_leg_that_was_reviewed(self):
+        leg = self.proof.leg
+        revision = leg.updated_at.isoformat()
+        self.assertIn(revision, self.body(self.get(self.trust, self.proof_url)))
+        api = APIClient()
+        staff_login(api, self.trust)
+        url = reverse("admin-flight-proof-review", args=(self.proof.pk,))
+        data = {"decision": "approved"}
+        assert api.post(url, data, format="json").status_code == 400
+        data["expected_leg_revision"] = revision
+        leg.save(update_fields=["updated_at"])
+        stale = api.post(url, data, format="json")
+        assert stale.status_code == 409, stale.data
+        assert stale.data["code"] == "leg_changed_since_opened"
+        screen = self.post(self.trust, self.proof_url, {**data, "confirm": "on"})
+        self.assertIn("Reload the ticket", screen.content.decode())
+        self.proof.refresh_from_db()
+        assert self.proof.status == "pending"
+        data["expected_leg_revision"] = leg.updated_at.isoformat()
+        approved = api.post(url, data, format="json")
+        assert approved.status_code == 200, approved.data
+        assert approved.data["status"] == "approved"
+        assert "leg_revision" in approved.data
+
     def test_both_kinds_offer_the_same_three_decisions(self):
         for url in (self.kyc_url, self.proof_url):
             with self.subTest(url):
@@ -487,7 +511,7 @@ class ReviewScreenTests(InboxWorld, TestCase):
         refused = self.post(
             self.trust,
             self.proof_url,
-            {"decision": ASK, "reason": "", "confirm": "on"},
+            {"expected_leg_revision": self.proof.leg.updated_at.isoformat(), "decision": ASK, "reason": "", "confirm": "on"},
         )
         self.assertEqual(refused.status_code, 200)
         self.assertIn("Say what is wrong", refused.content.decode())
@@ -497,7 +521,7 @@ class ReviewScreenTests(InboxWorld, TestCase):
         saved = self.post(
             self.trust,
             self.proof_url,
-            {"decision": ASK, "reason": "Wrong sailing date", "confirm": "on"},
+            {"expected_leg_revision": self.proof.leg.updated_at.isoformat(), "decision": ASK, "reason": "Wrong sailing date", "confirm": "on"},
         )
         self.assertEqual(saved.status_code, 302)
         self.proof.refresh_from_db()

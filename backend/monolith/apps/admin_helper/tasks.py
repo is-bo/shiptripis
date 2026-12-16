@@ -96,6 +96,20 @@ TASKS: tuple[Task, ...] = (
         covers=("user-ban",),
     ),
     Task(
+        code="preservation_orders",
+        title="Place or lift a preservation order",
+        asks=("How do I preserve case evidence?", "How do I lift a preservation order?"),
+        steps=(
+            "Open the member in People, then Users. If you are a party to the case, another Super Admin must act.",
+            "To protect the account and its linked cases, select Place a preservation order and enter its reference.",
+            "To end one order, verify the release and select Lift order beside the matching reference.",
+            "Enter the reason and confirm in the console. Other active orders continue to protect the records.",
+        ),
+        permission=("manage_users",),
+        route="admin_console:users",
+        covers=("preservation-place", "preservation-lift"),
+    ),
+    Task(
         code="remove_profile_photo",
         title="Remove a member's profile photo",
         asks=("How do I remove an offensive profile photo?", "Can a member add a new photo after I removed one?"),
@@ -452,6 +466,20 @@ TASKS: tuple[Task, ...] = (
         route="admin_console:users",
         covers=("payout-account-retire",),
     ),
+    Task(
+        code="review_replacement_destination",
+        title="Review a replacement Stripe payout account",
+        asks=("What happens to a payout owed to a retired Stripe account?",),
+        steps=(
+            "Ask the traveler to confirm the new account on the affected payout.",
+            "Open Finance, then Payouts, and open that payout.",
+            "Check the masked accounts and the traveler's confirmation. Only independent Finance staff can approve the change in the console with a reason.",
+            "The original amount and release rules still apply.",
+        ),
+        permission=("view_payouts", "review_payout_profiles", "view_payout_sensitive"),
+        route="admin_console:payouts",
+        covers=("payout-approve-destination",),
+    ),
     # --- finance overview ---------------------------------------------------------
     Task(
         code="finance_overview",
@@ -658,6 +686,7 @@ NO_TASK: dict[str, str] = {
     "ai-helper-skill": "The skill's own download, on the helper card.",
     "ai-helper-instructions": "The skill's own pasted text, on the helper card.",
     "ai-helper-change": "Confirming what the helper prepared is the admin's own click on the console.",
+    "staff-alerts": "The admin's own work-email choice, a card on the overview.",
 }
 
 BY_CODE = {task.code: task for task in TASKS}

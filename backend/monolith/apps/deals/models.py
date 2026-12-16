@@ -72,9 +72,8 @@ class Deal(models.Model):
     # Every timestamp below is server-authoritative. The client renders
     # countdowns from them and never computes a deadline of its own.
 
-    #: The pickup instant the cancellation cutoff is measured against, frozen
-    #: at funding from the request's ready window (or the matched leg's
-    #: departure) so a later edit cannot move a party's cancellation penalty.
+    #: Original pickup agreed at acceptance. An approved schedule change is
+    #: applied separately by effective_pickup_at.
     agreed_pickup_at = models.DateTimeField(null=True, blank=True)
     #: Durations and money rules copied from the active settings revision at
     #: funding: the delivery-code buffer, the protection window, the rating
@@ -253,6 +252,12 @@ class Deal(models.Model):
                 name="deals_code_release_idx",
             ),
         ]
+
+    @property
+    def effective_pickup_at(self):
+        from apps.trips.schedule_changes import effective_pickup_at
+
+        return effective_pickup_at(self)
 
     def __str__(self) -> str:
         return f"Deal#{self.id} ({self.status})"

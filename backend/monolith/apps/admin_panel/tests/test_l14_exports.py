@@ -391,6 +391,7 @@ def test_totals_match_the_finance_dashboard(world):  # noqa: F811
             provider="stripe",
             provider_mode="test",
             amount_eur_cents=amount,
+            provider_amount_minor=amount,
             reason="admin",
             idempotency_key=f"refund-{attempt.pk}",
             status="succeeded",

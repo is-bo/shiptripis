@@ -342,7 +342,7 @@ class NamedFieldSaveTests(TestCase):
             username="named-owner@example.com", email="named-owner@example.com", password=OLD
         )
         member = self._member("named-invitee@example.com")
-        _, token = create_admin_invitation(actor=owner, email=member.email, role=AdminRole.OPS)
+        _, token = create_admin_invitation(reason="Staffing change", actor=owner, email=member.email, role=AdminRole.OPS)
         with another_field_changes_meanwhile(member):
             accept_admin_invitation(plaintext_token=token, authenticated_user=member)
         assert User.objects.get(pk=member.pk).is_staff is True

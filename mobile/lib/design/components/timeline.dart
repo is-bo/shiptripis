@@ -293,13 +293,21 @@ class _Node extends StatelessWidget {
         width: 18,
         height: 18,
         decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-        child: Icon(Icons.check_rounded, size: 12, color: c.surface),
+        child: Icon(
+          Icons.check_rounded,
+          size: AppIconSize.small,
+          color: c.surface,
+        ),
       ),
       LifecycleState.failed => Container(
         width: 18,
         height: 18,
         decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-        child: Icon(Icons.close_rounded, size: 12, color: c.surface),
+        child: Icon(
+          Icons.close_rounded,
+          size: AppIconSize.small,
+          color: c.surface,
+        ),
       ),
       LifecycleState.waitingOnYou || LifecycleState.waitingOnThem => Container(
         width: 18,
@@ -311,7 +319,7 @@ class _Node extends StatelessWidget {
         ),
       ),
       LifecycleState.upcoming => Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(AppSpace.xs),
         child: Container(
           width: 10,
           height: 10,

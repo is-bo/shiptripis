@@ -9,7 +9,7 @@
     <div>
       <p class="st-eyebrow">Commercial policy</p>
       <h1>Business settings</h1>
-      <p>Everything here applies to <strong>future</strong> offers only. Saving creates a new numbered version; every Deal already agreed keeps the version it was priced on.</p>
+      <p>Saving creates a new numbered version. Pricing changes apply to <strong>future</strong> offers only. Each agreed Deal keeps its original price. Retention changes also apply to existing data.</p>
     </div>
     <div class="st-page-aside">
       <span class="st-chip st-info">Version {{ active.version }} active</span>
@@ -70,8 +70,7 @@
         <div><h2>Chargily exchange rate</h2></div>
         <span class="st-chip st-wait">{{ fx.reads }}</span>
       </div>
-      <p>Chargily charges in Algerian dinars. This rate converts the canonical euro obligation into the dinar amount a payer is shown. <strong>EUR stays the business currency</strong>: nothing about the Deal changes when this rate changes.</p>
-      <p class="st-muted">A new rate applies only to Chargily attempts started after it is saved. Attempts already made keep the rate they were snapshotted with.</p>
+      <p>This rate sets the dinar amount for new Chargily payments. The agreed euro amount and existing payment attempts stay unchanged.</p>
       <form method="post" action="#st-settings-fx" class="st-form">{% csrf_token %}
         <input type="hidden" name="action" value="fx">
         {{ fx_form.as_p }}
@@ -99,6 +98,21 @@
       </form>
     </section>
   </div>
+
+  <section class="st-card" id="st-settings-retention">
+    <p class="st-eyebrow">Privacy</p>
+    <h2>Data retention</h2>
+    <p>Count days from the last related delivery, dispute, refund or payout to close. Open cases and active holds prevent deletion.</p>
+    <p>Required accounting records stay separate. ID and ticket photos keep their fixed 90 days from the decision.</p>
+    {% if invalid_retention %}
+      <p role="alert">The current periods are invalid. Cleanup for these four categories is paused until valid periods are saved.</p>
+    {% endif %}
+    <form method="post" action="#st-settings-retention" class="st-form">{% csrf_token %}
+      <input type="hidden" name="action" value="retention">
+      {{ retention_form.as_p }}
+      {% if may_manage %}<div class="st-split-actions"><button type="submit">Save retention periods</button></div>{% endif %}
+    </form>
+  </section>
 
   {# --- Marketplace features: L-series switches, one audited revision ----- #}
   <section class="st-card" id="st-settings-marketplace">

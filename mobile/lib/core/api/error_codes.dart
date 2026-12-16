@@ -46,6 +46,11 @@ class ApiErrorCode {
   // Sign-in and the profile
   // ---------------------------------------------------------------------------
 
+  static const emailChallengeRequired = ApiErrorCode(
+    'email_challenge_required',
+  );
+  static const emailChallengeInvalid = ApiErrorCode('email_challenge_invalid');
+
   /// A banned or disabled account, for a password and a social sign-in alike.
   static const accountDisabled = ApiErrorCode('account_disabled');
 
@@ -83,6 +88,16 @@ class ApiErrorCode {
   /// Something is still open; the body lists `blockers`.
   static const accountDeletionBlocked = ApiErrorCode(
     'account_deletion_blocked',
+  );
+
+  static const googleAuthorizationRequired = ApiErrorCode(
+    'google_authorization_required',
+  );
+  static const googleAuthorizationRefused = ApiErrorCode(
+    'google_authorization_refused',
+  );
+  static const googleAuthorizationUnavailable = ApiErrorCode(
+    'google_authorization_unavailable',
   );
 
   /// The account signs in with Apple and the request carried no fresh code.
@@ -141,6 +156,7 @@ class ApiErrorCode {
   static const parcelPhotoStorageUnavailable = ApiErrorCode(
     'parcel_photo_storage_unavailable',
   );
+  static const idempotencyKeyReused = ApiErrorCode('idempotency_key_reused');
   static const parcelItemPhotoUnavailable = ApiErrorCode(
     'parcel_item_photo_unavailable',
   );
@@ -213,6 +229,9 @@ class ApiErrorCode {
 
   /// J6.1. The offer's Boost-inclusive totals moved after the user read them,
   /// or a Boost is included and no total was confirmed. Nothing committed.
+  static const travelerConfirmationRequired = ApiErrorCode(
+    'traveler_confirmation_required',
+  );
   static const offerEconomicsChanged = ApiErrorCode('offer_economics_changed');
   static const offerEconomicsConfirmationRequired = ApiErrorCode(
     'offer_economics_confirmation_required',
@@ -224,11 +243,6 @@ class ApiErrorCode {
   static const payoutPreferenceRequired = ApiErrorCode(
     'payout_preference_required',
   );
-
-  /// The traveler is paid in euros but has not finished setting up their
-  /// Stripe euro payout account yet. Refused on their counter and on any
-  /// acceptance until they have.
-  static const payoutAccountRequired = ApiErrorCode('payout_account_required');
 
   /// The sender's posting deposit cannot pay this traveler — a currency or
   /// payout-rail mismatch. Acceptance only.
@@ -302,6 +316,9 @@ class ApiErrorCode {
     'cancellation_not_available_after_pickup',
   );
   static const recipientNotSet = ApiErrorCode('recipient_not_set');
+  static const recipientEmailUnavailable = ApiErrorCode(
+    'recipient_email_unavailable',
+  );
 
   // ---------------------------------------------------------------------------
   // Handover
@@ -379,6 +396,9 @@ class ApiErrorCode {
   );
   static const refundNotPermitted = ApiErrorCode('refund_not_permitted');
   static const invalidMoney = ApiErrorCode('invalid_money');
+  static const payoutDestinationChanged = ApiErrorCode(
+    'payout_destination_changed',
+  );
   static const payoutProfileInvalid = ApiErrorCode('payout_profile_invalid');
   static const payoutCountryUnsupported = ApiErrorCode(
     'payout_country_unsupported',
@@ -483,6 +503,7 @@ class ApiErrorCode {
     'request_already_matched',
     'journey_not_active',
     'offer_not_pending',
+    'traveler_confirmation_required',
     'offer_economics_changed',
     'offer_economics_confirmation_required',
     'match_not_pending',

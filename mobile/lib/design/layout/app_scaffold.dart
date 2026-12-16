@@ -34,6 +34,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../components/navigation.dart';
 import '../identity.dart';
 import '../tokens.dart';
 
@@ -173,7 +174,16 @@ class AppScaffold extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: background ?? colors.canvas,
-      appBar: topBar,
+      appBar: switch (topBar) {
+        final AppTopBar bar => PreferredSize(
+          preferredSize: Size.fromHeight(
+            bar.toolbarHeight(context) +
+                (bar.bottom?.preferredSize.height ?? 0),
+          ),
+          child: bar,
+        ),
+        _ => topBar,
+      },
       extendBodyBehindAppBar: extendBodyBehindTopBar,
 
       // On. This is what lifts the entire column — footer included — clear of

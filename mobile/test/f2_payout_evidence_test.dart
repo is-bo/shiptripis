@@ -53,7 +53,6 @@ void main() {
         ('Fraunces', 'assets/fonts/Fraunces-Variable.ttf'),
         ('DMSans', 'assets/fonts/DMSans-Variable.ttf'),
         ('NotoSansArabic', 'assets/fonts/NotoSansArabic-Variable.ttf'),
-        ('JetBrainsMono', 'assets/fonts/JetBrainsMono-Variable.ttf'),
         ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
       ]) {
         await (FontLoader(family)..addFont(rootBundle.load(file))).load();

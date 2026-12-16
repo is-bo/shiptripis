@@ -3,12 +3,44 @@
 Action notifications follow their authoritative entities. Informational events
 remain in the inbox until viewed. History retains every row and original payload.
 """
-from django.db.models import BigIntegerField, BooleanField, Case, CharField, Exists, OuterRef, Q, Subquery, Value, When
+from django.db.models import BigIntegerField, BooleanField, Case, CharField, Exists, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Cast
 from django.db.models.fields.json import KeyTextTransform
 from django.utils import timezone
 
 from .models import Notification
+
+
+def _current_total_reminders(user, notices, at):
+    """Resolve earlier cuts when the price moves again, even without consent.
+
+    Compute the same event IDs as acceptance using the live offer projection.
+    The notice itself needs no price and the inbox owns no money calculation.
+    """
+    from apps.core import channels, redis_bus
+    from apps.matching.models import Offer
+    from apps.matching.offer_economics import (
+        OfferEconomicsReader, needs_traveler_confirmation, total_change_key,
+    )
+
+    changed_offers = notices.filter(
+        channel=channels.OFFER_UPDATED, payload__kind="offer_total_changed"
+    ).annotate(changed_id=F("_offer_id")).values("changed_id")
+    pending = Offer.objects.filter(
+        pk__in=changed_offers, proposer=user, match__traveler=user,
+        match__status="pending", match__parcel__status="open", status="pending",
+    ).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=at)
+    ).select_related("match__parcel__deliveryrequest")
+    reader = OfferEconomicsReader()
+    current = []
+    for offer in pending:
+        total = reader.project(offer, offer.match)["traveler_total_minor"]
+        if needs_traveler_confirmation(offer, total):
+            current.append(redis_bus.idempotent_event_id(
+                channels.OFFER_UPDATED, total_change_key(offer.pk, total)
+            ))
+    return current
 
 
 def resolved_notifications(user, *, at=None):
@@ -42,6 +74,7 @@ def resolved_notifications(user, *, at=None):
                  then=Cast(KeyTextTransform(name, "payload"), BigIntegerField())),
             default=Value(None), output_field=BigIntegerField(),
         )})
+    total_reminders = _current_total_reminders(user, rows, at)
     reported = JourneyLegProgress.objects.filter(
         leg_id=OuterRef("_leg_id"),
         kind=OuterRef("_progress_kind"),
@@ -128,6 +161,8 @@ def resolved_notifications(user, *, at=None):
         When(channel="recipient.required", then=~Q(_recipient=True)),
         When(channel="handover.delivery_code_available", then=~Q(_delivery_code=True)),
         When(channel="chat.message.new", then=~Q(_chat=True)),
+        When(channel="offer.updated", payload__kind="offer_total_changed",
+             then=~Q(event_id__in=total_reminders) if total_reminders else Value(True)),
         When(channel__in=["offer.created", "offer.updated", "offer.response_reminder"],
              then=~Q(_offer=True)),
         When(channel="payout.status_changed", payload__event="setup_required",

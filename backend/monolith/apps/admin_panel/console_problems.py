@@ -15,12 +15,11 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, IntegerField, Value, When
-from django.http import Http404
+from django.http import Http404, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 
 from apps.deals.cancellation import CancellationError
-from apps.deals.lifecycle import PRE_PICKUP_STATUSES
 from apps.deals.models import Deal
 from apps.parcels import tracking
 from apps.problems.models import ShipmentProblem
@@ -29,9 +28,12 @@ from apps.problems.services import (
     ProblemError,
     acknowledge_problem,
     close_problem,
+    no_show_window,
+    photo_url,
     record_no_show_link_party,
 )
 
+from .console_account import preservation_panel
 from . import tracking_search
 from .console_forms import ConsoleForm
 from .console_presenters import age_label, ref_cell, status_cell, text_cell
@@ -68,7 +70,19 @@ class ProblemReasonForm(ConsoleForm):
         max_length=500,
         label="Reason",
         widget=forms.Textarea(attrs={"rows": 3}),
-        help_text="Recorded in the audit log and kept internal: the parties see only the new state.",
+        help_text="Your reason stays in the staff audit log. Neither party sees it.",
+    )
+
+
+class ClaimCloseForm(ProblemReasonForm):
+    claim_outcome = forms.ChoiceField(
+        label="Parcel value claim",
+        choices=(
+            ("", "Choose an outcome"),
+            (ShipmentProblem.ClaimOutcome.RECORDED, "Record the claim"),
+            (ShipmentProblem.ClaimOutcome.DECLINED, "Decline the claim"),
+        ),
+        help_text="Neither choice authorizes compensation or changes the delivery fee.",
     )
 
 
@@ -93,13 +107,9 @@ def acknowledgeable(problem: ShipmentProblem) -> bool:
 
 
 def no_show_recordable(deal: Deal) -> bool:
-    """A funded delivery whose pickup was never confirmed and has no no-show yet."""
+    """The members' no-show window is open, so `record_no_show` would accept it."""
 
-    return (
-        not deal.no_show_party
-        and deal.pickup_confirmed_at is None
-        and deal.status in PRE_PICKUP_STATUSES
-    )
+    return no_show_window(deal).allowed
 
 
 def _queryset(request):
@@ -146,7 +156,7 @@ def problems(request):
                         ),
                         opens_row=True,
                     ),
-                    text_cell(problem.get_kind_display()),
+                    text_cell(problem.get_kind_display(), problem.get_stage_display()),
                     text_cell(
                         reporter.full_name or reporter.email,
                         f"the {problem.get_reporter_role_display().lower()}, about "
@@ -187,6 +197,7 @@ def _no_show_link(problem: ShipmentProblem, *, user) -> dict | None:
         not party
         or problem.status == ShipmentProblem.Status.CLOSED
         or not has_admin_permission(user, "record_no_show")
+        or not no_show_recordable(problem.deal)
     ):
         return None
     return {
@@ -211,30 +222,42 @@ def problem_detail(request, pk: int):
         ),
         pk=pk,
     )
-    may_manage = has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION)
+    own_case = request.user.pk in (problem.deal.sender_id, problem.deal.traveler_id)
+    may_manage = not own_case and has_admin_permission(request.user, MANAGE_PROBLEMS_PERMISSION)
+    may_view_photo = may_manage and has_admin_permission(request.user, "view_evidence")
     action = request.POST.get("action", "") if request.method == "POST" else ""
     acknowledge_form = ProblemReasonForm(
         request.POST if action == "acknowledge" else None, prefix="acknowledge"
     )
-    close_form = ProblemReasonForm(
+    close_form_class = (
+        ClaimCloseForm if problem.claim_outcome == ShipmentProblem.ClaimOutcome.PENDING
+        else ProblemReasonForm
+    )
+    close_form = close_form_class(
         request.POST if action == "close" else None, prefix="close"
     )
     if action:
-        if action not in ("acknowledge", "close"):
+        if action not in ("acknowledge", "close", "view_photo"):
             raise Http404
         if not may_manage:
-            from django.core.exceptions import PermissionDenied
-
             raise PermissionDenied
+        if action == "view_photo":
+            if not may_view_photo:
+                raise PermissionDenied
+            try:
+                url = photo_url(problem_id=problem.pk, actor=request.user)
+            except ProblemError as exc:
+                _operation_error(request, "Opening the report photo", exc)
+                return redirect("admin_console:problem-detail", pk=problem.pk)
+            response = HttpResponseRedirect(url)
+            response["Cache-Control"] = "no-store"
+            response["Referrer-Policy"] = "no-referrer"
+            return response
         form = acknowledge_form if action == "acknowledge" else close_form
         if form.is_valid():
             change = acknowledge_problem if action == "acknowledge" else close_problem
             try:
-                change(
-                    problem_id=problem.pk,
-                    actor=request.user,
-                    reason=form.cleaned_data["reason"],
-                )
+                change(problem_id=problem.pk, actor=request.user, **form.cleaned_data)
             except ProblemError as exc:
                 _operation_error(request, "Updating the problem", exc)
             else:
@@ -257,15 +280,16 @@ def problem_detail(request, pk: int):
         {
             "title": f"{problem.get_kind_display()} · {tracking.for_deal(problem.deal)}",
             "problem": problem,
+            "preservation": preservation_panel(request.user, deal=problem.deal),
             "reported_ago": age_label(problem.created_at),
             "deal": problem.deal,
             "tracking_number": tracking.for_deal(problem.deal),
-            "may_manage": may_manage,
+            "can_view_photo": may_view_photo and problem.has_photo,
             "can_acknowledge": may_manage and acknowledgeable(problem),
             "can_close": may_manage and live,
             "acknowledge_form": acknowledge_form,
             "close_form": close_form,
-            "no_show_link": _no_show_link(problem, user=request.user),
+            "no_show_link": None if own_case else _no_show_link(problem, user=request.user),
             "audits": audits,
             "queue_url": admin_url(
                 request, "admin_console:problems", preserve_query=PROBLEM_QUEUE_QUERY
@@ -322,15 +346,17 @@ def deal_no_show(request, pk: int):
         {
             "title": f"Record a no-show · {tracking.for_deal(deal)}",
             "description": (
-                "Only for a funded delivery whose pickup was never confirmed. A "
+                "Only for a funded delivery whose pickup time has passed and whose "
+                "pickup was never confirmed. A "
                 "traveler no-show refunds the sender in full and cancels the "
                 "delivery; a sender no-show settles like a late cancellation "
                 "(the traveler is compensated, Wassla keeps its fee, the rest "
                 "goes back) and also cancels it. Open no-show reports on this "
                 "delivery are closed with this decision."
                 if recordable
-                else "This delivery cannot take a no-show decision: it is not a "
-                "funded delivery waiting for pickup, or a no-show is already recorded."
+                else "This delivery cannot take a no-show decision: its pickup time "
+                "has not passed or is unknown, it is not a funded delivery waiting "
+                "for pickup, or a no-show is already recorded."
             ),
             "form": form if recordable else None,
             "submit_label": "Record the no-show",

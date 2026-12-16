@@ -321,7 +321,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 
  DISPUTE (sender or traveler, from pickup to end of 48 h protection)
    open <--> awaiting_evidence <--> under_review   (staff move it,
-     |  evidence: text, photo, video; payout frozen  any direction)
+     |  evidence: notes or photos, payout frozen  any direction)
      v  (from any of the three)
    resolved (Finance or Super Admin):
      full_sender_refund   -> deal refunded
@@ -330,7 +330,7 @@ Short answer: a problem report is a light note on a deal; a dispute is the only 
 ```
 ```mermaid
 flowchart TD
-    PR["Problem report"] -->|"damaged, mismatch, no-show"| ES["escalated"]
+    PR["Problem report"] -->|"pickup refusal, parcel incidents, damage, mismatch, no-show"| ES["escalated"]
     PR -->|"other kinds"| OP["open"]
     OP --> AK["acknowledged"] --> CL["closed"]
     ES --> AK
@@ -345,7 +345,7 @@ flowchart TD
     RS -->|full_traveler_payout| PO["deal completed"]
     RS -->|partial_split| SP["deal partially_refunded"]
 ```
-- Problem reports can be filed only while the deal is `funded`, `pickup_ready`, `picked_up`, `in_transit` or `delivery_ready`.
+- General reports run from funding until delivery. A traveler may refuse the parcel before pickup. After pickup, incident reports and eligible parcel value claims stay available through the existing dispute window. A report or claim decision leaves the delivery and its money unchanged.
 - A dispute's three review states can be set by staff with the manage right in any order. `resolved` is reached only through a resolution, which moves the money. A resolved dispute cannot be reopened.
 - A `closed` dispute status still exists in the data model, but nothing sets it: the uncalled close step was removed in L18A, so every dispute ends `resolved`.
 - Who may act: Ops, Trust and Super Admin can change a dispute's review state; Finance and Super Admin can resolve; Support can only view (admin-console.md).
@@ -401,7 +401,7 @@ Jobs are durable rows in the database (status `pending`, `running`, `succeeded`,
 - Payout: `payout_release_check` (at protection end: `eligible`, `blocked` or `frozen`), `payout_execute`, `payout_reconcile`, `payout_account_refresh`, `payout_sweep` (automatic EUR payout steps, execution off by default).
 - Deal lifecycle: `delivery_code_release` (after the 30 min buffer, emails the recipient), `protection_expiry` (ends the 48 h and completes the deal), `rating_reveal`.
 - Messages: `outbound_message`, `notification_dispatch` (send queued email and notices).
-- Marketplace: `discovery_route_alerts`, `leg_reminder` (nudge traveler to report progress), `schedule_change_settle`, `offer_response_reminder` and `offer_expiry` (unanswered offer, 6 h default).
+- Marketplace: `discovery_route_alerts`, `leg_reminder` (nudge traveler to report progress), `schedule_change_settle`, `journey_cancel_matches` (close negotiations after trip cancellation), `offer_response_reminder` and `offer_expiry` (unanswered offer, 6 h default).
 - AI helper: `admin_helper_call_prune` (call log kept 30 days), `admin_helper_action_expiry` (prepared change unconfirmed, 24 h default).
 - Profile photos: `profile_photo_object_delete` (deletes a stored photo once no member's photo names it; retried until storage confirms).
 - Daily host maintenance (03:15 UTC) only cleans login tokens, checks the event outbox for lost deliveries and runs approved retention commands. It never starts the finance or lifecycle workers.

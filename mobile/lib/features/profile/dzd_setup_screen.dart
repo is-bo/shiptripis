@@ -343,7 +343,7 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
               tone: StatusTone.neutral,
               icon: Icons.info_outline_rounded,
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
             if (widget.availabilityError case final error?) ...[
               InfoNotice(
                 message: describeFailure(context, error).body,
@@ -393,7 +393,7 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? l.validationRequired : null,
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             // Postal account details
             AppTextField(
@@ -453,7 +453,7 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
                 malformedMessage: l.validationRipDigits,
               ),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             // Mandated Cheque Image Section
             AppCard(
@@ -464,7 +464,7 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
                     children: [
                       Icon(
                         Icons.document_scanner_outlined,
-                        size: 20,
+                        size: AppIconSize.medium,
                         color: c.brandInk,
                       ),
                       const SizedBox(width: AppSpace.sm),
@@ -519,7 +519,10 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
                         onPressed: _isSubmitting
                             ? null
                             : _showImageSourceDialog,
-                        icon: const Icon(Icons.edit_rounded, size: 16),
+                        icon: const Icon(
+                          Icons.edit_rounded,
+                          size: AppIconSize.small,
+                        ),
                         label: Text(l.dzdChequeReplacePhoto),
                       ),
                     ),

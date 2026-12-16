@@ -158,7 +158,7 @@ class _PersonBody extends ConsumerWidget {
           ],
         ],
         if (page.trips.isEmpty && page.requests.isEmpty) ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           InfoNotice(
             message: l.personNothingListed(name),
             icon: Icons.inbox_outlined,
@@ -217,7 +217,11 @@ class _PersonHeader extends StatelessWidget {
                   const SizedBox(height: AppSpace.sm),
                   Row(
                     children: [
-                      Icon(Icons.verified_rounded, size: 16, color: c.success),
+                      Icon(
+                        Icons.verified_rounded,
+                        size: AppIconSize.small,
+                        color: c.success,
+                      ),
                       const SizedBox(width: AppSpace.xs),
                       Flexible(
                         child: Text(

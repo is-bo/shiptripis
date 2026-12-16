@@ -38,6 +38,7 @@ import logging
 import secrets
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -252,6 +253,14 @@ class PaymentUnderReview(FinanceError):
 
 class RefundNotPermitted(FinanceError):
     code = "refund_not_permitted"
+
+
+class RefundAppliedToDeal(RefundNotPermitted):
+    code = "refund_applied_to_deal"
+
+
+class SettlementAmountMismatch(RefundNotPermitted):
+    code = "settled_amount_mismatch"
 
 
 class RefundExceedsCapture(FinanceError):
@@ -1049,16 +1058,9 @@ def create_deal_balance_order(
     attempt to spend the same deposit fails on the unique index rather than
     discounting the balance twice.
 
-    Eligibility for a credit is narrow on purpose — same owner, same delivery
-    request, a *paid* deposit order, nothing already refunded, and not yet
-    credited anywhere.
-
-    A deposit captured in a currency the traveler accepts is credited at its
-    own value, as it always was. A deposit captured in another currency can
-    pay only the platform's fee — never the traveler's price, which is
-    collected in full on the traveler's own rail — so it credits
-    ``min(deposit paid, platform total)`` and its unused remainder is returned
-    to the sender when the Deal is funded.
+    Only the sender's deposit on this request can contribute. Money already
+    promised back is unavailable. A deposit in a currency the traveler does
+    not accept covers fees only. Funding returns any unused remainder.
     """
 
     sender_total_eur_cents = require_positive_cents(
@@ -1107,8 +1109,11 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
             owner_id=order.owner_id,
             delivery_request_id=order.delivery_request_id,
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            status=PaymentOrder.Status.PAID,
-            refunded_eur_cents=0,
+            status__in=(
+                PaymentOrder.Status.PAID,
+                PaymentOrder.Status.REFUND_PENDING,
+                PaymentOrder.Status.PARTIALLY_REFUNDED,
+            ),
         )
         .exclude(pk__in=already_credited)
         .first()
@@ -1116,6 +1121,9 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
     if deposit is None:
         return 0
 
+    available = uncredited_deposit_cents(deposit, 0)
+    if available <= 0:
+        return 0
     sources = applied_sources(order, deposit=deposit)
     deposit_attempt = next(
         (attempt for attempt in sources if attempt.order_id == deposit.pk), None
@@ -1124,44 +1132,27 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
 
     methods = order_methods(order, lock=True)
-    if choose_method(methods, deposit_attempt.provider) is None:
-        # P-1: the deposit was captured in a currency this traveler does not
-        # accept. It can still pay Wassla's fee -- never the traveler's price,
-        # which is collected in full on the traveler's own rail -- so the
-        # acceptance goes on and only the fee is credited. The traveler's rail
-        # is still checked as it is for any funding (profiles, currency,
-        # payout account, live DZD support): R4.
+    provider = deposit_attempt.provider
+    limit = order.amount_eur_cents
+    if choose_method(methods, provider) is None:
+        # A different currency can only cover fees. Validate the traveler's rail.
         enabled = next((method for method in methods if method.enabled), None)
-        try:
-            preflight(
-                order=order,
-                provider=(
-                    PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
-                ),
-                mode=deposit_attempt.provider_mode,
-                methods=methods,
-                sources=(),
-            )
-        except ProviderConfigurationInvalid as exc:
-            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
-        credit = min(int(deposit.paid_eur_cents), int(deal.terms.platform_total_minor))
-        route = None
-    else:
-        try:
-            route = preflight(
-                order=order, provider=deposit_attempt.provider, mode=deposit_attempt.provider_mode,
-                methods=methods, sources=sources, deposit=deposit,
-            )
-        except ProviderConfigurationInvalid as exc:
-            raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
-        credit = min(int(deposit.paid_eur_cents), int(order.amount_eur_cents))
-    if credit <= 0:
-        return 0
+        provider = PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
+        limit = deal.terms.platform_total_minor
+
+    credit = min(available, int(limit))
+    order.credit_source = deposit
+    order.credited_eur_cents = credit
+    try:
+        route = preflight(
+            order=order, provider=provider, mode=deposit_attempt.provider_mode,
+            methods=methods, sources=sources,
+        )
+    except ProviderConfigurationInvalid as exc:
+        raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
 
     try:
         with transaction.atomic():
-            order.credit_source = deposit
-            order.credited_eur_cents = credit
             order.save(
                 update_fields=["credit_source", "credited_eur_cents", "updated_at"]
             )
@@ -1171,6 +1162,9 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         order.refresh_from_db()
         return int(order.credited_eur_cents)
 
+    # A zero fee still needs the source link to return the deposit at funding.
+    if not credit:
+        return 0
     ledger.record_deposit_credit(
         deposit_order_id=deposit.pk,
         balance_order_id=order.pk,
@@ -1250,27 +1244,15 @@ def _refund_unused_deposit(order: PaymentOrder) -> None:
     ).first()
     if deposit is None:
         return
-    unused = (
-        int(deposit.paid_eur_cents)
-        - int(deposit.refunded_eur_cents)
-        - int(order.credited_eur_cents)
-    )
+    from .payout_domain import source_refunded_cents
+
+    unused = uncredited_deposit_cents(deposit, order.credited_eur_cents)
     if unused <= 0:
         return
     for source in applied_sources(deposit):
         if unused <= 0:
             break
-        already = int(
-            PaymentRefund.objects.filter(
-                attempt=source,
-                status__in=(
-                    PaymentRefund.Status.PENDING,
-                    PaymentRefund.Status.PROCESSING,
-                    PaymentRefund.Status.SUCCEEDED,
-                ),
-            ).aggregate(total=Sum("amount_eur_cents"))["total"]
-            or 0
-        )
+        already = source_refunded_cents(source)
         chunk = min(unused, int(source.amount_eur_cents) - already)
         if chunk <= 0:
             continue
@@ -1280,7 +1262,6 @@ def _refund_unused_deposit(order: PaymentOrder) -> None:
             amount_eur_cents=chunk,
             reason=PaymentRefund.Reason.DEPOSIT_UNUSED,
             requested_by_id=None,
-            idempotency_key=refund_key(source.pk, "deposit_unused"),
         )
         unused -= chunk
 
@@ -1456,7 +1437,7 @@ def order_payment_options(order, *, guest_only=False, policy=None, lock=False, r
         if resumable:
             can_resume = True
     reason = next(
-        (code for code in ("payout_account_required", "funding_route_unavailable",
+        (code for code in ("funding_route_unavailable",
                            "amount_below_provider_minimum", "provider_configuration_invalid",
                            "payment_currency_not_accepted") if code in refusals),
         "payment_unavailable",
@@ -2418,12 +2399,16 @@ def _hold_payment(
         attempt.operational_resolved_at = None
         attempt.operational_resolved_by = None
         attempt.operational_resolution_reason = ""
+        attempt.operational_return_reference = ""
+        attempt.operational_returned_amount_minor = None
         fields += [
             "provider_payment_id",
             "operational_resolution",
             "operational_resolved_at",
             "operational_resolved_by",
             "operational_resolution_reason",
+            "operational_return_reference",
+            "operational_returned_amount_minor",
         ]
     elif provider_payment_id and not attempt.provider_payment_id:
         attempt.provider_payment_id = provider_payment_id[:255]
@@ -2732,6 +2717,12 @@ def _persist_provider_event(event) -> tuple[PaymentProviderEvent, bool, bool]:
             record.processing_result,
         )
 
+    # After contact expiry the stored attempt no longer carries a receipt
+    # address. A replay must still match the original event byte for byte.
+    if duplicate and "guest_email" not in record.normalized_event and event.guest_email:
+        fingerprint = _provider_event_fingerprint(
+            event, {**normalized, "guest_email": event.guest_email}
+        )
     fingerprint_matches = not record.payload_fingerprint or (
         record.payload_fingerprint == fingerprint
     )
@@ -3246,17 +3237,9 @@ def refund_capacity_refusal(
     `request_refund`, when the admin confirms.
     """
 
-    already = int(
-        PaymentRefund.objects.filter(
-            attempt=attempt,
-            status__in=(
-                PaymentRefund.Status.PENDING,
-                PaymentRefund.Status.PROCESSING,
-                PaymentRefund.Status.SUCCEEDED,
-            ),
-        ).aggregate(total=Sum("amount_eur_cents"))["total"]
-        or 0
-    )
+    from .payout_domain import source_refunded_cents
+
+    already = source_refunded_cents(attempt)
     captured = int(attempt.amount_eur_cents)
     if already + amount_eur_cents > captured:
         return RefundExceedsCapture(
@@ -3283,11 +3266,85 @@ def refund_capacity_refusal(
     return None
 
 
-def refund_key(attempt_id: int, reason: str) -> str:
-    """The idempotency key of a refund asked for without one: one per payment
-    and reason, so asking again answers the refund that exists."""
+def uncredited_deposit_cents(deposit: PaymentOrder, credited: int) -> int:
+    """Money neither credited nor already promised back, including pending refunds."""
+    promised = deposit.refunds.filter(attempt__is_unapplied=False).exclude(
+        status=PaymentRefund.Status.FAILED
+    ).aggregate(total=Sum("amount_eur_cents"))["total"]
+    return deposit.paid_eur_cents - credited - (promised or 0)
 
-    return f"refund:attempt:{attempt_id}:{reason}"
+
+def refuse_own_payment(actor_id, attempt: PaymentAttempt) -> None:
+    from apps.admin_panel.permissions import refuse_own_subject
+
+    order = attempt.order
+    refuse_own_subject(
+        actor_id, attempt.payer_id, order.owner_id,
+        order.deal.traveler_id if order.deal_id else None,
+    )
+
+
+def deal_backing_refusal(attempt, amount_eur_cents):
+    """A staff refund cannot spend money already applied to a delivery."""
+    if attempt.is_unapplied:
+        return None
+    order = attempt.order
+    if order.purpose == PaymentOrder.Purpose.DEAL_BALANCE:
+        if not order.deal_id or not order.deal.funded_at:
+            return None
+    elif order.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT:
+        # Releasing a reservation clears the credit_source link.
+        credited = PaymentOrder.objects.filter(credit_source=order).values_list(
+            "credited_eur_cents", flat=True
+        ).first()
+        if not credited or amount_eur_cents <= uncredited_deposit_cents(order, credited):
+            return None
+    else:
+        return None
+    return RefundAppliedToDeal(
+        "This payment is part of a paid delivery. Refund it through cancellation or dispute."
+    )
+
+
+def _next_refund_amount(attempt, amount_eur_cents):
+    """Round the cumulative amount once, then subtract what was already promised."""
+    if attempt.payment_currency == "EUR":
+        return amount_eur_cents
+    totals = attempt.refunds.exclude(status=PaymentRefund.Status.FAILED).aggregate(
+        cents=Sum("amount_eur_cents"), minor=Sum("provider_amount_minor")
+    )
+    before = totals["cents"] or 0
+    after = before + amount_eur_cents
+    target = attempt.provider_amount_minor
+    if after < attempt.amount_eur_cents:
+        target = min(target, convert_eur_cents(
+            after, to_currency=attempt.payment_currency, rate_micros=attempt.fx_rate_micros
+        ))
+    amount = target - (totals["minor"] or 0)
+    if amount < 1:
+        raise RefundExceedsCapture(
+            "No refundable amount remains in the payment currency.",
+            captured=attempt.amount_eur_cents, already_refunded=before,
+        )
+    return amount
+
+
+def refund_key(attempt_id: int, reason: str) -> str:
+    """Keep automatic refunds separate from past and future staff requests."""
+    return f"refund:system:{attempt_id}:{reason}"
+
+
+def _audit_staff_refund(refund: PaymentRefund, *, retry: bool = False) -> None:
+    from apps.admin_panel.services import record_admin_action
+
+    record_admin_action(
+        actor=refund.requested_by,
+        action="refund.requested",
+        target=refund,
+        before={"status": PaymentRefund.Status.FAILED} if retry else {},
+        after={"status": refund.status, "amount_eur_cents": refund.amount_eur_cents},
+        reason=refund.reason,
+    )
 
 
 def request_refund(
@@ -3297,7 +3354,8 @@ def request_refund(
     amount_eur_cents: int,
     reason: str,
     requested_by_id: int | None,
-    idempotency_key: str | None = None,
+    standalone: bool = False,
+    idempotency_key: str | UUID | None = None,
 ) -> PaymentRefund:
     """Refund captured money against one attempt. Idempotent on the key.
 
@@ -3308,72 +3366,83 @@ def request_refund(
     """
 
     amount_eur_cents = require_positive_cents(amount_eur_cents)
-    key = idempotency_key or refund_key(attempt_id, reason)
+    if standalone:
+        if requested_by_id is None or reason not in PaymentRefund.STAFF_REASONS:
+            raise RefundNotPermitted("Choose a staff refund reason.")
+        if isinstance(idempotency_key, str):
+            try:
+                idempotency_key = UUID(idempotency_key)
+            except ValueError:
+                idempotency_key = None
+        if not isinstance(idempotency_key, UUID):
+            raise RefundNotPermitted("A valid refund request ID is required.")
+        key = f"refund:staff:{requested_by_id}:{attempt_id}:{idempotency_key}"
+    else:
+        key = idempotency_key or refund_key(attempt_id, reason)
 
-    existing = PaymentRefund.objects.filter(idempotency_key=key).first()
     from .mode_safety import require_object_mode
 
-    require_object_mode(PaymentAttempt.objects.values_list("provider_mode", flat=True).get(pk=attempt_id))
-    if existing is not None:
-        require_object_mode(existing.provider_mode)
-        if existing.status == PaymentRefund.Status.FAILED:
-            PaymentRefund.objects.filter(pk=existing.pk).update(
-                status=PaymentRefund.Status.PENDING,
-                requires_manual_action=True,
-                next_retry_at=timezone.now(),
-                updated_at=timezone.now(),
-            )
-            existing.refresh_from_db()
-        if existing.status in (
-            PaymentRefund.Status.PENDING,
-            PaymentRefund.Status.PROCESSING,
-        ):
-            _schedule_refund_reconciliation(existing.pk, run_at=timezone.now())
-        return existing
-
     with transaction.atomic():
-        order = _order_for_update(order_id)
-        attempt = PaymentAttempt.objects.select_for_update(no_key=True).get(
-            pk=attempt_id
-        )
+        order = (lock_payment_order_aggregate(order_id).order if standalone
+                 else _order_for_update(order_id))
+        attempt = PaymentAttempt.objects.select_for_update(no_key=True).get(pk=attempt_id)
+        require_object_mode(attempt.provider_mode)
         if attempt.order_id != order.pk:
             raise RefundNotPermitted("The attempt does not belong to this order.")
         if attempt.status != PaymentAttempt.Status.SUCCEEDED:
             raise RefundNotPermitted("Only a succeeded attempt can be refunded.")
-
-        # Re-read the key now that the order row is held. The pre-transaction
-        # lookup above answers the sequential retry; this one answers the
-        # simultaneous one. Without it two operators clicking Refund at the same
-        # instant both miss the unlocked read, and the loser is refused with
-        # `RefundExceedsCapture` — correct about the money, but a confusing
-        # answer to a request that is idempotent by contract.
-        duplicate = PaymentRefund.objects.filter(idempotency_key=key).first()
-        if duplicate is not None:
-            if duplicate.status in (
-                PaymentRefund.Status.PENDING,
-                PaymentRefund.Status.PROCESSING,
+        attempt.order = order
+        if standalone:
+            refuse_own_payment(requested_by_id, attempt)
+        existing = PaymentRefund.objects.select_for_update(no_key=True).filter(
+            idempotency_key=key
+        ).first()
+        if existing:
+            require_object_mode(existing.provider_mode)
+            if (
+                existing.attempt_id != attempt.pk
+                or existing.amount_eur_cents != amount_eur_cents
+                or existing.reason != reason
+                or existing.requested_by_id != requested_by_id
             ):
-                _schedule_refund_reconciliation(duplicate.pk, run_at=timezone.now())
-            return duplicate
+                raise RefundNotPermitted("This refund key belongs to a different request.")
+            if existing.status != PaymentRefund.Status.FAILED:
+                if existing.status != PaymentRefund.Status.SUCCEEDED:
+                    _schedule_refund_reconciliation(existing.pk, run_at=timezone.now())
+                return existing
 
-        exceeded = refund_capacity_refusal(attempt, amount_eur_cents)
-        if exceeded is not None:
-            raise exceeded
+        refusal = refund_capacity_refusal(attempt, amount_eur_cents)
+        if standalone and refusal is None:
+            refusal = deal_backing_refusal(attempt, amount_eur_cents)
+        if refusal is not None:
+            raise refusal
 
-        try:
-            refund = PaymentRefund.objects.create(
-                order=order,
-                attempt=attempt,
-                amount_eur_cents=amount_eur_cents,
-                provider=attempt.provider,
-                provider_mode=attempt.provider_mode,
-                idempotency_key=key,
-                reason=reason,
-                requested_by_id=requested_by_id,
-                status=PaymentRefund.Status.PENDING,
-            )
-        except IntegrityError:
-            return PaymentRefund.objects.get(idempotency_key=key)
+        provider_amount = _next_refund_amount(attempt, amount_eur_cents)
+        if existing:
+            if provider_amount != existing.provider_amount_minor:
+                raise RefundNotPermitted("The original payment-currency amount is no longer available.")
+            existing.status = PaymentRefund.Status.PENDING
+            existing.requires_manual_action = True
+            existing.next_retry_at = timezone.now()
+            existing.save(update_fields=["status", "requires_manual_action", "next_retry_at", "updated_at"])
+            _recompute_order_money(order)
+            _schedule_refund_reconciliation(existing.pk, run_at=existing.next_retry_at)
+            if standalone:
+                _audit_staff_refund(existing, retry=True)
+            return existing
+
+        refund = PaymentRefund.objects.create(
+            order=order,
+            attempt=attempt,
+            amount_eur_cents=amount_eur_cents,
+            provider_amount_minor=provider_amount,
+            provider=attempt.provider,
+            provider_mode=attempt.provider_mode,
+            idempotency_key=key,
+            reason=reason,
+            requested_by_id=requested_by_id,
+            status=PaymentRefund.Status.PENDING,
+        )
         schedule_job(
             kind=ScheduledJob.Kind.REFUND_RECONCILE,
             key=f"refund_reconcile:{refund.pk}",
@@ -3383,6 +3452,8 @@ def request_refund(
         )
         _recompute_order_money(order)
 
+        if standalone:
+            _audit_staff_refund(refund)
         _enqueue_refund_status_email(refund=refund, status="pending")
 
     # The callback runs only after the outermost transaction commits. If this
@@ -3463,7 +3534,7 @@ def _settle_refund_with_provider(*, refund_id: int) -> str:
 
     refund = PaymentRefund.objects.select_related("attempt", "order").get(pk=refund_id)
     attempt = refund.attempt
-    provider_amount = _refund_provider_amount(refund, attempt)
+    provider_amount = refund.provider_amount_minor
     gateway = get_gateway(refund.provider)
     retrieve = getattr(gateway, "retrieve_refund", None)
     find = getattr(gateway, "find_refund", None)
@@ -3581,7 +3652,7 @@ def apply_refund_observation(*, refund_id: int, result: RefundResult) -> str:
             )
             or (
                 result.amount_minor is not None
-                and int(result.amount_minor) != _refund_provider_amount(refund, attempt)
+                and int(result.amount_minor) != refund.provider_amount_minor
             )
             or (
                 bool(result.currency)
@@ -3749,24 +3820,6 @@ def _mark_refund_retryable(refund_id: int, exc: Exception) -> None:
     _schedule_refund_reconciliation(refund_id, run_at=retry_at)
 
 
-def _refund_provider_amount(refund: PaymentRefund, attempt: PaymentAttempt) -> int:
-    """Convert a canonical refund amount back into the attempt's own currency.
-
-    Uses the attempt's frozen FX rate, never the current admin rate. Refunding a
-    Chargily payment years later returns the dinars that were actually charged.
-    """
-
-    if attempt.payment_currency == "EUR":
-        return int(refund.amount_eur_cents)
-    if int(refund.amount_eur_cents) == int(attempt.amount_eur_cents):
-        return int(attempt.provider_amount_minor)
-    return convert_eur_cents(
-        int(refund.amount_eur_cents),
-        to_currency=attempt.payment_currency,
-        rate_micros=int(attempt.fx_rate_micros or 0),
-    )
-
-
 @transaction.atomic
 def mark_refund_succeeded(
     *,
@@ -3871,6 +3924,7 @@ def settle_refund_manually(
     *,
     refund_id: int,
     admin_actor_id: int,
+    settled_amount_minor: int,
     settlement_reference: str,
     settlement_note: str = "",
 ) -> PaymentRefund:
@@ -3904,13 +3958,14 @@ def settle_refund_manually(
     from .mode_safety import require_object_mode
 
     require_object_mode(refund.provider_mode)
+    refuse_own_payment(admin_actor_id, refund.attempt)
+    if type(settled_amount_minor) is not int or settled_amount_minor != refund.provider_amount_minor:
+        raise SettlementAmountMismatch("Enter the exact amount sent in the payment currency.")
     if refund.status == PaymentRefund.Status.SUCCEEDED:
         return refund
-    if refund.status not in (
-        PaymentRefund.Status.PENDING,
-        PaymentRefund.Status.PROCESSING,
-        PaymentRefund.Status.FAILED,
-    ):
+    # A failed request no longer reserves any of the capture. It must pass
+    # the capacity and delivery checks again before anyone can settle it.
+    if refund.status not in (PaymentRefund.Status.PENDING, PaymentRefund.Status.PROCESSING):
         raise RefundNotPermitted(
             "Only an unresolved refund can be settled by hand "
             f"(status={refund.status})."

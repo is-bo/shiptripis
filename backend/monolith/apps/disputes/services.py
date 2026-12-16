@@ -44,7 +44,7 @@ from django.db import transaction
 from django.db.models import Count, Max, Min, Q
 from django.utils import timezone
 
-from apps.admin_panel.permissions import refuse_own_subject
+from apps.admin_panel.permissions import has_admin_permission, refuse_own_subject, users_with_admin_permission
 from apps.parcels import tracking
 from apps.core.event_resources import deal_resources
 from apps.core.financial_locks import (
@@ -125,15 +125,9 @@ ADMIN_SETTABLE_STATUSES = (
     Dispute.Status.UNDER_REVIEW,
 )
 
-#: Video containers this platform accepts, and the extension each one is stored
-#: under. `apps.core.storage` owns image verification through Pillow; video has
-#: no equivalent decoder here, so the container signature is checked below.
-_VIDEO_EXT_BY_CONTENT_TYPE = {
-    "video/mp4": "mp4",
-    "video/quicktime": "mov",
-    "video/webm": "webm",
-    "video/x-matroska": "mkv",
-}
+# Existing videos remain readable. Only still images can be stripped of
+# location and device metadata, regardless of which MIME types staff allow.
+EVIDENCE_SUBMISSION_KINDS = (DisputeEvidence.Kind.TEXT, DisputeEvidence.Kind.PHOTO)
 
 
 # --- small helpers ------------------------------------------------------------
@@ -213,12 +207,7 @@ def _assert_dispute_window_open(deal: Deal, *, at: datetime) -> None:
     if deal.status in lifecycle.IN_CARRIAGE_STATUSES:
         return
     if deal.delivery_confirmed_at is not None:
-        if deal.protection_ends_at is None:
-            # No stored deadline means the payout gate will not release either
-            # (`evaluate_payout_release` answers `protection_not_armed`), so
-            # there is no money racing this dispute and no reason to refuse it.
-            return
-        if at >= deal.protection_ends_at:
+        if not lifecycle.delivery_protection_open(deal, at=at):
             raise DisputeError(
                 "The payment protection window for this delivery has closed.",
                 code="dispute_window_closed",
@@ -506,7 +495,7 @@ def _deal_block(deal: Deal) -> dict:
         "lifecycle_policy": dict(deal.lifecycle_policy or {}),
         "created_at": _instant(deal.created_at),
         "funded_at": _instant(deal.funded_at),
-        "agreed_pickup_at": _instant(deal.agreed_pickup_at),
+        "agreed_pickup_at": _instant(deal.effective_pickup_at),
         "pickup_confirmed_at": _instant(deal.pickup_confirmed_at),
         "delivery_code_available_at": _instant(deal.delivery_code_available_at),
         "delivery_code_released_at": _instant(deal.delivery_code_released_at),
@@ -878,6 +867,15 @@ class _StoredFile:
     sha256: str
 
 
+def _assert_accepting_evidence(dispute: Dispute) -> None:
+    if dispute.status not in Dispute.ACTIVE_STATUSES:
+        raise DisputeError(
+            "This dispute is no longer accepting evidence.",
+            code="dispute_not_active",
+            dispute_status=dispute.status,
+        )
+
+
 def _assert_evidence_budget(dispute: Dispute, policy: DisputePolicy) -> None:
     count = DisputeEvidence.objects.filter(dispute_id=dispute.pk).count()
     if count >= policy.max_evidence_items:
@@ -888,26 +886,8 @@ def _assert_evidence_budget(dispute: Dispute, policy: DisputePolicy) -> None:
         )
 
 
-def _video_bytes_match_extension(body: bytes, expected_ext: str) -> bool:
-    """Verify a declared video container against the bytes that actually arrived.
-
-    An ISO base-media file -- mp4 and QuickTime's own variant alike -- opens
-    with an `ftyp` box, so the four bytes at offset 4 are the box type. Matroska
-    and WebM share the EBML magic. The brand inside `ftyp` is deliberately not
-    pinned: phones emit a long tail of brands and refusing an unlisted one would
-    reject a party's genuine evidence, while the box itself is what separates a
-    video from a renamed executable.
-    """
-
-    if expected_ext in ("mp4", "mov"):
-        return len(body) >= 12 and body[4:8] == b"ftyp"
-    if expected_ext in ("webm", "mkv"):
-        return body[:4] == b"\x1aE\xdf\xa3"
-    return False
-
-
-def _store_evidence_file(
-    *, dispute: Dispute, kind: str, upload, policy: DisputePolicy
+def _store_evidence_photo(
+    *, dispute: Dispute, upload, policy: DisputePolicy
 ) -> _StoredFile:
     """Validate an upload against policy *and* against its own bytes, then store.
 
@@ -922,15 +902,18 @@ def _store_evidence_file(
 
     if upload is None:
         raise DisputeError(
-            "Attach a file for photo or video evidence.",
+            "Attach a photo.",
             code="dispute_evidence_file_required",
         )
     content_type = (upload.content_type or "").split(";")[0].strip().lower()
-    if content_type not in policy.allowed_evidence_content_types:
+    ext = ext_for_content_type(content_type)
+    if ext is None or content_type not in policy.allowed_evidence_content_types:
         raise DisputeError(
             "That file type is not accepted as dispute evidence.",
             code="dispute_evidence_type_not_allowed",
-            allowed_content_types=list(policy.allowed_evidence_content_types),
+            allowed_content_types=[
+                ct for ct in policy.allowed_evidence_content_types if ext_for_content_type(ct)
+            ],
         )
     if int(getattr(upload, "size", 0) or 0) > policy.max_evidence_bytes:
         raise DisputeError(
@@ -939,18 +922,7 @@ def _store_evidence_file(
             max_evidence_bytes=policy.max_evidence_bytes,
         )
 
-    is_photo = kind == DisputeEvidence.Kind.PHOTO
-    ext = (
-        ext_for_content_type(content_type)
-        if is_photo
-        else _VIDEO_EXT_BY_CONTENT_TYPE.get(content_type)
-    )
-    if ext is None:
-        raise DisputeError(
-            "That file type does not match the kind of evidence declared.",
-            code="dispute_evidence_type_mismatch",
-        )
-    body = upload.read()
+    body = upload.read(policy.max_evidence_bytes + 1)
     # `size` is what the client said; `len(body)` is what arrived. The limit is
     # applied to both so a lying multipart header cannot smuggle a large file.
     if len(body) > policy.max_evidence_bytes:
@@ -959,27 +931,21 @@ def _store_evidence_file(
             code="dispute_evidence_too_large",
             max_evidence_bytes=policy.max_evidence_bytes,
         )
-    matches = (
-        image_bytes_match_extension(body, ext)
-        if is_photo
-        else _video_bytes_match_extension(body, ext)
-    )
-    if matches and is_photo:
-        try:
-            body = jpeg_without_metadata(body)
-            ext, content_type = "jpg", "image/jpeg"
-        except ImageRejected:
-            matches = False
-    if not body or not matches:
+    try:
+        if not image_bytes_match_extension(body, ext):
+            raise ImageRejected("Image format mismatch")
+        body = jpeg_without_metadata(body)
+    except ImageRejected as exc:
         raise DisputeError(
-            "That file is not a valid image or video of the declared type.",
+            "Choose a valid still photo.",
             code="dispute_evidence_content_mismatch",
-        )
+        ) from exc
 
     # Dispute evidence is Django's own private media, never the KYC bucket:
     # that one belongs to the Go KYC service's credential.
     bucket = storage_for("dispute").require_bucket()
-    key = make_key(f"disputes/{dispute.pk}", ext)
+    key = make_key(f"disputes/{dispute.pk}", "jpg")
+    content_type = "image/jpeg"
     put_object(bucket=bucket, key=key, body=body, content_type=content_type)
     return _StoredFile(
         bucket=bucket,
@@ -1004,12 +970,8 @@ def add_evidence(
     surface as a sender complaining -- and nobody else. Evidence is
     append-only, so nothing here edits or replaces a row.
 
-    No Deal lock is taken. Evidence moves no money, and holding the aggregate
-    across an object-store upload would block every other writer on this Deal
-    for the length of a phone's video upload. The item budget is therefore
-    checked before and after the upload rather than under a lock: the worst a
-    lost race can produce is one item over the cap, and the alternative costs a
-    real invariant to defend a policy limit.
+    Upload without holding database locks. Serialize the final state and
+    budget checks with resolution and other submissions on the dispute row.
     """
 
     dispute = Dispute.objects.select_related("deal").get(pk=dispute_id)
@@ -1018,15 +980,10 @@ def add_evidence(
         raise NotAuthorized(
             "Only a party to this delivery can add evidence to its dispute."
         )
-    if dispute.status not in Dispute.ACTIVE_STATUSES:
+    _assert_accepting_evidence(dispute)
+    if kind not in EVIDENCE_SUBMISSION_KINDS:
         raise DisputeError(
-            "This dispute is no longer accepting evidence.",
-            code="dispute_not_active",
-            dispute_status=dispute.status,
-        )
-    if kind not in DisputeEvidence.Kind.values:
-        raise DisputeError(
-            "Evidence must be text, a photo or a video.",
+            "Add a note or a photo.",
             code="dispute_evidence_kind_invalid",
         )
 
@@ -1043,47 +1000,53 @@ def add_evidence(
                 code="dispute_evidence_text_required",
             )
     else:
-        stored = _store_evidence_file(
-            dispute=dispute, kind=kind, upload=upload, policy=policy
-        )
+        stored = _store_evidence_photo(dispute=dispute, upload=upload, policy=policy)
 
-    with transaction.atomic():
-        # Re-checked after the upload. An orphaned object in a private bucket is
-        # a cheaper failure than a lock held across the network.
-        _assert_evidence_budget(dispute, policy)
-        evidence = DisputeEvidence.objects.create(
-            dispute=dispute,
-            submitted_by_id=actor_id,
-            kind=kind,
-            text=body_text,
-            storage_bucket=stored.bucket if stored else "",
-            storage_key=stored.key if stored else "",
-            content_type=stored.content_type if stored else "",
-            size_bytes=stored.size_bytes if stored else None,
-            content_sha256=stored.sha256 if stored else "",
-        )
-        _dispute_event(
-            dispute,
-            DisputeEvent.Kind.EVIDENCE_ADDED,
-            {
-                "evidence_id": evidence.pk,
-                "evidence_kind": evidence.kind,
-                "content_type": evidence.content_type,
-                "size_bytes": evidence.size_bytes,
-                "content_sha256": evidence.content_sha256,
-            },
-            actor_id=actor_id,
-        )
-        lifecycle.record_event(
-            deal,
-            DealEvent.Kind.DISPUTE_EVIDENCE_ADDED,
-            {
-                "dispute_id": dispute.pk,
-                "evidence_id": evidence.pk,
-                "evidence_kind": evidence.kind,
-            },
-            actor_id=actor_id,
-        )
+    try:
+        with transaction.atomic():
+            dispute = Dispute.objects.select_for_update(no_key=True).get(pk=dispute_id)
+            _assert_accepting_evidence(dispute)
+            _assert_evidence_budget(dispute, policy)
+            evidence = DisputeEvidence.objects.create(
+                dispute=dispute,
+                submitted_by_id=actor_id,
+                kind=kind,
+                text=body_text,
+                storage_bucket=stored.bucket if stored else "",
+                storage_key=stored.key if stored else "",
+                content_type=stored.content_type if stored else "",
+                size_bytes=stored.size_bytes if stored else None,
+                content_sha256=stored.sha256 if stored else "",
+            )
+            _dispute_event(
+                dispute,
+                DisputeEvent.Kind.EVIDENCE_ADDED,
+                {
+                    "evidence_id": evidence.pk,
+                    "evidence_kind": evidence.kind,
+                    "content_type": evidence.content_type,
+                    "size_bytes": evidence.size_bytes,
+                    "content_sha256": evidence.content_sha256,
+                },
+                actor_id=actor_id,
+            )
+            lifecycle.record_event(
+                deal,
+                DealEvent.Kind.DISPUTE_EVIDENCE_ADDED,
+                {
+                    "dispute_id": dispute.pk,
+                    "evidence_id": evidence.pk,
+                    "evidence_kind": evidence.kind,
+                },
+                actor_id=actor_id,
+            )
+    except DisputeError:
+        if stored:
+            try:
+                store_for_bucket(stored.bucket, default="dispute").delete(stored.key)
+            except Exception:  # noqa: BLE001 - preserve the submission error
+                logger.error("dispute.rejected_upload_cleanup_failed dispute=%s", dispute_id)
+        raise
     return evidence
 
 
@@ -1100,9 +1063,16 @@ def evidence_download_url(*, evidence_id: int, actor_id: int, is_staff: bool) ->
         pk=evidence_id
     )
     deal = evidence.dispute.deal
-    if not is_staff and actor_id not in (deal.sender_id, deal.traveler_id):
+    if is_staff:
+        reviewer = users_with_admin_permission("view_evidence").filter(pk=actor_id).first()
+        if not reviewer or not has_admin_permission(reviewer, "view_disputes"):
+            raise NotAuthorized("Private evidence access is required.")
+        refuse_own_subject(actor_id, deal.sender_id, deal.traveler_id)
+    elif actor_id not in (deal.sender_id, deal.traveler_id):
         raise NotAuthorized("This evidence belongs to someone else's delivery.")
-    if evidence.media_deleted_at is not None:
+    from apps.core.case_retention import delivery_media_expired
+
+    if evidence.media_deleted_at is not None or delivery_media_expired(deal=deal, staff_review=is_staff):
         raise EvidenceDeleted("This file was deleted after the retention period.")
     if not evidence.storage_key:
         raise DisputeError(

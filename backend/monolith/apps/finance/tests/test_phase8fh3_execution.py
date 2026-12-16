@@ -241,6 +241,7 @@ class TestSourceFunding:
             order=capture.order,
             attempt=capture,
             amount_eur_cents=7000,
+            provider_amount_minor=7000,
             provider="stripe",
             provider_mode="test",
             idempotency_key="refund-most-of-it",
@@ -526,7 +527,7 @@ class TestBankPayoutFailure:
         scenario = self._scenario
         gateway.payout_status = "pending"
         admin_retry_bank_payout(
-            actor=scenario.admin,
+            reason="Destination corrected", actor=scenario.admin,
             payout_id=payout.pk,
             expected_state_version=payout.state_version,
         )
@@ -554,6 +555,47 @@ class TestBankPayoutFailure:
         state = balances(payout.deal_id)
         assert state[LedgerAccount.CONNECT_FUNDS] == 6000
         assert state[LedgerAccount.PAYOUT_IN_TRANSIT] == 0
+        assert_balanced(payout.deal_id)
+
+        from django.core.exceptions import PermissionDenied
+
+        from apps.admin_panel.models import AdminAuditLog
+        from apps.admin_panel.permissions import assign_admin_roles
+        from apps.finance.payout_execution import admin_retry_bank_payout
+        from .test_r4_bank_events import _completed_job, _assert_rearmed
+
+        assert payout.block_reason == "bank_payout_rejected"
+        assert payout.next_action_at is None
+        with pytest.raises(PayoutBlocked):
+            drive(payout, gateway)
+        assert len(gateway.names("create_bank_payout")) == 1
+        scenario = world[0]
+        args = dict(payout_id=payout.pk, expected_state_version=payout.state_version)
+        job = _completed_job("payout_execute", payout.pk, {"payout_id": payout.pk})
+        for actor in (scenario.sender, scenario.traveler):
+            actor.is_staff = True
+            actor.save(update_fields=["is_staff"])
+            assign_admin_roles(actor, ["finance"])
+            with pytest.raises(PermissionDenied):
+                admin_retry_bank_payout(actor=actor, reason="Reviewed", **args)
+        with pytest.raises(PayoutBlocked, match="reason"):
+            admin_retry_bank_payout(actor=scenario.admin, reason="  ", **args)
+        # A stale authenticated staff instance cannot restore revoked authority.
+        admins = type(scenario.admin).objects.filter(pk=scenario.admin.pk)
+        admins.update(is_active=False)
+        with pytest.raises(PermissionDenied):
+            admin_retry_bank_payout(actor=scenario.admin, reason="Reviewed", **args)
+        admins.update(is_active=True)
+        assert not AdminAuditLog.objects.filter(action="payout.bank_payout_retry").exists()
+        admin_retry_bank_payout(actor=scenario.admin, reason="Bank confirmed correction", **args)
+        _assert_rearmed(job)
+        audit = AdminAuditLog.objects.get(action="payout.bank_payout_retry")
+        assert audit.actor == scenario.admin and audit.reason == "Bank confirmed correction"
+        assert audit.before == {"status": "failed", "block_reason": "bank_payout_rejected"}
+        assert audit.after["block_reason"] == "" and audit.after["status"] == "processing"
+        drive(payout, gateway)
+        assert len(gateway.names("create_bank_payout")) == 2
+        assert len(gateway.names("create_transfer")) == 1
         assert_balanced(payout.deal_id)
 
     def test_a_late_return_after_paid_preserves_history_and_restores_the_debt(
@@ -819,6 +861,143 @@ class TestWorker:
         # Terminal, not retried: a second POST is exactly what must not happen.
         assert job.status == ScheduledJob.Status.FAILED
         assert len(gateway.names("create_transfer")) == 1
+
+    def test_sweep_reaches_payouts_after_the_first_page(self, world, monkeypatch):
+        from apps.finance.payout_sweeper import sweep_reconciliation
+        from . import payout_execution_harness as harness
+
+        _, first, _, _ = world
+        first_gateway = FakeConnect()
+        drive(first, first_gateway, times=2)
+        first_gateway.payout_status = "paid"
+        reconcile_payout(first.pk, gateway=first_gateway)
+        monkeypatch.setattr(harness, "CONNECTED", "acct_test_second")
+        _, second, _, _ = build_stripe_payout(prefix="second-payout")
+        drive(second, FakeConnect(reference_prefix="second"), times=2)
+        ScheduledJob.objects.filter(kind="payout_reconcile").delete()
+        assert sweep_reconciliation(limit=1) == 2
+        keys = ScheduledJob.objects.filter(kind="payout_reconcile").values_list("key", flat=True)
+        assert set(keys) == {f"payout_reconcile:{p.pk}" for p in (first, second)}
+
+    def test_stale_acceptance_and_poll_cannot_rewind_reversals(self, world):
+        from dataclasses import replace
+        from apps.finance.payout_reconciliation import apply_transfer_accepted, apply_transfer_observation
+
+        _, payout, _, _ = world
+        gateway = FakeConnect()
+        drive(payout, gateway)
+        operation = PayoutProviderOperation.objects.get(kind="transfer_create")
+        original = gateway.retrieve_transfer(operation.provider_object_id)
+        partial = replace(original, amount_reversed_minor=1000)
+        assert apply_transfer_observation(operation, partial) == "transfer_reversed"
+        operation.refresh_from_db()
+        generation = operation.observation_generation
+        apply_transfer_accepted(operation, original)
+        assert apply_transfer_observation(operation, original) == "superseded_by_newer_observation"
+        operation.refresh_from_db()
+        assert operation.amount_reversed_minor == 1000
+        assert operation.observation_generation == generation
+        assert balances(payout.deal_id)[LedgerAccount.CONNECT_FUNDS] == 5000
+        higher = replace(original, amount_reversed_minor=1500)
+        apply_transfer_accepted(operation, higher)
+        assert apply_transfer_observation(operation, higher) == "transfer_observed"
+        assert balances(payout.deal_id)[LedgerAccount.CONNECT_FUNDS] == 4500
+        assert_balanced(payout.deal_id)
+
+    def test_higher_reversal_survives_observations_that_finish_out_of_order(self, world):
+        from dataclasses import replace
+        from apps.finance.payout_reconciliation import apply_transfer_accepted, apply_transfer_observation
+
+        _, payout, _, _ = world
+        gateway = FakeConnect()
+        drive(payout, gateway)
+        operation = PayoutProviderOperation.objects.get(kind="transfer_create")
+        original = gateway.retrieve_transfer(operation.provider_object_id)
+        later = timezone.now() + timedelta(seconds=10)
+        PayoutProviderOperation.objects.filter(pk=operation.pk).update(last_observed_at=later)
+        assert apply_transfer_observation(operation, original) == "superseded_by_newer_observation"
+        higher = replace(original, amount_reversed_minor=1000)
+        assert apply_transfer_observation(operation, higher) == "transfer_reversed"
+        operation.refresh_from_db()
+        assert operation.last_observed_at == later
+        apply_transfer_accepted(operation, replace(original, amount_reversed_minor=1500))
+        operation.refresh_from_db()
+        assert operation.last_observed_at == later
+        assert operation.amount_reversed_minor == 1500
+        assert balances(payout.deal_id)[LedgerAccount.CONNECT_FUNDS] == 4500
+        assert_balanced(payout.deal_id)
+
+    def test_ten_sweeps_do_not_postpone_a_pending_reconcile(self, world, monkeypatch):
+        from apps.finance import payout_reconciliation
+        from apps.finance.jobs import claim_due_jobs, run_job
+        from apps.finance.payout_sweeper import sweep_reconciliation
+
+        _, payout, _, _ = world
+        gateway = FakeConnect()
+        drive(payout, gateway, times=2)
+        gateway.payout_status = "paid"
+        monkeypatch.setattr(payout_reconciliation, "get_connect_gateway", lambda: gateway)
+        ScheduledJob.objects.all().delete()
+        start = timezone.now()
+        now = start
+        monkeypatch.setattr(timezone, "now", lambda: now)
+        assert sweep_reconciliation() == 1
+        job = ScheduledJob.objects.get(key=f"payout_reconcile:{payout.pk}")
+        due = start + timedelta(minutes=5)
+        assert job.run_at == due
+        for tick in range(1, 11):
+            now = start + timedelta(seconds=30 * tick)
+            assert sweep_reconciliation() == 0
+            job.refresh_from_db()
+            assert job.status == ScheduledJob.Status.PENDING
+            assert job.run_at == due
+        assert not claim_due_jobs(limit=1, at=due - timedelta(microseconds=1))
+        [claimed] = claim_due_jobs(limit=1, at=due)
+        assert claimed.pk == job.pk
+        run_job(claimed)
+        payout.refresh_from_db()
+        assert payout.status == Payout.Status.PAID
+
+    def test_execution_sweep_respects_pending_balance_wait(self, world):
+        from apps.finance.payout_sweeper import sweep_execution
+
+        _, payout, _, _ = world
+        later = timezone.now() + timedelta(hours=1)
+        job, _ = ScheduledJob.objects.update_or_create(
+            key=f"payout_execute:{payout.pk}",
+            defaults={
+                "kind": "payout_execute", "payload": {"payout_id": payout.pk},
+                "status": "pending", "run_at": later, "attempts": 2,
+                "last_error_code": "connected_balance_pending",
+            },
+        )
+        assert sweep_execution() == 0
+        job.refresh_from_db()
+        assert job.status == ScheduledJob.Status.PENDING
+        assert job.run_at == later and job.attempts == 2
+        assert job.last_error_code == "connected_balance_pending"
+
+    def test_the_sweeper_revives_a_failed_job_once(self, world):
+        from apps.finance.payout_sweeper import sweep_execution
+
+        _, payout, _, _ = world
+        job, _ = ScheduledJob.objects.update_or_create(
+            key=f"payout_execute:{payout.pk}",
+            defaults={
+                "kind": "payout_execute", "payload": {"payout_id": payout.pk},
+                "status": "failed", "run_at": timezone.now() - timedelta(hours=1),
+                "attempts": 32,
+            },
+        )
+        assert sweep_execution() == 1
+        job.refresh_from_db()
+        assert job.status == ScheduledJob.Status.PENDING and job.attempts == 0
+        revived_at = job.run_at
+        # The revived job is now live: a second pass neither re-arms nor moves it.
+        assert sweep_execution() == 0
+        job.refresh_from_db()
+        assert job.status == ScheduledJob.Status.PENDING and job.run_at == revived_at
+        assert ScheduledJob.objects.filter(key=job.key).count() == 1
 
     def test_the_sweeper_rearms_lost_work(self, world):
         _, payout, _, _ = world
@@ -1114,7 +1293,7 @@ class TestAdminSurface:
         for call in (
             lambda: admin_refresh_payout(actor=scenario.admin, payout_id=payout.pk),
             lambda: admin_retry_bank_payout(
-                actor=scenario.admin,
+                reason="Destination corrected", actor=scenario.admin,
                 payout_id=payout.pk,
                 expected_state_version=payout.state_version,
             ),
@@ -1136,7 +1315,7 @@ class TestAdminSurface:
         payout.refresh_from_db()
         with pytest.raises(PayoutBlocked) as caught:
             admin_retry_bank_payout(
-                actor=scenario.admin,
+                reason="Destination corrected", actor=scenario.admin,
                 payout_id=payout.pk,
                 expected_state_version=payout.state_version,
             )
@@ -1153,14 +1332,14 @@ class TestAdminSurface:
         payout.refresh_from_db()
         with pytest.raises(PayoutBlocked) as caught:
             admin_retry_bank_payout(
-                actor=scenario.admin,
+                reason="Destination corrected", actor=scenario.admin,
                 payout_id=payout.pk,
                 expected_state_version=payout.state_version - 1,
             )
         assert caught.value.code == "state_conflict"
         assert (
             admin_retry_bank_payout(
-                actor=scenario.admin,
+                reason="Destination corrected", actor=scenario.admin,
                 payout_id=payout.pk,
                 expected_state_version=payout.state_version,
             )

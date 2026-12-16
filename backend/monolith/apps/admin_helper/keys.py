@@ -114,7 +114,9 @@ def issue_key(*, admin, kind: str, request) -> IssuedKey:
         # the one-live-key constraint. A two-step reset takes the same lock
         # first, so a creation never slips past one: if the reset won, it
         # ended this session and the check below refuses.
-        get_user_model().objects.select_for_update().only("pk").get(pk=admin.pk)
+        current = get_user_model().objects.select_for_update().get(pk=admin.pk)
+        if not has_admin_access(current):
+            raise PermissionDenied("Only staff with console access have helper keys.")
         if two_step_required() and not _session_alive(request):
             raise _stale_code()
         # The switch, read again under the lock an activation also needs: a
@@ -303,8 +305,7 @@ def _stop_live(keys, *, reason: str, at: datetime) -> tuple[list[AdminHelperKey]
 def stop_all_keys(admin, *, reason: str) -> int:
     """Stop every live key of ``admin`` and return how many stopped.
 
-    For a two-step reset, inside its transaction: the reset's own audit row
-    records the number, so no row is written here.
+    Called inside the reset or access change transaction. Its audit row records the count.
     """
 
     live, _expired = _stop_live(

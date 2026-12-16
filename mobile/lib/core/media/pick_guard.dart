@@ -59,6 +59,7 @@ enum PickPurpose {
   itemPhoto,
   payoutCheque,
   disputeEvidence,
+  problemPhoto,
 }
 
 /// The one `ImagePicker` of the app, as a provider: the seam a test replaces

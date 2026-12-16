@@ -9,19 +9,26 @@ helper's audit rows carry ``{"via": "ai_helper", "key", "prepared_action"}``.
 
 from __future__ import annotations
 
+from datetime import timedelta
+from uuid import uuid4
+
 import pytest
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.admin_helper import actions
 from apps.admin_helper.models import PreparedAction
 from apps.admin_panel import staff_actions
 from apps.admin_panel.permissions import AdminRole
 from apps.admin_panel.tests.two_step_helpers import staff_login
+from apps.deals.models import Deal
 from apps.discovery.profiles import set_profile_hidden
 from apps.ratings.moderation import decide
 from apps.trips.services import pause_journey
+
+from apps.finance.tests.factories import refundable_deposit
 
 from .l16_support import API, REASON, confirm, effect, post_action, sea_crossing
 from .test_l15_keys import PAGES
@@ -38,6 +45,7 @@ class SameAsTheConsoleTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.world = build_world(prefix="l16-same")
+        cls.world.payment = refundable_deposit("l16-same-free")
         cls.owner = make_staff("same-owner@example.test", AdminRole.SUPER_ADMIN)
 
     def setUp(self):
@@ -137,7 +145,7 @@ class SameAsTheConsoleTests(TestCase):
         console, helper = self.assert_same(
             self.by_console(
                 reverse("admin_console:refund-new", args=(payment.pk,)),
-                {"amount_eur": "1.00", "reason": "admin", "confirm": "on"},
+                {"amount_eur": "1.00", "reason": "admin", "confirm": "on", "request_id": uuid4()},
             ),
             self.by_helper(
                 "refund.request", "payment", payment.pk,
@@ -177,6 +185,9 @@ class SameAsTheConsoleTests(TestCase):
 
     def test_deal_record_no_show(self):
         deal = self.world.deal
+        Deal.objects.filter(pk=deal.pk).update(
+            agreed_pickup_at=timezone.now() - timedelta(minutes=1)
+        )
         self.assert_same(
             self.by_console(
                 reverse("admin_console:deal-no-show", args=(deal.pk,)),
@@ -349,7 +360,7 @@ def test_payout_retry_is_the_console_retry(settings):
     def by_console():
         reply = console_client.post(
             reverse("admin_console:payout-detail", args=(payout.pk,)),
-            {"action": "retry_bank", "expected_state_version": payout.state_version},
+            {"action": "retry_bank", "expected_state_version": payout.state_version, "reason": REASON},
         )
         assert reply.status_code == 302
 

@@ -335,6 +335,95 @@ void main() {
       'front': MultipartFile.fromBytes([1, 2, 3], filename: 'front.jpg'),
     });
 
+    test(
+      'a refused upload retries once with fresh streams and the same key',
+      () async {
+        final backend = await signedInWith(
+          accessExpiringIn(const Duration(minutes: 4)),
+        );
+        var uploads = 0;
+        backend.handle(
+          'POST',
+          '/upload',
+          (_) => ++uploads == 1
+              ? const FakeResponse(401)
+              : const FakeResponse(201, {'ok': true}),
+        );
+        final api = apiClientFor(backend);
+        addTearDown(() => api.raw.close(force: true));
+        final body = form()
+          ..fields.add(const MapEntry('idempotency_key', 'once'));
+
+        expect(await api.upload('/upload', form: body), {'ok': true});
+
+        expect(backend.requests.map((r) => r.path), [
+          '/upload',
+          '/api/auth/refresh',
+          '/upload',
+        ]);
+        final uploadsSent = backend.to('POST', '/upload');
+        expect(
+          uploadsSent.last.headers['Authorization'],
+          'Bearer ${fakeToken('sid-a', 'rotated')}',
+        );
+        expect(uploadsSent.last.body, uploadsSent.first.body);
+        expect(uploadsSent.last.body['idempotency_key'], 'once');
+        expect(uploadsSent.last.body['front__filename'], 'front.jpg');
+      },
+    );
+
+    test('a failed proactive refresh never starts the upload', () async {
+      final backend = await signedInWith(
+        accessExpiringIn(const Duration(seconds: 5)),
+      );
+      backend.on('POST', '/api/auth/refresh', const FakeResponse(503));
+      final api = apiClientFor(backend);
+      addTearDown(() => api.raw.close(force: true));
+
+      await expectLater(
+        api.upload('/upload', form: form()),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.kind,
+            'kind',
+            ApiFailureKind.server,
+          ),
+        ),
+      );
+      expect(backend.to('POST', '/upload'), isEmpty);
+      expect(backend.session.current?.sid, 'sid-a');
+    });
+
+    test(
+      'a transport failure after sending never retries the upload',
+      () async {
+        final backend = await signedInWith(
+          accessExpiringIn(const Duration(minutes: 4)),
+        );
+        backend.handle(
+          'POST',
+          '/upload',
+          (r) => throw DioException(
+            type: DioExceptionType.receiveTimeout,
+            requestOptions: RequestOptions(path: r.path),
+          ),
+        );
+        final api = apiClientFor(backend);
+        addTearDown(() => api.raw.close(force: true));
+        await expectLater(
+          api.upload('/upload', form: form()),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.kind,
+              'kind',
+              ApiFailureKind.timeout,
+            ),
+          ),
+        );
+        expect(backend.requests.map((r) => r.path), ['/upload']);
+      },
+    );
+
     test('renews a token about to expire before sending', () async {
       final backend = await signedInWith(
         accessExpiringIn(const Duration(seconds: 30)),

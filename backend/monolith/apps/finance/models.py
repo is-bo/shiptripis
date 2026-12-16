@@ -522,6 +522,8 @@ class PaymentAttempt(models.Model):
     operational_resolution_reason = models.CharField(
         max_length=500, blank=True, default=""
     )
+    operational_return_reference = models.CharField(max_length=128, blank=True, default="")
+    operational_returned_amount_minor = models.PositiveBigIntegerField(null=True, blank=True)
 
     expires_at = models.DateTimeField(null=True, blank=True)
     succeeded_at = models.DateTimeField(null=True, blank=True)
@@ -602,6 +604,16 @@ class PaymentAttempt(models.Model):
                     )
                 ),
                 name="fin_attempt_resolution_complete",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(operational_resolution="returned", operational_returned_amount_minor__isnull=False,
+                      operational_returned_amount_minor=F("provider_amount_minor"))
+                    & ~Q(operational_return_reference="")
+                    | ~Q(operational_resolution="returned")
+                    & Q(operational_return_reference="", operational_returned_amount_minor__isnull=True)
+                ),
+                name="fin_attempt_return_evidence",
             ),
         ]
 
@@ -752,6 +764,8 @@ class PaymentRefund(models.Model):
         DISPUTE_RESOLUTION = "dispute_resolution", "Dispute resolution"
         NO_SHOW = "no_show", "Verified no-show"
 
+    STAFF_REASONS = (Reason.ADMIN,)
+
     order = models.ForeignKey(
         PaymentOrder, on_delete=models.PROTECT, related_name="refunds"
     )
@@ -759,6 +773,7 @@ class PaymentRefund(models.Model):
         PaymentAttempt, on_delete=models.PROTECT, related_name="refunds"
     )
     amount_eur_cents = models.PositiveBigIntegerField(validators=[MinValueValidator(1)])
+    provider_amount_minor = models.PositiveBigIntegerField()
     provider = models.CharField(max_length=16, choices=PaymentProvider.choices)
     provider_refund_id = models.CharField(max_length=255, blank=True, default="")
     #: The provider's last authoritative answer: "" (none yet), Stripe's
@@ -819,6 +834,10 @@ class PaymentRefund(models.Model):
             models.CheckConstraint(
                 condition=Q(amount_eur_cents__gt=0),
                 name="fin_refund_amount_positive",
+            ),
+            models.CheckConstraint(
+                condition=Q(provider_amount_minor__gte=1),
+                name="fin_refund_provider_positive",
             ),
             # A manually settled refund must carry its evidence: who sent it and
             # under what reference. Provider-settled refunds carry the provider
@@ -1468,6 +1487,7 @@ class ScheduledJob(models.Model):
         DISCOVERY_ROUTE_ALERTS = "discovery_route_alerts", "Discovery route alerts"
         # --- L5A progress reminders ---
         LEG_REMINDER = "leg_reminder", "Leg progress reminder"
+        JOURNEY_CANCEL_MATCHES = "journey_cancel_matches", "Close cancelled journey matches"
         # --- L9A schedule changes ---
         SCHEDULE_CHANGE_SETTLE = "schedule_change_settle", "Schedule change settle"
         # --- L12A proposal deadlines ---

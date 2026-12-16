@@ -255,14 +255,14 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
             label: l.depositWholeAmount,
             tone: StatusTone.neutral,
           ),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
         ] else if (suggestedTotal != null) ...[
           MoneyHero(
             amount: suggestedTotal,
             label: l.depositSuggestedTotal,
             tone: StatusTone.neutral,
           ),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
         ],
 
         _DepositGuidance(
@@ -384,7 +384,7 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                   label: l.depositRemainingBalance,
                   value: Text(
                     Money.eurCents(remainingBalanceCents).format(locale),
-                    style: TextStyle(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: remainingBalanceCents == 0
                           ? context.colors.success
@@ -408,7 +408,7 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
         const SizedBox(height: AppSpace.lg),
 
         InfoNotice(message: l.depositRefundNote, icon: Icons.undo_rounded),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
 
         AppButton(
           label: l.depositPayAction,
@@ -481,7 +481,7 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
       tone: StatusTone.good,
       icon: Icons.savings_outlined,
     ),
-    const SizedBox(height: AppSpace.xl),
+    const SizedBox(height: AppSpace.lg),
   ];
 
   Widget _paid(

@@ -142,7 +142,7 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
                         ),
                       ),
                       const SliverToBoxAdapter(
-                        child: SizedBox(height: AppSpace.xl),
+                        child: SizedBox(height: AppSpace.lg),
                       ),
                       if (visible.isEmpty && !(history?.hasMore ?? false))
                         SliverToBoxAdapter(child: _emptyFor(context, _filter))
@@ -402,7 +402,6 @@ class _NegotiationRow extends StatelessWidget {
                   semanticPrefix: perspective.isSender
                       ? l.moneyYouPay
                       : l.moneyYouReceive,
-                  size: 14,
                 ),
               ],
             ),

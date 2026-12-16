@@ -19,11 +19,15 @@ build/
 !.env.example
 *.pem
 *.key
+app-secrets.json
+infra/vps/app-secrets.json
 
 # Logs
 *.log
 
 # AI
+CLAUDE.local.md
+/audit/
 .claude/*
 !.claude/skills/
 .agentbridge/

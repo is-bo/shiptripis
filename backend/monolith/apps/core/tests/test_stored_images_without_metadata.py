@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 
+from botocore.exceptions import EndpointConnectionError, ReadTimeoutError
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -230,6 +231,22 @@ class StoredImagesWithoutMetadataTests(AcceptanceWorld, TestCase):
                 yield name, getattr(self, method), refusal
 
     # -- the cases -------------------------------------------------------------
+
+    def test_dispute_upload_storage_failures_are_retryable_and_private(self):
+        dispute = self.dispute()
+        path = reverse("disputes-evidence", args=(dispute.pk,))
+        for error in (EndpointConnectionError, ReadTimeoutError):
+            with self.subTest(error=error), patch(
+                "apps.disputes.services.put_object", side_effect=error(endpoint_url="private-host")
+            ):
+                upload = SimpleUploadedFile("proof.jpg", photo_with_gps(), content_type="image/jpeg")
+                response = api(self.sender).post(
+                    path, {"kind": "photo", "file": upload}, format="multipart"
+                )
+                assert response.status_code == 503
+                assert response.data["code"] == "dispute_evidence_unavailable"
+                assert "private-host" not in str(response.data)
+                assert not dispute.evidence.exists()
 
     def test_a_photo_with_a_gps_position_is_stored_without_it(self):
         source = photo_with_gps()

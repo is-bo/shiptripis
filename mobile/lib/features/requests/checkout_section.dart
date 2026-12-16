@@ -1028,7 +1028,6 @@ class _GuestLinkAction extends ConsumerWidget {
 
 String? _paymentOptionsReason(L l, String? code) => switch (code) {
   'payout_preference_required' => l.paymentPayoutPreferenceRequired,
-  'payout_account_required' => l.paymentPayoutAccountRequired,
   'payout_profiles_disabled' => l.paymentPayoutProfilesDisabled,
   'payment_currency_not_accepted' => l.paymentCurrencyNotAccepted,
   'funding_route_unavailable' => l.paymentFundingRouteUnavailable,
@@ -1140,12 +1139,12 @@ class _ProviderTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(top: AppSpace.xs),
                 child: Icon(
                   option.provider == PaymentProviderId.chargily
                       ? Icons.account_balance_rounded
                       : Icons.credit_card_rounded,
-                  size: 22,
+                  size: AppIconSize.large,
                   color: enabled ? c.textSecondary : c.textTertiary,
                 ),
               ),
@@ -1178,7 +1177,7 @@ class _ProviderTile extends StatelessWidget {
                         ],
                       ],
                     ),
-                    const SizedBox(height: AppSpace.xxs),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       subtitle,
                       style: text.bodySmall?.copyWith(
@@ -1186,14 +1185,14 @@ class _ProviderTile extends StatelessWidget {
                       ),
                     ),
                     if (enabled && equivalence.isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xxs),
+                      const SizedBox(height: AppSpace.xs),
                       Text(
                         equivalence,
                         style: text.bodySmall?.copyWith(color: c.textTertiary),
                       ),
                     ],
                     if (enabled && option.rateIsIndicative) ...[
-                      const SizedBox(height: AppSpace.xxs),
+                      const SizedBox(height: AppSpace.xs),
                       Text(
                         l.paymentRailRateLocked,
                         style: text.labelSmall?.copyWith(color: c.textTertiary),
@@ -1204,18 +1203,18 @@ class _ProviderTile extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.md),
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(top: AppSpace.xs),
                 child: enabled
                     ? Icon(
                         isSelected
                             ? Icons.radio_button_checked_rounded
                             : Icons.radio_button_unchecked_rounded,
-                        size: 21,
+                        size: AppIconSize.medium,
                         color: isSelected ? c.brandInk : c.hairlineStrong,
                       )
                     : Icon(
                         Icons.block_rounded,
-                        size: 19,
+                        size: AppIconSize.medium,
                         color: c.textTertiary,
                       ),
               ),

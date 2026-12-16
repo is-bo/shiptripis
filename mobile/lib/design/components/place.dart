@@ -185,7 +185,10 @@ class IataBadge extends StatelessWidget {
       label: code.split('').join(' '),
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.xs,
+          vertical: AppSpace.xs,
+        ),
         decoration: BoxDecoration(
           color: c.surfaceSunken,
           borderRadius: AppRadius.rXs,
@@ -195,7 +198,7 @@ class IataBadge extends StatelessWidget {
           textDirection: TextDirection.ltr,
           child: Text(
             code.toUpperCase(),
-            style: AppTypography.monoLabel(context, color: tint, size: 11),
+            style: AppTypography.dataLabel(context, color: tint),
           ),
         ),
       ),
@@ -292,7 +295,7 @@ class CountryChoiceTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: AppRadius.rXs,
                     child: SizedBox(
                       height: 16,
                       width: 24,
@@ -310,7 +313,11 @@ class CountryChoiceTile extends StatelessWidget {
                   ),
                   if (selected) ...[
                     const SizedBox(width: AppSpace.sm),
-                    Icon(Icons.check_rounded, size: 16, color: c.textOnInverse),
+                    Icon(
+                      Icons.check_rounded,
+                      size: AppIconSize.small,
+                      color: c.textOnInverse,
+                    ),
                   ],
                 ],
               ),
@@ -375,16 +382,15 @@ class PlaceResultRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: AppSpace.xxs),
+                    const SizedBox(height: AppSpace.xs),
                     Row(
                       children: [
                         if (place.isAirport) ...[
                           Text(
                             l.locationTypeAirport.toUpperCase(),
-                            style: AppTypography.monoLabel(
+                            style: AppTypography.dataLabel(
                               context,
                               color: c.modeFlight,
-                              size: 10,
                             ),
                             maxLines: 1,
                           ),
@@ -414,7 +420,7 @@ class PlaceResultRow extends StatelessWidget {
                 selected
                     ? Icons.check_circle_rounded
                     : Icons.chevron_right_rounded,
-                size: 20,
+                size: AppIconSize.medium,
                 color: selected ? c.brandInk : c.textTertiary,
               ),
             ],
@@ -477,7 +483,7 @@ class PlaceContextStrip extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: AppSpace.xxs),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       place.name,
                       style: text.titleSmall,

@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts import apple_revoke
+from apps.accounts import apple_revoke, google
 from apps.accounts.deletion import (
     BLOCKER_DELIVERIES,
     BLOCKER_JOURNEYS,
@@ -101,6 +101,7 @@ class AccountDeletionTests(AcceptanceWorld, TestCase):
                 "blockers": [],
                 "password_required": True,
                 "apple_authorization_required": False,
+                "google_authorization_required": False,
                 "request": None,
             },
         )
@@ -110,6 +111,26 @@ class AccountDeletionTests(AcceptanceWorld, TestCase):
         self.assertEqual(APIClient().post(DELETION, {}).status_code, 401)
 
     # -- deleting ----------------------------------------------------------
+
+    def test_preservation_orders_protect_the_whole_account_until_the_last_release(self):
+        from apps.core.models import RetentionHold
+
+        holds = [RetentionHold.objects.create(user=self.member, reference=ref) for ref in ("A", "B")]
+        for hold in holds:
+            check = api(self.member).get(DELETION)
+            assert check.data["blockers"] == ["preservation_order"]
+            response = self.delete(self.member, password=PASSWORD)
+            assert response.status_code == 409
+            assert response.data["blockers"] == ["preservation_order"]
+            self.member.refresh_from_db()
+            assert self.member.check_password(PASSWORD)
+            assert self.member.email == "leaving@example.com"
+            assert self.member.phone == "+213555000111"
+            assert self.member.deleted_at is None
+            RetentionHold.objects.filter(pk=hold.pk).update(released_at=timezone.now())
+        assert self.delete(self.member, password=PASSWORD).status_code == 204
+        self.member.refresh_from_db()
+        assert self.member.deleted_at is not None
 
     def test_a_wrong_password_deletes_nothing(self):
         response = self.delete(self.member, password="not-it")
@@ -228,6 +249,55 @@ class AccountDeletionTests(AcceptanceWorld, TestCase):
         self.member.save()
         self.assertFalse(api(self.member).get(DELETION).data["password_required"])
         self.assertEqual(self.delete(self.member).status_code, 204)
+
+    def _only_google(self):
+        self.member.set_unusable_password()
+        self.member.save()
+        return OAuthIdentity.objects.create(user=self.member, provider="google", subject="g-123")
+
+    @patch("apps.accounts.google.verify_id_token")
+    def test_google_only_deletion_requires_recent_proof_of_the_linked_subject(self, verify):
+        self._only_google()
+        check = api(self.member).get(DELETION)
+        assert check.data["google_authorization_required"] and not check.data["password_required"]
+        assert self.delete(self.member).data["code"] == "google_authorization_required"
+        verify.assert_not_called()
+        now = int(timezone.now().timestamp())
+        for bad in (
+            {"iat": now, "sub": "someone-else", "email": self.member.email},
+            {"iat": now - 301, "sub": "g-123"},
+            {"iat": now + 600, "sub": "g-123"},
+            {"iat": "invalid", "sub": "g-123"},
+            {"sub": "g-123"},
+            {"iat": now},
+        ):
+            verify.return_value = bad
+            response = self.delete(self.member, google_id_token="invalid")
+            assert response.status_code == 400
+            assert response.data["code"] == "google_authorization_refused"
+        for failure, status_code in ((google.GoogleAuthError, 400), (google.GoogleAuthUnavailable, 503)):
+            verify.side_effect = failure("secret-token")
+            response = self.delete(self.member, google_id_token="secret-token")
+            assert response.status_code == status_code and b"secret-token" not in response.content
+        self.member.refresh_from_db()
+        assert self.member.is_active and self.member.email == "leaving@example.com"
+        verify.side_effect = None
+        verify.return_value = {"iat": now, "sub": "g-123"}
+        assert self.delete(self.member, google_id_token="fresh").status_code == 204
+        verify.assert_called_with("fresh")
+        assert not OAuthIdentity.objects.filter(user=self.member).exists()
+
+    def test_google_link_changed_while_verifying_cannot_delete_the_account(self):
+        identity = self._only_google()
+
+        def changed(token):
+            OAuthIdentity.objects.filter(pk=identity.pk).update(subject="replacement")
+            return {"iat": int(timezone.now().timestamp()), "sub": "g-123"}
+
+        with patch("apps.accounts.google.verify_id_token", side_effect=changed):
+            assert self.delete(self.member, google_id_token="fresh").status_code == 400
+        self.member.refresh_from_db()
+        assert self.member.is_active and self.member.deleted_at is None
 
     def test_staff_accounts_are_not_deleted_from_the_app(self):
         response = self.delete(self.trust)

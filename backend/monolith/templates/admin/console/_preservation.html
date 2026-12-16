@@ -1,0 +1,32 @@
+{% if preservation.orders %}
+  <section class="st-alert st-alert-bad" aria-label="Active preservation orders">
+    <strong>Preservation order active</strong>
+    <p>Keep the member’s records and all linked case evidence.</p>
+    {% for order in preservation.orders %}
+      <p>Member #{{ order.user_id }}{% if preservation.show_reference %} · {{ order.reference }}{% endif %} · {{ order.created_at|date:"j M Y H:i" }}</p>
+      {% if preservation.editable %}
+        <details>
+          <summary>Lift order {{ order.reference }}</summary>
+          <form method="post" class="st-form" action="{% url 'admin_console:preservation-lift' person.pk order.pk %}">
+            {% csrf_token %}
+            <p>Once all orders are lifted, eligible records can be deleted.</p>
+            <label>Reason for lifting this order <input name="reason" maxlength="500" required></label>
+            <button class="button" type="submit">Lift preservation order</button>
+          </form>
+        </details>
+      {% endif %}
+    {% endfor %}
+  </section>
+{% endif %}
+{% if preservation.editable %}
+  <details class="st-panel">
+    <summary>Place a preservation order</summary>
+    <form method="post" class="st-form" action="{% url 'admin_console:preservation-place' person.pk %}">
+      {% csrf_token %}
+      <p>This prevents account deletion and protects evidence on every linked case. Use the order reference only. The reason stays in the audit log.</p>
+      <label>Order reference <input name="reference" required maxlength="96"></label>
+      <label>Reason <input name="reason" maxlength="500" required></label>
+      <button class="button" type="submit">Place preservation order</button>
+    </form>
+  </details>
+{% endif %}

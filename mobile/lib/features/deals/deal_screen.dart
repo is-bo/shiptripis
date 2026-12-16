@@ -116,7 +116,7 @@ class DealScreen extends ConsumerWidget {
               padding: AppScrollPadding.page(context),
               children: [
                 _StatusHeader(deal: data, perspective: perspective),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 _Urgent(deal: data, isSender: isSender),
 
@@ -126,6 +126,7 @@ class DealScreen extends ConsumerWidget {
 
                 // "The other person did not come", above the code area.
                 NoShowBlock(deal: data),
+                if (!isSender) RefuseParcelAction(dealId: data.id),
 
                 _ArrivalSection(deal: data, isSender: isSender),
 
@@ -137,10 +138,10 @@ class DealScreen extends ConsumerWidget {
                 LifecycleTimeline(
                   steps: _buildSteps(context, data, isSender: isSender),
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 _MoneySection(deal: data, perspective: perspective),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
 
                 _RecipientSection(deal: data, isSender: isSender),
 
@@ -155,7 +156,7 @@ class DealScreen extends ConsumerWidget {
 
                 _RatingSection(deal: data, isSender: isSender),
 
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
                 _SecondaryActions(deal: data, isSender: isSender),
               ],
             );
@@ -347,7 +348,7 @@ class _PostPickupWaiting extends ConsumerWidget {
     final availableAt =
         handover?.deliveryCodeAvailableAt ?? deal.deliveryCodeAvailableAt;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: LockedCodePanel(
         title: l.pickupConfirmedTitle,
         body: isSender
@@ -425,7 +426,7 @@ class _SenderEarlyArrivalNoticeState
 
     final l = L.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: AppCard(
         accent: StatusTone.action,
         child: Column(
@@ -540,7 +541,7 @@ class _ArrivalSectionState extends ConsumerState<_ArrivalSection> {
     // 1. Traveler can report early arrival
     if (!isSender && (arrival?.canReportEarlyArrival ?? false)) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
         child: AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -583,7 +584,7 @@ class _ArrivalSectionState extends ConsumerState<_ArrivalSection> {
     // 2. Traveler waiting for sender confirmation
     if (!isSender && (arrival?.isPendingConfirmation ?? false)) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
         child: InfoNotice(
           title: l.earlyArrivalWaitingSenderTitle,
           message: l.earlyArrivalWaitingSenderBody,
@@ -597,7 +598,7 @@ class _ArrivalSectionState extends ConsumerState<_ArrivalSection> {
     if ((arrival?.isConfirmed ?? false) &&
         widget.deal.deliveryConfirmedAt == null) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
         child: InfoNotice(
           title: l.earlyArrivalConfirmedTitle,
           message: l.earlyArrivalConfirmedBody,
@@ -611,7 +612,7 @@ class _ArrivalSectionState extends ConsumerState<_ArrivalSection> {
     if ((arrival?.isDeclined ?? false) &&
         widget.deal.deliveryConfirmedAt == null) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
         child: InfoNotice(
           title: l.earlyArrivalDeclinedTitle,
           message: l.earlyArrivalDeclinedBody,
@@ -642,7 +643,7 @@ class _RouteSection extends StatelessWidget {
     // now say so rather than leaving a silent gap in the screen.
     if (route == null || route.legs.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -662,7 +663,7 @@ class _RouteSection extends StatelessWidget {
     final live = tracking.isNotEmpty;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -836,7 +837,7 @@ class _HandoverDetails extends StatelessWidget {
                   style: text.titleSmall,
                 ),
                 if (stop.hasWindow) ...[
-                  const SizedBox(height: AppSpace.xxs),
+                  const SizedBox(height: AppSpace.xs),
                   Text(
                     l.journeyHandoverWindow(
                       LocaleFormats.dateTime(
@@ -854,7 +855,7 @@ class _HandoverDetails extends StatelessWidget {
                   ),
                 ],
                 if (stop.note.isNotEmpty) ...[
-                  const SizedBox(height: AppSpace.xxs),
+                  const SizedBox(height: AppSpace.xs),
                   Text(stop.note, style: text.bodyMedium),
                 ],
               ],
@@ -920,7 +921,7 @@ class _Urgent extends StatelessWidget {
     final deadline = deal.fundingDeadline;
     if (deadline != null && isSender) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
         child: InfoNotice(
           message: l.dealFundingDeadline(
             LocaleFormats.dateTime(locale, deadline),
@@ -936,7 +937,7 @@ class _Urgent extends StatelessWidget {
     if (deal.hasActiveDispute) {
       final dispute = deal.dispute!;
       return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
         child: InfoNotice(
           title: disputeStatusCopy(context, dispute.status).label,
           message: l.payoutFrozenBody,
@@ -1010,7 +1011,7 @@ class _ScheduleChangeNotice extends ConsumerWidget {
     };
     if (notice == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: notice,
     );
   }
@@ -1087,7 +1088,7 @@ class _RecipientSection extends StatelessWidget {
     if (!deal.isFunded) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1171,7 +1172,7 @@ class _ProtectionSection extends StatelessWidget {
     final payoutEligibleFrom = payoutFloor?.payoutEligibleFrom;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1267,7 +1268,7 @@ class _DisputeSection extends StatelessWidget {
     final copy = disputeStatusCopy(context, dispute.status);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1348,7 +1349,7 @@ class _RatingSection extends StatelessWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1390,7 +1391,11 @@ class _RevealedRating extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.star_rounded, size: 20, color: c.brandInk),
+              Icon(
+                Icons.star_rounded,
+                size: AppIconSize.medium,
+                color: c.brandInk,
+              ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(

@@ -15,10 +15,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.sessions import write_password
+from apps.accounts.sessions import end_all_sessions, write_password
 
 from .models import AdminAuditLog, AdminInvitation
 from .permissions import (
+    ROLE_PERMISSIONS,
     AdminRole,
     assign_admin_roles,
     has_admin_permission,
@@ -127,21 +128,28 @@ def record_deal_no_show(
     actor,
     deal_id: int,
     party: str,
-    note: str = "",
+    note: str,
     refund_sender: bool | None = None,
 ) -> dict:
-    """The one staff path to a no-show decision (API and console alike).
+    """The one staff path to a no-show decision (API, console and helper alike).
 
     Records it through the existing money rule
     (`apps.deals.cancellation.record_no_show`), writes the audit row, and closes
     the deal's open no-show reports with a reference to that row (spec 12,
     L9A), all in one transaction. A replay of an existing decision changes
-    nothing and writes no second audit row.
+    nothing and writes no second audit row. The note, the audit row's reason,
+    is required.
     """
 
-    from apps.deals.cancellation import record_no_show
+    from apps.deals.cancellation import CancellationError, record_no_show
     from apps.problems.services import close_no_show_reports
 
+    note = (note or "").strip()
+    if not 1 <= len(note) <= 255:
+        raise CancellationError(
+            "A no-show needs a note of 1 to 255 characters.",
+            code="no_show_note_required",
+        )
     with transaction.atomic():
         result = record_no_show(
             deal_id=deal_id,
@@ -169,6 +177,29 @@ def record_deal_no_show(
     return result
 
 
+def _staff_reason(reason: str) -> str:
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError("A reason is required.", code="reason_required")
+    if len(reason) > 500:
+        raise ValidationError("A reason must fit in 500 characters.")
+    return reason
+
+
+def _end_staff_access(user) -> dict:
+    """The caller holds the same user lock as helper key creation and two-step reset."""
+
+    from apps.admin_helper.keys import stop_all_keys
+    from apps.admin_helper.models import AdminHelperKey
+    from .two_step import end_sessions
+
+    end_all_sessions(user)
+    return {
+        "sessions_ended": end_sessions(user.pk),
+        "helper_keys_stopped": stop_all_keys(user, reason=AdminHelperKey.StopReason.ACCESS_REMOVED),
+    }
+
+
 def _require_admin_manager(actor, role: str | None = None):
     if not has_admin_permission(actor, "manage_admins"):
         raise PermissionDenied("Only an administrator with manage_admins may do this.")
@@ -183,6 +214,7 @@ def create_admin_invitation(
     actor,
     email: str,
     role: str,
+    reason: str = "",
     ttl: timedelta = timedelta(hours=24),
     communication_language: str = "en",
 ) -> tuple[AdminInvitation, str]:
@@ -194,6 +226,7 @@ def create_admin_invitation(
 
     normalized_role = normalize_role(role)
     _require_admin_manager(actor, normalized_role)
+    reason = _staff_reason(reason)
     invitation, plaintext = AdminInvitation.issue(
         email=email,
         role=normalized_role,
@@ -220,6 +253,7 @@ def create_admin_invitation(
     record_admin_action(
         actor=actor,
         action="admin_invitation.created",
+        reason=reason,
         target=invitation,
         after={"email": invitation.email, "role": invitation.role, "expires_at": invitation.expires_at.isoformat()},
         metadata={"invitation_id": str(invitation.pk)},
@@ -227,10 +261,11 @@ def create_admin_invitation(
     return invitation, plaintext
 
 
-def revoke_admin_invitation(*, actor, invitation_id) -> AdminInvitation:
+def revoke_admin_invitation(*, actor, invitation_id, reason: str = "") -> AdminInvitation:
     """Revoke an unused invitation and audit the decision."""
 
     _require_admin_manager(actor)
+    reason = _staff_reason(reason)
     with transaction.atomic():
         invitation = AdminInvitation.objects.select_for_update().get(pk=invitation_id)
         was_active = invitation.is_active
@@ -239,6 +274,7 @@ def revoke_admin_invitation(*, actor, invitation_id) -> AdminInvitation:
             record_admin_action(
                 actor=actor,
                 action="admin_invitation.revoked",
+                reason=reason,
                 target=invitation,
                 before={"role": invitation.role, "email": invitation.email},
                 after={"revoked_at": invitation.revoked_at.isoformat()},
@@ -285,6 +321,9 @@ def accept_admin_invitation(
                 raise PermissionDenied(
                     "An existing account must sign in before accepting this invitation."
                 )
+            # A pending invitation cannot bypass the role and access controls.
+            if existing.is_staff or not existing.is_active or existing.is_banned:
+                raise PermissionDenied("Only an active member can join staff by invitation.")
             user = existing
             if full_name:
                 user.full_name = full_name[:120]
@@ -322,37 +361,35 @@ def accept_admin_invitation(
 
 
 @transaction.atomic
-def change_admin_role(*, actor, user_id: int, role: str):
+def change_admin_role(*, actor, user_id: int, role: str, reason: str = ""):
     """Assign one fixed role; callers can never submit arbitrary permissions."""
 
     if not has_admin_permission(actor, "manage_permissions"):
         raise PermissionDenied("Only an administrator with manage_permissions may do this.")
+    reason = _staff_reason(reason)
     normalized_role = normalize_role(role)
     if normalized_role == AdminRole.SUPER_ADMIN and not actor.is_superuser:
         raise PermissionDenied("Only a Super Admin may assign the Super Admin role.")
 
     User = get_user_model()
     user = User.objects.select_for_update(no_key=True).get(pk=user_id)
-    if user.pk == actor.pk and user.is_superuser and normalized_role != AdminRole.SUPER_ADMIN:
+    if user.is_superuser and not actor.is_superuser:
+        raise PermissionDenied("Only a Super Admin may change a Super Admin account.")
+    if user.pk == actor.pk and normalized_role != AdminRole.SUPER_ADMIN:
         raise ValidationError("A Super Admin cannot demote their own active account.")
     before = {
         "roles": user_admin_roles(user),
         "is_staff": user.is_staff,
         "is_superuser": user.is_superuser,
     }
-    assign_admin_roles(
-        user,
-        (normalized_role,),
-        elevate_super_admin=user.is_superuser or normalized_role == AdminRole.SUPER_ADMIN,
-    )
-    # A Super Admin changing another Super Admin to a lesser role is an
-    # explicit demotion, not an accidental side effect of ordinary assignment.
-    if user.pk != actor.pk and normalized_role != AdminRole.SUPER_ADMIN and user.is_superuser:
-        user.is_superuser = False
-        user.save(update_fields=("is_superuser",))
+    assign_admin_roles(user, (normalized_role,), elevate_super_admin=True)
+    old_roles = (AdminRole.SUPER_ADMIN,) if before["is_superuser"] else before["roles"]
+    lost_access = any(ROLE_PERMISSIONS[old] - ROLE_PERMISSIONS[normalized_role] for old in old_roles)
     record_admin_action(
         actor=actor,
         action="admin.role_changed",
+        reason=reason,
+        metadata=_end_staff_access(user) if lost_access else {},
         target=user,
         before=before,
         after={
@@ -365,7 +402,7 @@ def change_admin_role(*, actor, user_id: int, role: str):
 
 
 @transaction.atomic
-def set_admin_access(*, actor, user_id: int, enabled: bool):
+def set_admin_access(*, actor, user_id: int, enabled: bool, reason: str = ""):
     """Enable or disable an existing staff account without changing its role.
 
     Access state and role are deliberately separate: an owner may need to stop
@@ -376,6 +413,7 @@ def set_admin_access(*, actor, user_id: int, enabled: bool):
 
     if not has_admin_permission(actor, "manage_admins"):
         raise PermissionDenied("Administrative staff management permission is required.")
+    reason = _staff_reason(reason)
     User = get_user_model()
     user = User.objects.select_for_update(no_key=True).get(pk=user_id)
     if not user.is_staff:
@@ -391,6 +429,8 @@ def set_admin_access(*, actor, user_id: int, enabled: bool):
         record_admin_action(
             actor=actor,
             action="admin.access_enabled" if enabled else "admin.access_disabled",
+            reason=reason,
+            metadata={} if enabled else _end_staff_access(user),
             target=user,
             before=before,
             after={"is_active": user.is_active, "roles": user_admin_roles(user)},
@@ -400,6 +440,10 @@ def set_admin_access(*, actor, user_id: int, enabled: bool):
 
 class AdminReviewError(RuntimeError):
     code = "admin_review_not_permitted"
+
+
+class TicketLegChanged(AdminReviewError):
+    code = "leg_changed_since_opened"
 
 
 def _review_decision(decision: str, reason: str) -> tuple[str, str]:
@@ -512,21 +556,27 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
 
 
 @transaction.atomic
-def review_flight_proof(*, actor, proof_id: int, decision: str, reason: str = ""):
+def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision: str, reason: str = ""):
     """Decide one pending ticket proof (flight or sea) without a generic status edit.
 
     The name and the `review_flight_proofs` permission predate sea legs and
     are kept: the permission code is stored in role rows (plan 2.9).
     """
 
-    from apps.trips.models import JourneyLegProof
+    from apps.trips.models import JourneyLeg, JourneyLegProof
 
     if not has_admin_permission(actor, "review_flight_proofs"):
         raise PermissionDenied("Ticket review permission is required.")
     status, clean_reason = _review_decision(decision, reason)
 
-    proof = JourneyLegProof.objects.select_for_update(no_key=True).get(pk=proof_id)
-    refuse_own_subject(actor.pk, proof.leg.journey.traveler_id)
+    # Route edits also lock the leg before invalidating its ticket proofs.
+    leg_id = JourneyLegProof.objects.values_list("leg_id", flat=True).get(pk=proof_id)
+    leg = JourneyLeg.objects.select_for_update(no_key=True).filter(pk=leg_id).first()
+    if leg is None or leg.updated_at != expected_leg_revision:
+        raise TicketLegChanged("The trip changed. Reload the ticket and check the new details.")
+    proof = JourneyLegProof.objects.select_for_update(no_key=True).get(pk=proof_id, leg=leg)
+    proof.leg = leg
+    refuse_own_subject(actor.pk, leg.journey.traveler_id)
     if proof.status != JourneyLegProof.Status.PENDING:
         if _is_replay(proof, decision):
             return proof

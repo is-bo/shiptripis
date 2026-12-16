@@ -105,8 +105,8 @@ Map<String, dynamic> _match(
     'id': 12,
     'kind': 'delivery',
     'actual_weight_kg': '2.50',
-    'origin': {'id': 1, 'name': 'Paris', 'country_code': 'FR'},
-    'destination': {'id': 2, 'name': 'Alger', 'country_code': 'DZ'},
+    'origin': {'id': 1, 'city': 'Paris', 'country_code': 'FR'},
+    'destination': {'id': 2, 'city': 'Alger', 'country_code': 'DZ'},
   },
 };
 
@@ -145,6 +145,32 @@ class _Negotiation {
       '/api/matches/$_matchId/offers',
       (_) => FakeResponse(200, [offer()]),
     );
+}
+
+class _LoweredBoost extends _Negotiation {
+  _LoweredBoost({super.viewerIsSender});
+
+  int seenTotal = 3800;
+
+  @override
+  Map<String, dynamic> offer() {
+    final current = super.offer();
+    final lowered = seenTotal > (current['traveler_total_minor'] as int);
+    return current..addAll({
+      'parent_offer': 9,
+      'proposed_by': 'traveler',
+      'proposer_id': viewerIsSender ? _otherPartyId : _viewerId,
+      'traveler_seen_total_minor': seenTotal,
+      'awaiting_party': lowered ? 'traveler' : 'sender',
+      'awaiting_user_id': viewerIsSender == lowered ? _otherPartyId : _viewerId,
+      'allowed_actions': viewerIsSender
+          ? ['accept', 'counter', 'decline']
+          : [
+              if (lowered) ...['confirm_total', 'counter'],
+              'withdraw',
+            ],
+    });
+  }
 }
 
 typedef _Screen = ({FakeBackend backend, ProviderContainer container, L l});
@@ -236,6 +262,132 @@ Map<String, dynamic> _senderDeal() => {
 };
 
 void main() {
+  group('a lowered Boost on the traveler’s own counter', () {
+    const phone = DeviceProfile(name: '360 px', size: Size(360, 800));
+
+    test(
+      'the reminder opens the negotiation without a price in the payload',
+      () {
+        final row = AppNotification.fromJson({
+          'id': 5,
+          'channel': 'offer.updated',
+          'event_id': 'changed-total',
+          'payload': {
+            'kind': 'offer_total_changed',
+            'match_id': _matchId,
+            'offer_id': 1,
+          },
+        });
+        expect((row.destination! as OpenMatch).matchId, _matchId);
+      },
+    );
+
+    for (final code in ['en', 'fr', 'ar']) {
+      testWidgets('confirm the exact server total in $code', (tester) async {
+        final negotiation = _LoweredBoost();
+        final locale = Locale(code);
+        final screen = await _open(
+          tester,
+          negotiation,
+          locale: locale,
+          device: phone,
+        );
+        final l = screen.l;
+        final shown = Money.eurCents(3500).format(locale);
+        expect(find.text(l.offerLoweredBoost(shown)), findsOneWidget);
+        expect(find.text(l.offerProposeAnotherPrice), findsOneWidget);
+        expect(find.text(l.offerAccept), findsNothing);
+        const path = '/api/offers/1/confirm-total';
+        screen.backend.handle('POST', path, (request) {
+          expect(request.body, {'traveler_total_minor': 3500});
+          negotiation.seenTotal = 3500;
+          return FakeResponse(200, negotiation.offer());
+        });
+        await tester.tap(find.widgetWithText(AppButton, l.actionConfirm));
+        await tester.pumpAndSettle();
+        expect(screen.backend.to('POST', path), hasLength(1));
+        expect(find.text(l.actionConfirm), findsNothing);
+        expect(find.text(l.offerProposeAnotherPrice), findsNothing);
+        expect(find.text(l.offerWithdraw), findsOneWidget);
+      });
+    }
+
+    testWidgets('a stale confirmation never confirms a second cut', (
+      tester,
+    ) async {
+      final negotiation = _LoweredBoost();
+      final screen = await _open(tester, negotiation, device: phone);
+      const path = '/api/offers/1/confirm-total';
+      screen.backend.handle('POST', path, (request) {
+        expect(request.body, {'traveler_total_minor': 3500});
+        negotiation.boost = 0;
+        return const FakeResponse(409, {'code': 'offer_economics_changed'});
+      });
+      await tester.tap(find.widgetWithText(AppButton, screen.l.actionConfirm));
+      await tester.pumpAndSettle();
+      expect(screen.backend.to('POST', path), hasLength(1));
+      expect(find.text(screen.l.offerLoweredBoost(_eur(3000))), findsOneWidget);
+      expect(find.text(screen.l.staleOfferEconomicsChanged), findsOneWidget);
+    });
+
+    testWidgets(
+      'a replacement needs a different base and echoes the last offer',
+      (tester) async {
+        final negotiation = _LoweredBoost();
+        final screen = await _open(tester, negotiation, device: phone);
+        final l = screen.l;
+        const path = '/api/offers/1/counter';
+        screen.backend.handle('POST', path, (request) {
+          expect(request.body, {
+            'traveler_reward_eur_cents': 3300,
+            'shown_traveler_total_minor': 3500,
+          });
+          negotiation.boost = 0;
+          return const FakeResponse(409, {'code': 'offer_economics_changed'});
+        });
+        await tester.tap(find.text(l.offerProposeAnotherPrice));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.offerSendCounter));
+        await tester.pumpAndSettle();
+        expect(find.text(l.offerChooseDifferentPrice), findsOneWidget);
+        expect(screen.backend.to('POST', path), isEmpty);
+        await tester.enterText(find.byType(EditableText), '33');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l.offerSendCounter));
+        await tester.pumpAndSettle();
+        expect(screen.backend.to('POST', path), hasLength(1));
+        expect(find.text(l.offerLoweredBoost(_eur(3000))), findsOneWidget);
+      },
+    );
+
+    testWidgets('the sender sees the refusal until the confirmation hint', (
+      tester,
+    ) async {
+      final negotiation = _LoweredBoost(viewerIsSender: true);
+      final screen = await _open(tester, negotiation, device: phone);
+      final l = screen.l;
+      const path = '/api/offers/1/accept';
+      screen.backend.on(
+        'POST',
+        path,
+        const FakeResponse(409, {'code': 'traveler_confirmation_required'}),
+      );
+      expect(find.text(l.actionConfirm), findsNothing);
+      await tester.tap(find.widgetWithText(AppButton, l.offerAccept));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
+      await tester.pumpAndSettle();
+      expect(find.text(l.offerTravelerMustConfirm), findsOneWidget);
+      final accept = find.widgetWithText(AppButton, l.offerAccept);
+      expect(tester.widget<AppButton>(accept).onPressed, isNull);
+      negotiation.seenTotal = 3500;
+      await _deliver(tester, screen.container, [_signal('confirmed')]);
+      expect(find.text(l.offerTravelerMustConfirm), findsNothing);
+      expect(tester.widget<AppButton>(accept).onPressed, isNotNull);
+      expect(screen.backend.to('POST', path), hasLength(1));
+    });
+  });
+
   // -------------------------------------------------------------------------
   // Terminology
   // -------------------------------------------------------------------------

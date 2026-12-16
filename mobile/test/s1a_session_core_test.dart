@@ -13,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/core/api/api_exception.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/design/components/feedback.dart';
@@ -601,6 +602,67 @@ void main() {
         container.dispose();
       });
     }
+
+    final failures = <ApiFailureKind, FakeHandler>{
+      ApiFailureKind.offline: (r) => throw _network(r),
+      ApiFailureKind.timeout: (r) =>
+          throw _network(r, DioExceptionType.receiveTimeout),
+      ApiFailureKind.server: (_) => const FakeResponse(503),
+      ApiFailureKind.rateLimited: (_) =>
+          const FakeResponse.withHeaders(429, {}, {
+            'retry-after': ['20'],
+          }),
+    };
+    for (final MapEntry(key: kind, value: failure) in failures.entries) {
+      test('a refresh failure reports $kind and keeps the sign-in', () async {
+        final backend = FakeBackend()
+          ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+          ..on('POST', '/api/one', const FakeResponse(401))
+          ..handle('POST', '/api/auth/refresh', failure);
+        final container = _app(backend, _phone());
+        await _started(container);
+
+        await expectLater(
+          container.read(apiClientProvider).postVoid('/api/one'),
+          throwsA(isA<ApiException>().having((e) => e.kind, 'kind', kind)),
+        );
+        expect(backend.to('POST', '/api/one'), hasLength(1));
+        expect(backend.session.current?.sid, 'sid-a');
+        container.dispose();
+      });
+    }
+
+    testWidgets(
+      'a throttled refresh at launch retries confirmation after Retry-After',
+      (tester) async {
+        var reads = 0;
+        final backend = FakeBackend()
+          ..handle(
+            'GET',
+            '/api/me',
+            (_) => ++reads == 1
+                ? const FakeResponse(401)
+                : FakeResponse(200, {...meFixture(), 'full_name': 'Confirmed'}),
+          )
+          ..handle(
+            'POST',
+            '/api/auth/refresh',
+            failures[ApiFailureKind.rateLimited]!,
+          );
+        final container = _app(backend, _phone());
+        container.read(sessionProvider);
+        await _settle(tester);
+        await tester.pump(const Duration(seconds: 15));
+        expect(reads, 1);
+        await _settle(tester, const Duration(seconds: 6));
+        expect(reads, 2);
+        expect(
+          (container.read(sessionProvider) as SessionSignedIn).account.fullName,
+          'Confirmed',
+        );
+        container.dispose();
+      },
+    );
 
     testWidgets('a 429 at launch waits for its Retry-After', (tester) async {
       var reads = 0;

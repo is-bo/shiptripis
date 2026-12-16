@@ -18,9 +18,8 @@ each, and `NEVER` the console POSTs the helper never reaches. Each entry names:
   (`apps.admin_panel.staff_actions` or the domain service the view calls).
   No entry has a second implementation and none calls a model's ``save``.
 
-The reason the action runs with fills the console form's own free-text field
-(``reason`` or ``note``); for a refund, whose console reason is a reason code,
-and a bank payout retry, which has none, it is kept in the audit metadata.
+The reason fills the same field as on the console. Refunds and bank retries
+also keep the staff confirmation reason in the audit metadata.
 """
 
 from __future__ import annotations
@@ -30,6 +29,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from functools import cache
 from types import MappingProxyType
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
@@ -216,8 +216,7 @@ class Action:
     allowed: Callable[[object, object], bool] | None = None
     #: The longest reason the console form's field takes.
     reason_max_length: int = REASON_MAX_LENGTH
-    #: The console action has no free-text reason of its own (a refund's is a
-    #: reason code; a bank payout retry has none), so the admin's typed
+    #: For refunds and bank retries the admin's typed
     #: reason is kept in the audit metadata as ``confirmed_reason``.
     reason_in_metadata: bool = False
     #: Locks, at confirm, the rows ``basis`` reads, in the same order the
@@ -359,38 +358,31 @@ def _live_refunds(attempt) -> list[list]:
 def _refund_check(admin, attempt, params, reason):
     from apps.admin_panel.console_forms import RefundRequestForm
     from apps.admin_panel.console_views import refund_offered
-    from apps.finance.services import refund_capacity_refusal, refund_key
+    from apps.finance.services import deal_backing_refusal, refund_capacity_refusal, refuse_own_payment
 
     _form(
         RefundRequestForm,
         {
             "amount_eur": _cents(params["amount_eur_cents"]),
             "reason": params["refund_reason"],
+            "request_id": uuid4(),
             "confirm": True,
         },
     )
+    refuse_own_payment(admin.pk, attempt)
     if not refund_offered(attempt):
         raise Refused(NOT_OFFERED, "Only a captured payment that an order took can be refunded.")
-    exceeded = refund_capacity_refusal(attempt, params["amount_eur_cents"])
+    amount = params["amount_eur_cents"]
+    exceeded = refund_capacity_refusal(attempt, amount) or deal_backing_refusal(attempt, amount)
     if exceeded is not None:
         raise Refused(exceeded.code, str(exceeded))
-    earlier = PaymentRefund.objects.filter(
-        idempotency_key=refund_key(attempt.pk, params["refund_reason"])
-    ).first()
-    if earlier is not None:
-        # The refund service answers the same payment and reason with the
-        # refund it already has, whatever the amount: the helper would report
-        # an amount that never moves.
-        raise Refused(
-            NOT_OFFERED,
-            f"This payment already has a refund for this reason ({format_eur(earlier.amount_eur_cents)}, "
-            f"{earlier.get_status_display().lower()}). Open it on the console.",
-        )
     return dict(params)
 
 
 def _lock_payment(attempt) -> None:
-    # The refund service's first lock, taken earlier in the same transaction.
+    from apps.core.financial_locks import lock_payment_order_aggregate
+
+    lock_payment_order_aggregate(attempt.order_id)
     list(PaymentAttempt.objects.select_for_update(no_key=True).filter(pk=attempt.pk).values_list("pk"))
 
 
@@ -435,6 +427,7 @@ def _refund_run(admin, attempt, cleaned, reason, basis):
         attempt_id=attempt.pk,
         amount_eur_cents=cleaned["amount_eur_cents"],
         reason=cleaned["refund_reason"],
+        idempotency_key=basis["prepared_action_id"],
     )
     # What the service did, not what was asked.
     return (
@@ -556,8 +549,9 @@ def _no_show_check(admin, deal, params, reason):
     if not no_show_recordable(deal):
         raise Refused(
             NOT_OFFERED,
-            "This delivery cannot take a no-show: it is not a funded delivery waiting for "
-            "pickup, or a no-show is already recorded.",
+            "This delivery cannot take a no-show: its pickup time has not passed or is "
+            "unknown, it is not a funded delivery waiting for pickup, or a no-show is "
+            "already recorded.",
         )
     return dict(params)
 
@@ -768,6 +762,8 @@ def _job_resolve_run(admin, job, cleaned, reason, basis):
 def _payout_check(admin, payout, params, reason):
     from apps.admin_panel.console_views import _stripe_payout_panel, bank_retry_offered
 
+    if admin.pk in (payout.traveler_id, payout.deal.sender_id):
+        raise Refused(NOT_OFFERED, "You cannot retry a bank payout on your own case.")
     if not bank_retry_offered(payout, _stripe_payout_panel(payout)):
         raise Refused(
             NOT_OFFERED,
@@ -786,7 +782,7 @@ def _payout_run(admin, payout, cleaned, reason, basis):
     # The version the admin read: a payout that moved since is refused by the
     # service itself ("This payout changed while the page was open").
     admin_retry_bank_payout(
-        actor=admin, payout_id=payout.pk, expected_state_version=basis["state_version"]
+        actor=admin, payout_id=payout.pk, expected_state_version=basis["state_version"], reason=reason
     )
     return (
         "A new bank payout is authorised. The original transfer is untouched and is not repeated."
@@ -937,7 +933,7 @@ def _entries() -> tuple[Action, ...]:
                     "refund_reason",
                     "choice",
                     "Why, as one of the refund reasons.",
-                    choices=tuple(PaymentRefund.Reason.values),
+                    choices=PaymentRefund.STAFF_REASONS,
                 ),
             ),
             check=_refund_check,
@@ -1250,6 +1246,7 @@ NEVER: dict[str, str] = {
     "ai-helper-create": _KEYS,
     "ai-helper-stop": _KEYS,
     "ai-helper-change": "Confirming or rejecting a prepared change: the admin's own click.",
+    "staff-alerts": "The admin's own work-email choice.",
     "kyc-detail": "Identity reviews: they need the document, and revealing it.",
     "proof-detail": "Ticket reviews: they need the document.",
     "payout-review-detail": "Payout-method reviews and revealing payout details.",
@@ -1258,10 +1255,13 @@ NEVER: dict[str, str] = {
     "payment-resolve": "Resolving a payment exception.",
     "refund-detail": "Settling a refund by hand.",
     "payout-account-retire": "Retiring a traveler's Stripe payout account.",
+    "payout-approve-destination": "Independent Finance staff must review the confirmed accounts in the console.",
     "job-bulk": "Deciding background jobs in bulk: the helper prepares one job at a time.",
     "sea-crossing-new": "Adding a sea crossing to the geography.",
     "finance-exports": "Finance exports: files for the admin, never for an assistant.",
     "chat-report-detail": "Reported chat messages: chat contents never reach an assistant.",
+    "preservation-place": "A staff member must verify the preservation order in the console.",
+    "preservation-lift": "A staff member must verify the release in the console before data can be deleted.",
     "user-photo-remove": "Removing a profile photo: the admin looks at the picture, which never reaches an assistant.",
     "listing-report-detail": "Deciding reported listings: staff read the reports and the listing themselves.",
     "request-visibility": "Hiding a parcel request: staff decide it on the request page.",
@@ -1269,8 +1269,11 @@ NEVER: dict[str, str] = {
 
 #: Operations of a page in `CONSOLE_POSTS` that the helper still never does.
 NEVER_ON_PAGE: dict[str, str] = {
-    "problem-detail": "Closing a report: staff close it with the people, on the console.",
-    "payout-detail": "Manual dinar payout steps, re-reading Stripe and opening a Finance hold.",
+    "problem-detail": (
+        "Staff use the console to view private evidence, decide a parcel value claim "
+        "and close the report with the people involved."
+    ),
+    "payout-detail": "Manual dinar payout steps, re-reading Stripe and opening or releasing a Finance hold.",
 }
 
 

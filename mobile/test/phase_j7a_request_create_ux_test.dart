@@ -223,7 +223,12 @@ Future<L> _pumpCreate(
   await pumpApp(
     tester,
     RequestCreateScreen(debugPricingSeed: seed ?? _seed()),
-    container: containerFor(backend),
+    container: routed
+        ? await _signedIn(
+            tester,
+            backend..on('GET', '/api/me', FakeResponse(200, meFixture())),
+          )
+        : containerFor(backend),
     locale: locale,
     device: device,
     routed: routed,

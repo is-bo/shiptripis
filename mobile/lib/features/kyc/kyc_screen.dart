@@ -80,36 +80,50 @@ class _KycScreenState extends ConsumerState<KycScreen> {
 
   Future<void> _pick(void Function(XFile) assign, {bool selfie = false}) async {
     final l = L.of(context);
-    final XFile? picked;
+    final session = ref.read(accountSessionProvider);
+    if (session == null) return;
+
+    final XFile file;
+    final int length;
     try {
-      picked = await ref
+      final picked = await ref
           .read(pickGuardProvider)
           .pickImage(
             PickPurpose.identityDocument,
             source: selfie ? ImageSource.camera : ImageSource.gallery,
             preferredCameraDevice: CameraDevice.front,
+            maxWidth: KycLimits.maxImageSide,
+            maxHeight: KycLimits.maxImageSide,
             imageQuality: 92,
           );
-    } on PickBlockedException catch (error) {
-      if (mounted) {
-        AppSnack.failure(context, null, fallback: l.pickBlocked(error));
+      if (picked == null ||
+          !mounted ||
+          ref.read(accountSessionProvider) != session) {
+        return;
+      }
+      file = picked;
+      length = await file.length();
+    } on Object catch (error) {
+      if (mounted && ref.read(accountSessionProvider) == session) {
+        AppSnack.failure(
+          context,
+          null,
+          fallback: switch (error) {
+            PickBlockedException() => l.pickBlocked(error),
+            FileSystemException() => l.profilePhotoUnreadable,
+            _ => l.profilePhotoPickFailed,
+          },
+        );
       }
       return;
     }
-    if (picked == null || !mounted) return;
-    final file = picked;
-
-    // Checked locally so the user is not charged a 8 MB upload to be told no.
-    // The server remains the authority; this only avoids the obvious waste.
-    final length = await File(file.path).length();
+    if (!mounted || ref.read(accountSessionProvider) != session) return;
     if (length > KycLimits.maxImageBytes) {
-      if (!mounted) return;
       setState(() => _fileError = l.kycFileTooLarge);
       return;
     }
     final mime = file.mimeType ?? _mimeFromPath(file.path);
     if (!KycLimits.allowedContentTypes.contains(mime)) {
-      if (!mounted) return;
       setState(() => _fileError = l.kycFileTypeNotAllowed);
       return;
     }
@@ -193,7 +207,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
             : AppScrollPadding.pageWithFooter(context),
         children: [
           _StatusBlock(status: status, reason: account?.kycRejectionReason),
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
 
           if (!isTerminal) ...[
             AppInsetGroup(
@@ -214,7 +228,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             AppSegmentedChoice<KycDocumentType>(
               label: l.kycDocumentType,
@@ -235,7 +249,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
 
             if (_fileError != null) ...[
               InfoNotice(
@@ -277,7 +291,7 @@ class _KycScreenState extends ConsumerState<KycScreen> {
             ),
 
             if (_busy) ...[
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               Semantics(
                 liveRegion: true,
                 label: l.kycUploading,

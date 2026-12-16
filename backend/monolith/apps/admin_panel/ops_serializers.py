@@ -166,6 +166,7 @@ class AdminLocationSerializer(serializers.ModelSerializer):
 
 
 class AdminFlightProofSerializer(serializers.ModelSerializer):
+    leg_revision = serializers.DateTimeField(source="leg.updated_at", read_only=True)
     leg_position = serializers.IntegerField(source="leg.position", read_only=True)
     journey_id = serializers.IntegerField(source="leg.journey_id", read_only=True)
     traveler_id = serializers.IntegerField(
@@ -180,6 +181,7 @@ class AdminFlightProofSerializer(serializers.ModelSerializer):
             "journey_id",
             "traveler_id",
             "leg_position",
+            "leg_revision",
             "bucket",
             "object_key",
             "kind",
@@ -401,6 +403,7 @@ class AdminDealSerializer(serializers.ModelSerializer):
     event_count = serializers.IntegerField(read_only=True)
     dispute_count = serializers.IntegerField(read_only=True)
     payout_status = serializers.SerializerMethodField()
+    agreed_pickup_at = serializers.DateTimeField(source="effective_pickup_at", read_only=True)
 
     class Meta:
         model = Deal
@@ -830,6 +833,10 @@ class AdminReviewSerializer(serializers.Serializer):
         return attrs
 
 
+class TicketReviewSerializer(AdminReviewSerializer):
+    expected_leg_revision = serializers.DateTimeField()
+
+
 class AdminSettingsCreateSerializer(serializers.Serializer):
     commission_rate_bps = serializers.IntegerField(min_value=0, max_value=10_000)
     pricing_version = serializers.CharField(max_length=32)
@@ -866,6 +873,7 @@ class AdminSettingsCreateSerializer(serializers.Serializer):
             MarketplacePolicy,
         )
         from apps.core.phase4_policy import InvalidPhase4Policy, Phase4Policy
+        from apps.core.retention_policy import InvalidRetentionPolicy, parse_retention_days
         from apps.finance.policy import InvalidPaymentPolicy, Phase3Policy
         from apps.matching.policy import InvalidPhase2Policy, Phase2Policy
 
@@ -881,12 +889,14 @@ class AdminSettingsCreateSerializer(serializers.Serializer):
             Phase4Policy.from_settings(candidate)
             MarketplacePolicy.from_settings(candidate)
             AdminHelperPolicy.from_settings(candidate)
+            parse_retention_days(candidate.policy)
         except (
             InvalidPhase2Policy,
             InvalidPaymentPolicy,
             InvalidPhase4Policy,
             InvalidMarketplacePolicy,
             InvalidAdminHelperPolicy,
+            InvalidRetentionPolicy,
         ) as exc:
             raise serializers.ValidationError(
                 {

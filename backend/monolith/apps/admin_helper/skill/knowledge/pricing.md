@@ -123,7 +123,7 @@ Server-side, per parcel and per matched route:
 ## How does the DZD (Chargily) amount work?
 - EUR is always the real amount. Stripe charges in EUR. Chargily charges in Algerian dinars (DZD) using a server-calculated conversion; the app shows "Rate: EUR 1 = {rate} DA" and "You'll be charged". The app never calculates it.
 - DZD = EUR cents x rate / 100, rounded UP to a whole dinar (no fractions). The rate is a setting with 6 decimals. Example at a rate of 150 DZD per EUR: 30.00 EUR = 4,500 DZD; 30.01 EUR = 4,501.5 -> 4,502 DZD.
-- The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Maximum accepted 100,000 DZD per EUR.
+- The rate comes only from Wassla settings (admin types it, with a source or reason); there is no automatic rate feed. The seeded 150 DZD is a placeholder an operator must set before real use. Enter 100 to 500 DZD per euro. Confirm any change over 10% in the console.
 - A new rate applies only to Chargily attempts started afterwards. Each attempt keeps its own frozen rate and DZD amount; refunds use that frozen rate (full refund returns the exact dinars charged).
 - Minimum Chargily charge 75 DZD; below that: "The converted amount is below the provider's minimum charge." (`amount_below_provider_minimum`).
 - Default state: the shipped seed settings have Stripe, Chargily and new Chargily checkouts switched OFF until an admin enables them. The live values are on Settings > "Provider availability" (admins can change them: "Accept new Stripe payments", "Allow Chargily", "Accept new Chargily checkouts").

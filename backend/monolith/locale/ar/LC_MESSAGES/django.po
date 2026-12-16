@@ -625,3 +625,53 @@ msgstr "يرجى قراءة السبب أدناه وإعادة رفع التذك
 #, python-format
 msgid "Wassla uses your name and email only to deliver this parcel. Privacy notice: %(url)s"
 msgstr "تستخدم Wassla اسمك وبريدك الإلكتروني لتوصيل هذا الطرد فقط. إشعار الخصوصية: %(url)s"
+
+#, python-format
+msgid "%(count)s waiting, the oldest since %(moment)s"
+msgstr "%(count)s في الانتظار، أقدمها منذ %(moment)s"
+
+#, python-format
+msgid "%(count)s waiting"
+msgstr "%(count)s في الانتظار"
+
+msgid "Open the console"
+msgstr "افتح لوحة التحكم"
+
+msgid "Wassla: your daily work summary"
+msgstr "Wassla: ملخص عملك اليومي"
+
+msgid "Wassla: work needs you now"
+msgstr "Wassla: هناك عمل يحتاجك الآن"
+
+msgid "Work is waiting for you on the console."
+msgstr "هناك عمل ينتظرك في لوحة التحكم."
+
+msgid "What is waiting for you today"
+msgstr "ما ينتظرك اليوم"
+
+msgid "Something needs you on the console"
+msgstr "هناك ما يحتاجك في لوحة التحكم"
+
+msgid "These queues have work waiting."
+msgstr "في هذه القوائم عمل ينتظر."
+
+msgid "These queues have urgent work waiting."
+msgstr "في هذه القوائم عمل عاجل ينتظر."
+
+msgid "You can change these emails on the console's front page."
+msgstr "يمكنك تغيير هذه الرسائل من الصفحة الرئيسية للوحة التحكم."
+
+msgid "Confirm your password reset"
+msgstr "أكّد إعادة تعيين كلمة المرور"
+
+msgid "Confirm your sign-in"
+msgstr "أكّد تسجيل الدخول"
+
+msgid "Use this additional code only in the Wassla app."
+msgstr "استخدم هذا الرمز الإضافي في تطبيق وصلة فقط."
+
+msgid "Enter this additional code on the screen where you requested it."
+msgstr "أدخل هذا الرمز الإضافي في الشاشة التي طلبته منها."
+
+msgid "Never share this code. If you did not request it, secure your account."
+msgstr "لا تشارك هذا الرمز مع أي شخص. إذا لم تطلبه، فاتخذ خطوات لحماية حسابك."

@@ -12,6 +12,9 @@
 /// a form left unfinished comes back as it was left.
 library;
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,10 +33,12 @@ import 'package:shiptrip/features/discovery/discovery_widgets.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/features/requests/request_draft_store.dart';
+import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/features/requests/request_quick_times.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/time/place_clock.dart';
+import 'package:shiptrip/core/time/clock.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -412,12 +417,14 @@ Future<void> _post(WidgetTester tester, L l, FakeBackend backend) async {
 
 /// A draft with every field at its default; each test names only what it
 /// cares about.
-RequestFormDraft _draft({
+RequestFormDraft _draft(
+  String generation, {
   CanonicalPlace? pickup,
   CanonicalPlace? delivery,
   String title = '',
   int step = 0,
 }) => RequestFormDraft(
+  generation: generation,
   pickup: pickup,
   delivery: delivery,
   category: null,
@@ -1430,7 +1437,10 @@ void main() {
       // Leaving the form writes the draft.
       await tester.pumpWidget(_host(container, const SizedBox(), const []));
       await tester.pumpAndSettle();
-      expect(container.read(requestDraftStoreProvider).draft, isNotNull);
+      expect(
+        await container.read(requestDraftStoreProvider).load(42),
+        isNotNull,
+      );
 
       await tester.pumpWidget(
         _host(container, const RequestCreateScreen(), const []),
@@ -1452,7 +1462,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l.requestDraftKept), findsNothing);
       expect(_selectValue(tester, l.requestPickupLocation), isNull);
-      expect(container.read(requestDraftStoreProvider).draft, isNull);
+      expect(await container.read(requestDraftStoreProvider).load(42), isNull);
 
       // Leave the form inside the test so its provider disposal runs here.
       await tester.pumpWidget(const SizedBox());
@@ -1466,9 +1476,8 @@ void main() {
       final container = await _signedIn(tester, backend);
       _useTallScreen(tester);
       final store = container.read(requestDraftStoreProvider);
-      store.save(
-        userId: 42,
-        draft: _draft(pickup: _paris, title: 'Old half-written parcel'),
+      await store.save(
+        _draft(store.begin(), pickup: _paris, title: 'Old half-written parcel'),
       );
 
       await tester.pumpWidget(
@@ -1491,20 +1500,190 @@ void main() {
         _selectValue(tester, l.requestPickupLocation),
         _algiers.displayLabel,
       );
-      expect(store.draft!.title, 'Old half-written parcel');
+      expect((await store.load(42))!.title, 'Old half-written parcel');
 
       // Leaving it is when it takes the old draft's place.
       await tester.pumpWidget(_host(container, const SizedBox(), const []));
       await tester.pumpAndSettle();
-      expect(store.draft!.pickup!.id, _algiers.id);
-      expect(store.draft!.title, isEmpty);
+      expect((await store.load(42))!.pickup!.id, _algiers.id);
+      expect((await store.load(42))!.title, isEmpty);
     });
+
+    test(
+      'a fresh container reads only the same sign-in and never exact coordinates',
+      () async {
+        final storage = MemoryStorage();
+        final now = DateTime.utc(2026, 12, 11, 8);
+        RequestDraftStore open({
+          String sid = 'a',
+          Duration age = Duration.zero,
+        }) {
+          final container = ProviderContainer(
+            overrides: [
+              tokenStoreProvider.overrideWithValue(
+                FakeTokenStore(storage: storage),
+              ),
+              accountSessionProvider.overrideWithValue((
+                accountId: 42,
+                sid: sid,
+              )),
+              clockProvider.overrideWithValue(() => now.add(age)),
+            ],
+          );
+          addTearDown(container.dispose);
+          return container.read(requestDraftStoreProvider);
+        }
+
+        final first = open();
+        final id = first.begin();
+        await first.save(
+          _draft(
+            id,
+            pickup: _paris,
+            delivery: _algiers,
+            title: 'Sealed envelope',
+            step: 1,
+          ),
+        );
+        final saved = storage.values['request_draft.42']!;
+        expect(saved, isNot(contains('latitude')));
+        expect(saved, isNot(contains('longitude')));
+        final reopened = open(age: const Duration(hours: 23));
+        final draft = await reopened.load(42);
+        expect(draft?.title, 'Sealed envelope');
+        expect(draft?.pickup?.id, _paris.id);
+        expect(draft?.delivery?.id, _algiers.id);
+        expect(draft?.generation, id);
+        expect(draft?.step, 1);
+        expect(await reopened.load(999), isNull);
+        expect(await open(age: const Duration(hours: 24)).load(42), isNull);
+        expect(storage.values, isEmpty);
+        storage.values['request_draft.42'] = saved;
+        expect(await open(sid: 'b').load(42), isNull);
+        expect(storage.values, isEmpty);
+        for (final bad in [
+          'not-json',
+          jsonEncode({'accountId': 42}),
+          jsonEncode({...jsonDecode(saved) as Map, 'generation': ''}),
+        ]) {
+          storage.values['request_draft.42'] = bad;
+          expect(await open().load(42), isNull);
+          expect(storage.values, isEmpty);
+        }
+      },
+    );
+
+    test('an in-flight or late save cannot undo a clear or sign-out', () async {
+      final storage = MemoryStorage();
+      final store = RequestDraftStore(FakeTokenStore(storage: storage), (
+        accountId: 42,
+        sid: 'a',
+      ), DateTime.now);
+      final draft = _draft(store.begin(), title: 'Old');
+      storage.writeGate = Completer<void>();
+      final saving = store.save(draft);
+      final clearing = store.clear(42);
+      await store.save(draft);
+      storage.writeGate!.complete();
+      await saving;
+      await clearing;
+      expect(await store.load(42), isNull);
+      final next = _draft(store.begin(), title: 'New');
+      await store.save(next);
+      await store.save(draft);
+      expect((await store.load(42))?.title, 'New');
+      await store.clearOnSignOut(42);
+      await store.save(next);
+      expect(storage.values, isEmpty);
+    });
+
+    testWidgets('a failed post keeps its operation key for the next press', (
+      tester,
+    ) async {
+      var posts = 0;
+      final backend = _postingBackend()
+        ..handle(
+          'POST',
+          _createPath,
+          (_) async => ++posts == 1
+              ? const FakeResponse(503)
+              : FakeResponse(201, _createdRequest()),
+        );
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.documents, declaredValue: '10.00'),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await _post(tester, l, backend);
+      expect(posts, 1);
+      final first = backend.lastTo('POST', _createPath)!.body;
+      final key = first['idempotency_key'];
+      expect(key, isA<String>().having((key) => key.length, 'length', 36));
+      expect(
+        (await container.read(requestDraftStoreProvider).load(42))?.generation,
+        key,
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l.requestPostAction));
+      await _tick(tester);
+      expect(posts, 2);
+      expect(backend.lastTo('POST', _createPath)!.body, first);
+      expect(await container.read(requestDraftStoreProvider).load(42), isNull);
+    });
+
+    testWidgets(
+      'a changed retry offers the existing parcel without resubmitting',
+      (tester) async {
+        final backend = _postingBackend()
+          ..on(
+            'POST',
+            _createPath,
+            const FakeResponse(409, {
+              'code': 'idempotency_key_reused',
+              'parcel_id': 73,
+            }),
+          );
+        final container = await _signedIn(tester, backend);
+        await _pumpForm(
+          tester,
+          container: container,
+          seed: _seed(category: ItemCategory.documents, declaredValue: '10.00'),
+          settle: false,
+        );
+        final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+        await _post(tester, l, backend);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text(l.requestAlreadyCreated), findsOneWidget);
+        final key = backend
+            .lastTo('POST', _createPath)!
+            .body['idempotency_key'];
+        await tester.tap(find.text(l.paymentSuccessViewRequestAction));
+        await tester.pumpAndSettle();
+        expect(find.text('posted'), findsOneWidget);
+        expect(
+          GoRouterState.of(
+            tester.element(find.text('posted')),
+          ).pathParameters['id'],
+          '73',
+        );
+        expect(backend.to('POST', _createPath), hasLength(1));
+        expect(
+          (await container.read(requestDraftStoreProvider).load(42))
+              ?.generation,
+          key,
+        );
+      },
+    );
 
     testWidgets('a successful post clears the draft', (tester) async {
       final backend = _postingBackend();
       final container = await _signedIn(tester, backend);
       final store = container.read(requestDraftStoreProvider);
-      store.save(userId: 42, draft: _draft(pickup: _paris));
+      await store.save(_draft(store.begin(), pickup: _paris));
 
       await _pumpForm(
         tester,
@@ -1516,8 +1695,11 @@ void main() {
       await _post(tester, l, backend);
 
       expect(backend.to('POST', _createPath), hasLength(1));
-      expect(store.draft, isNull);
-      expect(store.userId, isNull);
+      expect(await store.load(42), isNull);
+      expect(
+        await container.read(tokenStoreProvider).readRequestDraft(42),
+        isNull,
+      );
     });
 
     testWidgets('an untouched form keeps nothing to restore', (tester) async {
@@ -1533,19 +1715,21 @@ void main() {
       await tester.pumpWidget(_host(container, const SizedBox(), const []));
       await tester.pumpAndSettle();
 
-      expect(container.read(requestDraftStoreProvider).draft, isNull);
+      expect(await container.read(requestDraftStoreProvider).load(42), isNull);
     });
 
     testWidgets("another user's draft is not restored", (tester) async {
       final backend = FakeBackend()
         ..on('GET', '/api/me', FakeResponse(200, meFixture()));
       final container = await _signedIn(tester, backend);
-      container
-          .read(requestDraftStoreProvider)
-          .save(
-            userId: 999,
-            draft: _draft(pickup: _paris, title: 'Not mine'),
-          );
+      final other = RequestDraftStore(container.read(tokenStoreProvider), (
+        accountId: 999,
+        sid: 'other',
+      ), DateTime.now);
+      await other.save(
+        _draft(other.begin(), pickup: _paris, title: 'Not mine'),
+      );
+      expect((await other.load(999))?.title, 'Not mine');
 
       await _pumpForm(tester, container: container, device: _tall);
       final l = L.of(tester.element(find.byType(RequestCreateScreen)));

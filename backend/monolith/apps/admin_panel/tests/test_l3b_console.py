@@ -286,7 +286,7 @@ class TicketProofConsoleTests(ConsoleWorld, TestCase):
         response = self.post(
             self.trust,
             url,
-            {"decision": "approved", "reason": "", "confirm": "on"},
+            {"expected_leg_revision": self.sea_proof.leg.updated_at.isoformat(), "decision": "approved", "reason": "", "confirm": "on"},
         )
 
         self.assertEqual(response.status_code, 302)

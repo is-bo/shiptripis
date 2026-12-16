@@ -148,8 +148,12 @@ class RatingOrNew extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.star_rounded, size: 16, color: c.attention),
-            const SizedBox(width: 2),
+            Icon(
+              Icons.star_rounded,
+              size: AppIconSize.small,
+              color: c.attention,
+            ),
+            const SizedBox(width: AppSpace.xs),
             Text(
               value,
               style: text.labelMedium?.copyWith(
@@ -163,7 +167,10 @@ class RatingOrNew extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: c.brandSoft,
         borderRadius: AppRadius.rPill,
@@ -243,7 +250,7 @@ class TripListingCard extends StatelessWidget {
                   for (final mode in modes) ...[
                     Icon(
                       mode.icon,
-                      size: 14,
+                      size: AppIconSize.small,
                       color: modeAccentColor(context, mode),
                     ),
                     const SizedBox(width: AppSpace.xs),
@@ -258,10 +265,7 @@ class TripListingCard extends StatelessWidget {
                             zone: departureZone,
                           ),
                         ),
-                        style: text.bodySmall?.copyWith(
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: text.titleMedium,
                       ),
                     ),
                 ],
@@ -388,7 +392,6 @@ class RequestListingCard extends StatelessWidget {
                 const SizedBox(width: AppSpace.sm),
                 MoneyText(
                   reward,
-                  size: 15,
                   color: c.textPrimary,
                   semanticPrefix: l.requestOfferedReward,
                 ),
@@ -684,7 +687,11 @@ class StaleNote extends StatelessWidget {
         liveRegion: true,
         child: Row(
           children: [
-            Icon(Icons.history_rounded, size: 15, color: c.textTertiary),
+            Icon(
+              Icons.history_rounded,
+              size: AppIconSize.small,
+              color: c.textTertiary,
+            ),
             const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Text(
@@ -941,7 +948,7 @@ class FeedFooter extends StatelessWidget {
         ),
       );
     }
-    return const SizedBox(height: AppSpace.xl);
+    return const SizedBox(height: AppSpace.lg);
   }
 }
 

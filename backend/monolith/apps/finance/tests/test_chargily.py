@@ -644,8 +644,7 @@ class ChargilyFxSnapshotTests(TestCase):
         assert first.fx_rate_micros == 150_000_000
 
     def test_a_refund_uses_the_attempts_own_rate_not_todays(self):
-        from apps.finance.services import _refund_provider_amount
-        from apps.finance.models import PaymentRefund
+        from apps.finance.services import _next_refund_amount
 
         attempt = self._checkout(
             150_000_000,
@@ -660,22 +659,10 @@ class ChargilyFxSnapshotTests(TestCase):
                 )
             ],
         )
-        refund = PaymentRefund(
-            order=self.order,
-            attempt=attempt,
-            amount_eur_cents=attempt.amount_eur_cents,
-            provider="chargily",
-            idempotency_key="k",
-            reason=PaymentRefund.Reason.ADMIN,
-        )
-
-        # A full refund returns exactly the dinars that were charged.
-        assert _refund_provider_amount(refund, attempt) == attempt.provider_amount_minor
-
-        # A partial refund converts at the attempt's frozen rate, not today's.
-        refund.amount_eur_cents = attempt.amount_eur_cents // 2
-        assert _refund_provider_amount(refund, attempt) == convert_eur_cents(
-            refund.amount_eur_cents, to_currency="DZD", rate_micros=150_000_000
+        assert _next_refund_amount(attempt, attempt.amount_eur_cents) == attempt.provider_amount_minor
+        partial = attempt.amount_eur_cents // 2
+        assert _next_refund_amount(attempt, partial) == convert_eur_cents(
+            partial, to_currency="DZD", rate_micros=150_000_000
         )
 
     def _checkout(self, rate_micros, responses, order: PaymentOrder | None = None):

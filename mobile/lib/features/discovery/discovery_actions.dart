@@ -484,7 +484,7 @@ class _TripPreviewSheet extends ConsumerWidget {
                     ),
                     Icon(
                       Icons.chevron_right_rounded,
-                      size: 20,
+                      size: AppIconSize.medium,
                       color: c.textTertiary,
                     ),
                   ],
@@ -807,11 +807,7 @@ class _RequestPreviewSheetState extends ConsumerState<_RequestPreviewSheet> {
               label: l.requestOfferedReward,
               icon: Icons.payments_outlined,
               emphasise: true,
-              value: MoneyText(
-                card.totalOfferedReward!,
-                size: 16,
-                color: c.textPrimary,
-              ),
+              value: MoneyText(card.totalOfferedReward!, color: c.textPrimary),
             ),
           const SizedBox(height: AppSpace.md),
           if (_outcome case CarrySent(:final created, :final differences)) ...[

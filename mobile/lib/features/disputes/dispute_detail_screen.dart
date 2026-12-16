@@ -118,21 +118,16 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
     }
   }
 
-  Future<void> _addFile(EvidenceKind kind) async {
+  Future<void> _addPhoto() async {
     final l = L.of(context);
     final guard = ref.read(pickGuardProvider);
     final XFile? picked;
     try {
-      picked = kind == EvidenceKind.video
-          ? await guard.pickVideo(
-              PickPurpose.disputeEvidence,
-              source: ImageSource.gallery,
-            )
-          : await guard.pickImage(
-              PickPurpose.disputeEvidence,
-              source: ImageSource.gallery,
-              imageQuality: 92,
-            );
+      picked = await guard.pickImage(
+        PickPurpose.disputeEvidence,
+        source: ImageSource.gallery,
+        imageQuality: 92,
+      );
     } on PickBlockedException catch (error) {
       if (mounted) {
         AppSnack.failure(context, null, fallback: l.pickBlocked(error));
@@ -155,9 +150,8 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
     try {
       await ref
           .read(disputeRepositoryProvider)
-          .addFile(
+          .addPhoto(
             disputeId: widget.disputeId,
-            kind: kind,
             filePath: picked.path,
             fileName: picked.name,
             onProgress: (sent, total) {
@@ -241,11 +235,11 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
             children: [
               _Header(dispute: data),
               ContactSupportButton(trackingNumber: data.trackingNumber),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
 
               if (data.hasResolution) ...[
                 _Settlement(dispute: data),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
               ],
 
               _Evidence(
@@ -253,11 +247,10 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
                 busy: _busy,
                 progress: _progress,
                 onAddNote: _addNote,
-                onAddPhoto: () => _addFile(EvidenceKind.photo),
-                onAddVideo: () => _addFile(EvidenceKind.video),
+                onAddPhoto: _addPhoto,
                 onView: _view,
               ),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
 
               _Timeline(dispute: data),
             ],
@@ -443,7 +436,6 @@ class _Evidence extends StatelessWidget {
     required this.progress,
     required this.onAddNote,
     required this.onAddPhoto,
-    required this.onAddVideo,
     required this.onView,
   });
 
@@ -452,7 +444,6 @@ class _Evidence extends StatelessWidget {
   final double progress;
   final VoidCallback onAddNote;
   final VoidCallback onAddPhoto;
-  final VoidCallback onAddVideo;
   final void Function(DisputeEvidence) onView;
 
   @override
@@ -522,13 +513,6 @@ class _Evidence extends StatelessWidget {
                 expand: false,
                 onPressed: busy ? null : onAddPhoto,
               ),
-              AppButton(
-                label: l.disputeAddVideo,
-                variant: AppButtonVariant.secondary,
-                icon: Icons.videocam_outlined,
-                expand: false,
-                onPressed: busy ? null : onAddVideo,
-              ),
             ],
           ),
           const SizedBox(height: AppSpace.md),
@@ -582,7 +566,7 @@ class _EvidenceRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: c.textTertiary),
+          Icon(icon, size: AppIconSize.medium, color: c.textTertiary),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
@@ -649,7 +633,7 @@ class _Timeline extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Padding(
-                  padding: EdgeInsets.only(top: 5),
+                  padding: EdgeInsets.only(top: AppSpace.xs),
                   child: StatusDot(tone: StatusTone.neutral),
                 ),
                 const SizedBox(width: AppSpace.md),
@@ -662,7 +646,7 @@ class _Timeline extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       if (event.createdAt != null) ...[
-                        const SizedBox(height: AppSpace.xxs),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           LocaleFormats.dateTime(locale, event.createdAt!),
                           style: Theme.of(context).textTheme.bodySmall

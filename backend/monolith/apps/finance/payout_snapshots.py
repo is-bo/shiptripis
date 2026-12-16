@@ -135,7 +135,7 @@ def order_methods(order, *, lock=False):
     )
 
 
-def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit=None):
+def preflight(*, order, provider, mode, methods, sources, incoming=None):
     """One decision for a new checkout, a prospective capture, or deposit credit."""
     from .mode_safety import enforced, require_object_mode
     from .services import FundingRefused
@@ -148,9 +148,8 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
     if method is None:
         raise FundingRefused("payment_currency_not_accepted", "The traveler does not accept this payment currency.")
 
-    deposit_id = deposit.pk if deposit else order.credit_source_id
-    credit = min(deposit.paid_eur_cents, order.amount_eur_cents) if deposit else order.credited_eur_cents
-    credit_sources = [attempt for attempt in sources if attempt.order_id == deposit_id]
+    credit = order.credited_eur_cents
+    credit_sources = [attempt for attempt in sources if attempt.order_id == order.credit_source_id]
     balance_sources = [attempt for attempt in sources if attempt.order_id == order.pk]
 
     # P-1: a posting deposit captured in a currency this route does not settle
@@ -198,12 +197,8 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None, deposit
 
     if enforced() and method.currency == "EUR":
         version = method.current_version
-        if not version or not version.stripe_account:
-            raise FundingRefused(
-                "payout_account_required",
-                "The traveler must set up their euro payout account first.",
-            )
-        require_object_mode(version.stripe_account.provider_mode)
+        if version and version.stripe_account:
+            require_object_mode(version.stripe_account.provider_mode)
     if mode == "live" and method.currency == "DZD" and not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         raise FundingRefused("funding_route_unavailable", "Manual DZD settlement is disabled for live funding.")
     funding_source = incoming or (balance_sources or matching_credit or [None])[-1]

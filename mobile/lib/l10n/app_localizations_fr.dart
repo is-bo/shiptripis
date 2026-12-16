@@ -579,6 +579,19 @@ class LFr extends L {
   String get requestCreateTitle => 'Envoyer un colis';
 
   @override
+  String get requestAlreadyOpen => 'Un formulaire de colis est déjà ouvert';
+
+  @override
+  String get requestOfferRoute =>
+      'Utiliser ce trajet pour votre colis ? Les autres informations seront conservées.';
+
+  @override
+  String get requestApplyRoute => 'Appliquer ce trajet';
+
+  @override
+  String get requestKeepRoute => 'Garder le trajet actuel';
+
+  @override
   String get requestStepRoute => 'Trajet';
 
   @override
@@ -729,6 +742,10 @@ class LFr extends L {
 
   @override
   String get requestCreated => 'Publié';
+
+  @override
+  String get requestAlreadyCreated =>
+      'Votre première demande a été enregistrée. Ces modifications n’ont pas été appliquées. Consultez la demande initiale avant d’en publier une autre.';
 
   @override
   String get depositTitle => 'Publiez votre demande';
@@ -1455,6 +1472,22 @@ class LFr extends L {
   }
 
   @override
+  String offerLoweredBoost(String amount) {
+    return 'L’expéditeur a réduit le Boost. Votre nouveau total est de $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'Le voyageur doit d’abord confirmer le nouveau total.';
+
+  @override
+  String get notificationOfferTotalChanged => 'Vérifiez votre nouveau total';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'Saisissez un autre prix ou confirmez le nouveau total.';
+
+  @override
   String get offerAccept => 'Accepter';
 
   @override
@@ -1584,22 +1617,6 @@ class LFr extends L {
   @override
   String get offerPayoutCurrencySender =>
       'Le voyageur n’a pas encore choisi comment être payé : ce prix ne peut donc pas être accepté. Réessayez un peu plus tard ou choisissez un autre voyageur.';
-
-  @override
-  String get offerPayoutAccountTitle =>
-      'Configurez votre compte de versement en euros';
-
-  @override
-  String get offerPayoutAccountTraveler =>
-      'Pour accepter des livraisons payées en euros, terminez la configuration de votre compte de versement Stripe. Cela ne prend que quelques minutes.';
-
-  @override
-  String get offerPayoutAccountSenderTitle =>
-      'Le voyageur n’est pas encore prêt à être payé';
-
-  @override
-  String get offerPayoutAccountSender =>
-      'Il doit terminer la configuration de son compte de versement en euros. Réessayez plus tard ou choisissez un autre voyageur.';
 
   @override
   String get offerFundingUnavailableSenderTitle =>
@@ -1777,6 +1794,14 @@ class LFr extends L {
 
   @override
   String get recipientEmail => 'E-mail du destinataire';
+
+  @override
+  String get recipientEmailUnavailable =>
+      'Cette adresse e-mail ne peut pas être utilisée. Saisissez une autre adresse pour le destinataire.';
+
+  @override
+  String get recipientEmailConflictAfterPickup =>
+      'Cette adresse e-mail ne peut pas être utilisée. Contactez l’assistance pour la modifier.';
 
   @override
   String get recipientEmailHelp =>
@@ -2058,13 +2083,10 @@ class LFr extends L {
 
   @override
   String get disputeEvidenceExplainer =>
-      'Les photos et vidéos nous aident à comprendre ce qui s’est passé.';
+      'Les photos et les notes nous aident à comprendre ce qui s’est passé.';
 
   @override
   String get disputeAddPhoto => 'Ajouter une photo';
-
-  @override
-  String get disputeAddVideo => 'Ajouter une vidéo';
 
   @override
   String get disputeAddNote => 'Ajouter une note';
@@ -2081,7 +2103,7 @@ class LFr extends L {
 
   @override
   String get disputeFileTypeNotAllowed =>
-      'Ce type de fichier n’est pas pris en charge. Utilisez un JPEG, PNG, WebP, MP4 ou MOV.';
+      'Choisissez une photo au format JPEG, PNG ou WebP.';
 
   @override
   String get disputeEvidenceLimitReached =>
@@ -2779,6 +2801,28 @@ class LFr extends L {
   @override
   String get authResetCodeSent =>
       'Si cette adresse est associée à un compte, nous lui avons envoyé un code à six chiffres.';
+
+  @override
+  String get authChallengeTitle => 'Consultez vos e-mails';
+
+  @override
+  String get authChallengeSignIn =>
+      'Si votre adresse et votre mot de passe sont corrects, vous recevrez un code à six chiffres. Si rien n’arrive, revenez en arrière et vérifiez vos informations.';
+
+  @override
+  String get authChallengeReset =>
+      'Si vos informations de réinitialisation sont correctes, vous recevrez un deuxième code à six chiffres. Saisissez ce nouveau code ici.';
+
+  @override
+  String get authChallengeCode => 'Nouveau code reçu par e-mail';
+
+  @override
+  String get authChallengeInvalid =>
+      'Ce code est incorrect ou a expiré. Réessayez ou demandez un nouveau code.';
+
+  @override
+  String get authChallengeWait =>
+      'Vous pouvez demander un autre code au bout d’une minute.';
 
   @override
   String get authResetCodeLabel => 'Code à six chiffres';
@@ -6172,6 +6216,99 @@ class LFr extends L {
   String get problemKindParcelDamaged => 'Le colis est abîmé';
 
   @override
+  String get problemRefuseAction => 'Refuser le colis';
+
+  @override
+  String get problemKindPickupRefused => 'Colis refusé au retrait';
+
+  @override
+  String get problemKindParcelLost => 'Le colis est perdu';
+
+  @override
+  String get problemKindParcelStolen => 'Le colis a été volé';
+
+  @override
+  String get problemKindParcelSeized => 'Le colis a été saisi';
+
+  @override
+  String get problemKindParcelDelayed => 'Le colis est en retard';
+
+  @override
+  String get problemKindNotDelivered => 'Le colis n’a pas été livré';
+
+  @override
+  String get problemRefuseReason => 'Pourquoi refusez-vous le colis ?';
+
+  @override
+  String get problemRefuseBody =>
+      'Laissez le colis à l’expéditeur. Ne saisissez pas le code de retrait. Ce signalement n’annule pas la livraison et ne modifie ni les remboursements ni les versements.';
+
+  @override
+  String get problemRefuseNext =>
+      'Pour annuler, vérifiez d’abord les montants sur l’écran d’annulation de la livraison. Si l’expéditeur est absent, utilisez le bouton prévu pour son absence.';
+
+  @override
+  String get problemClaimLabel => 'Montant réclamé pour le colis (facultatif)';
+
+  @override
+  String get problemClaimHelp =>
+      'Seuls vous et Wassla y avez accès. L’indemnisation n’est pas garantie.';
+
+  @override
+  String get problemClaimInvalid =>
+      'Saisissez un montant positif en euros, avec deux décimales au maximum.';
+
+  @override
+  String get problemClaimPending => 'Demande à l’étude';
+
+  @override
+  String get problemClaimRecorded => 'Demande enregistrée';
+
+  @override
+  String get problemClaimDeclined => 'Demande refusée';
+
+  @override
+  String get problemBeforePickup => 'Avant le retrait';
+
+  @override
+  String get problemInTransit => 'En cours de livraison';
+
+  @override
+  String get problemDelivered => 'Après la livraison';
+
+  @override
+  String get problemPhotoIntro =>
+      'Photo facultative réservée à l’équipe Wassla. JPEG ou PNG, 10 Mo maximum.';
+
+  @override
+  String get problemPhotoReadyTitle => 'Signalement enregistré';
+
+  @override
+  String get problemSendPhoto => 'Envoyer la photo';
+
+  @override
+  String get problemPhotoReady => 'Photo sélectionnée';
+
+  @override
+  String get problemPhotoAttached => 'Photo transmise à l’équipe Wassla';
+
+  @override
+  String get problemPhotoPartial =>
+      'Signalement enregistré, mais la photo n’a pas été envoyée. Réessayez d’envoyer uniquement la photo.';
+
+  @override
+  String get problemPhotoInvalid =>
+      'Choisissez une photo JPEG ou PNG de 10 Mo maximum.';
+
+  @override
+  String get problemPhotoClosed =>
+      'Signalement enregistré. Il n’est plus possible d’ajouter une photo.';
+
+  @override
+  String get problemDuplicate =>
+      'Un signalement existe déjà. Consultez-le dans les détails de la livraison.';
+
+  @override
   String get problemKindTripDisrupted => 'Le trajet est annulé ou retardé';
 
   @override
@@ -6185,11 +6322,11 @@ class LFr extends L {
 
   @override
   String get problemNoteHint =>
-      'Ajoutez ce qui peut aider, par exemple où vous êtes.';
+      'Les deux parties verront cette note. Évitez les informations privées.';
 
   @override
   String get problemNextBody =>
-      'L’autre personne est prévenue. L’équipe Wassla examine tout de suite les colis abîmés ou non conformes. Un signalement n’annule ni ne rembourse rien.';
+      'L’autre personne sera prévenue. La livraison, les remboursements et les versements restent inchangés. Après le retrait, ouvrez un litige si possible pour faire vérifier le paiement.';
 
   @override
   String get problemSendAction => 'Envoyer le signalement';
@@ -7266,6 +7403,10 @@ class LFr extends L {
       'Un trajet publié ou en cours. Annulez-le ou terminez-le depuis Livraisons.';
 
   @override
+  String get deleteAccountBlockerPreservation =>
+      'Nous devons conserver vos données pour le moment. Contactez l’assistance pour obtenir de l’aide.';
+
+  @override
   String get deleteAccountBlockerOther =>
       'Quelque chose encore en cours sur votre compte';
 
@@ -7274,6 +7415,10 @@ class LFr extends L {
 
   @override
   String get deleteAccountCheckAgain => 'Vérifier à nouveau';
+
+  @override
+  String get deleteAccountGoogleNote =>
+      'Pour confirmer la suppression, reconnectez-vous avec le compte Google que vous utilisez pour Wassla.';
 
   @override
   String get deleteAccountAppleNote =>
@@ -7428,16 +7573,25 @@ class LFr extends L {
   String get payoutDzdReviewApproved => 'Chèque approuvé';
 
   @override
+  String get payoutDestinationUnderReview => 'En vérification';
+
+  @override
+  String payoutDestinationQuestion(String account) {
+    return 'Votre compte de versement a changé. Envoyer ce versement vers $account ?';
+  }
+
+  @override
+  String payoutDestinationReview(String account) {
+    return 'Vous avez confirmé $account. Notre équipe financière va vérifier ce changement.';
+  }
+
+  @override
   String get payoutDetailSetupScope =>
       'La destination déjà enregistrée pour ce versement est conservée. Après la configuration, vérifiez son statut ici.';
 
   @override
   String get paymentPayoutPreferenceRequired =>
       'Le paiement pourra commencer dès que le voyageur aura choisi une devise de versement.';
-
-  @override
-  String get paymentPayoutAccountRequired =>
-      'Le voyageur doit terminer la configuration de son compte de versement en euros avant que vous puissiez payer. Réessayez plus tard.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

@@ -374,7 +374,7 @@ def _deal_fields(deal, ctx: Context) -> dict:
         "traveler": ctx.person(deal.traveler),
         "money": _deal_terms(deal),
         "funded_at": _iso(deal.funded_at),
-        "agreed_pickup_at": _iso(deal.agreed_pickup_at),
+        "agreed_pickup_at": _iso(deal.effective_pickup_at),
         "picked_up_at": _iso(deal.pickup_confirmed_at),
         "delivered_at": _iso(deal.delivery_confirmed_at),
         "protection_ends_at": _iso(deal.protection_ends_at),

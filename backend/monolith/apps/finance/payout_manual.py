@@ -9,6 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.admin_panel.services import record_admin_action
+from .payout_evidence_retention import require_available_evidence
 from .models import PayoutAttempt, PayoutEvidence, PayoutEvent, PayoutFundingAllocation
 from .payout_domain import (
     active_holds,
@@ -361,6 +362,7 @@ def confirm(
                 "Upload new evidence for a changed settlement attestation."
             )
         return payout
+    require_available_evidence(evidence)
     ManualPayoutReceipt.objects.create(
         attempt=attempt,
         evidence=evidence,

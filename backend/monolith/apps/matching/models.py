@@ -205,6 +205,10 @@ class Offer(models.Model):
         default=Currency.DZD,
     )
     traveler_reward_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    # A traveler's last consent, separate from the immutable base reward.
+    traveler_seen_total_minor = models.PositiveBigIntegerField(
+        null=True, blank=True, editable=False
+    )
     commission_rate_bps = models.PositiveSmallIntegerField(null=True, blank=True)
     platform_fee_minor = models.PositiveBigIntegerField(null=True, blank=True)
     sender_total_minor = models.PositiveBigIntegerField(null=True, blank=True)

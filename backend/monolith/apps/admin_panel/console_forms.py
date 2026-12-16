@@ -9,12 +9,19 @@ for every financial or lifecycle decision.
 from __future__ import annotations
 
 from decimal import Decimal
+from uuid import uuid4
 
 from django import forms
 
+from apps.core.retention_policy import MAX_RETENTION_DAYS, MIN_RETENTION_DAYS
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentAttempt, PaymentRefund, ScheduledJob
-from apps.finance.money import CURRENCY_EXPONENTS
+from apps.finance.money import CURRENCY_EXPONENTS, FX_RATE_SCALE, format_rate
+from apps.finance.policy import (
+    MAX_EUR_DZD_RATE,
+    MIN_EUR_DZD_RATE,
+    requires_fx_confirmation,
+)
 
 from .permissions import ROLE_CHOICES
 from .verification_inbox import (
@@ -141,6 +148,10 @@ class PaymentDispositionForm(ConsoleForm):
         widget=forms.RadioSelect,
         label="What became of the money",
     )
+    return_reference = forms.CharField(
+        required=False, max_length=128, label="Return transfer reference (if returned)"
+    )
+    returned_amount_minor = forms.IntegerField(required=False, min_value=1)
     provider_reference = forms.CharField(
         required=False,
         max_length=255,
@@ -213,7 +224,19 @@ class ReviewDecisionForm(ConsoleForm):
         return cleaned
 
 
-class InvitationForm(ConsoleForm):
+class TicketReviewForm(ReviewDecisionForm):
+    expected_leg_revision = forms.DateTimeField(widget=forms.HiddenInput)
+
+
+class StaffReasonForm(ConsoleForm):
+    reason = forms.CharField(
+        label="Reason", max_length=500, widget=forms.Textarea(attrs={"rows": 2}),
+        help_text="Saved in the audit log.",
+    )
+
+
+class InvitationForm(StaffReasonForm):
+    field_order = ("email", "role", "communication_language", "expires_in_hours", "reason")
     communication_language = forms.ChoiceField(
         choices=(("en", "English"), ("fr", "Français"), ("ar", "العربية")),
         initial="en", required=False, label="Email language",
@@ -232,14 +255,14 @@ class InvitationForm(ConsoleForm):
         return self.cleaned_data["email"].strip().lower()
 
 
-class RoleChangeForm(ConsoleForm):
+class RoleChangeForm(StaffReasonForm):
     role = forms.ChoiceField(choices=ROLE_CHOICES, label="Role")
     confirm = forms.BooleanField(
         label="I understand this replaces the staff member's current Wassla role."
     )
 
 
-class StaffAccessForm(ConsoleForm):
+class StaffAccessForm(StaffReasonForm):
     enabled = forms.TypedChoiceField(
         choices=((True, "Enable access"), (False, "Disable access")),
         coerce=lambda value: value == "True",
@@ -419,22 +442,52 @@ class PricingSettingsForm(ConsoleForm):
 
 class FxSettingsForm(ConsoleForm):
     eur_dzd_rate = forms.DecimalField(
-        min_value=Decimal("0.000001"),
+        min_value=Decimal(MIN_EUR_DZD_RATE),
+        max_value=Decimal(MAX_EUR_DZD_RATE),
         max_digits=12,
         decimal_places=6,
         label="DZD for €1",
-        help_text="Used only for new Chargily attempts; old attempts keep their snapshot.",
+        help_text="Enter 100 to 500 DZD. Changes over 10% need a second check.",
     )
     reason = forms.CharField(
         max_length=500,
         label="Rate source or reason",
         widget=forms.Textarea(attrs={"rows": 3}),
     )
-    confirm = forms.BooleanField(label="Create and activate a new FX settings version.")
+    confirm = forms.BooleanField(label="Use this rate for new Chargily payments.")
+
+    def __init__(self, *args, current_rate: Decimal, **kwargs):
+        super().__init__(*args, initial={"eur_dzd_rate": current_rate}, **kwargs)
+        if not self.is_bound:
+            return
+        try:
+            proposed = self.fields["eur_dzd_rate"].clean(
+                self.data.get(self.add_prefix("eur_dzd_rate"))
+            )
+        except forms.ValidationError:
+            return  # Normal form validation shows the rate error.
+        old = int(current_rate * FX_RATE_SCALE)
+        new = int(proposed * FX_RATE_SCALE)
+        if not requires_fx_confirmation(old, new):
+            return
+
+        # Bind the check to both quotes. Editing the amount or changing the
+        # active rate invalidates the previous check.
+        percent = Decimal(abs(new - old) * 100) / old
+        change = f"{percent:.2f}".rstrip("0").rstrip(".")
+        if change == "10":
+            change = "just over 10"
+        self.fields[f"confirm_fx_{old}_{new}"] = forms.BooleanField(
+            label=(
+                f"I checked this rate. It changes by {change}% "
+                f"from {format_rate(old)} to {format_rate(new)} DZD per €1."
+            ),
+            error_messages={"required": "Check the rate again before saving."},
+        )
 
     def rate_micros(self) -> int:
         return decimal_to_scaled_integer(
-            self.cleaned_data["eur_dzd_rate"], 1_000_000, label="FX rate"
+            self.cleaned_data["eur_dzd_rate"], FX_RATE_SCALE, label="FX rate"
         )
 
 
@@ -455,6 +508,36 @@ class ProviderSettingsForm(ConsoleForm):
         label=(
             "I checked provider readiness. This changes business availability, "
             "not credentials or webhook configuration."
+        )
+    )
+
+
+class RetentionSettingsForm(ConsoleForm):
+    expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+    delivery_media = forms.IntegerField(
+        label="Delivery photos (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
+    )
+    chat = forms.IntegerField(
+        label="Chat messages and attachments (days)",
+        min_value=MIN_RETENTION_DAYS,
+        max_value=MAX_RETENTION_DAYS,
+    )
+    payment_evidence = forms.IntegerField(
+        label="Payment evidence (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
+    )
+    contacts = forms.IntegerField(
+        label="Contact details (days)", min_value=MIN_RETENTION_DAYS, max_value=MAX_RETENTION_DAYS
+    )
+    reason = forms.CharField(
+        max_length=500,
+        label="Reason for change",
+        help_text="Leave out names, contact details and other personal information.",
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+    confirm = forms.BooleanField(
+        label=(
+            "I understand that shorter periods can permanently erase existing "
+            "data at the next cleanup."
         )
     )
 
@@ -686,7 +769,10 @@ class RefundRequestForm(ConsoleForm):
         decimal_places=2,
         label="Refund amount (€)",
     )
-    reason = forms.ChoiceField(choices=PaymentRefund.Reason.choices, label="Reason")
+    request_id = forms.UUIDField(initial=uuid4, widget=forms.HiddenInput)
+    reason = forms.ChoiceField(
+        choices=[(reason, reason.label) for reason in PaymentRefund.STAFF_REASONS], label="Reason"
+    )
     confirm = forms.BooleanField(
         label="I understand the provider may receive this refund request immediately."
     )
@@ -698,6 +784,7 @@ class RefundRequestForm(ConsoleForm):
 
 
 class ManualRefundForm(ConsoleForm):
+    settled_amount_minor = forms.IntegerField(min_value=1)
     settlement_reference = forms.CharField(max_length=128, label="Settlement reference")
     settlement_note = forms.CharField(
         required=False,

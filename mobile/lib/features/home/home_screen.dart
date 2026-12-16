@@ -103,12 +103,12 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 if (canSwitch) ...[
                   PageGutter(child: _RoleSwitcher(role: role)),
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                 ],
 
                 if (!isSender && !account.isKycVerified) ...[
                   PageGutter(child: _VerifyIdentityNotice(account: account)),
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
                 ],
 
                 const PageGutter(child: _AttentionSection()),
@@ -179,12 +179,14 @@ class _GuestHome extends ConsumerWidget {
         title: l.appName,
         showMark: true,
         actions: [
-          TextButton(
-            onPressed: () => openSignIn(context),
-            child: Text(
-              l.authSignIn,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          Flexible(
+            child: TextButton(
+              onPressed: () => openSignIn(context),
+              child: Text(
+                l.authSignIn,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],
@@ -204,7 +206,7 @@ class _GuestHome extends ConsumerWidget {
             children: [
               const PageGutter(child: SignedOutNotice()),
               const PageGutter(child: _GuestWelcome()),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               PageGutter(child: _RoleSwitcher(role: role)),
               ListingsSection(isSender: isSender),
               PeopleSection(isSender: isSender),
@@ -276,7 +278,7 @@ class _RoleSwitcher extends ConsumerWidget {
     return Semantics(
       label: l.roleSwitchLabel,
       child: Container(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(AppSpace.xs),
         decoration: BoxDecoration(
           color: c.surfaceSunken,
           borderRadius: AppRadius.rPill,
@@ -310,7 +312,9 @@ class _RoleSwitcher extends ConsumerWidget {
                                   .read(roleContextProvider.notifier)
                                   .set(option),
                         child: Container(
-                          height: AppSpace.minTapTarget - 4,
+                          constraints: const BoxConstraints(
+                            minHeight: AppSpace.minTapTarget,
+                          ),
                           alignment: Alignment.center,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -319,7 +323,7 @@ class _RoleSwitcher extends ConsumerWidget {
                                 option == RoleContext.sender
                                     ? Icons.outbox_rounded
                                     : Icons.luggage_rounded,
-                                size: 17,
+                                size: AppIconSize.small,
                                 color: option == role
                                     ? c.brandInk
                                     : c.textTertiary,
@@ -416,7 +420,7 @@ class _AttentionSection extends ConsumerWidget {
           children: [
             Icon(
               Icons.check_circle_outline_rounded,
-              size: 19,
+              size: AppIconSize.medium,
               color: context.colors.success,
             ),
             const SizedBox(width: AppSpace.md),
@@ -502,11 +506,15 @@ class _AttentionRow extends StatelessWidget {
       semanticLabel: label,
       child: Row(
         children: [
-          Icon(icon, size: 20, color: c.attention),
+          Icon(icon, size: AppIconSize.medium, color: c.attention),
           const SizedBox(width: AppSpace.md),
           Expanded(child: Text(label, style: text.titleSmall)),
           const SizedBox(width: AppSpace.sm),
-          Icon(Icons.chevron_right_rounded, size: 20, color: c.textTertiary),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: AppIconSize.medium,
+            color: c.textTertiary,
+          ),
         ],
       ),
     );
@@ -651,7 +659,7 @@ class _NothingPosted extends StatelessWidget {
         AppInsetGroup(
           child: Row(
             children: [
-              Icon(icon, size: 19, color: c.textTertiary),
+              Icon(icon, size: AppIconSize.medium, color: c.textTertiary),
               const SizedBox(width: AppSpace.md),
               Expanded(
                 child: Text(

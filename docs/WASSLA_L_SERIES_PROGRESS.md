@@ -82,6 +82,60 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Money | Launch blockers M1 to M7 (refunds read back, awards paid, payout after Stripe setup, two-currency split, no bank payout past a failed slice, crash recovery, failed provider reads) and the refund policy of 2026-12-03 | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-p14zi0` | #102 | `d971746` | `docs/PHASE_MONEY_LAUNCH_BLOCKERS.md` |
 | Security | Launch blockers S1 to S6 (staff powers only through the console, ID photos never overwritten, Django 5.2 and patched libraries with scans in CI, media deleted after 90 days, technical admin for the owner only, no decision on one's own case) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-l3bb3a` | #103 | `f19ba61` | `docs/PHASE_SEC_SECURITY_BLOCKERS.md` |
 | Bookings | Launch blockers B1 to B9 (a payment funds a deal only while it still can, deposits only while the parcel waits, the deposit refund waits for an unpaid deal, worker recovery after a database restart, alerts off the server, code lockout, nearby airports, admin route fields) | Opus (lead) and DeepSeek | max | merged | `claude/project-thread-gy30cc` | #106 | `946e81b` | `docs/PHASE_BOOKINGS_LAUNCH_BLOCKERS.md` |
+| R4B | Euro payment before Stripe payout setup | Codex | | merged | `codex/euro-pay-before-setup` | #142 | `0ca9aee9` | `docs/PHASE_R4B_EURO_PAYOUT_SETUP.md` |
+| R4D | Account verification and staff access | Codex | | merged | `codex/staff-access` | #143 | `15304667` | `docs/PHASE_R4D_STAFF_ACCESS.md` |
+| R4C | Parcel and evidence privacy | Codex | | merged | `codex/parcel-privacy` | #144 | `2409c923` | `docs/PHASE_R4C_PARCEL_PRIVACY.md` |
+| R4E | Recovery during service outages | Codex | | merged | `codex/server-resilience` | #147 | `38de5b89` | `docs/PHASE_R4E_SERVER_RESILIENCE.md` |
+| R4H | Uploads, connection recovery, checkout and inbox | Codex | | merged | `codex/mobile-recovery` | #145 | `a3099bc3` | `docs/PHASE_R4H_MOBILE_RECOVERY.md` |
+| R4F | Counteroffers and deadlines | Codex | | merged | `codex/offer-deadlines` | #148 | `0c865f7d` | `docs/PHASE_R4F_OFFER_DEADLINES.md` |
+| R4J | Repository and workflow safeguards | Codex | | merged | `codex/repository-hygiene` | #150 | `510d1c38` | `docs/PHASE_R4J_REPOSITORY_HYGIENE.md` |
+| R4I | Payout delay and exchange rate safeguards | Codex | | merged | `codex/console-guards` | #149 | `db7df889` | `docs/PHASE_R4I_CONSOLE_GUARDS.md` |
+| R4L | Recipient email, route controls and payment messages | Codex | | merged | `codex/app-strings` | #154 | `ca588a26` | `docs/PHASE_R4L_RECIPIENT_AND_TRIP_CHOICES.md` |
+| R4M | Back navigation from notifications | Codex | | merged | `codex/notification-back` | #152 | `3f7b4ee6` | `docs/PHASE_R4M_NOTIFICATION_BACK.md` |
+| R4A | Staff refunds and dinar refund totals | Codex | | merged | `codex/staff-refunds` | #146 | `32fb06d5` | `docs/PHASE_R4A_STAFF_REFUNDS.md` |
+| R4K | Parcel draft recovery and duplicate prevention | Codex | | merged | `codex/parcel-drafts` | #151 | `240519c1` | `docs/PHASE_R4K_PARCEL_DRAFTS.md` |
+| R4G | Traveler confirmation after a Boost reduction | Codex | | merged | `codex/boost-confirmation` | #156 | `c34700a4` | `docs/PHASE_R4G_BOOST_CONFIRMATION.md` |
+| R4N | Rescheduled pickup, ticket review and trip cancellation | Codex | | merged | `codex/schedule-safety` | #153 | `18eda6c6` | `docs/PHASE_R4N_SCHEDULE_SAFETY.md` |
+| R4O | Replacement Stripe accounts and bank event ordering | Codex | | merged | `codex/payout-destination` | #155 | `722ebf30` | `docs/PHASE_R4O_PAYOUT_DESTINATION.md` |
+| B3 | Refusal at pickup, incidents and parcel value claims without automatic money changes | Codex | | merged | `codex/parcel-incidents` | #157 | `e48b1ca2` | `docs/PHASE_B3_INCIDENTS.md` |
+| B2 | Retention settings and automatic purge | Codex | | merged | `codex/case-retention` | #158 | `31b39b07` | `docs/PHASE_B2_RETENTION.md` |
+| B1 | Plan staged account deletion with limited access for open cases | Codex | | merged | `codex/staged-deletion-plan` | #159 | `bd1d6dba` | `docs/PHASE_B1_STAGED_DELETION.md` |
+| Review 1 | Staff refund identity and automatic returns | Codex | | merged | `codex/refund-request-identity` | #162 | `2db58f2d` | `docs/PHASE_REVIEW_REFUND_IDENTITY.md` |
+| Review 2 | Apply the remaining deposit after a partial refund | Codex | | merged | `codex/deposit-remainder` | #163 | `8dd633b0` | `docs/PHASE_REVIEW_PARTIAL_DEPOSIT.md` |
+| Review 3 | Reopen bank checks and protect unsettled cases | Codex | | merged | `codex/bank-wakes-retention` | #164 | `a2a3f280` | `docs/PHASE_REVIEW_BANK_WAKES.md` |
+| Review 4 | Keep payout confirmations valid through routine checks | Codex | | merged | `codex/lasting-payout-confirmation` | #165 | `a51325bd` | `docs/PHASE_REVIEW_PAYOUT_CONFIRMATION.md` |
+| Review 5 | Allow incident reports during and after disputes | Codex | | merged | `codex/incident-dispute-window` | #166 | `3b1b0366` | `docs/PHASE_REVIEW_INCIDENT_WINDOW.md` |
+| Review 6 | Enforce the 90-day retention minimum | Codex | | merged | `codex/retention-minimum` | #167 | `ca70f88b` | `docs/PHASE_REVIEW_RETENTION_MINIMUM.md` |
+| Review 7 | Keep card evidence through the chargeback window | Codex | | merged | `codex/card-evidence-window` | #168 | `6f1dd7e6` | `docs/PHASE_REVIEW_CARD_WINDOW.md` |
+| Review 8 | Manage preservation orders in the console | Codex | | merged | `codex/preservation-orders` | #169 | `a24256c3` | `docs/PHASE_REVIEW_PRESERVATION_ORDERS.md` |
+| Review 9 | Keep held files from blocking cleanup | Codex | | merged | `codex/fair-media-purge` | #170 | `f3268ff4` | `docs/PHASE_REVIEW_FAIR_PURGE.md` |
+| Review 10 | Retain audited dinar payout details | Codex | | merged | `codex/dzd-retained-details` | #171 | `a2648403` | `docs/PHASE_REVIEW_DINAR_DETAILS.md` |
+| Review 11 | Bound identity photo uploads and decoding | Codex | | merged | `codex/kyc-photo-size` | #172 | `b117a7ab` | `docs/PHASE_REVIEW_KYC_IMAGE_SIZE.md` |
+| Review 12 | Freeze pickup at acceptance | Codex | | merged | `codex/accepted-pickup-time` | #173 | `16732330` | `docs/PHASE_REVIEW_PICKUP_TIME.md` |
+| Review 13 | Keep one parcel draft open | Codex | | merged | `codex/single-parcel-form` | #174 | `5d2498d6` | `docs/PHASE_REVIEW_SINGLE_FORM.md` |
+| Review 14 | Sweep every payout and secure bank retries | Codex | | merged | `codex/bank-retry-reconciliation` | #175 | `36bb994f` | `docs/PHASE_REVIEW_BANK_RETRY.md` |
+| Review 15 | Verify Google identity again before deletion | Codex | | merged | `codex/google-deletion-proof` | #176 | `9afaa687` | `docs/PHASE_REVIEW_GOOGLE_PROOF.md` |
+| Review 16 | Protect legitimate sign-ins and retire old staff sessions | Codex | | merged | `codex/account-access-and-returns` | #177 | `d031006e` | `docs/PHASE_REVIEW_ACCESS_AND_RETURNS.md` |
+| Review 17 | Lock a dispute before accepting uploaded evidence | Codex | | merged | `codex/close-evidence-race` | #178 | `92d4a67a` | `docs/PHASE_REVIEW_DISPUTE_UPLOAD.md` |
+| Review 18 | Protect evidence access during settings failures | Codex | | merged | `codex/staff-evidence-fallback` | #179 | `2206dd30` | `docs/PHASE_REVIEW_STAFF_EVIDENCE.md` |
+| Review 19 | Keep recipient email ownership private | Codex | | merged | `codex/neutral-recipient-error` | #180 | `adb06323` | `docs/PHASE_REVIEW_RECIPIENT_PRIVACY.md` |
+| Review 20 | Explain photo and retention rules in all three languages | Codex | | merged | `codex/retention-copy` | #181 | `c67ba2b3` | `docs/PHASE_REVIEW_RETENTION_COPY.md` |
+| Review 21 | Specify restricted account access and unresolved cases | Codex | | merged | `codex/staged-deletion-boundaries` | #182 | `7eb5450e` | `docs/PHASE_REVIEW_DELETION_PLAN.md` |
+| Final 1 | Require fresh email proof after repeated failed sign-ins and resets | Codex | | merged | `codex/sign-in-email-challenge` | #183 | `b76b1ba5` | `docs/PHASE_FINAL_EMAIL_CHALLENGE.md` |
+| Final 2 | Require a stable request ID for every staff refund | Codex | | merged | `codex/require-refund-request-id` | #184 | `8155b091` | `docs/PHASE_FINAL_REFUND_REQUESTS.md` |
+| Final 3 | Verify all 14 checks on the combined branch | Codex | | merged | `codex/combined-ci-check` | #186 | `7c56eb7c` | `docs/PHASE_FINAL_COMBINED_CI.md` |
+| Final 4 | Bound routine polling of confirmed bank settlements | Codex | | merged | `codex/bound-settled-payout-sweep` | #187 | `72e248a7` | `docs/PHASE_FINAL_PAYOUT_SWEEP.md` |
+| Final 5 | End chargeback protection after a loss | Codex | | merged | `codex/close-lost-chargebacks` | #188 | `aba67d89` | `docs/PHASE_FINAL_CHARGEBACK_CLOSURE.md` |
+| Final 6 | Offer the incoming route in an existing parcel form | Codex | | merged | `codex/offer-existing-parcel-route` | #189 | `395f611b` | `docs/PHASE_FINAL_PARCEL_ROUTE.md` |
+| Review A1 | Keep pending payout deadlines when the sweep runs | Claude | | merged | `codex/preserve-pending-payout-jobs` | #191 | `2b8af157` | `docs/PHASE_FINAL_PAYOUT_DEADLINES.md` |
+| Review A5 | Recover the agreed pickup of older deals at funding | Claude | | merged | `codex/recover-agreed-pickup-at-funding` | #192 | `6e3c2285` | `docs/PHASE_FINAL_PICKUP_AT_FUNDING.md` |
+| Review A7 | Refresh a replacement payout account before the traveler confirms | Claude | | merged | `codex/refresh-replacement-account` | #195 | `aaaeff72` | `docs/PHASE_FINAL_REPLACEMENT_REFRESH.md` |
+| Review A4 | Release closed chargeback holds for retention and audited staff clearance | Claude | | merged | `codex/closed-dispute-holds` | #194 | `385ce6b4` | `docs/PHASE_FINAL_CLOSED_DISPUTE_HOLDS.md` |
+| Review A2 | Keep unknown payouts unknown after a credentials error | Claude | | merged | `codex/keep-unknown-payout-replays` | #193 | `6d566afa` | `docs/PHASE_FINAL_UNKNOWN_PAYOUT_REPLAYS.md` |
+| Review A3 | Surface bank payouts Stripe created but we could not bind | Claude | | merged | `codex/surface-bank-binding-failures` | #196 | `92641f59` | `docs/PHASE_FINAL_UNBOUND_BANK_PAYOUTS.md` |
+| Review A6 | Apply the member no-show window to staff | Claude | | merged | `codex/enforce-staff-no-show-window` | #197 | `1c4b074d` | `docs/PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md` |
+| Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
+| Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
@@ -164,6 +218,15 @@ cards; L6B is parked, so nothing is owed. L5A's note that route changes must cal
 
 One block per package, written by that package's agent in its pull request. Keep each block short and
 factual. Use exactly these headings.
+
+### Mobile design system (2026-12-13)
+
+- Contract as built — Flutter visual changes only. [Phase record](PHASE_MOBILE_DESIGN.md).
+- Left for a later package — none. Owner review pending on PR #190.
+- Switches added and their defaults — none.
+- Deviations from the plan — Ismail requested `next-phase` and a review stop.
+- Tests — five new checks for type, contrast and layout.
+- Known limits — captures use Flutter widget tests and synthetic data.
 
 ### L1A. Backend cleanup, including Railway removal
 

@@ -17,13 +17,16 @@ resolution followed by a second attempt all converge on one economic outcome.
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 
 from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Sum
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.admin_panel.tests.two_step_helpers import staff_login
@@ -36,7 +39,7 @@ from apps.deals.tests.phase4_factories import (
     record_recipient,
     rewind_deal,
 )
-from apps.disputes.models import Dispute, DisputeEvent
+from apps.disputes.models import Dispute, DisputeEvent, DisputeEvidence
 from apps.disputes.services import (
     DisputeError,
     NotAuthorized,
@@ -614,10 +617,13 @@ class DisputeApiTests(TestCase):
     def test_the_no_show_route_requires_its_own_permission(self):
         scenario = fund_scenario(self.client, prefix="dapi-ns")
         record_recipient(scenario)
+        Deal.objects.filter(pk=scenario.deal.pk).update(
+            agreed_pickup_at=timezone.now() - timedelta(minutes=1)
+        )
         support = grant(scenario.outsider, "Support")
         refused = staff_client_for(support).post(
             reverse("admin-deal-no-show", args=[scenario.deal.pk]),
-            {"party": Deal.NoShowParty.TRAVELER},
+            {"party": Deal.NoShowParty.TRAVELER, "note": "Checked with both sides"},
             format="json",
         )
         assert refused.status_code == 403
@@ -625,7 +631,7 @@ class DisputeApiTests(TestCase):
         ops = grant(scenario.admin, "Ops")
         allowed = staff_client_for(ops).post(
             reverse("admin-deal-no-show", args=[scenario.deal.pk]),
-            {"party": Deal.NoShowParty.TRAVELER},
+            {"party": Deal.NoShowParty.TRAVELER, "note": "Checked with both sides"},
             format="json",
         )
         assert allowed.status_code == 200, allowed.data
@@ -634,12 +640,7 @@ class DisputeApiTests(TestCase):
 
 
 class DisputeEvidenceTests(TestCase):
-    """Text evidence and the authorization around downloads.
-
-    Binary uploads are exercised against the object store, which this host does
-    not have; what is asserted here is the ownership boundary, which is where
-    the risk actually lives.
-    """
+    """Evidence submissions and the authorization around downloads."""
 
     def setUp(self):
         self.scenario = delivered_scenario(self.client, prefix="dev")
@@ -649,6 +650,103 @@ class DisputeEvidenceTests(TestCase):
             category=Dispute.Category.DAMAGED,
             reason_text="Damaged.",
         )
+
+    def test_video_never_reaches_storage_even_when_allowed_in_settings(self):
+        from apps.core.phase4_policy import phase4_policy
+        from apps.disputes.services import add_evidence
+
+        assert "video/mp4" in phase4_policy().disputes.allowed_evidence_content_types
+        path = reverse("disputes-evidence", args=[self.dispute.pk])
+        client = client_for(self.scenario.sender)
+        body = b"\x00\x00\x00\x18ftypisom" + b"location metadata"
+        with patch("apps.disputes.services.put_object") as put:
+            with self.assertRaises(DisputeError) as refused:
+                add_evidence(
+                    dispute_id=self.dispute.pk,
+                    actor_id=self.scenario.sender.pk,
+                    kind="video",
+                    upload=SimpleUploadedFile("proof.mp4", body, content_type="video/mp4"),
+                )
+            assert refused.exception.code == "dispute_evidence_kind_invalid"
+            for kind, mime, status in (
+                ("video", "video/mp4", 400),
+                ("photo", "video/mp4", 409),
+                ("photo", "image/jpeg", 409),
+            ):
+                upload = SimpleUploadedFile("proof.jpg", body, content_type=mime)
+                response = client.post(path, {"kind": kind, "file": upload}, format="multipart")
+                assert response.status_code == status
+                if kind == "photo" and mime == "video/mp4":
+                    assert all(
+                        ct.startswith("image/") for ct in response.data["allowed_content_types"]
+                    )
+            put.assert_not_called()
+        assert not self.dispute.evidence.exists()
+
+    def test_existing_video_keeps_the_same_private_download_boundary(self):
+        evidence = DisputeEvidence.objects.create(
+            dispute=self.dispute, submitted_by=self.scenario.sender,
+            kind=DisputeEvidence.Kind.VIDEO, content_type="video/mp4",
+            storage_bucket="evidence", storage_key="disputes/evidence.mp4",
+        )
+        path = reverse("disputes-evidence-url", args=[self.dispute.pk, evidence.pk])
+        with patch("apps.disputes.services.store_for_bucket") as store:
+            store.return_value.presigned_get.return_value = "https://storage.invalid/signed"
+            assert client_for(self.scenario.outsider).get(path).status_code == 403
+            store.assert_not_called()
+            response = client_for(self.scenario.traveler).get(path)
+        assert response.status_code == 200
+        assert response.data["url"] == "https://storage.invalid/signed"
+        assert response["Cache-Control"] == "no-store"
+
+    def test_only_a_party_can_get_a_non_cacheable_evidence_link(self):
+        evidence = DisputeEvidence.objects.create(
+            dispute=self.dispute, submitted_by=self.scenario.sender,
+            kind=DisputeEvidence.Kind.PHOTO, content_type="image/jpeg",
+            storage_bucket="evidence", storage_key="disputes/evidence.jpg",
+        )
+        path = reverse("disputes-evidence-url", args=[self.dispute.pk, evidence.pk])
+        with patch("apps.disputes.services.store_for_bucket") as store:
+            store.return_value.presigned_get.return_value = "https://storage.invalid/signed"
+            assert client_for(self.scenario.outsider).get(path).status_code == 403
+            store.assert_not_called()
+            response = client_for(self.scenario.traveler).get(path)
+        assert response.status_code == 200
+        assert response.data["url"] == "https://storage.invalid/signed"
+        assert response["Cache-Control"] == "no-store"
+        assert response["Referrer-Policy"] == "no-referrer"
+
+    @patch("apps.disputes.services.store_for_bucket")
+    def test_broken_settings_hide_member_links_but_preserve_authorized_review(self, store):
+        from django.utils import timezone
+
+        from apps.admin_helper.tests.world import make_staff
+        from apps.admin_panel.permissions import AdminRole
+        from apps.core.business_settings import NoActiveBusinessSettings
+        from apps.disputes.services import EvidenceDeleted, evidence_download_url
+
+        evidence = DisputeEvidence.objects.create(
+            dispute=self.dispute, submitted_by=self.scenario.sender,
+            kind=DisputeEvidence.Kind.PHOTO, content_type="image/jpeg",
+            storage_bucket="evidence", storage_key="disputes/evidence.jpg",
+        )
+        Deal.objects.filter(pk=self.scenario.deal.pk).update(status="cancelled", cancelled_at=timezone.now())
+        staff = make_staff("review@example.test", AdminRole.TRUST)
+        store.return_value.presigned_get.return_value = "https://signed.invalid/private"
+
+        def link(actor, *, review):
+            return evidence_download_url(evidence_id=evidence.pk, actor_id=actor.pk, is_staff=review)
+
+        with patch("apps.core.case_retention.retention_days", side_effect=NoActiveBusinessSettings):
+            with self.assertRaises(EvidenceDeleted):
+                link(self.scenario.sender, review=False)
+            with self.assertRaises(NotAuthorized):
+                link(self.scenario.outsider, review=True)
+            assert link(staff, review=True) == "https://signed.invalid/private"
+            DisputeEvidence.objects.filter(pk=evidence.pk).update(media_deleted_at=timezone.now())
+            with self.assertRaises(EvidenceDeleted):
+                link(staff, review=True)
+        store.assert_called_once()
 
     def test_a_party_may_add_text_evidence(self):
         from apps.disputes.services import add_evidence
@@ -700,6 +798,40 @@ class DisputeEvidenceTests(TestCase):
                 kind="text",
                 text="   ",
             )
+
+    def test_resolution_during_upload_rejects_and_removes_the_photo(self):
+        from apps.disputes.services import _StoredFile, add_evidence
+
+        def upload_then_resolve(**kwargs):
+            resolve_dispute(
+                dispute_id=self.dispute.pk,
+                admin_actor_id=self.scenario.admin.pk,
+                resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
+            )
+            return _StoredFile("private", "disputes/new.jpg", "image/jpeg", 42, "a" * 64)
+
+        with (
+            patch("apps.disputes.services._store_evidence_photo", side_effect=upload_then_resolve),
+            patch("apps.disputes.services.store_for_bucket") as store,
+            self.assertRaises(DisputeError) as refused,
+        ):
+            add_evidence(
+                dispute_id=self.dispute.pk,
+                actor_id=self.scenario.sender.pk,
+                kind=DisputeEvidence.Kind.PHOTO,
+                upload=object(),
+            )
+        assert refused.exception.code == "dispute_not_active"
+        store.return_value.delete.assert_called_once_with("disputes/new.jpg")
+        self.dispute.refresh_from_db()
+        assert self.dispute.status == Dispute.Status.RESOLVED
+        assert not self.dispute.evidence.exists()
+        assert not DisputeEvent.objects.filter(
+            dispute=self.dispute, kind=DisputeEvent.Kind.EVIDENCE_ADDED
+        ).exists()
+        assert not DealEvent.objects.filter(
+            deal=self.scenario.deal, kind=DealEvent.Kind.DISPUTE_EVIDENCE_ADDED
+        ).exists()
 
     def test_evidence_is_refused_once_the_dispute_is_resolved(self):
         from apps.disputes.services import add_evidence

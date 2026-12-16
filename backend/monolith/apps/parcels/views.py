@@ -16,12 +16,15 @@ Per CLAUDE.md G6: every state change publishes via
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Model, Prefetch
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -30,6 +33,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.blocks import not_blocked_with
 from apps.accounts.permissions import EmailVerifiedToWrite, TermsAcceptedToWrite
 from apps.core import channels, redis_bus
 from apps.core.business_settings import NoActiveBusinessSettings
@@ -45,6 +49,9 @@ from apps.core.storage import (
     storage_for,
 )
 
+from apps.deals.models import Deal
+from apps.discovery.listings import listable_requests
+from apps.finance.models import PaymentOrder
 from apps.finance.policy import InvalidPaymentPolicy, phase3_policy
 from apps.finance.serializers import PaymentOrderSummarySerializer
 from apps.finance.services import (
@@ -266,6 +273,51 @@ def _finance_refusal_response(exc: FinanceError) -> Response:
     return Response(payload, status=status.HTTP_400_BAD_REQUEST)
 
 
+def _operation_hash(data: dict) -> str:
+    # DRF normalises decimals and datetimes. Use relation ids, never a model's
+    # display text (which changes independently of the sender's request).
+    encoded = json.dumps(
+        data,
+        sort_keys=True,
+        default=lambda value: value.pk if isinstance(value, Model) else str(value),
+    )
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def _posting_response(request, parcel, deposit_order, pricing, http_status):
+    current = get_object_or_404(_read_queryset(), pk=parcel.pk, sender=request.user)
+    payload = _serialize(current, request).data
+    payload["posting_deposit"] = (
+        PaymentOrderSummarySerializer(deposit_order).data
+        if deposit_order is not None
+        else None
+    )
+    payload["pricing"] = pricing
+    return Response(payload, status=http_status)
+
+
+def _replay(request, parcel, operation_hash):
+    if parcel.client_operation_hash != operation_hash:
+        return _error(
+            "idempotency_key_reused",
+            "This key was used for a different request.",
+            status.HTTP_409_CONFLICT,
+            parcel_id=parcel.pk,
+        )
+    deposit = (
+        PaymentOrder.objects.filter(
+            delivery_request_id=parcel.pk,
+            owner=request.user,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+        )
+        .exclude(status=PaymentOrder.Status.CANCELLED)
+        .first()
+    )
+    return _posting_response(
+        request, parcel, deposit, parcel.client_operation_pricing, status.HTTP_200_OK
+    )
+
+
 class DeliveryV1CreateView(APIView):
     # V1 specification: sender launch verification is email-only (L18A). The
     # permission refuses before anything is validated or written; a Google
@@ -280,6 +332,10 @@ class DeliveryV1CreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        key = data.pop("idempotency_key", "")
+        operation_hash = _operation_hash(data) if key else ""
+        if serializer.previous is not None:
+            return _replay(request, serializer.previous, operation_hash)
         pickup_location = data.get("pickup_location")
         delivery_location = data.get("delivery_location")
         pickup_place = data["pickup_place"]
@@ -361,6 +417,8 @@ class DeliveryV1CreateView(APIView):
             return self._create(
                 request=request,
                 data=data,
+                key=key,
+                operation_hash=operation_hash,
                 pickup_place=pickup_place,
                 delivery_place=delivery_place,
                 pickup_location=pickup_location,
@@ -373,12 +431,24 @@ class DeliveryV1CreateView(APIView):
             )
         except _DepositRefused as refusal:
             return _finance_refusal_response(refusal.cause)
+        except IntegrityError as exc:
+            # Only recover the operation-key race, after the failed insert
+            # has rolled back. Other constraints still surface their errors.
+            diag = getattr(exc.__cause__, "diag", None)
+            if not key or getattr(diag, "constraint_name", None) != "parcel_unique_client_operation":
+                raise
+            previous = ParcelRequest.objects.get(
+                sender=request.user, client_operation_key=key
+            )
+            return _replay(request, previous, operation_hash)
 
     def _create(
         self,
         *,
         request: Request,
         data: dict,
+        key: str,
+        operation_hash: str,
         pickup_place,
         delivery_place,
         pickup_location,
@@ -399,6 +469,15 @@ class DeliveryV1CreateView(APIView):
                     {"detail": "This account is no longer active.", "code": "account_inactive"},
                     status=status.HTTP_403_FORBIDDEN,
                 )
+            # A concurrent create can have committed while this one waited
+            # for the sender lock. Its photo is now attached, so check first.
+            if key:
+                previous = ParcelRequest.objects.filter(
+                    sender=request.user, client_operation_key=key
+                ).first()
+                if previous is not None:
+                    return _replay(request, previous, operation_hash)
+
             # Re-read the staged photo under a row lock. The serializer
             # already checked that it is this sender's and unattached, but
             # two creates racing on one staged id would otherwise both pass
@@ -427,6 +506,9 @@ class DeliveryV1CreateView(APIView):
                 )
             parcel = DeliveryRequest.objects.create(
                 sender=request.user,
+                client_operation_key=key,
+                client_operation_hash=operation_hash,
+                client_operation_pricing=price_quote.as_dict() if key else None,
                 # A Boost is offered only once the request is published.
                 boost_eur_cents=0,
                 kind=ParcelRequest.Kind.DELIVERY,
@@ -501,14 +583,28 @@ class DeliveryV1CreateView(APIView):
                 targets=[request.user.id],
             )
 
-        payload = _serialize(_refetch(parcel.pk), request).data
-        payload["posting_deposit"] = (
-            PaymentOrderSummarySerializer(deposit_order).data
-            if deposit_order is not None
-            else None
+        return _posting_response(
+            request, parcel, deposit_order, price_quote.as_dict(), status.HTTP_201_CREATED
         )
-        payload["pricing"] = price_quote.as_dict()
-        return Response(payload, status=status.HTTP_201_CREATED)
+
+
+def may_read_parcel(user, parcel: ParcelRequest) -> bool:
+    """A negotiation or deal stays readable after the request leaves discovery."""
+
+    if not user.is_authenticated:
+        return False
+    if user.pk == parcel.sender_id or parcel.matches.filter(traveler_id=user.pk).exists():
+        return True
+    if Deal.objects.filter(delivery_request_id=parcel.pk, traveler_id=user.pk).exists():
+        return True
+
+    if parcel.target_traveler_id is not None:
+        if parcel.target_traveler_id != user.pk:
+            return False
+        visible = DeliveryRequest.objects.filter(hidden_at__isnull=True)
+    else:
+        visible = listable_requests(at=timezone.now())
+    return visible.filter(not_blocked_with(user.pk, "sender_id"), pk=parcel.pk).exists()
 
 
 class ParcelDetailView(APIView):
@@ -526,12 +622,9 @@ class ParcelDetailView(APIView):
             _read_queryset(),
             pk=pk,
         )
-        if parcel.target_traveler_id is not None and request.user.id not in {
-            parcel.sender_id,
-            parcel.target_traveler_id,
-        }:
+        if not may_read_parcel(request.user, parcel):
             return Response(
-                {"detail": "This targeted request is private."},
+                {"detail": "This request is not available."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return Response(_serialize(parcel, request).data)
@@ -714,33 +807,6 @@ class ParcelMediaUploadView(APIView):
         )
 
 
-def may_view_parcel_media(user, parcel: ParcelRequest) -> bool:
-    """Who may read the bytes of a parcel photo.
-
-    An item photo is marketplace information, not identity evidence, so the
-    policy is deliberately looser than KYC's and deliberately tighter than
-    "public URL":
-
-    * the sender, always — it is their parcel;
-    * the addressee of a targeted request, and nobody else on one;
-    * any authenticated user on a request that has actually been published,
-      because that is the audience the photo exists for — a traveller
-      deciding whether to carry it.
-
-    A request still `awaiting_deposit` has never been published, so its photo
-    stays with its sender. Everything above is enforced per read, against a
-    private bucket, through a URL that expires in minutes.
-    """
-
-    if not user.is_authenticated:
-        return False
-    if parcel.sender_id == user.id:
-        return True
-    if parcel.target_traveler_id is not None:
-        return parcel.target_traveler_id == user.id
-    return parcel.status != ParcelRequest.Status.AWAITING_DEPOSIT
-
-
 class ParcelMediaUrlView(APIView):
     """Issue a short-lived signed URL for one parcel photo.
 
@@ -756,13 +822,17 @@ class ParcelMediaUrlView(APIView):
 
     def get(self, request: Request, pk: int, media_id: int) -> Response:
         parcel = get_object_or_404(ParcelRequest, pk=pk)
-        media = get_object_or_404(ParcelMedia, pk=media_id, parcel_id=parcel.pk)
-        if not may_view_parcel_media(request.user, parcel):
+        if not may_read_parcel(request.user, parcel):
             return _error(
                 "not_authorized",
                 "This parcel photo belongs to someone else's request.",
                 status.HTTP_403_FORBIDDEN,
             )
+        from apps.core.case_retention import delivery_media_expired
+
+        media = get_object_or_404(ParcelMedia, pk=media_id, parcel_id=parcel.pk)
+        if delivery_media_expired(parcel=parcel):
+            return _error("media_expired", "This photo has expired.", status.HTTP_410_GONE)
         ttl = int(getattr(settings, "PARCEL_MEDIA_URL_TTL_SECONDS", 300) or 300)
         try:
             # Parcel media lives in the bucket Django's own credential owns,

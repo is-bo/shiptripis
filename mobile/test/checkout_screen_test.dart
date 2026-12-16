@@ -148,6 +148,52 @@ void main() {
     });
   }
 
+  testWidgets('a failed delivery read offers retry before checkout', (
+    tester,
+  ) async {
+    final backend = _backend(deposit: false, state: 'ready')
+      ..on('GET', '/api/deals/7', const FakeResponse(503));
+    final l = lookupL(const Locale('en'));
+    await pumpApp(
+      tester,
+      const DealPaymentScreen(dealId: 7),
+      container: containerFor(backend),
+      device: _phone,
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(backend.to('GET', '/api/deals/7/payment'), isEmpty);
+    expect(find.text(l.actionRetry), findsOneWidget);
+
+    backend.on('GET', '/api/deals/7', FakeResponse(200, dealFixture()));
+    await tester.tap(find.text(l.actionRetry));
+    await tester.pumpAndSettle();
+    expect(find.text(l.paymentChooseProvider), findsOneWidget);
+    expect(backend.to('GET', '/api/deals/7'), hasLength(2));
+  });
+
+  testWidgets('a non-party sees a refusal and no payment request', (
+    tester,
+  ) async {
+    final backend = _backend(deposit: false, state: 'ready')
+      ..on(
+        'GET',
+        '/api/deals/7',
+        FakeResponse(200, {...dealFixture(), 'sender_id': 55}),
+      );
+    await pumpApp(
+      tester,
+      const DealPaymentScreen(dealId: 7),
+      container: containerFor(backend),
+      device: _phone,
+    );
+    await tester.pumpAndSettle();
+    final l = lookupL(const Locale('en'));
+    expect(find.text(l.stateForbiddenTitle), findsOneWidget);
+    expect(backend.to('GET', '/api/deals/7/payment'), isEmpty);
+  });
+
   for (final deposit in [false, true]) {
     for (final state in [
       'ready',

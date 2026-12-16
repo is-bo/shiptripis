@@ -520,7 +520,7 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
                   icon: Icons.report_problem_outlined,
                 ),
               ],
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               _stepBody(l),
             ],
           ),

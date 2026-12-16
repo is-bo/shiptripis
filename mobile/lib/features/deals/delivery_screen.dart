@@ -58,6 +58,7 @@ import '../../domain/deal.dart';
 import '../../domain/handover.dart';
 import '../../domain/payout.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/contact_support.dart';
 import '../common/status_copy.dart';
 
 /// Eight alphanumeric characters, per the server's contract.
@@ -82,6 +83,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
   CodeAttemptOutcome? _attempt;
   String? _codeError;
   String? _blocking;
+  bool _recipientConflict = false;
 
   /// A `delivery_code_available_at` the server attached to a refusal. Trusted
   /// over the cached deal, because it is newer.
@@ -208,6 +210,14 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
       return;
     }
 
+    if (error.code == ApiErrorCode.recipientEmailUnavailable) {
+      setState(() {
+        _recipientConflict = true;
+        _blocking = null;
+      });
+      return;
+    }
+
     final blocking = switch (error.code) {
       ApiErrorCode.codeNotAvailable => l.codeNotAvailableYet,
       ApiErrorCode.deliveryCodeNotArmed => l.codeNotAvailableYet,
@@ -306,7 +316,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           tone: StatusTone.waiting,
           icon: Icons.sync_problem_rounded,
         ),
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
       ],
 
       if (isConfirmed)
@@ -325,6 +335,17 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
   List<Widget> _senderSections(Deal deal) {
     final l = L.of(context);
     final handover = deal.handover;
+
+    if (_recipientConflict) {
+      return [
+        InfoNotice(
+          message: l.recipientEmailConflictAfterPickup,
+          tone: StatusTone.action,
+          icon: Icons.mail_outline_rounded,
+        ),
+        ContactSupportButton(trackingNumber: deal.trackingNumber),
+      ];
+    }
 
     // A fresh server projection supersedes an earlier rejection's deadline.
     final availableAt =
@@ -357,7 +378,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           ],
         ),
       ),
-      const SizedBox(height: AppSpace.xl),
+      const SizedBox(height: AppSpace.lg),
     ];
 
     if (inBuffer && availableAt != null) {
@@ -441,7 +462,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
         ),
 
       if (waitingForSafetyPeriod) ...[
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         LockedCodePanel(
           title: l.deliverySafetyWaitingTitle,
           body: l.deliverySafetyWaitingTravelerBody,
@@ -449,14 +470,14 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           onAvailable: availableAt == null ? null : _refetch,
         ),
       ] else if (!canSubmit) ...[
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         AppEmptyState(
           title: l.deliveryAwaitingTitle,
           body: l.deliveryAwaitingTravelerBody,
           icon: Icons.lock_clock_rounded,
         ),
       ] else ...[
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         CodeEntryField(
           controller: _code,
           label: l.deliveryCodeLabel,
@@ -539,7 +560,7 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
         ),
       ],
 
-      const SizedBox(height: AppSpace.xl),
+      const SizedBox(height: AppSpace.lg),
       _ProtectionSection(deal: deal, isSender: isSender),
     ];
   }
@@ -655,7 +676,7 @@ class _SenderCodePanelState extends ConsumerState<_SenderCodePanel> {
         ),
 
         if (revealed != null) ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           CodeDisplay(
             // `code` is copied and spelled out by the screen reader;
             // `formatted` is the server's grouping, for reading aloud.
@@ -666,7 +687,7 @@ class _SenderCodePanelState extends ConsumerState<_SenderCodePanel> {
             onCopy: () => AppSnack.info(context, l.actionCopied),
           ),
         ] else ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           AppButton(
             label: l.deliveryCodeReveal,
             icon: Icons.visibility_rounded,
@@ -847,7 +868,7 @@ class _ProtectionSection extends StatelessWidget {
 
         // The payout belongs to the traveller and is only ever shown to them.
         if (!isSender && (deal.payoutSummary != null || payout != null)) ...[
-          const SizedBox(height: AppSpace.xl),
+          const SizedBox(height: AppSpace.lg),
           SectionHeader(title: l.payoutTitle),
           _PayoutBlock(
             payoutSummary: deal.payoutSummary,
@@ -856,7 +877,7 @@ class _ProtectionSection extends StatelessWidget {
           ),
         ],
 
-        const SizedBox(height: AppSpace.xl),
+        const SizedBox(height: AppSpace.lg),
         InfoNotice(
           title: l.protectionExplainerTitle,
           message: l.protectionExplainerBody,
@@ -919,7 +940,10 @@ class _PayoutBlock extends StatelessWidget {
                 ),
                 TextButton.icon(
                   onPressed: () => context.openPayoutDetail(summary.reference),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  icon: const Icon(
+                    Icons.open_in_new_rounded,
+                    size: AppIconSize.small,
+                  ),
                   label: Text(l.payoutViewAction),
                 ),
               ],

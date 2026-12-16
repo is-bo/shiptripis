@@ -732,9 +732,9 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
 - **Boosts stay as they are.** A boost is extra money on the traveler's price, charged only with the
   deal balance in the traveler's currency (no separate boost payment, so no euro-only boost and no
   manual conversion).
-- **Agreeing still means being payable.** A traveler paid in euros needs a Stripe payout account
-  before an offer can be accepted in production (`payout_account_required`); a traveler paid in
-  dinars never needs one.
+- **Euro payout setup can wait (Ismail, 2026-12-04).** Once the traveler chooses euros, either
+  party can accept an offer and the sender can pay before the traveler connects Stripe. The
+  payout waits for a ready account and the usual release checks. Dinar payouts need no Stripe account.
 
 ## 25. Documents, faster posting and trip times (Ismail, 2026-12-02)
 

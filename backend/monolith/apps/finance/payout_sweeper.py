@@ -15,9 +15,8 @@ So this runs on a schedule and asks three bounded, indexed questions:
 * Is there a connected account whose readiness is stale under an unpaid
   obligation? Refresh it.
 
-Everything here is a bounded page over an indexed predicate. There is no
-full-table scan, and the sweep never itself calls a provider: it arms durable
-jobs and returns. A sweep that found nothing costs three indexed queries.
+Reconciliation streams every page. The sweep only arms durable jobs and never
+calls a provider.
 """
 
 from __future__ import annotations
@@ -25,14 +24,17 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from .models import (
+    PaymentProviderEvent,
     Payout,
     PayoutProviderOperation,
     ScheduledJob,
     StripeDisbursement,
+    StripeDisbursementAllocation,
     StripePayoutAccount,
 )
 
@@ -46,38 +48,30 @@ SWEEP_PAGE = 50
 #: In-flight external work is re-read every five minutes, per H0.
 RECONCILE_INTERVAL_SECONDS = 300
 
+# Cover the card evidence window after the bank actually paid. Late provider
+# events still wake reconciliation directly, regardless of settlement age.
+SETTLED_LOOKBACK = timedelta(days=180)
+
 #: A readiness observation older than this under an unpaid obligation is
 #: refreshed even if nothing asked for it.
 ACCOUNT_STALE_SECONDS = 6 * 3600
 
 
 def _arm(kind: str, key: str, payload: dict, *, delay_seconds: int = 0) -> bool:
-    """Make sure a live obligation exists for this work, and re-arm a spent one.
-
-    `schedule_job` is idempotent on the key and will revive a *failed* job, but
-    it deliberately leaves a `succeeded` one alone — for a one-shot obligation
-    that is exactly right. The payout kinds are not one-shot: a payout blocked
-    below the provider minimum, or one waiting on a condition that may resolve
-    later, needs looking at again, and its job has already succeeded by
-    correctly reporting "still blocked". Without this it would be armed once and
-    then never re-checked, which is a payout quietly falling out of the queue.
-
-    Only a job whose own `run_at` has already passed is revived, so this cannot
-    shorten a deliberate wait.
-    """
-
+    """Restore missing or spent work without changing a live job's deadline."""
     from .services import schedule_job
 
     now = timezone.now()
     run_at = now + timedelta(seconds=delay_seconds)
-    existing = ScheduledJob.objects.filter(key=key).first()
-    if (
-        existing is not None
-        and existing.status == ScheduledJob.Status.SUCCEEDED
-        and existing.run_at <= now
-    ):
-        ScheduledJob.objects.filter(
-            pk=existing.pk, status=ScheduledJob.Status.SUCCEEDED
+    # Get or create in one step so a concurrent scheduler's deadline also wins.
+    job, created = ScheduledJob.objects.get_or_create(
+        key=key, defaults={"kind": kind, "run_at": run_at, "payload": payload, "max_attempts": 32},
+    )
+    if created:
+        return True
+    if job.status == ScheduledJob.Status.SUCCEEDED:
+        return bool(ScheduledJob.objects.filter(
+            pk=job.pk, status=ScheduledJob.Status.SUCCEEDED, run_at__lte=now,
         ).update(
             status=ScheduledJob.Status.PENDING,
             run_at=run_at,
@@ -86,40 +80,52 @@ def _arm(kind: str, key: str, payload: dict, *, delay_seconds: int = 0) -> bool:
             locked_by="",
             completed_at=None,
             updated_at=now,
+        ))
+    if job.status != ScheduledJob.Status.FAILED:
+        return False
+    # Only revive a failure if another worker hasn't already rearmed it.
+    with transaction.atomic():
+        if not ScheduledJob.objects.select_for_update(no_key=True).filter(
+            pk=job.pk, status=ScheduledJob.Status.FAILED,
+        ).exists():
+            return False
+        schedule_job(
+            kind=kind, key=key, run_at=run_at, payload=payload,
+            max_attempts=32, reactivate_failed=True,
         )
         return True
-    schedule_job(
-        kind=kind,
-        key=key,
-        run_at=run_at,
-        payload=payload,
-        max_attempts=32,
-        reactivate_failed=True,
-    )
-    return existing is None or existing.status != ScheduledJob.Status.PENDING
 
 
 def sweep_reconciliation(*, limit: int = SWEEP_PAGE) -> int:
-    """Re-drive every nonterminal external operation and disbursement."""
+    """Reconcile all unsettled work and recent settlements on every page."""
+    from .payout_reconciliation import settled_bank_allocations
 
+    if limit <= 0:
+        return 0
+    # An accepted transfer can still be waiting on a bank. Retire both paths
+    # together only after the active bank payment has a verified paid date.
+    settled = settled_bank_allocations(timezone.now() - SETTLED_LOOKBACK).filter(
+        payout__status=Payout.Status.PAID,
+    )
+    unresolved_reversal = PaymentProviderEvent.objects.filter(
+        provider="stripe", endpoint_scope="platform", signature_verified=True,
+        provider_mode=OuterRef("provider_mode"), event_type="transfer.reversed",
+        object_id=OuterRef("provider_object_id"),
+    ).exclude(processing_result__in=("applied", "ignored"))
+    transfers = PayoutProviderOperation.objects.filter(
+        status__in=["committed", "unknown", "accepted"],
+        attempt__isnull=False,
+        kind__in=["transfer_create", "bank_payout_create"],
+    ).exclude(
+        ~Exists(unresolved_reversal),
+        status="accepted", attempt__payout_id__in=settled.values("payout_id"),
+    ).order_by().values("attempt__payout_id")
+    bank = StripeDisbursementAllocation.objects.filter(
+        disbursement__status__in=StripeDisbursement.LIVE_STATUSES,
+    ).exclude(pk__in=settled.values("pk")).order_by().values("payout_id")
+    payout_ids = Payout.objects.filter(pk__in=transfers.union(bank)).order_by("pk").values_list("pk", flat=True)
     armed = 0
-    payout_ids = set(
-        PayoutProviderOperation.objects.filter(
-            status__in=["committed", "unknown", "accepted"],
-            attempt__isnull=False,
-            kind__in=["transfer_create", "bank_payout_create"],
-        )
-        .order_by("pk")
-        .values_list("attempt__payout_id", flat=True)[:limit]
-    )
-    payout_ids.update(
-        StripeDisbursement.objects.filter(
-            status__in=list(StripeDisbursement.LIVE_STATUSES)
-        )
-        .order_by("pk")
-        .values_list("allocations__payout_id", flat=True)[:limit]
-    )
-    for payout_id in sorted(pk for pk in payout_ids if pk):
+    for payout_id in payout_ids.iterator(chunk_size=limit):
         if _arm(
             ScheduledJob.Kind.PAYOUT_RECONCILE,
             f"payout_reconcile:{payout_id}",

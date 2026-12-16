@@ -113,7 +113,10 @@ class TravelerCandidateCard extends StatelessWidget {
 
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
       semanticLabel: [
         if (hasName) displayName,
         if (routeLabel.isNotEmpty) routeLabel,
@@ -135,7 +138,7 @@ class TravelerCandidateCard extends StatelessWidget {
                 initials: travelerInitial(traveler.displayName),
                 name: hasName ? displayName : '',
                 photo: traveler.photo,
-                size: 34,
+                size: AppSpace.x3l,
                 isVerified: traveler.identityVerified,
               ),
               const SizedBox(width: AppSpace.sm),
@@ -159,8 +162,12 @@ class TravelerCandidateCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.star_rounded, size: 16, color: c.attention),
-                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.star_rounded,
+                        size: AppIconSize.small,
+                        color: c.attention,
+                      ),
+                      const SizedBox(width: AppSpace.xs),
                       Text(
                         traveler.rating.average!.toStringAsFixed(1),
                         style: text.labelMedium?.copyWith(
@@ -174,8 +181,8 @@ class TravelerCandidateCard extends StatelessWidget {
               else
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
+                    horizontal: AppSpace.sm,
+                    vertical: AppSpace.xs,
                   ),
                   decoration: BoxDecoration(
                     color: c.brandSoft,
@@ -192,7 +199,7 @@ class TravelerCandidateCard extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.xs),
 
           // Row 2 — Route: Horizontal InlineRoute with strict RTL travel sequence
           InlineRoute(
@@ -204,7 +211,7 @@ class TravelerCandidateCard extends StatelessWidget {
           // sheet's job.
           PartialMatchNotice(lines: partialLines.take(1).toList()),
 
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.xs),
 
           // Row 3 — Travel meta (Mode · Date) + Match quality (Route fit)
           Wrap(
@@ -222,21 +229,11 @@ class TravelerCandidateCard extends StatelessWidget {
                   children: [
                     Icon(
                       candidate.primaryMode.icon,
-                      size: 14,
+                      size: AppIconSize.small,
                       color: modeAccentColor(context, candidate.primaryMode),
                     ),
                     const SizedBox(width: AppSpace.xs),
-                    Flexible(
-                      child: Text(
-                        travelMeta,
-                        style: text.bodySmall?.copyWith(
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    Flexible(child: Text(travelMeta, style: text.titleMedium)),
                   ],
                 ),
               ),
@@ -279,7 +276,7 @@ class TravelerCandidateCard extends StatelessWidget {
             ),
           ],
 
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: AppSpace.xs),
 
           // Row 4 — Trust + Action (Deliveries count + View trip)
           Row(
@@ -306,10 +303,10 @@ class TravelerCandidateCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpace.xs),
                     Icon(
                       Icons.chevron_right_rounded,
-                      size: 16,
+                      size: AppIconSize.small,
                       color: c.brandInk,
                     ),
                   ],
@@ -413,7 +410,10 @@ class _RouteFitBadge extends StatelessWidget {
         maxWidth: MediaQuery.of(context).size.width - 64,
       ),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.xs,
+        ),
         decoration: BoxDecoration(
           color: style.background,
           borderRadius: AppRadius.rPill,

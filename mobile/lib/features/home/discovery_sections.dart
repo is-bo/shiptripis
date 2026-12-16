@@ -151,7 +151,7 @@ class _MatchesFrame<G extends MatchGroup> extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.handshake_outlined,
-                      size: 19,
+                      size: AppIconSize.medium,
                       color: c.textTertiary,
                     ),
                     const SizedBox(width: AppSpace.md),
@@ -500,7 +500,7 @@ class _ProfileOptInCardState extends ConsumerState<ProfileOptInCard> {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.xl),
+      padding: const EdgeInsets.only(top: AppSpace.lg),
       child: AppInsetGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

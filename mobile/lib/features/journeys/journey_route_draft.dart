@@ -477,6 +477,7 @@ class JourneyRouteDraft extends ChangeNotifier {
   /// The pickup → drop-off pairs this traveller does NOT carry. Everything is
   /// on until a pair is switched off; the last one on cannot be switched off.
   final Set<RoutePair> _excludedRoutes = {};
+  RoutePreset? _lastRoutePreset;
 
   /// The ferry lines, or null while they are loading or could not be loaded.
   /// Null never blocks flight and road editing and never demotes a sea leg the
@@ -860,6 +861,12 @@ class JourneyRouteDraft extends ChangeNotifier {
         if (enabled != (j == last)) finalDestination = false;
       }
     }
+    // Two presets can select identical pairs. Keep the label the traveler chose.
+    if (international &&
+        finalDestination &&
+        _lastRoutePreset == RoutePreset.finalDestination) {
+      return RoutePreset.finalDestination;
+    }
     if (international) return RoutePreset.international;
     if (finalDestination) return RoutePreset.finalDestination;
     return RoutePreset.custom;
@@ -882,6 +889,7 @@ class JourneyRouteDraft extends ChangeNotifier {
       case RoutePreset.custom:
         return;
     }
+    _lastRoutePreset = preset;
     notifyListeners();
   }
 

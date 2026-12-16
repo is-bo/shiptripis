@@ -72,12 +72,16 @@
                 <form method="post" action="{% url 'admin_console:staff-role' member.pk %}?edit={{ member.pk }}#staff-{{ member.pk }}" class="st-form">{% csrf_token %}
                   <label for="role-{{ member.pk }}">Role</label>
                   <select id="role-{{ member.pk }}" name="role">{% for role in roles %}<option value="{{ role.slug }}"{% if role.slug == member.console_role %} selected{% endif %}>{{ role.name }}</option>{% endfor %}</select>
-                  <div class="st-check"><input id="confirm-role-{{ member.pk }}" type="checkbox" name="confirm" required><label for="confirm-role-{{ member.pk }}">Replace this person's current role.</label></div>
+                  <label for="role-reason-{{ member.pk }}">Reason</label>
+                  <textarea id="role-reason-{{ member.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
+                  <div class="st-check"><input id="confirm-role-{{ member.pk }}" type="checkbox" name="confirm" required><label for="confirm-role-{{ member.pk }}">Replace the role and end sessions and helper keys if permissions are lost.</label></div>
                   <div class="st-split-actions"><button type="submit">Set role</button></div>
                 </form>
                 <form method="post" action="{% url 'admin_console:staff-access' member.pk %}?edit={{ member.pk }}#staff-{{ member.pk }}" class="st-form">{% csrf_token %}
                   <input type="hidden" name="enabled" value="{% if member.is_active %}False{% else %}True{% endif %}">
-                  <div class="st-check"><input id="confirm-access-{{ member.pk }}" type="checkbox" name="confirm" required><label for="confirm-access-{{ member.pk }}">{% if member.is_active %}Block this person from signing in.{% else %}Let this person sign in again.{% endif %}</label></div>
+                  <label for="access-reason-{{ member.pk }}">Reason</label>
+                  <textarea id="access-reason-{{ member.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
+                  <div class="st-check"><input id="confirm-access-{{ member.pk }}" type="checkbox" name="confirm" required><label for="confirm-access-{{ member.pk }}">{% if member.is_active %}Block sign-in, end sessions and stop helper keys.{% else %}Let this person sign in again.{% endif %}</label></div>
                   <div class="st-split-actions"><button type="submit"{% if member.is_active %} class="st-button-danger"{% endif %}{% if member.pk == request.user.pk and member.is_active %} disabled title="You cannot block your own account"{% endif %}>{% if member.is_active %}Block sign-in{% else %}Restore sign-in{% endif %}</button></div>
                 </form>
                 {% if member.pk != request.user.pk %}
@@ -121,11 +125,15 @@
               <div class="st-staff-actions">
                 {% if invitation.is_active %}
                 <form method="post" action="{% url 'admin_console:staff-invitation-action' invitation.pk 'revoke' %}" class="st-form">{% csrf_token %}
+                  <label for="revoke-reason-{{ invitation.pk }}">Reason</label>
+                  <textarea id="revoke-reason-{{ invitation.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
                   <div class="st-check"><input id="revoke-{{ invitation.pk }}" type="checkbox" name="confirm" value="yes" required><label for="revoke-{{ invitation.pk }}">Make this link stop working.</label></div>
                   <div class="st-split-actions"><button class="st-button-danger" type="submit">Revoke</button></div>
                 </form>
                 {% endif %}
                 <form method="post" action="{% url 'admin_console:staff-invitation-action' invitation.pk 'replace' %}" class="st-form">{% csrf_token %}
+                  <label for="replace-reason-{{ invitation.pk }}">Reason</label>
+                  <textarea id="replace-reason-{{ invitation.pk }}" name="reason" rows="2" maxlength="500" required></textarea>
                   <div class="st-check"><input id="replace-{{ invitation.pk }}" type="checkbox" name="confirm" value="yes" required><label for="replace-{{ invitation.pk }}">Send a new link and cancel the old one.</label></div>
                   <div class="st-split-actions"><button type="submit">Replace invitation</button></div>
                 </form>

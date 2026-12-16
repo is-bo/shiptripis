@@ -1,21 +1,10 @@
 version: "2"
 
-# ShipTrip — Go sqlc configuration.
-#
-# Django (Claude A) owns the schema in `schema.sql`. Go services (Claude B)
-# read it through sqlc-generated repositories so changes propagate via
-# regeneration, not hand-edits.
-#
-# CLAUDE.md G3 enforces drift detection: schema.sql must be regenerated
-# from a fresh `task contract:sync-db` AND `task contract:generate` must
-# rerun sqlc — both diffs must be clean before merge.
-#
-# Each Go service owns ONLY the tables it reads/writes. Tables not listed
-# in a service's `queries` slice are not generated for that service.
+# Django owns the schema. This config takes effect when the first SQL
+# query lands under queries/. See README.md for current writers and drift checks.
 
 sql:
   # ---- chat-service ----
-  # Reads/writes chat_message, chat_thread (populated by Go itself).
   - engine: postgresql
     schema: "schema.sql"
     queries: "queries/chat/"
@@ -29,7 +18,6 @@ sql:
         emit_pointers_for_null_types: true
 
   # ---- notif-service ----
-  # Reads notification rows + presence keys (presence lives in Redis).
   - engine: postgresql
     schema: "schema.sql"
     queries: "queries/notif/"
@@ -43,7 +31,6 @@ sql:
         emit_pointers_for_null_types: true
 
   # ---- kyc-service ----
-  # Reads/writes kyc_submission. Django reflects status via gRPC + Redis.
   - engine: postgresql
     schema: "schema.sql"
     queries: "queries/kyc/"
@@ -57,7 +44,6 @@ sql:
         emit_pointers_for_null_types: true
 
   # ---- media-service ----
-  # Reads/writes media_object metadata; the bytes live in S3/MinIO.
   - engine: postgresql
     schema: "schema.sql"
     queries: "queries/media/"

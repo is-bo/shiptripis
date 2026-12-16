@@ -13,7 +13,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.admin_helper import keys, prepared
+from apps.admin_helper import actions, keys, prepared
 from apps.admin_helper.models import AdminHelperKey, PreparedAction
 from apps.admin_panel import worklist
 from apps.admin_panel.models import AdminAuditLog
@@ -24,6 +24,8 @@ from apps.disputes.services import set_dispute_status
 from apps.finance.jobs import HANDLERS, JobDeferred
 from apps.finance.models import ScheduledJob
 from apps.trips.models import Journey
+
+from apps.finance.tests.factories import refundable_deposit
 
 from .l16_support import API, REASON, change_url, confirm, post_action, reject
 from .test_l15_keys import PAGES, set_helper_policy
@@ -39,6 +41,7 @@ class ConfirmTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.world = build_world(prefix="l16-confirm")
+        cls.world.payment = refundable_deposit("l16-confirm-free")
         cls.owner = make_staff("confirm-owner@example.test", AdminRole.SUPER_ADMIN)
 
     def setUp(self):
@@ -89,10 +92,34 @@ class ConfirmTests(TestCase):
         assert locks[0].startswith('SELECT "admin_helper_prepared_action"')
         assert locks[0].endswith('FOR UPDATE OF "admin_helper_prepared_action"')
         assert not any('"admin_helper_key"' in sql for sql in locks)
-        # The payment the basis reads is locked before the basis is compared.
-        assert 'FROM "finance_payment_attempt"' in locks[1] and locks[1].endswith("FOR NO KEY UPDATE")
+        # A negotiation cannot claim the deposit while the helper confirms a refund.
+        order_lock = next(i for i, sql in enumerate(locks) if 'FROM "finance_payment_order"' in sql)
+        attempt_lock = next(i for i, sql in enumerate(locks) if 'FROM "finance_payment_attempt"' in sql)
+        assert 0 < order_lock < attempt_lock
+        assert locks[attempt_lock].endswith("FOR NO KEY UPDATE")
 
-    def test_a_refund_for_a_reason_already_used_is_refused(self):
+    def test_a_deposit_credited_since_preview_is_refused_at_confirmation(self):
+        from apps.finance.services import ensure_posting_deposit_order
+        from apps.finance.tests.factories import build_scenario, pending_test_capture, reconcile_test_capture
+
+        delivery = build_scenario(prefix="l16-stale", open_request=False)
+        deposit = ensure_posting_deposit_order(
+            delivery_request=delivery.delivery_request, chosen_amount_eur_cents=500
+        )
+        capture = pending_test_capture(deposit, provider="stripe")
+        assert reconcile_test_capture(capture) == "applied"
+        change = self.prepare("refund.request", "payment", capture.pk,
+                              {"amount_eur_cents": 250, "refund_reason": "admin"})
+        delivery.delivery_request.refresh_from_db()
+        delivery.accept(reward_eur_cents=3200)
+        assert delivery.balance_order().credited_eur_cents == 500
+        confirm(self.console, change)
+        change.refresh_from_db()
+        assert change.status == PreparedAction.Status.FAILED
+        assert change.outcome["code"] == "refund_applied_to_deal", change.outcome
+        assert not capture.refunds.exists()
+
+    def test_the_helper_cannot_reuse_a_system_refund_reason(self):
         from apps.finance.services import request_refund
 
         attempt = self.world.payment
@@ -100,10 +127,26 @@ class ConfirmTests(TestCase):
                        reason="sender_cancelled", requested_by_id=self.owner.pk)
         response = post_action(self.plain, "refund.request", "payment", attempt.pk,
                                {"amount_eur_cents": 300, "refund_reason": "sender_cancelled"})
-        assert response.status_code == 409, response.json()
-        assert response.json()["code"] == "admin_helper_action_not_offered"
-        assert "already has a refund for this reason (€1.00" in response.json()["detail"]
+        assert response.status_code == 400, response.json()
+        assert response.json()["code"] == actions.INVALID
         assert not PreparedAction.objects.filter(action="refund.request").exists()
+        assert attempt.refunds.get().amount_eur_cents == 100
+
+    def test_separate_helper_refunds_can_repeat_a_reason_but_confirmation_is_once(self):
+        attempt = self.world.payment
+        for _ in range(2):
+            change = self.prepare("refund.request", "payment", attempt.pk,
+                                  {"amount_eur_cents": 100, "refund_reason": "admin"})
+            confirm(self.console, change)
+            confirm(self.console, change)
+            change.refresh_from_db()
+            assert change.status == PreparedAction.Status.CONFIRMED, change.outcome
+            assert attempt.refunds.filter(idempotency_key__endswith=f":{change.pk}").count() == 1
+        assert list(attempt.refunds.values_list("amount_eur_cents", flat=True)) == [100, 100]
+        assert attempt.refunds.filter(idempotency_key__startswith="refund:staff:").count() == 2
+        assert AdminAuditLog.objects.filter(
+            actor=self.owner, action="refund.requested", reason="admin"
+        ).count() == 2
 
     def test_a_finance_refusal_while_running_is_failed_not_an_error(self):
         from apps.finance.operations import FinanceOperationsError

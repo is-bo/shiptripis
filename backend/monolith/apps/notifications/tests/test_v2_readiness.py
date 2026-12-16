@@ -642,12 +642,14 @@ def test_real_invitation_vault_preserves_explicit_locale_and_actual_expiry(langu
     serializer = AdminInvitationCreateSerializer(
         data={
             "email": "only@example.invalid",
+            "reason": "Staffing change",
             "role": "support",
             "communication_language": language,
         }
     )
     assert serializer.is_valid(), serializer.errors
     invitation, token = create_admin_invitation(
+        reason=serializer.validated_data["reason"],
         actor=actor,
         email=serializer.validated_data["email"],
         role="support",

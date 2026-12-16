@@ -422,6 +422,7 @@ class QueryCountTests(TestCase):
                 order=attempt.order,
                 attempt=attempt,
                 amount_eur_cents=1,
+                provider_amount_minor=1,
                 provider=attempt.provider,
                 idempotency_key=f"l15-count-{uuid.uuid4().hex}",
                 reason=PaymentRefund.Reason.ADMIN,

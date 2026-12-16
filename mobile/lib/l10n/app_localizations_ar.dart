@@ -567,6 +567,19 @@ class LAr extends L {
   String get requestCreateTitle => 'أرسل طردًا';
 
   @override
+  String get requestAlreadyOpen => 'لديك نموذج طرد مفتوح';
+
+  @override
+  String get requestOfferRoute =>
+      'هل تريد استخدام هذا المسار لطردك؟ ستبقى بقية التفاصيل كما هي.';
+
+  @override
+  String get requestApplyRoute => 'استخدام المسار';
+
+  @override
+  String get requestKeepRoute => 'الاحتفاظ بالمسار الحالي';
+
+  @override
   String get requestStepRoute => 'المسار';
 
   @override
@@ -711,6 +724,10 @@ class LAr extends L {
 
   @override
   String get requestCreated => 'تم النشر';
+
+  @override
+  String get requestAlreadyCreated =>
+      'حُفظ طلبك السابق ولم تُطبَّق هذه التغييرات. راجع الطلب الأصلي قبل نشر طلب آخر.';
 
   @override
   String get depositTitle => 'انشر طلبك';
@@ -1433,6 +1450,22 @@ class LAr extends L {
   }
 
   @override
+  String offerLoweredBoost(String amount) {
+    return 'خفّض المُرسِل قيمة التعزيز. المجموع الجديد $amount.';
+  }
+
+  @override
+  String get offerTravelerMustConfirm =>
+      'يجب أن يؤكد المسافر المجموع الجديد أولاً.';
+
+  @override
+  String get notificationOfferTotalChanged => 'راجع المجموع الجديد';
+
+  @override
+  String get offerChooseDifferentPrice =>
+      'أدخل سعرًا آخر أو أكّد المجموع الجديد.';
+
+  @override
   String get offerAccept => 'قبول';
 
   @override
@@ -1561,21 +1594,6 @@ class LAr extends L {
   @override
   String get offerPayoutCurrencySender =>
       'لم يختر المسافر بعد طريقة تحويل أرباحه، لذا لا يمكن قبول هذا السعر. حاول مجددًا بعد قليل أو اختر مسافرًا آخر.';
-
-  @override
-  String get offerPayoutAccountTitle => 'أعدّ حساب التحويل باليورو الخاص بك';
-
-  @override
-  String get offerPayoutAccountTraveler =>
-      'لقبول التوصيلات المدفوعة باليورو، أكمل إعداد حساب التحويل على Stripe. لا يستغرق الأمر سوى بضع دقائق.';
-
-  @override
-  String get offerPayoutAccountSenderTitle =>
-      'المسافر ليس جاهزًا لتلقي الدفع بعد';
-
-  @override
-  String get offerPayoutAccountSender =>
-      'يحتاج إلى إنهاء إعداد حساب التحويل باليورو. حاول مرة أخرى لاحقًا أو اختر مسافرًا آخر.';
 
   @override
   String get offerFundingUnavailableSenderTitle =>
@@ -1751,6 +1769,14 @@ class LAr extends L {
 
   @override
   String get recipientEmail => 'البريد الإلكتروني للمستلِم';
+
+  @override
+  String get recipientEmailUnavailable =>
+      'لا يمكن استخدام هذا البريد الإلكتروني. أدخل بريدًا آخر للمستلم.';
+
+  @override
+  String get recipientEmailConflictAfterPickup =>
+      'لا يمكن استخدام بريد المستلم الإلكتروني. تواصل مع الدعم لتغييره.';
 
   @override
   String get recipientEmailHelp =>
@@ -2032,13 +2058,10 @@ class LAr extends L {
 
   @override
   String get disputeEvidenceExplainer =>
-      'تساعدنا الصور ومقاطع الفيديو على فهم ما حدث.';
+      'تساعدنا الصور والملاحظات على فهم ما حدث.';
 
   @override
   String get disputeAddPhoto => 'إضافة صورة';
-
-  @override
-  String get disputeAddVideo => 'إضافة فيديو';
 
   @override
   String get disputeAddNote => 'إضافة ملاحظة';
@@ -2055,7 +2078,7 @@ class LAr extends L {
 
   @override
   String get disputeFileTypeNotAllowed =>
-      'نوع هذا الملف غير مدعوم. استخدم JPEG أو PNG أو WebP أو MP4 أو MOV.';
+      'اختر صورة بتنسيق JPEG أو PNG أو WebP.';
 
   @override
   String get disputeEvidenceLimitReached => 'لقد أضفت الحد الأقصى من العناصر.';
@@ -2759,6 +2782,27 @@ class LAr extends L {
   @override
   String get authResetCodeSent =>
       'إذا كان هذا العنوان مرتبطًا بحساب، فقد أرسلنا إليه رمزًا مكونًا من ستة أرقام.';
+
+  @override
+  String get authChallengeTitle => 'تحقّق من بريدك الإلكتروني';
+
+  @override
+  String get authChallengeSignIn =>
+      'إذا كان بريدك الإلكتروني وكلمة المرور صحيحين، فستتلقى رمزًا من ستة أرقام. إذا لم يصلك شيء، ارجع وتحقّق من بياناتك.';
+
+  @override
+  String get authChallengeReset =>
+      'إذا كانت بيانات إعادة تعيين كلمة المرور صحيحة، فستتلقى رمزًا ثانيًا من ستة أرقام. أدخل الرمز الجديد هنا.';
+
+  @override
+  String get authChallengeCode => 'الرمز الجديد من البريد الإلكتروني';
+
+  @override
+  String get authChallengeInvalid =>
+      'الرمز غير صحيح أو انتهت صلاحيته. حاول مجددًا أو اطلب رمزًا جديدًا.';
+
+  @override
+  String get authChallengeWait => 'يمكنك طلب رمز آخر بعد دقيقة واحدة.';
 
   @override
   String get authResetCodeLabel => 'رمز من ستة أرقام';
@@ -6078,6 +6122,98 @@ class LAr extends L {
   String get problemKindParcelDamaged => 'الطرد تالف';
 
   @override
+  String get problemRefuseAction => 'رفض الطرد';
+
+  @override
+  String get problemKindPickupRefused => 'رُفض الطرد عند الاستلام';
+
+  @override
+  String get problemKindParcelLost => 'فُقد الطرد';
+
+  @override
+  String get problemKindParcelStolen => 'سُرق الطرد';
+
+  @override
+  String get problemKindParcelSeized => 'حُجز الطرد';
+
+  @override
+  String get problemKindParcelDelayed => 'تأخّر الطرد';
+
+  @override
+  String get problemKindNotDelivered => 'لم يُسلَّم الطرد';
+
+  @override
+  String get problemRefuseReason => 'لماذا ترفض استلام الطرد؟';
+
+  @override
+  String get problemRefuseBody =>
+      'اترك الطرد مع المرسل ولا تُدخل رمز الاستلام. لا يلغي هذا البلاغ التوصيل ولا يغيّر المبالغ المستردّة أو الأرباح.';
+
+  @override
+  String get problemRefuseNext =>
+      'للإلغاء، راجع المبالغ أولًا في شاشة إلغاء التوصيل. إذا لم يحضر المرسل، استخدم خيار الإبلاغ عن غيابه.';
+
+  @override
+  String get problemClaimLabel => 'قيمة المطالبة عن الطرد (اختياري)';
+
+  @override
+  String get problemClaimHelp =>
+      'لا يطّلع على المطالبة سوى أنت وفريق وصلة. تقديم المطالبة لا يضمن التعويض.';
+
+  @override
+  String get problemClaimInvalid =>
+      'أدخل مبلغًا موجبًا باليورو مع منزلتين عشريتين كحد أقصى.';
+
+  @override
+  String get problemClaimPending => 'المطالبة قيد المراجعة';
+
+  @override
+  String get problemClaimRecorded => 'سُجّلت المطالبة';
+
+  @override
+  String get problemClaimDeclined => 'رُفضت المطالبة';
+
+  @override
+  String get problemBeforePickup => 'قبل الاستلام';
+
+  @override
+  String get problemInTransit => 'أثناء النقل';
+
+  @override
+  String get problemDelivered => 'بعد التسليم';
+
+  @override
+  String get problemPhotoIntro =>
+      'صورة اختيارية لفريق وصلة فقط. بصيغة JPEG أو PNG وحجم لا يتجاوز 10 ميغابايت.';
+
+  @override
+  String get problemPhotoReadyTitle => 'تم حفظ البلاغ';
+
+  @override
+  String get problemSendPhoto => 'إرسال الصورة';
+
+  @override
+  String get problemPhotoReady => 'تم اختيار الصورة';
+
+  @override
+  String get problemPhotoAttached => 'أُرسلت الصورة إلى فريق وصلة';
+
+  @override
+  String get problemPhotoPartial =>
+      'حُفظ بلاغك، لكن لم تُرسَل الصورة. أعد محاولة إرسال الصورة فقط.';
+
+  @override
+  String get problemPhotoInvalid =>
+      'اختر صورة JPEG أو PNG بحجم لا يتجاوز 10 ميغابايت.';
+
+  @override
+  String get problemPhotoClosed =>
+      'حُفظ بلاغك. لم يعد بإمكانك إضافة صورة إليه.';
+
+  @override
+  String get problemDuplicate => 'يوجد بلاغ سابق. راجعه في تفاصيل التوصيل.';
+
+  @override
   String get problemKindTripDisrupted => 'الرحلة أُلغيت أو تأخرت';
 
   @override
@@ -6090,11 +6226,12 @@ class LAr extends L {
   String get problemNoteLabel => 'ملاحظة (اختياري)';
 
   @override
-  String get problemNoteHint => 'أضف ما قد يفيد، مثل مكان وجودك.';
+  String get problemNoteHint =>
+      'يمكن للطرفين قراءة هذه الملاحظة. لا تذكر معلومات خاصة.';
 
   @override
   String get problemNextBody =>
-      'يُبلَّغ الطرف الآخر. يراجع فريق Wassla حالات التلف وعدم المطابقة فورًا. الإبلاغ لا يلغي شيئًا ولا يسترد أي مبلغ.';
+      'سيُبلَّغ الطرف الآخر. لا يلغي البلاغ التوصيل ولا يغيّر المبالغ المستردّة أو الأرباح. بعد الاستلام، افتح نزاعًا عندما يكون هذا الخيار متاحًا لمراجعة الدفع.';
 
   @override
   String get problemSendAction => 'إرسال البلاغ';
@@ -7145,6 +7282,10 @@ class LAr extends L {
       'رحلة منشورة أو جارية. ألغِها أو أنهِها من التوصيلات.';
 
   @override
+  String get deleteAccountBlockerPreservation =>
+      'علينا الاحتفاظ ببياناتك حاليًا. تواصل مع الدعم للمساعدة.';
+
+  @override
   String get deleteAccountBlockerOther => 'شيء لا يزال مفتوحًا في حسابك';
 
   @override
@@ -7152,6 +7293,10 @@ class LAr extends L {
 
   @override
   String get deleteAccountCheckAgain => 'التحقق من جديد';
+
+  @override
+  String get deleteAccountGoogleNote =>
+      'لتأكيد الحذف، سجّل الدخول مجددًا بحساب Google الذي تستخدمه في وصلة.';
 
   @override
   String get deleteAccountAppleNote =>
@@ -7296,16 +7441,25 @@ class LAr extends L {
   String get payoutDzdReviewApproved => 'تم اعتماد الشيك';
 
   @override
+  String get payoutDestinationUnderReview => 'قيد المراجعة';
+
+  @override
+  String payoutDestinationQuestion(String account) {
+    return 'تغيّر حساب استلام أرباحك. هل تريد تحويل هذه الدفعة إلى $account؟';
+  }
+
+  @override
+  String payoutDestinationReview(String account) {
+    return 'أكّدت اختيار الحساب $account. سيراجع فريقنا المالي هذا التغيير.';
+  }
+
+  @override
   String get payoutDetailSetupScope =>
       'تبقى أي وجهة محفوظة لهذا التحويل كما هي. تحقّق من حالته هنا بعد الإعداد.';
 
   @override
   String get paymentPayoutPreferenceRequired =>
       'يمكن بدء الدفع بعد أن يختار المسافر عملة التحويل.';
-
-  @override
-  String get paymentPayoutAccountRequired =>
-      'يحتاج المسافر إلى إنهاء إعداد حساب التحويل باليورو قبل أن تتمكن من الدفع. حاول مرة أخرى لاحقًا.';
 
   @override
   String get paymentPayoutProfilesDisabled =>

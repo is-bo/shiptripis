@@ -338,9 +338,9 @@ class _WayStopRow extends StatelessWidget {
                             color: c.textTertiary,
                           ),
                         ),
-                        const SizedBox(height: AppSpace.xxs),
+                        const SizedBox(height: AppSpace.xs),
                         Text(_stopTitle(stop), style: text.titleSmall),
-                        const SizedBox(height: AppSpace.xxs),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           placeContext(context, stop.place),
                           style: text.bodySmall?.copyWith(
@@ -601,9 +601,9 @@ class _LegStopRow extends StatelessWidget {
               _roleLabel(l),
               style: text.labelSmall?.copyWith(color: c.textTertiary),
             ),
-            const SizedBox(height: AppSpace.xxs),
+            const SizedBox(height: AppSpace.xs),
             Text(_stopTitle(stop), style: text.titleSmall),
-            const SizedBox(height: AppSpace.xxs),
+            const SizedBox(height: AppSpace.xs),
             Text(
               placeContext(context, stop.place),
               style: text.bodySmall?.copyWith(color: c.textSecondary),
@@ -869,7 +869,7 @@ class _SegmentBlock extends ConsumerWidget {
                 children: [
                   Icon(
                     segment.displayMode.icon,
-                    size: 18,
+                    size: AppIconSize.medium,
                     color: modeAccentColor(context, segment.displayMode),
                   ),
                   const SizedBox(width: AppSpace.sm),

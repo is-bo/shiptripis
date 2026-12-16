@@ -143,7 +143,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 tone: StatusTone.progress,
                 icon: Icons.mark_email_read_outlined,
               ),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.lg),
               CodeEntryField(
                 controller: _code,
                 label: l.authResetCodeLabel,

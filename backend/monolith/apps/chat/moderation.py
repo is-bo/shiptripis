@@ -78,6 +78,8 @@ def file_report(
         return existing, False
     try:
         with transaction.atomic():
+            if not ChatMessage.objects.select_for_update().values_list("body", flat=True).get(pk=message.pk):
+                raise ChatModerationError("message_expired", "This message has expired.", status=410)
             report = ChatMessageReport.objects.create(
                 message=message,
                 reporter=reporter,
@@ -102,6 +104,8 @@ class Decision:
 def available_decisions(message: ChatMessage, open_reports: int) -> dict[str, bool]:
     """Which decisions the message page offers now."""
 
+    if not message.body:
+        return dict.fromkeys(ACTIONS, False)
     return {
         ACTION_DISMISS: bool(open_reports) and message.removed_at is None,
         ACTION_REMOVE: message.removed_at is None,
@@ -125,7 +129,7 @@ def _staff_reason(reason: str) -> str:
     return reason[:MAX_REASON_LENGTH]
 
 
-def _forget_text_in_inbox(message_id: int) -> None:
+def forget_text_in_inbox(message_id: int) -> None:
     """Drop a removed message's text from the inbox rows that carried it.
 
     The recipient's bell row keeps the event as it was published, and a late
@@ -189,7 +193,7 @@ def decide(*, message_id: int, actor, action: str, reason: str) -> Decision:
         if action != ACTION_DISMISS:
             message.save(update_fields=["removed_at", "removed_by"])
         if action == ACTION_REMOVE:
-            _forget_text_in_inbox(message.pk)
+            forget_text_in_inbox(message.pk)
 
         closed = ChatMessageReport.objects.filter(
             pk__in=open_ids, status=ChatMessageReport.Status.OPEN

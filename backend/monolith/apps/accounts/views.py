@@ -11,15 +11,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.state import token_backend
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.core.throttles import (
+    LoginAccountThrottle,
+    ResetAccountThrottle,
+    ResetEmailThrottle,
+)
 from apps.notifications.models import OutboundMessage
 from apps.notifications.outbox import cancel_message, enqueue_secret_message
 
 from . import deletion, photos, terms
+from .email_challenge import challenge_response, confirm_email_code
 from .permissions import TermsAcceptedToWrite
 from .authentication import MemberJWTAuthentication
 from .apple import AppleAuthError, AppleAuthUnavailable, verify_identity_token
@@ -77,7 +83,7 @@ def _tokens_for_user(user: User) -> dict[str, str]:
 _SIGN_IN_CHECKS = 2
 
 
-def _sign_in(identify: Callable[[], User]) -> Response:
+def _sign_in(identify: Callable[[], User | Response]) -> Response:
     """Sign in the account whose credentials ``identify`` checks.
 
     A password reset, a Google claim or a deletion that commits between the
@@ -89,6 +95,8 @@ def _sign_in(identify: Callable[[], User]) -> Response:
 
     for _ in range(_SIGN_IN_CHECKS):
         user = identify()
+        if isinstance(user, Response):
+            return user
         try:
             tokens = _tokens_for_user(user)
         except SignInInterrupted:
@@ -148,10 +156,26 @@ class SignInView(APIView):
     throttle_scope = "login"
 
     def post(self, request: Request) -> Response:
-        def identify() -> User:
+        def identify() -> User | Response:
             s = SignInSerializer(data=request.data, context={"request": request})
-            s.is_valid(raise_exception=True)
-            return s.validated_data["user"]
+            throttle = LoginAccountThrottle()
+            if not s.is_valid():
+                if not throttle.allow_request(request, self):
+                    return challenge_response(request)
+                raise ValidationError(s.errors)
+            user = s.validated_data["user"]
+            code = s.validated_data.get("email_code")
+            if code or throttle.at_limit(request, self):
+                with transaction.atomic():
+                    current = User.objects.select_for_update().get(pk=user.pk)
+                    if (
+                        current.session_epoch != user.session_epoch
+                        or current.email != user.email or current.is_staff
+                        or not current.is_active or current.is_banned
+                        or not confirm_email_code(current, code)
+                    ):
+                        return challenge_response(request)
+            return user
 
         return _sign_in(identify)
 
@@ -339,7 +363,7 @@ class PasswordResetRequestView(APIView):
     """Always returns 202, even if email is unknown — prevents account enumeration."""
 
     permission_classes = (AllowAny,)
-    throttle_classes = (ScopedRateThrottle,)
+    throttle_classes = (ScopedRateThrottle, ResetEmailThrottle)
     throttle_scope = "password_reset"
 
     @transaction.atomic
@@ -368,7 +392,17 @@ class PasswordResetConfirmView(APIView):
 
     def post(self, request: Request) -> Response:
         s = PasswordResetConfirmSerializer(data=request.data)
-        s.is_valid(raise_exception=True)
+        throttle = ResetAccountThrottle()
+        if s.is_valid():
+            result = self._confirm(s, throttle)
+            if result is not None:
+                return result
+        # Commit each failed guess before returning a refusal.
+        if not throttle.allow_request(request, self) or ResetEmailThrottle().at_limit(request, self):
+            return challenge_response(request)
+        raise ValidationError(s.errors or {"detail": "Invalid code."})
+
+    def _confirm(self, s: PasswordResetConfirmSerializer, throttle) -> Response | None:
         email = s.validated_data["email"].lower().strip()
         code = s.validated_data["code"]
         new_password = s.validated_data["new_password"]
@@ -376,18 +410,18 @@ class PasswordResetConfirmView(APIView):
         with transaction.atomic():
             user = User.objects.select_for_update(no_key=True).filter(email__iexact=email).first()
             if user is None:
-                return Response(
-                    {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
-                )
+                return None
 
-            active = (
-                user.password_reset_codes.order_by("-created_at", "-pk")
-                .first()
-            )
-            if active is None or not active.verify(code):
-                return Response(
-                    {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
-                )
+            active = user.password_reset_codes.order_by("-created_at", "-pk").first()
+            extra = s.validated_data.get("email_code")
+            challenge = bool(extra) or throttle.at_limit(self.request, self)
+            if active is None or not active.verify(code, consume=not challenge):
+                return None
+            if challenge:
+                if not confirm_email_code(user, extra, reset=active):
+                    return challenge_response(self.request)
+                active.used_at = timezone.now()
+                active.save(update_fields=("used_at",))
 
             # The code went to the address, so this proves the email (L18A,
             # item 5): the new password, the end of every older session and
@@ -410,41 +444,29 @@ class PasswordResetConfirmView(APIView):
 class VerifyEmailView(APIView):
     """Confirm a signup email with the 6-digit OTP → is_email_verified=True.
 
-    Uses the same invalid-code 400 for both unknown-email and wrong-code so
-    the endpoint doesn't leak which emails exist. Idempotent: re-verifying an
-    already-verified account with a still-valid code returns 204.
+    Every success consumes the latest active code, even on a verified account.
     """
 
     permission_classes = (AllowAny,)
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "email_verify"
 
+    @transaction.atomic
     def post(self, request: Request) -> Response:
         s = VerifyEmailSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         email = s.validated_data["email"].lower().strip()
         code = s.validated_data["code"]
 
-        user = User.objects.filter(email__iexact=email).first()
-        if user is None:
-            return Response(
-                {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
-            )
-        if user.is_email_verified:
-            return Response(status=status.HTTP_204_NO_CONTENT)
-
-        active = (
-            user.email_verification_codes.filter(used_at__isnull=True)
-            .order_by("-created_at")
-            .first()
-        )
+        user = User.objects.select_for_update(no_key=True).filter(email__iexact=email).first()
+        active = user and user.email_verification_codes.order_by("-created_at", "-pk").first()
         if active is None or not active.verify(code):
             return Response(
                 {"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST
             )
-
-        user.is_email_verified = True
-        user.save(update_fields=("is_email_verified",))
+        if not user.is_email_verified:
+            user.is_email_verified = True
+            user.save(update_fields=("is_email_verified",))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -586,6 +608,7 @@ class AccountDeletionView(APIView):
                 "blockers": list(result.blockers),
                 "password_required": result.password_required,
                 "apple_authorization_required": result.apple_authorization_required,
+                "google_authorization_required": result.google_authorization_required,
                 "request": (
                     {
                         "reference": open_request.reference,

@@ -82,17 +82,7 @@ class TokenStore {
   Future<String> readOrCreateInstallationId() => _serializePhoneWrite(() async {
     final existing = await _storage.read(key: _kInstallationId);
     if (existing != null && existing.isNotEmpty) return existing;
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
-    final generated =
-        '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
-        '${hex.substring(20)}';
+    final generated = randomUuid();
     await _storage.write(key: _kInstallationId, value: generated);
     return generated;
   });
@@ -171,6 +161,19 @@ class TokenStore {
     return result;
   }
 
+  // The same queue survives a change of member container. A draft being
+  // written when a sign-in ends cannot arrive after the deletion behind it.
+  Future<String?> readRequestDraft(int accountId) => _serializePhoneWrite(
+    () => _storage.read(key: 'request_draft.$accountId'),
+  );
+
+  Future<void> writeRequestDraft(int accountId, String? value) =>
+      _serializePhoneWrite(
+        () => value == null
+            ? _storage.delete(key: 'request_draft.$accountId')
+            : _storage.write(key: 'request_draft.$accountId', value: value),
+      );
+
   Future<String?> readPendingPushToken() =>
       _storage.read(key: _kPendingPushToken);
 
@@ -190,4 +193,18 @@ class TokenStore {
       }
     }
   }
+}
+
+/// A random version 4 UUID for an operation or installation on this phone.
+String randomUuid() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
+      '${hex.substring(20)}';
 }

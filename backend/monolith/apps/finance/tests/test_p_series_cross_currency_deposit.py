@@ -55,6 +55,7 @@ from apps.trips.models import Journey, JourneyLeg
 
 from .factories import (
     approve_kyc,
+    attach_test_eur_account,
     build_scenario,
     deliver_mock_webhook,
     enable_test_chargily,
@@ -337,61 +338,100 @@ class ReverseDirectionTests(CrossCurrencyCase):
         )
 
 
-class PayoutAccountRequiredTests(CrossCurrencyCase):
+class PayoutSetupAfterFundingTests(CrossCurrencyCase):
     prefix = "p5"
 
-    def test_acceptance_is_refused_with_its_own_code_in_both_directions(self):
+    def test_acceptance_before_setup_in_both_directions(self):
         enable_test_chargily()
-        scenario = self.scenario_without_eur_account("p5-both")
-        self.pay_chargily_deposit(amount=500, scenario=scenario)
-        offer = scenario.propose(reward_eur_cents=3200)
-        traveler = scenario.traveler
+        for counter in (False, True):
+            scenario = self.scenario_without_eur_account(f"p5-{counter}")
+            deposit, _ = self.pay_chargily_deposit(amount=500, scenario=scenario)
+            offer = scenario.propose(reward_eur_cents=3200)
+            offer_id = offer.pk
+            accepter = scenario.traveler
+            with override_settings(SHIPTRIP_ENVIRONMENT="production"):
+                if counter:
+                    response = self.client_for(scenario.traveler).post(
+                        reverse("offers-counter-v1", args=[offer_id]),
+                        {"traveler_reward_eur_cents": 3400},
+                        format="json",
+                    )
+                    assert response.status_code == 201, response.data
+                    offer_id = response.data["id"]
+                    accepter = scenario.sender
+                accepted = self.client_for(accepter).post(
+                    reverse("offers-accept", args=[offer_id]), {}, format="json"
+                )
+            assert accepted.status_code == 201, accepted.data
+            balance = PaymentOrder.objects.get(deal_id=accepted.data["id"])
+            assert balance.credit_source_id == deposit.pk
+            assert balance.credited_eur_cents == 500
 
-        with override_settings(SHIPTRIP_ENVIRONMENT="production"):
-            refused = self.client_for(traveler).post(
-                reverse("offers-accept", args=[offer.pk]), {}, format="json"
-            )
-            assert refused.status_code == 409, refused.data
-            assert refused.data["code"] == "payout_account_required"
+    def test_checkout_funds_the_deal_but_the_payout_waits_for_setup(self):
+        from apps.finance.payout_setup_reconciliation import release_after_account_ready
 
-            counter = self.client_for(traveler).post(
-                reverse("offers-counter-v1", args=[offer.pk]),
-                {"traveler_reward_eur_cents": 3400},
-                format="json",
-            )
-            assert counter.status_code == 201, counter.data
-            refused_reverse = self.client_for(scenario.sender).post(
-                reverse("offers-accept", args=[counter.data["id"]]), {}, format="json"
-            )
-
-        assert refused_reverse.status_code == 409, refused_reverse.data
-        assert refused_reverse.data["code"] == "payout_account_required"
-        assert not Deal.objects.exists()
-
-    def test_the_balance_checkout_and_its_options_use_the_same_code(self):
         enable_test_chargily()
         scenario = self.scenario_without_eur_account("p5-checkout")
         self.pay_chargily_deposit(amount=500, scenario=scenario)
-        scenario.accept(reward_eur_cents=3200)
+        deal = scenario.accept(reward_eur_cents=3200)
         balance = scenario.balance_order()
         owner = self.client_for(scenario.sender)
+        method = TravelerPayoutMethod.objects.get(traveler=scenario.traveler, currency="EUR")
+        placeholder = method.current_version
 
         with override_settings(SHIPTRIP_ENVIRONMENT="production"):
             detail = owner.get(
                 reverse("finance-order-detail", args=[balance.public_reference])
             )
             assert detail.status_code == 200, detail.data
-            assert detail.data["providers"] == []
-            assert detail.data["payment_options_reason"] == "payout_account_required"
+            assert [row["provider"] for row in detail.data["providers"]] == ["stripe"]
+            assert not detail.data.get("payment_options_reason")
 
-            refused = owner.post(
+            checkout = owner.post(
                 reverse("finance-order-checkout", args=[balance.public_reference]),
                 {"provider": "stripe"},
                 format="json",
             )
+            assert checkout.status_code == 201, checkout.data
+            assert reconcile_test_capture(PaymentAttempt.objects.get(order=balance)) == "applied"
+            deal.refresh_from_db()
+            assert deal.status == Deal.Status.FUNDED
+            payout = Payout.objects.get(deal=deal)
+            assert payout.block_reason == "payout_setup_required"
+            assert payout.active_instruction_version_id == placeholder.pk
+            assert payout.stripe_account_id is None
+            assert not payout.attempts.exists()
 
-        assert refused.status_code == 409, refused.data
-        assert refused.data["code"] == "payout_account_required"
+            attach_test_eur_account(method)
+            for _ in range(2):
+                release_after_account_ready(account_id=method.current_version.stripe_account_id)
+
+        payout.refresh_from_db()
+        amendment = payout.instruction_amendments.get()
+        assert amendment.reason_code == "initial_payout_setup_completed"
+        assert amendment.old_version_id == placeholder.pk
+        assert payout.active_instruction_version_id == method.current_version_id
+        assert payout.payout_currency == "EUR"
+        assert payout.payout_amount_minor == deal.terms.traveler_total_minor
+        assert not payout.attempts.exists()
+
+    def test_existing_account_in_another_mode_still_blocks_checkout(self):
+        from apps.finance.providers.base import ProviderConfigurationInvalid
+
+        enable_test_chargily()
+        scenario = self.scenario_without_eur_account("p5-mode")
+        self.pay_chargily_deposit(amount=500, scenario=scenario)
+        scenario.accept(reward_eur_cents=3200)
+        balance = scenario.balance_order()
+        method = TravelerPayoutMethod.objects.get(traveler=scenario.traveler, currency="EUR")
+        attach_test_eur_account(method, mode="live")
+        with override_settings(SHIPTRIP_ENVIRONMENT="production"):
+            options = order_payment_options(balance, policy=phase3_policy())
+            with pytest.raises(ProviderConfigurationInvalid):
+                start_checkout(order_id=balance.pk, provider="stripe", actor_id=balance.owner_id)
+        assert not options.providers
+        assert options.refusal == "provider_configuration_invalid"
+        assert not PaymentAttempt.objects.filter(order=balance).exists()
 
 
 class SameCurrencyTests(CrossCurrencyCase):

@@ -1,17 +1,6 @@
-/// Password reset, both halves in one screen.
-///
-/// The server is deliberately uninformative here and the UI has to match it
-/// rather than fight it:
-///
-/// * The request step **always** answers `202`, whether or not the address has
-///   an account. So the confirmation says "if that address has an account" —
-///   claiming an email was sent would leak account existence to anyone who
-///   cared to ask.
-///
-/// * The confirm step answers every failure — unknown email, wrong code,
-///   expired code, too many attempts — with the same generic message. There is
-///   nothing more specific to say, so the screen does not invent it; it offers
-///   a new code instead, which is the only useful next move.
+/// Password reset never reveals which addresses have accounts. After repeated
+/// guesses, the server asks for a second code without confirming the first.
+/// Retrying that challenge must preserve the original reset code.
 library;
 
 import 'package:flutter/material.dart';
@@ -20,12 +9,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/api/error_codes.dart';
 import '../../core/session/session.dart';
 import '../../design/components/codes.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import 'account_gate.dart';
 import 'auth_header.dart';
+import 'email_challenge_step.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
@@ -61,6 +52,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   _Stage _stage = _Stage.request;
   bool _busy = false;
   bool _obscure = true;
+  bool _challenged = false;
   String? _codeError;
 
   @override
@@ -88,7 +80,28 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     }
   }
 
+  Future<void> _resetPassword(String? emailCode) async {
+    await ref
+        .read(authRepositoryProvider)
+        .confirmPasswordReset(
+          email: _email.text.trim(),
+          code: _code.text,
+          newPassword: _newPassword.text,
+          emailCode: emailCode,
+        );
+    if (!mounted) return;
+    // The server ended every session on every device, so the only place to
+    // go is sign-in.
+    AppSnack.success(context, L.of(context).authResetDone);
+    if (widget.flow.active) {
+      context.pop();
+    } else {
+      context.goNamed(Routes.signIn);
+    }
+  }
+
   Future<void> _confirm() async {
+    if (_busy) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final codeError = Validators.of(context).sixDigitCode(_code.text);
     if (codeError != null) {
@@ -102,26 +115,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     final l = L.of(context);
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .confirmPasswordReset(
-            email: _email.text.trim(),
-            code: _code.text,
-            newPassword: _newPassword.text,
-          );
-      if (!mounted) return;
-      // The server ended every session on every device, so the only place to
-      // go is sign-in.
-      AppSnack.success(context, l.authResetDone);
-      if (widget.flow.active) {
-        context.pop();
-      } else {
-        context.goNamed(Routes.signIn);
-      }
+      await _resetPassword(null);
     } on ApiException catch (error) {
       if (!mounted) return;
-      // Every failure here is indistinguishable by design. Showing the same
-      // line for all of them is honest; guessing which one it was is not.
+      if (error.code == ApiErrorCode.emailChallengeRequired) {
+        setState(() {
+          _obscure = true;
+          _challenged = true;
+        });
+        return;
+      }
       setState(
         () => _codeError = error.kind == ApiFailureKind.validation
             ? l.codeIncorrect
@@ -135,6 +138,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    if (_challenged) {
+      return EmailChallengeStep(
+        explanation: l.authChallengeReset,
+        submit: _resetPassword,
+        onBack: () => setState(() => _challenged = false),
+      );
+    }
     final validators = Validators.of(context);
     final isRequest = _stage == _Stage.request;
 
@@ -176,10 +186,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   errorText: _codeError,
                   enabled: !_busy,
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.lg),
                 AppTextField(
                   label: l.authNewPassword,
                   controller: _newPassword,
+                  enabled: !_busy,
                   isRequired: true,
                   obscureText: _obscure,
                   autofillHints: const [AutofillHints.newPassword],
