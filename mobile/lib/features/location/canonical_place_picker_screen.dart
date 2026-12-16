@@ -35,10 +35,24 @@ import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../l10n/app_localizations.dart';
 
-/// The countries V1 serves. The catalogue can hold more; the product does not
-/// offer more yet, and a country the corridor cannot service is worse than no
-/// country at all.
-const _launchCountries = {'DZ', 'FR', 'ES', 'DE'};
+/// The fifteen countries the catalogue serves and the app offers.
+const _launchCountries = {
+  'DZ',
+  'FR',
+  'ES',
+  'DE',
+  'GB',
+  'PT',
+  'TR',
+  'AE',
+  'CN',
+  'QA',
+  'SA',
+  'CA',
+  'US',
+  'MA',
+  'TN',
+};
 
 class CanonicalPlacePickerScreen extends ConsumerStatefulWidget {
   const CanonicalPlacePickerScreen({
@@ -290,9 +304,9 @@ class _CanonicalPlacePickerScreenState
 
   /// Pinned only once a country is chosen.
   ///
-  /// Four country pills do not fit one line on a mainstream phone, and a
-  /// horizontally scrolled strip hides the fourth country behind a gesture
-  /// nobody is told about. So the question gets the whole page while it is the
+  /// A strip of country pills does not fit one line on a mainstream phone,
+  /// and a horizontally scrolled strip hides countries behind a gesture nobody
+  /// is told about. So the question gets the whole page while it is the
   /// question, and collapses to one compact row -- still naming the answer,
   /// still one tap from changing it -- the moment the question becomes "which
   /// place?". That row plus the search box is what has to survive a keyboard
@@ -385,6 +399,16 @@ class _CanonicalPlacePickerScreenState
       );
     }
 
+    final countries =
+        [
+          for (final country in _countries)
+            (
+              country: country,
+              name: countryDisplayName(l, country.code, fallback: country.name),
+            ),
+        ]..sort(
+          (a, b) => _countrySortKey(a.name).compareTo(_countrySortKey(b.name)),
+        );
     return ListView(
       padding: padding,
       children: [
@@ -398,16 +422,12 @@ class _CanonicalPlacePickerScreenState
           spacing: AppSpace.sm,
           runSpacing: AppSpace.sm,
           children: [
-            for (final country in _countries)
+            for (final row in countries)
               CountryChoiceTile(
-                code: country.code,
-                name: countryDisplayName(
-                  l,
-                  country.code,
-                  fallback: country.name,
-                ),
+                code: row.country.code,
+                name: row.name,
                 selected: false,
-                onTap: () => _selectCountry(country.code),
+                onTap: () => _selectCountry(row.country.code),
               ),
           ],
         ),
@@ -528,6 +548,15 @@ class _CanonicalPlacePickerScreenState
     );
   }
 }
+
+/// Alphabetical order ignores case and the Latin accents the localized names
+/// use, so "Émirats" and "États-Unis" sort under E.
+String _countrySortKey(String name) => name
+    .toLowerCase()
+    .replaceAll('é', 'e')
+    .replaceAll('è', 'e')
+    .replaceAll('ê', 'e')
+    .replaceAll('ü', 'u');
 
 /// The chosen country, restated and one tap from being reconsidered.
 class _SelectedCountryRow extends StatelessWidget {

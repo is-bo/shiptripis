@@ -811,6 +811,33 @@ class TravelerCurrencyTests(PolicyTestCase):
         self.dzd.refresh_from_db()
         assert self.dzd.enabled
 
+    def test_mobile_preference_patch_refuses_dzd_when_the_rail_is_off(self):
+        from apps.finance.models import TravelerPayoutMethod
+
+        enable_in_active_settings(chargily_enabled=False)
+        member = APIClient()
+        member.force_authenticate(self.world.traveler)
+        url = reverse("payout-methods")
+        read = member.get(url)
+        assert read.status_code == 200
+        assert read.data["dzd"]["supported"] is False
+        revisions = read.data["revisions"]
+        for preference in ("dzd_only", "both"):
+            denied = member.patch(url, {
+                "preference": preference,
+                "eur_revision": revisions["EUR"],
+                "dzd_revision": revisions["DZD"],
+                "country": "FR",
+                "consent_policy": "payout_profile_v1",
+            }, format="json")
+            assert denied.status_code == 409, denied.data
+            assert denied.data["code"] == "payout_dzd_unavailable"
+        self.dzd.refresh_from_db()
+        assert self.dzd.enabled and self.dzd.revision == revisions["DZD"]
+        assert not TravelerPayoutMethod.objects.filter(
+            traveler=self.world.traveler, currency="EUR"
+        ).exists()
+
 
     def test_existing_guest_link_hides_unaccepted_rail_and_remains_revocable(self):
         from apps.finance.payout_profiles import set_preference

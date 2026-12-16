@@ -94,15 +94,15 @@ Nothing else is overridden. In particular these stay untouched and every phase m
 
 ## 3. Launch scope
 
-- **Countries:** Algeria, France, Spain, Germany only. The place catalogue already covers exactly these.
-  No new country is imported in this work.
+- **Countries:** Algeria, France, Spain, Germany, United Kingdom, Portugal, Türkiye, United Arab Emirates, China, Qatar, Saudi Arabia, Canada, United States, Morocco and Tunisia (fifteen). The place catalogue already covers these fifteen.
+  Stripe Connect payouts: France, Germany, Spain, Portugal, United Kingdom, United States, Canada; manual euro payouts by staff: UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
 - **Languages:** English, French, Arabic with right-to-left layout, on every new screen, email and web page.
 - **Parked on 2026-11-13** (do not start them, do not leave hooks for them; their text is in
   `docs/parked/WASSLA_PROFESSIONAL_AND_COURIER_PLAN.md`): professional transporters, the manifest
   dashboard, custody history, courier handoff.
 - **Not in this build** (do not start them, do not leave hooks for them): courier company API
   integrations, fleet or vehicle management, recurring routes, business analytics, business logos or
-  photo avatars, free-text public bios, insurance or customs document handling, new countries.
+  photo avatars, free-text public bios, insurance or customs document handling.
 
 ## 4. Home discovery
 
@@ -197,7 +197,9 @@ needed to open the card.
 
 `FLIGHT`, `DRIVE`, `SEA`.
 
-- `DRIVE`: unchanged. Allowed inside one road network (Algeria; France, Spain and Germany together).
+- `DRIVE`: allowed inside one road network (Algeria and Tunisia; France, Spain, Germany and
+  Portugal; the United States and Canada; Saudi Arabia, Qatar and the United Arab Emirates); Great
+  Britain, Türkiye, Morocco and China have none.
 - `FLIGHT`: unchanged. Needs airport endpoints and a flight number.
 - `SEA`: allowed only between two port cities joined by an **active sea crossing**, and only while the
   admin switch "Sea legs" is on. A sea leg has no flight number.

@@ -201,7 +201,10 @@ Locked. Do not reopen them; the plan's section 5 has the dates and the detail.
   professional half of L6A. Never start them, leave no hooks.
 - Sea legs stay built and switched off. Turning them on is Ismail's call: the legal and customs
   position was not researched and the crossings were not checked on the operators' sites.
-- Launch countries: Algeria, France, Spain, Germany.
+- Launch countries: Algeria, France, Spain, Germany, United Kingdom, Portugal, Türkiye, United Arab Emirates,
+  China, Qatar, Saudi Arabia, Canada, United States, Morocco and Tunisia (fifteen). Stripe Connect payouts:
+  France, Germany, Spain, Portugal, United Kingdom, United States, Canada; manual euro payouts by staff:
+  UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
 - Not built, because he declined them: a legal package (terms page with recorded acceptance, final
   prohibited-items list). He also declined shipping the AI helper switched off: it ships on.
 

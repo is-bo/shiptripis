@@ -1079,8 +1079,8 @@ class JourneyRouteDraft extends ChangeNotifier {
     return modes;
   }
 
-  /// True when this segment can only be a flight — Algeria to anywhere
-  /// outside it, and back, with no ferry line on offer.
+  /// True when this segment can only be a flight — two countries with no
+  /// shared road network, and no ferry line on offer.
   bool segmentMustFly(int index) => modesFor(index).length == 1;
 
   /// Re-derives everything that follows from the stops, and tells listeners.

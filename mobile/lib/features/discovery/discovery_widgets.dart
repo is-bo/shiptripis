@@ -21,6 +21,7 @@ import '../../core/format/locale_formats.dart';
 import '../../core/money/money.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
+import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
 import '../../design/components/status.dart';
@@ -43,15 +44,6 @@ List<InlineRouteStop> placeStops(Iterable<PlaceRef?> places) => [
     if (place != null && place.label.isNotEmpty)
       InlineRouteStop(label: place.label),
 ];
-
-/// A launch country's name, in the app's own language.
-String countryName(L l, String code) => switch (code) {
-  'DZ' => l.countryAlgeria,
-  'FR' => l.countryFrance,
-  'ES' => l.countrySpain,
-  'DE' => l.countryGermany,
-  _ => code,
-};
 
 /// "14 kg left" on a card; empty when the server sent no figure.
 String spaceLeftLabel(L l, int? kg) => switch (kg) {
@@ -825,8 +817,8 @@ class CorridorChips extends StatelessWidget {
             _CorridorChip(
               selected: selected == corridor,
               semanticLabel: l.corridorA11y(
-                countryName(l, corridor.originCountry),
-                countryName(l, corridor.destinationCountry),
+                countryDisplayName(l, corridor.originCountry),
+                countryDisplayName(l, corridor.destinationCountry),
               ),
               onTap: () => onSelected(corridor),
               // Painted in the chip's own foreground, so the selected chip's
@@ -835,10 +827,10 @@ class CorridorChips extends StatelessWidget {
                 wrap: false,
                 stops: [
                   InlineRouteStop(
-                    label: countryName(l, corridor.originCountry),
+                    label: countryDisplayName(l, corridor.originCountry),
                   ),
                   InlineRouteStop(
-                    label: countryName(l, corridor.destinationCountry),
+                    label: countryDisplayName(l, corridor.destinationCountry),
                   ),
                 ],
                 style: Theme.of(

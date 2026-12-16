@@ -314,12 +314,14 @@ class CountryChoiceTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpace.sm),
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall?.copyWith(
-                      color: selected ? c.textOnInverse : c.textPrimary,
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(
+                        color: selected ? c.textOnInverse : c.textPrimary,
+                      ),
                     ),
                   ),
                   if (selected) ...[

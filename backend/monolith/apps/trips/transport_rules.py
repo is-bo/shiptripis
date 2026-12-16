@@ -1,7 +1,7 @@
 """Which transport modes are physically possible on a Journey leg.
 
 There are three modes: FLIGHT, DRIVE and SEA (spec 5.2). The catalogue serves
-four countries, and not every pair of them is reachable by road: Algeria is
+fifteen countries, and not every pair of them is reachable by road: Algeria is
 separated from the European corridor by the Mediterranean. A traveller who
 declares a DRIVE leg from Jijel to Marseille is describing a journey nobody
 can make, and every downstream promise built on it — capacity, timing, a

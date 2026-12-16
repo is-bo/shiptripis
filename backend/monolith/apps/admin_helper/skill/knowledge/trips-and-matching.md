@@ -48,7 +48,7 @@ Journey statuses (field `status`):
 <!-- src: trips/serializers.py, trips/constraints.py, trips/models.py -->
 
 ## Which transport modes are allowed between which places?
-- DRIVE: only inside one road network. Algeria is one network. France, Spain and Germany are one continental network. Algeria to Europe cannot be driven. Error `journey_leg_mode_unavailable`: "Leg N cannot be driven between DZ and FR; this segment must be a flight."
+- DRIVE: only inside one road network. Algeria and Tunisia share one; France, Spain, Germany and Portugal share one; the United States and Canada share one; Saudi Arabia, Qatar and the United Arab Emirates share one. Great Britain, Türkiye, Morocco and China have no declared network. Algeria to Europe cannot be driven. Error `journey_leg_mode_unavailable`: "Leg N cannot be driven between DZ and FR; this segment must be a flight."
 - FLIGHT: any two airports.
 - SEA: see the sea legs section. Off by default.
 - Checked at write, at publish, and again at matching.
@@ -65,8 +65,8 @@ Journey statuses (field `status`):
 <!-- src: trips/transport_rules.py, locations/sea_crossings.py, locations/data/sea_crossings.json, admin_panel/console_urls.py -->
 
 ## What countries and places can be used?
-- Launch countries: Algeria (DZ), France (FR), Spain (ES), Germany (DE).
-- Catalogue (seed file): about 1541 Algerian, 34875 French, 8132 Spanish, 10749 German localities (cities/communes), plus regions, and 161 passenger airports (DZ 31, FR 49, ES 42, DE 39). Live counts may differ after later imports.
+- Launch countries: Algeria (DZ), France (FR), Spain (ES), Germany (DE), United Kingdom (GB), Portugal (PT), Türkiye (TR), United Arab Emirates (AE), China (CN), Qatar (QA), Saudi Arabia (SA), Canada (CA), United States (US), Morocco (MA), Tunisia (TN) (fifteen). Stripe Connect payouts: France, Germany, Spain, Portugal, United Kingdom, United States, Canada; manual euro payouts by staff: UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
+- Catalogue (seed file): 91,890 places in 15 countries (regions, localities and 1,225 passenger airports, each with one primary served town). Live counts may differ after later imports.
 - Journeys and parcels use "localities" as the matching identity. An airport is mapped to the city it serves (one primary "served" mapping). An airport with no active mapping cannot be used for matching, and a city is matched whether the traveler picked the city or its airport.
 - Place search: `GET /api/geography/places` (filters q, country, place_type, parent; 25 per page, max 100). Airports are only offered when mapped to a city.
 - A place retired from the catalogue stops matching (fails closed).

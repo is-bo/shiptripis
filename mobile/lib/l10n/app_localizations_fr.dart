@@ -4928,18 +4928,6 @@ class LFr extends L {
   String get browseFilterPickupDate => 'Récupération à partir du';
 
   @override
-  String get countryAlgeria => 'Algérie';
-
-  @override
-  String get countryFrance => 'France';
-
-  @override
-  String get countrySpain => 'Espagne';
-
-  @override
-  String get countryGermany => 'Allemagne';
-
-  @override
   String get corridorAll => 'Tous les itinéraires';
 
   @override

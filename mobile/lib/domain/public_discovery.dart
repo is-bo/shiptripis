@@ -834,11 +834,11 @@ class BrowseFilter {
   return (pickup: stops[pickupIndex], delivery: stops[deliveryIndex]);
 }
 
-/// A direction between the four launch countries, for the Home corridor chips.
+/// A direction between the main Europe–Algeria lanes, for the Home corridor chips.
 ///
-/// Launch scope (spec 3) is Algeria, France, Spain and Germany, and the
-/// product carries between Europe and Algeria, so a corridor is one European
-/// country paired with Algeria, in either direction.
+/// The app serves fifteen countries; these six corridors stay as shortcuts for
+/// the lanes the product began with, one of France, Spain or Germany paired
+/// with Algeria, in either direction.
 class Corridor {
   const Corridor(this.originCountry, this.destinationCountry);
 
