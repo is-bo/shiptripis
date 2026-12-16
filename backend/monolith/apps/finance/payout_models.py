@@ -779,7 +779,7 @@ class StripeDisbursement(models.Model):
                 condition=Q(amount_minor__gt=0), name="fin_disbursement_positive"
             ),
             models.CheckConstraint(
-                condition=Q(currency="EUR", method="standard"),
+                condition=Q(currency__in=["EUR", "GBP", "USD", "CAD"], method="standard"),
                 name="fin_disbursement_rail",
             ),
             models.CheckConstraint(

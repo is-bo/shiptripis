@@ -2979,6 +2979,10 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
                 "reference": row.disbursement.provider_payout_id,
                 "status": row.disbursement.status,
                 "amount_eur_cents": row.amount_eur_cents,
+                # Set when Stripe converted the euros: what the bank is paid.
+                "bank_amount": format_minor_amount(
+                    row.disbursement.amount_minor, 2, row.disbursement.currency
+                ) if row.disbursement.currency != "EUR" else "",
                 "failure_code": row.disbursement.failure_code,
                 "submitted_at": row.disbursement.submitted_at,
                 "paid_at": row.disbursement.paid_at,

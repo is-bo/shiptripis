@@ -1111,7 +1111,7 @@
   "payoutPreferenceBothExplainer": "Les livraisons financées par Stripe sont versées en EUR ; celles financées par Chargily en DZD.",
   "payoutPreferenceScopeNote": "Choisissez les devises que les expéditeurs pourront utiliser pour vos prochaines livraisons.",
   "payoutEurTitle": "Versements en EUR (Stripe)",
-  "payoutEurNotConfiguredBody": "Connectez votre compte bancaire européen pour recevoir vos versements en EUR.",
+  "payoutEurNotConfiguredBody": "Connectez votre compte bancaire avec Stripe. Vos gains sont en euros ; une banque au Royaume-Uni, aux États-Unis ou au Canada les reçoit dans sa propre devise, convertis par Stripe.",
   "payoutEurSetupRequiredBody": "Complétez votre dossier sur Stripe pour activer les versements en EUR.",
   "payoutEurPendingVerificationBody": "Stripe vérifie actuellement vos informations. Vous serez notifié dès validation.",
   "payoutEurReadyBody": "Votre compte EUR est vérifié et prêt à recevoir des versements.",

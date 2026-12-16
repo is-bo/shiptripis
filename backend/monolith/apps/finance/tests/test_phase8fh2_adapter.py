@@ -310,6 +310,20 @@ class TestAccountCreation:
         assert data["default_currency"] == ["eur"]
         assert data["business_type"] == ["individual"]
 
+    @pytest.mark.parametrize(
+        ("country", "currency"), [("gb", "gbp"), ("US", "usd"), ("ca", "cad"), ("PT", "eur")]
+    )
+    def test_the_default_currency_follows_the_country(self, country, currency):
+        client = gateway(FakeResponse(body=account_body()))
+        client.create_account(country=country, idempotency_key="k", metadata={})
+        assert client._session.calls[0]["data"]["default_currency"] == [currency]
+
+    def test_a_country_without_a_payout_currency_is_refused_before_stripe(self):
+        client = gateway(FakeResponse(body=account_body()))
+        with pytest.raises(ProviderError):
+            client.create_account(country="MA", idempotency_key="k", metadata={})
+        assert client._session.calls == []
+
     def test_the_idempotency_key_is_sent_as_a_header(self):
         assert self._create()["headers"]["Idempotency-Key"] == "acct_create:key"
 

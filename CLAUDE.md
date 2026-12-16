@@ -152,7 +152,8 @@ does not replace it). The ponytail plugin's hooks, its cost board and its webhoo
 ## Product invariants
 
 - EUR integer cents are canonical. Every traveler payout is funded and settled in one currency
-  the traveler accepts. DZD collection and manual DZD settlement use the same server-snapshotted rate.
+  the traveler accepts. Stripe pays a UK, US or Canadian account in its own currency, converted
+  from the euro transfer; the ledger stays in euros. DZD collection and manual DZD settlement use the same server-snapshotted rate.
 - A journey is an ordered list of legs: flight, drive, or sea (sea is built and switched off).
   Flight and sea legs need an approved ticket; the one rule lives in `apps/trips/proofs.py`.
 - A traveler passes the ID check before publishing a journey. A sender confirms their email before

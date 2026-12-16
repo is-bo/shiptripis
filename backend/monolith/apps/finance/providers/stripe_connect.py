@@ -316,6 +316,23 @@ class BalanceSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
+class TransferArrivalSnapshot:
+    """What one Transfer credited to its connected account, in that account's
+    own currency: the `py_...` payment's balance transaction, net of any fee.
+
+    A euro account receives the euros sent. A pound, dollar or Canadian-dollar
+    account receives what Stripe converted them into, which only this object
+    states.
+    """
+
+    payment_id: str
+    account_id: str
+    currency: str
+    net_minor: int
+    livemode: bool | None
+
+
+@dataclass(frozen=True, slots=True)
 class ReversalSnapshot:
     """Safe projection of one Transfer reversal."""
 
@@ -375,8 +392,17 @@ def _controller_summary(body: dict) -> dict:
     }
 
 
-def _eur_bank(body: dict) -> tuple:
-    """Find an eligible EUR bank destination without keeping the bank object.
+def payout_currency(country: str) -> str:
+    """The currency an account opened for `country` holds and pays its bank in."""
+
+    from config.settings.connect import CONNECT_PAYOUT_CURRENCY
+
+    return CONNECT_PAYOUT_CURRENCY.get(str(country or "").upper(), "")
+
+
+def _payout_bank(body: dict) -> tuple:
+    """Find an eligible bank destination in the account's payout currency,
+    without keeping the bank object.
 
     Only the opaque `ba_...` id and a boolean survive. Cards are ignored: a
     debit card is not a EUR bank destination for a standard payout, and
@@ -387,12 +413,14 @@ def _eur_bank(body: dict) -> tuple:
     entries = external.get("data") if isinstance(external, dict) else None
     if not isinstance(entries, list):
         return "", False, 0
+    currency = payout_currency(str(body.get("country") or ""))
     eligible = [
         entry
         for entry in entries
-        if isinstance(entry, dict)
+        if currency
+        and isinstance(entry, dict)
         and entry.get("object") == BANK_ACCOUNT_OBJECT
-        and str(entry.get("currency") or "").lower() == "eur"
+        and str(entry.get("currency") or "").lower() == currency
         and str(entry.get("status") or "new") not in {"errored", "verification_failed"}
     ]
     # Stripe marks exactly one default per currency; prefer it so the id stored
@@ -680,7 +708,6 @@ class StripeConnectGateway:
         idempotency_key: str,
         metadata: dict,
         business_type: str = "individual",
-        default_currency: str = "eur",
         email: str = "",
         product_description: str = "",
     ) -> ConnectedAccountSnapshot:
@@ -703,9 +730,12 @@ class StripeConnectGateway:
         that ShipTrip has not verified.
         """
 
+        currency = payout_currency(country)
+        if not currency:
+            raise ProviderError("This country has no Stripe payout currency.")
         data = {
             "country": country.upper(),
-            "default_currency": default_currency.lower(),
+            "default_currency": currency,
             "business_type": business_type,
             "capabilities[transfers][requested]": "true",
         }
@@ -1102,6 +1132,30 @@ class StripeConnectGateway:
             account_id=account_id,
         )
 
+    def retrieve_transfer_arrival(
+        self, *, account_id: str, payment_id: str
+    ) -> TransferArrivalSnapshot:
+        """Read, in the connected account's scope, what a Transfer credited."""
+
+        if not account_id.startswith("acct_") or not payment_id.startswith("py_"):
+            raise ProviderError("A connected account and its transfer payment are required.")
+        body = self._request(
+            "GET", f"/v1/charges/{payment_id}",
+            data={"expand[]": "balance_transaction"},
+            stripe_account=account_id,
+        ).body
+        transaction = body.get("balance_transaction")
+        if not isinstance(transaction, dict) or str(body.get("id") or "") != payment_id:
+            raise ProviderError("Stripe did not return the transfer payment's balance.")
+        livemode = body.get("livemode")
+        return TransferArrivalSnapshot(
+            payment_id=payment_id,
+            account_id=account_id,
+            currency=str(transaction.get("currency") or "").upper(),
+            net_minor=int(transaction.get("net") or 0),
+            livemode=livemode if type(livemode) is bool else None,
+        )
+
     def retrieve_bank_payout(
         self, *, account_id: str, payout_id: str
     ) -> BankPayoutSnapshot:
@@ -1238,7 +1292,7 @@ class StripeConnectGateway:
         )
         schedule = payouts.get("schedule") if isinstance(payouts, dict) else None
         deadline = requirements.get("current_deadline")
-        bank_id, bank_present, external_count = _eur_bank(body)
+        bank_id, bank_present, external_count = _payout_bank(body)
         metadata = body.get("metadata")
         livemode = body.get("livemode")
         return ConnectedAccountSnapshot(

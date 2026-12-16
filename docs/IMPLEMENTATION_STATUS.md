@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Stripe payouts in pounds and dollars for the UK, the US and Canada (2026-12-16)
+
+See the [phase record](PHASE_LC_STRIPE_LOCAL_CURRENCY.md).
+
 ## Stripe payouts: Portugal joins France, Germany and Spain (2026-12-16)
 
 - `CONNECT_COUNTRY_CEILING` is now FR, DE, ES, PT. Portugal banks in euros, so nothing else in the
