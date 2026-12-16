@@ -62,8 +62,8 @@ class TestDisabledDeployment:
         )
 
     def test_the_country_ceiling_applies_even_with_the_flag_off(self):
-        message = refuse(enabled=False, allowed_countries=["US"])
-        assert "STRIPE_CONNECT_ALLOWED_COUNTRIES" in message and "US" in message
+        message = refuse(enabled=False, allowed_countries=["MA"])
+        assert "STRIPE_CONNECT_ALLOWED_COUNTRIES" in message and "MA" in message
 
     def test_payout_execution_needs_the_onboarding_layer_it_depends_on(self):
         """H3 implements execution, so the flag is no longer refused outright.
@@ -101,8 +101,8 @@ class TestDisabledDeployment:
     def test_test_payout_execution_is_accepted_alongside_connect(self):
         validate_connect_configuration(**{**VALID, "payouts_enabled": True})
 
-    def test_the_architecture_ceiling_is_the_euro_bank_countries(self):
-        assert CONNECT_COUNTRY_CEILING == ("FR", "DE", "ES", "PT")
+    def test_the_architecture_ceiling_is_the_stripe_payout_countries(self):
+        assert CONNECT_COUNTRY_CEILING == ("FR", "DE", "ES", "PT", "GB", "US", "CA")
 
 
 class TestEnabledDeployment:
