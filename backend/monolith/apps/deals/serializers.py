@@ -25,7 +25,7 @@ from rest_framework import serializers
 
 from apps.core.languages import CommunicationLanguage
 from apps.locations.city_names import city_name
-from apps.locations.models import Place, active_served_mapping_queryset
+from apps.locations.models import attach_served_mappings
 
 from apps.matching.public_contract import public_terms_snapshot
 from apps.parcels import tracking
@@ -134,38 +134,19 @@ def _request_city(delivery_request, place_field: str, location_field: str) -> st
     return ""
 
 
-def _attach_place_mappings(deals: list[Deal]) -> None:
-    """Load served-locality mappings for every airport on the page at once."""
-
-    needs_mapping = []
-    airport_ids: set[int] = set()
-    for deal in deals:
-        request = deal.delivery_request
-        for place in (request.pickup_place, request.delivery_place):
-            if (
-                place is not None
-                and place.place_type == Place.PlaceType.AIRPORT
-                and not hasattr(place, "_active_matching_mappings")
-            ):
-                needs_mapping.append(place)
-                airport_ids.add(place.pk)
-    if not needs_mapping:
-        return
-    by_airport: dict[int, list] = {pk: [] for pk in airport_ids}
-    for mapping in active_served_mapping_queryset().filter(
-        airport_id__in=airport_ids
-    ):
-        by_airport[mapping.airport_id].append(mapping)
-    for place in needs_mapping:
-        place._active_matching_mappings = by_airport[place.pk]  # noqa: SLF001
-
-
 class DealSummaryListSerializer(serializers.ListSerializer):
     """The list serializer: one mapping query for all airports on the page."""
 
     def to_representation(self, data):
         deals = list(data)
-        _attach_place_mappings(deals)
+        attach_served_mappings(
+            place
+            for deal in deals
+            for place in (
+                deal.delivery_request.pickup_place,
+                deal.delivery_request.delivery_place,
+            )
+        )
         return super().to_representation(deals)
 
 

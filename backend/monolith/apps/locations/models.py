@@ -855,3 +855,28 @@ def active_served_mapping_queryset():
         relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
         locality__active=True,
     ).select_related("locality__parent")
+
+
+def attach_served_mappings(places) -> None:
+    """Load, in one query, the served mappings of airports that lack them.
+
+    Sets `_active_matching_mappings`, which `Place.resolve_matching_locality`
+    reads, so a page of places costs one mapping query instead of one each.
+    """
+
+    pending: dict[int, list[Place]] = {}
+    for place in places:
+        if (
+            place is not None
+            and place.place_type == Place.PlaceType.AIRPORT
+            and not hasattr(place, "_active_matching_mappings")
+        ):
+            pending.setdefault(place.pk, []).append(place)
+    if not pending:
+        return
+    found: dict[int, list[AirportLocalityMapping]] = {pk: [] for pk in pending}
+    for mapping in active_served_mapping_queryset().filter(airport_id__in=pending):
+        found[mapping.airport_id].append(mapping)
+    for pk, same in pending.items():
+        for place in same:
+            place._active_matching_mappings = found[pk]
