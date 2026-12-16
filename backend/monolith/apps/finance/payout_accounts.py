@@ -234,7 +234,7 @@ class Readiness:
 
 
 def allowed_countries() -> tuple:
-    """The deployment's Connect country list, inside H0's FR/DE/ES ceiling.
+    """The deployment's Connect country list, inside the FR/DE/ES/PT ceiling.
 
     Empty by default. A country appears here because a real TEST onboarding was
     completed for it, not because Stripe's documentation lists it.
