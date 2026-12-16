@@ -266,16 +266,17 @@ class LivePublicationTests(TestCase):
             else:
                 self._assert_deal_ids(row.payload, scenario.deal)
 
-    def test_one_payment_capture_publishes_one_notice(self):
+    def test_one_payment_capture_gives_each_party_one_notice(self):
         scenario = build_scenario(prefix="f4-capture")
         scenario.accept()
         order = scenario.balance_order()
         with self.captureOnCommitCallbacks(execute=True):
             pay_order_with_mock(self.client, order)
         rows = self._rows("payment.captured")
-        assert len(rows) == 1
-        assert rows[0].recipient_id == scenario.sender.pk
-        assert rows[0].payload["payment_order_id"] == order.pk
+        assert sorted(row.recipient_id for row in rows) == sorted(
+            [scenario.sender.pk, scenario.traveler.pk]
+        )
+        assert all(row.payload["payment_order_id"] == order.pk for row in rows)
 
     def test_dispute_open_and_resolve_publish_the_same_safe_aggregate_ids(self):
         scenario = delivered_scenario(self.client, prefix="f4-dispute")

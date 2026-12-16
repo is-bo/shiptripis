@@ -33,11 +33,11 @@ class NotificationCountsTests(TestCase):
             read_at=None if unread else timezone.now(),
         )
 
-    def test_unread_counts_every_unread_row_and_unread_active_only_the_active_inbox(self):
+    def test_the_bell_counts_unread_notices_on_the_active_inbox_only(self):
         # Unread and still in the Active bucket.
         self.row(reader=self.user, channel="payment.required", event="active-unread")
-        # Unread but already resolved (deal.updated resolves on arrival): counted
-        # as unread, not in the Active inbox.
+        # Unread but already resolved (deal.updated resolves on arrival): in
+        # History, so the bell does not count what its screen will not show.
         self.row(reader=self.user, channel="deal.updated", event="history-unread")
         # Read rows are history: neither unread nor active.
         self.row(
@@ -53,7 +53,7 @@ class NotificationCountsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.data,
-            {"unread": 2, "active": 1, "unread_active": 1},
+            {"unread": 1, "active": 1, "unread_active": 1},
         )
 
     def test_counts_require_authentication(self):

@@ -93,16 +93,14 @@ def mark_all_read(request: Request) -> Response:
 def unread_count(request: Request) -> Response:
     """GET /api/notifications/unread-count — for badge rendering.
 
-    `unread` counts every unread inbox row. `unread_active` counts unread rows
-    still in the Active bucket; `active` counts live actions regardless of read.
+    `unread` is the bell: unread notices still on the Active inbox, so tapping
+    the bell always shows what it counted. `unread_active` is the same number
+    under the name "Mark all read" reads; `active` counts live actions.
     """
     from .resolution import resolved_notifications
-    unread = Notification.objects.filter(
-        recipient=request.user, read_at__isnull=True
-    ).count()
     active = resolved_notifications(request.user).filter(resolved=False)
     counts = active.aggregate(active=Count("pk"), unread_active=Count("pk", filter=Q(read_at__isnull=True)))
-    return Response({"unread": unread, **counts})
+    return Response({"unread": counts["unread_active"], **counts})
 
 
 def _session_id(request: Request):

@@ -460,6 +460,18 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
             ),
         },
     )
+    # The sender's own notice comes from the payment itself (finance), so this
+    # one goes to the traveler alone: one notice per payment for each party.
+    redis_bus.publish_after_commit(
+        channels.PAYMENT_CAPTURED,
+        {
+            **deal_resources(deal),
+            "status": deal.status,
+            "payment_order_id": order_id,
+            "currency": terms_payload["currency"],
+        },
+        targets=[deal.traveler_id],
+    )
     return DealFundingResult(
         deal_id=deal.pk,
         changed=True,
