@@ -36,6 +36,7 @@ from apps.finance.payout_manual import begin, confirm, prepare
 from apps.finance.payout_manual_eur import (
     MANUAL_EUR_COUNTRIES,
     ManualEurPayoutsDisabled,
+    manual_eur_enabled,
     validate_manual_eur_bank,
 )
 from apps.finance.payout_manual_profiles import (
@@ -331,6 +332,14 @@ def test_set_preference_switches_between_manual_and_stripe(configured_h4):  # no
     assert version.country == "FR"
     assert method.status == "setup_required"
     assert TravelerPayoutMethod.objects.filter(traveler=traveler, currency="EUR").count() == 1
+
+
+def test_manual_eur_switch_reads_on_when_the_policy_never_set_it(configured_h4):  # noqa: F811
+    active = get_active_business_settings()
+    assert "manual_eur_enabled" not in active.policy["payments"]["payout"]
+    assert manual_eur_enabled() is True
+    set_manual_eur_switch(False)
+    assert manual_eur_enabled() is False
 
 
 def test_set_preference_unknown_country_and_disabled_switch(configured_h4):  # noqa: F811

@@ -1138,7 +1138,7 @@
   "payoutEurManualBicHint": "8 ou 11 caractères",
   "payoutEurManualBankNameLabel": "Nom de la banque",
   "payoutEurManualDocumentLabel": "Justificatif de compte bancaire",
-  "payoutEurManualDocumentHelper": "Ajoutez une photo nette ou un PDF d’un relevé bancaire ou d’une attestation de compte indiquant le titulaire et l’IBAN ou le numéro de compte.",
+  "payoutEurManualDocumentHelper": "Ajoutez une photo nette d’un relevé bancaire ou d’une attestation de compte indiquant le titulaire et l’IBAN ou le numéro de compte.",
   "payoutEurManualDocumentAdd": "Ajouter un justificatif",
   "payoutEurManualDocumentReplace": "Remplacer le justificatif",
   "payoutEurManualFeeNotice": "Wassla envoie vos gains en euros par virement bancaire et prend en charge les frais d’envoi. Votre banque peut facturer de petits frais de réception.",

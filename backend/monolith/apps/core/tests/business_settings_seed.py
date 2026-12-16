@@ -42,7 +42,6 @@ SEED_MIGRATIONS = (
         "apps.core.migrations.0012_seed_refund_policy_2026_12_03",
         "seed_refund_policy",
     ),
-    ("apps.core.migrations.0014_seed_manual_eur_payouts", "seed_manual_eur"),
 )
 
 #: The last seeded revision stamps this, so it is the honest "the chain is

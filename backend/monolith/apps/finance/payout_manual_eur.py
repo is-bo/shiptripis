@@ -33,15 +33,18 @@ class ManualEurPayoutsDisabled(ValidationError):
     code = "manual_eur_payouts_disabled"
 
 
-def manual_eur_enabled() -> bool:
-    """Read the policy switch at the moment of the action; fail closed."""
+def manual_eur_enabled(policy=None) -> bool:
+    """Read the policy switch at the moment of the action; fail closed.
+
+    A caller that already read the policy passes it to save a query.
+    """
 
     from apps.core.business_settings import NoActiveBusinessSettings
 
     from .policy import InvalidPaymentPolicy, phase3_policy
 
     try:
-        return phase3_policy().payout.manual_eur_enabled
+        return (policy or phase3_policy()).payout.manual_eur_enabled
     except (NoActiveBusinessSettings, InvalidPaymentPolicy):
         return False
 

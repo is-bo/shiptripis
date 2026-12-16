@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db.models import Prefetch, Q
 from django.utils import timezone
 
+from apps.core.business_settings import NoActiveBusinessSettings
 from apps.parcels import tracking
 
 from .models import FinanceHold, Payout, PayoutProfileReview, TravelerPayoutMethod
@@ -25,6 +26,7 @@ from .payout_accounts import (
     standing_accounts,
 )
 from .payout_evidence import evidence_store_configured
+from .policy import InvalidPaymentPolicy, phase3_policy
 from .payout_manual_eur import (
     MANUAL_EUR_COUNTRIES,
     ManualEurPayoutsDisabled,
@@ -73,11 +75,15 @@ def setup_gate(user):
         connect = True
     except ConnectUnavailable:
         connect = False
-    manual_eur = settings.PAYOUT_PROFILES_ENABLED and manual_eur_enabled()
+    try:
+        policy = phase3_policy()
+    except (NoActiveBusinessSettings, InvalidPaymentPolicy):
+        policy = None
+    manual_eur = settings.PAYOUT_PROFILES_ENABLED and manual_eur_enabled(policy)
     return SetupGate(profiles=settings.PAYOUT_PROFILES_ENABLED, refusal=refusal,
                      connect=connect, countries=allowed_countries(),
                      evidence_store=evidence_store_configured(),
-                     dzd_payments=settings.PAYOUT_PROFILES_ENABLED and dzd_preference_available(),
+                     dzd_payments=settings.PAYOUT_PROFILES_ENABLED and dzd_preference_available(policy),
                      manual_eur=manual_eur,
                      manual_countries=MANUAL_EUR_COUNTRIES if manual_eur else ())
 

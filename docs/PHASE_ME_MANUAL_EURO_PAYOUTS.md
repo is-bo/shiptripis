@@ -32,7 +32,7 @@ The manual rail is generalised by currency instead of cloned:
   0024 are currency-agnostic and still hold for a manual EUR method; the
   method/rail trigger compares `m.method` to the version rail, which matches
   when the EUR row is `manual`.
-- New migration `apps/finance/migrations/0044_manual_eur_payouts.py`.
+- New migration `apps/finance/migrations/0045_manual_eur_payouts.py`.
 
 ### Bank details and validation
 
@@ -52,9 +52,9 @@ detection uses a new keyed fingerprint (`manual_eur_account_fingerprint`).
 
 ### Policy switch
 
-`payments.payout.manual_eur_enabled` is parsed by `PayoutPolicy` with a
-lenient default `False` for older stored revisions and seeded `True` in the
-current seed policy. It is editable in the staff Business settings page as a
+`payments.payout.manual_eur_enabled` is parsed by `PayoutPolicy`; a revision
+that never set it reads as on (no money moves on this rail without a staff
+review and a staff-sent transfer), so no seed revision is needed. It is editable in the staff Business settings page as a
 new audited settings version (`PayoutSettingsForm`, audit
 `settings.version_created`). Read at the moment of the action:
 when off, new manual EUR preference setups, new manual EUR profile submissions
@@ -149,9 +149,8 @@ EUR payouts.
 
 ## Operator steps
 
-1. Seed/deploy migration `finance/0044_manual_eur_payouts` (and the updated
-   seed policy). The policy switch `payments.payout.manual_eur_enabled` ships
-   on; it can be switched off (or on) in Business settings with a reason, which
+1. Deploy migration `finance/0045_manual_eur_payouts`. The policy switch
+   `payments.payout.manual_eur_enabled` reads as on until staff set it; it can be switched off (or on) in Business settings with a reason, which
    writes an audited new settings version.
 2. A traveler chooses EUR payouts and one of AE, TR, CN, QA, SA, MA or TN,
    submits bank details and a bank document. Finance reviews the profile in

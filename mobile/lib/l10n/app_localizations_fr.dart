@@ -4021,7 +4021,7 @@ class LFr extends L {
 
   @override
   String get payoutEurManualDocumentHelper =>
-      'Ajoutez une photo nette ou un PDF d’un relevé bancaire ou d’une attestation de compte indiquant le titulaire et l’IBAN ou le numéro de compte.';
+      'Ajoutez une photo nette d’un relevé bancaire ou d’une attestation de compte indiquant le titulaire et l’IBAN ou le numéro de compte.';
 
   @override
   String get payoutEurManualDocumentAdd => 'Ajouter un justificatif';

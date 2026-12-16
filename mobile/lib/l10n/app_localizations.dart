@@ -6930,7 +6930,7 @@ abstract class L {
   /// No description provided for @payoutEurManualDocumentHelper.
   ///
   /// In en, this message translates to:
-  /// **'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number.'**
+  /// **'Upload a clear photo of a bank statement or account confirmation showing the account holder and IBAN or account number.'**
   String get payoutEurManualDocumentHelper;
 
   /// No description provided for @payoutEurManualDocumentAdd.

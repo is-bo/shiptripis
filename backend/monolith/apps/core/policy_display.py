@@ -210,7 +210,6 @@ def policy_rows(
         ("Stripe rail", "payments.providers.stripe_enabled"),
         ("Chargily rail", "payments.providers.chargily_enabled"),
         ("Automatic Stripe payouts", "payments.payout.auto_stripe_enabled"),
-        ("Manual euro payouts", "payments.payout.manual_eur_enabled"),
     ):
         text, tone = _switch(_dig(policy, path))
         rows.append(PolicyRow(label, text, path, tone))

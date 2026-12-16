@@ -1138,7 +1138,7 @@
   "payoutEurManualBicHint": "8 أو 11 حرفًا",
   "payoutEurManualBankNameLabel": "اسم البنك",
   "payoutEurManualDocumentLabel": "وثيقة الحساب البنكي",
-  "payoutEurManualDocumentHelper": "أرسل صورة واضحة أو ملف PDF لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب.",
+  "payoutEurManualDocumentHelper": "أرسل صورة واضحة لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب.",
   "payoutEurManualDocumentAdd": "إضافة وثيقة",
   "payoutEurManualDocumentReplace": "استبدال الوثيقة",
   "payoutEurManualFeeNotice": "ترسل Wassla أرباحك باليورو عبر تحويل بنكي وتتحمل رسوم الإرسال. قد يفرض بنكك رسمًا بسيطًا للاستلام.",

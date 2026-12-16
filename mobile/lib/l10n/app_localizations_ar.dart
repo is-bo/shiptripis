@@ -3982,7 +3982,7 @@ class LAr extends L {
 
   @override
   String get payoutEurManualDocumentHelper =>
-      'أرسل صورة واضحة أو ملف PDF لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب.';
+      'أرسل صورة واضحة لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب.';
 
   @override
   String get payoutEurManualDocumentAdd => 'إضافة وثيقة';

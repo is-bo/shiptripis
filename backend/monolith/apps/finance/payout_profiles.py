@@ -54,9 +54,9 @@ class DzdPreferenceUnavailable(PermissionDenied):
     code = "payout_dzd_unavailable"
 
 
-def dzd_preference_available():
+def dzd_preference_available(policy=None):
     try:
-        return phase3_policy().providers.chargily_enabled
+        return (policy or phase3_policy()).providers.chargily_enabled
     except (NoActiveBusinessSettings, InvalidPaymentPolicy):
         return False
 

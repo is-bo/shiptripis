@@ -3728,8 +3728,8 @@ def business_settings(request):
     payout_form = PayoutSettingsForm(
         request.POST if action == "payout" else None,
         initial={
-            "manual_eur_enabled": bool(
-                _dig(active.policy, "payments.payout.manual_eur_enabled")
+            "manual_eur_enabled": (
+                _peek(active.policy, "payments.payout.manual_eur_enabled") is not False
             )
         },
         auto_id="id_payout_%s",

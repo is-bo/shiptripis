@@ -32,7 +32,7 @@ The seeded shape is::
       "payout": {
         "protection_window_seconds": 172800,
         "auto_stripe_enabled": false,
-        "manual_eur_enabled": true
+        "manual_eur_enabled": true    (absent reads as true)
       }
     }
 
@@ -267,8 +267,10 @@ class Phase3Policy:
                 payout.get("auto_stripe_enabled", False),
                 "payments.payout.auto_stripe_enabled",
             ),
+            # On unless staff switch it off: no money moves on this rail
+            # without a staff review and a staff-sent transfer.
             manual_eur_enabled=_bool(
-                payout.get("manual_eur_enabled", False),
+                payout.get("manual_eur_enabled", True),
                 "payments.payout.manual_eur_enabled",
             ),
         )

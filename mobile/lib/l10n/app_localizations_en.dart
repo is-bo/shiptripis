@@ -3978,7 +3978,7 @@ class LEn extends L {
 
   @override
   String get payoutEurManualDocumentHelper =>
-      'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number.';
+      'Upload a clear photo of a bank statement or account confirmation showing the account holder and IBAN or account number.';
 
   @override
   String get payoutEurManualDocumentAdd => 'Upload document';

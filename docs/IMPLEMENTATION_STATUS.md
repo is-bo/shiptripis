@@ -5,7 +5,7 @@
 Travelers banking in AE, TR, CN, QA, SA, MA and TN can receive their EUR
 earnings by manual international bank transfer paid by staff and recorded with
 a receipt, with the payout switch `payments.payout.manual_eur_enabled`
-(seeded on, editable in Business settings with audit), a new
+(on unless staff switch it off, editable in Business settings with audit), a new
 `/api/payouts/profiles/eur-manual` endpoint, console reveal/review support and
 the new mobile bank-details screen. See the
 [phase record](PHASE_ME_MANUAL_EURO_PAYOUTS.md).

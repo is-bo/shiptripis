@@ -2052,7 +2052,7 @@
   "payoutEurManualBicHint": "8 or 11 characters",
   "payoutEurManualBankNameLabel": "Bank name",
   "payoutEurManualDocumentLabel": "Bank account document",
-  "payoutEurManualDocumentHelper": "Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number.",
+  "payoutEurManualDocumentHelper": "Upload a clear photo of a bank statement or account confirmation showing the account holder and IBAN or account number.",
   "payoutEurManualDocumentAdd": "Upload document",
   "payoutEurManualDocumentReplace": "Replace document",
   "payoutEurManualFeeNotice": "Wassla sends your earnings in euros by bank transfer and pays the sending fee. Your bank may charge a small fee to receive it.",

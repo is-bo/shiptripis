@@ -168,4 +168,5 @@ def test_manual_eur_switch_is_editable_in_console_with_audit(configured_h4):  # 
     audit = AdminAuditLog.objects.filter(action="settings.version_created").first()
     assert audit is not None
     assert audit.after["payments.payout.manual_eur_enabled"] is False
-    assert audit.before["payments.payout.manual_eur_enabled"] is True
+    # The seeded revisions never set the key; absent reads as on.
+    assert audit.before["payments.payout.manual_eur_enabled"] is None
