@@ -18,9 +18,8 @@ var channelConst = regexp.MustCompile(`(?m)^[A-Z][A-Z0-9_]* = "([a-z_]+\.[a-z_.]
 // TestSubscribeChannelsMatchDjango keeps subscribeChannels in lockstep with
 // apps/core/channels.py. A channel Django publishes but this service does not
 // subscribe to never reaches a live socket: the inbox row and FCM still land,
-// so nothing errors, and the miss stays invisible. That is how the three I1A
-// deal.arrival_* channels went unsubscribed. chat.message.new belongs to the
-// chat relay and is the only channel this service leaves out.
+// so nothing errors, and the miss stays invisible. chat.message.new belongs to
+// the chat relay and is the only channel this service leaves out.
 func TestSubscribeChannelsMatchDjango(t *testing.T) {
 	raw, err := os.ReadFile(djangoChannelsPath)
 	if err != nil {

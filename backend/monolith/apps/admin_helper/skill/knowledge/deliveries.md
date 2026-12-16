@@ -156,7 +156,7 @@ Before paying, either party can cancel: the deal becomes `cancelled`, space free
 - Deal `funded`; the funded time is stored. Prices stay as frozen at acceptance.
 - The lifecycle rules are copied onto the deal (30-minute buffer, 48-hour protection, review window, cancellation rules, code limits). A later settings change does not affect this deal.
 - Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. When the sender accepts a new schedule and it takes effect, pickup shifts with the departure. The cancellation cutoff and no-show window use the revised pickup. The original agreement stays on file.
-- The funded arrival time is frozen (used as a payout floor; see Early arrival).
+- The funded arrival time is frozen (used as a payout floor: payout is never released before it).
 - Any Boost paid is consumed (cleared from the request).
 - The sender's pickup code is created.
 - Exact locations become visible to the traveler. Before funding, a traveler (and everyone but the sender) sees only the coarse public location (public label, city, region, rough coordinates). After funding the traveler of the funded deal sees the sender's exact pickup and delivery locations. The funded route (legs and times for this parcel) is shown to both parties only after funding.
@@ -237,14 +237,10 @@ Format `WSL-` plus 8 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (no 0, 1, 
 <!-- src: backend/monolith/apps/parcels/tracking.py, parcels/serializers.py -->
 
 ## What progress updates and reminders does the traveler give?
-- On each leg of a journey the traveler reports "departed" and "arrived" (and "at the port" on sea legs, which are off by default). Order is enforced (departed before arrived; each departure needs the previous leg's arrival; error `progress_out_of_order`). Not earlier than 24 hours before the planned time (`progress_too_early`). A report can be retracted within 10 minutes unless a later report exists.
+- On each leg of a journey the traveler reports "departed" and "arrived" (and "at the port" on sea legs, which are off by default). Order is enforced (departed before arrived; each departure needs the previous leg's arrival; error `progress_out_of_order`). "Departed" opens 3 hours before the planned departure; "arrived" opens after the planned departure (`progress_too_early` otherwise). A report can be retracted within 10 minutes unless a later report exists.
 - A report is copied to the timeline of every funded parcel on that leg, labelled "reported by the traveler", and tells the senders. It is a statement only: no status change, no money.
 - Reminders to the traveler (stored setting `marketplace.reminders`, default on): ask "departed?" 30 minutes after planned departure and "arrived?" 60 minutes after planned arrival, only if the leg carries a funded parcel; repeat every 180 minutes, at most 2 repeats. These have no form on the console Settings page; they change only through a full new settings version posted through the staff settings API (needs `manage_settings`).
 <!-- src: backend/monolith/apps/trips/progress.py, core/marketplace_policy.py -->
-
-## What is early arrival?
-If the traveler reaches the destination much earlier than the funded schedule, they can report it. "Material" means at least 6 hours early (21,600 s, fixed in code). Only the traveler may report, only while carrying the parcel. The sender then confirms or declines. It changes no status, releases no code, starts no protection window and does not move the payout floor: payout still waits for the funded arrival time. Refusals include `not_materially_early`, `arrival_report_pending`, `arrival_already_confirmed`, `delivery_already_confirmed`, `dispute_active`.
-<!-- src: backend/monolith/apps/deals/arrival.py -->
 
 ## What does each person see at each step?
 | Step | Sender | Traveler | Recipient |

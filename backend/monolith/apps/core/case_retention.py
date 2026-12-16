@@ -177,8 +177,6 @@ def deal_due(deal, *, cutoff, now=None):
         .exists()
     ):
         return False
-    if deal.arrival_reports.exclude(decided_at__lte=cutoff).exists():
-        return False
     if _holding(deal.finance_holds.all(), cutoff):
         return False
     orders = PaymentOrder.objects.filter(

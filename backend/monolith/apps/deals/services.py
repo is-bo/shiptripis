@@ -452,9 +452,6 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
             "arrival_policy_version": (deal.arrival_snapshot or {}).get(
                 "policy_version", ""
             ),
-            "threshold_seconds": (deal.arrival_snapshot or {}).get(
-                "material_early_threshold_seconds"
-            ),
         },
     )
     redis_bus.publish_after_commit(

@@ -4,8 +4,7 @@ The traveler tells Wassla "at the port", "departed" and "arrived" for each leg.
 A report is the traveler's statement: it is copied onto the timeline of every
 funded parcel on the leg, labelled as reported by the traveler, and tells each
 sender. It writes no `Deal` column, calls no lifecycle transition and moves no
-money (plan 1.5 rule 3); early arrival stays the separate fact in
-`apps.deals.arrival`.
+money (plan 1.5 rule 3).
 
 Reminders are a durable obligation, not an after-commit callback. Publishing a
 journey records one `ScheduledJob` per leg and kind (`schedule_leg_reminders`);
@@ -36,8 +35,10 @@ Kind = JourneyLegProgress.Kind
 
 #: A report can be taken back for this long (plan L5A).
 RETRACT_WINDOW = timedelta(minutes=10)
-#: A leg can be reported on no earlier than this before its planned time.
-EARLY_LIMIT = timedelta(hours=24)
+#: "Departed" / "I boarded" opens this long before the leg's planned departure.
+DEPART_EARLY_LIMIT = timedelta(hours=3)
+#: A sea leg's "at the port" opens this long before its planned departure.
+AT_PORT_EARLY_LIMIT = timedelta(hours=24)
 #: The server-authored label the sender reads on every projected report.
 SOURCE_TRAVELER_REPORTED = "traveler_reported"
 #: How stale a stated estimate may be before it is refused (R3).
@@ -102,18 +103,39 @@ def due_at(leg: JourneyLeg, kind: str, *, policy=None) -> datetime | None:
 
     A flight's departure question comes before the flight leaves: that is the
     "have you boarded?" moment. Every other mode asks after the expected time.
+    A question never becomes due before its report window opens.
     """
 
     policy = policy or marketplace_policy().reminders
     if kind == Kind.DEPARTED:
         if leg.mode == JourneyLeg.Mode.FLIGHT:
-            return expected_at(leg, kind) - timedelta(
+            due = expected_at(leg, kind) - timedelta(
                 minutes=policy.board_before_minutes
             )
-        return expected_at(leg, kind) + timedelta(minutes=policy.depart_after_minutes)
+        else:
+            due = expected_at(leg, kind) + timedelta(
+                minutes=policy.depart_after_minutes
+            )
+    elif kind == Kind.ARRIVED:
+        due = expected_at(leg, kind) + timedelta(minutes=policy.arrive_after_minutes)
+    else:
+        return None
+    return max(due, report_window_opens_at(leg, kind))
+
+
+def report_window_opens_at(leg: JourneyLeg, kind: str) -> datetime:
+    """When ``kind`` becomes reportable on ``leg``.
+
+    "Departed" opens three hours before the planned departure. "Arrived" opens
+    only after the planned departure. A sea leg's "at the port" keeps its
+    24-hour window before departure.
+    """
+
     if kind == Kind.ARRIVED:
-        return expected_at(leg, kind) + timedelta(minutes=policy.arrive_after_minutes)
-    return None
+        return leg.depart_at
+    if kind == Kind.DEPARTED:
+        return leg.depart_at - DEPART_EARLY_LIMIT
+    return leg.depart_at - AT_PORT_EARLY_LIMIT
 
 
 def _live(legs: list[JourneyLeg]) -> dict[tuple[int, str], JourneyLegProgress]:
@@ -291,7 +313,7 @@ def report_progress(*, journey_id: int, leg_id: int, actor, kind: str) -> Report
     if blocker:
         raise _refuse(blocker, "This report does not fit the order of the trip.", kind=kind)
     at = timezone.now()
-    earliest = planned_at(leg, kind) - EARLY_LIMIT
+    earliest = report_window_opens_at(leg, kind)
     if at < earliest:
         raise _refuse(
             TOO_EARLY,
@@ -628,7 +650,7 @@ def progress_view(journey: Journey, *, now: datetime | None = None) -> dict:
                 leg, kind, live=live, superseded=superseded
             ):
                 continue
-            available_at = planned_at(leg, kind) - EARLY_LIMIT
+            available_at = report_window_opens_at(leg, kind)
             actions.append(
                 {
                     "kind": kind,

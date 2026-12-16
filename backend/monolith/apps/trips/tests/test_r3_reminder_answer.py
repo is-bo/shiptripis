@@ -65,7 +65,7 @@ def instant(value: str):
 class AnswerWorld(ProgressWorld):
     """The L5A world plus one registered phone and a reminder notification."""
 
-    def build_answer_world(self, *, past_hours: int = 72) -> None:
+    def build_answer_world(self, *, past_hours: int = 80) -> None:
         self.build_progress_world()
         activate_marketplace({})
         if past_hours:
@@ -396,7 +396,7 @@ class AnswerRefusalTests(AnswerWorld, TestCase):
         assert not JourneyLegProgress.objects.exists()
 
         # The same link works once the step is allowed.
-        self.go_back_in_time(72)
+        self.go_back_in_time(80)
         allowed = self.answer(token)
         assert allowed.status_code == 200
         assert allowed.json()["result"] == "reported"

@@ -66,7 +66,6 @@ Map<String, dynamic> _dealRow(int id) => {
   'completed_at': _iso(id + 2, 17),
   'cancelled_at': null,
   'funded_scheduled_arrival_floor_at': _iso(id, 11),
-  'arrival_confirmed_at': _iso(id, 15),
   'terms': {
     'currency': 'EUR',
     'traveler_reward_minor': 2500,

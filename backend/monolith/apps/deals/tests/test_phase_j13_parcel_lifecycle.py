@@ -244,7 +244,6 @@ class ParcelLifecycleTests(TestCase):
             status="cancelled",
             funded_at=None,
             funded_scheduled_arrival_floor_at=None,
-            arrival_confirmed_at=None,
         )
         self.assert_status("cancelled", stored=False)
 

@@ -4153,62 +4153,15 @@ class LFr extends L {
   String get payoutProfileNeedsAttention => 'Moyen de versement à vérifier';
 
   @override
-  String get earlyArrivalAction => 'Je suis arrivé en avance';
-
-  @override
-  String get earlyArrivalConfirmSheetTitle => 'Signaler une arrivée anticipée';
-
-  @override
-  String get earlyArrivalConfirmSheetBody =>
-      'Cette action informe l\'expéditeur de votre arrivée avant l\'horaire prévu. Elle ne confirme pas la livraison du colis. L\'expéditeur doit confirmer votre arrivée et le calendrier de versement reste soumis aux règles de protection Wassla.';
-
-  @override
-  String get earlyArrivalWaitingSenderTitle =>
-      'En attente de confirmation de l\'expéditeur';
-
-  @override
-  String get earlyArrivalWaitingSenderBody =>
-      'Vous avez signalé votre arrivée anticipée. L\'expéditeur a été invité à la confirmer. La remise et la livraison restent distinctes.';
-
-  @override
-  String get earlyArrivalSenderNoticeTitle =>
-      'Le voyageur indique être arrivé en avance';
-
-  @override
-  String get earlyArrivalSenderNoticeBody =>
-      'Le voyageur a signalé son arrivée anticipée pour cette livraison. Confirmer l\'arrivée atteste de sa présence ; la livraison du colis et la protection du versement restent distinctes.';
-
-  @override
-  String get earlyArrivalConfirmAction => 'Confirmer l\'arrivée';
-
-  @override
-  String get earlyArrivalDeclineAction => 'Refuser';
-
-  @override
-  String get earlyArrivalConfirmedTitle => 'Arrivée confirmée';
-
-  @override
-  String get earlyArrivalConfirmedBody =>
-      'L\'arrivée anticipée est confirmée. La livraison du colis et la protection de 48h ne débuteront qu\'après vérification du code de livraison.';
-
-  @override
-  String get earlyArrivalDeclinedTitle => 'Arrivée anticipée non confirmée';
-
-  @override
-  String get earlyArrivalDeclinedBody =>
-      'Le signalement d\'arrivée anticipée n\'a pas été confirmé. La livraison se poursuivra selon l\'itinéraire prévu.';
-
-  @override
-  String get earlyArrivalScheduledArrivalLabel =>
+  String get payoutFloorScheduledArrivalLabel =>
       'Arrivée prévue pour cette livraison';
 
   @override
-  String get earlyArrivalPayoutFloorExplanation =>
+  String get payoutFloorExplanation =>
       'Arriver en avance ne rend pas le versement disponible plus tôt que la date de protection prévue pour cette livraison.';
 
   @override
-  String get earlyArrivalPayoutProtectedGateLabel =>
-      'Versement éligible à partir du';
+  String get payoutFloorEligibleFromLabel => 'Versement éligible à partir du';
 
   @override
   String get routeTitle => 'Itinéraire';
@@ -4226,15 +4179,6 @@ class LFr extends L {
 
   @override
   String get routeDriveMode => 'Trajet routier';
-
-  @override
-  String get notificationArrivalReported => 'Le voyageur est arrivé en avance';
-
-  @override
-  String get notificationArrivalConfirmed => 'Arrivée anticipée confirmée';
-
-  @override
-  String get notificationArrivalDeclined => 'Arrivée anticipée non confirmée';
 
   @override
   String get routeBasisSnapshot => 'Figé à la réservation';
@@ -5917,8 +5861,7 @@ class LFr extends L {
       'Pas de connexion : votre information n\'a pas été envoyée. Réessayez une fois reconnecté.';
 
   @override
-  String get progressErrorTooEarly =>
-      'C\'est trop tôt pour le signaler. Les signalements ouvrent 24 heures avant l\'heure prévue.';
+  String get progressErrorTooEarly => 'C\'est trop tôt pour le signaler.';
 
   @override
   String get progressErrorOutOfOrder =>

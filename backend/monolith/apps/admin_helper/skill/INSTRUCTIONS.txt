@@ -699,7 +699,6 @@ Home > "Send a parcel" (or Deliveries > Sending section). Four steps: **Route**,
 - Wrong code: "That code isn't right", "{n} attempts left". Locked: "Too many wrong attempts / Try again {when}." "Get a new code" (confirm "Issue a new code? The code you already shared will stop working immediately.") is for the sender only: the pickup code can be replaced before pickup (deal funded or ready for pickup), the delivery code only after the 30-minute lock and before delivery is confirmed.
 - If the sender has not added the recipient: "The sender hasn't added the recipient yet. Ask them to do that, then try the code again."
 - Chat shows "Never send a pickup or delivery code in chat."
-- "I arrived early" (traveler): "Report early arrival" notifies the sender, who can "Confirm arrival" or "Decline". It does not confirm delivery or release payout earlier: "Arriving early does not make the payout available earlier than the protected payout date."
 
 ## What does the sender see during the protection window?
 - After delivery: status Delivered then "Payment protected": "Your payment is held until {when}. If something's wrong with the delivery, open a dispute before then." Protection is 48 hours after delivery confirmation (setting, default 172800 seconds). Traveler: "Your payout is released after {when}, once the protection window closes."
@@ -720,7 +719,7 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 - **Pause / Resume**: "Pause journey": senders stop finding it, pending offers cannot be accepted, paid deliveries carry on. If staff paused it: "Wassla paused this journey. Contact support to have it resumed." with a "Contact support" button (just "Wassla paused this journey." while the server has no support address).
 - **Cancel journey**: "Senders stop seeing it and any space they were holding is released. This can't be undone." Refused if a paid delivery depends on it ("A paid delivery is riding on this journey.").
 - **Change times** on a live trip: "Change times", review, "Send new times". Senders who must agree (new arrival after their deadline, arrival moves more than the allowed margin, pickup moves) answer; default margin 360 minutes (setting marketplace > route_change). Senders see "Accept the new times" / "Decline"; a decline lets them cancel and "that cancellation is not counted as yours". Traveler can "Withdraw the new times". Others are just told.
-- **Progress reports**: "I'm at the port", "I've departed", "I've arrived", opens 24 hours before the planned time, undo within 10 minutes; needs a connection ("Nothing is saved for later."). Reminders: 30 min after planned departure, 60 min after arrival, repeat every 180 min up to 2 times (settings, marketplace > reminders).
+- **Progress reports**: "I'm at the port", "I've departed", "I've arrived". "Departed" opens 3 hours before the planned departure; "arrived" opens after the planned departure; undo within 10 minutes; needs a connection ("Nothing is saved for later."). Reminders: 30 min after planned departure, 60 min after arrival, repeat every 180 min up to 2 times (settings, marketplace > reminders).
 
 ## How does a traveler answer proposals and carry the parcel?
 - Offers appear in Deliveries > "Open offers" and as "An offer is waiting for your answer". Accept / Decline / Counter as above. Travelers cannot offer on parcels ("Senders make the first move"), only signal with "I can carry this".
@@ -1340,7 +1339,7 @@ Before paying, either party can cancel: the deal becomes `cancelled`, space free
 - Deal `funded`; the funded time is stored. Prices stay as frozen at acceptance.
 - The lifecycle rules are copied onto the deal (30-minute buffer, 48-hour protection, review window, cancellation rules, code limits). A later settings change does not affect this deal.
 - Agreed pickup time is frozen (from the match's pickup time, else the request's ready-window start, else the leg departure). The match's pickup time is the last moment the parcel can be handed over: the end of the overlap of the sender's ready window and the traveler's time at the pickup stop (after arriving there, inside the stop's handover window if set, before leaving), so it can be earlier than the departure. When the sender accepts a new schedule and it takes effect, pickup shifts with the departure. The cancellation cutoff and no-show window use the revised pickup. The original agreement stays on file.
-- The funded arrival time is frozen (used as a payout floor; see Early arrival).
+- The funded arrival time is frozen (used as a payout floor: payout is never released before it).
 - Any Boost paid is consumed (cleared from the request).
 - The sender's pickup code is created.
 - Exact locations become visible to the traveler. Before funding, a traveler (and everyone but the sender) sees only the coarse public location (public label, city, region, rough coordinates). After funding the traveler of the funded deal sees the sender's exact pickup and delivery locations. The funded route (legs and times for this parcel) is shown to both parties only after funding.
@@ -1410,12 +1409,9 @@ A traveler may re-time legs of an active journey. A parcel is "affected" if on t
 Format `WSL-` plus 8 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ` (no 0, 1, I, L, O, U), e.g. `WSL-7K3M9QXD`. Random, created with the request, never changes, never reused, identical across all deals of that request. It only identifies a parcel and authorises nothing. People may type it in lower case, without the hyphen or without `WSL`. Shown to: the sender on their request, both parties on the deal and in emails (pickup, delivery, cancellation, rating, protection and payout emails, recipient code email, and offer reminders); a traveler sees it through a deal or proposal they are part of, not on the open request. Console titles also use it (e.g. "Record a no-show · WSL-…").
 
 ## What progress updates and reminders does the traveler give?
-- On each leg of a journey the traveler reports "departed" and "arrived" (and "at the port" on sea legs, which are off by default). Order is enforced (departed before arrived; each departure needs the previous leg's arrival; error `progress_out_of_order`). Not earlier than 24 hours before the planned time (`progress_too_early`). A report can be retracted within 10 minutes unless a later report exists.
+- On each leg of a journey the traveler reports "departed" and "arrived" (and "at the port" on sea legs, which are off by default). Order is enforced (departed before arrived; each departure needs the previous leg's arrival; error `progress_out_of_order`). "Departed" opens 3 hours before the planned departure; "arrived" opens after the planned departure (`progress_too_early` otherwise). A report can be retracted within 10 minutes unless a later report exists.
 - A report is copied to the timeline of every funded parcel on that leg, labelled "reported by the traveler", and tells the senders. It is a statement only: no status change, no money.
 - Reminders to the traveler (stored setting `marketplace.reminders`, default on): ask "departed?" 30 minutes after planned departure and "arrived?" 60 minutes after planned arrival, only if the leg carries a funded parcel; repeat every 180 minutes, at most 2 repeats. These have no form on the console Settings page; they change only through a full new settings version posted through the staff settings API (needs `manage_settings`).
-
-## What is early arrival?
-If the traveler reaches the destination much earlier than the funded schedule, they can report it. "Material" means at least 6 hours early (21,600 s, fixed in code). Only the traveler may report, only while carrying the parcel. The sender then confirms or declines. It changes no status, releases no code, starts no protection window and does not move the payout floor: payout still waits for the funded arrival time. Refusals include `not_materially_early`, `arrival_report_pending`, `arrival_already_confirmed`, `delivery_already_confirmed`, `dispute_active`.
 
 ## What does each person see at each step?
 | Step | Sender | Traveler | Recipient |
@@ -1509,7 +1505,6 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
   - chat message: once the message is read
   - leg reminder: once the traveler reports that leg step
   - schedule change proposed: once the sender answered or it is no longer pending
-  - early arrival reported: once the sender confirms or declines
   - payout setup needed: once payout setup is ready
   - `deal.updated` and `offer.economics_changed`: silent refresh hints, treated as already resolved
   - everything else stays active until the user reads it.
@@ -1527,7 +1522,7 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
 - Phones that Firebase reports as invalid are switched off (marked inactive). A maintenance command deactivates phones not seen for 180 days (default).
 
 ## Which events send a push? (category decides if the user can switch it off)
-Essential (cannot be switched off): offer accepted, payment received, payment failed, refund update, pickup confirmed, delivery confirmed (all three "match.completed / handover.delivery_confirmed" wordings: "The 48-hour protection window has started."), delivery code available (sender only), identity verification result (approved / needs attention / new upload needed), ticket (flight or ferry) result, traveler progress report, trip leg reminder, problem reported, schedule change proposed / answered / applied / withdrawn, delivery cancelled, early arrival reported / confirmed / not confirmed, dispute opened ("Payout is paused while the dispute is reviewed."), dispute resolved, payout update, request cancelled.
+Essential (cannot be switched off): offer accepted, payment received, payment failed, refund update, pickup confirmed, delivery confirmed (all three "match.completed / handover.delivery_confirmed" wordings: "The 48-hour protection window has started."), delivery code available (sender only), identity verification result (approved / needs attention / new upload needed), ticket (flight or ferry) result, traveler progress report, trip leg reminder, problem reported, schedule change proposed / answered / applied / withdrawn, delivery cancelled, dispute opened ("Payout is paused while the dispute is reviewed."), dispute resolved, payout update, request cancelled.
 
 Marketplace (user can switch off): request published, new offer, offer updated (including "Proposal expired: It was not answered in time. Nothing was reserved or charged."), proposal response reminder, "New on your route" (route alert), "A traveler can carry your parcel", "A parcel fits your trip".
 
@@ -1964,7 +1959,6 @@ Other statuses:
 - Match: `pending`, `accepted`, `in_transit`, `delivered`, `completed`, `cancelled`, `expired`.
 - Offer: `pending`, `countered`, `accepted`, `declined`, `withdrawn`, `expired`. Proposed by `sender` or `traveler`.
 - Deal leg allocation (one slice of a deal per leg): `pending_payment`, `funded`, `in_transit`, `released`, `completed`, `cancelled`.
-- Early arrival report on a deal: `pending_confirmation` (sender must answer), `confirmed`, `declined`. It never moves money or the delivery code.
 - Boost today is a plain extra reward amount on the request (smallest non-zero Boost 1.00 EUR, Settings: boost). It has no status, timer or expiry of its own; it is frozen into the deal when an offer is accepted.
 - There is no paid boost and no visibility package to buy.
 
@@ -3241,7 +3235,7 @@ Worked example: traveler 8 EUR/kg (800 cents), minimum 10 EUR (1000), parcel cha
 ## How does a traveler report progress on a leg, and what are the reminders?
 - Report kinds: `at_port` (sea legs only), `departed`, `arrived`. Only on `active` or `in_progress` journeys, only by the owner.
 - Order: `departed` needs the previous leg's `arrived`; `arrived` needs `departed`; `at_port` is refused after `departed`. Errors `progress_out_of_order`, `progress_kind_not_allowed`.
-- Earliest: 24 hours before the planned time. Else `progress_too_early`: "It is too early to report this."
+- Earliest: "departed" opens 3 hours before the planned departure; "arrived" opens after the planned departure. Else `progress_too_early`: "It is too early to report this."
 - A report can be retracted within 10 minutes, unless a later report depends on it (`progress_retract_window_closed`: "A report can be retracted for ten minutes only."; `progress_has_followup`).
 - It is the traveler's statement, not proof. It is copied to the timeline of every funded parcel on that leg, labelled "reported by the traveler", and the sender is notified. It changes no deal status and moves no money.
 - Reminders ("did you depart / arrive?"): sent only for a leg that carries a funded parcel and is not yet reported. First reminder is 30 minutes after planned departure and 60 minutes after planned arrival; repeated every 180 minutes, up to 2 repeats. Also shown on Home as "needs attention". Reminders stop if the journey is not live, the time changed, or the traveler reported.

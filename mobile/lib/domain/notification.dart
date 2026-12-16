@@ -36,9 +36,6 @@ enum NotificationChannel {
   legProofStatusChanged,
   dealUpdated,
   dealCancelled,
-  dealArrivalReported,
-  dealArrivalConfirmed,
-  dealArrivalDeclined,
   disputeOpened,
   disputeResolved,
   payoutStatusChanged,
@@ -74,9 +71,6 @@ enum NotificationChannel {
     'leg_proof.status_changed' => legProofStatusChanged,
     'deal.updated' => dealUpdated,
     'deal.cancelled' => dealCancelled,
-    'deal.arrival_reported' => dealArrivalReported,
-    'deal.arrival_confirmed' => dealArrivalConfirmed,
-    'deal.arrival_declined' => dealArrivalDeclined,
     'dispute.opened' => disputeOpened,
     'dispute.resolved' => disputeResolved,
     'payout.status_changed' => payoutStatusChanged,
@@ -360,9 +354,6 @@ class AppNotification {
     NotificationChannel.deliveryConfirmed ||
     NotificationChannel.dealUpdated ||
     NotificationChannel.dealCancelled ||
-    NotificationChannel.dealArrivalReported ||
-    NotificationChannel.dealArrivalConfirmed ||
-    NotificationChannel.dealArrivalDeclined ||
     NotificationChannel.dealProblemReported ||
     NotificationChannel.dealProgressReported => switch (dealId) {
       final int id => OpenDeal(id),

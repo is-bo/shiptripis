@@ -670,7 +670,6 @@ def test_problems_and_schedule_changes_never_write_a_deal_status_or_transition()
         "apply_delivery",
         "apply_completed",
         "apply_disputed",
-        "apply_early_arrival",
         "cancel_funded_deal",
         "record_no_show(",
     )

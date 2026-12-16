@@ -4114,60 +4114,15 @@ class LAr extends L {
   String get payoutProfileNeedsAttention => 'تتطلب التحقق';
 
   @override
-  String get earlyArrivalAction => 'وصلتُ مبكراً';
-
-  @override
-  String get earlyArrivalConfirmSheetTitle => 'إبلاغ عن وصول مبكر';
-
-  @override
-  String get earlyArrivalConfirmSheetBody =>
-      'سنُبلغ المُرسِل بوصولك قبل الموعد المحدد. عليه تأكيد وصولك. يبقى تسليم الطرد خطوة منفصلة، ويخضع موعد تحويل الأرباح لقواعد الحماية في Wassla.';
-
-  @override
-  String get earlyArrivalWaitingSenderTitle => 'بانتظار تأكيد المُرسِل';
-
-  @override
-  String get earlyArrivalWaitingSenderBody =>
-      'أبلغتَ عن وصولك المبكر. تم إخطار المُرسِل لتأكيد الوصول. يبقى تسليم الطرد إجراءً منفصلاً.';
-
-  @override
-  String get earlyArrivalSenderNoticeTitle => 'أفاد المسافر بأنه وصل مبكراً';
-
-  @override
-  String get earlyArrivalSenderNoticeBody =>
-      'أبلغ المسافر بوصوله مبكرًا. أكّد وصوله فقط. يبقى تسليم الطرد وفترة حماية الدفع خطوتين منفصلتين.';
-
-  @override
-  String get earlyArrivalConfirmAction => 'تأكيد الوصول';
-
-  @override
-  String get earlyArrivalDeclineAction => 'رفض';
-
-  @override
-  String get earlyArrivalConfirmedTitle => 'تم تأكيد الوصول';
-
-  @override
-  String get earlyArrivalConfirmedBody =>
-      'تم تأكيد الوصول المبكر. يُؤكَّد تسليم الطرد وتبدأ فترة الحماية (48 ساعة) بعد التحقق من رمز التسليم.';
-
-  @override
-  String get earlyArrivalDeclinedTitle => 'لم يتم تأكيد الوصول المبكر';
-
-  @override
-  String get earlyArrivalDeclinedBody =>
-      'لم يتم تأكيد تقرير الوصول المبكر. سيستمر التسليم وفق المسار المجدول.';
-
-  @override
-  String get earlyArrivalScheduledArrivalLabel =>
+  String get payoutFloorScheduledArrivalLabel =>
       'موعد الوصول المحدد لهذا التوصيل';
 
   @override
-  String get earlyArrivalPayoutFloorExplanation =>
+  String get payoutFloorExplanation =>
       'يبقى تحويل الأرباح مرتبطًا بنهاية فترة الحماية المحددة لهذا التوصيل حتى عند الوصول مبكرًا.';
 
   @override
-  String get earlyArrivalPayoutProtectedGateLabel =>
-      'تحويل الأرباح متاح ابتداءً من';
+  String get payoutFloorEligibleFromLabel => 'تحويل الأرباح متاح ابتداءً من';
 
   @override
   String get routeTitle => 'المسار';
@@ -4184,15 +4139,6 @@ class LAr extends L {
 
   @override
   String get routeDriveMode => 'مسار بري';
-
-  @override
-  String get notificationArrivalReported => 'وصل المسافر مبكراً';
-
-  @override
-  String get notificationArrivalConfirmed => 'تم تأكيد الوصول المبكر';
-
-  @override
-  String get notificationArrivalDeclined => 'لم يتم تأكيد الوصول المبكر';
 
   @override
   String get routeBasisSnapshot => 'المسار المحجوز';
@@ -5836,8 +5782,7 @@ class LAr extends L {
       'لا يوجد اتصال، لذلك لم يُرسل تحديثك. حاول مرة أخرى عند عودة الاتصال.';
 
   @override
-  String get progressErrorTooEarly =>
-      'الوقت مبكر جدًا للإبلاغ عن هذا. يفتح الإبلاغ قبل الموعد المخطط بـ 24 ساعة.';
+  String get progressErrorTooEarly => 'الوقت مبكر جدًا للإبلاغ عن هذا.';
 
   @override
   String get progressErrorOutOfOrder =>
