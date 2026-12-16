@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 #: H0's country safety ceiling. `STRIPE_CONNECT_ALLOWED_COUNTRIES` is the
 #: deployment's own list; the ceiling is what this architecture has decided may
 #: ever appear in it. Widening it is an architecture change, not a config edit.
-CONNECT_COUNTRY_CEILING = ("FR", "DE", "ES")
+CONNECT_COUNTRY_CEILING = ("FR", "DE", "ES", "PT")
 
 #: The pinned contract for the Connect adapter and both Connect event
 #: destinations. A different value is allowed but must be deliberate.
