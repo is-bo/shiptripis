@@ -101,8 +101,8 @@ class TestDisabledDeployment:
     def test_test_payout_execution_is_accepted_alongside_connect(self):
         validate_connect_configuration(**{**VALID, "payouts_enabled": True})
 
-    def test_the_architecture_ceiling_is_fr_de_es(self):
-        assert CONNECT_COUNTRY_CEILING == ("FR", "DE", "ES")
+    def test_the_architecture_ceiling_is_the_euro_bank_countries(self):
+        assert CONNECT_COUNTRY_CEILING == ("FR", "DE", "ES", "PT")
 
 
 class TestEnabledDeployment:

@@ -97,7 +97,7 @@ jobs:
         working-directory: backend/services
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_USER: wacla
           POSTGRES_DB: wacla
@@ -109,7 +109,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports: ["6399:6379"]
         # Without this the job can start testing before Redis accepts
         # connections, producing a flaky failure that looks like a code bug.
@@ -195,7 +195,7 @@ jobs:
         working-directory: backend/monolith
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_DB: shiptrip
           POSTGRES_USER: shiptrip
@@ -207,7 +207,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping"
@@ -406,10 +406,10 @@ jobs:
         run: |
           docker run --rm \
             -v "$PWD/infra/vps/gateway.Caddyfile:/etc/caddy/Caddyfile:ro" \
-            caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            mirror.gcr.io/library/caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           docker run --rm \
             -v "$PWD/backend/gateway/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            mirror.gcr.io/library/caddy:2.8-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   # ── Dependency audit ────────────────────────────────────────────────────
   # The production image installs infra/vps/requirements.lock, so that file is
@@ -562,7 +562,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_DB: shiptrip
           POSTGRES_USER: shiptrip
