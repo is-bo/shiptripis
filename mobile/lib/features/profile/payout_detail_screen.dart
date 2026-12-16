@@ -119,6 +119,10 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
             final actions = payout.availableActions;
             final configureEur = actions.contains('configure_eur');
             final resumeEur = actions.contains('resume_eur_setup');
+            final setupEurManual = actions.contains('configure_eur_manual');
+            final replaceEurManual = actions.contains(
+              'replace_eur_manual_profile',
+            );
             final setupDzd = actions.contains('configure_dzd');
             final replaceDzd = actions.contains('replace_dzd_profile');
 
@@ -245,7 +249,12 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                 ],
 
                 if (change == null &&
-                    (configureEur || resumeEur || setupDzd || replaceDzd)) ...[
+                    (configureEur ||
+                        resumeEur ||
+                        setupEurManual ||
+                        replaceEurManual ||
+                        setupDzd ||
+                        replaceDzd)) ...[
                   Text(l.payoutDetailSetupScope, style: text.bodySmall),
                   const SizedBox(height: AppSpace.sm),
                   if (configureEur || resumeEur) ...[
@@ -260,6 +269,23 @@ class _PayoutDetailState extends ConsumerState<PayoutDetailScreen> {
                     ),
                     const SizedBox(height: AppSpace.sm),
                   ],
+                  if (setupEurManual || replaceEurManual)
+                    AppButton(
+                      label: setupEurManual
+                          ? l.payoutActionSetupEurManual
+                          : l.payoutActionReplaceEurManual,
+                      icon: Icons.account_balance_rounded,
+                      onPressed: () async {
+                        final saved = await context.pushNamed<bool>(
+                          Routes.eurManualProfileSetup,
+                        );
+                        if (saved == true && context.mounted) {
+                          context.openPayoutMethods(
+                            focus: PayoutRail.manualEur,
+                          );
+                        }
+                      },
+                    ),
                   if (setupDzd || replaceDzd)
                     AppButton(
                       label: setupDzd

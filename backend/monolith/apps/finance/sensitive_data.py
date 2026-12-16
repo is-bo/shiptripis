@@ -185,3 +185,18 @@ def account_fingerprint(ccp_number: str, ccp_key: str, rip: str) -> str:
     return hmac.new(
         key, json.dumps(parts, separators=(",", ":")).encode(), hashlib.sha256
     ).hexdigest()
+
+
+@sensitive_variables()
+def manual_eur_account_fingerprint(bank_country: str, iban: str) -> str:
+    """The duplicate-account key for a manual EUR bank destination."""
+
+    _, _, key = key_configuration()
+    parts = [
+        "manual-eur-v1",
+        "".join(str(bank_country or "").split()).upper(),
+        "".join(str(iban or "").split()).upper(),
+    ]
+    return hmac.new(
+        key, json.dumps(parts, separators=(",", ":")).encode(), hashlib.sha256
+    ).hexdigest()

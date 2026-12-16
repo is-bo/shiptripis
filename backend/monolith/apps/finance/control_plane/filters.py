@@ -72,7 +72,7 @@ class Scope:
             )
         choices = {
             "provider": {"", "stripe", "chargily"},
-            "rail": {"", "stripe_eur", "manual_dzd"},
+            "rail": {"", "stripe_eur", "manual_dzd", "manual_eur", "manual"},
             "state": {"", *Payout.Status.values},
             "held": {"", "true", "false", "disputed"},
             "currency": {"", "EUR", "DZD"},

@@ -114,7 +114,11 @@ def _drilldown(
         if "operation" in refinements:
             rows = rows.filter(operation_stage=scope.operation)
         if "rail" in refinements:
-            rows = rows.filter(rail=scope.rail)
+            rows = rows.filter(
+                rail__in=("manual_dzd", "manual_eur")
+                if scope.rail == "manual"
+                else (scope.rail,)
+            )
         query = replace(query, rows=rows)
     if metric == "payout_attention":
         from .attention import attention_projection

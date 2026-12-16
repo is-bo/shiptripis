@@ -1,4 +1,4 @@
-"""Operator-attested DZD settlement. This module never calls a payment provider."""
+"""Operator-attested manual settlement (DZD and EUR). Never calls a provider."""
 
 import hashlib
 import json
@@ -37,7 +37,10 @@ def authorize(actor):
         "view_payout_sensitive",
         "view_payout_evidence",
     )
-    if not settings.PAYOUT_DZD_EXECUTION_ENABLED:
+
+
+def _require_rail_enabled(payout):
+    if payout.payout_currency == "DZD" and not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         raise PermissionDenied("Manual DZD execution is disabled.")
 
 
@@ -62,13 +65,14 @@ def _gate(payout, balance, sources):
     from .models import TravelerPayoutMethod
 
     require_object_mode(payout.provider_mode)
+    currency = payout.payout_currency
     if (
         not payout.snapshot_version
         or payout.method != "manual"
-        or payout.payout_currency != "DZD"
+        or currency not in ("DZD", "EUR")
         or payout.provider_mode != payment_mode(settings)
     ):
-        raise ValidationError("A versioned manual DZD payout in this payment environment is required.")
+        raise ValidationError("A versioned manual payout in this payment environment is required.")
     if payout.block_reason or payout.amount_eur_cents <= 0 or not payout.eligible_at:
         raise ValidationError("Payout is not eligible.")
     if payout.status not in ("eligible", "scheduled", "processing", "sent"):
@@ -83,10 +87,6 @@ def _gate(payout, balance, sources):
     deal = payout.deal
     if not settlement_award and (balance.outstanding_eur_cents or balance.refunded_eur_cents):
         raise ValidationError("Funding is not settled.")
-    if not payout.fx_rate_micros or payout.payout_amount_minor != convert_eur_cents(
-        payout.amount_eur_cents, to_currency="DZD", rate_micros=payout.fx_rate_micros
-    ):
-        raise ValidationError("Frozen settlement amount is inconsistent.")
     funding = tuple(source for source in sources if source.status == "succeeded" and not source.is_unapplied)
     # A posting deposit captured in another currency can pay only the platform
     # fee; it is fee money, never this payout's source, so it alone is exempt
@@ -100,32 +100,63 @@ def _gate(payout, balance, sources):
         and balance.credited_eur_cents
         <= (int(terms.platform_total_minor) if terms else 0)
     }
-    fx = next((source for source in funding if source.pk == payout.fx_source_attempt_id), None)
-    if (
-        fx is None
-        or fx.fx_settings_version_id != payout.fx_settings_version_id
-        or fx.fx_source != payout.fx_source
-        or fx.fx_snapshot_at != payout.fx_snapshot_at
-        or any(
+    if currency == "DZD":
+        if not payout.fx_rate_micros or payout.payout_amount_minor != convert_eur_cents(
+            payout.amount_eur_cents, to_currency="DZD", rate_micros=payout.fx_rate_micros
+        ):
+            raise ValidationError("Frozen settlement amount is inconsistent.")
+        fx = next((source for source in funding if source.pk == payout.fx_source_attempt_id), None)
+        if (
+            fx is None
+            or fx.fx_settings_version_id != payout.fx_settings_version_id
+            or fx.fx_source != payout.fx_source
+            or fx.fx_snapshot_at != payout.fx_snapshot_at
+            or any(
+                not payout_source_matches(payout, source)
+                for source in funding
+                if source.pk not in fee_ids
+            )
+        ):
+            raise ValidationError("Frozen Chargily funding provenance is inconsistent.")
+    else:
+        if (
+            payout.fx_rate_micros is not None
+            or payout.fx_settings_version_id is not None
+            or payout.fx_snapshot_at is not None
+            or payout.fx_source_attempt_id is not None
+            or payout.fx_source != ""
+            or payout.rounding_policy != ""
+            or payout.payout_amount_exponent != 2
+            or payout.payout_amount_minor != payout.amount_eur_cents
+        ):
+            raise ValidationError("Frozen settlement amount is inconsistent.")
+        if any(
             not payout_source_matches(payout, source)
             for source in funding
             if source.pk not in fee_ids
-        )
-    ):
-        raise ValidationError("Frozen Chargily funding provenance is inconsistent.")
+        ):
+            raise ValidationError("Frozen Stripe funding provenance is inconsistent.")
     version = payout.active_instruction_version
     if (
         not version
         or version.rail != "manual"
-        or version.currency != "DZD"
+        or version.currency != currency
         or version.method.traveler_id != payout.traveler_id
+        or (
+            version.dzd_profile_revision_id
+            and version.dzd_profile_revision.currency != currency
+        )
     ):
         raise ValidationError("Frozen destination is invalid.")
     TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
         pk=version.method_id
     )
     if not approved_profile(version.dzd_profile_revision, funded_payout=payout):
-        raise ValidationError("Reviewed profile and crossed cheque are required.")
+        raise ValidationError(
+            "Reviewed profile and bank document are required."
+            if currency == "EUR"
+            else "Reviewed profile and crossed cheque are required."
+        )
 
 
 def _identity(payout):
@@ -192,6 +223,7 @@ def _attempt(payout, actor, sequence):
 def prepare(*, actor, payout_id, expected_state_version):
     authorize(actor)
     payout, balance, sources = _lock_payout_aggregate(payout_id)
+    _require_rail_enabled(payout)
     _gate(payout, balance, sources)
     if payout.state_version != expected_state_version or payout.status != "eligible":
         raise ValidationError("Instruction revision conflict.")
@@ -204,7 +236,7 @@ def prepare(*, actor, payout_id, expected_state_version):
         instruction_version=payout.active_instruction_version,
         amount_revision=payout.amount_revisions.order_by("-revision").first(),
         amount_eur_cents=payout.amount_eur_cents,
-        currency="DZD",
+        currency=payout.payout_currency,
         rail="manual",
         provider_mode=payout.provider_mode,
         operator=actor,
@@ -275,6 +307,7 @@ def _check_allocations(payout, attempt, balance, sources):
 def begin(*, actor, payout_id, sequence):
     authorize(actor)
     payout, balance, sources = _lock_payout_aggregate(payout_id)
+    _require_rail_enabled(payout)
     _gate(payout, balance, sources)
     attempt = _attempt(payout, actor, sequence)
     if attempt.status != "prepared" or payout.status != "scheduled":
@@ -295,6 +328,7 @@ def begin(*, actor, payout_id, sequence):
 def release(*, actor, payout_id, sequence):
     authorize(actor)
     payout, _, _ = _lock_payout_aggregate(payout_id)
+    _require_rail_enabled(payout)
     from .mode_safety import require_object_mode
 
     require_object_mode(payout.provider_mode)
@@ -329,6 +363,7 @@ def confirm(
     if confirmed is not True or type(settled) is not bool:
         raise ValidationError("Explicit exact-transfer attestation is required.")
     payout, balance, sources = _lock_payout_aggregate(payout_id)
+    _require_rail_enabled(payout)
     attempt = _attempt(payout, actor, sequence)
     if payout.status == "paid" and attempt.status == "succeeded":
         if (

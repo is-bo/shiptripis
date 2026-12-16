@@ -159,8 +159,11 @@ STAGES = {
 METHODS = {
     "stripe_eur": "Stripe EUR",
     "manual_dzd": "Manual DZD",
+    "manual_eur": "Manual EUR",
     "legacy_unclassified": "Unclassified method",
 }
+
+MANUAL_RAILS = ("manual_dzd", "manual_eur")
 
 #: Finance health in one line. The six comparisons live on the reconciliation
 #: page; this is the only reading the operational surfaces carry.
@@ -469,6 +472,7 @@ REFINE_PAYOUTS = (
             ("", "Any method"),
             ("stripe_eur", "Stripe EUR"),
             ("manual_dzd", "Manual DZD"),
+            ("manual_eur", "Manual EUR"),
         ),
     ),
     ("held", "Holds and disputes", words.HELD_CHOICES),
@@ -524,11 +528,12 @@ def _health(snapshot):
 
 
 def _stage_index(snapshot, *, rail=None):
-    """`rail_operations` keyed by stage, optionally narrowed to one method."""
+    """`rail_operations` keyed by stage, optionally narrowed to method(s)."""
 
+    rails = None if rail is None else (rail,) if isinstance(rail, str) else tuple(rail)
     index = {}
     for row in snapshot["rail_operations"]:
-        if rail is not None and row["rail"] != rail:
+        if rails is not None and row["rail"] not in rails:
             continue
         index.setdefault(row["operation_stage"], []).append(row)
     return index
@@ -713,7 +718,14 @@ def _queue_rows(
                     raw.get("payout_amount_exponent") or 0,
                     raw.get("payout_currency") or "",
                 )
-                if manual and raw.get("payout_amount_minor") is not None
+                if manual
+                and raw.get("payout_currency") == "DZD"
+                and raw.get("payout_amount_minor") is not None
+                else "",
+                "send_eur": format_eur(raw["payout_amount_minor"])
+                if manual
+                and raw.get("payout_currency") == "EUR"
+                and raw.get("payout_amount_minor") is not None
                 else "",
                 "method": METHODS.get(raw.get("rail"))
                 or words.humanise(raw.get("rail")),
@@ -980,28 +992,28 @@ def build_payouts(snapshot, params, scope, *, user, requested, queries=None):
 def build_dzd(snapshot, params, scope, *, user, requested, queries=None):
     here = _url("finance-dzd")
     cohorts = _cohorts(
-        snapshot, DZD_COHORTS, rail="manual_dzd", here=here, params=params
+        snapshot, DZD_COHORTS, rail=MANUAL_RAILS, here=here, params=params
     )
     selected = _pick(cohorts, requested, fallback="waiting")
     current = next(row for row in cohorts if row["key"] == selected)
     groups = [
         {
             **stage,
-            "rows_url": _drilldown_url(params, stage=stage["stage"], rail="manual_dzd"),
+            "rows_url": _drilldown_url(params, stage=stage["stage"], rail="manual"),
             "queue": _queue_rows(
                 params,
                 stage=stage["stage"],
                 user=user,
                 manual=True,
-                rail="manual_dzd",
+                rail="manual",
                 queries=queries,
             ),
         }
         for stage in current["stages"]
     ]
-    # Blocked, held and disputed dinar payouts are not one of the four queue
+    # Blocked, held and disputed manual payouts are not one of the four queue
     # cohorts and must not be quietly missing from the page either.
-    index = _stage_index(snapshot, rail="manual_dzd")
+    index = _stage_index(snapshot, rail=MANUAL_RAILS)
     stuck = _cohort_rows(index, ATTENTION_STAGES)
     return {
         "cohorts": cohorts,
@@ -1010,7 +1022,7 @@ def build_dzd(snapshot, params, scope, *, user, requested, queries=None):
         "groups": groups,
         "here": here,
         "stuck": sum(row["count"] for row in stuck),
-        "stuck_url": f"{_url('finance-payouts')}?{_link(params, cohort='attention', rail='manual_dzd', page='')}",
+        "stuck_url": f"{_url('finance-payouts')}?{_link(params, cohort='attention', rail='manual', page='')}",
         "execution_enabled": settings.PAYOUT_DZD_EXECUTION_ENABLED,
     }
 

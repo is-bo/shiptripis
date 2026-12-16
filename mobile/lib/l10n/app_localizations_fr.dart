@@ -3998,6 +3998,118 @@ class LFr extends L {
   String get payoutActionRefresh => 'Actualiser le statut';
 
   @override
+  String get payoutEurManualTitle => 'Versements en EUR par virement bancaire';
+
+  @override
+  String get payoutEurManualNotConfiguredBody =>
+      'Ajoutez vos coordonnées bancaires et un justificatif pour recevoir vos versements en EUR par virement bancaire.';
+
+  @override
+  String get payoutEurManualSetupRequiredBody =>
+      'Envoyez vos coordonnées bancaires et un justificatif pour activer les versements en EUR.';
+
+  @override
+  String get payoutEurManualPendingReviewBody =>
+      'Vos coordonnées bancaires et votre justificatif sont en cours de vérification par notre équipe.';
+
+  @override
+  String get payoutEurManualReadyBody =>
+      'Votre compte bancaire est vérifié et prêt pour les versements en EUR.';
+
+  @override
+  String get payoutEurManualNeedsAttentionBody =>
+      'Vos coordonnées bancaires demandent une vérification avant de poursuivre les versements.';
+
+  @override
+  String get payoutEurManualCorrectionBody =>
+      'Vos coordonnées bancaires doivent être corrigées. Envoyez-les à nouveau avec un justificatif lisible.';
+
+  @override
+  String get payoutEurManualRejectedBody =>
+      'Ce compte bancaire n’a pas été accepté pour les versements. Envoyez un autre compte à votre nom.';
+
+  @override
+  String get payoutEurManualInactiveBody =>
+      'Les versements manuels en EUR sont actuellement inactifs pour votre compte.';
+
+  @override
+  String get payoutActionSetupEurManual => 'Configurer le virement EUR';
+
+  @override
+  String get payoutActionReplaceEurManual =>
+      'Modifier les coordonnées bancaires';
+
+  @override
+  String get payoutEurBankCountryLabel => 'Pays de la banque';
+
+  @override
+  String get payoutEurManualIbanLabel => 'IBAN ou numéro de compte';
+
+  @override
+  String get payoutEurManualIbanHint =>
+      'IBAN, ou 6 à 34 lettres et chiffres si le pays n’utilise pas d’IBAN';
+
+  @override
+  String get payoutEurManualBicLabel => 'SWIFT/BIC';
+
+  @override
+  String get payoutEurManualBicHint => '8 ou 11 caractères';
+
+  @override
+  String get payoutEurManualBankNameLabel => 'Nom de la banque';
+
+  @override
+  String get payoutEurManualDocumentLabel => 'Justificatif de compte bancaire';
+
+  @override
+  String get payoutEurManualDocumentHelper =>
+      'Ajoutez une photo nette d’un relevé bancaire ou d’une attestation de compte indiquant le titulaire et l’IBAN ou le numéro de compte.';
+
+  @override
+  String get payoutEurManualDocumentAdd => 'Ajouter un justificatif';
+
+  @override
+  String get payoutEurManualDocumentReplace => 'Remplacer le justificatif';
+
+  @override
+  String get payoutEurManualFeeNotice =>
+      'Wassla envoie vos gains en euros par virement bancaire et prend en charge les frais d’envoi. Votre banque peut facturer de petits frais de réception.';
+
+  @override
+  String get payoutEurManualReviewNotice =>
+      'Notre équipe vérifie ces coordonnées avant votre premier versement.';
+
+  @override
+  String get payoutEurManualScopeExplainer =>
+      'Vos coordonnées bancaires et votre justificatif sont vérifiés avant votre premier versement manuel en EUR. Les coordonnées ne s’appliquent qu’aux futurs versements.';
+
+  @override
+  String get payoutEurManualSubmitAction => 'Envoyer les coordonnées bancaires';
+
+  @override
+  String get payoutEurManualSubmitSuccess =>
+      'Coordonnées bancaires envoyées pour vérification.';
+
+  @override
+  String get payoutEurManualRevisionChanged =>
+      'Vos informations de versement EUR enregistrées ont changé. Vérifiez ce formulaire avant de l’envoyer à nouveau.';
+
+  @override
+  String get payoutEurManualLastFourLabel => 'Compte';
+
+  @override
+  String get payoutLegalCountryManualHint =>
+      'Les pays sans versements Stripe utilisent le virement bancaire manuel en euros.';
+
+  @override
+  String get validationEurManualAccount =>
+      'Saisissez un IBAN valide ou un numéro de compte de 6 à 34 lettres et chiffres.';
+
+  @override
+  String get validationEurManualBic =>
+      'Saisissez un code SWIFT/BIC de 8 ou 11 caractères.';
+
+  @override
   String get payoutDzdTitle => 'Versements en DZD (CCP / BaridiMob)';
 
   @override
@@ -4138,6 +4250,9 @@ class LFr extends L {
 
   @override
   String get payoutRailManualDzd => 'Virement CCP (DZD)';
+
+  @override
+  String get payoutRailManualEur => 'Virement bancaire manuel (EUR)';
 
   @override
   String get payoutRailUnavailable => 'Non disponible';

@@ -1,4 +1,4 @@
-"""Retention of encrypted DZD documents. Financial records remain immutable."""
+"""Retention of encrypted payout documents. Financial records remain immutable."""
 
 import logging
 from datetime import timedelta
@@ -82,7 +82,7 @@ def _profile_needed(evidence, cutoff):
             and method.current_version.dzd_profile_revision_id == profile.pk
             and Payout.objects.filter(
                 traveler_id=method.traveler_id, method=Payout.Method.MANUAL,
-                payout_currency="DZD", active_instruction_version__method=method,
+                payout_currency=profile.currency, active_instruction_version__method=method,
             ).exclude(status__in=(Payout.Status.PAID, Payout.Status.CANCELLED)).exists()
         ):
             return True

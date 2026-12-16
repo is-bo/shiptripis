@@ -1160,13 +1160,19 @@ class TravelerPayoutMethod(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=Q(currency="", current_version__isnull=True, enabled=False)
-                | Q(method="manual", currency="DZD")
+                | Q(method="manual", currency__in=["DZD", "EUR"])
                 | Q(method="stripe_connect", currency="EUR"),
                 name="fin_payout_method_pairing",
             ),
             models.UniqueConstraint(
-                fields=["traveler", "method"],
+                fields=["traveler", "currency"],
+                condition=~Q(currency=""),
                 name="fin_payout_method_unique_per_traveler",
+            ),
+            models.UniqueConstraint(
+                fields=["traveler", "method"],
+                condition=Q(currency=""),
+                name="fin_payout_method_unique_placeholder",
             ),
             models.UniqueConstraint(
                 fields=["traveler"],
@@ -1375,6 +1381,17 @@ class Payout(models.Model):
                     payout_currency="DZD",
                     payout_amount_exponent=0,
                     stripe_account__isnull=True,
+                )
+                | Q(
+                    method="manual",
+                    payout_currency="EUR",
+                    payout_amount_exponent=2,
+                    stripe_account__isnull=True,
+                    fx_rate_micros__isnull=True,
+                    fx_settings_version__isnull=True,
+                    fx_snapshot_at__isnull=True,
+                    fx_source_attempt__isnull=True,
+                    fx_source="",
                 )
                 | Q(
                     method="stripe_transfer",

@@ -25,11 +25,18 @@ from .models import (
     PayoutIdentityRevocation,
     PayoutEvidence,
 )
+from .payout_manual_eur import (
+    MANUAL_EUR_COUNTRIES,
+    ManualEurPayoutsDisabled,
+    manual_eur_enabled,
+    validate_manual_eur_bank,
+)
 from .policy import InvalidPaymentPolicy, phase3_policy
 from .sensitive_data import (
     account_fingerprint,
     decrypt,
     encrypt,
+    manual_eur_account_fingerprint,
     postal_account,
     postal_account_masks,
 )
@@ -47,9 +54,9 @@ class DzdPreferenceUnavailable(PermissionDenied):
     code = "payout_dzd_unavailable"
 
 
-def dzd_preference_available():
+def dzd_preference_available(policy=None):
     try:
-        return phase3_policy().providers.chargily_enabled
+        return (policy or phase3_policy()).providers.chargily_enabled
     except (NoActiveBusinessSettings, InvalidPaymentPolicy):
         return False
 
@@ -111,17 +118,25 @@ def _method(actor, currency, expected_revision):
     lock_payout_method_set(user.pk)
     if currency not in ("EUR", "DZD"):
         raise ValidationError("Unsupported payout currency.")
-    method, _ = TravelerPayoutMethod.objects.get_or_create(
-        traveler=user,
-        method="manual" if currency == "DZD" else "stripe_connect",
-        defaults={"currency": currency},
-    )
+    method = TravelerPayoutMethod.objects.filter(
+        traveler=user, currency=currency
+    ).first()
+    if method is None:
+        method = TravelerPayoutMethod.objects.create(
+            traveler=user,
+            currency=currency,
+            method="manual" if currency == "DZD" else "stripe_connect",
+        )
     method = TravelerPayoutMethod.objects.select_for_update(no_key=True).get(
         pk=method.pk
     )
     if type(expected_revision) is not int or method.revision != expected_revision:
         raise ValidationError("Payout method revision conflict.")
     return method
+
+
+def _rail_for(method) -> str:
+    return "manual" if method.method == "manual" else "stripe_transfer"
 
 
 def _version(method, *, actor, country="", profile=None):
@@ -140,7 +155,7 @@ def _version(method, *, actor, country="", profile=None):
     return PayoutMethodVersion.objects.create(
         method=method,
         sequence=sequence,
-        rail="manual" if method.currency == "DZD" else "stripe_transfer",
+        rail=_rail_for(method),
         currency=method.currency,
         country=country,
         dzd_profile_revision=profile,
@@ -188,29 +203,56 @@ def set_preference(
         raise DzdPreferenceUnavailable("DZD is unavailable for future payout preferences.")
     if currency == "EUR":
         _refuse_during_creation(method, enabled, country)
-    method.currency = currency
-    method.save(update_fields=["currency"])
     if currency == "DZD":
-        # The account country belongs to the Stripe EUR rail. A DZD manual
-        # instruction is Algeria-side, and stamping a European country onto its
-        # version would make the snapshot say something untrue about the
-        # destination; the profile version records DZ itself.
-        country = ""
+        # The account country belongs to the EUR rail. A DZD manual instruction
+        # is Algeria-side, and stamping another country onto its version would
+        # make the snapshot say something untrue about the destination; the
+        # profile version records DZ itself.
+        desired_country = ""
+        desired_method = "manual"
     elif enabled:
-        # H2 owns the country decision so there is exactly one answer to "can
-        # this account country hold a Stripe EUR payout account here", and the
-        # refusal carries a distinct machine code the client can act on. The
-        # stored country is the normalized one it accepted.
-        from .payout_accounts import require_supported_country
+        from .payout_accounts import allowed_countries, require_supported_country
 
-        country = require_supported_country(country)
+        code = str(country or "").strip().upper()
+        if code in allowed_countries():
+            desired_country = code
+            desired_method = "stripe_connect"
+        elif code in MANUAL_EUR_COUNTRIES:
+            if not manual_eur_enabled():
+                raise ManualEurPayoutsDisabled("Manual euro payouts are disabled.")
+            desired_country = code
+            desired_method = "manual"
+        else:
+            # H2 owns the Stripe country decision; the same refusal covers a
+            # country neither open for Stripe nor eligible for manual payout.
+            desired_country = require_supported_country(code)
+            desired_method = "stripe_connect"
+    else:
+        desired_country = method.current_version.country if method.current_version_id else ""
+        desired_method = method.method
+    method.currency = currency
+    method.method = desired_method
+    # The version guard reads the method row, so the row must carry the new
+    # method/rail pairing before its new version is inserted.
+    method.save(update_fields=["currency", "method"])
     # A disabled method is a preference only, not a destination snapshot, so
     # only an enabled one records a version.
-    if enabled and method.current_version_id is None:
-        method.current_version = _version(method, actor=actor, country=country)
-    elif enabled and currency == "EUR" and country != method.current_version.country:
-        method.current_version = _version(method, actor=actor, country=country)
-        method.status = "setup_required"
+    new_version = False
+    if enabled:
+        current = method.current_version if method.current_version_id else None
+        if current is None:
+            new_version = True
+        elif currency == "EUR" and (
+            current.country != desired_country
+            or current.rail != _rail_for(method)
+        ):
+            new_version = True
+        if new_version:
+            method.current_version = _version(
+                method, actor=actor, country=desired_country
+            )
+            if currency == "EUR":
+                method.status = "setup_required"
     method.enabled = enabled
     method.revision += 1
     # Preference changes must not erase the destination's review/readiness.
@@ -317,6 +359,153 @@ def submit_dzd_profile(
     )
     method.current_version = _version(
         method, actor=actor, country="DZ", profile=profile
+    )
+    method.revision += 1
+    method.status = "pending_review"
+    # Duplicate accounts never disclose the other traveler or auto-reject.
+    duplicate = (
+        DzdPayoutProfileRevision.objects.filter(account_fingerprint=fingerprint)
+        .exclude(method__traveler=actor)
+        .exists()
+    )
+    method.status_reason = (
+        "cross_user_account_review" if duplicate else "profile_review_required"
+    )
+    method.save(
+        update_fields=[
+            "currency",
+            "current_version",
+            "revision",
+            "status",
+            "status_reason",
+            "updated_at",
+        ]
+    )
+    record_admin_action(
+        actor=actor,
+        action="payout_profile.submitted",
+        target=profile,
+        after={"sequence": sequence},
+    )
+    record_admin_action(
+        actor=actor,
+        action="payout_method.destination_versioned",
+        target=method,
+        after={"revision": method.revision},
+    )
+    return method
+
+
+@sensitive_variables()
+@transaction.atomic
+def submit_eur_manual_profile(
+    *,
+    actor,
+    expected_revision,
+    first_name,
+    last_name,
+    bank_country,
+    iban,
+    bic,
+    bank_name,
+    proof_reference,
+    consent_policy=POLICY_VERSION,
+):
+    if (
+        consent_policy != POLICY_VERSION
+        or not isinstance(first_name, str)
+        or not isinstance(last_name, str)
+        or not first_name.strip()
+        or not last_name.strip()
+        or max(len(first_name), len(last_name)) > 160
+    ):
+        raise ValidationError("Profile names and current consent are required.")
+    if (
+        not isinstance(bank_name, str)
+        or not bank_name.strip()
+        or len(bank_name.strip()) > 160
+    ):
+        raise ValidationError({"bank_name": "Enter the bank name."})
+    if not manual_eur_enabled():
+        raise ManualEurPayoutsDisabled("Manual euro payouts are disabled.")
+    details = validate_manual_eur_bank(bank_country=bank_country, iban=iban, bic=bic)
+    method = _method(actor, "EUR", expected_revision)
+    version = method.current_version if method.current_version_id else None
+    if (
+        method.method != "manual"
+        or version is None
+        or version.rail != "manual"
+        or version.currency != "EUR"
+        or version.country != details["bank_country"]
+    ):
+        raise ValidationError(
+            "Choose this manual euro bank country as your payout preference first."
+        )
+    proof = (
+        PayoutEvidence.objects.select_for_update(no_key=True)
+        .filter(
+            public_reference=proof_reference,
+            owner=actor,
+            purpose="account_document",
+            upload_state="complete",
+            logical_store="payout",
+        )
+        .first()
+    )
+    if not proof or DzdPayoutProfileRevision.objects.filter(evidence=proof).exists():
+        raise ValidationError("A new owned bank document is required.")
+    require_available_evidence(proof)
+    method.currency = "EUR"
+    method.save(update_fields=["currency"])
+    fingerprint = manual_eur_account_fingerprint(
+        details["bank_country"], details["iban"]
+    )
+    sequence = (
+        method.dzd_revisions.order_by("-sequence")
+        .values_list("sequence", flat=True)
+        .first()
+        or 0
+    ) + 1
+    profile = DzdPayoutProfileRevision(
+        method=method,
+        sequence=sequence,
+        currency="EUR",
+        bank_country=details["bank_country"],
+        iban_last_four=details["iban_last_four"],
+        ccp_last_four="",
+        rip_last_four="",
+        account_fingerprint=fingerprint,
+        evidence=proof,
+    )
+    for field, value in {
+        "first_name": first_name,
+        "last_name": last_name,
+        "iban": details["iban"],
+        "bic": details["bic"],
+        "bank_name": bank_name.strip(),
+    }.items():
+        setattr(
+            profile,
+            field + "_encrypted",
+            encrypt(
+                value,
+                model="DzdPayoutProfileRevision",
+                record=profile.public_reference,
+                field=field,
+            ),
+        )
+    profile.save()
+    record_admin_action(
+        actor=actor,
+        action="payout_profile.proof_attached",
+        target=profile,
+        after={"evidence": str(proof.public_reference)},
+    )
+    method.current_version = _version(
+        method,
+        actor=actor,
+        country=details["bank_country"],
+        profile=profile,
     )
     method.revision += 1
     method.status = "pending_review"

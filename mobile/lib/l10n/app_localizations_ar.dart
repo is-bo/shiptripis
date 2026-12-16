@@ -3957,6 +3957,116 @@ class LAr extends L {
   String get payoutActionRefresh => 'تحديث الحالة';
 
   @override
+  String get payoutEurManualTitle => 'تحويل الأرباح باليورو عبر البنك';
+
+  @override
+  String get payoutEurManualNotConfiguredBody =>
+      'أضف بياناتك البنكية ووثيقة الحساب لاستلام أرباحك باليورو عبر تحويل بنكي.';
+
+  @override
+  String get payoutEurManualSetupRequiredBody =>
+      'أرسل بياناتك البنكية ووثيقة الحساب لتفعيل تحويل الأرباح باليورو.';
+
+  @override
+  String get payoutEurManualPendingReviewBody =>
+      'يقوم فريقنا بمراجعة بياناتك البنكية ووثيقة الحساب.';
+
+  @override
+  String get payoutEurManualReadyBody =>
+      'تم التحقق من حسابك البنكي وهو جاهز لاستلام الأرباح باليورو.';
+
+  @override
+  String get payoutEurManualNeedsAttentionBody =>
+      'تحتاج بياناتك البنكية إلى انتباه قبل متابعة التحويلات.';
+
+  @override
+  String get payoutEurManualCorrectionBody =>
+      'تحتاج بياناتك البنكية إلى تصحيح. أرسلها من جديد مع وثيقة حساب واضحة.';
+
+  @override
+  String get payoutEurManualRejectedBody =>
+      'لم يُقبل هذا الحساب البنكي للتحويلات. أرسل حسابًا آخر باسمك.';
+
+  @override
+  String get payoutEurManualInactiveBody =>
+      'التحويلات اليدوية باليورو غير مفعّلة حاليًا لحسابك.';
+
+  @override
+  String get payoutActionSetupEurManual => 'إعداد التحويل البنكي باليورو';
+
+  @override
+  String get payoutActionReplaceEurManual => 'تحديث البيانات البنكية';
+
+  @override
+  String get payoutEurBankCountryLabel => 'بلد البنك';
+
+  @override
+  String get payoutEurManualIbanLabel => 'IBAN أو رقم الحساب';
+
+  @override
+  String get payoutEurManualIbanHint =>
+      'IBAN، أو من 6 إلى 34 حرفًا ورقمًا إذا كان البلد لا يستخدم IBAN';
+
+  @override
+  String get payoutEurManualBicLabel => 'SWIFT/BIC';
+
+  @override
+  String get payoutEurManualBicHint => '8 أو 11 حرفًا';
+
+  @override
+  String get payoutEurManualBankNameLabel => 'اسم البنك';
+
+  @override
+  String get payoutEurManualDocumentLabel => 'وثيقة الحساب البنكي';
+
+  @override
+  String get payoutEurManualDocumentHelper =>
+      'أرسل صورة واضحة لكشف حساب أو تأكيد حساب يظهر اسم صاحب الحساب وIBAN أو رقم الحساب.';
+
+  @override
+  String get payoutEurManualDocumentAdd => 'إضافة وثيقة';
+
+  @override
+  String get payoutEurManualDocumentReplace => 'استبدال الوثيقة';
+
+  @override
+  String get payoutEurManualFeeNotice =>
+      'ترسل Wassla أرباحك باليورو عبر تحويل بنكي وتتحمل رسوم الإرسال. قد يفرض بنكك رسمًا بسيطًا للاستلام.';
+
+  @override
+  String get payoutEurManualReviewNotice =>
+      'يراجع موظفونا هذه البيانات قبل أول تحويل لك.';
+
+  @override
+  String get payoutEurManualScopeExplainer =>
+      'تُراجع بياناتك البنكية ووثيقتك قبل أول تحويل يدوي باليورو. تنطبق البيانات على التحويلات المستقبلية فقط.';
+
+  @override
+  String get payoutEurManualSubmitAction => 'إرسال البيانات البنكية';
+
+  @override
+  String get payoutEurManualSubmitSuccess =>
+      'أُرسلت البيانات البنكية للمراجعة.';
+
+  @override
+  String get payoutEurManualRevisionChanged =>
+      'تغيرت معلومات التحويل باليورو المحفوظة. راجع هذا النموذج قبل إرساله مجددًا.';
+
+  @override
+  String get payoutEurManualLastFourLabel => 'الحساب';
+
+  @override
+  String get payoutLegalCountryManualHint =>
+      'البلدان التي لا تدعمها Stripe تستخدم التحويل البنكي اليدوي باليورو.';
+
+  @override
+  String get validationEurManualAccount =>
+      'أدخل IBAN صحيحًا أو رقم حساب من 6 إلى 34 حرفًا ورقمًا.';
+
+  @override
+  String get validationEurManualBic => 'أدخل رمز SWIFT/BIC من 8 أو 11 حرفًا.';
+
+  @override
   String get payoutDzdTitle => 'تحويل الأرباح بالدينار (CCP / بريدي موب)';
 
   @override
@@ -4096,6 +4206,9 @@ class LAr extends L {
 
   @override
   String get payoutRailManualDzd => 'تحويل CCP (دينار)';
+
+  @override
+  String get payoutRailManualEur => 'تحويل بنكي يدوي (يورو)';
 
   @override
   String get payoutRailUnavailable => 'غير متاح';

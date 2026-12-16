@@ -1820,6 +1820,13 @@ CREATE TABLE public.finance_dzd_profile_revision (
     method_id bigint NOT NULL,
     evidence_id bigint,
     identity_attestation_id bigint,
+    bank_country character varying(2) NOT NULL,
+    bank_name_encrypted text NOT NULL,
+    bic_encrypted text NOT NULL,
+    currency character varying(3) NOT NULL,
+    iban_encrypted text NOT NULL,
+    iban_last_four character varying(4) NOT NULL,
+    CONSTRAINT fin_manual_profile_currency_fields CHECK (((((bank_country)::text = ''::text) AND (bank_name_encrypted = ''::text) AND (bic_encrypted = ''::text) AND ((currency)::text = 'DZD'::text) AND (iban_encrypted = ''::text) AND ((iban_last_four)::text = ''::text) AND (NOT (ccp_number_encrypted = ''::text)) AND (NOT (ccp_key_encrypted = ''::text)) AND (NOT (rip_encrypted = ''::text))) OR ((ccp_key_encrypted = ''::text) AND ((ccp_last_four)::text = ''::text) AND (ccp_number_encrypted = ''::text) AND ((currency)::text = 'EUR'::text) AND (rip_encrypted = ''::text) AND ((rip_last_four)::text = ''::text) AND (NOT ((bank_country)::text = ''::text)) AND (NOT (iban_encrypted = ''::text)) AND (NOT (bic_encrypted = ''::text)) AND (NOT (bank_name_encrypted = ''::text)) AND (NOT ((iban_last_four)::text = ''::text))))),
     CONSTRAINT finance_dzd_profile_revision_sequence_check CHECK ((sequence >= 0))
 );
 
@@ -2241,7 +2248,7 @@ CREATE TABLE public.finance_payout (
     CONSTRAINT fin_payout_paid_requires_evidence CHECK (((NOT ((status)::text = 'paid'::text)) OR (NOT ((provider_payout_id)::text = ''::text)) OR ((admin_actor_id IS NOT NULL) AND (NOT ((reference)::text = ''::text))))),
     CONSTRAINT fin_payout_paid_requires_timestamp CHECK (((NOT ((status)::text = 'paid'::text)) OR (paid_at IS NOT NULL))),
     CONSTRAINT fin_payout_release_requires_eligibility CHECK (((NOT ((status)::text = ANY ((ARRAY['eligible'::character varying, 'scheduled'::character varying, 'processing'::character varying, 'sent'::character varying, 'paid'::character varying])::text[]))) OR (eligible_at IS NOT NULL))),
-    CONSTRAINT fin_payout_snapshot_pairing CHECK (((snapshot_version = 0) OR (((method)::text = 'manual'::text) AND (payout_amount_exponent = 0) AND ((payout_currency)::text = 'DZD'::text) AND (stripe_account_id IS NULL)) OR ((dzd_profile_revision_id IS NULL) AND (fx_rate_micros IS NULL) AND (fx_settings_version_id IS NULL) AND (fx_source_attempt_id IS NULL) AND ((method)::text = 'stripe_transfer'::text) AND (payout_amount_exponent = 2) AND ((payout_currency)::text = 'EUR'::text)) OR (((block_reason)::text = 'payout_preference_required'::text) AND ((method)::text = 'undecided'::text) AND ((payout_currency)::text = ''::text)))),
+    CONSTRAINT fin_payout_snapshot_pairing CHECK (((snapshot_version = 0) OR (((method)::text = 'manual'::text) AND (payout_amount_exponent = 0) AND ((payout_currency)::text = 'DZD'::text) AND (stripe_account_id IS NULL)) OR ((fx_rate_micros IS NULL) AND (fx_settings_version_id IS NULL) AND (fx_snapshot_at IS NULL) AND ((fx_source)::text = ''::text) AND (fx_source_attempt_id IS NULL) AND ((method)::text = 'manual'::text) AND (payout_amount_exponent = 2) AND ((payout_currency)::text = 'EUR'::text) AND (stripe_account_id IS NULL)) OR ((dzd_profile_revision_id IS NULL) AND (fx_rate_micros IS NULL) AND (fx_settings_version_id IS NULL) AND (fx_source_attempt_id IS NULL) AND ((method)::text = 'stripe_transfer'::text) AND (payout_amount_exponent = 2) AND ((payout_currency)::text = 'EUR'::text)) OR (((block_reason)::text = 'payout_preference_required'::text) AND ((method)::text = 'undecided'::text) AND ((payout_currency)::text = ''::text)))),
     CONSTRAINT finance_payout_amount_eur_cents_check CHECK ((amount_eur_cents >= 0)),
     CONSTRAINT finance_payout_funded_amount_eur_cents_check CHECK ((funded_amount_eur_cents >= 0)),
     CONSTRAINT finance_payout_fx_rate_micros_check CHECK ((fx_rate_micros >= 0)),
@@ -2320,7 +2327,7 @@ CREATE TABLE public.finance_payout_attempt (
     payout_id bigint NOT NULL,
     instruction_version_id bigint NOT NULL,
     CONSTRAINT fin_payout_attempt_known_mode CHECK (((provider_mode)::text = ANY ((ARRAY['test'::character varying, 'live'::character varying])::text[]))),
-    CONSTRAINT fin_payout_attempt_pairing CHECK (((((currency)::text = 'DZD'::text) AND ((rail)::text = 'manual'::text)) OR (((currency)::text = 'EUR'::text) AND ((rail)::text = 'stripe_transfer'::text)))),
+    CONSTRAINT fin_payout_attempt_pairing CHECK (((((currency)::text = ANY ((ARRAY['DZD'::character varying, 'EUR'::character varying])::text[])) AND ((rail)::text = 'manual'::text)) OR (((currency)::text = 'EUR'::text) AND ((rail)::text = 'stripe_transfer'::text)))),
     CONSTRAINT fin_payout_attempt_positive CHECK ((amount_eur_cents > 0)),
     CONSTRAINT finance_payout_attempt_amount_eur_cents_check CHECK ((amount_eur_cents >= 0)),
     CONSTRAINT finance_payout_attempt_fencing_generation_check CHECK ((fencing_generation >= 0)),
@@ -2672,7 +2679,7 @@ CREATE TABLE public.finance_payout_method_version (
     dzd_profile_revision_id bigint,
     method_id bigint NOT NULL,
     stripe_account_id bigint,
-    CONSTRAINT fin_method_version_pairing CHECK (((((currency)::text = 'DZD'::text) AND ((rail)::text = 'manual'::text) AND (stripe_account_id IS NULL)) OR (((currency)::text = 'EUR'::text) AND (dzd_profile_revision_id IS NULL) AND ((rail)::text = 'stripe_transfer'::text)))),
+    CONSTRAINT fin_method_version_pairing CHECK (((((currency)::text = ANY ((ARRAY['DZD'::character varying, 'EUR'::character varying])::text[])) AND ((rail)::text = 'manual'::text) AND (stripe_account_id IS NULL)) OR (((currency)::text = 'EUR'::text) AND (dzd_profile_revision_id IS NULL) AND ((rail)::text = 'stripe_transfer'::text)))),
     CONSTRAINT finance_payout_method_version_sequence_check CHECK ((sequence >= 0))
 );
 
@@ -3069,7 +3076,7 @@ CREATE TABLE public.finance_traveler_payout_method (
     status character varying(24) NOT NULL,
     status_reason character varying(64) NOT NULL,
     current_version_id bigint,
-    CONSTRAINT fin_payout_method_pairing CHECK (((((currency)::text = ''::text) AND (current_version_id IS NULL) AND (NOT enabled)) OR (((currency)::text = 'DZD'::text) AND ((method)::text = 'manual'::text)) OR (((currency)::text = 'EUR'::text) AND ((method)::text = 'stripe_connect'::text)))),
+    CONSTRAINT fin_payout_method_pairing CHECK (((((currency)::text = ''::text) AND (current_version_id IS NULL) AND (NOT enabled)) OR (((currency)::text = ANY ((ARRAY['DZD'::character varying, 'EUR'::character varying])::text[])) AND ((method)::text = 'manual'::text)) OR (((currency)::text = 'EUR'::text) AND ((method)::text = 'stripe_connect'::text)))),
     CONSTRAINT finance_traveler_payout_method_revision_check CHECK ((revision >= 0))
 );
 
@@ -5255,14 +5262,6 @@ ALTER TABLE ONLY public.finance_payout_attempt
 
 ALTER TABLE ONLY public.finance_payout_event
     ADD CONSTRAINT fin_payout_event_sequence UNIQUE (payout_id, sequence);
-
-
---
--- Name: finance_traveler_payout_method fin_payout_method_unique_per_traveler; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.finance_traveler_payout_method
-    ADD CONSTRAINT fin_payout_method_unique_per_traveler UNIQUE (traveler_id, method);
 
 
 --
@@ -7876,6 +7875,20 @@ CREATE INDEX fin_payout_method_idx ON public.finance_payout USING btree (method,
 --
 
 CREATE UNIQUE INDEX fin_payout_method_one_default ON public.finance_traveler_payout_method USING btree (traveler_id) WHERE is_default;
+
+
+--
+-- Name: fin_payout_method_unique_per_traveler; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX fin_payout_method_unique_per_traveler ON public.finance_traveler_payout_method USING btree (traveler_id, currency) WHERE (NOT ((currency)::text = ''::text));
+
+
+--
+-- Name: fin_payout_method_unique_placeholder; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX fin_payout_method_unique_placeholder ON public.finance_traveler_payout_method USING btree (traveler_id, method) WHERE ((currency)::text = ''::text);
 
 
 --

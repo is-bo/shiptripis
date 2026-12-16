@@ -3955,6 +3955,116 @@ class LEn extends L {
   String get payoutActionRefresh => 'Refresh status';
 
   @override
+  String get payoutEurManualTitle => 'EUR payouts by bank transfer';
+
+  @override
+  String get payoutEurManualNotConfiguredBody =>
+      'Add your bank details and bank document to receive EUR payouts by bank transfer.';
+
+  @override
+  String get payoutEurManualSetupRequiredBody =>
+      'Submit your bank details and bank document to enable EUR payouts.';
+
+  @override
+  String get payoutEurManualPendingReviewBody =>
+      'Your bank details and bank document are being reviewed by our team.';
+
+  @override
+  String get payoutEurManualReadyBody =>
+      'Your bank account is verified and ready for EUR payouts.';
+
+  @override
+  String get payoutEurManualNeedsAttentionBody =>
+      'Your bank details require attention before payouts can proceed.';
+
+  @override
+  String get payoutEurManualCorrectionBody =>
+      'Your bank details need a correction. Submit them again with a clear bank document.';
+
+  @override
+  String get payoutEurManualRejectedBody =>
+      'This bank account was not accepted for payouts. Submit a different account in your own name.';
+
+  @override
+  String get payoutEurManualInactiveBody =>
+      'Manual EUR payouts are currently inactive for your account.';
+
+  @override
+  String get payoutActionSetupEurManual => 'Set up EUR bank transfer';
+
+  @override
+  String get payoutActionReplaceEurManual => 'Update bank details';
+
+  @override
+  String get payoutEurBankCountryLabel => 'Bank country';
+
+  @override
+  String get payoutEurManualIbanLabel => 'IBAN or account number';
+
+  @override
+  String get payoutEurManualIbanHint =>
+      'IBAN, or 6 to 34 letters and digits where the country has no IBAN';
+
+  @override
+  String get payoutEurManualBicLabel => 'SWIFT/BIC';
+
+  @override
+  String get payoutEurManualBicHint => '8 or 11 characters';
+
+  @override
+  String get payoutEurManualBankNameLabel => 'Bank name';
+
+  @override
+  String get payoutEurManualDocumentLabel => 'Bank account document';
+
+  @override
+  String get payoutEurManualDocumentHelper =>
+      'Upload a clear photo of a bank statement or account confirmation showing the account holder and IBAN or account number.';
+
+  @override
+  String get payoutEurManualDocumentAdd => 'Upload document';
+
+  @override
+  String get payoutEurManualDocumentReplace => 'Replace document';
+
+  @override
+  String get payoutEurManualFeeNotice =>
+      'Wassla sends your earnings in euros by bank transfer and pays the sending fee. Your bank may charge a small fee to receive it.';
+
+  @override
+  String get payoutEurManualReviewNotice =>
+      'Staff check these details before your first payout.';
+
+  @override
+  String get payoutEurManualScopeExplainer =>
+      'Your bank details and document are checked before your first manual EUR payout. Bank details apply to future payouts only.';
+
+  @override
+  String get payoutEurManualSubmitAction => 'Submit bank details';
+
+  @override
+  String get payoutEurManualSubmitSuccess =>
+      'Bank details submitted for review.';
+
+  @override
+  String get payoutEurManualRevisionChanged =>
+      'Your saved EUR payout information changed. Review this form before submitting it again.';
+
+  @override
+  String get payoutEurManualLastFourLabel => 'Account';
+
+  @override
+  String get payoutLegalCountryManualHint =>
+      'Countries without Stripe payouts use manual bank transfer in euros.';
+
+  @override
+  String get validationEurManualAccount =>
+      'Enter a valid IBAN or an account number of 6 to 34 letters and digits.';
+
+  @override
+  String get validationEurManualBic => 'Enter an 8 or 11 character SWIFT/BIC.';
+
+  @override
   String get payoutDzdTitle => 'DZD payouts (CCP / BaridiMob)';
 
   @override
@@ -4095,6 +4205,9 @@ class LEn extends L {
 
   @override
   String get payoutRailManualDzd => 'CCP Transfer (DZD)';
+
+  @override
+  String get payoutRailManualEur => 'Manual bank transfer (EUR)';
 
   @override
   String get payoutRailUnavailable => 'Unavailable';

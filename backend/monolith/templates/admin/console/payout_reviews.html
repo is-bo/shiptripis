@@ -19,7 +19,7 @@
     <div>
       <p class="st-eyebrow">Finance</p>
       <h1>Payout method reviews</h1>
-      <p>Algerian CCP payout details submitted by Travelers. A Traveler cannot be paid in dinars until theirs is approved.</p>
+      <p>Manual payout details (Algerian CCP for DZD and bank accounts for EUR) submitted by Travelers. A Traveler cannot be paid on a manual rail until theirs is approved.</p>
     </div>
   </header>
 
@@ -55,7 +55,7 @@
         </span>
         <span class="st-review-when">
           <time datetime="{{ row.submitted_at|date:'c' }}">{{ row.submitted_at|date:"d M Y" }}</time>
-          <small>{{ row.submitted_age }} ago</small>
+          <small>{{ row.currency }} &middot; {{ row.submitted_age }} ago</small>
         </span>
         <span class="st-review-state">
           <span class="st-chip st-{{ row.bucket_tone }}">{{ row.bucket_label }}</span>
@@ -73,7 +73,7 @@
     <div class="st-empty">
       <span aria-hidden="true">&#10003;</span>
       <h2>{% if selected == "waiting" %}Nothing is waiting for review.{% else %}No {{ selected_label|lower }} payout methods.{% endif %}</h2>
-      <p>{% if selected == "waiting" %}New CCP submissions appear here and on the Overview as soon as a Traveler sends them.{% else %}Decided payout methods are kept here for reference.{% endif %}</p>
+      <p>{% if selected == "waiting" %}New payout method submissions appear here and on the Overview as soon as a Traveler sends them.{% else %}Decided payout methods are kept here for reference.{% endif %}</p>
     </div>
     {% endif %}
   </section>

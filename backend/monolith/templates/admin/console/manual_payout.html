@@ -29,8 +29,8 @@ skips any of them.
 <main class="st-console st-narrow st-manual">
   <header class="st-page-head">
     <div>
-      <p class="st-eyebrow">Manual DZD transfer &middot; money going to a Traveler</p>
-      <h1>{{ manual.amounts.eur_cents|eur }}</h1>
+      <p class="st-eyebrow">Manual {{ manual.amounts.currency }} transfer &middot; money going to a Traveler</p>
+      <h1>{% if manual.amounts.is_eur %}{{ manual.amounts.eur_text }}{% else %}{{ manual.amounts.eur_cents|eur }}{% endif %}</h1>
       <p><strong>{{ payment_environment|upper }}</strong> financial record. Confirm this environment before any action.</p>
       <p>Reward for parcel {{ manual.tracking_number }}, owed to {% if may_open_people %}<a href="{% url 'admin_console:user-detail' manual.traveler.id %}?from=payouts">{{ manual.traveler.name }}</a>{% else %}{{ manual.traveler.name }}{% endif %} &middot; {{ manual.traveler.email }}</p>
     </div>
@@ -41,7 +41,7 @@ skips any of them.
   </header>
 
   <nav class="st-anchor-nav" aria-label="Payout sections">
-    <span><strong>{{ manual.reference|slice:":8" }}</strong> &middot; {{ manual.state.label }} &middot; {{ manual.amounts.dzd_number }} {{ manual.amounts.currency }}</span>
+    <span><strong>{{ manual.reference|slice:":8" }}</strong> &middot; {{ manual.state.label }} &middot; {{ manual.amounts.send_text }}</span>
     <div>
       <a href="#st-amount-head">Amount</a>
       <a href="#st-destination-head">Destination</a>
@@ -103,14 +103,24 @@ skips any of them.
     <div class="st-send">
       <div class="st-send-lead">
         <span>Send</span>
-        <strong id="st-dzd-amount" data-copy-exact="{{ manual.amounts.dzd_minor }}">{{ manual.amounts.dzd_number }} {{ manual.amounts.currency }}</strong>
-        <button type="button" class="st-copy" data-copy="st-dzd-amount" data-copy-label="amount to send" aria-label="Copy amount to send, digits only">Copy amount</button>
+        <strong id="st-dzd-amount" data-copy-exact="{% if manual.amounts.is_eur %}{{ manual.amounts.send_copy }}{% else %}{{ manual.amounts.dzd_minor }}{% endif %}">{{ manual.amounts.send_text }}</strong>
+        <button type="button" class="st-copy" data-copy="st-dzd-amount" data-copy-label="amount to send" aria-label="Copy amount to send">Copy amount</button>
       </div>
       <dl class="st-send-basis">
         <div>
           <dt>Traveler earnings <span>canonical</span></dt>
           <dd>{{ manual.amounts.eur_cents|eur }}</dd>
         </div>
+        {% if manual.amounts.is_eur %}
+        <div>
+          <dt>Transfer currency</dt>
+          <dd>EUR &mdash; no conversion</dd>
+        </div>
+        <div>
+          <dt>Fees</dt>
+          <dd>SHA &mdash; Wassla pays the sending fee</dd>
+        </div>
+        {% else %}
         <div>
           <dt>Frozen exchange rate</dt>
           <dd>1 EUR = {{ manual.amounts.rate_text }} DZD</dd>
@@ -119,9 +129,14 @@ skips any of them.
           <dt>Frozen at funding</dt>
           <dd>{{ manual.amounts.frozen_at|date:"d M Y, H:i"|default:"—" }}</dd>
         </div>
+        {% endif %}
       </dl>
     </div>
+    {% if manual.amounts.is_eur %}
+    <p class="st-muted">{{ manual.amounts.instruction }} Copying gives you <code>{{ manual.amounts.send_copy }}</code>, the exact euro amount to transfer with no currency conversion. It cannot be edited, here or anywhere else in the console.</p>
+    {% else %}
     <p class="st-muted">Copying the amount gives you <code>{{ manual.amounts.dzd_minor }}</code> &mdash; the same figure without the thousands separator, so it pastes into a bank field unchanged. The euro amount is what Wassla owes and what the ledger settles. The dinar amount is the exact figure to transfer, fixed by the rate captured when this Deal was funded. Neither can be edited, here or anywhere else in the console.</p>
+    {% endif %}
   </section>
 
   {% comment %}=====================================================================
@@ -138,9 +153,16 @@ skips any of them.
 
     {% if manual.destination.present %}
     <dl class="st-facts">
+      {% if manual.destination.is_eur %}
+      <div><dt>Bank country</dt><dd>{{ manual.destination.bank_country }}</dd></div>
+      <div><dt>IBAN / account</dt><dd class="st-masked">{{ manual.destination.iban_masked }}</dd></div>
+      <div><dt>SWIFT/BIC</dt><dd class="st-masked">Hidden until shown</dd></div>
+      <div><dt>Bank name</dt><dd class="st-masked">{{ manual.destination.bank_name_masked }}</dd></div>
+      {% else %}
       <div><dt>CCP account</dt><dd class="st-masked">{{ manual.destination.ccp_masked }}</dd></div>
       <div><dt>CCP key</dt><dd class="st-masked">{{ manual.destination.key_masked }}</dd></div>
       <div><dt>RIP</dt><dd class="st-masked">{{ manual.destination.rip_masked }}</dd></div>
+      {% endif %}
       <div><dt>Payout method version</dt><dd>#{{ manual.destination.version_sequence }}</dd></div>
       <div><dt>Profile submitted</dt><dd>{{ manual.destination.submitted_at|date:"d M Y, H:i"|default:"—" }}</dd></div>
       <div><dt>Reviewed by</dt><dd>{{ manual.destination.review.reviewer|default:"Not reviewed" }}{% if manual.destination.review.decided_at %} <small>{{ manual.destination.review.decided_at|date:"d M Y, H:i" }}</small>{% endif %}</dd></div>
@@ -177,6 +199,27 @@ skips any of them.
           <dd><span id="st-secret-name">{{ manual.revealed.first_name }} {{ manual.revealed.last_name }}</span>
             <button type="button" class="st-copy" data-copy="st-secret-name" data-copy-label="account holder name" aria-label="Copy the account holder name">Copy</button></dd>
         </div>
+        {% if manual.destination.is_eur %}
+        <div>
+          <dt>IBAN / account number</dt>
+          <dd><span id="st-secret-iban" class="st-secret-value">{{ manual.revealed.iban }}</span>
+            <button type="button" class="st-copy" data-copy="st-secret-iban" data-copy-label="IBAN or account number" aria-label="Copy the IBAN or account number">Copy</button></dd>
+        </div>
+        <div>
+          <dt>SWIFT/BIC</dt>
+          <dd><span id="st-secret-bic" class="st-secret-value">{{ manual.revealed.bic }}</span>
+            <button type="button" class="st-copy" data-copy="st-secret-bic" data-copy-label="SWIFT/BIC" aria-label="Copy the SWIFT/BIC">Copy</button></dd>
+        </div>
+        <div>
+          <dt>Bank name</dt>
+          <dd><span id="st-secret-bank-name" class="st-secret-value">{{ manual.revealed.bank_name }}</span>
+            <button type="button" class="st-copy" data-copy="st-secret-bank-name" data-copy-label="bank name" aria-label="Copy the bank name">Copy</button></dd>
+        </div>
+        <div>
+          <dt>Bank country</dt>
+          <dd><span id="st-secret-bank-country">{{ manual.revealed.bank_country }}</span></dd>
+        </div>
+        {% else %}
         <div>
           <dt>CCP account number</dt>
           <dd><span id="st-secret-ccp" class="st-secret-value">{{ manual.revealed.ccp_number }}</span>
@@ -192,13 +235,14 @@ skips any of them.
           <dd><span id="st-secret-rip" class="st-secret-value">{{ manual.revealed.rip }}</span>
             <button type="button" class="st-copy" data-copy="st-secret-rip" data-copy-label="RIP" aria-label="Copy the RIP">Copy</button></dd>
         </div>
+        {% endif %}
       </dl>
       <p class="st-muted" data-reveal-countdown>These details hide automatically after five minutes. Reveal them again if you need longer &mdash; each reveal is recorded against your account.</p>
     </div>
     {% elif manual.may.reveal %}
     <form method="post" action="#st-destination-head" class="st-reveal-ask" data-once>{% csrf_token %}
       <div>
-        <strong>The full CCP number, CCP key and RIP are hidden.</strong>
+        <strong>{% if manual.destination.is_eur %}The full IBAN or account number, SWIFT/BIC, bank name and account holder are hidden.{% else %}The full CCP number, CCP key and RIP are hidden.{% endif %}</strong>
         <span>Reveal them only to process or verify this payout. The reveal is recorded against your account, appears on this page only, and is never cached.</span>
       </div>
       <label>Reason for access <input name="reason" required maxlength="500"></label>
@@ -209,7 +253,7 @@ skips any of them.
     {% else %}
     <p class="st-alert st-alert-bad" role="status"><strong>Destination setup was incomplete when this payout was funded.</strong> There is no account bound to this payout yet, and no instruction can be prepared.</p>
     {% if manual.destination.setup_followup %}
-    <p class="st-alert st-alert-info" role="status"><strong>Traveler's current DZD method: version #{{ manual.destination.setup_followup.sequence }}.</strong> {{ manual.destination.setup_followup.status }}. This is context only; it is not this payout's destination. An approved initial setup is attached only by the audited reconciliation transition. If it remains blocked after approval, Finance must run the dry-run reconciliation command and review its refusal reason.</p>
+    <p class="st-alert st-alert-info" role="status"><strong>Traveler's current {{ manual.amounts.currency }} method: version #{{ manual.destination.setup_followup.sequence }}.</strong> {{ manual.destination.setup_followup.status }}. This is context only; it is not this payout's destination. An approved initial setup is attached only by the audited reconciliation transition. If it remains blocked after approval, Finance must run the dry-run reconciliation command and review its refusal reason.</p>
     {% endif %}
     {% endif %}
   </section>
@@ -224,10 +268,10 @@ skips any of them.
   <section class="st-card" aria-labelledby="st-proof-head">
     <p class="st-eyebrow">Traveler evidence</p>
     <div class="st-card-head">
-      <div><h2 id="st-proof-head">Photo of the full crossed cheque</h2></div>
+      <div><h2 id="st-proof-head">{% if manual.proof.is_eur %}Bank account document{% else %}Photo of the full crossed cheque{% endif %}</h2></div>
       <span class="st-chip st-info">Every open is audited</span>
     </div>
-    <p>The Traveler's own proof that the account above is theirs. This is not proof of any transfer.</p>
+    <p>{% if manual.proof.is_eur %}The Traveler's own proof that the bank account above is theirs. This is not proof of any transfer.{% else %}The Traveler's own proof that the account above is theirs. This is not proof of any transfer.{% endif %}</p>
     <ul class="st-label-set">
       <li><span>FR</span><b lang="fr">{{ manual.proof.labels.fr }}</b></li>
       <li><span>AR</span><b lang="ar" dir="rtl">{{ manual.proof.labels.ar }}</b></li>
@@ -239,21 +283,27 @@ skips any of them.
       {% comment %}A real link, so it works with scripting off and the browser's
       own "open in new tab" still does the obvious thing. `payout.js` upgrades it
       to a lightbox; nothing depends on that upgrade.{% endcomment %}
-      <a class="button" data-evidence
-         data-evidence-title="Photo of the full crossed cheque"
+      {% if manual.proof.mime == "application/pdf" %}
+      <a class="button"
          target="_blank" rel="noreferrer"
          href="{% url 'admin_console:payout-evidence' manual.payout.pk manual.proof.reference %}">View proof</a>
+      {% else %}
+      <a class="button" data-evidence
+         data-evidence-title="{% if manual.proof.is_eur %}Bank account document{% else %}Photo of the full crossed cheque{% endif %}"
+         target="_blank" rel="noreferrer"
+         href="{% url 'admin_console:payout-evidence' manual.payout.pk manual.proof.reference %}">View proof</a>
+      {% endif %}
       <span class="st-spacer"></span>
       <span class="st-muted">Uploaded {{ manual.proof.uploaded_at|date:"d M Y, H:i"|default:"—" }}</span>
     </div>
     {% elif not manual.proof.present %}
-    <p class="st-alert st-alert-bad" role="status"><strong>No crossed cheque is attached.</strong> The profile cannot be approved and the payout cannot proceed.</p>
+    <p class="st-alert st-alert-bad" role="status"><strong>No {% if manual.proof.is_eur %}bank document{% else %}crossed cheque{% endif %} is attached.</strong> The profile cannot be approved and the payout cannot proceed.</p>
     {% endif %}
 
     {% if manual.may.review %}
     <form method="post" action="#st-proof-head" class="st-form st-review-form" data-once>{% csrf_token %}
       <p class="st-eyebrow">Review</p>
-      <p>Approve the profile only after opening the cheque and checking that the account holder matches the Traveler's attested identity.</p>
+      <p>Approve the profile only after opening the {% if manual.proof.is_eur %}bank document{% else %}cheque{% endif %} and checking that the account holder matches the Traveler's attested identity.</p>
       {% if manual.destination.review.reason and manual.destination.review.reason != "Consistent" %}
       <p class="st-alert st-alert-attn" role="status"><strong>Name check: {{ manual.destination.review.reason }}.</strong> <span>Approving despite this needs the explicit acceptance below.</span></p>
       {% endif %}
@@ -272,7 +322,7 @@ skips any of them.
   "payout" and never "automatic": step three happens in a bank, not here.
   ======================================================================{% endcomment %}
   <section class="st-card" aria-labelledby="st-transfer-head">
-    <p class="st-eyebrow">Manual DZD transfer</p>
+    <p class="st-eyebrow">Manual {{ manual.amounts.currency }} transfer</p>
     <div class="st-card-head">
       <div><h2 id="st-transfer-head">What you have to do</h2></div>
       {% if manual.claim.claimed %}
@@ -295,7 +345,7 @@ skips any of them.
       {% endfor %}
     </ol>
 
-    <p class="st-muted"><strong>Wassla does not perform this transfer.</strong> A Finance operator sends the dinars from a bank, outside this system, and records here what they did.</p>
+    <p class="st-muted"><strong>Wassla does not perform this transfer.</strong> A Finance operator sends {% if manual.amounts.is_eur %}the euros by international bank transfer{% else %}the dinars{% endif %} from a bank, outside this system, and records here what they did.</p>
 
     {% if manual.claim.claimed and not manual.claim.mine %}
     <div class="st-readonly-note"><span><strong>{{ manual.claim.operator }} claimed instruction&nbsp;#{{ manual.claim.instruction }}{% if manual.claim.committed_at %} and has already committed to sending it{% endif %}.</strong> Only that operator can act on it. Do not send a second transfer.</span></div>
@@ -340,7 +390,7 @@ skips any of them.
         <li><span>AR</span><b lang="ar" dir="rtl">{{ manual.receipt_labels.ar }}</b></li>
         <li><span>EN</span><b lang="en">{{ manual.receipt_labels.en }}</b></li>
       </ul>
-      <p>Proof of the DZD transfer <em>you</em> performed &mdash; not the Traveler's cheque. JPEG, PNG or WebP, up to 8&nbsp;MB. Recorded receipts are never replaced; a correction adds a new revision.</p>
+      <p>Proof of the {{ manual.amounts.currency }} transfer <em>you</em> performed &mdash; not the Traveler's {% if manual.proof.is_eur %}bank document{% else %}cheque{% endif %}. JPEG, PNG or WebP, up to 8&nbsp;MB. Recorded receipts are never replaced; a correction adds a new revision.</p>
       <form method="post" action="#st-transfer-head" enctype="multipart/form-data" class="st-form" data-once>{% csrf_token %}
         <input type="hidden" name="sequence" value="{{ manual.claim.instruction }}">
         <div class="st-field">
@@ -349,7 +399,7 @@ skips any of them.
         </div>
         <div class="st-check">
           <input type="checkbox" name="confirmed" id="st-receipt-confirmed" required>
-          <label for="st-receipt-confirmed">I attest that exactly {{ manual.amounts.dzd_number }} {{ manual.amounts.currency }} was sent to the destination above.</label>
+          <label for="st-receipt-confirmed">I attest that exactly {% if manual.amounts.is_eur %}{{ manual.amounts.send_text }}{% else %}{{ manual.amounts.dzd_number }} {{ manual.amounts.currency }}{% endif %} was sent to the destination above.</label>
         </div>
         <div class="st-check">
           <input type="checkbox" name="settled" id="st-receipt-settled">

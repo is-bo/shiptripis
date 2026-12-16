@@ -26,13 +26,20 @@ CHEQUE_LABELS = {
     "en": "Photo of the full crossed cheque",
 }
 #: A different document, from a different person, proving a different thing:
-#: that a ShipTrip Finance operator performed the outgoing DZD transfer. The
-#: two are never presented under one heading, because attaching one where the
+#: that a ShipTrip Finance operator performed the outgoing transfer. The two
+#: are never presented under one heading, because attaching one where the
 #: other belongs is an evidence failure that survives into the audit trail.
 RECEIPT_LABELS = {
     "fr": "Reçu du virement",
     "ar": "إيصال التحويل",
     "en": "Transfer receipt",
+}
+#: The Traveler's proof of their EUR bank account, shown on manual EUR
+#: profile review under its own wording rather than as a cheque.
+BANK_DOCUMENT_LABELS = {
+    "fr": "Justificatif de compte bancaire",
+    "ar": "وثيقة الحساب البنكي",
+    "en": "Bank account document",
 }
 FORMATS = {
     "JPEG": ("image/jpeg", {".jpg", ".jpeg"}),
@@ -42,11 +49,11 @@ FORMATS = {
 
 
 def require_evidence_store():
-    """Refuse unless the private store a cheque upload writes to has a key and bucket.
+    """Refuse unless the private store a payout document upload writes to is ready.
 
     Configuration only, no network call: an outage of a configured store still
-    surfaces on the upload itself as `payout_evidence_unavailable`. A DZD profile
-    submission asks it too, because Finance reviews the cheque from that store.
+    surfaces on the upload itself as `payout_evidence_unavailable`. A profile
+    submission asks it too, because Finance reviews the document from that store.
     """
     storage_for("payout").require_bucket()
 
@@ -56,6 +63,23 @@ def evidence_store_configured():
     try:
         require_evidence_store()
     except StorageNotConfigured:
+        return False
+    return True
+
+
+def _pdf_document(body: bytes, upload) -> bool:
+    """A plain PDF bank document, never a scripted or embedded-file one."""
+
+    extension = PurePosixPath(str(upload.name or "").replace("\\", "/")).suffix.lower()
+    if upload.content_type != "application/pdf" or extension != ".pdf":
+        return False
+    if len(body) < 16 or not body.startswith(b"%PDF-"):
+        return False
+    lowered = body.lower()
+    if any(
+        marker in lowered
+        for marker in (b"/javascript", b"/js", b"/launch", b"/embeddedfile", b"/openaction")
+    ):
         return False
     return True
 
@@ -75,14 +99,19 @@ def upload_evidence(*, actor, upload, purpose="account_document"):
     body = upload.read(MAX_BYTES + 1)
     if not body or len(body) > MAX_BYTES:
         raise ValidationError("Evidence image exceeds the size limit.")
-    try:
-        body, fmt = evidence_without_metadata(body, max_pixels=20_000_000)
-        expected_mime, extensions = FORMATS[fmt]
-        extension = PurePosixPath(upload.name.replace("\\", "/")).suffix.lower()
-        if upload.content_type != expected_mime or extension not in extensions:
-            raise ValueError
-    except (ValueError, KeyError):
-        raise ValidationError("A valid JPEG, PNG or WebP image is required.") from None
+    if purpose == "account_document" and _pdf_document(body, upload):
+        expected_mime = "application/pdf"
+    else:
+        try:
+            body, fmt = evidence_without_metadata(body, max_pixels=20_000_000)
+            expected_mime, extensions = FORMATS[fmt]
+            extension = PurePosixPath(upload.name.replace("\\", "/")).suffix.lower()
+            if upload.content_type != expected_mime or extension not in extensions:
+                raise ValueError
+        except (ValueError, KeyError):
+            raise ValidationError(
+                "A valid JPEG, PNG or WebP image or PDF document is required."
+            ) from None
     if len(body) > MAX_BYTES:
         raise ValidationError("Evidence image exceeds the size limit.")
     import base64

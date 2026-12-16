@@ -50,7 +50,8 @@ def approved_profile(profile, *, funded_payout=None):
         and funded_payout.snapshot_version
         and funded_payout.snapshot_at
         and funded_payout.method == "manual"
-        and funded_payout.payout_currency == "DZD"
+        and funded_payout.payout_currency in ("DZD", "EUR")
+        and funded_payout.payout_currency == profile.currency
         and funded_payout.method_version_id
         and funded_payout.active_instruction_version_id == funded_payout.method_version_id
         and funded_payout.dzd_profile_revision_id == profile.pk
@@ -108,7 +109,11 @@ def _require_document(profile):
         pk=profile.evidence_id, upload_state="complete"
     ).first()
     if not evidence:
-        raise ValidationError("Full crossed cheque evidence required.")
+        raise ValidationError(
+            "Full bank document evidence required."
+            if profile.currency == "EUR"
+            else "Full crossed cheque evidence required."
+        )
     require_available_evidence(evidence)
 
 
@@ -194,7 +199,7 @@ def _record_profile_review(
             from .payout_reconciliation import notify_profile_state
 
             notify_profile_state(method, state="ready" if status == "approved" else "needs_attention",
-                                 key=f"dzd:{profile.public_reference}:{review.pk}")
+                                 key=f"{profile.currency.lower()}:{profile.public_reference}:{review.pk}")
     record_admin_action(
         actor=actor,
         action="payout_profile.reviewed",
@@ -238,7 +243,8 @@ def reveal_profile(*, actor, reference, reason=""):
         | Q(dzd_profile_revision=profile)
         | Q(method_version__dzd_profile_revision=profile)
         | Q(attempts__instruction_version__dzd_profile_revision=profile),
-        traveler_id=profile.method.traveler_id, method=Payout.Method.MANUAL, payout_currency="DZD",
+        traveler_id=profile.method.traveler_id, method=Payout.Method.MANUAL,
+        payout_currency=profile.currency,
     )
     sender = payouts.filter(deal__sender_id=actor.pk).values_list("deal__sender_id", flat=True).first()
     refuse_own_subject(actor.pk, sender)
@@ -249,22 +255,32 @@ def reveal_profile(*, actor, reference, reason=""):
     elif profile.evidence_id:
         _require_document(profile)
     values = {}
-    for field in ("first_name", "last_name", "ccp_number", "ccp_key", "rip"):
-        context = dict(
-            model="DzdPayoutProfileRevision",
-            record=profile.public_reference,
-            field=field,
-        )
-        try:
-            values[field] = decrypt(getattr(profile, field + "_encrypted"), **context)
-        except ValidationError:
-            if field != "rip":
-                raise
-            # H1 historical envelopes retain their authenticated field label.
-            # New writes always use RIP; neither path accepts unauthenticated data.
+    if profile.currency == "EUR":
+        for field in ("first_name", "last_name", "iban", "bic", "bank_name"):
             values[field] = decrypt(
-                profile.rip_encrypted, **{**context, "field": "nip"}
+                getattr(profile, field + "_encrypted"),
+                model="DzdPayoutProfileRevision",
+                record=profile.public_reference,
+                field=field,
             )
+        values["bank_country"] = profile.bank_country
+    else:
+        for field in ("first_name", "last_name", "ccp_number", "ccp_key", "rip"):
+            context = dict(
+                model="DzdPayoutProfileRevision",
+                record=profile.public_reference,
+                field=field,
+            )
+            try:
+                values[field] = decrypt(getattr(profile, field + "_encrypted"), **context)
+            except ValidationError:
+                if field != "rip":
+                    raise
+                # H1 historical envelopes retain their authenticated field label.
+                # New writes always use RIP; neither path accepts unauthenticated data.
+                values[field] = decrypt(
+                    profile.rip_encrypted, **{**context, "field": "nip"}
+                )
     record_admin_action(
         actor=actor, action="payout_profile.revealed", target=profile, reason=reason,
         before={"revealed": False}, after={"revealed": True},

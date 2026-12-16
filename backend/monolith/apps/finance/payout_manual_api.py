@@ -131,8 +131,11 @@ def projection(payout):
         "reference": str(payout.public_reference),
         "state_version": payout.state_version,
         "status": payout.status,
+        "currency": payout.payout_currency,
         "eur_cents": payout.amount_eur_cents,
-        "dzd_amount": payout.payout_amount_minor,
+        "payout_amount_minor": payout.payout_amount_minor,
+        "payout_amount_exponent": payout.payout_amount_exponent,
+        "dzd_amount": payout.payout_amount_minor if payout.payout_currency == "DZD" else None,
         "fx_rate_micros": payout.fx_rate_micros,
         "instruction_revision": attempt.sequence if attempt else None,
         "operator": attempt.operator_id if attempt else None,
@@ -142,6 +145,12 @@ def projection(payout):
         "profile": str(profile.public_reference) if profile else None,
         "ccp_last_four": profile.ccp_last_four if profile else None,
         "rip_last_four": profile.rip_last_four if profile else None,
+        "iban_last_four": (
+            profile.iban_last_four if profile and profile.currency == "EUR" else None
+        ),
+        "bank_country": (
+            profile.bank_country if profile and profile.currency == "EUR" else None
+        ),
         "proof": str(profile.evidence.public_reference)
         if profile and profile.evidence_id
         else None,
@@ -188,7 +197,9 @@ class ManualDetailView(StaffSessionMixin, ProfileView):
         )
         response = Response(
             projection(
-                Payout.objects.get(pk=pk, method="manual", payout_currency="DZD")
+                Payout.objects.get(
+                    pk=pk, method="manual", payout_currency__in=("DZD", "EUR")
+                )
             )
         )
         response["Cache-Control"] = "no-store, private"

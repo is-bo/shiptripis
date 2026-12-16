@@ -135,6 +135,10 @@ class ApiErrorCode {
   );
   static const productRequestRetired = ApiErrorCode('product_request_retired');
 
+  static const manualEurPayoutsDisabled = ApiErrorCode(
+    'manual_eur_payouts_disabled',
+  );
+
   // ---------------------------------------------------------------------------
   // Request / journey lifecycle
   // ---------------------------------------------------------------------------

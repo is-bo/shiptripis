@@ -99,6 +99,17 @@
     </section>
   </div>
 
+  <section class="st-card" id="st-settings-payout">
+    <p class="st-eyebrow">Payouts</p>
+    <h2>Manual euro payouts</h2>
+    <p>Travelers whose bank is in a supported country outside Stripe Connect can receive their EUR earnings by manual bank transfer, paid by staff and recorded with a receipt. Switching this off stops new manual euro setups and new funding onto a manual euro method; staff can still pay out already-funded manual euro payouts.</p>
+    <form method="post" action="#st-settings-payout" class="st-form">{% csrf_token %}
+      <input type="hidden" name="action" value="payout">
+      {{ payout_form.as_p }}
+      {% if may_manage %}<div class="st-split-actions"><button type="submit">Save payout settings</button></div>{% endif %}
+    </form>
+  </section>
+
   <section class="st-card" id="st-settings-retention">
     <p class="st-eyebrow">Privacy</p>
     <h2>Data retention</h2>

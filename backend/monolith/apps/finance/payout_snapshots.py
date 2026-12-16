@@ -147,6 +147,13 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None):
     method = choose_method(methods, provider)
     if method is None:
         raise FundingRefused("payment_currency_not_accepted", "The traveler does not accept this payment currency.")
+    if method.currency == "EUR" and method.method == "manual":
+        from .payout_manual_eur import manual_eur_enabled
+
+        if not manual_eur_enabled():
+            raise FundingRefused(
+                "manual_eur_payouts_disabled", "Manual euro payouts are disabled."
+            )
 
     credit = order.credited_eur_cents
     credit_sources = [attempt for attempt in sources if attempt.order_id == order.credit_source_id]
@@ -248,10 +255,14 @@ def create_snapshot(*, deal_id, traveler_id, amount_eur_cents, order=None, route
     version = method.current_version
     if version and (version.method_id != method.pk or version.currency != method.currency):
         version = None
+    if version and version.rail != ("manual" if method.method == "manual" else "stripe_transfer"):
+        version = None
     profile = version.dzd_profile_revision if version else None
     if profile and profile.method_id != method.pk:
         profile = None
     account = version.stripe_account if version else None
+    rail = version.rail if version else ("manual" if method.method == "manual" else "stripe_transfer")
+    payout_method = "manual" if rail == "manual" else "stripe_transfer"
     amount = amount_eur_cents
     block = "" if version and method.status == "ready" else "payout_setup_required"
     values = dict(
@@ -266,7 +277,7 @@ def create_snapshot(*, deal_id, traveler_id, amount_eur_cents, order=None, route
         funding_provider_snapshot=source.provider,
         provider_mode=source.provider_mode,
         state_version=1,
-        method="manual" if method.currency == "DZD" else "stripe_transfer",
+        method=payout_method,
         payout_currency=method.currency,
         payout_amount_exponent=CURRENCY_EXPONENTS[method.currency],
         method_version=version,
@@ -274,7 +285,7 @@ def create_snapshot(*, deal_id, traveler_id, amount_eur_cents, order=None, route
         stripe_account=account,
         dzd_profile_revision=profile,
     )
-    if method.currency == "EUR":
+    if payout_method == "stripe_transfer":
         if account and (
             account.traveler_id != traveler_id or account.provider_mode != source.provider_mode
         ):
@@ -284,6 +295,11 @@ def create_snapshot(*, deal_id, traveler_id, amount_eur_cents, order=None, route
             not account or not account.active or not account.payouts_enabled
             or account.transfers_status != "active" or not account.eur_bank_present
         ):
+            block = "payout_setup_required"
+    elif method.currency == "EUR":
+        from .payout_manual_profiles import approved_profile
+
+        if not approved_profile(profile):
             block = "payout_setup_required"
     else:
         from .payout_manual_profiles import approved_profile

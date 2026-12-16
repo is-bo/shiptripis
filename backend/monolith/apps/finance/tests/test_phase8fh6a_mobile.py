@@ -610,12 +610,17 @@ def test_f1_an_empty_allowlist_closes_eur_with_its_own_reason(connect, code):
     eur = body["eur"]
     assert eur["unavailable_reason"] == code
     assert eur["available_actions"] == [] and eur["supported_countries"] == []
-    assert eur["supported"] is False and eur["selectable"] is False
-    assert body["setup"]["preference_options"] == ["dzd_only"]
+    assert eur["supported"] is False
+    # Manual EUR countries remain open even when the Stripe rail has none, so
+    # the EUR preference is still selectable for manual bank transfer.
+    assert eur["manual_countries"] == ["AE", "TR", "CN", "QA", "SA", "MA", "TN"]
+    assert eur["selectable"] is True
+    assert body["setup"]["preference_options"] == ["eur_only", "dzd_only", "both"]
     for response in refused:
         assert response.status_code == 409, response.data
         assert response.data["code"] == code
         assert response.data["supported_countries"] == []
+        assert response.data["manual_countries"] == ["AE", "TR", "CN", "QA", "SA", "MA", "TN"]
         assert response.data["alternative"] == {"currency": "DZD", "rail": "manual"}
     assert after == before
 
@@ -688,7 +693,7 @@ def test_f1_dzd_setup_works_while_eur_is_switched_off(configured_h4):
             client.post("/api/payouts/methods/stripe/onboarding", {"country": "FR"}, format="json"),
         ]
     assert body["eur"]["unavailable_reason"] == "stripe_connect_unavailable"
-    assert body["setup"]["preference_options"] == ["dzd_only"]
+    assert body["setup"]["preference_options"] == ["eur_only", "dzd_only", "both"]
     assert body["dzd"]["available_actions"] == ["configure_dzd"]
     assert chosen.status_code == 200 and proof.status_code == 201
     assert submitted.status_code == 201, submitted.data
@@ -718,10 +723,10 @@ def test_f1_saved_preferences_stay_visible_after_a_switch_change(configured_h4):
         body = summary(client)
         kept = preference(client, "both", eur=revisions["EUR"], dzd=revisions["DZD"], country="")
     assert body["preference"] == "both"
-    assert body["eur"]["selectable"] is False
+    assert body["eur"]["selectable"] is True
     assert body["eur"]["unavailable_reason"] == "stripe_connect_no_countries"
-    assert body["setup"]["preference_options"] == ["dzd_only"]
-    # The read and the write agree: keeping EUR needs an open account country.
+    assert body["setup"]["preference_options"] == ["eur_only", "dzd_only", "both"]
+    # The read and the write agree: keeping an empty country is never accepted.
     assert kept.status_code == 409 and kept.data["code"] == "stripe_connect_no_countries"
     with override_settings(**OFF):
         body = summary(client)

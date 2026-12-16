@@ -26,6 +26,7 @@ from .connect_webhooks import StripeConnectWebhookView
 from .payout_profile_api import (
     PayoutMethodsView,
     DzdProfileView,
+    EurManualProfileView,
     PayoutIdentityReviewView,
 )
 from .payout_account_api import (
@@ -72,6 +73,11 @@ urlpatterns = [
     ),
     path("payouts/methods", PayoutMethodsView.as_view(), name="payout-methods"),
     path("payouts/profiles/dzd", DzdProfileView.as_view(), name="payout-dzd-profile"),
+    path(
+        "payouts/profiles/eur-manual",
+        EurManualProfileView.as_view(),
+        name="payout-eur-manual-profile",
+    ),
     # H2 Stripe Connect setup. Every one of these is owner-scoped from the
     # authenticated user; none accepts a connected-account id as input.
     path(

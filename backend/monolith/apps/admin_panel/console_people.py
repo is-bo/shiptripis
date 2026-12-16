@@ -474,7 +474,7 @@ def _payout_readiness(person):
     }
     preference = {
         "both": "EUR and DZD",
-        "eur_only": "EUR (Stripe)",
+        "eur_only": "EUR (Stripe or manual)",
         "dzd_only": "DZD (Algerian CCP)",
         None: "Not chosen",
     }[summary["preference"]]
@@ -572,7 +572,7 @@ def build_overview(request, person, caps, header, source):
     if review and review["bucket"] == "waiting":
         attention.append({
             "label": "Payout method waiting for approval",
-            "detail": "Submitted DZD payout details need review.",
+            "detail": "Submitted payout details need review.",
             "url": review["url"], "tone": "bad",
         })
     if header["kyc"]["state"] == "pending" and caps("view_kyc"):
@@ -1119,14 +1119,17 @@ def build_payouts(request, person, caps, header, source):
         page = _page(request, queryset)
         rows = []
         for payout in page.object_list:
-            manual_dzd = payout.method == Payout.Method.MANUAL and payout.payout_currency == "DZD"
-            rail = "Manual DZD transfer" if manual_dzd else payout.get_method_display()
+            manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
+            rail = (
+                f"Manual {payout.payout_currency} transfer"
+                if manual else payout.get_method_display()
+            )
             settlement = (
                 format_minor_amount(payout.payout_amount_minor, payout.payout_amount_exponent or 0, payout.payout_currency)
                 if payout.payout_currency and payout.payout_currency != "EUR" else ""
             )
             receipt = "—"
-            if manual_dzd:
+            if manual:
                 receipt = (
                     "Transfer confirmed" if payout.confirmed_receipts
                     else "Receipt attached" if payout.receipts else "No receipt yet"
@@ -1359,7 +1362,7 @@ AUDIT_RECORDS = {
     "accounts.user": "Account",
     "kyc.kycsubmission": "ID submission",
     "finance.travelerpayoutmethod": "Payout method",
-    "finance.dzdpayoutprofilerevision": "DZD payout details",
+    "finance.dzdpayoutprofilerevision": "Manual payout details",
     "finance.payoutidentityattestation": "Identity confirmation",
     "finance.payoutidentityreviewassignment": "Identity check",
     "finance.payoutevidence": "Payout document",

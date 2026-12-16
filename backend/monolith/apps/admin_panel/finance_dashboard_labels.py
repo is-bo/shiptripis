@@ -37,6 +37,7 @@ PROVIDERS = {"stripe": "Stripe", "chargily": "Chargily"}
 RAILS = {
     "stripe_eur": "Stripe EUR transfer",
     "manual_dzd": "Manual DZD transfer",
+    "manual_eur": "Manual EUR transfer",
     "legacy_unclassified": "Unclassified rail",
 }
 
@@ -48,6 +49,10 @@ RAIL_HELP = {
     "manual_dzd": (
         "A person at Wassla sends Algerian dinars by hand, against a "
         "settlement amount frozen when the instruction was created."
+    ),
+    "manual_eur": (
+        "A person at Wassla sends euros by international bank transfer from "
+        "the platform account, with Wassla paying the sending fee (SHA)."
     ),
     "legacy_unclassified": (
         "Awards created before the rail was stored as a frozen method and "

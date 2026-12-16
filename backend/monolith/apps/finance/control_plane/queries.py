@@ -287,6 +287,9 @@ class Queries:
                     When(
                         method="manual", payout_currency="DZD", then=Value("manual_dzd")
                     ),
+                    When(
+                        method="manual", payout_currency="EUR", then=Value("manual_eur")
+                    ),
                     default=Value("legacy_unclassified"),
                     output_field=CharField(),
                 ),
@@ -363,15 +366,23 @@ class Queries:
                     then=Value("failed_or_returned"),
                 ),
                 When(status__in=("blocked", "failed"), then=Value("blocked_or_failed")),
-                When(rail="manual_dzd", status="sent", then=Value("transfer_sent")),
                 When(
-                    rail="manual_dzd",
+                    rail__in=("manual_dzd", "manual_eur"),
+                    status="sent",
+                    then=Value("transfer_sent"),
+                ),
+                When(
+                    rail__in=("manual_dzd", "manual_eur"),
                     status="processing",
                     then=Value("transfer_processing"),
                 ),
-                When(rail="manual_dzd", has_prepared=True, then=Value("claimed")),
                 When(
-                    rail="manual_dzd",
+                    rail__in=("manual_dzd", "manual_eur"),
+                    has_prepared=True,
+                    then=Value("claimed"),
+                ),
+                When(
+                    rail__in=("manual_dzd", "manual_eur"),
                     status__in=("eligible", "scheduled"),
                     then=Value("waiting_for_finance"),
                 ),
@@ -396,7 +407,11 @@ class Queries:
         if scope.provider:
             rows = rows.filter(**{scope.provider + "_source": True})
         if scope.rail:
-            rows = rows.filter(rail=scope.rail)
+            rows = rows.filter(
+                rail__in=("manual_dzd", "manual_eur")
+                if scope.rail == "manual"
+                else (scope.rail,)
+            )
         if scope.currency:
             rows = rows.filter(payout_currency=scope.currency)
         if scope.state:

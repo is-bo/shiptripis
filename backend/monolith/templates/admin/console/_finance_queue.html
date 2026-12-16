@@ -36,6 +36,9 @@
         {% if manual and row.dzd %}
           <span class="st-money st-row-lead">{{ row.dzd }}</span>
           <span class="st-row-basis">{{ row.eur }} canonical</span>
+        {% elif manual and row.send_eur %}
+          <span class="st-money st-row-lead">{{ row.send_eur }}</span>
+          <span class="st-row-basis">{{ row.method }} &middot; {{ row.eur }} canonical</span>
         {% else %}
           <span class="st-money st-row-lead">{{ row.eur }}</span>
           {% if not manual %}<span class="st-row-basis">{{ row.method }}</span>{% endif %}
