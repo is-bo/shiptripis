@@ -80,7 +80,7 @@ Independent review of `a68299cf` complete. All 21 review items passed CI, includ
 
 ## Review of 52126f36 (taken over by Claude from Astra on 2026-12-14)
 
-Eight problems from the latest independent review. One PR each into `next-phase`; #190 merges last.
+Eight problems from the latest independent review, plus A9 for the four follow-ups of the final combined review. One PR each into `next-phase`.
 
 - [x] A1. Keep pending payout deadlines when the sweep runs (#191)
 - [x] A5. Recover the agreed pickup of older deals at funding (#192)
@@ -90,3 +90,4 @@ Eight problems from the latest independent review. One PR each into `next-phase`
 - [x] A3. Surface bank payouts Stripe created but we could not bind (#196)
 - [x] A6. Apply the member no-show window to staff (#197)
 - [x] A8. Merge the mobile design system with Bold Text intact (#190)
+- [x] A9. Release payout holds from the Stripe payout page and keep stuck payouts visible (#199)

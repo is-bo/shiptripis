@@ -1,5 +1,9 @@
 # Waçla V1 Implementation Status
 
+## Release payout holds from the Stripe payout page and keep stuck payouts visible (2026-12-16)
+
+See the [phase record](PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md).
+
 ## Merge the mobile design system with Bold Text intact (2026-12-15)
 
 See the [phase record](PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md).

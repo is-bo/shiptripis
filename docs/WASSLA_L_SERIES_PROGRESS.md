@@ -135,6 +135,7 @@ Nothing below is deployed yet; the live server runs `5ee8cd2`. Second passes are
 | Review A3 | Surface bank payouts Stripe created but we could not bind | Claude | | merged | `codex/surface-bank-binding-failures` | #196 | `92641f59` | `docs/PHASE_FINAL_UNBOUND_BANK_PAYOUTS.md` |
 | Review A6 | Apply the member no-show window to staff | Claude | | merged | `codex/enforce-staff-no-show-window` | #197 | `1c4b074d` | `docs/PHASE_FINAL_STAFF_NO_SHOW_WINDOW.md` |
 | Review A8 | Merge the mobile design system with Bold Text intact | Claude | | merged | `ui/wassla-design-system` | #190 | `df1dcd88` | `docs/PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md` |
+| Review A9 | Release payout holds from the Stripe payout page and keep stuck payouts visible | Claude | | merged | `codex/review-followups` | #199 | `ebe8a137` | `docs/PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md` |
 
 **Parked on 2026-11-13 (Ismail's decision, plan 5.1e).** Wassla now targets fast delivery: urgent
 parcels, mostly on flights and drives made the same day. These packages are not part of this build and
