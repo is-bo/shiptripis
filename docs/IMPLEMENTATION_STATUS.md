@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Stripe payouts: Portugal joins France, Germany and Spain (2026-12-16)
+
+- `CONNECT_COUNTRY_CEILING` is now FR, DE, ES, PT. Portugal banks in euros, so nothing else in the
+  payout path changes. The deployment still lists its own countries in
+  `STRIPE_CONNECT_ALLOWED_COUNTRIES`; PT must be added there (and in the Stripe dashboard's Connect
+  countries) at the next deploy. The payout screen names countries with the shared
+  `countryDisplayName` instead of its own four-country copy.
+
 ## Release payout holds from the Stripe payout page and keep stuck payouts visible (2026-12-16)
 
 See the [phase record](PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md).
