@@ -1,4 +1,4 @@
-"""Complete the destination of a funded payout that had no DZD profile yet."""
+"""Complete the destination of a funded payout that had no manual profile yet."""
 
 from django.db import transaction
 from django.db import models
@@ -28,7 +28,7 @@ def setup_required_payouts():
     return Payout.objects.filter(
         snapshot_version__gt=0,
         method="manual",
-        payout_currency="DZD",
+        payout_currency__in=("DZD", "EUR"),
         block_reason="payout_setup_required",
         status__in=("blocked", "not_eligible"),
         method_version_id__isnull=False,
@@ -54,16 +54,20 @@ def pending_setup_rechecks():
 
 def initial_setup_reason(payout, method):
     """A stable, non-sensitive refusal code for dry runs and locked writes."""
+    from .payout_manual_eur import MANUAL_EUR_COUNTRIES
+
     old = payout.active_instruction_version
+    currency = payout.payout_currency
     if (
         payout.snapshot_version < 1
         or payout.provider_mode not in ("test", "live")
         or not payout.funding_attempt_id
         or payout.funding_attempt.provider_mode != payout.provider_mode
-        or not payout.fx_rate_micros
+        or (currency == "DZD" and not payout.fx_rate_micros)
+        or (currency == "EUR" and payout.fx_rate_micros is not None)
         or payout.payout_amount_minor is None
         or payout.method != "manual"
-        or payout.payout_currency != "DZD"
+        or currency not in ("DZD", "EUR")
         or payout.block_reason != "payout_setup_required"
         or payout.status not in ("blocked", "not_eligible")
         or not old
@@ -71,10 +75,10 @@ def initial_setup_reason(payout, method):
         or payout.dzd_profile_revision_id is not None
         or old.dzd_profile_revision_id is not None
         or old.rail != "manual"
-        or old.currency != "DZD"
+        or old.currency != currency
         or old.method_id != method.pk
         or method.traveler_id != payout.traveler_id
-        or method.currency != "DZD"
+        or method.currency != currency
         or method.method != "manual"
     ):
         return "not_initial_setup_placeholder"
@@ -94,11 +98,19 @@ def initial_setup_reason(payout, method):
         or version.method_id != method.pk
         or version.sequence <= old.sequence
         or version.rail != "manual"
-        or version.currency != "DZD"
-        or version.country != "DZ"
+        or version.currency != currency
+        or (
+            currency == "DZD"
+            and version.country != "DZ"
+        )
+        or (
+            currency == "EUR"
+            and version.country not in MANUAL_EUR_COUNTRIES
+        )
         or version.policy_version != POLICY_VERSION
         or not version.dzd_profile_revision_id
         or version.dzd_profile_revision.method_id != method.pk
+        or version.dzd_profile_revision.currency != currency
         or version.created_by_id != payout.traveler_id
         or version.source != "traveler"
         or not payout.snapshot_at

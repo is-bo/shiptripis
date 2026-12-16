@@ -32,8 +32,10 @@ enum EurPayoutState {
   notConfigured('not_configured'),
   setupRequired('setup_required'),
   pendingVerification('pending_verification'),
+  pendingReview('pending_review'),
   ready('ready'),
   needsAttention('needs_attention'),
+  inactive('inactive'),
   unknown('');
 
   const EurPayoutState(this.wire);
@@ -43,8 +45,10 @@ enum EurPayoutState {
     'not_configured' => notConfigured,
     'setup_required' => setupRequired,
     'pending_verification' => pendingVerification,
+    'pending_review' => pendingReview,
     'ready' => ready,
     'needs_attention' => needsAttention,
+    'inactive' => inactive,
     _ => unknown,
   };
 }
@@ -107,6 +111,7 @@ enum PayoutDisplayState {
 enum PayoutRail {
   stripeEur('stripe_eur'),
   manualDzd('manual_dzd'),
+  manualEur('manual_eur'),
   unavailable('unavailable'),
   unknown('');
 
@@ -116,9 +121,45 @@ enum PayoutRail {
   static PayoutRail parse(String? raw) => switch (raw) {
     'stripe_eur' => stripeEur,
     'manual_dzd' => manualDzd,
+    'manual_eur' => manualEur,
     'unavailable' => unavailable,
     _ => unknown,
   };
+}
+
+/// EUR EUR manual bank-details profile summary. Full credentials never leave
+/// the server after submission.
+class EurManualProfileSummary {
+  const EurManualProfileSummary({
+    required this.reference,
+    required this.reviewState,
+    this.ibanLastFour,
+    this.bankCountry,
+    this.submittedAt,
+  });
+
+  factory EurManualProfileSummary.fromJson(Map<String, dynamic> json) =>
+      EurManualProfileSummary(
+        reference: readText(json['reference']),
+        reviewState: readText(json['review_state']),
+        ibanLastFour: _maskedTail(json['iban_last_four']),
+        bankCountry: readString(json['bank_country']),
+        submittedAt: readDate(json['submitted_at']),
+      );
+
+  static EurManualProfileSummary? maybe(Object? raw) {
+    final json = readObject(raw);
+    return json == null ? null : EurManualProfileSummary.fromJson(json);
+  }
+
+  static String? _maskedTail(Object? raw) =>
+      raw is String && RegExp(r'^[A-Za-z0-9]{1,4}$').hasMatch(raw) ? raw : null;
+
+  final String reference;
+  final String reviewState;
+  final String? ibanLastFour;
+  final String? bankCountry;
+  final DateTime? submittedAt;
 }
 
 /// Masked DZD profile summary. Full credentials are never exposed after submission.
@@ -163,6 +204,9 @@ class EurPayoutMethod {
     required this.supported,
     required this.availableActions,
     required this.supportedCountries,
+    this.rail = 'stripe_connect',
+    this.manualCountries = const [],
+    this.profile,
     this.blockingReason,
     this.country,
     this.countrySupported,
@@ -171,27 +215,32 @@ class EurPayoutMethod {
     this.checkedAt,
   });
 
-  factory EurPayoutMethod.fromJson(Map<String, dynamic> json) =>
-      EurPayoutMethod(
-        state: EurPayoutState.parse(readString(json['state'])),
-        ready: readBool(json['ready']),
-        supported: readBool(json['supported']),
-        blockingReason: readString(json['blocking_reason']),
-        country: readString(json['country']),
-        countrySupported: json['country_supported'] as bool?,
-        accountCountry: readString(json['account_country']),
-        unavailableReason: readString(json['unavailable_reason']),
-        checkedAt: readDate(json['checked_at']),
-        availableActions:
-            (json['available_actions'] as List<dynamic>? ?? const [])
-                .map((e) => e.toString())
-                .where((s) => s.isNotEmpty)
-                .toList(growable: false),
-        supportedCountries:
-            (json['supported_countries'] as List<dynamic>? ?? const [])
-                .map((e) => e.toString())
-                .toList(growable: false),
-      );
+  factory EurPayoutMethod.fromJson(
+    Map<String, dynamic> json,
+  ) => EurPayoutMethod(
+    state: EurPayoutState.parse(readString(json['state'])),
+    ready: readBool(json['ready']),
+    supported: readBool(json['supported']),
+    rail: readString(json['rail']) ?? 'stripe_connect',
+    blockingReason: readString(json['blocking_reason']),
+    country: readString(json['country']),
+    countrySupported: json['country_supported'] as bool?,
+    accountCountry: readString(json['account_country']),
+    unavailableReason: readString(json['unavailable_reason']),
+    checkedAt: readDate(json['checked_at']),
+    profile: EurManualProfileSummary.maybe(json['profile']),
+    availableActions: (json['available_actions'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .where((s) => s.isNotEmpty)
+        .toList(growable: false),
+    supportedCountries:
+        (json['supported_countries'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString())
+            .toList(growable: false),
+    manualCountries: (json['manual_countries'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList(growable: false),
+  );
 
   static EurPayoutMethod? maybe(Object? raw) {
     final json = readObject(raw);
@@ -201,16 +250,24 @@ class EurPayoutMethod {
   final EurPayoutState state;
   final bool ready;
   final bool supported;
+  final String rail;
   final String? blockingReason;
   final String? country;
   final bool? countrySupported;
   final String? accountCountry;
   final String? unavailableReason;
   final DateTime? checkedAt;
+  final EurManualProfileSummary? profile;
   final List<String> availableActions;
   final List<String> supportedCountries;
+  final List<String> manualCountries;
 
   bool can(String action) => availableActions.contains(action);
+
+  bool get isManual => rail == 'manual';
+
+  bool get canEditManualProfile =>
+      can('configure_eur_manual') || can('replace_eur_manual_profile');
 }
 
 /// DZD payout method status from `GET /api/payouts/methods`.

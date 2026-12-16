@@ -193,16 +193,29 @@ class PayoutEvidence(ImmutableRecord):
 
 
 class DzdPayoutProfileRevision(ImmutableRecord):
+    """One immutable manual-payout profile revision (DZD postal or EUR bank).
+
+    The historical class and table name are kept; `currency` tells the two
+    account shapes apart and the check constraint keeps each row exclusively
+    one shape.
+    """
+
     public_reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     method = protected("finance.TravelerPayoutMethod", related_name="dzd_revisions")
     sequence = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3, default="DZD")
     first_name_encrypted = models.TextField()
     last_name_encrypted = models.TextField()
-    ccp_number_encrypted = models.TextField()
-    ccp_key_encrypted = models.TextField()
-    rip_encrypted = models.TextField()
-    ccp_last_four = models.CharField(max_length=4)
-    rip_last_four = models.CharField(max_length=4)
+    ccp_number_encrypted = models.TextField(blank=True, default="")
+    ccp_key_encrypted = models.TextField(blank=True, default="")
+    rip_encrypted = models.TextField(blank=True, default="")
+    ccp_last_four = models.CharField(max_length=4, blank=True, default="")
+    rip_last_four = models.CharField(max_length=4, blank=True, default="")
+    bank_country = models.CharField(max_length=2, blank=True, default="")
+    iban_encrypted = models.TextField(blank=True, default="")
+    bic_encrypted = models.TextField(blank=True, default="")
+    bank_name_encrypted = models.TextField(blank=True, default="")
+    iban_last_four = models.CharField(max_length=4, blank=True, default="")
     account_fingerprint = models.CharField(max_length=64, db_index=True)
     evidence = optional(PayoutEvidence)
     identity_attestation = optional(PayoutIdentityAttestation)
@@ -214,7 +227,34 @@ class DzdPayoutProfileRevision(ImmutableRecord):
         constraints = [
             models.UniqueConstraint(
                 fields=["method", "sequence"], name="fin_dzd_profile_sequence"
-            )
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    currency="DZD",
+                    bank_country="",
+                    iban_encrypted="",
+                    bic_encrypted="",
+                    bank_name_encrypted="",
+                    iban_last_four="",
+                )
+                & ~Q(ccp_number_encrypted="")
+                & ~Q(ccp_key_encrypted="")
+                & ~Q(rip_encrypted="")
+                | Q(
+                    currency="EUR",
+                    ccp_number_encrypted="",
+                    ccp_key_encrypted="",
+                    rip_encrypted="",
+                    ccp_last_four="",
+                    rip_last_four="",
+                )
+                & ~Q(bank_country="")
+                & ~Q(iban_encrypted="")
+                & ~Q(bic_encrypted="")
+                & ~Q(bank_name_encrypted="")
+                & ~Q(iban_last_four=""),
+                name="fin_manual_profile_currency_fields",
+            ),
         ]
 
 
@@ -256,7 +296,11 @@ class PayoutMethodVersion(ImmutableRecord):
                 fields=["method", "sequence"], name="fin_method_version_sequence"
             ),
             models.CheckConstraint(
-                condition=Q(rail="manual", currency="DZD", stripe_account__isnull=True)
+                condition=Q(
+                    rail="manual",
+                    currency__in=["DZD", "EUR"],
+                    stripe_account__isnull=True,
+                )
                 | Q(
                     rail="stripe_transfer",
                     currency="EUR",
@@ -387,7 +431,7 @@ class PayoutAttempt(models.Model):
                 condition=Q(amount_eur_cents__gt=0), name="fin_payout_attempt_positive"
             ),
             models.CheckConstraint(
-                condition=Q(rail="manual", currency="DZD")
+                condition=Q(rail="manual", currency__in=["DZD", "EUR"])
                 | Q(rail="stripe_transfer", currency="EUR"),
                 name="fin_payout_attempt_pairing",
             ),

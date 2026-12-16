@@ -133,6 +133,7 @@ from .console_forms import (
     PaymentAttentionResolutionForm,
     PaymentDispositionForm,
     PaymentReconcileForm,
+    PayoutSettingsForm,
     PricingSettingsForm,
     ProviderSettingsForm,
     RefundRequestForm,
@@ -2765,7 +2766,8 @@ def _payout_readiness(payout, *, holds: int) -> tuple[str, str, bool]:
 
     from .console_manual_presenter import BLOCK_REASONS
 
-    manual = payout.method == Payout.Method.MANUAL and payout.payout_currency == "DZD"
+    manual = payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
+    manual_label = f"Manual {payout.payout_currency} transfer"
     if holds:
         return (
             "On hold",
@@ -2785,7 +2787,7 @@ def _payout_readiness(payout, *, holds: int) -> tuple[str, str, bool]:
     if payout.status == Payout.Status.ELIGIBLE:
         return (
             "Ready - claim and send" if manual else "Ready for settlement",
-            "Manual DZD transfer" if manual else "Awaiting the payout rail",
+            manual_label if manual else "Awaiting the payout rail",
             manual,
         )
     if payout.status == Payout.Status.SCHEDULED:
@@ -2845,8 +2847,8 @@ def payouts(request):
         # The rail, not the enum: "Manual settlement" is equally true of a legacy
         # EUR payout, and the operator's next move there is a different one.
         rail = (
-            "Manual DZD transfer"
-            if payout.method == Payout.Method.MANUAL and payout.payout_currency == "DZD"
+            f"Manual {payout.payout_currency} transfer"
+            if payout.method == Payout.Method.MANUAL and payout.payout_currency in ("DZD", "EUR")
             else payout.get_method_display()
         )
         settlement = (
@@ -3101,7 +3103,7 @@ def payout_detail(request, pk: int):
             "may_act": has_admin_permission(request.user, "settle_payouts")
             and payout.status == Payout.Status.ELIGIBLE
             and payout.method == Payout.Method.MANUAL
-            and payout.payout_currency != "DZD",
+            and payout.payout_currency not in ("DZD", "EUR"),
             "may_refresh": bool(stripe_panel)
             and has_admin_permission(request.user, "reconcile_finance"),
             "may_retry_bank": has_admin_permission(request.user, "retry_payouts")
@@ -3719,6 +3721,15 @@ def business_settings(request):
         initial=initial["providers"],
         auto_id="id_providers_%s",
     )
+    payout_form = PayoutSettingsForm(
+        request.POST if action == "payout" else None,
+        initial={
+            "manual_eur_enabled": bool(
+                _dig(active.policy, "payments.payout.manual_eur_enabled")
+            )
+        },
+        auto_id="id_payout_%s",
+    )
     try:
         days = parse_retention_days(active.policy)
     except InvalidRetentionPolicy:
@@ -3768,6 +3779,7 @@ def business_settings(request):
             boost_form,
             fx_form,
             provider_form,
+            payout_form,
             retention_form,
             marketplace_form,
             helper_form,
@@ -3971,6 +3983,25 @@ def business_settings(request):
                     "admin_console:settings",
                     fragment="st-settings-providers",
                 )
+            if action == "payout" and payout_form.is_valid():
+                _save_settings_revision(
+                    request,
+                    path_updates={
+                        "payments.payout.manual_eur_enabled": payout_form.cleaned_data[
+                            "manual_eur_enabled"
+                        ],
+                    },
+                    commission_rate_bps=None,
+                    reason=payout_form.cleaned_data["reason"],
+                )
+                messages.success(
+                    request, "Payout settings were saved as a new audited version."
+                )
+                return admin_redirect(
+                    request,
+                    "admin_console:settings",
+                    fragment="st-settings-payout",
+                )
         except Exception as exc:
             _operation_error(request, "Business settings change", exc)
     active = get_active_business_settings()
@@ -4026,6 +4057,7 @@ def business_settings(request):
             "boost_form": boost_form,
             "fx_form": fx_form,
             "provider_form": provider_form,
+            "payout_form": payout_form,
             "retention_form": retention_form,
             "invalid_retention": not days,
             "marketplace_form": marketplace_form,

@@ -6819,6 +6819,192 @@ abstract class L {
   /// **'Refresh status'**
   String get payoutActionRefresh;
 
+  /// No description provided for @payoutEurManualTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'EUR payouts by bank transfer'**
+  String get payoutEurManualTitle;
+
+  /// No description provided for @payoutEurManualNotConfiguredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your bank details and bank document to receive EUR payouts by bank transfer.'**
+  String get payoutEurManualNotConfiguredBody;
+
+  /// No description provided for @payoutEurManualSetupRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit your bank details and bank document to enable EUR payouts.'**
+  String get payoutEurManualSetupRequiredBody;
+
+  /// No description provided for @payoutEurManualPendingReviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank details and bank document are being reviewed by our team.'**
+  String get payoutEurManualPendingReviewBody;
+
+  /// No description provided for @payoutEurManualReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank account is verified and ready for EUR payouts.'**
+  String get payoutEurManualReadyBody;
+
+  /// No description provided for @payoutEurManualNeedsAttentionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank details require attention before payouts can proceed.'**
+  String get payoutEurManualNeedsAttentionBody;
+
+  /// No description provided for @payoutEurManualCorrectionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank details need a correction. Submit them again with a clear bank document.'**
+  String get payoutEurManualCorrectionBody;
+
+  /// No description provided for @payoutEurManualRejectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This bank account was not accepted for payouts. Submit a different account in your own name.'**
+  String get payoutEurManualRejectedBody;
+
+  /// No description provided for @payoutEurManualInactiveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual EUR payouts are currently inactive for your account.'**
+  String get payoutEurManualInactiveBody;
+
+  /// No description provided for @payoutActionSetupEurManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up EUR bank transfer'**
+  String get payoutActionSetupEurManual;
+
+  /// No description provided for @payoutActionReplaceEurManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Update bank details'**
+  String get payoutActionReplaceEurManual;
+
+  /// No description provided for @payoutEurBankCountryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank country'**
+  String get payoutEurBankCountryLabel;
+
+  /// No description provided for @payoutEurManualIbanLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IBAN or account number'**
+  String get payoutEurManualIbanLabel;
+
+  /// No description provided for @payoutEurManualIbanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'IBAN, or 6 to 34 letters and digits where the country has no IBAN'**
+  String get payoutEurManualIbanHint;
+
+  /// No description provided for @payoutEurManualBicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'SWIFT/BIC'**
+  String get payoutEurManualBicLabel;
+
+  /// No description provided for @payoutEurManualBicHint.
+  ///
+  /// In en, this message translates to:
+  /// **'8 or 11 characters'**
+  String get payoutEurManualBicHint;
+
+  /// No description provided for @payoutEurManualBankNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank name'**
+  String get payoutEurManualBankNameLabel;
+
+  /// No description provided for @payoutEurManualDocumentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account document'**
+  String get payoutEurManualDocumentLabel;
+
+  /// No description provided for @payoutEurManualDocumentHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload a clear photo or PDF of a bank statement or account confirmation showing the account holder and IBAN or account number.'**
+  String get payoutEurManualDocumentHelper;
+
+  /// No description provided for @payoutEurManualDocumentAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload document'**
+  String get payoutEurManualDocumentAdd;
+
+  /// No description provided for @payoutEurManualDocumentReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace document'**
+  String get payoutEurManualDocumentReplace;
+
+  /// No description provided for @payoutEurManualFeeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla sends your earnings in euros by bank transfer and pays the sending fee. Your bank may charge a small fee to receive it.'**
+  String get payoutEurManualFeeNotice;
+
+  /// No description provided for @payoutEurManualReviewNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff check these details before your first payout.'**
+  String get payoutEurManualReviewNotice;
+
+  /// No description provided for @payoutEurManualScopeExplainer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your bank details and document are checked before your first manual EUR payout. Bank details apply to future payouts only.'**
+  String get payoutEurManualScopeExplainer;
+
+  /// No description provided for @payoutEurManualSubmitAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit bank details'**
+  String get payoutEurManualSubmitAction;
+
+  /// No description provided for @payoutEurManualSubmitSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank details submitted for review.'**
+  String get payoutEurManualSubmitSuccess;
+
+  /// No description provided for @payoutEurManualRevisionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your saved EUR payout information changed. Review this form before submitting it again.'**
+  String get payoutEurManualRevisionChanged;
+
+  /// No description provided for @payoutEurManualLastFourLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get payoutEurManualLastFourLabel;
+
+  /// No description provided for @payoutLegalCountryManualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Countries without Stripe payouts use manual bank transfer in euros.'**
+  String get payoutLegalCountryManualHint;
+
+  /// No description provided for @validationEurManualAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid IBAN or an account number of 6 to 34 letters and digits.'**
+  String get validationEurManualAccount;
+
+  /// No description provided for @validationEurManualBic.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an 8 or 11 character SWIFT/BIC.'**
+  String get validationEurManualBic;
+
   /// No description provided for @payoutDzdTitle.
   ///
   /// In en, this message translates to:
@@ -7076,6 +7262,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'CCP Transfer (DZD)'**
   String get payoutRailManualDzd;
+
+  /// No description provided for @payoutRailManualEur.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual bank transfer (EUR)'**
+  String get payoutRailManualEur;
 
   /// No description provided for @payoutRailUnavailable.
   ///

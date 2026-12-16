@@ -167,6 +167,15 @@ Traveler-app wording: Awaiting delivery, Protection period, Awaiting release, Pa
 - Marking paid writes the ledger entry discharging the traveler payable.
 <!-- src: finance/payout_manual.py, payout_profiles.py, payout_manual_profiles.py, console_manual_payout.py -->
 
+## How do manual EUR payouts work?
+- Travelers whose bank is in a country Stripe Connect cannot pay to (AE, TR, CN, QA, SA, MA, TN) can receive EUR earnings by manual bank transfer. The sender pays by card in EUR as usual; the money stays with Wassla and staff send the exact EUR amount by international bank transfer. There is no conversion and no FX snapshot.
+- Setup: the traveler chooses EUR payouts and a manual country, its `method` becomes `manual` (rail `manual`, currency EUR) while Stripe countries keep `stripe_connect`. They submit first and last name, bank country, IBAN (or a 6-34 character account number where the country has no IBAN, such as CN or MA), SWIFT/BIC, bank name and a bank account document (image or PDF, purpose `account_document`). The app states that Wassla pays the sending fee and the traveler's bank may charge a receiving fee.
+- Review uses the same "Payout method reviews" queue and the same approval, identity attestation, name comparison and audited reveal as DZD; EUR profiles show the bank document and mask only the last four of the IBAN/account. Revealing the holder, IBAN/account, SWIFT/BIC, bank name and bank country needs `view_payout_sensitive` and writes `payout_profile.revealed`.
+- The payment policy switch `payments.payout.manual_eur_enabled` (seeded true, editable in Business settings with audit) is read at the moment of the action. Off: new manual EUR setups and new funding onto a manual EUR method are refused with `manual_eur_payouts_disabled`; staff can still pay out already-funded manual EUR payouts.
+- Execution uses the same manual payout page and workflow as DZD (claim, start, receipt, settlement), but EUR is not gated by PAYOUT_DZD_EXECUTION_ENABLED. The instruction reads "Send by international bank transfer in EUR; Wassla pays its sending fee (SHA)". Amounts in the console show the euro figure with € and the DZD figure with DZD.
+- Funding accepts a manual EUR method for Stripe EUR payments; the snapshot stores method `manual`, currency EUR, exponent 2, no FX, the frozen profile revision, and blocks on `payout_setup_required` until the profile is approved. Stripe transfer execution never picks a manual EUR payout.
+<!-- src: finance/payout_profiles.py, payout_manual_eur.py, payout_snapshots.py, payout_manual.py, console_manual_payout.py, console_manual_presenter.py -->
+
 ## What is a payout identity check?
 Before a DZD profile can be approved, a reviewer with `attest_payout_identity` (Trust / Verification, Super Admin) must be assigned, and records the traveler's legal given and family names from an approved ID verification (KYC, not expired). Name comparison is only an aid: results consistent, review (alias/spelling/script difference) or mismatch; a human always decides. Only the attesting reviewer can revoke an attestation. If the ID expires or the attestation is revoked or replaced, the profile approval stops counting for new payouts (an already funded payout may keep its original approval unless revoked).
 <!-- src: finance/payout_profiles.py, payout_identity.py, payout_manual_profiles.py -->
@@ -177,7 +186,7 @@ All are in the console's Finance menu (path under the console).
 |---|---|---|
 | Overview (finance/dashboard) | Landing: liabilities, health, integrity | view_finance_summary + flag |
 | Payouts (finance/payouts-hub) | Payout queues | view_finance_summary + flag |
-| Manual DZD (finance/manual-dzd) | Dinar payouts waiting for a person | view_finance_summary + flag |
+| Manual DZD (finance/manual-dzd) | Manual DZD and EUR payouts waiting for a person | view_finance_summary + flag |
 | Payout method reviews (finance/payout-reviews) | DZD payout profile queue | review_payout_profiles (always shown) |
 | Refunds & disputes (finance/exceptions) | Refund and dispute exceptions | view_finance_summary + flag |
 | Reconciliation (finance/reconciliation) | Integrity checks | view_finance_summary + flag |

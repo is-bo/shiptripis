@@ -84,12 +84,27 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
     }
   }
 
+  List<String> _eurCountries(EurPayoutMethod? eur) {
+    if (eur == null) return const [];
+    return {
+      ...eur.supportedCountries,
+      ...eur.manualCountries,
+    }.toList(growable: false);
+  }
+
+  bool _isManualCountry(EurPayoutMethod? eur, String? country) {
+    if (eur == null || country == null) return false;
+    return eur.manualCountries.contains(country) &&
+        !eur.supportedCountries.contains(country);
+  }
+
   Future<String?> _legalCountry(EurPayoutMethod? eur) async {
-    if (eur == null || eur.supportedCountries.isEmpty) return null;
+    final countries = _eurCountries(eur);
+    if (eur == null || countries.isEmpty) return null;
     final existing = eur.country;
     if (existing != null &&
         eur.countrySupported == true &&
-        eur.supportedCountries.contains(existing)) {
+        countries.contains(existing)) {
       return existing;
     }
     final l = L.of(context);
@@ -100,9 +115,14 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         children: [
           Padding(
             padding: const EdgeInsets.all(AppSpace.md),
-            child: Text(l.payoutLegalCountryBody),
+            child: Text(
+              eur.manualCountries.isEmpty
+                  ? l.payoutLegalCountryBody
+                  : '${l.payoutLegalCountryBody}\n\n'
+                        '${l.payoutLegalCountryManualHint}',
+            ),
           ),
-          for (final country in eur.supportedCountries)
+          for (final country in countries)
             SimpleDialogOption(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpace.lg,
@@ -175,6 +195,9 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
         await _savePreference(repo, shown, choice, country);
         if (mounted && _ownsSession(session)) {
           ref.invalidate(payoutMethodsProvider);
+          if (_isManualCountry(shown.eur, country)) {
+            await context.pushNamed(Routes.eurManualProfileSetup);
+          }
         }
       });
 
@@ -207,10 +230,17 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
               if (!mounted || !_ownsSession(session)) return;
               ref.invalidate(payoutMethodsProvider);
             }
+            if (_isManualCountry(eur, country)) {
+              await context.pushNamed(Routes.eurManualProfileSetup);
+              return;
+            }
             final result = await repo.startStripeOnboarding(country: country);
             if (mounted && _ownsSession(session)) {
               await _openStripe(result.onboardingUrl, session);
             }
+          case 'configure_eur_manual':
+          case 'replace_eur_manual_profile':
+            await context.pushNamed(Routes.eurManualProfileSetup);
           case 'resume_eur_setup':
             final result = await repo.startStripeOnboarding();
             if (mounted && _ownsSession(session)) {
@@ -348,7 +378,8 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                   ),
                   const SizedBox(height: AppSpace.lg),
                 ],
-                if (widget.focus == PayoutRail.stripeEur &&
+                if ((widget.focus == PayoutRail.stripeEur ||
+                        widget.focus == PayoutRail.manualEur) &&
                     eurCard != null) ...[
                   eurCard,
                   const SizedBox(height: AppSpace.lg),
@@ -361,6 +392,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                 preference,
                 const SizedBox(height: AppSpace.lg),
                 if (widget.focus != PayoutRail.stripeEur &&
+                    widget.focus != PayoutRail.manualEur &&
                     eurCard != null) ...[
                   eurCard,
                   const SizedBox(height: AppSpace.lg),
@@ -396,6 +428,16 @@ String _countryName(L l, String country) => switch (country) {
   'DE' => l.countryNameGermany,
   'ES' => l.countryNameSpain,
   'DZ' => l.countryNameAlgeria,
+  'AE' => l.countryNameUnitedArabEmirates,
+  'TR' => l.countryNameTurkiye,
+  'CN' => l.countryNameChina,
+  'QA' => l.countryNameQatar,
+  'SA' => l.countryNameSaudiArabia,
+  'MA' => l.countryNameMorocco,
+  'TN' => l.countryNameTunisia,
+  'GB' => l.countryNameUnitedKingdom,
+  'US' => l.countryNameUnitedStates,
+  'CA' => l.countryNameCanada,
   _ => country,
 };
 
@@ -500,15 +542,34 @@ class _EurCard extends StatelessWidget {
     final unavailable = setupAvailable
         ? payoutSetupReasonLabel(context, eur.unavailableReason)
         : null;
+    final profile = eur.profile;
 
-    final explainer = switch (eur.state) {
-      EurPayoutState.notConfigured => l.payoutEurNotConfiguredBody,
-      EurPayoutState.setupRequired => l.payoutEurSetupRequiredBody,
-      EurPayoutState.pendingVerification => l.payoutEurPendingVerificationBody,
-      EurPayoutState.ready => l.payoutEurReadyBody,
-      EurPayoutState.needsAttention => l.payoutEurNeedsAttentionBody,
-      EurPayoutState.unknown => l.stateUnexpectedTitle,
-    };
+    final explainer = eur.isManual
+        ? switch (eur.state) {
+            EurPayoutState.notConfigured => l.payoutEurManualNotConfiguredBody,
+            EurPayoutState.setupRequired => l.payoutEurManualSetupRequiredBody,
+            EurPayoutState.pendingReview ||
+            EurPayoutState.pendingVerification =>
+              l.payoutEurManualPendingReviewBody,
+            EurPayoutState.ready => l.payoutEurManualReadyBody,
+            EurPayoutState.needsAttention => switch (profile?.reviewState) {
+              'needs_attention' => l.payoutEurManualCorrectionBody,
+              'rejected' => l.payoutEurManualRejectedBody,
+              _ => l.payoutEurManualNeedsAttentionBody,
+            },
+            EurPayoutState.inactive => l.payoutEurManualInactiveBody,
+            EurPayoutState.unknown => l.stateUnexpectedTitle,
+          }
+        : switch (eur.state) {
+            EurPayoutState.notConfigured => l.payoutEurNotConfiguredBody,
+            EurPayoutState.setupRequired => l.payoutEurSetupRequiredBody,
+            EurPayoutState.pendingVerification ||
+            EurPayoutState.pendingReview => l.payoutEurPendingVerificationBody,
+            EurPayoutState.ready => l.payoutEurReadyBody,
+            EurPayoutState.needsAttention => l.payoutEurNeedsAttentionBody,
+            EurPayoutState.inactive => l.payoutEurNeedsAttentionBody,
+            EurPayoutState.unknown => l.stateUnexpectedTitle,
+          };
 
     return AppCard(
       child: Column(
@@ -517,14 +578,16 @@ class _EurCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.euro_rounded,
+                eur.isManual
+                    ? Icons.account_balance_rounded
+                    : Icons.euro_rounded,
                 size: AppIconSize.large,
                 color: c.brandInk,
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
-                  l.payoutEurTitle,
+                  eur.isManual ? l.payoutEurManualTitle : l.payoutEurTitle,
                   style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -543,12 +606,41 @@ class _EurCard extends StatelessWidget {
             style: text.bodySmall?.copyWith(color: c.textSecondary),
           ),
 
+          if (profile != null &&
+              profile.ibanLastFour != null &&
+              profile.ibanLastFour!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            DetailRow(
+              label: l.payoutEurManualLastFourLabel,
+              value: Text(
+                '•••• ${profile.ibanLastFour}',
+                textDirection: TextDirection.ltr,
+                style: text.bodyMedium,
+              ),
+            ),
+          ],
+          if (profile?.submittedAt != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            DetailRow(
+              label: l.timelineDone,
+              value: Text(
+                LocaleFormats.fullDate(
+                  Localizations.localeOf(context),
+                  profile!.submittedAt!,
+                ),
+                style: text.bodySmall?.copyWith(color: c.textTertiary),
+              ),
+            ),
+          ],
+
           if ((eur.accountCountry ?? eur.country) case final country?) ...[
             const SizedBox(height: AppSpace.md),
             DetailRow(
               // This row names the account's legal country, not a role. It was
               // labelled "Switch role" on the live page.
-              label: l.payoutLegalCountryLabel,
+              label: eur.isManual
+                  ? l.payoutEurBankCountryLabel
+                  : l.payoutLegalCountryLabel,
               value: Text(
                 _countryName(l, country),
                 style: text.bodySmall?.copyWith(color: c.textTertiary),
@@ -560,11 +652,15 @@ class _EurCard extends StatelessWidget {
             const SizedBox(height: AppSpace.lg),
             for (final action in [
               'configure_eur',
+              'configure_eur_manual',
               'resume_eur_setup',
               'manage_eur',
+              'replace_eur_manual_profile',
               'refresh',
             ].where(eur.can)) ...[
-              if (action == 'configure_eur' && !canConfigure)
+              if ((action == 'configure_eur' ||
+                      action == 'configure_eur_manual') &&
+                  !canConfigure)
                 Text(l.payoutEurChooseBeforeSetup)
               else
                 _buildEurActionButton(context, action),
@@ -583,6 +679,16 @@ class _EurCard extends StatelessWidget {
         l.payoutActionSetupEur,
         Icons.add_link_rounded,
         AppButtonVariant.primary,
+      ),
+      'configure_eur_manual' => (
+        l.payoutActionSetupEurManual,
+        Icons.account_balance_rounded,
+        AppButtonVariant.primary,
+      ),
+      'replace_eur_manual_profile' => (
+        l.payoutActionReplaceEurManual,
+        Icons.edit_note_rounded,
+        AppButtonVariant.secondary,
       ),
       'resume_eur_setup' => (
         l.payoutActionResumeEur,

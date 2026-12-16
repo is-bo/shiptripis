@@ -26,7 +26,7 @@
 <main class="st-console st-review">
   <header class="st-page-head st-review-head">
     <div>
-      <p class="st-eyebrow">Payout method review &middot; Algerian CCP</p>
+      <p class="st-eyebrow">Payout method review &middot; {% if review.is_eur %}Manual EUR{% else %}Algerian CCP{% endif %}</p>
       <h1>{{ review.traveler.name }}</h1>
       <p>Submitted {{ review.submitted_at|date:"d M Y, H:i" }}</p>
     </div>
@@ -70,12 +70,22 @@
         <dl class="st-secret-list st-review-values">
           <div><dt>Account holder</dt><dd><span id="st-secret-name">{{ review.revealed.first_name }} {{ review.revealed.last_name }}</span>
             <button type="button" class="st-copy" data-copy="st-secret-name" data-copy-label="account holder name" aria-label="Copy the account holder name">Copy</button></dd></div>
+          {% if review.is_eur %}
+          <div><dt>IBAN / account number</dt><dd><span id="st-secret-iban" class="st-secret-value">{{ review.revealed.iban }}</span>
+            <button type="button" class="st-copy" data-copy="st-secret-iban" data-copy-label="IBAN or account number" aria-label="Copy the IBAN or account number">Copy</button></dd></div>
+          <div><dt>SWIFT/BIC</dt><dd><span id="st-secret-bic" class="st-secret-value">{{ review.revealed.bic }}</span>
+            <button type="button" class="st-copy" data-copy="st-secret-bic" data-copy-label="SWIFT/BIC" aria-label="Copy the SWIFT/BIC">Copy</button></dd></div>
+          <div><dt>Bank name</dt><dd><span id="st-secret-bank-name" class="st-secret-value">{{ review.revealed.bank_name }}</span>
+            <button type="button" class="st-copy" data-copy="st-secret-bank-name" data-copy-label="bank name" aria-label="Copy the bank name">Copy</button></dd></div>
+          <div><dt>Bank country</dt><dd><span id="st-secret-bank-country">{{ review.revealed.bank_country }}</span></dd></div>
+          {% else %}
           <div><dt>CCP account</dt><dd><span id="st-secret-ccp" class="st-secret-value">{{ review.revealed.ccp_number }}</span>
             <button type="button" class="st-copy" data-copy="st-secret-ccp" data-copy-label="CCP account number" aria-label="Copy the CCP account number">Copy</button></dd></div>
           <div><dt>CCP key</dt><dd><span id="st-secret-key" class="st-secret-value">{{ review.revealed.ccp_key }}</span>
             <button type="button" class="st-copy" data-copy="st-secret-key" data-copy-label="CCP key" aria-label="Copy the CCP key">Copy</button></dd></div>
           <div><dt>RIP</dt><dd><span id="st-secret-rip" class="st-secret-value">{{ review.revealed.rip }}</span>
             <button type="button" class="st-copy" data-copy="st-secret-rip" data-copy-label="RIP" aria-label="Copy the RIP">Copy</button></dd></div>
+          {% endif %}
         </dl>
         <div class="st-review-reveal-foot">
           <p class="st-muted" data-reveal-countdown>Shown because you asked — this open was audited. Hidden again after five minutes.</p>
@@ -85,9 +95,16 @@
       <p id="st-copy-status" class="st-visually-hidden" role="status" aria-live="polite"></p>
       {% else %}
       <dl class="st-review-values">
+        {% if review.is_eur %}
+        <div><dt>Bank country</dt><dd>{{ review.masked.bank_country }}</dd></div>
+        <div><dt>IBAN / account</dt><dd class="st-masked">{{ review.masked.iban }}</dd></div>
+        <div><dt>SWIFT/BIC</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
+        <div><dt>Bank name</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
+        {% else %}
         <div><dt>CCP account</dt><dd class="st-masked">{{ review.masked.ccp }}</dd></div>
         <div><dt>CCP key</dt><dd class="st-masked">{{ review.masked.key }}</dd></div>
         <div><dt>RIP</dt><dd class="st-masked">{{ review.masked.rip }}</dd></div>
+        {% endif %}
         <div><dt>Account holder</dt><dd class="st-review-hidden">Hidden until shown</dd></div>
       </dl>
       {% if review.may.reveal %}
@@ -103,20 +120,24 @@
     {# --------------------------------------------------------- Cheque #}
     <section class="st-card st-review-cheque" aria-labelledby="st-cheque-head">
       <div class="st-card-head">
-        <p class="st-eyebrow" id="st-cheque-head">Crossed cheque</p>
+        <p class="st-eyebrow" id="st-cheque-head">{% if review.is_eur %}Bank account document{% else %}Crossed cheque{% endif %}</p>
         {% if review.evidence.present and review.may.evidence %}<a href="{% url 'admin_console:payout-review-evidence' review.reference %}" target="_blank" rel="noreferrer">Open full size</a>{% endif %}
       </div>
       {% if review.evidence.present and review.may.evidence %}
+      {% if review.evidence.mime == "application/pdf" %}
+      <p class="st-muted">The Traveler uploaded a PDF bank document. <a href="{% url 'admin_console:payout-review-evidence' review.reference %}" target="_blank" rel="noreferrer">Open the bank document</a>. Each view is audited.</p>
+      {% else %}
       <figure class="st-cheque-frame">
-        <img src="{% url 'admin_console:payout-review-evidence' review.reference %}" alt="Photo of the crossed cheque submitted by {{ review.traveler.name }}" referrerpolicy="no-referrer" decoding="async">
+        <img src="{% url 'admin_console:payout-review-evidence' review.reference %}" alt="{% if review.is_eur %}Bank account document submitted by{% else %}Photo of the crossed cheque submitted by{% endif %} {{ review.traveler.name }}" referrerpolicy="no-referrer" decoding="async">
       </figure>
-      <p class="st-muted">Check that the name, CCP account and key on the cheque match the payout method. Each view is audited.</p>
+      <p class="st-muted">{% if review.is_eur %}Check that the name, bank account and bank document match the payout method.{% else %}Check that the name, CCP account and key on the cheque match the payout method.{% endif %} Each view is audited.</p>
+      {% endif %}
       {% elif review.evidence.present %}
-      <p class="st-privacy-note">A cheque photo is attached, but your role cannot open payout evidence.</p>
+      <p class="st-privacy-note">A payout document is attached, but your role cannot open payout evidence.</p>
       {% else %}
       <div class="st-cheque-missing" role="status">
         <strong>{{ review.evidence.label }}</strong>
-        <span>The Traveler has to submit their payout details again with a photo of the whole cheque.</span>
+        <span>The Traveler has to submit their payout details again with {% if review.is_eur %}a readable bank document{% else %}a photo of the whole cheque{% endif %}.</span>
       </div>
       {% endif %}
     </section>
@@ -130,11 +151,11 @@
         {% if review.latest %}
         <p class="st-review-latest">{{ review.latest.reviewer }} &middot; {{ review.latest.at|date:"d M Y, H:i" }}{% if waiting_count %} &middot; <a href="{% url 'admin_console:payout-reviews' %}">{{ waiting_count }} more waiting</a>{% endif %}</p>
         {% else %}
-        <p>Approve if the cheque shows this Traveler's name and the same CCP account. Reject if it does not.</p>
+        <p>{% if review.is_eur %}Approve if the bank document shows this Traveler's name and the same bank account. Reject if it does not.{% else %}Approve if the cheque shows this Traveler's name and the same CCP account. Reject if it does not.{% endif %}</p>
         {% endif %}
 
         {% if review.needs_name_acceptance %}
-        <p class="st-review-note st-tone-attn"><strong>Name check:</strong> the name on the account is {{ review.identity.comparison_label|lower }}. Look at the cheque before approving.</p>
+        <p class="st-review-note st-tone-attn"><strong>Name check:</strong> the name on the account is {{ review.identity.comparison_label|lower }}. {% if review.is_eur %}Look at the bank document before approving.{% else %}Look at the cheque before approving.{% endif %}</p>
         {% endif %}
 
         {% if review.latest %}
@@ -174,7 +195,7 @@
           <form method="post" data-once>{% csrf_token %}
             <input type="hidden" name="action" value="decide">
             <h2 id="st-dialog-reject-title">Reject this payout method?</h2>
-            <p>{{ review.traveler.name }} is told this CCP account was refused and asked to add a different one. They are not told why.</p>
+            <p>{{ review.traveler.name }} is told this {% if review.is_eur %}bank account was{% else %}CCP account was{% endif %} refused and asked to add a different one. They are not told why.</p>
             <div class="st-review-actions">
               <button name="decision" value="rejected" type="submit" class="st-button-danger">Reject</button>
               <a class="button st-button-quiet" href="?{% if from_person %}from=person{% endif %}#decision" data-dialog-close>Cancel</a>
@@ -197,8 +218,8 @@
           <form method="post" data-once>{% csrf_token %}
             <input type="hidden" name="action" value="decide">
             <h2 id="st-dialog-approve-title">Approve with a name difference?</h2>
-            <p>The name on the account is {{ review.identity.comparison_label|lower }}. Approve only if the cheque shows this is the Traveler's own account.</p>
-            <div class="st-check"><input type="checkbox" id="st-accept-name" name="accept_name_difference" required><label for="st-accept-name">I checked the cheque and accept the name difference.</label></div>
+            <p>The name on the account is {{ review.identity.comparison_label|lower }}. Approve only if the {% if review.is_eur %}bank document{% else %}cheque{% endif %} shows this is the Traveler's own account.</p>
+            <div class="st-check"><input type="checkbox" id="st-accept-name" name="accept_name_difference" required><label for="st-accept-name">I checked the {% if review.is_eur %}bank document{% else %}cheque{% endif %} and accept the name difference.</label></div>
             <div class="st-review-actions">
               <button name="decision" value="approved" type="submit" class="st-button-ok">Approve</button>
               <a class="button st-button-quiet" href="?{% if from_person %}from=person{% endif %}#decision" data-dialog-close>Cancel</a>
@@ -244,7 +265,7 @@
       {% elif review.stage == "no_evidence" %}
         <p class="st-eyebrow">Decision</p>
         <h2 id="st-decision-head">Nothing to decide yet</h2>
-        <p>No complete crossed-cheque photo is attached, so this payout method cannot be approved or rejected. The Traveler has to submit their details again.</p>
+        <p>No complete {% if review.is_eur %}bank document{% else %}crossed-cheque photo{% endif %} is attached, so this payout method cannot be approved or rejected. The Traveler has to submit their details again.</p>
 
       {% else %}
         <p class="st-eyebrow">Decision</p>
@@ -285,7 +306,7 @@
           <span lang="fr">{{ review.evidence.labels.fr }}</span> &middot; <span lang="ar" dir="rtl">{{ review.evidence.labels.ar }}</span> &middot; <span lang="en">{{ review.evidence.labels.en }}</span>
         </dd></div>
       </dl>
-      <p class="st-muted">Approving makes this account usable for payouts funded after the approval; it never repoints a payout that is already funded. Full-detail reveals and cheque views are recorded in the audit log, not here.</p>
+      <p class="st-muted">Approving makes this account usable for payouts funded after the approval; it never repoints a payout that is already funded. Full-detail reveals and {% if review.is_eur %}bank document{% else %}cheque{% endif %} views are recorded in the audit log, not here.</p>
     </details>
   </div>
 </main>

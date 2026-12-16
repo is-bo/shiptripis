@@ -1,4 +1,4 @@
-"""The DZD payout-method review queue and its one-decision review page.
+"""The manual payout-method review queue (DZD and EUR) and review page.
 
 J1.2 built this surface and J6.4 rebuilt it around the decision the owner is
 actually making. J1.2's page was correct and exhausting: every warning, machine
@@ -50,7 +50,11 @@ from apps.finance.models import (
     PayoutProfileReview,
     TravelerPayoutMethod,
 )
-from apps.finance.payout_evidence import CHEQUE_LABELS, read_evidence
+from apps.finance.payout_evidence import (
+    BANK_DOCUMENT_LABELS,
+    CHEQUE_LABELS,
+    read_evidence,
+)
 from apps.finance.payout_evidence_retention import EvidenceExpired
 from apps.finance.payout_manual_profiles import (
     REVIEW_DECISIONS,
@@ -246,14 +250,15 @@ _BUCKET = Case(
 
 
 def reviewable_methods():
-    """Every DZD method whose *current* version carries a profile revision.
+    """Every manual method whose *current* version carries a profile revision.
 
     Superseded revisions are out of scope: a Traveler who replaced their details
     replaced what a future payout would be sent to.
     """
 
     return TravelerPayoutMethod.objects.filter(
-        currency="DZD",
+        currency__in=("DZD", "EUR"),
+        method="manual",
         current_version__dzd_profile_revision__isnull=False,
     ).annotate(latest_review=_LATEST_REVIEW, bucket=_BUCKET)
 
@@ -341,15 +346,20 @@ def _identity_facts(traveler_ids):
 
 def _evidence_state(profile):
     evidence = profile.evidence if profile.evidence_id else None
+    eur = profile.currency == "EUR"
     if evidence is None:
-        return {"present": False, "label": "No cheque attached"}
+        return {"present": False, "label": "No bank document attached" if eur else "No cheque attached"}
     if evidence.upload_state != "complete":
-        return {"present": False, "label": "Cheque upload incomplete"}
+        return {
+            "present": False,
+            "label": "Bank document upload incomplete" if eur else "Cheque upload incomplete",
+        }
     return {
         "present": True,
-        "label": "Crossed cheque attached",
+        "label": "Bank account document attached" if eur else "Crossed cheque attached",
         "reference": str(evidence.public_reference),
         "uploaded_at": evidence.created_at,
+        "mime": evidence.mime_type,
     }
 
 
@@ -411,6 +421,7 @@ def queue_rows(methods, *, user=None):
                     ),
                 },
                 "revision": profile.sequence,
+                "currency": profile.currency,
                 "submitted_at": profile.submitted_at,
                 "submitted_age": age_label(profile.submitted_at),
                 "blocker": blocker,
@@ -633,9 +644,12 @@ def review_view(profile, *, user, revealed=None, request=None):
     comparison_label, comparison_tone = NAME_COMPARISON.get(
         comparison, ("Not checked yet", "mute")
     )
+    is_eur = profile.currency == "EUR"
     return {
         "reference": str(profile.public_reference),
         "revision": profile.sequence,
+        "is_eur": is_eur,
+        "currency": profile.currency,
         "submitted_at": profile.submitted_at,
         "is_current": is_current,
         "bucket": bucket,
@@ -667,8 +681,13 @@ def review_view(profile, *, user, revealed=None, request=None):
             "ccp": f"•••• {profile.ccp_last_four}",
             "key": "••",
             "rip": f"•••• {profile.rip_last_four}",
+            "iban": f"•••• {profile.iban_last_four}",
+            "bank_country": profile.bank_country,
         },
-        "evidence": {**evidence, "labels": CHEQUE_LABELS},
+        "evidence": {
+            **evidence,
+            "labels": BANK_DOCUMENT_LABELS if is_eur else CHEQUE_LABELS,
+        },
         "identity": {
             "attested": attestation is not None,
             "attested_by": display_name(attestation.attested_by) if attestation else "",
@@ -756,7 +775,7 @@ def _profile_or_404(reference):
         .filter(public_reference=reference)
         .first()
     )
-    if profile is None or profile.method.currency != "DZD":
+    if profile is None or profile.method.currency not in ("DZD", "EUR"):
         raise Http404
     return profile
 
@@ -904,7 +923,11 @@ def payout_review_detail(request, reference):
                         messages.success(
                             request,
                             "Identity confirmed and payout method approved. This "
-                            "CCP account can now receive the Traveler's DZD payouts.",
+                            + (
+                                "bank account can now receive the Traveler's EUR payouts."
+                                if profile.currency == "EUR"
+                                else "CCP account can now receive the Traveler's DZD payouts."
+                            ),
                         )
                     else:
                         messages.warning(
@@ -912,8 +935,8 @@ def payout_review_detail(request, reference):
                             "Identity confirmed, but not approved yet: the name on "
                             "the payout account is "
                             f"{name_comparison_label(comparison).lower()}. Check the "
-                            "cheque, then approve with the difference accepted, or "
-                            "reject.",
+                            + ("bank document" if profile.currency == "EUR" else "cheque")
+                            + ", then approve with the difference accepted, or reject.",
                         )
                 else:
                     messages.success(
@@ -931,7 +954,13 @@ def payout_review_detail(request, reference):
                         request.POST.get("accept_name_difference") == "on"
                     ),
                 )
-                messages.success(request, DECISION_OUTCOMES[review.status])
+                message = DECISION_OUTCOMES[review.status]
+                if profile.currency == "EUR" and review.status == "approved":
+                    message = (
+                        "Approved. This bank account can now receive the "
+                        "Traveler's EUR payouts."
+                    )
+                messages.success(request, message)
                 return _detail_redirect(request, reference)
             else:
                 raise ValidationError("Unknown payout review action.")

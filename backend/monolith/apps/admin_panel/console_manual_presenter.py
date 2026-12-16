@@ -1,4 +1,4 @@
-"""Read-only presentation of one manual DZD payout.
+"""Read-only presentation of one manual payout (DZD or EUR).
 
 This module answers exactly one question for the operator in front of the
 screen: *what do I do about this payout right now, and what must be true before
@@ -41,9 +41,14 @@ from apps.finance.models import (
 )
 from apps.finance.payout_domain import active_holds
 from apps.finance.payout_provider_events import closed_dispute_hold
-from apps.finance.payout_evidence import CHEQUE_LABELS, RECEIPT_LABELS
+from apps.finance.payout_evidence import (
+    BANK_DOCUMENT_LABELS,
+    CHEQUE_LABELS,
+    RECEIPT_LABELS,
+)
 from apps.finance.payout_manual_profiles import approved_profile
 from apps.finance.payout_setup_reconciliation import SETTLEMENT_BASES
+from apps.core.admin_display import format_eur
 from apps.parcels import tracking
 from .permissions import has_admin_permission
 from .console_presenters import age_label, format_minor_amount
@@ -152,13 +157,13 @@ STATE_LABELS: dict[str, tuple[str, str, str]] = {
     "processing": (
         "Processing",
         "attn",
-        "The instruction is committed. Finance is performing the DZD transfer "
+        "The instruction is committed. Finance is performing the transfer "
         "outside Wassla and owes a receipt.",
     ),
     "sent": (
         "Transfer sent",
         "info",
-        "An operator attested the DZD transfer was sent and attached a receipt. "
+        "An operator attested the transfer was sent and attached a receipt. "
         "Wassla has not recorded settlement yet.",
     ),
     "paid": (
@@ -207,7 +212,7 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
     ),
     "manual_instruction_committed": (
         "Transfer started",
-        "The operator committed to performing the external DZD transfer.",
+        "The operator committed to performing the external transfer.",
     ),
     "manual_transfer_sent": (
         "Transfer sent",
@@ -226,7 +231,7 @@ EVENT_LABELS: dict[str, tuple[str, str]] = {
     ),
     "initial_payout_setup_completed": (
         "Initial payout setup reconciled",
-        "The Traveler's first approved DZD setup was bound through an audited amendment.",
+        "The Traveler's first approved payout setup was bound through an audited amendment.",
     ),
     "dispute_active_at_protection_expiry": (
         "Dispute froze the payout",
@@ -328,18 +333,33 @@ def state_of(payout, *, holds=(), blockers=()) -> dict:
 
 
 def amounts_of(payout) -> dict:
-    """The three numbers that must never be mistaken for each other.
+    """The numbers that must never be mistaken for each other.
 
-    EUR is the obligation, the rate is frozen evidence, and DZD is the exact
-    figure the operator types into a banking screen. The DZD figure is computed
-    by the server at funding and merely displayed here — this function does no
-    conversion, so there is no client-side arithmetic that could disagree with
-    the frozen amount.
+    EUR is the obligation. On the DZD rail the rate is frozen evidence and DZD
+    is the exact figure the operator types into a banking screen; on the manual
+    EUR rail the amount itself is transferred in euros with no conversion.
     """
 
     rate = payout.fx_rate_micros or 0
+    is_eur = payout.payout_currency == "EUR"
+    if is_eur:
+        minor = payout.payout_amount_minor
+        send_text = format_eur(minor)
+        send_number = (
+            f"{int(minor) // 100}.{int(minor) % 100:02d}" if minor is not None else "—"
+        )
+        send_copy = send_number
+        dzd_text = "—"
+        dzd_number = "—"
+    else:
+        minor = payout.payout_amount_minor
+        send_text = format_minor_amount(minor, 0, "DZD")
+        send_number = f"{int(minor):,}" if minor is not None else "—"
+        send_copy = str(int(minor)) if minor is not None else ""
+        dzd_text, dzd_number = send_text, send_number
     return {
         "eur_cents": payout.amount_eur_cents,
+        "eur_text": format_eur(payout.amount_eur_cents),
         "rate_micros": rate,
         # Whole DZD per EUR is the way the rate is actually quoted; the
         # fractional part is shown only when the frozen rate has one.
@@ -350,16 +370,24 @@ def amounts_of(payout) -> dict:
             if rate
             else "—"
         ),
-        "dzd_minor": payout.payout_amount_minor,
-        "dzd_text": format_minor_amount(payout.payout_amount_minor, 0, "DZD"),
-        "dzd_number": (
-            f"{int(payout.payout_amount_minor):,}"
-            if payout.payout_amount_minor is not None
-            else "—"
-        ),
+        "dzd_minor": None if is_eur else payout.payout_amount_minor,
+        "dzd_text": dzd_text,
+        "dzd_number": dzd_number,
+        "send_minor": minor,
+        "send_text": send_text,
+        "send_number": send_number,
+        "send_copy": send_copy,
+        "is_eur": is_eur,
+        "is_dzd": not is_eur,
         "currency": payout.payout_currency,
-        "frozen_at": payout.fx_snapshot_at,
-        "source": payout.fx_source,
+        "frozen_at": None if is_eur else payout.fx_snapshot_at,
+        "source": "" if is_eur else payout.fx_source,
+        "instruction": (
+            "Send by international bank transfer in EUR; Wassla pays its sending "
+            "fee (SHA)."
+            if is_eur
+            else ""
+        ),
     }
 
 
@@ -412,13 +440,25 @@ def destination_of(payout, profile, version) -> dict:
                     else "Approval no longer valid"
                 ),
             }
+    is_eur = (
+        profile.currency == "EUR" if profile is not None
+        else payout.payout_currency == "EUR"
+    )
     return {
         "present": profile is not None,
-        "ccp_masked": f"•••• {profile.ccp_last_four}" if profile else "—",
-        "rip_masked": f"•••• {profile.rip_last_four}" if profile else "—",
+        "is_eur": is_eur,
+        "is_dzd": bool(profile) and not is_eur,
+        "currency": profile.currency if profile else payout.payout_currency,
+        "ccp_masked": f"•••• {profile.ccp_last_four}" if profile and not is_eur else "—",
+        "rip_masked": f"•••• {profile.rip_last_four}" if profile and not is_eur else "—",
         # There is no last-four for the two-digit CCP key: showing any part of
         # it is showing the key. It is masked whole and only ever revealed.
-        "key_masked": "••" if profile else "—",
+        "key_masked": "••" if profile and not is_eur else "—",
+        "iban_masked": (
+            f"•••• {profile.iban_last_four}" if is_eur else "—"
+        ),
+        "bank_country": profile.bank_country if is_eur else "",
+        "bank_name_masked": "Hidden until shown" if is_eur else "—",
         "profile_reference": str(profile.public_reference) if profile else "",
         "submitted_at": profile.submitted_at if profile else None,
         "version_sequence": version.sequence if version else None,
@@ -445,8 +485,8 @@ def destination_of(payout, profile, version) -> dict:
     }
 
 
-def proof_of(profile) -> dict:
-    """The Traveler's crossed cheque: their evidence of their own account.
+def proof_of(profile, payout=None) -> dict:
+    """The Traveler's crossed cheque or bank document: proof of their account.
 
     Not the transfer receipt, and never presented as one — the two are
     different documents from different people proving different things, and the
@@ -454,12 +494,17 @@ def proof_of(profile) -> dict:
     """
 
     evidence = getattr(profile, "evidence", None) if profile else None
+    is_eur = (
+        profile.currency == "EUR" if profile is not None
+        else bool(payout and payout.payout_currency == "EUR")
+    )
     return {
         "present": bool(evidence and evidence.upload_state == "complete"),
         "reference": str(evidence.public_reference) if evidence else "",
         "mime": getattr(evidence, "mime_type", ""),
         "uploaded_at": getattr(evidence, "created_at", None),
-        "labels": CHEQUE_LABELS,
+        "is_eur": is_eur,
+        "labels": BANK_DOCUMENT_LABELS if is_eur else CHEQUE_LABELS,
     }
 
 
@@ -505,6 +550,11 @@ def blockers_of(payout, destination, *, holds) -> list[dict]:
             payout.block_reason,
             (_humanize(payout.block_reason), "The backend recorded this block."),
         )
+        if payout.block_reason == "payout_setup_required" and payout.payout_currency == "EUR":
+            detail = (
+                "The frozen destination has no approved bank-document review, so "
+                "no transfer may be prepared."
+            )
         found.append({"title": title, "detail": detail, "code": payout.block_reason})
     if (
         destination["present"]
@@ -594,7 +644,7 @@ def blockers_of(payout, destination, *, holds) -> list[dict]:
                 "code": "funding_unsettled",
             }
         )
-    if not settings.PAYOUT_DZD_EXECUTION_ENABLED:
+    if payout.payout_currency == "DZD" and not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         found.append(
             {
                 "title": "DZD execution is switched off",
@@ -606,33 +656,64 @@ def blockers_of(payout, destination, *, holds) -> list[dict]:
     return found
 
 
-STEPS = (
-    (
-        "Check the Traveler's crossed cheque",
-        "Confirm the account evidence matches the attested name and approve the "
-        "profile.",
-    ),
-    (
-        "Claim the payout",
-        "Preparing the transfer reserves the source funds and makes you its "
-        "owner. Nothing is sent.",
-    ),
-    (
-        "Send the exact DZD amount from your bank",
-        "Wassla does not perform this transfer. Reveal the destination, send "
-        "the exact amount shown, and keep the receipt.",
-    ),
-    (
-        "Attach the transfer receipt",
-        "Upload proof of the DZD transfer you just made and attest that the "
-        "exact amount was sent.",
-    ),
-    (
-        "Confirm settlement",
-        "Only when the receipt proves the transfer completed. This discharges "
-        "the EUR obligation in the ledger.",
-    ),
-)
+def _steps(payout) -> tuple:
+    if payout.payout_currency == "EUR":
+        return (
+            (
+                "Check the Traveler's bank document",
+                "Confirm the account document matches the attested name and "
+                "approve the profile.",
+            ),
+            (
+                "Claim the payout",
+                "Preparing the transfer reserves the source funds and makes you "
+                "its owner. Nothing is sent.",
+            ),
+            (
+                "Send by international bank transfer in EUR; Wassla pays its "
+                "sending fee (SHA)",
+                "Wassla does not perform this transfer. Reveal the destination, "
+                "send the exact EUR amount shown, choose SHA so Wassla pays the "
+                "sending fee, and keep the receipt.",
+            ),
+            (
+                "Attach the transfer receipt",
+                "Upload proof of the EUR bank transfer you just made and attest "
+                "that the exact amount was sent.",
+            ),
+            (
+                "Confirm settlement",
+                "Only when the receipt proves the transfer completed. This "
+                "discharges the EUR obligation in the ledger.",
+            ),
+        )
+    return (
+        (
+            "Check the Traveler's crossed cheque",
+            "Confirm the account evidence matches the attested name and approve "
+            "the profile.",
+        ),
+        (
+            "Claim the payout",
+            "Preparing the transfer reserves the source funds and makes you its "
+            "owner. Nothing is sent.",
+        ),
+        (
+            "Send the exact DZD amount from your bank",
+            "Wassla does not perform this transfer. Reveal the destination, send "
+            "the exact amount shown, and keep the receipt.",
+        ),
+        (
+            "Attach the transfer receipt",
+            "Upload proof of the DZD transfer you just made and attest that the "
+            "exact amount was sent.",
+        ),
+        (
+            "Confirm settlement",
+            "Only when the receipt proves the transfer completed. This discharges "
+            "the EUR obligation in the ledger.",
+        ),
+    )
 
 
 def steps_of(payout, *, reviewed, blocked) -> list[dict]:
@@ -673,7 +754,7 @@ def steps_of(payout, *, reviewed, blocked) -> list[dict]:
     done_through = {0: 1, 1: 2, 2: 2, 3: 4, 4: 5}.get(rank, 1 if reviewed else 0)
 
     steps = []
-    for index, (title, detail) in enumerate(STEPS):
+    for index, (title, detail) in enumerate(_steps(payout)):
         if index == current:
             state = "current"
         elif index < done_through:
@@ -703,8 +784,13 @@ def timeline_of(payout, profile=None) -> list[dict]:
             {
                 "sequence": 0,
                 "title": "Traveler submitted payout details",
-                "detail": "The CCP account and the crossed cheque were stored "
-                "encrypted as an immutable profile revision.",
+                "detail": (
+                    "The bank account details and bank document were stored "
+                    "encrypted as an immutable profile revision."
+                    if profile.currency == "EUR"
+                    else "The CCP account and the crossed cheque were stored "
+                    "encrypted as an immutable profile revision."
+                ),
                 "previous_state": "",
                 "new_state": "",
                 "actor": _person(profile.method.traveler),
@@ -740,6 +826,11 @@ def timeline_of(payout, profile=None) -> list[dict]:
         title, detail = EVENT_LABELS.get(
             event.reason_code, (_humanize(event.reason_code), "")
         )
+        if event.reason_code == "funding_snapshot" and payout.payout_currency == "EUR":
+            detail = (
+                "Currency, payout method version and destination were snapshotted "
+                "at funding and cannot change for this payout."
+            )
         entries.append(
             {
                 "sequence": event.sequence,
@@ -826,7 +917,7 @@ def manual_view(payout, *, user, revealed=None) -> dict:
         "state": state_of(payout, holds=holds, blockers=blockers),
         "amounts": amounts_of(payout),
         "destination": destination,
-        "proof": proof_of(profile),
+        "proof": proof_of(profile, payout),
         "receipt_labels": RECEIPT_LABELS,
         "receipts": receipts,
         "blockers": blockers,
@@ -868,7 +959,10 @@ def manual_view(payout, *, user, revealed=None) -> dict:
             "sent_at": payout.sent_at,
             "paid_at": payout.paid_at,
         },
-        "execution_enabled": settings.PAYOUT_DZD_EXECUTION_ENABLED,
+        "execution_enabled": (
+            payout.payout_currency == "EUR"
+            or settings.PAYOUT_DZD_EXECUTION_ENABLED
+        ),
         "state_version": payout.state_version,
         "revealed": revealed,
         # Each control is offered only where the backend would accept it. The

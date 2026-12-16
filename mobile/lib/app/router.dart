@@ -78,6 +78,7 @@ import '../features/profile/appearance_screen.dart';
 import '../features/profile/blocked_people_screen.dart';
 import '../features/profile/delete_account_screen.dart';
 import '../features/profile/dzd_setup_screen.dart';
+import '../features/profile/eur_manual_setup_screen.dart';
 import '../features/profile/language_screen.dart';
 import '../features/profile/notification_settings_screen.dart';
 import '../features/profile/payout_detail_screen.dart';
@@ -166,6 +167,7 @@ abstract final class Routes {
   static const profilePayouts = 'profile-payouts';
   static const profilePayoutMethods = 'profile-payout-methods';
   static const dzdProfileSetup = 'dzd-profile-setup';
+  static const eurManualProfileSetup = 'eur-manual-profile-setup';
   static const payoutDetail = 'payout-detail';
 }
 
@@ -832,6 +834,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             name: Routes.dzdProfileSetup,
             parentNavigatorKey: rootNavigatorKey,
             builder: (context, state) => const DzdSetupScreen(),
+          ),
+          GoRoute(
+            path: 'eur-manual',
+            name: Routes.eurManualProfileSetup,
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const EurManualSetupScreen(),
           ),
         ],
       ),

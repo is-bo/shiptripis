@@ -420,6 +420,11 @@ StatusCopy eurMethodStateCopy(BuildContext context, EurPayoutState state) {
       tone: StatusTone.waiting,
       icon: Icons.schedule_rounded,
     ),
+    EurPayoutState.pendingReview => StatusCopy(
+      label: l.payoutReasonUnderReview,
+      tone: StatusTone.waiting,
+      icon: Icons.schedule_rounded,
+    ),
     EurPayoutState.ready => StatusCopy(
       label: l.payoutProfileReady,
       tone: StatusTone.good,
@@ -429,6 +434,11 @@ StatusCopy eurMethodStateCopy(BuildContext context, EurPayoutState state) {
       label: l.payoutProfileNeedsAttention,
       tone: StatusTone.action,
       icon: Icons.warning_amber_rounded,
+    ),
+    EurPayoutState.inactive => StatusCopy(
+      label: l.payoutStatusCancelled,
+      tone: StatusTone.neutral,
+      icon: Icons.block_rounded,
     ),
     EurPayoutState.unknown => StatusCopy(
       label: l.stateUnexpectedTitle,
@@ -485,6 +495,7 @@ String payoutRailLabel(BuildContext context, PayoutRail rail) {
   return switch (rail) {
     PayoutRail.stripeEur => l.payoutRailStripeEur,
     PayoutRail.manualDzd => l.payoutRailManualDzd,
+    PayoutRail.manualEur => l.payoutRailManualEur,
     PayoutRail.unavailable || PayoutRail.unknown => l.payoutRailUnavailable,
   };
 }
@@ -503,6 +514,7 @@ String? payoutSetupReasonLabel(BuildContext context, String? reason) {
     'payout_setup_in_progress' => l.payoutEurSetupInProgress,
     'payout_dzd_unavailable' => l.payoutDzdChoiceOff,
     'payout_evidence_unavailable' => l.payoutDzdEvidenceUnavailable,
+    'manual_eur_payouts_disabled' => l.payoutPreferenceUnavailable,
     _ => l.payoutPreferenceUnavailable,
   };
 }

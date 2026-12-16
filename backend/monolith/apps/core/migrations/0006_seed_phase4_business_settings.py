@@ -106,6 +106,8 @@ PHASE3_PAYMENTS = {
         # already scheduled against it. Unchanged from version 3 on purpose.
         "protection_window_seconds": 172_800,
         "auto_stripe_enabled": False,
+        # Manual EUR payouts for banks outside Stripe Connect countries.
+        "manual_eur_enabled": True,
     },
 }
 

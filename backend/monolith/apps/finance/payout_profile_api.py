@@ -36,9 +36,16 @@ from .payout_profiles import (
     _traveler,
     set_preference,
     submit_dzd_profile,
+    submit_eur_manual_profile,
     attest_identity,
     require_capabilities,
     require_profiles,
+)
+from .payout_manual_eur import (
+    MANUAL_EUR_COUNTRIES,
+    ManualEurPayoutsDisabled,
+    manual_eur_enabled,
+    validate_manual_eur_bank,
 )
 
 
@@ -85,6 +92,32 @@ class DzdInput(StrictInput):
             )
         except DomainError as exc:
             raise serializers.ValidationError(exc.message_dict) from None
+        return attrs
+
+
+class EurManualInput(StrictInput):
+    expected_revision = serializers.IntegerField(min_value=0)
+    first_name = serializers.CharField(max_length=160, write_only=True)
+    last_name = serializers.CharField(max_length=160, write_only=True)
+    bank_country = serializers.CharField(max_length=2, write_only=True)
+    iban = serializers.CharField(max_length=64, write_only=True)
+    bic = serializers.CharField(max_length=16, write_only=True)
+    bank_name = serializers.CharField(max_length=160, write_only=True)
+    proof_reference = serializers.UUIDField(write_only=True)
+    consent_policy = serializers.CharField(max_length=64)
+
+    def validate(self, attrs):
+        try:
+            details = validate_manual_eur_bank(
+                bank_country=attrs["bank_country"],
+                iban=attrs["iban"],
+                bic=attrs["bic"],
+            )
+        except DomainError as exc:
+            raise serializers.ValidationError(exc.message_dict) from None
+        attrs["bank_country"] = details["bank_country"]
+        attrs["iban"] = details["iban"]
+        attrs["bic"] = details["bic"]
         return attrs
 
 
@@ -180,6 +213,14 @@ def setup_refusal(exc, user):
             {"code": exc.code, "detail": "DZD payment is currently unavailable."},
             status=409,
         )
+    if isinstance(exc, ManualEurPayoutsDisabled):
+        return Response(
+            {
+                "code": ManualEurPayoutsDisabled.code,
+                "detail": "Manual euro payouts are currently unavailable.",
+            },
+            status=409,
+        )
     if isinstance(exc, TravelerRequired):
         return Response(
             {"code": TravelerRequired.code, "detail": "Payout setup needs a traveler account."},
@@ -212,6 +253,7 @@ def setup_refusal(exc, user):
         country_refused = code == CountryUnsupported.code
         # Set only when the refused country is the one the Traveler's Stripe
         # account was opened for, which no new declaration can change.
+        manual = list(MANUAL_EUR_COUNTRIES) if manual_eur_enabled() else []
         return Response(
             {
                 "code": code,
@@ -220,6 +262,7 @@ def setup_refusal(exc, user):
                 else "Stripe EUR payouts are not available yet.",
                 "supported_countries": list(gate.countries),
                 "account_country": exc.country if exc.of_account else None,
+                **({"manual_countries": manual} if manual else {}),
                 **({"alternative": {"currency": "DZD", "rail": "manual"}} if gate.dzd_payments else {}),
             },
             status=400 if country_refused else 409,
@@ -249,6 +292,14 @@ def method_projection(method, gate, mobile=None):
             ),
             "ccp_last_four": profile.ccp_last_four,
             "rip_last_four": profile.rip_last_four,
+            **(
+                {
+                    "iban_last_four": profile.iban_last_four,
+                    "bank_country": profile.bank_country,
+                }
+                if profile.currency == "EUR"
+                else {}
+            ),
             "submitted_at": profile.submitted_at,
         }
         if profile
@@ -257,7 +308,7 @@ def method_projection(method, gate, mobile=None):
         # readiness projection. Statuses and safe reason codes only: no
         # requirement payload, no bank data, no account id, no hosted link.
         "stripe_setup": stripe_setup_projection(method)
-        if method.currency == "EUR"
+        if method.currency == "EUR" and method.method == "stripe_connect"
         else None,
         "mobile": mobile if mobile is not None else (
             eur_method if method.currency == "EUR" else dzd_method)(method, gate),
@@ -396,6 +447,35 @@ class DzdProfileView(ProfileView):
         data.is_valid(raise_exception=True)
         with transaction.atomic():
             method = submit_dzd_profile(actor=request.user, **data.validated_data)
+            body = method_projection(method, setup_gate(method.traveler))
+        return Response(body, status=201)
+
+
+class EurManualProfileView(ProfileView):
+    readable_when_disabled = True
+
+    def get(self, request):
+        from .payout_mobile import methods_for, payout_summary, setup_gate
+
+        with one_read():
+            gate = setup_gate(request.user)
+            methods = list(methods_for(request.user))
+            method = next((m for m in methods if m.currency == "EUR"), None)
+            summary = payout_summary(request.user, methods, gate)
+            body = {"contract_version": summary["contract_version"],
+                    "method": method_projection(method, gate, summary["eur"]) if method else None,
+                    "eur": summary["eur"], "setup": summary["setup"]}
+        return Response(body)
+
+    def post(self, request):
+        from .payout_evidence import require_evidence_store
+        from .payout_mobile import setup_gate
+
+        require_evidence_store()
+        data = EurManualInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        with transaction.atomic():
+            method = submit_eur_manual_profile(actor=request.user, **data.validated_data)
             body = method_projection(method, setup_gate(method.traveler))
         return Response(body, status=201)
 

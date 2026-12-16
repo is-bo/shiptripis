@@ -1682,6 +1682,34 @@ class PaymentRepository {
     );
   }
 
+  /// Submit manual EUR bank details for review.
+  Future<Map<String, dynamic>> submitEurManualProfile({
+    required int expectedRevision,
+    required String firstName,
+    required String lastName,
+    required String bankCountry,
+    required String iban,
+    required String bic,
+    required String bankName,
+    required String proofReference,
+    String consentPolicy = 'payout_profile_v1',
+  }) async {
+    return await _api.postObject(
+      '/api/payouts/profiles/eur-manual',
+      body: {
+        'expected_revision': expectedRevision,
+        'first_name': firstName.trim(),
+        'last_name': lastName.trim(),
+        'bank_country': bankCountry.trim().toUpperCase(),
+        'iban': iban.trim(),
+        'bic': bic.trim(),
+        'bank_name': bankName.trim(),
+        'proof_reference': proofReference.trim(),
+        'consent_policy': consentPolicy,
+      },
+    );
+  }
+
   /// Paginated payout history list using H6A bounded pagination.
   Future<PayoutHistoryPage> payoutHistoryPaginated({
     int page = 1,

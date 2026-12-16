@@ -512,6 +512,30 @@ class ProviderSettingsForm(ConsoleForm):
     )
 
 
+class PayoutSettingsForm(ConsoleForm):
+    manual_eur_enabled = forms.BooleanField(
+        required=False,
+        label="Allow manual euro payouts",
+        help_text=(
+            "Travelers banking in a country Stripe Connect does not pay to can "
+            "receive EUR by manual bank transfer. Switching this off refuses new "
+            "manual euro setups and new funding onto them; already-funded "
+            "payouts can still be paid by staff."
+        ),
+    )
+    reason = forms.CharField(
+        max_length=500,
+        label="Reason for change",
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    confirm = forms.BooleanField(
+        label=(
+            "I checked this payout switch. It applies at the next request and "
+            "never changes existing payouts."
+        )
+    )
+
+
 class RetentionSettingsForm(ConsoleForm):
     expected_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     delivery_media = forms.IntegerField(

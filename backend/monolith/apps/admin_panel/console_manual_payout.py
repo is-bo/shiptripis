@@ -127,6 +127,14 @@ REFUSALS = {
         "The frozen payout profile has no current approval. Review the crossed "
         "cheque first."
     ),
+    "Reviewed profile and bank document are required.": (
+        "The frozen payout profile has no current approval. Review the bank "
+        "document first."
+    ),
+    "A valid JPEG, PNG or WebP image or PDF document is required.": (
+        "That file was not accepted. Upload a JPEG, PNG or WebP image, or a PDF "
+        "bank document under 8 MB."
+    ),
     "Transfer evidence and explicit confirmation are required.": (
         "Attach the transfer receipt and tick the attestation before recording "
         "evidence."
@@ -392,7 +400,7 @@ def manual_detail(request, payout):
         request,
         "admin/console/manual_payout.html",
         {
-            "title": f"Manual DZD payout {payout.pk}",
+            "title": f"Manual {payout.payout_currency or 'DZD'} payout {payout.pk}",
             "manual": view,
             "payment_environment": payout.provider_mode,
             "revealed": revealed,

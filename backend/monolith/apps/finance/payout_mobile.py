@@ -25,6 +25,11 @@ from .payout_accounts import (
     standing_accounts,
 )
 from .payout_evidence import evidence_store_configured
+from .payout_manual_eur import (
+    MANUAL_EUR_COUNTRIES,
+    ManualEurPayoutsDisabled,
+    manual_eur_enabled,
+)
 from .payout_manual_profiles import approved_profile
 from .payout_profiles import (
     DzdPreferenceUnavailable,
@@ -53,6 +58,8 @@ class SetupGate:
     countries: tuple
     evidence_store: bool
     dzd_payments: bool
+    manual_eur: bool = False
+    manual_countries: tuple = ()
 
 
 def setup_gate(user):
@@ -66,10 +73,13 @@ def setup_gate(user):
         connect = True
     except ConnectUnavailable:
         connect = False
+    manual_eur = settings.PAYOUT_PROFILES_ENABLED and manual_eur_enabled()
     return SetupGate(profiles=settings.PAYOUT_PROFILES_ENABLED, refusal=refusal,
                      connect=connect, countries=allowed_countries(),
                      evidence_store=evidence_store_configured(),
-                     dzd_payments=settings.PAYOUT_PROFILES_ENABLED and dzd_preference_available())
+                     dzd_payments=settings.PAYOUT_PROFILES_ENABLED and dzd_preference_available(),
+                     manual_eur=manual_eur,
+                     manual_countries=MANUAL_EUR_COUNTRIES if manual_eur else ())
 
 
 def eur_refusal(gate):
@@ -91,6 +101,67 @@ def eur_method(method, gate):
 
 def _eur_rail(method, gate, creation):
     version = method.current_version if method else None
+    rail = "manual" if method and method.method == "manual" else "stripe_connect"
+    if rail == "manual":
+        return _manual_eur_rail(method, version, gate, creation)
+    return _stripe_eur_rail(method, version, gate, creation)
+
+
+def _manual_eur_rail(method, version, gate, creation):
+    profile = version.dzd_profile_revision if version else None
+    review = profile.reviews.order_by("-pk").first() if profile else None
+    state = "not_configured"
+    if method:
+        state = "setup_required"
+    if profile:
+        state = ("ready" if approved_profile(profile) else "needs_attention"
+                 if review else "pending_review")
+    if method and not method.enabled:
+        state = "inactive"
+    reason = {"not_configured": "payout_setup_required",
+              "setup_required": "payout_setup_required",
+              "pending_review": "payout_profile_under_review",
+              "needs_attention": "payout_profile_needs_attention"}.get(state)
+    unavailable = gate.refusal
+    if not gate.manual_eur:
+        unavailable = unavailable or ManualEurPayoutsDisabled.code
+    if not gate.evidence_store:
+        unavailable = unavailable or EVIDENCE_UNAVAILABLE
+    countries = list(gate.countries)
+    manual_countries = list(gate.manual_countries)
+    country = version.country if version else ""
+    frozen = creation_in_progress(creation)
+    actions = [] if unavailable else [
+        "replace_eur_manual_profile" if profile else "configure_eur_manual"
+    ]
+    return {
+        "state": state,
+        "ready": state == "ready",
+        "blocking_reason": reason or None,
+        "available_actions": actions,
+        "country": country or None,
+        "country_supported": country in manual_countries if country else None,
+        "account_country": None,
+        "supported_countries": countries,
+        "manual_countries": manual_countries,
+        "supported": bool(gate.manual_eur and manual_countries
+                          and (not country or country in manual_countries)),
+        "selectable": bool(gate.refusal is None and manual_countries
+                           and (not frozen or country in manual_countries)),
+        "unavailable_reason": unavailable,
+        "rail": "manual",
+        "profile": {
+            "reference": str(profile.public_reference),
+            "review_state": review.status if review else "pending_review",
+            "iban_last_four": profile.iban_last_four,
+            "bank_country": profile.bank_country,
+            "submitted_at": profile.submitted_at,
+        } if profile else None,
+        "checked_at": None,
+    }
+
+
+def _stripe_eur_rail(method, version, gate, creation):
     bound = version.stripe_account if version else None
     # Setup is decided in the configured platform and mode only. A method still
     # bound to an account from another one keeps it as history (the method
@@ -98,6 +169,7 @@ def _eur_rail(method, gate, creation):
     # does an account Finance retired.
     account = bound if bound is not None and bound.active and in_this_environment(bound) else None
     countries = list(gate.countries)
+    manual_countries = list(gate.manual_countries)
     country = version.country if version else ""
     country_supported = not country or country in countries
     # An active account this version is not bound to: onboarding binds it when
@@ -182,11 +254,14 @@ def _eur_rail(method, gate, creation):
             # The country of the Traveler's Stripe account, when one exists.
             "account_country": held_country or None,
             "supported_countries": countries,
+            "manual_countries": manual_countries,
             "supported": bool(gate.connect and countries and country_supported),
-            # The preference PATCH accepts EUR with any open account country;
-            # it does not need Connect, which only onboarding calls. While a
-            # creation is in progress, only with the saved one.
-            "selectable": bool(gate.refusal is None and countries
+            "rail": "stripe_connect",
+            # The preference PATCH accepts EUR with any open account country
+            # (Stripe or manual); it does not need Connect, which only
+            # onboarding calls. While a creation is in progress, only with the
+            # saved one.
+            "selectable": bool(gate.refusal is None and (countries or manual_countries)
                                and (not frozen or country_supported)),
             "unavailable_reason": unavailable,
             "checked_at": account.readiness_checked_at if account else None}
@@ -512,14 +587,17 @@ def payout_status(payout, *, at=None, context=None):
         # Older mobile clients render unknown blockers as "needs attention".
         reason = attention["block_reason"] if attention["needs_attention"] else None
     rail = ("stripe_eur" if payout.method == "stripe_transfer" else "manual_dzd"
-            if payout.method == "manual" and payout.payout_currency == "DZD" else "unavailable")
+            if payout.method == "manual" and payout.payout_currency == "DZD"
+            else "manual_eur" if payout.method == "manual" and payout.payout_currency == "EUR"
+            else "unavailable")
     if state == "needs_attention" and reason in ("payout_setup_required", "payout_profile_needs_attention"):
         # Current setup can differ from this funded destination. Do not promise
         # that editing the current method will repair a historical instruction.
         # Only the funded rail's own actions, and only those usable now; an
         # obligation without a rail may use either.
         rails = context["actions"] if context else setup_actions(payout.traveler)
-        actions += {"stripe_eur": rails.get("EUR", []), "manual_dzd": rails.get("DZD", [])}.get(
+        actions += {"stripe_eur": rails.get("EUR", []), "manual_eur": rails.get("EUR", []),
+                    "manual_dzd": rails.get("DZD", [])}.get(
             rail, rails.get("EUR", []) + rails.get("DZD", []))
     return {"reference": str(payout.public_reference), "deal_id": deal.pk,
             "tracking_number": tracking.for_deal(deal),

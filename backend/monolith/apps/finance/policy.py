@@ -29,7 +29,11 @@ The seeded shape is::
       },
       "checkout": {"attempt_ttl_seconds": 3600},
       "guest": {"link_ttl_seconds": 259200},
-      "payout": {"protection_window_seconds": 172800, "auto_stripe_enabled": false}
+      "payout": {
+        "protection_window_seconds": 172800,
+        "auto_stripe_enabled": false,
+        "manual_eur_enabled": true
+      }
     }
 
 Two Chargily switches exist deliberately and mean different things.
@@ -137,6 +141,7 @@ class ProviderPolicy:
 class PayoutPolicy:
     protection_window_seconds: int
     auto_stripe_enabled: bool
+    manual_eur_enabled: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +266,10 @@ class Phase3Policy:
             auto_stripe_enabled=_bool(
                 payout.get("auto_stripe_enabled", False),
                 "payments.payout.auto_stripe_enabled",
+            ),
+            manual_eur_enabled=_bool(
+                payout.get("manual_eur_enabled", False),
+                "payments.payout.manual_eur_enabled",
             ),
         )
 

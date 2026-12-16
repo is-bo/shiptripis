@@ -1,4 +1,4 @@
-"""Payout identity checks: the Trust side of DZD payout-method approval.
+"""Payout identity checks: the Trust side of manual payout-method approval.
 
 Finance can ask for an identity check (`assign_identity_review`) and the
 assigned reviewer records the Traveler's legal name from their approved ID

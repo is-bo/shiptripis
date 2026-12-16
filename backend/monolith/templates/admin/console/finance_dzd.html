@@ -23,7 +23,7 @@
 
   {% if not errors and not unavailable %}
   {% if not execution_enabled %}
-  <div class="st-readonly-note"><span><strong>Dinar execution is switched off in this environment.</strong> The queue below is real and readable; the controls that commit or release a transfer stay disabled on each payout.</span></div>
+  <div class="st-readonly-note"><span><strong>Dinar execution is switched off in this environment.</strong> The queue below is real and readable; the controls that commit or release a DZD transfer stay disabled on each payout. Manual EUR payouts are not gated by this switch.</span></div>
   {% endif %}
 
   {% if stuck %}
@@ -68,7 +68,7 @@
   </section>
 
   <footer class="st-finops-foot">
-    <p>Read at {{ as_of }}. Dinar amounts are the settlement instructions as they were frozen when each one was created &mdash; never a conversion of the euro column at today's rate, and euros and dinars are never added together. Account details for a transfer stay on that payout's own authorised screen, and opening one is recorded.</p>
+    <p>Read at {{ as_of }}. This queue covers manual DZD and manual EUR payouts. Dinar amounts are the settlement instructions as they were frozen when each one was created &mdash; never a conversion of the euro column at today's rate, and euros and dinars are never added together. Manual EUR payouts are sent as the euro amount shown with Wassla paying the sending fee (SHA). Account details for a transfer stay on that payout's own authorised screen, and opening one is recorded.</p>
   </footer>
   {% endif %}
 </main>
