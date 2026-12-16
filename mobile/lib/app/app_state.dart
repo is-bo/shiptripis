@@ -1115,6 +1115,20 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
       continue;
     }
 
+    if (isSender &&
+        deal.status == DealStatus.funded &&
+        !(deal.recipient?.recorded ?? false)) {
+      items.add(
+        AttentionItem(
+          reason: AttentionReason.recipientRequired,
+          dealId: deal.id,
+          matchId: deal.matchId,
+          requestId: deal.deliveryRequestId,
+        ),
+      );
+      continue;
+    }
+
     final flags = deal.attention;
     if (flags == null) continue;
     final handoverReason = flags.canRevealDeliveryCode

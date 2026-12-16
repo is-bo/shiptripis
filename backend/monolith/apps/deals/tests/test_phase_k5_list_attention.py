@@ -98,6 +98,18 @@ class DealListAttentionParityTests(TestCase):
         )
         self._assert_parity(scenario, "delivered, sender rated")
 
+    def test_pickup_code_reveal_waits_for_the_recipient_in_the_list(self):
+        scenario = fund_scenario(APIClient(), prefix="k5recip")
+        client = _client(scenario.sender)
+
+        def revealed() -> bool:
+            row = next(r for r in _rows(client) if r["id"] == scenario.deal.pk)
+            return row["attention"]["can_reveal_pickup_code"]
+
+        self.assertFalse(revealed())
+        record_recipient(scenario)
+        self.assertTrue(revealed())
+
     def test_attention_never_carries_code_material(self):
         scenario = fund_scenario(APIClient(), prefix="k5sec")
         record_recipient(scenario)

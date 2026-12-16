@@ -1808,7 +1808,7 @@ class LEn extends L {
 
   @override
   String get recipientRequiredBody =>
-      'Add the recipient before pickup so we can send them the delivery code.';
+      'Add the recipient to get your pickup code.';
 
   @override
   String get recipientRecordedForTraveler =>
@@ -3353,7 +3353,7 @@ class LEn extends L {
 
   @override
   String get recipientRequiredTravelerBody =>
-      'The sender hasn\'t added the recipient yet. Ask them to do that, then try the code again.';
+      'The sender hasn\'t added the recipient yet. You can enter the pickup code once they do.';
 
   @override
   String get codeRequiresNewCodeBody =>
@@ -6133,6 +6133,13 @@ class LEn extends L {
   @override
   String get trackingSubtitle =>
       'Times on each city\'s clock. Only the recipient\'s code marks it delivered.';
+
+  @override
+  String get trackingTitleTraveler => 'The parcel you\'re carrying';
+
+  @override
+  String get trackingSubtitleTraveler =>
+      'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.';
 
   @override
   String get trackingUpdateTrip => 'Update your trip';

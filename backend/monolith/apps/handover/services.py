@@ -418,6 +418,33 @@ def _arm_recipient_notification(
 # --- revealing ----------------------------------------------------------------
 
 
+def _assert_pickup_code_available(deal: Deal) -> None:
+    """The sender's pickup code waits for the recipient to be recorded.
+
+    `funded` -> `pickup_ready` is the transition that records the recipient.
+    Handing out the code before it would give the sender a code the traveler
+    is not yet allowed to accept.
+    """
+
+    if deal.pickup_confirmed_at is not None:
+        raise HandoverError(
+            "Pickup has already been confirmed for this delivery.",
+            code="pickup_already_confirmed",
+        )
+    if deal.status == Deal.Status.FUNDED:
+        raise HandoverError(
+            "Add the recipient to get your pickup code.",
+            code="recipient_required",
+            deal_status=deal.status,
+        )
+    if deal.status != Deal.Status.PICKUP_READY:
+        raise HandoverError(
+            "The pickup code is available once the delivery is funded.",
+            code="deal_not_funded",
+            deal_status=deal.status,
+        )
+
+
 def _assert_can_reveal(
     aggregate: LockedLifecycleAggregate, *, kind: str, actor_id: int, at: datetime
 ) -> DealHandoverCode:
@@ -438,17 +465,7 @@ def _assert_can_reveal(
             deal_status=deal.status,
         )
     if kind == DealHandoverCode.Kind.PICKUP:
-        if deal.pickup_confirmed_at is not None:
-            raise HandoverError(
-                "Pickup has already been confirmed for this delivery.",
-                code="pickup_already_confirmed",
-            )
-        if deal.status not in lifecycle.PRE_PICKUP_STATUSES:
-            raise HandoverError(
-                "The pickup code is available once the delivery is funded.",
-                code="deal_not_funded",
-                deal_status=deal.status,
-            )
+        _assert_pickup_code_available(deal)
         return code
 
     # Delivery code. This is the branch the 30-minute rule protects.
@@ -538,17 +555,7 @@ def rotate_code(*, deal_id: int, kind: str, actor_id: int) -> RevealedCode:
         if actor_id != deal.sender_id:
             raise NotAuthorized("Only the sender can rotate a handover code.")
         if kind == DealHandoverCode.Kind.PICKUP:
-            if deal.pickup_confirmed_at is not None:
-                raise HandoverError(
-                    "Pickup has already been confirmed for this delivery.",
-                    code="pickup_already_confirmed",
-                )
-            if deal.status not in lifecycle.PRE_PICKUP_STATUSES:
-                raise HandoverError(
-                    "The pickup code is available once the delivery is funded.",
-                    code="deal_not_funded",
-                    deal_status=deal.status,
-                )
+            _assert_pickup_code_available(deal)
         else:
             if deal.delivery_confirmed_at is not None:
                 raise HandoverError(
@@ -759,8 +766,6 @@ def _deal_accepts(deal: Deal, kind: str) -> bool:
         # without one would hand the parcel over and then discover, thirty
         # minutes later at release time, that the delivery code has nowhere to
         # go -- with the parcel already gone and nobody able to receive it.
-        # The sender may still *see* their pickup code while merely funded;
-        # what is gated here is the traveler's confirmation.
         return (
             deal.status == Deal.Status.PICKUP_READY
             and deal.pickup_confirmed_at is None
@@ -1221,7 +1226,7 @@ def handover_permissions(
             and pickup is not None
             and pickup.status == DealHandoverCode.Status.ACTIVE
             and deal.pickup_confirmed_at is None
-            and deal.status in lifecycle.PRE_PICKUP_STATUSES
+            and deal.status == Deal.Status.PICKUP_READY
         ),
         "can_reveal_delivery_code": bool(
             is_sender

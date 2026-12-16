@@ -103,12 +103,28 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
   /// steps aside.
   bool _checkoutShowsResult = false;
 
+  /// The recipient form has been opened once after this payment settled.
+  bool _recipientOpened = false;
+
   int get dealId => widget.dealId;
 
   void _onCheckoutPhase(CheckoutPhase phase) {
     final showing = phase.showsResult;
     if (!mounted || showing == _checkoutShowsResult) return;
     setState(() => _checkoutShowsResult = showing);
+  }
+
+  /// A payment that funds the deal makes the recipient the sender's next step.
+  void _maybeOpenRecipient(Deal deal, PaymentOrder order) {
+    if (_recipientOpened || !_sawOutstanding) return;
+    if (!order.status.isSettled) return;
+    if (deal.status != DealStatus.funded) return;
+    if (deal.recipient?.recorded ?? false) return;
+    _recipientOpened = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.openRecipient(deal.id);
+    });
   }
 
   @override
@@ -167,6 +183,9 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
           ),
           data: (state) {
             final order = isTraveler ? state.order : currentOrder?.value;
+            if (!isTraveler && order != null) {
+              _maybeOpenRecipient(deal, order);
+            }
             if (!isTraveler && order != null && order.status.isSettled) {
               return _SettledResult(
                 order: order,
