@@ -327,13 +327,8 @@ class PayoutMethodsSummary {
   int revisionFor(String currency) => revisions[currency] ?? 0;
   bool can(String action) => availableActions.contains(action);
 
-  bool canChoose(PayoutPreference option) {
-    final needsDzd =
-        option == PayoutPreference.dzdOnly || option == PayoutPreference.both;
-    return setupAvailable &&
-        preferenceOptions.contains(option) &&
-        (!needsDzd || dzd?.supported == true);
-  }
+  bool canChoose(PayoutPreference option) =>
+      setupAvailable && preferenceOptions.contains(option);
 }
 
 typedef PayoutDestinationChange = ({
