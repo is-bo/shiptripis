@@ -40,7 +40,7 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 #: and that has to be a deliberate reviewed change with this constant updated in
 #: the same commit, not a quiet one that lands on a phone.
 REVIEWED_MANIFEST_SHA256 = (
-    "7738c2adc8db639125c46583824cf439da8192c4fe19b0f6cfb804f5948a54fb"
+    "4d3426059615f0118930bb23d67282ed5a567779da5618ff15ca9dac4c3c1e2a"
 )
 
 #: The Phase 8B/8C reviewed coverage, per `docs/GEOGRAPHY_CATALOGUE.md`.
@@ -57,11 +57,49 @@ REVIEWED_COUNTS = {
     ("DE", "admin_region"): 417,
     ("DE", "locality"): 10749,
     ("DE", "airport"): 39,
+    # The GeoNames countries (localities: GeoNames cities1000; parents: ISO
+    # 3166-2; airports: OurAirports, scheduled service, with a served town).
+    ("GB", "admin_region"): 4,
+    ("GB", "locality"): 4637,
+    ("GB", "airport"): 42,
+    ("PT", "admin_region"): 20,
+    ("PT", "locality"): 962,
+    ("PT", "airport"): 18,
+    ("TR", "admin_region"): 81,
+    ("TR", "locality"): 2650,
+    ("TR", "airport"): 51,
+    ("AE", "admin_region"): 7,
+    ("AE", "locality"): 104,
+    ("AE", "airport"): 7,
+    ("CN", "admin_region"): 31,
+    ("CN", "locality"): 4955,
+    ("CN", "airport"): 255,
+    ("QA", "admin_region"): 8,
+    ("QA", "locality"): 42,
+    ("QA", "airport"): 1,
+    ("SA", "admin_region"): 13,
+    ("SA", "locality"): 157,
+    ("SA", "airport"): 24,
+    ("CA", "admin_region"): 13,
+    ("CA", "locality"): 2817,
+    ("CA", "airport"): 144,
+    ("US", "admin_region"): 51,
+    ("US", "locality"): 17341,
+    ("US", "airport"): 498,
+    ("MA", "admin_region"): 12,
+    ("MA", "locality"): 478,
+    ("MA", "airport"): 17,
+    ("TN", "admin_region"): 24,
+    ("TN", "locality"): 285,
+    ("TN", "airport"): 7,
 }
 
 
 #: Every city in these countries must carry coordinates.
-LAUNCH_COUNTRIES = {"DZ", "FR", "ES", "DE"}
+CATALOGUE_COUNTRIES = {
+    "DZ", "FR", "ES", "DE",
+    "GB", "PT", "TR", "AE", "CN", "QA", "SA", "CA", "US", "MA", "TN",
+}
 
 #: Official coordinate supplements and the only host each may come from.
 COORDINATE_SOURCES = {
@@ -91,14 +129,11 @@ class BundledManifestTests(TestCase):
             counted[key] = counted.get(key, 0) + 1
 
         assert counted == REVIEWED_COUNTS
-        assert len(self.manifest["places"]) == 56_134
-        assert len(self.manifest["alternate_names"]) == 4_362
-        assert {row["code"] for row in self.manifest["countries"]} == {
-            "DZ",
-            "FR",
-            "ES",
-            "DE",
-        }
+        assert len(self.manifest["places"]) == 91_890
+        assert len(self.manifest["alternate_names"]) == 6_960
+        assert {row["code"] for row in self.manifest["countries"]} == (
+            CATALOGUE_COUNTRIES
+        )
 
     def test_every_selectable_airport_has_one_primary_served_locality(self):
         airports = {
@@ -115,11 +150,89 @@ class BundledManifestTests(TestCase):
             (row["airport_source"], row["airport_source_id"]) for row in served
         }
 
-        assert len(airports) == 161
-        assert len(served) == 161, "an airport with two primary served rows is ambiguous"
+        assert len(airports) == 1_225
+        assert len(served) == 1_225, "an airport with two primary served rows is ambiguous"
         assert served_airports == airports
 
-    def test_every_launch_country_city_has_coordinates(self):
+    def test_new_country_hubs_serve_their_commercial_city(self):
+        # Matching is by the served town: a parcel for New York City meets a
+        # trip into JFK only if JFK serves New York City, not Jamaica, Queens.
+        expected = {
+            "LHR": "2643743", "LGW": "2643743",  # London
+            "LIS": "2267057", "OPO": "2735943",  # Lisbon, Porto
+            "IST": "745044", "SAW": "745044",  # Istanbul
+            "DXB": "292223", "DOH": "290030",  # Dubai, Doha
+            "RUH": "108410", "JED": "105343",  # Riyadh, Jeddah
+            "PEK": "1816670", "PKX": "1816670",  # Beijing
+            "YYZ": "6167865", "YUL": "6077243",  # Toronto, Montreal
+            "JFK": "5128581", "LGA": "5128581",  # New York City
+            "IAD": "4140963", "DFW": "4684888",  # Washington, Dallas
+            "CMN": "2553604", "TUN": "2464470",  # Casablanca, Tunis
+        }
+        airports = {
+            place["iata_code"]: (place["source"], place["source_id"])
+            for place in self.manifest["places"]
+            if place["place_type"] == "airport" and place.get("iata_code") in expected
+        }
+        served = {
+            (row["airport_source"], row["airport_source_id"]): (
+                row["locality_source"],
+                row["locality_source_id"],
+            )
+            for row in self.manifest["airport_mappings"]
+            if row["relationship_type"] == "served" and row.get("is_primary")
+        }
+        for iata, town in expected.items():
+            with self.subTest(iata=iata):
+                assert served[airports[iata]] == ("geonames", town)
+
+    def test_new_countries_read_in_arabic_and_french(self):
+        # new_country_names_2026.json: every region is named in Arabic, and the
+        # towns and airports people travel through read in the reader's
+        # language. A place without a checked name keeps its official spelling.
+        places = {
+            (place["source"], str(place["source_id"])): place
+            for place in self.manifest["places"]
+        }
+        airports = {
+            place["iata_code"]: place
+            for place in self.manifest["places"]
+            if place["place_type"] == "airport" and place.get("iata_code")
+        }
+        expected = {
+            ("iso-3166-2", "GB-WLS"): ("Wales", "ويلز", "Pays de Galles"),
+            ("iso-3166-2", "MA-03"): ("Fès-Meknès", "فاس مكناس", None),
+            ("iso-3166-2", "SA-02"): ("Makkah", "مكة المكرمة", "La Mecque"),
+            ("geonames", "2643743"): ("London", "لندن", "Londres"),
+            ("geonames", "2548885"): ("Fes", "فاس", "Fès"),
+            ("geonames", "292223"): ("Dubai", "دبي", "Dubaï"),
+            ("geonames", "2464470"): ("Tunis", "تونس", None),
+            ("geonames", "745044"): ("Istanbul", "إسطنبول", None),
+            ("geonames", "1796236"): ("Shanghai", "شانغهاي", None),
+        }
+        for key, (official, arabic, french) in expected.items():
+            with self.subTest(place=key):
+                place = places[key]
+                assert place["name"] == official
+                assert place["display_names"].get("ar") == arabic
+                assert place["display_names"].get("fr") == french
+        assert airports["DXB"]["display_names"] == {
+            "ar": "مطار دبي الدولي",
+            "fr": "Aéroport international de Dubaï",
+        }
+        assert airports["LHR"]["display_names"]["ar"] == "مطار هيثرو"
+
+        new_regions = [
+            place
+            for place in self.manifest["places"]
+            if place["place_type"] == "admin_region"
+            and place["country_code"] not in {"DZ", "FR", "ES", "DE"}
+        ]
+        assert len(new_regions) == 264
+        assert all(place["display_names"].get("ar") for place in new_regions)
+        assert all("[" not in place["name"] for place in new_regions)
+
+    def test_every_catalogue_city_has_coordinates(self):
         # Road pricing and airport suggestions measure between city points. A
         # city without one prices at the distance floor, which is a crash
         # guard and must never be how a launch-country route is priced.
@@ -127,7 +240,7 @@ class BundledManifestTests(TestCase):
             f"{place['country_code']} {place['source_id']} {place['name']}"
             for place in self.manifest["places"]
             if place["place_type"] == "locality"
-            and place["country_code"] in LAUNCH_COUNTRIES
+            and place["country_code"] in CATALOGUE_COUNTRIES
             and (
                 place.get("latitude") in (None, "")
                 or place.get("longitude") in (None, "")
@@ -170,6 +283,14 @@ class BundledManifestTests(TestCase):
             (("ine-municipality", "28079"), ("ine-municipality", "08019"), 505),
             (("ine-municipality", "41091"), ("ine-municipality", "46250"), 538),
             (("insee-cog-commune", "13055"), ("algeria-commune", "1601"), 760),
+            # GeoNames cities: London-Lisbon, New York-Toronto, Dubai-Doha,
+            # Istanbul-Casablanca, Shanghai-Riyadh, Tunis-Algiers.
+            (("geonames", "2643743"), ("geonames", "2267057"), 1585),
+            (("geonames", "5128581"), ("geonames", "6167865"), 551),
+            (("geonames", "292223"), ("geonames", "290030"), 379),
+            (("geonames", "745044"), ("geonames", "2553604"), 3312),
+            (("geonames", "1796236"), ("geonames", "108410"), 7240),
+            (("geonames", "2464470"), ("algeria-commune", "1601"), 637),
         ):
             measured = haversine_meters(point(*origin), point(*destination)) / 1000
             assert abs(measured - kilometres) < 15, (origin, destination, measured)

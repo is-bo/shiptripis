@@ -9,8 +9,11 @@
 ///
 /// The road rule is about road networks, not about Algeria. Algeria is
 /// separated from the European corridor by the Mediterranean, so those two
-/// networks are joined by air or by a ferry line. France, Spain and Germany
-/// share a continental network and stay driveable.
+/// networks are joined by air or by a ferry line. France, Spain, Germany and
+/// Portugal share a continental network and stay driveable; Tunisia shares
+/// Algeria's, the United States Canada's, and Saudi Arabia, Qatar and the
+/// United Arab Emirates the Gulf one. Great Britain, Türkiye, Morocco and
+/// China are left undeclared.
 ///
 /// A country with no declared network is its own island, which fails closed:
 /// an unknown pair needs a flight rather than silently permitting a road leg
@@ -32,6 +35,13 @@ const Map<String, String> roadNetworkByCountry = {
   'FR': 'eu-continental-west',
   'ES': 'eu-continental-west',
   'DE': 'eu-continental-west',
+  'PT': 'eu-continental-west',
+  'TN': 'dz-maghreb',
+  'US': 'north-america',
+  'CA': 'north-america',
+  'SA': 'gulf-arabia',
+  'QA': 'gulf-arabia',
+  'AE': 'gulf-arabia',
 };
 
 String _network(String? countryCode) {

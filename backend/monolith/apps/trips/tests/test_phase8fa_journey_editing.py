@@ -189,6 +189,26 @@ class TransportRuleTests(APITestCase, GeographyFixture):
         assert drive_is_available("FR", "ES") is True
         assert drive_is_available("ES", "DE") is True
 
+    def test_the_new_countries_drive_only_where_a_road_joins_them(self):
+        # Joined by land, open borders.
+        assert drive_is_available("PT", "ES") is True
+        assert drive_is_available("PT", "DE") is True
+        assert drive_is_available("TN", "DZ") is True
+        assert drive_is_available("US", "CA") is True
+        assert drive_is_available("SA", "AE") is True
+        assert drive_is_available("QA", "SA") is True
+        # Water, a closed border, or no catalogue neighbour by land.
+        assert drive_is_available("GB", "FR") is False
+        assert drive_is_available("MA", "ES") is False
+        assert drive_is_available("MA", "DZ") is False
+        assert drive_is_available("TR", "DE") is False
+        assert drive_is_available("CN", "TR") is False
+        assert drive_is_available("US", "GB") is False
+        assert drive_is_available("AE", "TN") is False
+        # Domestic legs stay driveable, declared or not.
+        for code in ("GB", "TR", "CN", "MA", "US", "SA"):
+            assert drive_is_available(code, code) is True
+
     def test_an_unknown_country_fails_closed(self):
         # A catalogue country nobody has declared a road network for must not
         # become driveable by accident.

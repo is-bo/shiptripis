@@ -2564,6 +2564,39 @@ class LFr extends L {
   String get countryNameGermany => 'Allemagne';
 
   @override
+  String get countryNameUnitedKingdom => 'Royaume-Uni';
+
+  @override
+  String get countryNamePortugal => 'Portugal';
+
+  @override
+  String get countryNameTurkiye => 'Turquie';
+
+  @override
+  String get countryNameUnitedArabEmirates => 'Émirats arabes unis';
+
+  @override
+  String get countryNameChina => 'Chine';
+
+  @override
+  String get countryNameQatar => 'Qatar';
+
+  @override
+  String get countryNameSaudiArabia => 'Arabie saoudite';
+
+  @override
+  String get countryNameCanada => 'Canada';
+
+  @override
+  String get countryNameUnitedStates => 'États-Unis';
+
+  @override
+  String get countryNameMorocco => 'Maroc';
+
+  @override
+  String get countryNameTunisia => 'Tunisie';
+
+  @override
   String get locationCountryQuestion => 'Quel pays ?';
 
   @override

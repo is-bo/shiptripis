@@ -18,10 +18,15 @@ the client:
   and an *active* `locations.SeaCrossing` joins them in that direction, both
   ports still being active catalogue cities.
 
-The road networks are declared, not inferred. Algeria is its own network;
-France, Spain and Germany share the continental European one. A country the
+The road networks are declared, not inferred. Algeria and Tunisia share the
+Maghreb one (their land border is open; Morocco's border with Algeria is
+closed, so Morocco is not on it); France, Spain, Germany and Portugal share the
+continental European one; the United States and Canada share one; Saudi
+Arabia, Qatar and the United Arab Emirates share the Gulf one. A country the
 catalogue serves but this table does not name is treated as its own isolated
 network, which fails closed: an unknown pair cannot drive across an ocean.
+Great Britain (the Channel Tunnel is a rail shuttle), Türkiye (no catalogue
+neighbour by land), Morocco and China are deliberately left that way.
 
 Port cities are ordinary catalogue localities (spec 5.3): a sea endpoint must
 be a LOCALITY place, resolved through `Place.resolve_matching_locality()` like
@@ -47,6 +52,13 @@ ROAD_NETWORK_BY_COUNTRY: dict[str, str] = {
     "FR": "eu-continental-west",
     "ES": "eu-continental-west",
     "DE": "eu-continental-west",
+    "PT": "eu-continental-west",
+    "TN": "dz-maghreb",
+    "US": "north-america",
+    "CA": "north-america",
+    "SA": "gulf-arabia",
+    "QA": "gulf-arabia",
+    "AE": "gulf-arabia",
 }
 
 # A country with no declared network is its own island.  Prefixing keeps a

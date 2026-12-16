@@ -19,7 +19,12 @@ from apps.locations.management.commands.import_geography import (
     BUNDLED_MANIFEST,
     read_manifest_bytes,
 )
-from apps.locations.time_zones import _COUNTRY_ZONES, _OVERSEAS_BOXES, time_zone_for
+from apps.locations.time_zones import (
+    _COUNTRY_ZONES,
+    _OVERSEAS_BOXES,
+    _SOURCE_ZONES,
+    time_zone_for,
+)
 
 #: The launch countries' mainland-and-islands boxes, (lat_min, lat_max,
 #: lon_min, lon_max). A Europe/* or Africa/Algiers answer has to land inside
@@ -54,6 +59,31 @@ PLACE_CASES = (
     ("FR", 4.9227, -52.3135, "America/Cayenne"),  # Cayenne
     ("FR", -20.8823, 55.4504, "Asia/Dubai"),  # Saint-Denis, Réunion
     ("FR", -12.7806, 45.2278, "Africa/Nairobi"),  # Mamoudzou, Mayotte
+    ("GB", 51.5074, -0.1278, "Europe/London"),  # London
+    ("PT", 38.7223, -9.1393, "Europe/Lisbon"),  # Lisbon
+    ("PT", 37.7412, -25.6756, "Atlantic/Azores"),  # Ponta Delgada
+    ("PT", 32.6669, -16.9241, "Atlantic/Madeira"),  # Funchal
+    ("TR", 41.0082, 28.9784, "Europe/Istanbul"),  # Istanbul
+    ("AE", 25.2048, 55.2708, "Asia/Dubai"),  # Dubai
+    ("QA", 25.2854, 51.5310, "Asia/Qatar"),  # Doha
+    ("SA", 24.7136, 46.6753, "Asia/Riyadh"),  # Riyadh
+    ("CN", 31.2304, 121.4737, "Asia/Shanghai"),  # Shanghai
+    ("CN", 43.8256, 87.6168, "Asia/Shanghai"),  # Urumqi keeps Beijing time
+    ("MA", 33.5731, -7.5898, "Africa/Casablanca"),  # Casablanca
+    ("TN", 36.8065, 10.1815, "Africa/Tunis"),  # Tunis
+)
+
+#: (country, source zone, expected): the reviewed source zone decides in the
+#: United States and Canada, and only a zone tzdata lists for that country.
+SOURCE_ZONE_CASES = (
+    ("US", "America/New_York", "America/New_York"),
+    ("US", "America/Los_Angeles", "America/Los_Angeles"),
+    ("US", "Pacific/Honolulu", "Pacific/Honolulu"),
+    ("CA", "America/Toronto", "America/Toronto"),
+    ("CA", "America/St_Johns", "America/St_Johns"),
+    ("CA", "America/Detroit", None),  # a US zone is not a Canadian answer
+    ("US", "America/Atikokan", None),  # a tzdata link, absent from the app
+    ("US", None, None),
 )
 
 
@@ -79,11 +109,23 @@ class PlaceTimeZoneTests(SimpleTestCase):
                 assert time_zone_for(country, None, None) == expected
 
     def test_an_unknown_country_has_no_zone(self):
-        assert time_zone_for("US", 40.7128, -74.0060) is None
-        assert time_zone_for("US", None, None) is None
+        assert time_zone_for("BR", -23.5505, -46.6333) is None
+        assert time_zone_for("BR", None, None) is None
+
+    def test_a_multi_zone_country_uses_only_the_reviewed_source_zone(self):
+        for country, source_zone, expected in SOURCE_ZONE_CASES:
+            with self.subTest(country=country, source_zone=source_zone):
+                assert (
+                    time_zone_for(country, 40.0, -80.0, source_zone=source_zone)
+                    == expected
+                )
 
     def test_every_zone_name_loads_in_the_bundled_database(self):
-        zones = {zone for _, zone, *_ in _OVERSEAS_BOXES} | set(_COUNTRY_ZONES.values())
+        zones = (
+            {zone for _, zone, *_ in _OVERSEAS_BOXES}
+            | set(_COUNTRY_ZONES.values())
+            | set().union(*_SOURCE_ZONES.values())
+        )
         for zone in zones:
             with self.subTest(zone=zone):
                 assert ZoneInfo(zone).key == zone
@@ -114,3 +156,19 @@ class ShippedCatalogueTimeZoneTests(SimpleTestCase):
                     assert latitude is not None and longitude is not None
                     assert lat_min <= float(latitude) <= lat_max
                     assert lon_min <= float(longitude) <= lon_max
+
+    def test_every_new_country_place_has_a_clock(self):
+        for place in self.places:
+            if place["place_type"] not in {"locality", "airport"}:
+                continue
+            country = place["country_code"]
+            if country in MAINLAND_BOXES:
+                continue
+            with self.subTest(source_id=place["source_id"], name=place["name"]):
+                zone = time_zone_for(
+                    country,
+                    place.get("latitude"),
+                    place.get("longitude"),
+                    source_zone=place.get("metadata", {}).get("time_zone"),
+                )
+                assert zone is not None

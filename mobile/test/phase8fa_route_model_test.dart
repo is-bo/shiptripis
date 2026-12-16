@@ -273,6 +273,18 @@ void main() {
       expect(availableModes(marseille, madrid), contains(LegMode.drive));
     });
 
+    test('the new countries drive only where a road joins them', () {
+      expect(driveIsAvailable('PT', 'ES'), isTrue);
+      expect(driveIsAvailable('TN', 'DZ'), isTrue);
+      expect(driveIsAvailable('US', 'CA'), isTrue);
+      expect(driveIsAvailable('SA', 'AE'), isTrue);
+      expect(driveIsAvailable('QA', 'SA'), isTrue);
+      expect(driveIsAvailable('GB', 'FR'), isFalse);
+      expect(driveIsAvailable('MA', 'ES'), isFalse);
+      expect(driveIsAvailable('TR', 'DE'), isFalse);
+      expect(driveIsAvailable('CN', 'CN'), isTrue);
+    });
+
     test('an undeclared country fails closed', () {
       expect(driveIsAvailable('DZ', 'MA'), isFalse);
       expect(driveIsAvailable('', 'FR'), isFalse);

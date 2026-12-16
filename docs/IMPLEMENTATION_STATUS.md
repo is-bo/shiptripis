@@ -4,6 +4,16 @@
 
 See the [phase record](PHASE_REVIEW_A9_HOLDS_AND_NO_SHOW_NOTE.md).
 
+## Catalogue: eleven more countries, not yet offered in the app (2026-12-15)
+
+- The geography catalogue now carries Great Britain, Portugal, Türkiye, the UAE, China, Qatar, Saudi
+  Arabia, Canada, the United States, Morocco and Tunisia: towns from GeoNames, ISO regions, and
+  1,064 airports each linked to the town it serves. Clocks and road networks cover them, and matching
+  is tested on their real rows. Their regions, big towns and main airports read in Arabic and
+  French, and the app names the eleven countries in all three languages. The app still offers only
+  the four launch countries. See the
+  [phase record](PHASE_NC_NEW_COUNTRIES_CATALOGUE.md).
+
 ## Merge the mobile design system with Bold Text intact (2026-12-15)
 
 See the [phase record](PHASE_FINAL_TYPOGRAPHY_WEIGHTS.md).

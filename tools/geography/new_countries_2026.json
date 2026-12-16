@@ -1,0 +1,1761 @@
+{
+  "_about": "Reviewed inputs for the GeoNames-based countries (2026). Parents are ISO 3166-2 top-level subdivisions (iso-codes 26.2.16). geonames_admin1 maps each GeoNames admin1 code to its ISO 3166-2 suffix; it was reviewed by subdivision name and by the iso_region of OurAirports airports near each GeoNames place.",
+  "iso_codes_version": "26.2.16",
+  "countries": {
+    "GB": {
+      "name": "United Kingdom",
+      "parents": {
+        "ENG": {
+          "name": "England",
+          "iso_name": "England",
+          "type": "Country"
+        },
+        "NIR": {
+          "name": "Northern Ireland",
+          "iso_name": "Northern Ireland",
+          "type": "Province"
+        },
+        "SCT": {
+          "name": "Scotland",
+          "iso_name": "Scotland",
+          "type": "Country"
+        },
+        "WLS": {
+          "name": "Wales",
+          "iso_name": "Wales [Cymru GB-CYM]",
+          "type": "Country"
+        }
+      },
+      "geonames_admin1": {
+        "ENG": "ENG",
+        "NIR": "NIR",
+        "SCT": "SCT",
+        "WLS": "WLS"
+      },
+      "excluded_geonames_admin1": [
+        ""
+      ]
+    },
+    "CA": {
+      "name": "Canada",
+      "parents": {
+        "AB": {
+          "name": "Alberta",
+          "iso_name": "Alberta",
+          "type": "Province"
+        },
+        "BC": {
+          "name": "British Columbia",
+          "iso_name": "British Columbia",
+          "type": "Province"
+        },
+        "MB": {
+          "name": "Manitoba",
+          "iso_name": "Manitoba",
+          "type": "Province"
+        },
+        "NB": {
+          "name": "New Brunswick",
+          "iso_name": "New Brunswick",
+          "type": "Province"
+        },
+        "NL": {
+          "name": "Newfoundland and Labrador",
+          "iso_name": "Newfoundland and Labrador",
+          "type": "Province"
+        },
+        "NS": {
+          "name": "Nova Scotia",
+          "iso_name": "Nova Scotia",
+          "type": "Province"
+        },
+        "NT": {
+          "name": "Northwest Territories",
+          "iso_name": "Northwest Territories",
+          "type": "Territory"
+        },
+        "NU": {
+          "name": "Nunavut",
+          "iso_name": "Nunavut",
+          "type": "Territory"
+        },
+        "ON": {
+          "name": "Ontario",
+          "iso_name": "Ontario",
+          "type": "Province"
+        },
+        "PE": {
+          "name": "Prince Edward Island",
+          "iso_name": "Prince Edward Island",
+          "type": "Province"
+        },
+        "QC": {
+          "name": "Quebec",
+          "iso_name": "Quebec",
+          "type": "Province"
+        },
+        "SK": {
+          "name": "Saskatchewan",
+          "iso_name": "Saskatchewan",
+          "type": "Province"
+        },
+        "YT": {
+          "name": "Yukon",
+          "iso_name": "Yukon",
+          "type": "Territory"
+        }
+      },
+      "geonames_admin1": {
+        "01": "AB",
+        "02": "BC",
+        "03": "MB",
+        "04": "NB",
+        "05": "NL",
+        "07": "NS",
+        "08": "ON",
+        "09": "PE",
+        "10": "QC",
+        "11": "SK",
+        "12": "YT",
+        "13": "NT",
+        "14": "NU"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "CN": {
+      "name": "China",
+      "parents": {
+        "AH": {
+          "name": "Anhui",
+          "iso_name": "Anhui Sheng",
+          "type": "Province"
+        },
+        "BJ": {
+          "name": "Beijing",
+          "iso_name": "Beijing Shi",
+          "type": "Municipality"
+        },
+        "CQ": {
+          "name": "Chongqing",
+          "iso_name": "Chongqing Shi",
+          "type": "Municipality"
+        },
+        "FJ": {
+          "name": "Fujian",
+          "iso_name": "Fujian Sheng",
+          "type": "Province"
+        },
+        "GD": {
+          "name": "Guangdong",
+          "iso_name": "Guangdong Sheng",
+          "type": "Province"
+        },
+        "GS": {
+          "name": "Gansu",
+          "iso_name": "Gansu Sheng",
+          "type": "Province"
+        },
+        "GX": {
+          "name": "Guangxi",
+          "iso_name": "Guangxi Zhuangzu Zizhiqu",
+          "type": "Autonomous region"
+        },
+        "GZ": {
+          "name": "Guizhou",
+          "iso_name": "Guizhou Sheng",
+          "type": "Province"
+        },
+        "HA": {
+          "name": "Henan",
+          "iso_name": "Henan Sheng",
+          "type": "Province"
+        },
+        "HB": {
+          "name": "Hubei",
+          "iso_name": "Hubei Sheng",
+          "type": "Province"
+        },
+        "HE": {
+          "name": "Hebei",
+          "iso_name": "Hebei Sheng",
+          "type": "Province"
+        },
+        "HI": {
+          "name": "Hainan",
+          "iso_name": "Hainan Sheng",
+          "type": "Province"
+        },
+        "HL": {
+          "name": "Heilongjiang",
+          "iso_name": "Heilongjiang Sheng",
+          "type": "Province"
+        },
+        "HN": {
+          "name": "Hunan",
+          "iso_name": "Hunan Sheng",
+          "type": "Province"
+        },
+        "JL": {
+          "name": "Jilin",
+          "iso_name": "Jilin Sheng",
+          "type": "Province"
+        },
+        "JS": {
+          "name": "Jiangsu",
+          "iso_name": "Jiangsu Sheng",
+          "type": "Province"
+        },
+        "JX": {
+          "name": "Jiangxi",
+          "iso_name": "Jiangxi Sheng",
+          "type": "Province"
+        },
+        "LN": {
+          "name": "Liaoning",
+          "iso_name": "Liaoning Sheng",
+          "type": "Province"
+        },
+        "NM": {
+          "name": "Inner Mongolia",
+          "iso_name": "Nei Mongol Zizhiqu",
+          "type": "Autonomous region"
+        },
+        "NX": {
+          "name": "Ningxia",
+          "iso_name": "Ningxia Huizu Zizhiqu",
+          "type": "Autonomous region"
+        },
+        "QH": {
+          "name": "Qinghai",
+          "iso_name": "Qinghai Sheng",
+          "type": "Province"
+        },
+        "SC": {
+          "name": "Sichuan",
+          "iso_name": "Sichuan Sheng",
+          "type": "Province"
+        },
+        "SD": {
+          "name": "Shandong",
+          "iso_name": "Shandong Sheng",
+          "type": "Province"
+        },
+        "SH": {
+          "name": "Shanghai",
+          "iso_name": "Shanghai Shi",
+          "type": "Municipality"
+        },
+        "SN": {
+          "name": "Shaanxi",
+          "iso_name": "Shaanxi Sheng",
+          "type": "Province"
+        },
+        "SX": {
+          "name": "Shanxi",
+          "iso_name": "Shanxi Sheng",
+          "type": "Province"
+        },
+        "TJ": {
+          "name": "Tianjin",
+          "iso_name": "Tianjin Shi",
+          "type": "Municipality"
+        },
+        "XJ": {
+          "name": "Xinjiang",
+          "iso_name": "Xinjiang Uygur Zizhiqu",
+          "type": "Autonomous region"
+        },
+        "XZ": {
+          "name": "Tibet",
+          "iso_name": "Xizang Zizhiqu",
+          "type": "Autonomous region"
+        },
+        "YN": {
+          "name": "Yunnan",
+          "iso_name": "Yunnan Sheng",
+          "type": "Province"
+        },
+        "ZJ": {
+          "name": "Zhejiang",
+          "iso_name": "Zhejiang Sheng",
+          "type": "Province"
+        }
+      },
+      "geonames_admin1": {
+        "01": "AH",
+        "02": "ZJ",
+        "03": "JX",
+        "04": "JS",
+        "05": "JL",
+        "06": "QH",
+        "07": "FJ",
+        "08": "HL",
+        "09": "HA",
+        "10": "HE",
+        "11": "HN",
+        "12": "HB",
+        "13": "XJ",
+        "14": "XZ",
+        "15": "GS",
+        "16": "GX",
+        "18": "GZ",
+        "19": "LN",
+        "20": "NM",
+        "21": "NX",
+        "22": "BJ",
+        "23": "SH",
+        "24": "SX",
+        "25": "SD",
+        "26": "SN",
+        "28": "TJ",
+        "29": "YN",
+        "30": "GD",
+        "31": "HI",
+        "32": "SC",
+        "33": "CQ"
+      },
+      "excluded_geonames_admin1": [
+        ""
+      ]
+    },
+    "AE": {
+      "name": "United Arab Emirates",
+      "parents": {
+        "AJ": {
+          "name": "Ajman",
+          "iso_name": "‘Ajmān",
+          "type": "Emirate"
+        },
+        "AZ": {
+          "name": "Abu Dhabi",
+          "iso_name": "Abū Z̧aby",
+          "type": "Emirate"
+        },
+        "DU": {
+          "name": "Dubai",
+          "iso_name": "Dubayy",
+          "type": "Emirate"
+        },
+        "FU": {
+          "name": "Fujairah",
+          "iso_name": "Al Fujayrah",
+          "type": "Emirate"
+        },
+        "RK": {
+          "name": "Ras Al Khaimah",
+          "iso_name": "Ra’s al Khaymah",
+          "type": "Emirate"
+        },
+        "SH": {
+          "name": "Sharjah",
+          "iso_name": "Ash Shāriqah",
+          "type": "Emirate"
+        },
+        "UQ": {
+          "name": "Umm Al Quwain",
+          "iso_name": "Umm al Qaywayn",
+          "type": "Emirate"
+        }
+      },
+      "geonames_admin1": {
+        "01": "AZ",
+        "02": "AJ",
+        "03": "DU",
+        "04": "FU",
+        "05": "RK",
+        "06": "SH",
+        "07": "UQ"
+      },
+      "excluded_geonames_admin1": [
+        ""
+      ]
+    },
+    "PT": {
+      "name": "Portugal",
+      "parents": {
+        "01": {
+          "name": "Aveiro",
+          "iso_name": "Aveiro",
+          "type": "District"
+        },
+        "02": {
+          "name": "Beja",
+          "iso_name": "Beja",
+          "type": "District"
+        },
+        "03": {
+          "name": "Braga",
+          "iso_name": "Braga",
+          "type": "District"
+        },
+        "04": {
+          "name": "Bragança",
+          "iso_name": "Bragança",
+          "type": "District"
+        },
+        "05": {
+          "name": "Castelo Branco",
+          "iso_name": "Castelo Branco",
+          "type": "District"
+        },
+        "06": {
+          "name": "Coimbra",
+          "iso_name": "Coimbra",
+          "type": "District"
+        },
+        "07": {
+          "name": "Évora",
+          "iso_name": "Évora",
+          "type": "District"
+        },
+        "08": {
+          "name": "Faro",
+          "iso_name": "Faro",
+          "type": "District"
+        },
+        "09": {
+          "name": "Guarda",
+          "iso_name": "Guarda",
+          "type": "District"
+        },
+        "10": {
+          "name": "Leiria",
+          "iso_name": "Leiria",
+          "type": "District"
+        },
+        "11": {
+          "name": "Lisboa",
+          "iso_name": "Lisboa",
+          "type": "District"
+        },
+        "12": {
+          "name": "Portalegre",
+          "iso_name": "Portalegre",
+          "type": "District"
+        },
+        "13": {
+          "name": "Porto",
+          "iso_name": "Porto",
+          "type": "District"
+        },
+        "14": {
+          "name": "Santarém",
+          "iso_name": "Santarém",
+          "type": "District"
+        },
+        "15": {
+          "name": "Setúbal",
+          "iso_name": "Setúbal",
+          "type": "District"
+        },
+        "16": {
+          "name": "Viana do Castelo",
+          "iso_name": "Viana do Castelo",
+          "type": "District"
+        },
+        "17": {
+          "name": "Vila Real",
+          "iso_name": "Vila Real",
+          "type": "District"
+        },
+        "18": {
+          "name": "Viseu",
+          "iso_name": "Viseu",
+          "type": "District"
+        },
+        "20": {
+          "name": "Azores",
+          "iso_name": "Região Autónoma dos Açores",
+          "type": "Autonomous region"
+        },
+        "30": {
+          "name": "Madeira",
+          "iso_name": "Região Autónoma da Madeira",
+          "type": "Autonomous region"
+        }
+      },
+      "geonames_admin1": {
+        "02": "01",
+        "03": "02",
+        "04": "03",
+        "05": "04",
+        "06": "05",
+        "07": "06",
+        "08": "07",
+        "09": "08",
+        "10": "30",
+        "11": "09",
+        "13": "10",
+        "14": "11",
+        "16": "12",
+        "17": "13",
+        "18": "14",
+        "19": "15",
+        "20": "16",
+        "21": "17",
+        "22": "18",
+        "23": "20"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "QA": {
+      "name": "Qatar",
+      "parents": {
+        "DA": {
+          "name": "Doha",
+          "iso_name": "Ad Dawḩah",
+          "type": "Municipality"
+        },
+        "KH": {
+          "name": "Al Khor",
+          "iso_name": "Al Khawr wa adh Dhakhīrah",
+          "type": "Municipality"
+        },
+        "MS": {
+          "name": "Al Shamal",
+          "iso_name": "Ash Shamāl",
+          "type": "Municipality"
+        },
+        "RA": {
+          "name": "Al Rayyan",
+          "iso_name": "Ar Rayyān",
+          "type": "Municipality"
+        },
+        "SH": {
+          "name": "Al Shahaniya",
+          "iso_name": "Ash Shīḩānīyah",
+          "type": "Municipality"
+        },
+        "US": {
+          "name": "Umm Salal",
+          "iso_name": "Umm Şalāl",
+          "type": "Municipality"
+        },
+        "WA": {
+          "name": "Al Wakrah",
+          "iso_name": "Al Wakrah",
+          "type": "Municipality"
+        },
+        "ZA": {
+          "name": "Al Daayen",
+          "iso_name": "Az̧ Z̧a‘āyin",
+          "type": "Municipality"
+        }
+      },
+      "geonames_admin1": {
+        "01": "DA",
+        "04": "KH",
+        "06": "RA",
+        "08": "MS",
+        "09": "US",
+        "10": "WA",
+        "13": "ZA",
+        "14": "SH"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "SA": {
+      "name": "Saudi Arabia",
+      "parents": {
+        "01": {
+          "name": "Riyadh",
+          "iso_name": "Ar Riyāḑ",
+          "type": "Region"
+        },
+        "02": {
+          "name": "Makkah",
+          "iso_name": "Makkah al Mukarramah",
+          "type": "Region"
+        },
+        "03": {
+          "name": "Madinah",
+          "iso_name": "Al Madīnah al Munawwarah",
+          "type": "Region"
+        },
+        "04": {
+          "name": "Eastern Province",
+          "iso_name": "Ash Sharqīyah",
+          "type": "Region"
+        },
+        "05": {
+          "name": "Al-Qassim",
+          "iso_name": "Al Qaşīm",
+          "type": "Region"
+        },
+        "06": {
+          "name": "Ha'il",
+          "iso_name": "Ḩā'il",
+          "type": "Region"
+        },
+        "07": {
+          "name": "Tabuk",
+          "iso_name": "Tabūk",
+          "type": "Region"
+        },
+        "08": {
+          "name": "Northern Borders",
+          "iso_name": "Al Ḩudūd ash Shamālīyah",
+          "type": "Region"
+        },
+        "09": {
+          "name": "Jazan",
+          "iso_name": "Jāzān",
+          "type": "Region"
+        },
+        "10": {
+          "name": "Najran",
+          "iso_name": "Najrān",
+          "type": "Region"
+        },
+        "11": {
+          "name": "Al-Bahah",
+          "iso_name": "Al Bāḩah",
+          "type": "Region"
+        },
+        "12": {
+          "name": "Al-Jawf",
+          "iso_name": "Al Jawf",
+          "type": "Region"
+        },
+        "14": {
+          "name": "Asir",
+          "iso_name": "'Asīr",
+          "type": "Region"
+        }
+      },
+      "geonames_admin1": {
+        "02": "11",
+        "05": "03",
+        "06": "04",
+        "08": "05",
+        "10": "01",
+        "11": "14",
+        "13": "06",
+        "14": "02",
+        "15": "08",
+        "16": "10",
+        "17": "09",
+        "19": "07",
+        "20": "12"
+      },
+      "excluded_geonames_admin1": [
+        "00"
+      ]
+    },
+    "MA": {
+      "name": "Morocco",
+      "parents": {
+        "01": {
+          "name": "Tanger-Tétouan-Al Hoceïma",
+          "iso_name": "Tanger-Tétouan-Al Hoceïma",
+          "type": "Region"
+        },
+        "02": {
+          "name": "L'Oriental",
+          "iso_name": "L'Oriental",
+          "type": "Region"
+        },
+        "03": {
+          "name": "Fès-Meknès",
+          "iso_name": "Fès-Meknès",
+          "type": "Region"
+        },
+        "04": {
+          "name": "Rabat-Salé-Kénitra",
+          "iso_name": "Rabat-Salé-Kénitra",
+          "type": "Region"
+        },
+        "05": {
+          "name": "Béni Mellal-Khénifra",
+          "iso_name": "Béni Mellal-Khénifra",
+          "type": "Region"
+        },
+        "06": {
+          "name": "Casablanca-Settat",
+          "iso_name": "Casablanca-Settat",
+          "type": "Region"
+        },
+        "07": {
+          "name": "Marrakech-Safi",
+          "iso_name": "Marrakech-Safi",
+          "type": "Region"
+        },
+        "08": {
+          "name": "Drâa-Tafilalet",
+          "iso_name": "Drâa-Tafilalet",
+          "type": "Region"
+        },
+        "09": {
+          "name": "Souss-Massa",
+          "iso_name": "Souss-Massa",
+          "type": "Region"
+        },
+        "10": {
+          "name": "Guelmim-Oued Noun",
+          "iso_name": "Guelmim-Oued Noun (EH-partial)",
+          "type": "Region"
+        },
+        "11": {
+          "name": "Laâyoune-Sakia El Hamra",
+          "iso_name": "Laâyoune-Sakia El Hamra (EH-partial)",
+          "type": "Region"
+        },
+        "12": {
+          "name": "Dakhla-Oued Ed-Dahab",
+          "iso_name": "Dakhla-Oued Ed-Dahab (EH)",
+          "type": "Region"
+        }
+      },
+      "geonames_admin1": {
+        "01": "01",
+        "02": "02",
+        "03": "03",
+        "04": "04",
+        "05": "05",
+        "06": "06",
+        "07": "07",
+        "08": "08",
+        "09": "09",
+        "10": "10",
+        "11": "11",
+        "12": "12"
+      },
+      "excluded_geonames_admin1": [
+        ""
+      ]
+    },
+    "TN": {
+      "name": "Tunisia",
+      "parents": {
+        "11": {
+          "name": "Tunis",
+          "iso_name": "Tunis",
+          "type": "Governorate"
+        },
+        "12": {
+          "name": "L'Ariana",
+          "iso_name": "L'Ariana",
+          "type": "Governorate"
+        },
+        "13": {
+          "name": "Ben Arous",
+          "iso_name": "Ben Arous",
+          "type": "Governorate"
+        },
+        "14": {
+          "name": "La Manouba",
+          "iso_name": "La Manouba",
+          "type": "Governorate"
+        },
+        "21": {
+          "name": "Nabeul",
+          "iso_name": "Nabeul",
+          "type": "Governorate"
+        },
+        "22": {
+          "name": "Zaghouan",
+          "iso_name": "Zaghouan",
+          "type": "Governorate"
+        },
+        "23": {
+          "name": "Bizerte",
+          "iso_name": "Bizerte",
+          "type": "Governorate"
+        },
+        "31": {
+          "name": "Béja",
+          "iso_name": "Béja",
+          "type": "Governorate"
+        },
+        "32": {
+          "name": "Jendouba",
+          "iso_name": "Jendouba",
+          "type": "Governorate"
+        },
+        "33": {
+          "name": "Le Kef",
+          "iso_name": "Le Kef",
+          "type": "Governorate"
+        },
+        "34": {
+          "name": "Siliana",
+          "iso_name": "Siliana",
+          "type": "Governorate"
+        },
+        "41": {
+          "name": "Kairouan",
+          "iso_name": "Kairouan",
+          "type": "Governorate"
+        },
+        "42": {
+          "name": "Kasserine",
+          "iso_name": "Kasserine",
+          "type": "Governorate"
+        },
+        "43": {
+          "name": "Sidi Bouzid",
+          "iso_name": "Sidi Bouzid",
+          "type": "Governorate"
+        },
+        "51": {
+          "name": "Sousse",
+          "iso_name": "Sousse",
+          "type": "Governorate"
+        },
+        "52": {
+          "name": "Monastir",
+          "iso_name": "Monastir",
+          "type": "Governorate"
+        },
+        "53": {
+          "name": "Mahdia",
+          "iso_name": "Mahdia",
+          "type": "Governorate"
+        },
+        "61": {
+          "name": "Sfax",
+          "iso_name": "Sfax",
+          "type": "Governorate"
+        },
+        "71": {
+          "name": "Gafsa",
+          "iso_name": "Gafsa",
+          "type": "Governorate"
+        },
+        "72": {
+          "name": "Tozeur",
+          "iso_name": "Tozeur",
+          "type": "Governorate"
+        },
+        "73": {
+          "name": "Kébili",
+          "iso_name": "Kébili",
+          "type": "Governorate"
+        },
+        "81": {
+          "name": "Gabès",
+          "iso_name": "Gabès",
+          "type": "Governorate"
+        },
+        "82": {
+          "name": "Médenine",
+          "iso_name": "Médenine",
+          "type": "Governorate"
+        },
+        "83": {
+          "name": "Tataouine",
+          "iso_name": "Tataouine",
+          "type": "Governorate"
+        }
+      },
+      "geonames_admin1": {
+        "02": "42",
+        "03": "41",
+        "06": "32",
+        "14": "33",
+        "15": "53",
+        "16": "52",
+        "17": "31",
+        "18": "23",
+        "19": "21",
+        "22": "34",
+        "23": "51",
+        "27": "13",
+        "28": "82",
+        "29": "81",
+        "30": "71",
+        "31": "73",
+        "32": "61",
+        "33": "43",
+        "34": "83",
+        "35": "72",
+        "36": "11",
+        "37": "22",
+        "38": "12",
+        "39": "14"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "TR": {
+      "name": "Türkiye",
+      "parents": {
+        "01": {
+          "name": "Adana",
+          "iso_name": "Adana",
+          "type": "Province"
+        },
+        "02": {
+          "name": "Adıyaman",
+          "iso_name": "Adıyaman",
+          "type": "Province"
+        },
+        "03": {
+          "name": "Afyonkarahisar",
+          "iso_name": "Afyonkarahisar",
+          "type": "Province"
+        },
+        "04": {
+          "name": "Ağrı",
+          "iso_name": "Ağrı",
+          "type": "Province"
+        },
+        "05": {
+          "name": "Amasya",
+          "iso_name": "Amasya",
+          "type": "Province"
+        },
+        "06": {
+          "name": "Ankara",
+          "iso_name": "Ankara",
+          "type": "Province"
+        },
+        "07": {
+          "name": "Antalya",
+          "iso_name": "Antalya",
+          "type": "Province"
+        },
+        "08": {
+          "name": "Artvin",
+          "iso_name": "Artvin",
+          "type": "Province"
+        },
+        "09": {
+          "name": "Aydın",
+          "iso_name": "Aydın",
+          "type": "Province"
+        },
+        "10": {
+          "name": "Balıkesir",
+          "iso_name": "Balıkesir",
+          "type": "Province"
+        },
+        "11": {
+          "name": "Bilecik",
+          "iso_name": "Bilecik",
+          "type": "Province"
+        },
+        "12": {
+          "name": "Bingöl",
+          "iso_name": "Bingöl",
+          "type": "Province"
+        },
+        "13": {
+          "name": "Bitlis",
+          "iso_name": "Bitlis",
+          "type": "Province"
+        },
+        "14": {
+          "name": "Bolu",
+          "iso_name": "Bolu",
+          "type": "Province"
+        },
+        "15": {
+          "name": "Burdur",
+          "iso_name": "Burdur",
+          "type": "Province"
+        },
+        "16": {
+          "name": "Bursa",
+          "iso_name": "Bursa",
+          "type": "Province"
+        },
+        "17": {
+          "name": "Çanakkale",
+          "iso_name": "Çanakkale",
+          "type": "Province"
+        },
+        "18": {
+          "name": "Çankırı",
+          "iso_name": "Çankırı",
+          "type": "Province"
+        },
+        "19": {
+          "name": "Çorum",
+          "iso_name": "Çorum",
+          "type": "Province"
+        },
+        "20": {
+          "name": "Denizli",
+          "iso_name": "Denizli",
+          "type": "Province"
+        },
+        "21": {
+          "name": "Diyarbakır",
+          "iso_name": "Diyarbakır",
+          "type": "Province"
+        },
+        "22": {
+          "name": "Edirne",
+          "iso_name": "Edirne",
+          "type": "Province"
+        },
+        "23": {
+          "name": "Elazığ",
+          "iso_name": "Elazığ",
+          "type": "Province"
+        },
+        "24": {
+          "name": "Erzincan",
+          "iso_name": "Erzincan",
+          "type": "Province"
+        },
+        "25": {
+          "name": "Erzurum",
+          "iso_name": "Erzurum",
+          "type": "Province"
+        },
+        "26": {
+          "name": "Eskişehir",
+          "iso_name": "Eskişehir",
+          "type": "Province"
+        },
+        "27": {
+          "name": "Gaziantep",
+          "iso_name": "Gaziantep",
+          "type": "Province"
+        },
+        "28": {
+          "name": "Giresun",
+          "iso_name": "Giresun",
+          "type": "Province"
+        },
+        "29": {
+          "name": "Gümüşhane",
+          "iso_name": "Gümüşhane",
+          "type": "Province"
+        },
+        "30": {
+          "name": "Hakkâri",
+          "iso_name": "Hakkâri",
+          "type": "Province"
+        },
+        "31": {
+          "name": "Hatay",
+          "iso_name": "Hatay",
+          "type": "Province"
+        },
+        "32": {
+          "name": "Isparta",
+          "iso_name": "Isparta",
+          "type": "Province"
+        },
+        "33": {
+          "name": "Mersin",
+          "iso_name": "Mersin",
+          "type": "Province"
+        },
+        "34": {
+          "name": "İstanbul",
+          "iso_name": "İstanbul",
+          "type": "Province"
+        },
+        "35": {
+          "name": "İzmir",
+          "iso_name": "İzmir",
+          "type": "Province"
+        },
+        "36": {
+          "name": "Kars",
+          "iso_name": "Kars",
+          "type": "Province"
+        },
+        "37": {
+          "name": "Kastamonu",
+          "iso_name": "Kastamonu",
+          "type": "Province"
+        },
+        "38": {
+          "name": "Kayseri",
+          "iso_name": "Kayseri",
+          "type": "Province"
+        },
+        "39": {
+          "name": "Kırklareli",
+          "iso_name": "Kırklareli",
+          "type": "Province"
+        },
+        "40": {
+          "name": "Kırşehir",
+          "iso_name": "Kırşehir",
+          "type": "Province"
+        },
+        "41": {
+          "name": "Kocaeli",
+          "iso_name": "Kocaeli",
+          "type": "Province"
+        },
+        "42": {
+          "name": "Konya",
+          "iso_name": "Konya",
+          "type": "Province"
+        },
+        "43": {
+          "name": "Kütahya",
+          "iso_name": "Kütahya",
+          "type": "Province"
+        },
+        "44": {
+          "name": "Malatya",
+          "iso_name": "Malatya",
+          "type": "Province"
+        },
+        "45": {
+          "name": "Manisa",
+          "iso_name": "Manisa",
+          "type": "Province"
+        },
+        "46": {
+          "name": "Kahramanmaraş",
+          "iso_name": "Kahramanmaraş",
+          "type": "Province"
+        },
+        "47": {
+          "name": "Mardin",
+          "iso_name": "Mardin",
+          "type": "Province"
+        },
+        "48": {
+          "name": "Muğla",
+          "iso_name": "Muğla",
+          "type": "Province"
+        },
+        "49": {
+          "name": "Muş",
+          "iso_name": "Muş",
+          "type": "Province"
+        },
+        "50": {
+          "name": "Nevşehir",
+          "iso_name": "Nevşehir",
+          "type": "Province"
+        },
+        "51": {
+          "name": "Niğde",
+          "iso_name": "Niğde",
+          "type": "Province"
+        },
+        "52": {
+          "name": "Ordu",
+          "iso_name": "Ordu",
+          "type": "Province"
+        },
+        "53": {
+          "name": "Rize",
+          "iso_name": "Rize",
+          "type": "Province"
+        },
+        "54": {
+          "name": "Sakarya",
+          "iso_name": "Sakarya",
+          "type": "Province"
+        },
+        "55": {
+          "name": "Samsun",
+          "iso_name": "Samsun",
+          "type": "Province"
+        },
+        "56": {
+          "name": "Siirt",
+          "iso_name": "Siirt",
+          "type": "Province"
+        },
+        "57": {
+          "name": "Sinop",
+          "iso_name": "Sinop",
+          "type": "Province"
+        },
+        "58": {
+          "name": "Sivas",
+          "iso_name": "Sivas",
+          "type": "Province"
+        },
+        "59": {
+          "name": "Tekirdağ",
+          "iso_name": "Tekirdağ",
+          "type": "Province"
+        },
+        "60": {
+          "name": "Tokat",
+          "iso_name": "Tokat",
+          "type": "Province"
+        },
+        "61": {
+          "name": "Trabzon",
+          "iso_name": "Trabzon",
+          "type": "Province"
+        },
+        "62": {
+          "name": "Tunceli",
+          "iso_name": "Tunceli",
+          "type": "Province"
+        },
+        "63": {
+          "name": "Şanlıurfa",
+          "iso_name": "Şanlıurfa",
+          "type": "Province"
+        },
+        "64": {
+          "name": "Uşak",
+          "iso_name": "Uşak",
+          "type": "Province"
+        },
+        "65": {
+          "name": "Van",
+          "iso_name": "Van",
+          "type": "Province"
+        },
+        "66": {
+          "name": "Yozgat",
+          "iso_name": "Yozgat",
+          "type": "Province"
+        },
+        "67": {
+          "name": "Zonguldak",
+          "iso_name": "Zonguldak",
+          "type": "Province"
+        },
+        "68": {
+          "name": "Aksaray",
+          "iso_name": "Aksaray",
+          "type": "Province"
+        },
+        "69": {
+          "name": "Bayburt",
+          "iso_name": "Bayburt",
+          "type": "Province"
+        },
+        "70": {
+          "name": "Karaman",
+          "iso_name": "Karaman",
+          "type": "Province"
+        },
+        "71": {
+          "name": "Kırıkkale",
+          "iso_name": "Kırıkkale",
+          "type": "Province"
+        },
+        "72": {
+          "name": "Batman",
+          "iso_name": "Batman",
+          "type": "Province"
+        },
+        "73": {
+          "name": "Şırnak",
+          "iso_name": "Şırnak",
+          "type": "Province"
+        },
+        "74": {
+          "name": "Bartın",
+          "iso_name": "Bartın",
+          "type": "Province"
+        },
+        "75": {
+          "name": "Ardahan",
+          "iso_name": "Ardahan",
+          "type": "Province"
+        },
+        "76": {
+          "name": "Iğdır",
+          "iso_name": "Iğdır",
+          "type": "Province"
+        },
+        "77": {
+          "name": "Yalova",
+          "iso_name": "Yalova",
+          "type": "Province"
+        },
+        "78": {
+          "name": "Karabük",
+          "iso_name": "Karabük",
+          "type": "Province"
+        },
+        "79": {
+          "name": "Kilis",
+          "iso_name": "Kilis",
+          "type": "Province"
+        },
+        "80": {
+          "name": "Osmaniye",
+          "iso_name": "Osmaniye",
+          "type": "Province"
+        },
+        "81": {
+          "name": "Düzce",
+          "iso_name": "Düzce",
+          "type": "Province"
+        }
+      },
+      "geonames_admin1": {
+        "02": "02",
+        "03": "03",
+        "04": "04",
+        "05": "05",
+        "07": "07",
+        "08": "08",
+        "09": "09",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "19": "19",
+        "20": "20",
+        "21": "21",
+        "22": "22",
+        "23": "23",
+        "24": "24",
+        "25": "25",
+        "26": "26",
+        "28": "28",
+        "31": "31",
+        "32": "33",
+        "33": "32",
+        "34": "34",
+        "35": "35",
+        "37": "37",
+        "38": "38",
+        "39": "39",
+        "40": "40",
+        "41": "41",
+        "43": "43",
+        "44": "44",
+        "45": "45",
+        "46": "46",
+        "48": "48",
+        "49": "49",
+        "50": "50",
+        "52": "52",
+        "53": "53",
+        "54": "54",
+        "55": "55",
+        "57": "57",
+        "58": "58",
+        "59": "59",
+        "60": "60",
+        "61": "61",
+        "62": "62",
+        "63": "63",
+        "64": "64",
+        "65": "65",
+        "66": "66",
+        "68": "06",
+        "69": "29",
+        "70": "30",
+        "71": "42",
+        "72": "47",
+        "73": "51",
+        "74": "56",
+        "75": "68",
+        "76": "72",
+        "77": "69",
+        "78": "70",
+        "79": "71",
+        "80": "73",
+        "81": "01",
+        "82": "18",
+        "83": "27",
+        "84": "36",
+        "85": "67",
+        "86": "75",
+        "87": "74",
+        "88": "76",
+        "89": "78",
+        "90": "79",
+        "91": "80",
+        "92": "77",
+        "93": "81"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "US": {
+      "name": "United States",
+      "parents": {
+        "AK": {
+          "name": "Alaska",
+          "iso_name": "Alaska",
+          "type": "State"
+        },
+        "AL": {
+          "name": "Alabama",
+          "iso_name": "Alabama",
+          "type": "State"
+        },
+        "AR": {
+          "name": "Arkansas",
+          "iso_name": "Arkansas",
+          "type": "State"
+        },
+        "AZ": {
+          "name": "Arizona",
+          "iso_name": "Arizona",
+          "type": "State"
+        },
+        "CA": {
+          "name": "California",
+          "iso_name": "California",
+          "type": "State"
+        },
+        "CO": {
+          "name": "Colorado",
+          "iso_name": "Colorado",
+          "type": "State"
+        },
+        "CT": {
+          "name": "Connecticut",
+          "iso_name": "Connecticut",
+          "type": "State"
+        },
+        "DC": {
+          "name": "District of Columbia",
+          "iso_name": "District of Columbia",
+          "type": "District"
+        },
+        "DE": {
+          "name": "Delaware",
+          "iso_name": "Delaware",
+          "type": "State"
+        },
+        "FL": {
+          "name": "Florida",
+          "iso_name": "Florida",
+          "type": "State"
+        },
+        "GA": {
+          "name": "Georgia",
+          "iso_name": "Georgia",
+          "type": "State"
+        },
+        "HI": {
+          "name": "Hawaii",
+          "iso_name": "Hawaii",
+          "type": "State"
+        },
+        "IA": {
+          "name": "Iowa",
+          "iso_name": "Iowa",
+          "type": "State"
+        },
+        "ID": {
+          "name": "Idaho",
+          "iso_name": "Idaho",
+          "type": "State"
+        },
+        "IL": {
+          "name": "Illinois",
+          "iso_name": "Illinois",
+          "type": "State"
+        },
+        "IN": {
+          "name": "Indiana",
+          "iso_name": "Indiana",
+          "type": "State"
+        },
+        "KS": {
+          "name": "Kansas",
+          "iso_name": "Kansas",
+          "type": "State"
+        },
+        "KY": {
+          "name": "Kentucky",
+          "iso_name": "Kentucky",
+          "type": "State"
+        },
+        "LA": {
+          "name": "Louisiana",
+          "iso_name": "Louisiana",
+          "type": "State"
+        },
+        "MA": {
+          "name": "Massachusetts",
+          "iso_name": "Massachusetts",
+          "type": "State"
+        },
+        "MD": {
+          "name": "Maryland",
+          "iso_name": "Maryland",
+          "type": "State"
+        },
+        "ME": {
+          "name": "Maine",
+          "iso_name": "Maine",
+          "type": "State"
+        },
+        "MI": {
+          "name": "Michigan",
+          "iso_name": "Michigan",
+          "type": "State"
+        },
+        "MN": {
+          "name": "Minnesota",
+          "iso_name": "Minnesota",
+          "type": "State"
+        },
+        "MO": {
+          "name": "Missouri",
+          "iso_name": "Missouri",
+          "type": "State"
+        },
+        "MS": {
+          "name": "Mississippi",
+          "iso_name": "Mississippi",
+          "type": "State"
+        },
+        "MT": {
+          "name": "Montana",
+          "iso_name": "Montana",
+          "type": "State"
+        },
+        "NC": {
+          "name": "North Carolina",
+          "iso_name": "North Carolina",
+          "type": "State"
+        },
+        "ND": {
+          "name": "North Dakota",
+          "iso_name": "North Dakota",
+          "type": "State"
+        },
+        "NE": {
+          "name": "Nebraska",
+          "iso_name": "Nebraska",
+          "type": "State"
+        },
+        "NH": {
+          "name": "New Hampshire",
+          "iso_name": "New Hampshire",
+          "type": "State"
+        },
+        "NJ": {
+          "name": "New Jersey",
+          "iso_name": "New Jersey",
+          "type": "State"
+        },
+        "NM": {
+          "name": "New Mexico",
+          "iso_name": "New Mexico",
+          "type": "State"
+        },
+        "NV": {
+          "name": "Nevada",
+          "iso_name": "Nevada",
+          "type": "State"
+        },
+        "NY": {
+          "name": "New York",
+          "iso_name": "New York",
+          "type": "State"
+        },
+        "OH": {
+          "name": "Ohio",
+          "iso_name": "Ohio",
+          "type": "State"
+        },
+        "OK": {
+          "name": "Oklahoma",
+          "iso_name": "Oklahoma",
+          "type": "State"
+        },
+        "OR": {
+          "name": "Oregon",
+          "iso_name": "Oregon",
+          "type": "State"
+        },
+        "PA": {
+          "name": "Pennsylvania",
+          "iso_name": "Pennsylvania",
+          "type": "State"
+        },
+        "RI": {
+          "name": "Rhode Island",
+          "iso_name": "Rhode Island",
+          "type": "State"
+        },
+        "SC": {
+          "name": "South Carolina",
+          "iso_name": "South Carolina",
+          "type": "State"
+        },
+        "SD": {
+          "name": "South Dakota",
+          "iso_name": "South Dakota",
+          "type": "State"
+        },
+        "TN": {
+          "name": "Tennessee",
+          "iso_name": "Tennessee",
+          "type": "State"
+        },
+        "TX": {
+          "name": "Texas",
+          "iso_name": "Texas",
+          "type": "State"
+        },
+        "UT": {
+          "name": "Utah",
+          "iso_name": "Utah",
+          "type": "State"
+        },
+        "VA": {
+          "name": "Virginia",
+          "iso_name": "Virginia",
+          "type": "State"
+        },
+        "VT": {
+          "name": "Vermont",
+          "iso_name": "Vermont",
+          "type": "State"
+        },
+        "WA": {
+          "name": "Washington",
+          "iso_name": "Washington",
+          "type": "State"
+        },
+        "WI": {
+          "name": "Wisconsin",
+          "iso_name": "Wisconsin",
+          "type": "State"
+        },
+        "WV": {
+          "name": "West Virginia",
+          "iso_name": "West Virginia",
+          "type": "State"
+        },
+        "WY": {
+          "name": "Wyoming",
+          "iso_name": "Wyoming",
+          "type": "State"
+        }
+      },
+      "geonames_admin1": {
+        "AK": "AK",
+        "AL": "AL",
+        "AR": "AR",
+        "AZ": "AZ",
+        "CA": "CA",
+        "CO": "CO",
+        "CT": "CT",
+        "DC": "DC",
+        "DE": "DE",
+        "FL": "FL",
+        "GA": "GA",
+        "HI": "HI",
+        "IA": "IA",
+        "ID": "ID",
+        "IL": "IL",
+        "IN": "IN",
+        "KS": "KS",
+        "KY": "KY",
+        "LA": "LA",
+        "MA": "MA",
+        "MD": "MD",
+        "ME": "ME",
+        "MI": "MI",
+        "MN": "MN",
+        "MO": "MO",
+        "MS": "MS",
+        "MT": "MT",
+        "NC": "NC",
+        "ND": "ND",
+        "NE": "NE",
+        "NH": "NH",
+        "NJ": "NJ",
+        "NM": "NM",
+        "NV": "NV",
+        "NY": "NY",
+        "OH": "OH",
+        "OK": "OK",
+        "OR": "OR",
+        "PA": "PA",
+        "RI": "RI",
+        "SC": "SC",
+        "SD": "SD",
+        "TN": "TN",
+        "TX": "TX",
+        "UT": "UT",
+        "VA": "VA",
+        "VT": "VT",
+        "WA": "WA",
+        "WI": "WI",
+        "WV": "WV",
+        "WY": "WY"
+      },
+      "excluded_geonames_admin1": []
+    }
+  },
+  "ourairports_region_aliases": {
+    "CN-11": "CN-BJ",
+    "CN-12": "CN-TJ",
+    "CN-13": "CN-HE",
+    "CN-14": "CN-SX",
+    "CN-15": "CN-NM",
+    "CN-21": "CN-LN",
+    "CN-22": "CN-JL",
+    "CN-23": "CN-HL",
+    "CN-31": "CN-SH",
+    "CN-32": "CN-JS",
+    "CN-33": "CN-ZJ",
+    "CN-34": "CN-AH",
+    "CN-35": "CN-FJ",
+    "CN-36": "CN-JX",
+    "CN-37": "CN-SD",
+    "CN-41": "CN-HA",
+    "CN-42": "CN-HB",
+    "CN-43": "CN-HN",
+    "CN-44": "CN-GD",
+    "CN-45": "CN-GX",
+    "CN-46": "CN-HI",
+    "CN-50": "CN-CQ",
+    "CN-51": "CN-SC",
+    "CN-52": "CN-GZ",
+    "CN-53": "CN-YN",
+    "CN-54": "CN-XZ",
+    "CN-61": "CN-SN",
+    "CN-62": "CN-GS",
+    "CN-63": "CN-QH",
+    "CN-64": "CN-NX",
+    "CN-65": "CN-XJ"
+  },
+  "source_time_zone_countries": [
+    "US",
+    "CA"
+  ],
+  "time_zone_corrections": {
+    "_about": "GeoNames zones that are tzdata links or another country's zone, mapped to the canonical zone zone1970.tab lists for the place's country (the app bundles no backward links).",
+    "CA": {
+      "America/Atikokan": "America/Panama",
+      "America/Creston": "America/Phoenix",
+      "America/Blanc-Sablon": "America/Puerto_Rico",
+      "America/Detroit": "America/Toronto"
+    }
+  },
+  "airport_served_overrides": {
+    "_about": "OurAirports row id -> GeoNames id of the city the airport commercially serves, where the municipality label alone picks a district or suburb, or no town.",
+    "3488": [
+      "4684888",
+      "Dallas Fort Worth International -> Dallas"
+    ],
+    "4533": [
+      "311046",
+      "Izmir Adnan Menderes (municipality Gaziemir) -> Izmir"
+    ],
+    "4569": [
+      "745044",
+      "Istanbul Sabiha Gokcen (municipality Pendik) -> Istanbul"
+    ],
+    "31867": [
+      "1280737",
+      "Lhasa Gonggar (municipality Shannan) -> Lhasa"
+    ],
+    "5088": [
+      "110325",
+      "Dawadmi Domestic -> Ad Dawadimi (27 km)"
+    ],
+    "3602": [
+      "4140963",
+      "Washington Dulles International (municipality Dulles) -> Washington"
+    ]
+  }
+}

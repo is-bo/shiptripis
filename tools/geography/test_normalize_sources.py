@@ -610,6 +610,65 @@ class ReviewedPlaceDataTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["language"], "en")
 
+    def test_a_second_names_file_adds_its_places_and_its_digest(self):
+        manifest = self._manifest()
+        names = self._names()
+        names["places"] = [row for row in names["places"] if row["source_id"] != "75056"]
+        extra_path = self._write(
+            "new_country_names.json",
+            {
+                "places": [
+                    {
+                        "source": "insee-cog-commune",
+                        "source_id": "75056",
+                        "official": "Paris",
+                        "ar": "باريس",
+                        "review": "checked",
+                    }
+                ],
+                "airports": [],
+            },
+        )
+        corrections_path = self._write("corrections.json", self._corrections())
+        names_path = self._write("names.json", names)
+
+        normalizer.apply_reviewed_place_data(
+            manifest, corrections_path, names_path, (extra_path,)
+        )
+
+        paris = self._place(manifest, "insee-cog-commune", "75056")
+        self.assertEqual(paris["display_names"], {"ar": "باريس"})
+        self.assertEqual(
+            self._alternate(manifest, "insee-cog-commune:75056:ar")["name"], "باريس"
+        )
+        self.assertIn(
+            "new_country_names.json", {row.get("file") for row in manifest["sources"]}
+        )
+
+    def test_a_place_named_by_two_files_is_refused(self):
+        extra_path = self._write(
+            "new_country_names.json",
+            {
+                "places": [
+                    {
+                        "source": "insee-cog-commune",
+                        "source_id": "75056",
+                        "official": "Paris",
+                        "ar": "باريس",
+                        "review": "checked",
+                    }
+                ],
+                "airports": [],
+            },
+        )
+        corrections_path = self._write("corrections.json", self._corrections())
+        names_path = self._write("names.json", self._names())
+
+        with self.assertRaisesRegex(ValueError, "a second time"):
+            normalizer.apply_reviewed_place_data(
+                self._manifest(), corrections_path, names_path, (extra_path,)
+            )
+
     def test_patch_mode_rederives_served_mappings_and_is_idempotent(self):
         manifest = {
             "format_version": 1,
@@ -657,12 +716,18 @@ class ReviewedPlaceDataTests(unittest.TestCase):
             "corrections.json", {"commune_records": [], "commune_points": [], "airport_parents": []}
         )
         names_path = self._write("names.json", {"places": [], "airports": []})
+        new_country_names_path = self._write(
+            "new_country_names.json", {"places": [], "airports": []}
+        )
         args = argparse.Namespace(patch_manifest=str(manifest_path))
 
         with (
             mock.patch.object(normalizer, "validate_manifest"),
             mock.patch.object(normalizer, "REVIEWED_CORRECTIONS_PATH", corrections_path),
             mock.patch.object(normalizer, "REVIEWED_PLACE_NAMES_PATH", names_path),
+            mock.patch.object(
+                normalizer, "NEW_COUNTRY_NAMES_PATH", new_country_names_path
+            ),
         ):
             first = normalizer.patch_manifest(args)
             manifest_path.write_text(json.dumps(first), encoding="utf-8")
@@ -680,7 +745,8 @@ class ReviewedPlaceDataTests(unittest.TestCase):
             "reviewed_source_municipality_context",
         )
         self.assertEqual(
-            first["sources"][-1]["file"], names_path.name
+            [row["file"] for row in first["sources"][-2:]],
+            [names_path.name, new_country_names_path.name],
         )
         self.assertEqual(second, first)
 
@@ -807,6 +873,153 @@ class CoordinateSupplementTests(unittest.TestCase):
         self.assertEqual(normalizer._decimal_text(-1.5), "-1.5")
         with self.assertRaises(ValueError):
             normalizer._decimal_text("2.3")
+
+
+def _geonames_city(geonameid, name, latitude, longitude, country, admin1, population, zone, alternates=()):
+    return {
+        "geonameid": geonameid,
+        "name": name,
+        "latitude": latitude,
+        "longitude": longitude,
+        "countrycode": country,
+        "admin1code": admin1,
+        "population": population,
+        "timezone": zone,
+        "alternatenames": list(alternates),
+    }
+
+
+class GeoNamesCountryTests(unittest.TestCase):
+    """The GeoNames countries: towns, airports and the town each airport serves."""
+
+    CITIES = [
+        _geonames_city("1", "Springfield", 39.80, -89.64, "US", "IL", 114000, "America/Chicago"),
+        _geonames_city("2", "Springfield", 37.21, -93.29, "US", "MO", 169000, "America/Chicago"),
+        _geonames_city("3", "New York City", 40.71, -74.01, "US", "NY", 8800000, "America/New_York", ["New York"]),
+        _geonames_city("4", "Brooklyn", 40.65, -73.95, "US", "NY", 2600000, "America/New_York", ["New York"]),
+        _geonames_city("5", "Smallville", 41.00, -95.00, "US", "IA", 3000, "America/Chicago"),
+        _geonames_city("6", "Windsor", 42.30, -83.02, "CA", "08", 230000, "America/Detroit"),
+        _geonames_city("7", "Ignored", 0.0, 0.0, "BR", "27", 5000, "America/Sao_Paulo"),
+    ]
+    AIRPORT_FIELDS = [
+        "id", "ident", "type", "name", "latitude_deg", "longitude_deg", "iso_country",
+        "iso_region", "municipality", "scheduled_service", "icao_code", "iata_code", "gps_code",
+    ]
+    AIRPORTS = [
+        # Named "Springfield": the nearer of two towns of that name.
+        ["10", "KSGF", "medium_airport", "Springfield-Branson", "37.24", "-93.39", "US", "US-MO", "Springfield", "yes", "KSGF", "SGF", "KSGF"],
+        # "New York" is only an alternate name: the largest town that lists it.
+        ["11", "KJFK", "large_airport", "Kennedy", "40.64", "-73.78", "US", "US-NY", "New York", "yes", "KJFK", "JFK", "KJFK"],
+        # No town of that name: the largest town within reach.
+        ["12", "KXXX", "small_airport", "Field Strip", "41.05", "-95.05", "US", "US-IA", "Nowhere", "yes", "", "XXX", "KXXX"],
+        # Nothing within reach: left out.
+        ["13", "PAZZ", "small_airport", "Bush Strip", "65.00", "-150.00", "US", "US-AK", "Wilderness", "yes", "", "ZZZ", "PAZZ"],
+        # Reviewed override wins over the name.
+        ["14", "KOVR", "medium_airport", "Override Field", "40.66", "-73.90", "US", "US-NY", "New York", "yes", "KOVR", "OVR", "KOVR"],
+        # Unscheduled: not a catalogue airport.
+        ["15", "KNOS", "medium_airport", "No Service", "40.70", "-74.00", "US", "US-NY", "New York", "no", "", "", "KNOS"],
+        ["16", "CYQG", "medium_airport", "Windsor", "42.28", "-82.96", "CA", "CA-ON", "Windsor", "yes", "CYQG", "YQG", "CYQG"],
+    ]
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        root = Path(self.directory.name)
+        self.cities = root / "cities1000.json"
+        self.cities.write_text(
+            json.dumps({row["geonameid"]: row for row in self.CITIES}), encoding="utf-8"
+        )
+        self.airports = root / "airports.csv"
+        with self.airports.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(self.AIRPORT_FIELDS)
+            writer.writerows(self.AIRPORTS)
+        reviewed = json.loads(normalizer.NEW_COUNTRIES_PATH.read_text(encoding="utf-8"))
+        reviewed["airport_served_overrides"] = {"14": ["4", "test override"]}
+        self.reviewed = root / "new_countries.json"
+        self.reviewed.write_text(json.dumps(reviewed), encoding="utf-8")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def build(self, manifest=None):
+        manifest = manifest or {
+            "countries": [],
+            "places": [],
+            "alternate_names": [],
+            "airport_mappings": [],
+            "sources": [],
+        }
+        left_out = normalizer.add_geonames_countries(
+            manifest, self.cities, self.airports, self.reviewed
+        )
+        return manifest, left_out
+
+    def airport(self, manifest, iata):
+        return next(row for row in manifest["places"] if row.get("iata_code") == iata)
+
+    def test_every_geonames_country_and_its_iso_parents_are_added(self):
+        manifest, _ = self.build()
+        codes = {row["code"] for row in manifest["countries"]}
+        self.assertEqual(codes, set(normalizer.GEONAMES_COUNTRIES))
+        towns = [row for row in manifest["places"] if row["place_type"] == "locality"]
+        self.assertEqual(sorted(row["source_id"] for row in towns), ["1", "2", "3", "4", "5", "6"])
+        new_york = next(row for row in towns if row["source_id"] == "3")
+        self.assertEqual(new_york["parent_source"], "iso-3166-2")
+        self.assertEqual(new_york["parent_source_id"], "US-NY")
+        parents = {(row["source"], row["source_id"]) for row in manifest["places"]}
+        self.assertIn(("iso-3166-2", "US-NY"), parents)
+
+    def test_each_airport_serves_the_reviewed_town(self):
+        manifest, left_out = self.build()
+        expected = {
+            "SGF": ("2", "geonames_municipality_name"),
+            "JFK": ("3", "geonames_municipality_name"),
+            "XXX": ("5", "geonames_largest_town_nearby"),
+            "OVR": ("4", "reviewed_source_context_override"),
+            "YQG": ("6", "geonames_municipality_name"),
+        }
+        for iata, (town, basis) in expected.items():
+            with self.subTest(airport=iata):
+                metadata = self.airport(manifest, iata)["metadata"]
+                self.assertEqual(metadata["served_locality_source_id"], town)
+                self.assertEqual(metadata["served_basis"], basis)
+        self.assertEqual([row["iata_code"] for row in left_out], ["ZZZ"])
+        self.assertFalse(any(row.get("name") == "No Service" for row in manifest["places"]))
+
+    def test_served_towns_become_primary_served_mappings(self):
+        manifest, _ = self.build()
+        normalizer.derive_airport_mappings(manifest)
+        jfk = self.airport(manifest, "JFK")
+        mappings = [
+            row
+            for row in manifest["airport_mappings"]
+            if row["airport_source_id"] == jfk["source_id"]
+        ]
+        self.assertEqual(len(mappings), 1)
+        self.assertEqual(mappings[0]["locality_source"], "geonames")
+        self.assertEqual(mappings[0]["locality_source_id"], "3")
+        self.assertEqual(mappings[0]["relationship_type"], "served")
+        self.assertTrue(mappings[0]["is_primary"])
+
+    def test_a_multi_zone_country_keeps_the_canonical_clock(self):
+        manifest, _ = self.build()
+        windsor = next(row for row in manifest["places"] if row["source_id"] == "6")
+        self.assertEqual(windsor["metadata"]["time_zone"], "America/Toronto")
+        self.assertEqual(self.airport(manifest, "YQG")["metadata"]["time_zone"], "America/Toronto")
+        self.assertEqual(self.airport(manifest, "JFK")["metadata"]["time_zone"], "America/New_York")
+
+    def test_an_unreviewed_admin_area_is_a_hard_error(self):
+        self.CITIES = [*self.CITIES, _geonames_city("8", "Odd", 1.0, 1.0, "US", "ZZ", 2000, "America/Chicago")]
+        self.cities.write_text(
+            json.dumps({row["geonameid"]: row for row in self.CITIES}), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ValueError, "unreviewed admin1 US.ZZ"):
+            self.build()
+
+    def test_building_twice_changes_nothing(self):
+        first, _ = self.build()
+        second, _ = self.build(json.loads(json.dumps(first)))
+        self.assertEqual(first, second)
 
 
 if __name__ == "__main__":

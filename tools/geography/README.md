@@ -84,7 +84,7 @@ is a hard normalizer error, not an airport display-name guess. The output gate
 also requires the exact country counts (DZ 31, FR 49, ES 42, DE 39) and one
 primary `served` mapping for every airport.
 
-The verified manifest contains 56,134 places, 4,362 source-backed or explicitly
+For the four launch countries, the verified manifest contains 56,134 places, 4,362 source-backed or explicitly
 reviewed alternate names and 165 airport/locality relationships: 161 primary
 served mappings plus
 four physical-context mappings. Thus all 161 active/selectable airports have a
@@ -99,6 +99,60 @@ does not carry. The normalizer projects these as ordinary alternate-name rows
 with mapping provenance. ALG currently contributes the OurAirports/reviewed
 English `Algiers` alias to Alger Centre. This field is opt-in: airport display
 names and raw municipality hints are never parsed into aliases automatically.
+
+## The GeoNames countries (2026-12-15)
+
+Eleven more countries are in the catalogue so that the database is ready
+before they launch: Great Britain (the whole United Kingdom, `GB`), Portugal,
+Türkiye, the United Arab Emirates, China (mainland; Hong Kong, Macao and
+Taiwan are not included), Qatar, Saudi Arabia, Canada, the United States,
+Morocco and Tunisia. They are not offered in the app until the owner changes
+the launch list (`_launchCountries` in the place picker and the
+`Launch countries` invariant).
+
+Their source policy is different from the launch countries', and it is the
+first thing to review:
+
+- **Towns** are the GeoNames **cities1000** populated places (every place of
+  1,000 or more people), keyed by `geonameid` (`source = geonames`). The
+  official national registers were not reachable from the environment that
+  built this release, so GeoNames is the one source for all eleven. Metro
+  districts that GeoNames lists as their own places (Brooklyn, Kadıköy,
+  Westminster) are their own towns, as French arrondissements are not.
+- **Parents** are the ISO 3166-2 first-level subdivisions (iso-codes 26.2.16,
+  `source = iso-3166-2`), with a reviewed GeoNames admin1 crosswalk in
+  `new_countries_2026.json`. A GeoNames town in an admin1 the file does not
+  map is a hard error. GeoNames' Western Sahara rows are not imported; the
+  Moroccan regions keep the towns GeoNames files under them.
+- **Airports** follow the same OurAirports rule as before (large, medium or
+  small, `scheduled_service=yes`). Each airport serves one town, chosen in
+  this order: a reviewed override in `new_countries_2026.json`; a town named
+  by the OurAirports municipality within 60 km (the nearest town of that
+  exact name, or the largest town that lists it as an alternate name); the
+  largest town within 25 km. An airport with none of these is left out
+  (`--left-out-report` lists them), because an airport without a served
+  town can never match. 1,064 airports are in, 295 are left out, mostly
+  remote strips in Alaska and northern Canada.
+- **Clocks.** Single-zone countries get their zone from
+  `backend/monolith/apps/locations/time_zones.py` (China is on Beijing time
+  everywhere). The United States and Canada carry the GeoNames zone on each
+  town, corrected to the zone1970.tab name, and each airport carries its
+  nearest town's zone; the app accepts only the reviewed zones for each.
+
+They are added to the shipped manifest in patch mode, which keeps the launch
+countries byte for byte:
+
+```text
+python3 -I tools/geography/normalize_sources.py \
+  --patch-manifest backend/monolith/apps/locations/data/geography_manifest_2026.json.gz \
+  --add-countries --geonames-cities <cities1000.txt or geonamescache cities1000.json> \
+  --ourairports <airports.csv> --left-out-report <left_out.json> \
+  --gzip --output <new manifest.json.gz>
+```
+
+Running it again on its output changes nothing. The release was built from
+geonamescache 3.0.2's `cities1000.json` and OurAirports at commit `b7e947c`;
+both digests are in the manifest's `sources`.
 
 ## Reviewed names and corrections (R3F, 2026-12-04)
 
@@ -125,6 +179,34 @@ the Algerian supplement carries. A European place with no checked Arabic name
 shows its official spelling and is listed in
 `docs/PLACE_NAMES_ARABIC_REVIEW.md` for a native speaker.
 
+## Names for the new countries (2026-12-15)
+
+`new_country_names_2026.json` gives Arabic and French display names to the
+eleven new countries' places, in the same format as `place_names_2026.json`.
+Both files are applied together; a place or airport named by both is refused.
+Every row carries `review: "checked"`, and its `about` text says how it was
+made:
+
+- All 264 regions have an Arabic name; 50 have a French one. They start from
+  CLDR `subdivisions` (all marked provisional there) and were read through by
+  hand. Morocco's twelve regions are named by hand, since CLDR still lists the
+  2009 regions.
+- 1,580 towns have an Arabic name and 68 a French exonym (Londres, Fès,
+  Dubaï). An Arabic name is taken where the dr5hn countries-states-cities
+  dataset (v5.2.0, ODbL) and a GeoNames Arabic alternate agree, but only for
+  towns in Arabic-speaking countries, towns of 50,000 or more and towns served
+  by an airport, and each was read against its official spelling. Big towns
+  without such agreement were named by hand.
+- 375 airports have a French name and 281 an Arabic one: 42 hubs by hand, and
+  the rest composed from their served town
+  when the airport's name is exactly "<town> International/Regional/Municipal
+  Airport" ("Aéroport international de Dubaï", "مطار دبي الدولي").
+
+Everything else keeps its official spelling, as the R3F rule says: the
+catalogue never invents a translation. The digests of the CLDR, dr5hn and
+GeoNames files used are in the names file's `sources`. Because dr5hn is under
+ODbL, names that came from it carry its attribution and share-alike terms.
+
 The runtime rule is intentionally small: a locality matches itself and an
 airport matches its single active primary served locality. Preferred exact
 `Location` coordinates are operational details only and never participate in
@@ -146,7 +228,8 @@ Downloads are still not committed as migrations, and the normalizer's raw
 source files are still not committed at all. From Phase 8E the *reviewed
 output* is: `backend/monolith/apps/locations/data/geography_manifest_2026.json.gz`
 is the manifest above, gzipped deterministically (34.0 MB of JSON, 1.50 MB
-packed), and it ships inside the container image.
+packed, for the launch countries; 2.5 MB packed with the eleven GeoNames
+countries), and it ships inside the container image.
 
 That reverses the earlier "keep it entirely out of the release" position, for
 one reason: the Phase 8C write contract refuses a DeliveryRequest or a Journey
