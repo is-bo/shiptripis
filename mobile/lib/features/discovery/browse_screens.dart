@@ -20,6 +20,7 @@ import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
@@ -444,12 +445,12 @@ class _FilterBar extends StatelessWidget {
         filter.origin?.label ??
         (filter.originCountry == null
             ? null
-            : countryName(l, filter.originCountry!));
+            : countryDisplayName(l, filter.originCountry!));
     final to =
         filter.destination?.label ??
         (filter.destinationCountry == null
             ? null
-            : countryName(l, filter.destinationCountry!));
+            : countryDisplayName(l, filter.destinationCountry!));
     final date = filter.departingAfter;
 
     return SingleChildScrollView(

@@ -8427,30 +8427,6 @@ abstract class L {
   /// **'Pickup on or after'**
   String get browseFilterPickupDate;
 
-  /// No description provided for @countryAlgeria.
-  ///
-  /// In en, this message translates to:
-  /// **'Algeria'**
-  String get countryAlgeria;
-
-  /// No description provided for @countryFrance.
-  ///
-  /// In en, this message translates to:
-  /// **'France'**
-  String get countryFrance;
-
-  /// No description provided for @countrySpain.
-  ///
-  /// In en, this message translates to:
-  /// **'Spain'**
-  String get countrySpain;
-
-  /// No description provided for @countryGermany.
-  ///
-  /// In en, this message translates to:
-  /// **'Germany'**
-  String get countryGermany;
-
   /// No description provided for @corridorAll.
   ///
   /// In en, this message translates to:

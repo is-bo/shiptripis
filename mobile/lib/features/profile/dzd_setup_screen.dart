@@ -60,6 +60,7 @@ class DzdSetupScreen extends ConsumerWidget {
         data: (methods) {
           if (session != null &&
               methods.setupAvailable &&
+              methods.dzd?.supported == true &&
               methods.dzd?.canEditProfile == true) {
             return _DzdForm(
               key: ValueKey(session),
@@ -70,7 +71,11 @@ class DzdSetupScreen extends ConsumerWidget {
             );
           }
           final reason =
-              methods.setupUnavailableReason ?? methods.dzd?.unavailableReason;
+              methods.setupUnavailableReason ??
+              methods.dzd?.unavailableReason ??
+              (methods.dzd?.supported == false
+                  ? 'payout_dzd_unavailable'
+                  : null);
           return ListView(
             padding: AppScrollPadding.page(context),
             children: [
@@ -314,7 +319,9 @@ class _DzdFormState extends ConsumerState<_DzdForm> {
         _revision = rev;
         _refreshRequired = false;
       });
-      if (!methods.setupAvailable || methods.dzd?.canEditProfile != true) {
+      if (!methods.setupAvailable ||
+          methods.dzd?.supported != true ||
+          methods.dzd?.canEditProfile != true) {
         ref.invalidate(payoutMethodsProvider);
       }
     } on Object catch (error) {

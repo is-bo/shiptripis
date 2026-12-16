@@ -239,7 +239,8 @@ void main() {
             payoutMethodsFixture(dzdSupported: false, options: ['eur_only']),
           ),
         );
-        expect(find.text(l.payoutActionReplaceDzd), findsOneWidget);
+        expect(find.text(l.payoutActionReplaceDzd), findsNothing);
+        expect(find.text(l.payoutDzdChoiceOff), findsOneWidget);
         expect(find.text(l.payoutPreferenceBoth), findsOneWidget);
         await shot('methods-saved-dzd-off');
 

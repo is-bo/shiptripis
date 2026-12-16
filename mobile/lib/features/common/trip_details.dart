@@ -12,13 +12,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/format/locale_formats.dart';
 import '../../core/time/place_clock.dart';
+import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/tokens.dart';
 import '../../domain/find_travelers.dart' show TravelerRating;
 import '../../domain/person_photo.dart';
 import '../../l10n/app_localizations.dart';
-import '../discovery/discovery_widgets.dart' show countryName;
 import '../reviews/review_widgets.dart';
 import 'formatters.dart';
 import 'status_copy.dart';
@@ -318,7 +318,7 @@ class ItineraryTimeline extends StatelessWidget {
       final showCountry =
           countryCode != null &&
           (isFirst || stops[index - 1].countryCode != countryCode) &&
-          countryName(l, countryCode) != countryCode;
+          countryDisplayName(l, countryCode) != countryCode;
 
       final entries = <_TimeEntry>[];
       DateTime? arrival;
@@ -388,7 +388,7 @@ class ItineraryTimeline extends StatelessWidget {
                   // Arabic writes its own comma.
                   text:
                       '${locale.languageCode == 'ar' ? '، ' : ', '}'
-                      '${countryName(l, countryCode)}',
+                      '${countryDisplayName(l, countryCode)}',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: c.textSecondary,
                     fontWeight: FontWeight.w400,

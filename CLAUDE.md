@@ -172,7 +172,10 @@ does not replace it). The ponytail plugin's hooks, its cost board and its webhoo
 - A parcel is named by its tracking number (`apps/parcels/tracking.py`), never by a record id, and the
   number never appears on a public or guest surface.
 - Kaba/ProductRequest is not active.
-- Launch countries: Algeria, France, Spain and Germany.
+- Launch countries: Algeria, France, Spain, Germany, United Kingdom, Portugal, Türkiye, United Arab Emirates,
+  China, Qatar, Saudi Arabia, Canada, United States, Morocco and Tunisia (fifteen). Stripe Connect payouts:
+  France, Germany, Spain, Portugal, United Kingdom, United States, Canada; manual euro payouts by staff:
+  UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
 
 ## Engineering rules
 

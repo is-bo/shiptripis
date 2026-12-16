@@ -4837,18 +4837,6 @@ class LAr extends L {
   String get browseFilterPickupDate => 'الاستلام ابتداءً من';
 
   @override
-  String get countryAlgeria => 'الجزائر';
-
-  @override
-  String get countryFrance => 'فرنسا';
-
-  @override
-  String get countrySpain => 'إسبانيا';
-
-  @override
-  String get countryGermany => 'ألمانيا';
-
-  @override
   String get corridorAll => 'كل المسارات';
 
   @override

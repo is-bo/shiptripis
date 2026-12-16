@@ -6,9 +6,14 @@ depends on. Where the two disagree, the spec wins.
 
 ## What it is
 
-A peer-to-peer parcel-delivery marketplace between Algeria, France, Spain and
-Germany, aimed since 2026-11-13 at fast delivery: urgent parcels, mostly on
-flights and drives made the same day. A sender pays a traveler who already has spare luggage or boot capacity to carry
+A peer-to-peer parcel-delivery marketplace between fifteen countries: Algeria,
+France, Spain, Germany, United Kingdom, Portugal, Türkiye, United Arab Emirates,
+China, Qatar, Saudi Arabia, Canada, United States, Morocco and Tunisia.
+Stripe Connect payouts: France, Germany, Spain, Portugal, United Kingdom, United
+States, Canada; manual euro payouts by staff: UAE, Türkiye, China, Qatar, Saudi
+Arabia, Morocco, Tunisia; dinar payouts: Algeria. Aimed since 2026-11-13 at fast
+delivery: urgent parcels, mostly on flights and drives made the same day. A
+sender pays a traveler who already has spare luggage or boot capacity to carry
 a parcel along a route they were taking anyway. V1 is delivery only.
 
 ## Platform

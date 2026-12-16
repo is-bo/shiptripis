@@ -24,6 +24,17 @@ const _countries = [
   {'code': 'FR', 'name': 'France', 'active': true},
   {'code': 'ES', 'name': 'Spain', 'active': true},
   {'code': 'DE', 'name': 'Germany', 'active': true},
+  {'code': 'GB', 'name': 'United Kingdom', 'active': true},
+  {'code': 'PT', 'name': 'Portugal', 'active': true},
+  {'code': 'TR', 'name': 'Türkiye', 'active': true},
+  {'code': 'AE', 'name': 'United Arab Emirates', 'active': true},
+  {'code': 'CN', 'name': 'China', 'active': true},
+  {'code': 'QA', 'name': 'Qatar', 'active': true},
+  {'code': 'SA', 'name': 'Saudi Arabia', 'active': true},
+  {'code': 'CA', 'name': 'Canada', 'active': true},
+  {'code': 'US', 'name': 'United States', 'active': true},
+  {'code': 'MA', 'name': 'Morocco', 'active': true},
+  {'code': 'TN', 'name': 'Tunisia', 'active': true},
 ];
 
 Map<String, dynamic> _place({
@@ -90,11 +101,31 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Present *and* hit-testable: a strip that scrolls the fourth country off
-    // the edge passes a `findsOneWidget` and still loses the user.
-    for (final country in const ['Algeria', 'France', 'Spain', 'Germany']) {
-      expect(find.text(country), findsOneWidget);
-      await tester.tap(find.text(country), warnIfMissed: false);
+    // Present *and* hit-testable: a strip that scrolls a country off the edge
+    // passes a `findsOneWidget` and still loses the user.
+    const countries = [
+      'Algeria',
+      'France',
+      'Spain',
+      'Germany',
+      'United Kingdom',
+      'Portugal',
+      'Türkiye',
+      'United Arab Emirates',
+      'China',
+      'Qatar',
+      'Saudi Arabia',
+      'Canada',
+      'United States',
+      'Morocco',
+      'Tunisia',
+    ];
+    for (final country in countries) {
+      final tile = find.widgetWithText(CountryChoiceTile, country);
+      expect(tile, findsOneWidget);
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(
         find.byType(TextField),
@@ -105,6 +136,85 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
+
+  testWidgets('lists all fifteen countries sorted by localized name', (
+    tester,
+  ) async {
+    final backend = _backendWithPlaces(<Object>[]);
+    await pumpApp(
+      tester,
+      const CanonicalPlacePickerScreen(),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+
+    final names = tester
+        .widgetList<CountryChoiceTile>(find.byType(CountryChoiceTile))
+        .map((tile) => tile.name)
+        .toList();
+    expect(names, const [
+      'Algeria',
+      'Canada',
+      'China',
+      'France',
+      'Germany',
+      'Morocco',
+      'Portugal',
+      'Qatar',
+      'Saudi Arabia',
+      'Spain',
+      'Tunisia',
+      'Türkiye',
+      'United Arab Emirates',
+      'United Kingdom',
+      'United States',
+    ]);
+  });
+
+  for (final entry in const {
+    'fr': [
+      'Royaume-Uni',
+      'Portugal',
+      'Turquie',
+      'Émirats arabes unis',
+      'Chine',
+      'Qatar',
+      'Arabie saoudite',
+      'Canada',
+      'États-Unis',
+      'Maroc',
+      'Tunisie',
+    ],
+    'ar': [
+      'المملكة المتحدة',
+      'البرتغال',
+      'تركيا',
+      'الإمارات العربية المتحدة',
+      'الصين',
+      'قطر',
+      'المملكة العربية السعودية',
+      'كندا',
+      'الولايات المتحدة',
+      'المغرب',
+      'تونس',
+    ],
+  }.entries) {
+    testWidgets('the eleven new countries show their ${entry.key} names', (
+      tester,
+    ) async {
+      final backend = _backendWithPlaces(<Object>[]);
+      await pumpApp(
+        tester,
+        const CanonicalPlacePickerScreen(),
+        container: containerFor(backend),
+        locale: Locale(entry.key),
+      );
+      await tester.pumpAndSettle();
+      for (final name in entry.value) {
+        expect(find.text(name), findsOneWidget);
+      }
+    });
+  }
 
   for (final entry in const {
     'Algeria': 'DZ',
@@ -646,6 +756,8 @@ void main() {
     expect(find.text('الجزائر'), findsOneWidget);
     expect(find.text('Algeria'), findsNothing);
 
+    await tester.ensureVisible(find.text('الجزائر'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('الجزائر'));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
@@ -737,7 +849,7 @@ void main() {
 
           // Country stage: every country reachable, no English leaking into a
           // translated build.
-          expect(find.byType(CountryChoiceTile), findsNWidgets(4));
+          expect(find.byType(CountryChoiceTile), findsNWidgets(15));
           if (locale.languageCode == 'ar') {
             expect(find.text('Algeria'), findsNothing);
           }

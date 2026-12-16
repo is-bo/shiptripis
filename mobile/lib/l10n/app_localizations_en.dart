@@ -4841,18 +4841,6 @@ class LEn extends L {
   String get browseFilterPickupDate => 'Pickup on or after';
 
   @override
-  String get countryAlgeria => 'Algeria';
-
-  @override
-  String get countryFrance => 'France';
-
-  @override
-  String get countrySpain => 'Spain';
-
-  @override
-  String get countryGermany => 'Germany';
-
-  @override
   String get corridorAll => 'All routes';
 
   @override

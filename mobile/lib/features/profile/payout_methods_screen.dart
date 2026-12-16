@@ -300,12 +300,10 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                     onAction: (action) => _handleEurAction(summary, action),
                   );
             final dzd = summary.dzd;
+            final dzdAvailable = dzd?.supported == true;
             final dzdCard =
                 dzd == null ||
-                    (!dzd.supported &&
-                        !wantsDzd &&
-                        dzd.profile == null &&
-                        !dzd.canEditProfile)
+                    (!dzdAvailable && !wantsDzd && dzd.profile == null)
                 ? null
                 : _DzdCard(
                     dzd: dzd,
@@ -386,8 +384,9 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
 }
 
 PayoutPreference _eurChoice(PayoutMethodsSummary summary) =>
-    summary.preference == PayoutPreference.dzdOnly ||
-        summary.preference == PayoutPreference.both
+    summary.dzd?.supported == true &&
+        (summary.preference == PayoutPreference.dzdOnly ||
+            summary.preference == PayoutPreference.both)
     ? PayoutPreference.both
     : PayoutPreference.eurOnly;
 
@@ -644,7 +643,11 @@ class _DzdCard extends StatelessWidget {
     final stateCopy = dzdMethodStateCopy(context, dzd.state);
     final profile = dzd.profile;
     final unavailable = setupAvailable
-        ? payoutSetupReasonLabel(context, dzd.unavailableReason)
+        ? payoutSetupReasonLabel(
+            context,
+            dzd.unavailableReason ??
+                (dzd.supported ? null : 'payout_dzd_unavailable'),
+          )
         : null;
 
     final explainer = switch (dzd.state) {
@@ -750,7 +753,7 @@ class _DzdCard extends StatelessWidget {
             ],
           ],
 
-          if (setupAvailable && dzd.canEditProfile) ...[
+          if (setupAvailable && dzd.supported && dzd.canEditProfile) ...[
             const SizedBox(height: AppSpace.lg),
             _buildDzdActionButton(context),
           ],

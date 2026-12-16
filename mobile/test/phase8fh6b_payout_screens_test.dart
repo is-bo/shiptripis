@@ -358,7 +358,7 @@ void main() {
     );
 
     testWidgets(
-      'DZD intake off keeps the saved choice and profile management',
+      'DZD intake off shows the saved method as unavailable with no setup',
       (tester) async {
         final backend = FakeBackend()
           ..on(
@@ -366,7 +366,24 @@ void main() {
             _methodsPath,
             FakeResponse(
               200,
-              payoutMethodsFixture(options: ['eur_only'], dzdSupported: false),
+              payoutMethodsFixture(
+                options: ['eur_only'],
+                dzdSupported: false,
+                dzdActions: ['replace_dzd_profile'],
+              ),
+            ),
+          )
+          ..on(
+            'PATCH',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'eur_only',
+                options: ['eur_only'],
+                dzdSupported: false,
+                dzdActions: ['replace_dzd_profile'],
+              ),
             ),
           );
         await pumpRouted(
@@ -376,14 +393,151 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('•••• 1234'), findsOneWidget);
-        expect(find.text('Update payout information'), findsOneWidget);
+        expect(
+          find.text('DZD is currently unavailable as a new payment choice.'),
+          findsOneWidget,
+        );
+        expect(find.text('Update payout information'), findsNothing);
+        expect(find.text('Set up DZD payouts'), findsNothing);
+        expect(find.text('Accept DZD for future payments'), findsNothing);
         expect(find.text('DZD only'), findsNothing);
         final saved = tester.widget<RadioListTile<PayoutPreference>>(
           find.widgetWithText(RadioListTile<PayoutPreference>, 'Both'),
         );
         expect(saved.value, PayoutPreference.both);
         expect(saved.enabled, false);
-        expect(backend.to('PATCH', _methodsPath), isEmpty);
+        await tester.tap(find.text('EUR only'));
+        await tester.pumpAndSettle();
+        final patches = backend.to('PATCH', _methodsPath);
+        expect(patches, hasLength(1));
+        expect(patches.single.body['preference'], 'eur_only');
+      },
+    );
+
+    testWidgets(
+      'DZD intake off hides DZD options for a fresh preference and lets EUR be chosen',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: null,
+                country: null,
+                countries: ['FR'],
+                options: ['eur_only'],
+                dzdSupported: false,
+                dzdReason: 'payout_dzd_unavailable',
+                dzdActions: [],
+                dzdState: 'not_configured',
+                hasProfile: false,
+              ),
+            ),
+          )
+          ..on(
+            'PATCH',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'eur_only',
+                options: ['eur_only'],
+                dzdSupported: false,
+                hasProfile: false,
+              ),
+            ),
+          );
+        await pumpRouted(
+          tester,
+          const PayoutMethodsScreen(),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('DZD payouts (CCP / BaridiMob)'), findsNothing);
+        expect(find.text('DZD only'), findsNothing);
+        expect(find.text('Both'), findsNothing);
+        expect(find.text('EUR only'), findsOneWidget);
+        await tester.tap(find.text('EUR only'));
+        await tester.pumpAndSettle();
+        expect(find.text('Payout account country'), findsOneWidget);
+        await tester.tap(find.text('France'));
+        await tester.pumpAndSettle();
+        final patches = backend.to('PATCH', _methodsPath);
+        expect(patches, hasLength(1));
+        expect(patches.single.body['preference'], 'eur_only');
+        expect(patches.single.body['country'], 'FR');
+      },
+    );
+
+    testWidgets(
+      'an unavailable saved DZD preference lets EUR setup save EUR only',
+      (tester) async {
+        final opened = <String>[];
+        _mockChannel(tester, 'plugins.flutter.io/url_launcher', (call) async {
+          opened.add((call.arguments as Map)['url'] as String);
+          return true;
+        });
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'dzd_only',
+                country: null,
+                countries: ['FR'],
+                options: ['eur_only'],
+                dzdSupported: false,
+                dzdReason: 'payout_dzd_unavailable',
+                dzdActions: [],
+                dzdState: 'not_configured',
+                hasProfile: false,
+                eurState: 'not_configured',
+                eurActions: ['configure_eur'],
+              ),
+            ),
+          )
+          ..on(
+            'PATCH',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'eur_only',
+                country: 'FR',
+                options: ['eur_only'],
+                dzdSupported: false,
+                hasProfile: false,
+                eurState: 'not_configured',
+                eurActions: ['configure_eur'],
+              ),
+            ),
+          )
+          ..on(
+            'POST',
+            '$_methodsPath/stripe/onboarding',
+            const FakeResponse(201, {
+              'onboarding_url': 'https://connect.stripe.com/fixture',
+            }),
+          );
+        await pumpRouted(
+          tester,
+          const PayoutMethodsScreen(focus: PayoutRail.stripeEur),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Set up EUR payouts'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('France'));
+        await tester.pumpAndSettle();
+        final patches = backend.to('PATCH', _methodsPath);
+        expect(patches, hasLength(1));
+        expect(patches.single.body['preference'], 'eur_only');
+        expect(opened, ['https://connect.stripe.com/fixture']);
       },
     );
 
@@ -819,6 +973,39 @@ void main() {
         await _tapAndWaitForFile(tester, submit, () => saved);
         expect(backend.to('POST', _profilePath), hasLength(2));
         expect(backend.to('PATCH', _methodsPath), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'DZD intake off refuses the form and shows the unavailable reason',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'dzd_only',
+                dzdState: 'not_configured',
+                dzdSupported: false,
+                dzdActions: ['configure_dzd'],
+                hasProfile: false,
+              ),
+            ),
+          );
+        await pumpRouted(
+          tester,
+          const DzdSetupScreen(),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(TextFormField), findsNothing);
+        expect(find.text('Submit payout information'), findsNothing);
+        expect(
+          find.text('DZD is currently unavailable as a new payment choice.'),
+          findsOneWidget,
+        );
       },
     );
 
