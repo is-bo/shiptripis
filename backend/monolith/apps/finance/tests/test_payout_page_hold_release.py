@@ -198,3 +198,40 @@ def test_the_manual_page_needs_a_reason_for_an_operator_hold_too(configured_h4):
     assert release(client, payout, hold).status_code == 302
     assert_released(payout, hold, s.admin)
     assert money(payout) == before
+
+
+def test_staff_never_open_or_release_a_hold_on_their_own_case(world):
+    scenario, payout, _, _ = world
+    assign_admin_roles(scenario.sender, ["finance"])
+    own = signed_in(scenario.sender)
+    before = money(payout)
+
+    # Flagging their own payout is refused, on the page and directly.
+    own.post(url(payout), {"action": "flag", "reason": "operation_under_review"})
+    assert not FinanceHold.objects.filter(payout=payout, kind="compliance").exists()
+    with pytest.raises(PermissionDenied, match="your own account"):
+        open_hold(
+            actor=scenario.sender,
+            payout_id=payout.pk,
+            kind="manual",
+            reason_code="manual_transfer_review",
+            source_reference=f"manual:{payout.pk}:{payout.state_version}",
+        )
+
+    # A hold they opened before the case became theirs is not theirs to release.
+    hold = open_execution_hold(payout, reason="operation_under_review", kind="compliance", opened_by=scenario.sender)
+    assert offered(hold) not in own.get(url(payout)).content.decode()
+    release(own, payout, hold)
+    with pytest.raises(PermissionDenied, match="your own account"):
+        clear_hold(
+            actor=scenario.sender,
+            payout_id=payout.pk,
+            hold_id=hold.pk,
+            expected_generation=hold.generation,
+            reason=REASON,
+        )
+    assert active_holds(payout).filter(pk=hold.pk).exists()
+    assert not AdminAuditLog.objects.filter(
+        action__in=("payout.hold_cleared", "payout.hold_opened", "payout.operation_flagged")
+    ).exists()
+    assert money(payout) == before

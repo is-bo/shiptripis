@@ -560,7 +560,8 @@ def open_hold(*, actor, payout_id, kind, reason_code, source_reference):
         or not source_reference
     ):
         raise ValidationError("Invalid operator hold.")
-    seed = Payout.objects.get(pk=payout_id)
+    seed = Payout.objects.select_related("deal").get(pk=payout_id)
+    refuse_own_subject(actor.pk, seed.traveler_id, seed.deal.sender_id)
     lock_deal_lifecycle(seed.deal_id)
     payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     hold = FinanceHold.objects.create(
@@ -585,7 +586,8 @@ def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
 
     An operator releases a hold they opened on the payout. A provider dispute's
     hold, which may sit on the Deal or on a source capture, is released by
-    Finance, and only once that dispute is closed.
+    Finance, and only once that dispute is closed. Never on the staff member's
+    own case.
     """
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
     seed = FinanceHold.objects.get(pk=hold_id)
@@ -600,8 +602,7 @@ def clear_hold(*, actor, payout_id, hold_id, expected_generation, reason):
     if not reason or len(reason) > 500:
         raise ValidationError("Enter the reason for releasing this hold.")
     payout_seed = Payout.objects.select_related("deal").get(pk=payout_id)
-    if dispute:
-        refuse_own_subject(actor.pk, payout_seed.traveler_id, payout_seed.deal.sender_id)
+    refuse_own_subject(actor.pk, payout_seed.traveler_id, payout_seed.deal.sender_id)
     lock_deal_lifecycle(payout_seed.deal_id)
     payout = Payout.objects.select_for_update(no_key=True).get(pk=payout_id)
     from .mode_safety import require_object_mode

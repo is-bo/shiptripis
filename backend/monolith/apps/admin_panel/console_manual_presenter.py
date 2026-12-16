@@ -765,15 +765,16 @@ def timeline_of(payout, profile=None) -> list[dict]:
 def releasable_hold_ids(user, payout) -> set[int]:
     """The holds a payout page offers to release, mirroring `clear_hold`.
 
-    The staff member's own hold, or a closed provider dispute's hold on a case
-    that is not their own. `clear_hold` re-checks every one.
+    On a case that is not the staff member's own: a hold they opened, or a
+    closed provider dispute's hold. `clear_hold` re-checks every one.
     """
 
-    if not has_admin_permission(user, "manage_payout_holds"):
+    if not has_admin_permission(user, "manage_payout_holds") or user.pk in (
+        payout.traveler_id,
+        payout.deal.sender_id,
+    ):
         return set()
-    releasable = Q(opened_by=user) & ~Q(kind="provider_dispute")
-    if user.pk not in (payout.traveler_id, payout.deal.sender_id):
-        releasable |= closed_dispute_hold()
+    releasable = (Q(opened_by=user) & ~Q(kind="provider_dispute")) | closed_dispute_hold()
     return set(active_holds(payout).filter(releasable).values_list("pk", flat=True))
 
 

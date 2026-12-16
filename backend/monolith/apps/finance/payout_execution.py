@@ -1763,12 +1763,14 @@ def admin_flag_unresolved_operation(*, actor, payout_id: int, reason: str) -> st
     flagging operator's own, so they can release it (`clear_hold`).
     """
 
+    from apps.admin_panel.permissions import refuse_own_subject
     from apps.admin_panel.services import record_admin_action
     from .payout_profiles import require_capabilities
 
     require_capabilities(actor, "manage_payout_holds", "view_payouts")
     with transaction.atomic():
         payout, _, _ = _lock_payout_aggregate(payout_id)
+        refuse_own_subject(actor.pk, payout.traveler_id, payout.deal.sender_id)
         hold = open_execution_hold(payout, reason=reason or "operation_under_review",
                                    kind="compliance", opened_by=actor)
         record_admin_action(
