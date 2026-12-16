@@ -475,6 +475,18 @@ class CompatibleRequestCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InlineRoute(stops: stops),
+          if (request.pickupWindowPassed) ...[
+            const SizedBox(height: AppSpace.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StatusPill(
+                label: l.discoveryPickupTimePassed,
+                tone: StatusTone.waiting,
+                icon: Icons.schedule_rounded,
+                compact: true,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpace.sm),
           Wrap(
             spacing: AppSpace.md,

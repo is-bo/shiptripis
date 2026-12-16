@@ -27,7 +27,11 @@ from apps.core.business_settings import get_active_business_settings
 from apps.deals.models import Deal, DealLegAllocation
 from apps.kyc.models import KycSubmission
 from apps.locations.city_names import card_place
-from apps.locations.models import AirportLocalityMapping, Place
+from apps.locations.models import (
+    AirportLocalityMapping,
+    Place,
+    active_served_mapping_queryset,
+)
 from apps.locations.serializers import PublicLocationSerializer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.routing.providers import RouteProvider, get_route_provider
@@ -60,6 +64,9 @@ class CandidateEvaluation:
     ranking: dict | None
     #: The traveler's listed price for this parcel (L4A), or `None`.
     listed: ListedPrice | None = None
+    #: Server-side clock verdict for the card label; the client never compares
+    #: `ready_window_end` with its own clock.
+    pickup_window_passed: bool = False
 
     def _request_block(self, *, cards: bool = False) -> dict:
         request = self.delivery_request
@@ -81,6 +88,7 @@ class CandidateEvaluation:
             "actual_weight_kg": str(self.delivery_request.actual_weight_kg),
             "ready_window_start": self.delivery_request.ready_window_start,
             "ready_window_end": self.delivery_request.ready_window_end,
+            "pickup_window_passed": self.pickup_window_passed,
             "deadline_at": self.delivery_request.deadline_at,
             "sender_proposed_reward_eur_cents": (
                 self.delivery_request.traveler_reward_eur_cents
@@ -286,12 +294,7 @@ def _place_matching_prefetches(*relations: str) -> list[Prefetch]:
     `display_label` (K7-E).
     """
 
-    active_mapping = AirportLocalityMapping.objects.filter(
-        active=True,
-        is_primary=True,
-        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-        locality__active=True,
-    ).select_related("locality__parent")
+    active_mapping = active_served_mapping_queryset()
     return [
         Prefetch(
             f"{relation}__airport_mappings",
@@ -587,6 +590,10 @@ def evaluate_candidate(
         pricing=pricing,
         ranking=ranking,
         listed=listed,
+        pickup_window_passed=(
+            delivery_request.ready_window_end is not None
+            and delivery_request.ready_window_end <= at
+        ),
     )
 
 

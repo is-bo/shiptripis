@@ -109,6 +109,10 @@ def _party_deals(user_id: int):
             "terms__business_settings_version",
             "journey",
             "delivery_request",
+            "delivery_request__pickup_place__parent",
+            "delivery_request__delivery_place__parent",
+            "delivery_request__pickup_location",
+            "delivery_request__delivery_location",
         )
         .annotate(applied_pickup_shift=applied_pickup_shift())
         .prefetch_related(

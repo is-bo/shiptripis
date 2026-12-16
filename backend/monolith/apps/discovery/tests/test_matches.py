@@ -130,6 +130,22 @@ class MatchesTierTests(DiscoveryWorld, TestCase):
             [self.request.pk, transfer.pk],
         )
 
+    def test_a_traveler_sees_a_past_pickup_parcel_flagged_as_passed(self):
+        [group] = self.matches(self.traveler, "traveler")["groups"]
+        [before] = group["results"]
+        self.assertFalse(before["delivery_request"]["pickup_window_passed"])
+
+        self.request.ready_window_start = self.now - timedelta(hours=3)
+        self.request.ready_window_end = self.now - timedelta(hours=2)
+        self.request.save(
+            update_fields=["ready_window_start", "ready_window_end"]
+        )
+
+        [group] = self.matches(self.traveler, "traveler")["groups"]
+        [row] = group["results"]
+        self.assertEqual(row["delivery_request"]["id"], self.request.pk)
+        self.assertTrue(row["delivery_request"]["pickup_window_passed"])
+
     def test_a_request_with_a_past_pickup_window_still_finds_a_future_route(self):
         DeliveryRequest.objects.filter(pk=self.request.pk).update(
             ready_window_start=self.now - timedelta(hours=3),

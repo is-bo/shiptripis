@@ -4962,6 +4962,9 @@ class LAr extends L {
   String get rejectDeadline => 'سيصل بعد الموعد النهائي.';
 
   @override
+  String get discoveryPickupTimePassed => 'انتهى وقت الاستلام';
+
+  @override
   String get rejectPickupWindow => 'يتعذّر استلام الطرد خلال الفترة المحددة.';
 
   @override

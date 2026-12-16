@@ -839,3 +839,19 @@ class SeaCrossing(models.Model):
 
     def __str__(self) -> str:
         return f"{self.origin_locality_id} ⇢ {self.destination_locality_id}"
+
+
+def active_served_mapping_queryset():
+    """Active primary SERVED airport mappings, locality and parent loaded.
+
+    One query for a batch of airports, and the single filter behind
+    `apps.matching.discovery._place_matching_prefetches` and the Deal list's
+    city labels. At most one active primary mapping can exist per airport.
+    """
+
+    return AirportLocalityMapping.objects.filter(
+        active=True,
+        is_primary=True,
+        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
+        locality__active=True,
+    ).select_related("locality__parent")

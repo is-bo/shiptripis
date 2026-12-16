@@ -8649,6 +8649,12 @@ abstract class L {
   /// **'It would arrive after the deadline.'**
   String get rejectDeadline;
 
+  /// Label on a parcel card whose pickup window has already ended; the parcel stays visible and can still be signalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup time passed'**
+  String get discoveryPickupTimePassed;
+
   /// No description provided for @rejectPickupWindow.
   ///
   /// In en, this message translates to:
