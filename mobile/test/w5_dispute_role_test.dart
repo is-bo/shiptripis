@@ -1,0 +1,252 @@
+/// W5: the dispute form and detail screen speak to the viewer's role, and a
+/// resolved dispute no longer claims the payout is still on hold.
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/features/disputes/dispute_detail_screen.dart';
+import 'package:shiptrip/features/disputes/dispute_open_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
+
+import 'support/fake_api.dart';
+import 'support/harness.dart';
+
+const _viewerId = 42;
+
+Map<String, dynamic> _deal({required int senderId, required int travelerId}) =>
+    {
+      'id': 7,
+      'sender_id': senderId,
+      'traveler_id': travelerId,
+      'status': 'picked_up',
+      'is_legacy': false,
+      'leg_allocations': <Object>[],
+      'available_actions': ['open_dispute'],
+      'pickup_confirmed_at': '2026-09-01T08:00:00Z',
+      'protection_ends_at': '2026-09-03T08:00:00Z',
+    };
+
+Map<String, dynamic> _dispute({
+  required String status,
+  required String category,
+  required String openedByRole,
+  required int openedById,
+  String? resolution,
+  bool payoutFrozen = true,
+}) => {
+  'id': 9,
+  'public_reference': 'DSP-9',
+  'deal_id': 7,
+  'deal_status': status == 'resolved' ? 'completed' : 'disputed',
+  'status': status,
+  'category': category,
+  'reason_text': 'The parcel did not arrive.',
+  'opened_by_id': openedById,
+  'opened_by_role': openedByRole,
+  'opened_at': '2026-08-29T09:00:00Z',
+  'protection_ends_at': '2026-09-01T09:00:00Z',
+  'resolution': resolution,
+  'sender_refund_eur_cents': resolution == 'full_sender_refund' ? 3500 : 0,
+  'traveler_payout_eur_cents': resolution == 'full_traveler_payout' ? 3000 : 0,
+  'platform_fee_eur_cents': 500,
+  'collected_total_eur_cents': 3500,
+  'resolution_note': null,
+  'resolved_at': status == 'resolved' ? '2026-08-30T12:00:00Z' : null,
+  'closed_at': null,
+  'payout_frozen': payoutFrozen,
+  'payout_already_settled': false,
+  'evidence': <Object>[],
+  'events': <Object>[],
+};
+
+Future<void> _pumpOpen(
+  WidgetTester tester, {
+  required int senderId,
+  required int travelerId,
+}) async {
+  final backend = FakeBackend()
+    ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+    ..on(
+      'GET',
+      '/api/deals/7',
+      FakeResponse(200, _deal(senderId: senderId, travelerId: travelerId)),
+    );
+  await pumpApp(
+    tester,
+    const DisputeOpenScreen(dealId: 7),
+    container: containerFor(backend),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pumpDetail(
+  WidgetTester tester,
+  Map<String, dynamic> dispute,
+) async {
+  final backend = FakeBackend()
+    ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+    ..on('GET', '/api/disputes/9', FakeResponse(200, dispute));
+  await pumpApp(
+    tester,
+    const DisputeDetailScreen(disputeId: 9),
+    container: containerFor(backend),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('sender sees sender wording and all sender reasons', (
+    tester,
+  ) async {
+    await _pumpOpen(tester, senderId: _viewerId, travelerId: 99);
+    final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
+
+    expect(find.text(l.disputeOpenExplainer), findsOneWidget);
+    expect(find.text(l.disputeFreezesPayoutTitle), findsOneWidget);
+    expect(find.text(l.disputeOpenExplainerTraveler), findsNothing);
+    expect(find.text(l.disputeFreezesPayoutTravelerTitle), findsNothing);
+
+    await tester.tap(find.text(l.actionSelect));
+    await tester.pumpAndSettle();
+
+    for (final label in [
+      l.disputeCategoryNotDelivered,
+      l.disputeCategoryDamaged,
+      l.disputeCategoryWrongItem,
+      l.disputeCategoryLate,
+      l.disputeCategoryNoShow,
+      l.disputeCategoryPayment,
+      l.disputeCategoryOther,
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text(l.disputeCategoryNotAsDescribed), findsNothing);
+    expect(find.text(l.disputeCategorySenderNoShow), findsNothing);
+  });
+
+  testWidgets('traveler sees traveler wording and only traveler reasons', (
+    tester,
+  ) async {
+    await _pumpOpen(tester, senderId: 99, travelerId: _viewerId);
+    final l = L.of(tester.element(find.byType(DisputeOpenScreen)));
+
+    expect(find.text(l.disputeOpenExplainerTraveler), findsOneWidget);
+    expect(find.text(l.disputeFreezesPayoutTravelerTitle), findsOneWidget);
+    expect(find.text(l.disputeOpenExplainer), findsNothing);
+    expect(find.text(l.disputeFreezesPayoutTitle), findsNothing);
+
+    await tester.tap(find.text(l.actionSelect));
+    await tester.pumpAndSettle();
+
+    for (final label in [
+      l.disputeCategorySenderNoShow,
+      l.disputeCategoryNotAsDescribed,
+      l.disputeCategoryPayment,
+      l.disputeCategoryOther,
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    for (final label in [
+      l.disputeCategoryNotDelivered,
+      l.disputeCategoryDamaged,
+      l.disputeCategoryWrongItem,
+      l.disputeCategoryLate,
+      l.disputeCategoryNoShow,
+    ]) {
+      expect(find.text(label), findsNothing);
+    }
+  });
+
+  for (final traveler in [false, true]) {
+    testWidgets('active dispute hold wording follows the '
+        '${traveler ? 'traveler' : 'sender'} role', (tester) async {
+      await _pumpDetail(
+        tester,
+        _dispute(
+          status: 'under_review',
+          category: 'damaged',
+          openedByRole: 'sender',
+          openedById: traveler ? 99 : _viewerId,
+        ),
+      );
+      final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
+      expect(
+        find.text(
+          traveler
+              ? l.disputePayoutFrozenTravelerTitle
+              : l.disputePayoutFrozenTitle,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          traveler
+              ? l.disputePayoutFrozenTitle
+              : l.disputePayoutFrozenTravelerTitle,
+        ),
+        findsNothing,
+      );
+      expect(find.text(l.disputeFreezesPayoutBody), findsOneWidget);
+    });
+  }
+
+  final outcomes =
+      <
+        ({
+          String resolution,
+          String Function(L) senderBody,
+          String Function(L) travelerBody,
+          String Function(L) title,
+        })
+      >[
+        (
+          resolution: 'full_traveler_payout',
+          senderBody: (l) => l.disputeOutcomeTravelerPaidSender,
+          travelerBody: (l) => l.disputeOutcomeTravelerPaidTraveler,
+          title: (l) => l.disputeResolutionTravelerPaid,
+        ),
+        (
+          resolution: 'full_sender_refund',
+          senderBody: (l) => l.disputeOutcomeRefundedSender,
+          travelerBody: (l) => l.disputeOutcomeRefundedTraveler,
+          title: (l) => l.disputeResolutionRefunded,
+        ),
+        (
+          resolution: 'partial_split',
+          senderBody: (l) => l.disputeOutcomeSplitSender,
+          travelerBody: (l) => l.disputeOutcomeSplitTraveler,
+          title: (l) => l.disputeResolutionPartial,
+        ),
+      ];
+
+  for (final outcome in outcomes) {
+    for (final traveler in [false, true]) {
+      testWidgets('resolved ${outcome.resolution} replaces hold with the '
+          '${traveler ? 'traveler' : 'sender'} outcome', (tester) async {
+        await _pumpDetail(
+          tester,
+          _dispute(
+            status: 'resolved',
+            category: traveler ? 'not_as_described' : 'no_show',
+            openedByRole: 'traveler',
+            openedById: traveler ? _viewerId : 99,
+            resolution: outcome.resolution,
+            payoutFrozen: true,
+          ),
+        );
+        final l = L.of(tester.element(find.byType(DisputeDetailScreen)));
+
+        expect(find.text(l.disputePayoutFrozenTitle), findsNothing);
+        expect(find.text(l.disputePayoutFrozenTravelerTitle), findsNothing);
+        expect(find.text(l.disputeFreezesPayoutBody), findsNothing);
+        expect(find.text(outcome.title(l)), findsOneWidget);
+        expect(
+          find.text(traveler ? outcome.travelerBody(l) : outcome.senderBody(l)),
+          findsOneWidget,
+        );
+        if (traveler) {
+          expect(find.text(l.disputeCategoryNotAsDescribed), findsOneWidget);
+        }
+      });
+    }
+  }
+}

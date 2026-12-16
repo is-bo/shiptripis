@@ -3603,6 +3603,12 @@ abstract class L {
   /// **'Tell us what went wrong. Opening a dispute puts the traveler\'s payout on hold while we look into it.'**
   String get disputeOpenExplainer;
 
+  /// Explainer on the dispute form when the traveler opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what went wrong. Your payout stays on hold while we look into this.'**
+  String get disputeOpenExplainerTraveler;
+
   /// No description provided for @disputeCategory.
   ///
   /// In en, this message translates to:
@@ -4707,11 +4713,23 @@ abstract class L {
   /// **'Arrived too late'**
   String get disputeCategoryLate;
 
+  /// Traveler's dispute reason: the parcel differs from what was described.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel isn\'t what was described'**
+  String get disputeCategoryNotAsDescribed;
+
   /// No description provided for @disputeCategoryNoShow.
   ///
   /// In en, this message translates to:
   /// **'The other person didn\'t show up'**
   String get disputeCategoryNoShow;
+
+  /// Traveler's dispute reason for no_show.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender didn\'t show up'**
+  String get disputeCategorySenderNoShow;
 
   /// No description provided for @disputeCategoryPayment.
   ///
@@ -5973,6 +5991,12 @@ abstract class L {
   /// **'The traveler\'s payout goes on hold'**
   String get disputeFreezesPayoutTitle;
 
+  /// Notice title on the dispute form when the traveler opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout stays on hold'**
+  String get disputeFreezesPayoutTravelerTitle;
+
   /// Notice body on the dispute form.
   ///
   /// In en, this message translates to:
@@ -6045,11 +6069,53 @@ abstract class L {
   /// **'Payout on hold'**
   String get disputePayoutFrozenTitle;
 
+  /// Notice title while payout_frozen is true, shown to the traveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout is on hold'**
+  String get disputePayoutFrozenTravelerTitle;
+
   /// Shown when payout_already_settled is true.
   ///
   /// In en, this message translates to:
   /// **'The payout had already gone out before this dispute was opened.'**
   String get disputePayoutSettledBody;
+
+  /// Resolved dispute outcome shown to the sender when the traveler is paid.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in the traveler\'s favour. The payout goes to the traveler.'**
+  String get disputeOutcomeTravelerPaidSender;
+
+  /// Resolved dispute outcome shown to the traveler when the traveler is paid.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in your favour. Your payout goes to you.'**
+  String get disputeOutcomeTravelerPaidTraveler;
+
+  /// Resolved dispute outcome shown to the sender when the sender is refunded.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in your favour. The money is refunded to you.'**
+  String get disputeOutcomeRefundedSender;
+
+  /// Resolved dispute outcome shown to the traveler when the sender is refunded.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in the sender\'s favour. The money is refunded to the sender.'**
+  String get disputeOutcomeRefundedTraveler;
+
+  /// Resolved dispute outcome shown to the sender for a partial split.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the money is refunded to you and part goes to the traveler.'**
+  String get disputeOutcomeSplitSender;
+
+  /// Resolved dispute outcome shown to the traveler for a partial split.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the money goes to you and part is refunded to the sender.'**
+  String get disputeOutcomeSplitTraveler;
 
   /// Title of the settlement breakdown.
   ///

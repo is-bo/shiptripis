@@ -2026,6 +2026,10 @@ class LAr extends L {
       'أخبرنا بالمشكلة. عند فتح نزاع، يتوقّف تحويل أرباح المسافر إلى حين مراجعة النزاع.';
 
   @override
+  String get disputeOpenExplainerTraveler =>
+      'أخبرنا بالمشكلة. يبقى تحويل أرباحك معلّقًا إلى حين مراجعة النزاع.';
+
+  @override
   String get disputeCategory => 'ماذا حدث؟';
 
   @override
@@ -2665,7 +2669,13 @@ class LAr extends L {
   String get disputeCategoryLate => 'وصل متأخرًا جدًا';
 
   @override
+  String get disputeCategoryNotAsDescribed => 'الطرد ليس كما وُصِف';
+
+  @override
   String get disputeCategoryNoShow => 'لم يحضر الطرف الآخر';
+
+  @override
+  String get disputeCategorySenderNoShow => 'لم يحضر المُرسِل';
 
   @override
   String get disputeCategoryPayment => 'هناك خطأ ما يتعلق بالمال';
@@ -3435,6 +3445,9 @@ class LAr extends L {
   String get disputeFreezesPayoutTitle => 'يُعلَّق تحويل أرباح المسافر';
 
   @override
+  String get disputeFreezesPayoutTravelerTitle => 'يبقى تحويل أرباحك معلّقًا';
+
+  @override
   String get disputeFreezesPayoutBody =>
       'لا يُدفع شيء ريثما ننظر في الأمر. يمكن لكلا الطرفين إضافة أدلة.';
 
@@ -3474,7 +3487,34 @@ class LAr extends L {
   String get disputePayoutFrozenTitle => 'تحويل الأرباح معلّق';
 
   @override
+  String get disputePayoutFrozenTravelerTitle => 'تحويل أرباحك معلّق';
+
+  @override
   String get disputePayoutSettledBody => 'حُوِّلت الأرباح قبل فتح هذا النزاع.';
+
+  @override
+  String get disputeOutcomeTravelerPaidSender =>
+      'تم حلّ النزاع لصالح المسافر. يُدفع المبلغ إلى المسافر.';
+
+  @override
+  String get disputeOutcomeTravelerPaidTraveler =>
+      'تم حلّ النزاع لصالحك. يُدفع لك مبلغ أرباحك.';
+
+  @override
+  String get disputeOutcomeRefundedSender =>
+      'تم حلّ النزاع لصالحك. يُستردّ المبلغ إليك.';
+
+  @override
+  String get disputeOutcomeRefundedTraveler =>
+      'تم حلّ النزاع لصالح المُرسِل. يُستردّ المبلغ إلى المُرسِل.';
+
+  @override
+  String get disputeOutcomeSplitSender =>
+      'يُستردّ جزء من المبلغ إليك ويُدفع الجزء الآخر إلى المسافر.';
+
+  @override
+  String get disputeOutcomeSplitTraveler =>
+      'يُدفع لك جزء من المبلغ ويُستردّ الجزء الآخر إلى المُرسِل.';
 
   @override
   String get disputeAmountsTitle => 'كيف تمت التسوية';

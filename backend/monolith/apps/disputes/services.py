@@ -129,6 +129,26 @@ ADMIN_SETTABLE_STATUSES = (
 # location and device metadata, regardless of which MIME types staff allow.
 EVIDENCE_SUBMISSION_KINDS = (DisputeEvidence.Kind.TEXT, DisputeEvidence.Kind.PHOTO)
 
+#: Reasons that only describe what a parcel did after pickup, so only the
+#: sender may pick them.
+SENDER_ONLY_CATEGORIES = frozenset(
+    {
+        Dispute.Category.NOT_DELIVERED,
+        Dispute.Category.DAMAGED,
+        Dispute.Category.WRONG_ITEM,
+        Dispute.Category.LATE,
+    }
+)
+#: Reasons that only describe the sender's side of the deal, so only the
+#: traveler may pick them.
+TRAVELER_ONLY_CATEGORIES = frozenset({Dispute.Category.NOT_AS_DESCRIBED})
+CATEGORIES_BY_ROLE = {
+    Dispute.OpenedByRole.SENDER: frozenset(Dispute.Category.values)
+    - TRAVELER_ONLY_CATEGORIES,
+    Dispute.OpenedByRole.TRAVELER: frozenset(Dispute.Category.values)
+    - SENDER_ONLY_CATEGORIES,
+}
+
 
 # --- small helpers ------------------------------------------------------------
 
@@ -309,6 +329,13 @@ def open_dispute(
         if not role:
             raise NotAuthorized(
                 "Only a party to this delivery can open a dispute on it."
+            )
+        if category not in CATEGORIES_BY_ROLE[role]:
+            raise DisputeError(
+                "That reason cannot be chosen by your role on this delivery.",
+                code="dispute_category_not_allowed",
+                category=category,
+                opened_by_role=role,
             )
 
         existing = aggregate.active_dispute()

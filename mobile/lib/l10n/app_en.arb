@@ -939,6 +939,10 @@
   "payoutEmptyBody": "Complete a delivery and your earnings appear here.",
   "disputeOpenTitle": "Open a dispute",
   "disputeOpenExplainer": "Tell us what went wrong. Opening a dispute puts the traveler's payout on hold while we look into it.",
+  "disputeOpenExplainerTraveler": "Tell us what went wrong. Your payout stays on hold while we look into this.",
+  "@disputeOpenExplainerTraveler": {
+    "description": "Explainer on the dispute form when the traveler opens it."
+  },
   "disputeCategory": "What happened?",
   "disputeDescription": "Describe the problem",
   "disputeDescriptionHint": "What you expected, and what actually happened",
@@ -1275,7 +1279,15 @@
   "disputeCategoryDamaged": "Arrived damaged",
   "disputeCategoryWrongItem": "Wrong item",
   "disputeCategoryLate": "Arrived too late",
+  "disputeCategoryNotAsDescribed": "The parcel isn't what was described",
+  "@disputeCategoryNotAsDescribed": {
+    "description": "Traveler's dispute reason: the parcel differs from what was described."
+  },
   "disputeCategoryNoShow": "The other person didn't show up",
+  "disputeCategorySenderNoShow": "The sender didn't show up",
+  "@disputeCategorySenderNoShow": {
+    "description": "Traveler's dispute reason for no_show."
+  },
   "disputeCategoryPayment": "Something is wrong with the money",
   "disputeCategoryOther": "Something else",
   "unitWeightKg": "{value} kg",
@@ -1730,6 +1742,10 @@
   "@disputeFreezesPayoutTitle": {
     "description": "Notice title on the dispute form."
   },
+  "disputeFreezesPayoutTravelerTitle": "Your payout stays on hold",
+  "@disputeFreezesPayoutTravelerTitle": {
+    "description": "Notice title on the dispute form when the traveler opens it."
+  },
   "disputeFreezesPayoutBody": "Nothing is paid out while we look into this. Both sides can add evidence.",
   "@disputeFreezesPayoutBody": {
     "description": "Notice body on the dispute form."
@@ -1778,9 +1794,37 @@
   "@disputePayoutFrozenTitle": {
     "description": "Notice title while payout_frozen is true."
   },
+  "disputePayoutFrozenTravelerTitle": "Your payout is on hold",
+  "@disputePayoutFrozenTravelerTitle": {
+    "description": "Notice title while payout_frozen is true, shown to the traveler."
+  },
   "disputePayoutSettledBody": "The payout had already gone out before this dispute was opened.",
   "@disputePayoutSettledBody": {
     "description": "Shown when payout_already_settled is true."
+  },
+  "disputeOutcomeTravelerPaidSender": "The dispute was resolved in the traveler's favour. The payout goes to the traveler.",
+  "@disputeOutcomeTravelerPaidSender": {
+    "description": "Resolved dispute outcome shown to the sender when the traveler is paid."
+  },
+  "disputeOutcomeTravelerPaidTraveler": "The dispute was resolved in your favour. Your payout goes to you.",
+  "@disputeOutcomeTravelerPaidTraveler": {
+    "description": "Resolved dispute outcome shown to the traveler when the traveler is paid."
+  },
+  "disputeOutcomeRefundedSender": "The dispute was resolved in your favour. The money is refunded to you.",
+  "@disputeOutcomeRefundedSender": {
+    "description": "Resolved dispute outcome shown to the sender when the sender is refunded."
+  },
+  "disputeOutcomeRefundedTraveler": "The dispute was resolved in the sender's favour. The money is refunded to the sender.",
+  "@disputeOutcomeRefundedTraveler": {
+    "description": "Resolved dispute outcome shown to the traveler when the sender is refunded."
+  },
+  "disputeOutcomeSplitSender": "Part of the money is refunded to you and part goes to the traveler.",
+  "@disputeOutcomeSplitSender": {
+    "description": "Resolved dispute outcome shown to the sender for a partial split."
+  },
+  "disputeOutcomeSplitTraveler": "Part of the money goes to you and part is refunded to the sender.",
+  "@disputeOutcomeSplitTraveler": {
+    "description": "Resolved dispute outcome shown to the traveler for a partial split."
   },
   "disputeAmountsTitle": "How this was settled",
   "@disputeAmountsTitle": {

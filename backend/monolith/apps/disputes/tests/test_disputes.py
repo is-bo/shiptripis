@@ -24,7 +24,7 @@ import pytest
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Sum
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -53,6 +53,15 @@ from apps.finance.settlement import assert_deal_reconciles, read_deal_money
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
+
+UNHASHED_STATIC = override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    }
+)
 
 
 def client_for(user) -> APIClient:
@@ -168,6 +177,73 @@ class DisputeWindowTests(TestCase):
                 reason_text="   ",
             )
         assert caught.exception.code == "dispute_reason_required"
+
+    def test_the_traveler_can_open_with_each_traveler_reason(self):
+        for category in (
+            Dispute.Category.NO_SHOW,
+            Dispute.Category.NOT_AS_DESCRIBED,
+            Dispute.Category.PAYMENT,
+            Dispute.Category.OTHER,
+        ):
+            scenario = delivered_scenario(self.client, prefix=f"dw-rt-{category}")
+            dispute = open_dispute(
+                deal_id=scenario.deal.pk,
+                actor_id=scenario.traveler.pk,
+                category=category,
+                reason_text="The traveler's account.",
+            )
+            assert dispute.opened_by_role == Dispute.OpenedByRole.TRAVELER
+            assert dispute.category == category
+
+    def test_the_traveler_cannot_use_a_sender_only_reason(self):
+        for category in (
+            Dispute.Category.NOT_DELIVERED,
+            Dispute.Category.DAMAGED,
+            Dispute.Category.WRONG_ITEM,
+            Dispute.Category.LATE,
+        ):
+            scenario = delivered_scenario(self.client, prefix=f"dw-rs-{category}")
+            with self.assertRaises(DisputeError) as caught:
+                open_dispute(
+                    deal_id=scenario.deal.pk,
+                    actor_id=scenario.traveler.pk,
+                    category=category,
+                    reason_text="Not the sender's claim.",
+                )
+            assert caught.exception.code == "dispute_category_not_allowed"
+            assert not Dispute.objects.filter(deal_id=scenario.deal.pk).exists()
+
+    def test_the_sender_cannot_use_a_traveler_only_reason(self):
+        scenario = delivered_scenario(self.client, prefix="dw-st")
+        with self.assertRaises(DisputeError) as caught:
+            open_dispute(
+                deal_id=scenario.deal.pk,
+                actor_id=scenario.sender.pk,
+                category=Dispute.Category.NOT_AS_DESCRIBED,
+                reason_text="Not the sender's claim.",
+            )
+        assert caught.exception.code == "dispute_category_not_allowed"
+        assert not Dispute.objects.filter(deal_id=scenario.deal.pk).exists()
+
+    def test_the_sender_keeps_every_existing_reason(self):
+        for category in (
+            Dispute.Category.NOT_DELIVERED,
+            Dispute.Category.DAMAGED,
+            Dispute.Category.WRONG_ITEM,
+            Dispute.Category.LATE,
+            Dispute.Category.NO_SHOW,
+            Dispute.Category.PAYMENT,
+            Dispute.Category.OTHER,
+        ):
+            scenario = delivered_scenario(self.client, prefix=f"dw-sa-{category}")
+            dispute = open_dispute(
+                deal_id=scenario.deal.pk,
+                actor_id=scenario.sender.pk,
+                category=category,
+                reason_text="The sender's account.",
+            )
+            assert dispute.opened_by_role == Dispute.OpenedByRole.SENDER
+            assert dispute.category == category
 
 
 class DisputeOpeningEffectTests(TestCase):
@@ -581,6 +657,69 @@ class DisputeApiTests(TestCase):
             format="json",
         )
         assert blocked.status_code in (403, 404)
+
+    def test_the_traveler_opens_with_their_own_reason_over_the_api(self):
+        traveler = client_for(self.scenario.traveler)
+        response = traveler.post(
+            reverse("disputes-open", args=[self.deal.pk]),
+            {
+                "category": Dispute.Category.NOT_AS_DESCRIBED,
+                "reason_text": "The box does not match the listing.",
+            },
+            format="json",
+        )
+        assert response.status_code == 201, response.data
+        assert response.data["category"] == Dispute.Category.NOT_AS_DESCRIBED
+        assert response.data["opened_by_role"] == Dispute.OpenedByRole.TRAVELER
+
+    def test_the_api_refuses_a_reason_outside_the_callers_role(self):
+        traveler = client_for(self.scenario.traveler)
+        refused = traveler.post(
+            reverse("disputes-open", args=[self.deal.pk]),
+            {"category": Dispute.Category.DAMAGED, "reason_text": "Sender only."},
+            format="json",
+        )
+        assert refused.status_code == 409
+        assert refused.data["code"] == "dispute_category_not_allowed"
+        assert not Dispute.objects.filter(deal_id=self.deal.pk).exists()
+
+        sender = client_for(self.scenario.sender)
+        refused = sender.post(
+            reverse("disputes-open", args=[self.deal.pk]),
+            {
+                "category": Dispute.Category.NOT_AS_DESCRIBED,
+                "reason_text": "Traveler only.",
+            },
+            format="json",
+        )
+        assert refused.status_code == 409
+        assert refused.data["code"] == "dispute_category_not_allowed"
+        assert not Dispute.objects.filter(deal_id=self.deal.pk).exists()
+
+    @UNHASHED_STATIC
+    def test_the_console_shows_the_new_reason_with_its_label(self):
+        from django.contrib.auth import get_user_model
+
+        dispute = open_dispute(
+            deal_id=self.deal.pk,
+            actor_id=self.scenario.traveler.pk,
+            category=Dispute.Category.NOT_AS_DESCRIBED,
+            reason_text="The parcel is not what the sender listed.",
+        )
+        operator = get_user_model().objects.create_superuser(
+            username="dispute-label@example.com",
+            email="dispute-label@example.com",
+            password="Sup3rStrong!",
+        )
+        staff = staff_client_for(operator)
+        queue = staff.get(reverse("admin_console:disputes"))
+        assert queue.status_code == 200
+        assert "Parcel not as described" in queue.content.decode()
+        detail = staff.get(
+            reverse("admin_console:dispute-detail", args=[dispute.pk])
+        )
+        assert detail.status_code == 200
+        assert "Parcel not as described" in detail.content.decode()
 
     def test_the_admin_queue_requires_the_named_permission(self):
         plain = staff_client_for(self.scenario.outsider)
