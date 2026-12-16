@@ -283,6 +283,7 @@ class ChatMessagesView(APIView):
                 "client_message_id": str(client_id) if client_id else None,
             },
             targets=[other_id, request.user.id],
+            actor_id=request.user.id,
         )
 
         return Response(

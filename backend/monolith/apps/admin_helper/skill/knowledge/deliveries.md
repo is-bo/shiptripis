@@ -165,12 +165,12 @@ Before paying, either party can cancel: the deal becomes `cancelled`, space free
 ## Who is the recipient and when is it set?
 - Recipient: full name (max 120), email (required), phone (max 32, optional), delivery note (max 1000, optional), language.
 - Only the sender can set or change it, only after funding and before pickup is confirmed. Errors: "Only the sender can set the delivery recipient.", "Recipient details are collected once the delivery is funded.", "The parcel has already been picked up; the recipient can no longer be changed here."
-- Setting it moves `funded` to `pickup_ready`. Without it the traveler's pickup code is refused (`recipient_required`).
+- Setting it moves `funded` to `pickup_ready`. Without it both the sender's pickup code reveal (and rotation) and the traveler's pickup code are refused (`recipient_required`).
 - Who sees it: sender and staff see everything. The traveler sees only "recorded" before pickup, and after pickup the name and delivery note. The traveler never sees the email or phone. Nobody else sees anything. Changes are logged on the timeline without the new values.
 <!-- src: backend/monolith/apps/deals/recipient.py, deals/serializers.py -->
 
 ## How does pickup work (the pickup code)?
-- The sender gets an 8-character code when the deal is funded and can view it in the app any time before pickup (and rotate it for a new one). The traveler cannot view it; they must be given it in person by the sender and type it in.
+- The sender gets an 8-character code when the deal is funded, but can reveal it in the app (and rotate it for a new one) only once the recipient is recorded, when the deal is `pickup_ready`, and before pickup. The traveler cannot view it; they must be given it in person by the sender and type it in.
 - Code alphabet is letters and digits without I, L, O, U. Typing ignores case, spaces and dashes (I/L read as 1, O as 0).
 - Pickup is accepted only when the deal is `pickup_ready`. On success: pickup time stored, deal `in_transit`, capacity marked in transit, sender emailed "Pickup confirmed", the 30-minute timer starts, and the delivery code is created in a locked state.
 - After pickup the deal cannot be cancelled; use a dispute.
@@ -184,7 +184,7 @@ Defaults (stored per deal at funding; seed values):
 - At most 12 attempts per rolling hour per code kind; beyond that `handover_rate_limited` ("Too many attempts. Try again later.", HTTP 429).
 - A wrong code always answers "That code is not valid for this delivery." plus attempts remaining and lock time. Messages never say how close the guess was.
 - Only the traveler can submit codes ("Only the traveler can submit a handover code."); only the sender can view or rotate ("Only the sender can view a handover code.").
-- Rotation replaces the old code. Pickup rotation: before pickup, funded deals only. Delivery rotation: only after the 30-minute buffer, while in carriage, before delivery; it re-sends the recipient's email with the new code.
+- Rotation replaces the old code. Pickup rotation: only in `pickup_ready`, before pickup (the recipient is recorded). Delivery rotation: only after the 30-minute buffer, while in carriage, before delivery; it re-sends the recipient's email with the new code.
 - Every submission and every time the sender views a code is logged (never the code itself).
 <!-- src: backend/monolith/apps/handover/services.py, core/phase4_policy.py -->
 

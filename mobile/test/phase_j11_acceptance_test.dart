@@ -355,15 +355,15 @@ void main() {
   });
 
   group('Notification badge', () {
-    testWidgets('counts active notifications, not unread ones', (tester) async {
+    testWidgets('counts unread notices, not active actions', (tester) async {
       final backend = FakeBackend()
         ..on('GET', '/api/me', FakeResponse(200, meFixture()))
         ..on(
           'GET',
           '/api/notifications/unread-count',
-          // A read action that still needs doing keeps counting; an unread one
-          // whose action is resolved does not.
-          FakeResponse(200, {'unread': 3, 'active': 3, 'unread_active': 1}),
+          // The bell follows unread rows; live actions still waiting are on
+          // Home's "Needs you", while Mark all read follows unread active rows.
+          FakeResponse(200, {'unread': 3, 'active': 5, 'unread_active': 1}),
         );
 
       final container = containerFor(backend);
@@ -371,11 +371,11 @@ void main() {
         tester,
         Consumer(
           builder: (context, ref, _) {
-            final active = ref.watch(unreadNotificationsProvider).value;
+            final unread = ref.watch(unreadNotificationsProvider).value;
             final unreadActive = ref
                 .watch(unreadActiveNotificationsProvider)
                 .value;
-            return Text('$active/$unreadActive');
+            return Text('$unread/$unreadActive');
           },
         ),
         container: container,

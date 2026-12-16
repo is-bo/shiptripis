@@ -835,7 +835,7 @@
   "recipientNote": "Note for the recipient (optional)",
   "recipientSave": "Save recipient",
   "recipientSaved": "Recipient saved",
-  "recipientRequiredBody": "Add the recipient before pickup so we can send them the delivery code.",
+  "recipientRequiredBody": "Add the recipient to get your pickup code.",
   "recipientRecordedForTraveler": "The sender has provided the recipient's details.",
   "pickupSenderTitle": "Pickup code",
   "pickupSenderExplainer": "Give this code to the traveler only when you're physically handing over the parcel. It's how they confirm they have it.",
@@ -1649,9 +1649,9 @@
   "@pickupAlreadyConfirmedBody": {
     "description": "Shown when the server refuses with pickup_already_confirmed."
   },
-  "recipientRequiredTravelerBody": "The sender hasn't added the recipient yet. Ask them to do that, then try the code again.",
+  "recipientRequiredTravelerBody": "The sender hasn't added the recipient yet. You can enter the pickup code once they do.",
   "@recipientRequiredTravelerBody": {
-    "description": "Traveller-facing form of recipient_not_set. Never blames the traveller."
+    "description": "Traveller-facing form of recipient_not_set and recipient_required. Never blames the traveller."
   },
   "codeRequiresNewCodeBody": "This code can't be used again. A new one has to be issued before you can confirm.",
   "@codeRequiresNewCodeBody": {
@@ -2628,6 +2628,10 @@
   "carryJourneyGone": "That trip is no longer available.",
   "rejectCapacity": "There isn't enough space left on every leg.",
   "rejectDeadline": "It would arrive after the deadline.",
+  "discoveryPickupTimePassed": "Pickup time passed",
+  "@discoveryPickupTimePassed": {
+    "description": "Label on a parcel card whose pickup window has already ended; the parcel stays visible and can still be signalled."
+  },
   "rejectPickupWindow": "The traveler can’t collect the parcel during its pickup window.",
   "rejectPickupStop": "This trip doesn't stop in the parcel's pickup city or country.",
   "rejectDeliveryStop": "This trip doesn't stop in the parcel's delivery city or country.",
@@ -3413,6 +3417,8 @@
   "progressErrorEstimateOrder": "The arrival must come after the departure.",
   "trackingTitle": "Where your parcel is",
   "trackingSubtitle": "Times on each city's clock. Only the recipient's code marks it delivered.",
+  "trackingTitleTraveler": "The parcel you're carrying",
+  "trackingSubtitleTraveler": "Times on each city's clock. Enter the recipient's code at delivery to mark it delivered.",
   "trackingUpdateTrip": "Update your trip",
   "notificationProgressReported": "Update from your traveler",
   "notificationProgressEstimate": "Your traveler updated the expected time",

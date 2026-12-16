@@ -1828,7 +1828,7 @@ class LFr extends L {
 
   @override
   String get recipientRequiredBody =>
-      'Ajoutez le destinataire avant la remise afin que nous puissions lui envoyer le code de livraison.';
+      'Ajoutez le destinataire pour obtenir votre code de remise.';
 
   @override
   String get recipientRecordedForTraveler =>
@@ -3388,7 +3388,7 @@ class LFr extends L {
 
   @override
   String get recipientRequiredTravelerBody =>
-      'L’expéditeur n’a pas encore ajouté le destinataire. Demandez-lui de le faire, puis réessayez le code.';
+      'L’expéditeur n’a pas encore ajouté le destinataire. Vous pourrez saisir le code de remise une fois qu’il l’aura fait.';
 
   @override
   String get codeRequiresNewCodeBody =>
@@ -4959,6 +4959,9 @@ class LFr extends L {
   String get rejectDeadline => 'Il arriverait après la date limite.';
 
   @override
+  String get discoveryPickupTimePassed => 'Heure de retrait dépassée';
+
+  @override
   String get rejectPickupWindow =>
       'Le colis ne peut pas être récupéré pendant le créneau prévu.';
 
@@ -6147,6 +6150,13 @@ class LFr extends L {
   @override
   String get trackingSubtitle =>
       'Heures locales de chaque ville. Seul le code du destinataire marque la livraison.';
+
+  @override
+  String get trackingTitleTraveler => 'Le colis que vous transportez';
+
+  @override
+  String get trackingSubtitleTraveler =>
+      'Heures locales de chaque ville. Saisissez le code du destinataire à la livraison pour marquer le colis comme livré.';
 
   @override
   String get trackingUpdateTrip => 'Mettre à jour votre trajet';

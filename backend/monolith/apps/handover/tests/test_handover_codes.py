@@ -33,6 +33,7 @@ from apps.handover.models import DealHandoverCode, HandoverAttempt, HandoverCode
 from apps.handover.services import (
     HandoverError,
     NotAuthorized,
+    handover_state,
     reveal_code,
     rotate_code,
     submit_code,
@@ -161,6 +162,54 @@ class PickupCodeTests(TestCase):
                 kind=DealHandoverCode.Kind.PICKUP,
                 actor_id=self.scenario.traveler.pk,
             )
+
+    def test_the_sender_cannot_reveal_before_the_recipient_is_recorded(self):
+        scenario = fund_scenario(self.client, prefix="hp-funded")
+        assert scenario.deal.status == Deal.Status.FUNDED
+        state = handover_state(deal=scenario.deal, viewer_id=scenario.sender.pk)
+        assert state["can_reveal_pickup_code"] is False
+
+        with self.assertRaises(HandoverError) as caught:
+            reveal_code(
+                deal_id=scenario.deal.pk,
+                kind=DealHandoverCode.Kind.PICKUP,
+                actor_id=scenario.sender.pk,
+            )
+        assert caught.exception.code == "recipient_required"
+        assert str(caught.exception) == "Add the recipient to get your pickup code."
+
+        with self.assertRaises(NotAuthorized):
+            reveal_code(
+                deal_id=scenario.deal.pk,
+                kind=DealHandoverCode.Kind.PICKUP,
+                actor_id=scenario.traveler.pk,
+            )
+
+        response = client_for(scenario.sender).get(
+            reverse("handover-pickup-code", args=[scenario.deal.pk])
+        )
+        assert response.status_code == 409
+        assert response.data["code"] == "recipient_required"
+        assert response.data["detail"] == "Add the recipient to get your pickup code."
+
+        record_recipient(scenario)
+        state = handover_state(deal=scenario.deal, viewer_id=scenario.sender.pk)
+        assert state["can_reveal_pickup_code"] is True
+        allowed = client_for(scenario.sender).get(
+            reverse("handover-pickup-code", args=[scenario.deal.pk])
+        )
+        assert allowed.status_code == 200
+        assert allowed.data["code"]
+
+    def test_the_sender_cannot_rotate_before_the_recipient_is_recorded(self):
+        scenario = fund_scenario(self.client, prefix="hp-rotate-funded")
+        with self.assertRaises(HandoverError) as caught:
+            rotate_code(
+                deal_id=scenario.deal.pk,
+                kind=DealHandoverCode.Kind.PICKUP,
+                actor_id=scenario.sender.pk,
+            )
+        assert caught.exception.code == "recipient_required"
 
     def test_a_stranger_gets_a_404_rather_than_a_403(self):
         response = client_for(self.scenario.outsider).get(
@@ -827,7 +876,14 @@ class HandoverStateMachineTests(TestCase):
 
         scenario = fund_scenario(self.client, prefix="hsm")
         assert scenario.deal.status == Deal.Status.FUNDED
+        # Revealing is refused until the recipient exists, so obtain the live
+        # code through the gate and then put the Deal back in the funded state
+        # the traveler's submission must refuse.
+        record_recipient(scenario)
         code = reveal_pickup_code(scenario)
+        Deal.objects.filter(pk=scenario.deal.pk).update(
+            status=Deal.Status.FUNDED
+        )
         with self.assertRaises(HandoverError) as caught:
             submit_code(
                 deal_id=scenario.deal.pk,

@@ -316,6 +316,7 @@ class ApiErrorCode {
     'cancellation_not_available_after_pickup',
   );
   static const recipientNotSet = ApiErrorCode('recipient_not_set');
+  static const recipientRequired = ApiErrorCode('recipient_required');
   static const recipientEmailUnavailable = ApiErrorCode(
     'recipient_email_unavailable',
   );
@@ -530,6 +531,7 @@ class ApiErrorCode {
     'delivery_code_not_armed',
     'code_not_available',
     'recipient_not_set',
+    'recipient_required',
     'nothing_outstanding',
     'order_not_collectable',
     'dispute_window_closed',

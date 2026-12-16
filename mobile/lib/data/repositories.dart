@@ -1957,8 +1957,8 @@ class SupportRepository {
 // Notifications
 // ---------------------------------------------------------------------------
 
-/// The bell's count and the unread-active count, as one response states them.
-typedef BadgeCounts = ({int active, int unreadActive});
+/// The bell's unread count and the unread-active count, as one response states them.
+typedef BadgeCounts = ({int unread, int unreadActive});
 
 class NotificationRepository {
   const NotificationRepository(this._api);
@@ -1984,29 +1984,14 @@ class NotificationRepository {
     ),
   );
 
-  /// The bell's count: active notifications, from the shared counts read.
-  ///
-  /// J1 separated `resolved` from `read_at`, so the badge counts *active*
-  /// rows, not unread ones: a read action that still needs doing keeps
-  /// counting, and an unread notification whose action is already resolved
-  /// does not. The server exposes that as `active`, and keeps aliasing it onto
-  /// the legacy `unread` key for installed clients — prefer the explicit name
-  /// and fall back so an older deployment still answers.
-  Future<int> activeCount({CancelToken? cancelToken}) async =>
-      (await badgeCounts(cancelToken: cancelToken)).active;
-
-  /// The bell's active count and the inbox's unread-active count, from the one
+  /// The bell's unread count and the inbox's unread-active count, from the one
   /// response that carries them — so the bell and the inbox never read it
   /// twice (K5). "Mark all read" is offered only when `unreadActive` is above
-  /// zero: the badge total alone does not justify it, because a fully-read
-  /// inbox can still be full of live actions.
+  /// zero: an unread row outside the Active bucket is not on that screen.
   Future<BadgeCounts> badgeCounts({CancelToken? cancelToken}) async {
     final body = await _badgeCounts(cancelToken: cancelToken);
     return (
-      active:
-          (body['active'] as num?)?.toInt() ??
-          (body['unread'] as num?)?.toInt() ??
-          0,
+      unread: (body['unread'] as num?)?.toInt() ?? 0,
       unreadActive: (body['unread_active'] as num?)?.toInt() ?? 0,
     );
   }

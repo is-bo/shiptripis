@@ -827,6 +827,7 @@ Map<String, dynamic> compatibleRequestFixture(
   int requestId, {
   String from = 'Algiers',
   String to = 'Paris',
+  bool pickupWindowPassed = false,
 }) => {
   'delivery_request': {
     'id': requestId,
@@ -834,6 +835,7 @@ Map<String, dynamic> compatibleRequestFixture(
     'pickup': {'id': 1, 'public_label': from, 'city': from},
     'delivery': {'id': 2, 'public_label': to, 'city': to},
     'actual_weight_kg': 3.0,
+    'pickup_window_passed': pickupWindowPassed,
     'deadline_at': '2026-12-20T18:00:00Z',
   },
   'compatibility': {'compatible': true, 'start_leg_id': 1, 'end_leg_id': 1},

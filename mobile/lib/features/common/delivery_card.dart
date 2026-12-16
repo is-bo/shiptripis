@@ -63,9 +63,8 @@ class DeliveryCard extends StatelessWidget {
   final int viewerId;
   final VoidCallback onTap;
 
-  /// Coarse place labels. Passed in rather than read off the deal because the
-  /// deal projection does not carry the parcel's locations — the caller has
-  /// them from the request or the match.
+  /// Coarse city labels for the route. Callers pass the Deal's
+  /// `pickupCity`/`deliveryCity`, or a match/request row's own labels.
   final String? fromLabel;
   final String? toLabel;
 
@@ -129,7 +128,10 @@ class DeliveryCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.md),
 
-          if (fromLabel != null && toLabel != null)
+          if (fromLabel != null &&
+              fromLabel!.isNotEmpty &&
+              toLabel != null &&
+              toLabel!.isNotEmpty)
             RouteSummary(from: fromLabel!, to: toLabel!)
           else
             Text(

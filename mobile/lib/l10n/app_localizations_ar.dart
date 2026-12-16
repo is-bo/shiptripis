@@ -1802,8 +1802,7 @@ class LAr extends L {
   String get recipientSaved => 'تم حفظ المستلِم';
 
   @override
-  String get recipientRequiredBody =>
-      'أضف المستلِم قبل الاستلام حتى نتمكن من إرسال رمز التسليم إليه.';
+  String get recipientRequiredBody => 'أضف المستلِم للحصول على رمز الاستلام.';
 
   @override
   String get recipientRecordedForTraveler => 'قدّم المُرسِل بيانات المستلِم.';
@@ -3359,7 +3358,7 @@ class LAr extends L {
 
   @override
   String get recipientRequiredTravelerBody =>
-      'لم يضف المُرسِل المستلِم بعد. اطلب منه فعل ذلك، ثم جرّب الرمز مرة أخرى.';
+      'لم يضف المُرسِل المستلِم بعد. يمكنك إدخال رمز الاستلام عندما يضيفه.';
 
   @override
   String get codeRequiresNewCodeBody =>
@@ -4908,6 +4907,9 @@ class LAr extends L {
   String get rejectDeadline => 'سيصل بعد الموعد النهائي.';
 
   @override
+  String get discoveryPickupTimePassed => 'انتهى وقت الاستلام';
+
+  @override
   String get rejectPickupWindow => 'يتعذّر استلام الطرد خلال الفترة المحددة.';
 
   @override
@@ -6059,6 +6061,13 @@ class LAr extends L {
   @override
   String get trackingSubtitle =>
       'الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.';
+
+  @override
+  String get trackingTitleTraveler => 'الطرد الذي تحمله';
+
+  @override
+  String get trackingSubtitleTraveler =>
+      'الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.';
 
   @override
   String get trackingUpdateTrip => 'تحديث رحلتك';

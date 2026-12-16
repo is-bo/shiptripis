@@ -303,6 +303,7 @@ def report_problem(*, deal_id: int, actor, kind: str, note: str = "", claim_eur_
             "tracking_number": tracking.for_deal(deal),
         },
         targets=[_other_party_id(deal, role)],
+        actor_id=actor.pk,
         idempotency_key=f"problem_reported:{problem.pk}",
     )
     return ReportResult(problem, created=True)
@@ -463,6 +464,7 @@ def _after_staff_change(problem: ShipmentProblem, kind: str, *, actor_id: int) -
         channels.DEAL_UPDATED,
         deal_resources(deal),
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
         idempotency_key=f"problem_{problem.status}:{problem.pk}",
     )
 

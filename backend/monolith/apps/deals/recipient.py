@@ -181,6 +181,7 @@ def set_recipient(
         channels.DEAL_UPDATED,
         deal_resources(aggregate.deal),
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )
     return RecipientResult(
         deal_id=deal_id,

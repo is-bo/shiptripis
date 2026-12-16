@@ -606,7 +606,9 @@ def propose_change(*, journey_id: int, actor, legs, reason=None) -> Change:
         original=[row.as_dict() for row in before],
         proposed=[row.as_dict() for row in after],
     )
-    _settle_locked(change, journey=journey, legs=stored, proposing=True)
+    _settle_locked(
+        change, journey=journey, legs=stored, proposing=True, actor_id=actor.pk
+    )
     return change
 
 
@@ -620,7 +622,14 @@ def _record(deal, kind: str, payload: dict, *, actor_id: int | None) -> None:
 
 
 def _publish(
-    channel: str, change: Change, *, targets: list[int], key: str, deal=None, **extra
+    channel: str,
+    change: Change,
+    *,
+    targets: list[int],
+    key: str,
+    actor_id: int | None = None,
+    deal=None,
+    **extra,
 ) -> None:
     payload = {
         "journey_id": change.journey_id,
@@ -631,12 +640,21 @@ def _publish(
         payload.update(deal_resources(deal))
         payload["tracking_number"] = tracking.for_deal(deal)
     redis_bus.publish_after_commit(
-        channel, payload, targets=targets, idempotency_key=f"{key}:{change.pk}"
+        channel,
+        payload,
+        targets=targets,
+        actor_id=actor_id,
+        idempotency_key=f"{key}:{change.pk}",
     )
 
 
 def _settle_locked(
-    change: Change, *, journey: Journey, legs: list[JourneyLeg], proposing: bool = False
+    change: Change,
+    *,
+    journey: Journey,
+    legs: list[JourneyLeg],
+    proposing: bool = False,
+    actor_id: int | None = None,
 ) -> str:
     """Bring a waiting change up to date. Caller holds the journey and leg locks.
 
@@ -651,18 +669,24 @@ def _settle_locked(
     if change.status != Change.Status.PENDING_SENDERS:
         return change.status
     if journey.status not in LIVE_JOURNEY_STATUSES:
-        _withdraw(change, by=Change.WithdrawnBy.NO_LONGER_VALID)
+        _withdraw(
+            change, by=Change.WithdrawnBy.NO_LONGER_VALID, actor_id=actor_id
+        )
         return "withdrawn"
     before = _schedule(legs)
     after_by_id = _stored(change.proposed)
     if set(after_by_id) != {leg.pk for leg in legs}:
-        _withdraw(change, by=Change.WithdrawnBy.NO_LONGER_VALID)
+        _withdraw(
+            change, by=Change.WithdrawnBy.NO_LONGER_VALID, actor_id=actor_id
+        )
         return "withdrawn"
     after = [after_by_id[leg.pk] for leg in legs]
     try:
         _check_fits_trip(legs, before, after, now=timezone.now(), proposing=False)
     except ScheduleChangeError:
-        _withdraw(change, by=Change.WithdrawnBy.NO_LONGER_VALID)
+        _withdraw(
+            change, by=Change.WithdrawnBy.NO_LONGER_VALID, actor_id=actor_id
+        )
         return "withdrawn"
 
     impacts = classify(journey, before, after)
@@ -697,6 +721,7 @@ def _settle_locked(
                 change,
                 targets=[impact.deal.sender_id],
                 key=f"schedule_change_proposed:{impact.deal.pk}",
+                actor_id=change.proposed_by_id,
                 deal=impact.deal,
             )
         if consent.state != Consent.State.ACCEPTED:
@@ -714,6 +739,7 @@ def _settle_locked(
         after=after,
         impacts=impacts,
         at_once=proposing,
+        actor_id=actor_id,
     )
     return "applied"
 
@@ -743,6 +769,7 @@ def _apply(
     after: list[LegTimes],
     impacts: list[ParcelImpact],
     at_once: bool,
+    actor_id: int | None = None,
 ) -> None:
     from apps.deals.models import DealEvent
 
@@ -802,6 +829,7 @@ def _apply(
             change,
             targets=[impact.deal.sender_id],
             key=f"schedule_change_applied:{impact.deal.pk}",
+            actor_id=actor_id,
             deal=impact.deal,
         )
     if not at_once:
@@ -811,10 +839,13 @@ def _apply(
             change,
             targets=[journey.traveler_id],
             key="schedule_change_applied:traveler",
+            actor_id=actor_id,
         )
 
 
-def _withdraw(change: Change, *, by: str) -> None:
+def _withdraw(
+    change: Change, *, by: str, actor_id: int | None = None
+) -> None:
     from apps.deals.models import DealEvent
 
     change.status = Change.Status.WITHDRAWN
@@ -842,6 +873,7 @@ def _withdraw(change: Change, *, by: str) -> None:
             change,
             targets=[deal.sender_id],
             key=f"schedule_change_withdrawn:{deal.pk}",
+            actor_id=actor_id,
             deal=deal,
         )
     if by == Change.WithdrawnBy.NO_LONGER_VALID:
@@ -850,6 +882,7 @@ def _withdraw(change: Change, *, by: str) -> None:
             change,
             targets=[change.journey.traveler_id],
             key="schedule_change_withdrawn:traveler",
+            actor_id=actor_id,
         )
 
 
@@ -1004,12 +1037,16 @@ def decide(*, deal_id: int, actor, accept: bool) -> Consent:
             change,
             targets=[journey.traveler_id],
             key=f"schedule_change_answered:{deal.pk}:{state}:{int(consent.decided_at.timestamp())}",
+            actor_id=actor.pk,
             deal=deal,
             consent_state=state,
         )
         if accept:
             _settle_locked(
-                change, journey=journey, legs=_ordered_legs(journey.pk, lock=True)
+                change,
+                journey=journey,
+                legs=_ordered_legs(journey.pk, lock=True),
+                actor_id=actor.pk,
             )
         consent.refresh_from_db()
         return consent
@@ -1040,7 +1077,7 @@ def withdraw(*, journey_id: int, change_id: int, actor) -> Change:
             return change
         if change.status != Change.Status.PENDING_SENDERS:
             raise ScheduleChangeError(NOT_PENDING, "These times are already in force.")
-        _withdraw(change, by=Change.WithdrawnBy.TRAVELER)
+        _withdraw(change, by=Change.WithdrawnBy.TRAVELER, actor_id=actor.pk)
         return change
 
 

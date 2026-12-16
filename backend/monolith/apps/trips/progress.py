@@ -369,6 +369,7 @@ def _fan_out(progress: JourneyLegProgress, *, leg: JourneyLeg, actor) -> None:
             channels.DEAL_PROGRESS_REPORTED,
             {**deal_resources(deal), "progress_kind": progress.kind},
             targets=[deal.sender_id],
+            actor_id=actor.pk,
             idempotency_key=f"progress:{progress.pk}:{deal.pk}",
         )
 
@@ -501,6 +502,7 @@ def _fan_out_estimate(leg: JourneyLeg, *, actor, now: datetime) -> None:
             channels.DEAL_PROGRESS_REPORTED,
             {**deal_resources(deal), "progress_kind": "estimate"},
             targets=[deal.sender_id],
+            actor_id=actor.pk,
             idempotency_key=f"estimate:{leg.pk}:{int(now.timestamp())}:{deal.pk}",
         )
 
@@ -623,6 +625,7 @@ def _record_retraction(progress: JourneyLegProgress, *, actor, at: datetime) -> 
             channels.DEAL_UPDATED,
             deal_resources(deal),
             targets=[deal.sender_id],
+            actor_id=actor.pk,
             idempotency_key=f"progress_retracted:{progress.pk}:{deal.pk}",
         )
 

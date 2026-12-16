@@ -292,3 +292,133 @@ class SweepDeliveredTests(TestCase):
             call_command(
                 "sweep_published_events", age_seconds=600, max_age_seconds=600
             )
+
+
+class PublishActorExclusionTests(TestCase):
+    def setUp(self):
+        from apps.accounts.models import User
+
+        self.actor = User.objects.create_user(
+            username="actor@example.com",
+            email="actor@example.com",
+            password="Test-password-123!",
+            full_name="Actor",
+        )
+        self.other = User.objects.create_user(
+            username="other@example.com",
+            email="other@example.com",
+            password="Test-password-123!",
+            full_name="Other",
+        )
+
+    @patch("apps.notifications.push.enqueue_fcm_for_event")
+    @patch.object(redis_bus, "get_client")
+    def test_actor_gets_no_inbox_or_push_but_still_gets_the_websocket_refresh(
+        self, get_client, enqueue
+    ):
+        import json
+
+        from apps.notifications.models import Notification
+
+        get_client.return_value.publish.return_value = 1
+        with self.captureOnCommitCallbacks(execute=True):
+            event_id = redis_bus.publish_after_commit(
+                "offer.created",
+                {"match_id": 5},
+                targets=[self.actor.pk, self.other.pk],
+                actor_id=self.actor.pk,
+            )
+
+        rows = list(Notification.objects.filter(event_id=event_id))
+        self.assertEqual([row.recipient_id for row in rows], [self.other.pk])
+        self.assertEqual(rows[0].payload["actor_id"], self.actor.pk)
+        self.assertEqual(
+            rows[0].payload["targets"], [self.actor.pk, self.other.pk]
+        )
+        self.assertEqual(enqueue.call_args.kwargs["targets"], [self.other.pk])
+        channel, raw = get_client.return_value.publish.call_args.args
+        self.assertEqual(channel, "offer.created")
+        envelope = json.loads(raw)
+        self.assertEqual(envelope["targets"], [self.actor.pk, self.other.pk])
+        self.assertEqual(envelope["actor_id"], self.actor.pk)
+
+    @patch("apps.notifications.push.enqueue_fcm_for_event")
+    @patch.object(redis_bus, "get_client")
+    def test_actor_only_event_reaches_their_socket_without_an_inbox_row(
+        self, get_client, enqueue
+    ):
+        import json
+
+        from apps.notifications.models import Notification
+
+        get_client.return_value.publish.return_value = 1
+        with self.captureOnCommitCallbacks(execute=True):
+            event_id = redis_bus.publish_after_commit(
+                "deal.updated",
+                {"deal_id": 3},
+                targets=[self.actor.pk],
+                actor_id=self.actor.pk,
+            )
+
+        self.assertFalse(Notification.objects.filter(event_id=event_id).exists())
+        self.assertEqual(enqueue.call_args.kwargs["targets"], [])
+        channel, raw = get_client.return_value.publish.call_args.args
+        self.assertEqual(channel, "deal.updated")
+        envelope = json.loads(raw)
+        self.assertEqual(envelope["targets"], [self.actor.pk])
+        self.assertEqual(envelope["actor_id"], self.actor.pk)
+
+    @patch("apps.notifications.push.enqueue_fcm_for_event")
+    @patch.object(redis_bus, "get_client")
+    def test_actor_only_refresh_survives_a_prompt_transport_failure(
+        self, get_client, enqueue
+    ):
+        from apps.finance.models import ScheduledJob
+        from apps.notifications.models import Notification
+        from apps.notifications.transport import dispatch_event
+
+        get_client.return_value.publish.side_effect = RuntimeError("down")
+        with self.captureOnCommitCallbacks(execute=True):
+            event_id = redis_bus.publish_after_commit(
+                "deal.updated",
+                {"deal_id": 4},
+                targets=[self.actor.pk],
+                actor_id=self.actor.pk,
+            )
+        self.assertFalse(Notification.objects.filter(event_id=event_id).exists())
+        job = ScheduledJob.objects.get(key=f"notification:{event_id}")
+        self.assertEqual(job.status, "pending")
+        self.assertEqual(job.payload["envelope"]["targets"], [self.actor.pk])
+
+        get_client.return_value.publish.side_effect = None
+        get_client.return_value.publish.reset_mock()
+        self.assertEqual(dispatch_event(job.payload), "notification_dispatched")
+        get_client.return_value.publish.assert_called_once()
+
+    @patch("apps.notifications.push.enqueue_fcm_for_event")
+    @patch.object(redis_bus, "get_client")
+    def test_system_event_without_an_actor_targets_everyone_as_before(
+        self, get_client, enqueue
+    ):
+        import json
+
+        from apps.notifications.models import Notification
+
+        get_client.return_value.publish.return_value = 1
+        with self.captureOnCommitCallbacks(execute=True):
+            event_id = redis_bus.publish_after_commit(
+                "deal.updated",
+                {"deal_id": 9},
+                targets=[self.actor.pk, self.other.pk],
+            )
+
+        rows = Notification.objects.filter(event_id=event_id)
+        self.assertEqual(
+            {row.recipient_id for row in rows}, {self.actor.pk, self.other.pk}
+        )
+        self.assertNotIn("actor_id", rows.first().payload)
+        envelope = json.loads(get_client.return_value.publish.call_args.args[1])
+        self.assertEqual(
+            envelope["targets"], [self.actor.pk, self.other.pk]
+        )
+        self.assertNotIn("actor_id", envelope)

@@ -529,9 +529,9 @@ void main() {
   });
 
   group('bell badge', () {
-    testWidgets('the bell and "Mark all read" share one read, and a read '
-        'marker resets both', (tester) async {
-      var active = 3;
+    testWidgets('the bell and "Mark all read" share one read: the bell counts '
+        'unread notices, not active actions', (tester) async {
+      var unread = 2;
       var unreadActive = 1;
       final backend = FakeBackend()
         ..on('GET', '/api/me', FakeResponse(200, meFixture()))
@@ -539,8 +539,8 @@ void main() {
           'GET',
           '/api/notifications/unread-count',
           (_) => FakeResponse(200, {
-            'active': active,
-            'unread': active,
+            'active': 5,
+            'unread': unread,
             'unread_active': unreadActive,
           }),
         );
@@ -570,7 +570,7 @@ void main() {
           backend.to('GET', '/api/notifications/unread-count').length;
 
       await settle();
-      expect(container.read(unreadNotificationsProvider).value, 3);
+      expect(container.read(unreadNotificationsProvider).value, 2);
       expect(container.read(unreadActiveNotificationsProvider).value, 1);
       expect(reads(), 1);
 
@@ -586,7 +586,7 @@ void main() {
       expect(reads(), 2);
 
       // Marking read invalidates both, as the inbox does.
-      active = 0;
+      unread = 0;
       unreadActive = 0;
       container
         ..invalidate(unreadNotificationsProvider)

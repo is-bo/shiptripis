@@ -3234,7 +3234,7 @@ abstract class L {
   /// No description provided for @recipientRequiredBody.
   ///
   /// In en, this message translates to:
-  /// **'Add the recipient before pickup so we can send them the delivery code.'**
+  /// **'Add the recipient to get your pickup code.'**
   String get recipientRequiredBody;
 
   /// No description provided for @recipientRecordedForTraveler.
@@ -5859,10 +5859,10 @@ abstract class L {
   /// **'Pickup is already confirmed on this delivery.'**
   String get pickupAlreadyConfirmedBody;
 
-  /// Traveller-facing form of recipient_not_set. Never blames the traveller.
+  /// Traveller-facing form of recipient_not_set and recipient_required. Never blames the traveller.
   ///
   /// In en, this message translates to:
-  /// **'The sender hasn\'t added the recipient yet. Ask them to do that, then try the code again.'**
+  /// **'The sender hasn\'t added the recipient yet. You can enter the pickup code once they do.'**
   String get recipientRequiredTravelerBody;
 
   /// Shown when handover_code_invalid carries requires_new_code.
@@ -8553,6 +8553,12 @@ abstract class L {
   /// **'It would arrive after the deadline.'**
   String get rejectDeadline;
 
+  /// Label on a parcel card whose pickup window has already ended; the parcel stays visible and can still be signalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup time passed'**
+  String get discoveryPickupTimePassed;
+
   /// No description provided for @rejectPickupWindow.
   ///
   /// In en, this message translates to:
@@ -10471,6 +10477,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Times on each city\'s clock. Only the recipient\'s code marks it delivered.'**
   String get trackingSubtitle;
+
+  /// No description provided for @trackingTitleTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel you\'re carrying'**
+  String get trackingTitleTraveler;
+
+  /// No description provided for @trackingSubtitleTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.'**
+  String get trackingSubtitleTraveler;
 
   /// No description provided for @trackingUpdateTrip.
   ///
