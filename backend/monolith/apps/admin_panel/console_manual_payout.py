@@ -162,6 +162,24 @@ def _refuse(request, action, exc):
     messages.error(request, f"{label} was refused. {detail}")
 
 
+def release_hold(request, payout):
+    """Release the hold posted from a payout page (manual or Stripe)."""
+
+    from apps.finance.payout_domain import active_holds, clear_hold
+
+    # A provider dispute's hold sits on the Deal or a source capture.
+    hold = active_holds(payout).filter(pk=int(request.POST.get("hold_id", "-1"))).first()
+    if not hold:
+        raise ValidationError("Hold does not belong to this payout.")
+    clear_hold(
+        actor=request.user,
+        payout_id=payout.pk,
+        hold_id=hold.pk,
+        expected_generation=int(request.POST.get("generation", "-1")),
+        reason=request.POST.get("reason", ""),
+    )
+
+
 def _evidence_response(body, mime):
     response = HttpResponse(body, content_type=mime)
     response["Cache-Control"] = "no-store, private"
@@ -339,21 +357,7 @@ def manual_detail(request, payout):
                     source_reference=f"manual:{payout.pk}:{payout.state_version}",
                 )
             elif action == "clear_hold":
-                from apps.finance.payout_domain import active_holds, clear_hold
-
-                # A provider dispute's hold sits on the Deal or a source capture.
-                hold = active_holds(payout).filter(
-                    pk=int(request.POST.get("hold_id", "-1"))
-                ).first()
-                if not hold:
-                    raise ValidationError("Hold does not belong to this payout.")
-                clear_hold(
-                    actor=request.user,
-                    payout_id=payout.pk,
-                    hold_id=hold.pk,
-                    expected_generation=int(request.POST.get("generation", "-1")),
-                    reason=request.POST.get("reason", ""),
-                )
+                release_hold(request, payout)
             else:
                 raise ValidationError("Unknown manual payout action.")
             if action != "reveal":

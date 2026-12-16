@@ -40,7 +40,7 @@ from django.db.models import (
     Subquery,
     Value,
 )
-from django.db.models.functions import Cast, Coalesce, Concat
+from django.db.models.functions import Cast, Coalesce, Concat, Now
 from django.urls import reverse
 from django.utils import timezone
 
@@ -251,12 +251,15 @@ def _payouts(admin=None):
 
 
 def _unresolved_payouts(admin=None):
-    unknown = PayoutProviderOperation.objects.filter(
-        attempt__payout=OuterRef("pk"), status="unknown"
+    # A `committed` operation past its lease turns `unknown` only once its payout
+    # may be dispatched again, so under a hold or block it stays `committed`.
+    unresolved = PayoutProviderOperation.objects.filter(
+        Q(status="unknown") | Q(status="committed", retry_after__lt=Now()),
+        attempt__payout=OuterRef("pk"),
     )
     return _since(
-        Payout.objects.filter(Exists(unknown)),
-        Subquery(unknown.order_by("last_request_at").values("last_request_at")[:1]),
+        Payout.objects.filter(Exists(unresolved)),
+        Subquery(unresolved.order_by("last_request_at").values("last_request_at")[:1]),
     )
 
 
@@ -456,7 +459,9 @@ QUEUES: tuple[_Queue, ...] = (
         next_step=(
             "Open each payout and check its operations at Stripe. Fix the Stripe keys or "
             "settings that stop recovery; a payout held because Stripe's answer did not "
-            "match stays held for a Finance decision."
+            "match stays held for a Finance decision. \"Hold for Finance review\" stops "
+            "automatic recovery until the staff member who placed it releases it on the "
+            "payout page."
         ),
         route="admin_console:payouts",
         query="unresolved=1",

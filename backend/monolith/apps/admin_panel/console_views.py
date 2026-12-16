@@ -2988,7 +2988,13 @@ def _stripe_payout_panel(payout: Payout) -> dict | None:
             for row in disbursements
         ],
         "holds": [
-            {"kind": hold.kind, "reason": hold.reason_code, "opened_at": hold.opened_at}
+            {
+                "id": hold.pk,
+                "kind": hold.kind,
+                "reason": hold.reason_code,
+                "opened_at": hold.opened_at,
+                "generation": hold.generation,
+            }
             for hold in holds
         ],
         "events": [
@@ -3030,6 +3036,7 @@ def payout_detail(request, pk: int):
         from .console_manual_payout import manual_detail
 
         return manual_detail(request, payout)
+    from .console_manual_presenter import releasable_hold_ids
     from .console_payout_account import destination_review
 
     stripe_panel = _stripe_payout_panel(payout)
@@ -3041,7 +3048,7 @@ def payout_detail(request, pk: int):
         },
     )
     action = request.POST.get("action", "manual") if request.method == "POST" else ""
-    if action in ("refresh", "retry_bank", "flag"):
+    if action in ("refresh", "retry_bank", "flag", "clear_hold"):
         return _payout_recovery_action(request, payout, action)
     if request.method == "POST":
         if not has_admin_permission(request.user, "settle_payouts"):
@@ -3102,6 +3109,10 @@ def payout_detail(request, pk: int):
             and bank_retry_offered(payout, stripe_panel),
             "may_flag": bool(stripe_panel)
             and has_admin_permission(request.user, "manage_payout_holds"),
+            # Read only where holds are listed: it costs a query.
+            "releasable_holds": stripe_panel
+            and stripe_panel["holds"]
+            and releasable_hold_ids(request.user, payout),
         },
     )
 
@@ -3122,7 +3133,8 @@ def bank_retry_offered(payout: Payout, panel: dict | None) -> bool:
 
 
 def _payout_recovery_action(request, payout: Payout, action: str):
-    """The three H3 recovery actions, each gated on its own capability."""
+    """The three H3 recovery actions and the hold release, each gated on its own
+    capability."""
 
     from apps.finance.providers import ProviderConfigurationInvalid
     from apps.finance.payout_execution import (
@@ -3131,9 +3143,13 @@ def _payout_recovery_action(request, payout: Payout, action: str):
         admin_refresh_payout,
         admin_retry_bank_payout,
     )
+    from .console_manual_payout import ACTION_SUCCESS, release_hold
 
     try:
-        if action == "refresh":
+        if action == "clear_hold":
+            release_hold(request, payout)
+            messages.success(request, ACTION_SUCCESS[action])
+        elif action == "refresh":
             result = admin_refresh_payout(actor=request.user, payout_id=payout.pk)
             messages.success(request, f"Stripe state re-read: {result}.")
         elif action == "retry_bank":
@@ -3163,6 +3179,7 @@ def _payout_recovery_action(request, payout: Payout, action: str):
         PayoutExecutionError,
         PermissionDenied,
         ValidationError,
+        ValueError,
         ProviderConfigurationInvalid,
     ) as exc:
         _operation_error(request, "Payout recovery", exc)

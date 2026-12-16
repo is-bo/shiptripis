@@ -440,7 +440,11 @@ def test_holds_clear_independently(funded_snapshot):
         source_reference="review-2",
     )
     clear_hold(
-        actor=scenario.admin, payout_id=payout.pk, hold_id=first.pk, expected_generation=1
+        actor=scenario.admin,
+        payout_id=payout.pk,
+        hold_id=first.pk,
+        expected_generation=1,
+        reason="Review done",
     )
     assert list(active_holds(payout).values_list("pk", flat=True)) == [second.pk]
 

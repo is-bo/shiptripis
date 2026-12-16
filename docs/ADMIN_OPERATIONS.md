@@ -304,7 +304,7 @@ rejected.
 What a change key can never do or prepare: staff, roles and invitations;
 settings; helper keys; two-step sign-in; identity, ticket, payout-method and
 payout-identity reviews; revealing payout details; manual dinar payout steps,
-re-reading Stripe or opening a Finance hold; payment reconcile and resolve;
+re-reading Stripe, opening or releasing a Finance hold; payment reconcile and resolve;
 settling a refund by hand; closing a problem report; deciding jobs in bulk;
 adding a sea crossing; finance exports.
 

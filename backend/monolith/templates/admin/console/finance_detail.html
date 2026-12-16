@@ -126,7 +126,16 @@
   <section class="st-card">
     <p class="st-eyebrow">Holds</p>
     <h2>What is stopping this payout</h2>
-    <ul>{% for hold in stripe.holds %}<li><strong>{{ hold.kind }}</strong> &middot; {{ hold.reason }} &middot; {{ hold.opened_at|date:"d M Y, H:i" }}</li>{% endfor %}</ul>
+    <ul>{% for hold in stripe.holds %}<li><strong>{{ hold.kind }}</strong> &middot; {{ hold.reason }} &middot; {{ hold.opened_at|date:"d M Y, H:i" }}
+      {% if hold.id in releasable_holds %}
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="clear_hold">
+        <input type="hidden" name="hold_id" value="{{ hold.id }}">
+        <input type="hidden" name="generation" value="{{ hold.generation }}">
+        <label>{% if hold.kind == "provider_dispute" %}The payment provider has closed this dispute. {% endif %}Why release the hold? <input name="reason" required maxlength="500"></label>
+        <button class="button st-button-quiet" type="submit">Release this hold</button>
+      </form>
+      {% endif %}</li>{% endfor %}</ul>
     <p>Clearing one hold clears only that one. Each has its own authority.</p>
   </section>
   {% endif %}

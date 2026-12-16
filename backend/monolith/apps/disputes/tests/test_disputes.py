@@ -623,7 +623,7 @@ class DisputeApiTests(TestCase):
         support = grant(scenario.outsider, "Support")
         refused = staff_client_for(support).post(
             reverse("admin-deal-no-show", args=[scenario.deal.pk]),
-            {"party": Deal.NoShowParty.TRAVELER},
+            {"party": Deal.NoShowParty.TRAVELER, "note": "Checked with both sides"},
             format="json",
         )
         assert refused.status_code == 403
@@ -631,7 +631,7 @@ class DisputeApiTests(TestCase):
         ops = grant(scenario.admin, "Ops")
         allowed = staff_client_for(ops).post(
             reverse("admin-deal-no-show", args=[scenario.deal.pk]),
-            {"party": Deal.NoShowParty.TRAVELER},
+            {"party": Deal.NoShowParty.TRAVELER, "note": "Checked with both sides"},
             format="json",
         )
         assert allowed.status_code == 200, allowed.data
