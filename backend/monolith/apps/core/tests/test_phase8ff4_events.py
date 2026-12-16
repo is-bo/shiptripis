@@ -64,6 +64,19 @@ class LivePublicationTests(TestCase):
         }
         assert len({row.event_id for row in rows}) == 1
 
+    def _assert_counterparty(self, rows, scenario, actor):
+        recipient = (
+            scenario.traveler.pk
+            if actor.pk == scenario.sender.pk
+            else scenario.sender.pk
+        )
+        assert {row.recipient_id for row in rows} == {recipient}
+        assert len({row.event_id for row in rows}) == 1
+        assert rows[0].payload["actor_id"] == actor.pk
+        assert set(rows[0].payload["targets"]) == {
+            scenario.sender.pk, scenario.traveler.pk,
+        }
+
     def _assert_deal_ids(self, payload, deal):
         assert payload["deal_id"] == deal.pk
         assert payload["match_id"] == deal.match_id
@@ -74,11 +87,13 @@ class LivePublicationTests(TestCase):
         scenario = build_scenario(prefix="f4-offer")
         with self.captureOnCommitCallbacks(execute=True):
             offer = scenario.propose()
-            self._assert_parties(self._rows("offer.created"), scenario)
+            self._assert_counterparty(
+                self._rows("offer.created"), scenario, scenario.sender
+            )
             self.redis.return_value.publish.assert_not_called()
         self.redis.return_value.publish.assert_called_once()
         rows = self._rows("offer.created")
-        self._assert_parties(rows, scenario)
+        self._assert_counterparty(rows, scenario, scenario.sender)
         assert rows[0].payload["match_id"] == offer.match_id
         assert rows[0].payload["parcel_id"] == scenario.delivery_request.pk
         assert rows[0].payload["journey_id"] == scenario.journey.pk
@@ -89,15 +104,15 @@ class LivePublicationTests(TestCase):
                 traveler_reward_eur_cents=2_100,
             )
         rows = self._rows("offer.updated")
-        self._assert_parties(rows, scenario)
+        self._assert_counterparty(rows, scenario, scenario.traveler)
         assert rows[0].payload["offer_id"] == child.pk
 
         with self.captureOnCommitCallbacks(execute=True):
             deal = accept_offer(pending_offer=child, actor=scenario.sender).deal
             accept_offer(pending_offer=child, actor=scenario.sender)
         rows = self._rows("offer.accepted")
-        assert len(rows) == 2
-        self._assert_parties(rows, scenario)
+        assert len(rows) == 1
+        self._assert_counterparty(rows, scenario, scenario.sender)
         self._assert_deal_ids(rows[0].payload, deal)
 
     def test_rolled_back_proposal_never_publishes(self):
@@ -128,7 +143,9 @@ class LivePublicationTests(TestCase):
         assert all(row.payload["match_id"] == losing_offer.match_id for row in updates)
         assert all(row.payload["journey_id"] == loser.journey.pk for row in updates)
         assert all("deal_id" not in row.payload for row in updates)
-        assert all(row.recipient_id != loser.traveler.pk for row in self._rows("offer.accepted"))
+        assert {
+            row.recipient_id for row in self._rows("offer.accepted")
+        } == {winner.sender.pk}
 
     def test_grace_expiry_emits_neutral_refresh_once(self):
         scenario = build_scenario(prefix="f4-expiry")
@@ -142,15 +159,15 @@ class LivePublicationTests(TestCase):
         self._assert_deal_ids(rows[0].payload, deal)
         assert self._rows("deal.cancelled") == []
 
-    def test_pending_deal_cancellation_notifies_both_parties_once(self):
+    def test_pending_deal_cancellation_notifies_the_other_party_once(self):
         scenario = build_scenario(prefix="f4-cancel")
         deal = scenario.accept()
         with self.captureOnCommitCallbacks(execute=True):
             cancel_pending_deal(deal_id=deal.pk, actor_id=scenario.sender.pk)
             cancel_pending_deal(deal_id=deal.pk, actor_id=scenario.sender.pk)
         rows = self._rows("deal.cancelled")
-        assert len(rows) == 2
-        self._assert_parties(rows, scenario)
+        assert len(rows) == 1
+        self._assert_counterparty(rows, scenario, scenario.sender)
         self._assert_deal_ids(rows[0].payload, deal)
 
     def test_request_cancellation_invalidates_counterparty_negotiation(self):
@@ -198,14 +215,20 @@ class LivePublicationTests(TestCase):
         scenario = fund_scenario(self.client, prefix="f4-handover")
         with self.captureOnCommitCallbacks(execute=True):
             record_recipient(scenario)
-        self._assert_parties(self._rows("deal.updated"), scenario)
+        self._assert_counterparty(
+            self._rows("deal.updated"), scenario, scenario.sender
+        )
         with self.captureOnCommitCallbacks(execute=True):
             confirm_pickup(scenario)
-        self._assert_parties(self._rows("match.in_transit"), scenario)
+        self._assert_counterparty(
+            self._rows("match.in_transit"), scenario, scenario.traveler
+        )
         with self.captureOnCommitCallbacks(execute=True):
             release_delivery_code(scenario)
             confirm_delivery(scenario)
-        self._assert_parties(self._rows("handover.delivery_confirmed"), scenario)
+        self._assert_counterparty(
+            self._rows("handover.delivery_confirmed"), scenario, scenario.traveler
+        )
 
         with freeze_at(scenario.deal.protection_ends_at + timedelta(seconds=1)):
             with self.captureOnCommitCallbacks(execute=True):
@@ -243,6 +266,18 @@ class LivePublicationTests(TestCase):
             else:
                 self._assert_deal_ids(row.payload, scenario.deal)
 
+    def test_one_payment_capture_gives_each_party_one_notice(self):
+        scenario = build_scenario(prefix="f4-capture")
+        scenario.accept()
+        order = scenario.balance_order()
+        with self.captureOnCommitCallbacks(execute=True):
+            pay_order_with_mock(self.client, order)
+        rows = self._rows("payment.captured")
+        assert sorted(row.recipient_id for row in rows) == sorted(
+            [scenario.sender.pk, scenario.traveler.pk]
+        )
+        assert all(row.payload["payment_order_id"] == order.pk for row in rows)
+
     def test_dispute_open_and_resolve_publish_the_same_safe_aggregate_ids(self):
         scenario = delivered_scenario(self.client, prefix="f4-dispute")
         with self.captureOnCommitCallbacks(execute=True):
@@ -256,10 +291,13 @@ class LivePublicationTests(TestCase):
                     dispute_id=dispute.pk, admin_actor_id=scenario.admin.pk,
                     resolution=Dispute.Resolution.FULL_TRAVELER_PAYOUT,
                 )
-        for channel in ("dispute.opened", "dispute.resolved"):
-            rows = self._rows(channel)
-            assert len(rows) == 2
-            self._assert_parties(rows, scenario)
+        opened = self._rows("dispute.opened")
+        assert len(opened) == 1
+        self._assert_counterparty(opened, scenario, scenario.sender)
+        resolved = self._rows("dispute.resolved")
+        assert len(resolved) == 2
+        self._assert_parties(resolved, scenario)
+        for rows in (opened, resolved):
             self._assert_deal_ids(rows[0].payload, scenario.deal)
             assert rows[0].payload["dispute_id"] == dispute.pk
             assert "Private dispute evidence" not in str(rows[0].payload)

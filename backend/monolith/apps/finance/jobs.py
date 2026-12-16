@@ -755,7 +755,10 @@ def handle_journey_cancel_matches(payload: dict) -> str:
     journey_id = payload.get("journey_id")
     if type(journey_id) is not int or journey_id <= 0:
         raise PermanentJobError("A journey id is required.", code="invalid_payload")
-    return close_cancelled_journey_matches(journey_id)
+    actor_id = payload.get("actor_id")
+    if type(actor_id) is not int or actor_id <= 0:
+        actor_id = None
+    return close_cancelled_journey_matches(journey_id, actor_id=actor_id)
 
 
 def handle_schedule_change_settle(payload: dict) -> str:

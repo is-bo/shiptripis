@@ -19,6 +19,7 @@ import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/locale_formats.dart';
+import '../../core/session/session.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
@@ -56,17 +57,24 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
     super.dispose();
   }
 
-  Future<void> _pickCategory() async {
+  Future<void> _pickCategory({required bool isSender}) async {
+    final categories = isSender
+        ? DisputeCategory.senderSelectable
+        : DisputeCategory.travelerSelectable;
     final chosen = await showAppSheet<DisputeCategory>(
       context,
       builder: (sheetContext) => AppChoiceSheet<DisputeCategory>(
         title: L.of(sheetContext).disputeCategory,
         selected: _category,
         options: [
-          for (final category in DisputeCategory.selectable)
+          for (final category in categories)
             AppSheetOption(
               value: category,
-              label: disputeCategoryLabel(sheetContext, category),
+              label: disputeCategoryLabel(
+                sheetContext,
+                category,
+                viewerIsSender: isSender,
+              ),
             ),
         ],
       ),
@@ -131,6 +139,7 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final validators = Validators.of(context);
+    final accountId = ref.watch(accountProvider.select((a) => a?.id));
     final deal = ref.watch(dealDetailProvider(widget.dealId));
     final supportEmail = supportEmailOf(ref);
 
@@ -145,6 +154,16 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
             child: SkeletonDetail(),
           ),
           data: (data) {
+            final perspective = accountId == null
+                ? null
+                : data.moneyPerspectiveFor(accountId);
+            if (perspective == null) {
+              return const Padding(
+                padding: EdgeInsets.all(AppSpace.gutter),
+                child: SkeletonDetail(),
+              );
+            }
+            final isSender = perspective.isSender;
             // The server decides whether a new dispute may be opened: it owns
             // the party check, the window and the prior-dispute rule together.
             // Re-deriving any of that here was wrong in both directions — a
@@ -196,7 +215,9 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
                 padding: AppScrollPadding.pageWithFooter(context),
                 children: [
                   InfoNotice(
-                    message: l.disputeOpenExplainer,
+                    message: isSender
+                        ? l.disputeOpenExplainer
+                        : l.disputeOpenExplainerTraveler,
                     icon: Icons.info_outline_rounded,
                   ),
                   const SizedBox(height: AppSpace.md),
@@ -204,7 +225,9 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
                   // Said plainly, before the form, because it is a real
                   // consequence for the other person.
                   InfoNotice(
-                    title: l.disputeFreezesPayoutTitle,
+                    title: isSender
+                        ? l.disputeFreezesPayoutTitle
+                        : l.disputeFreezesPayoutTravelerTitle,
                     message: l.disputeFreezesPayoutBody,
                     tone: StatusTone.waiting,
                     icon: Icons.ac_unit_rounded,
@@ -228,12 +251,16 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
                     isRequired: true,
                     value: _category == null
                         ? null
-                        : disputeCategoryLabel(context, _category!),
+                        : disputeCategoryLabel(
+                            context,
+                            _category!,
+                            viewerIsSender: isSender,
+                          ),
                     errorText: _categoryTouched && _category == null
                         ? l.validationSelectOne
                         : null,
                     icon: Icons.report_outlined,
-                    onTap: _pickCategory,
+                    onTap: () => _pickCategory(isSender: isSender),
                   ),
 
                   AppTextField(

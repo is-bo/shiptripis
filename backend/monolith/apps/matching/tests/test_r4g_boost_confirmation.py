@@ -118,6 +118,7 @@ class TravelerConsentTests(TestCase):
                 channels.OFFER_ECONOMICS_CHANGED,
                 {"match_id": self.original["match"], "offer_id": self.offer_id},
                 targets=[scenario.sender.pk],
+                actor_id=scenario.traveler.pk,
             )
         assert not Deal.objects.exists()
 

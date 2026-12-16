@@ -994,6 +994,7 @@ def _create_sender_offer_locked(
         channels.OFFER_CREATED,
         {**match_resources(match), "offer_id": offer.pk},
         targets=[match.sender_id, match.traveler_id],
+        actor_id=sender.pk,
     )
     return offer
 
@@ -1211,6 +1212,7 @@ def confirm_traveler_total(*, pending_offer_id: int, actor: User, traveler_total
             channels.OFFER_ECONOMICS_CHANGED,
             {"match_id": match.pk, "offer_id": offer.pk},
             targets=[match.sender_id],
+            actor_id=actor.pk,
         )
     return offer
 
@@ -1326,12 +1328,14 @@ def _replace_pending_offer_locked(
                 "recipient_id": match.traveler_id,
             },
             targets=[match.traveler_id],
+            actor_id=actor.pk,
         )
     else:
         redis_bus.publish_after_commit(
             channels.OFFER_UPDATED,
             {**match_resources(match), "offer_id": child.pk},
             targets=[match.sender_id, match.traveler_id],
+            actor_id=actor.pk,
         )
     return child
 
@@ -1554,6 +1558,7 @@ def _accept_offer_locked(
                 "status": "offer_total_changed",
             },
             targets=[match.traveler_id],
+            actor_id=actor.pk,
             idempotency_key=total_change_key(current.pk, terms.traveler_total_minor),
         )
         return OfferTravelerConfirmationRequired(
@@ -1704,12 +1709,14 @@ def _accept_offer_locked(
                     channels.OFFER_UPDATED,
                     match_resources(competing),
                     targets=[competing.sender_id, competing.traveler_id],
+                    actor_id=actor.pk,
                 )
 
     redis_bus.publish_after_commit(
         channels.OFFER_ACCEPTED,
         {**deal_resources(deal), "offer_id": current.pk},
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor.pk,
     )
 
     return AcceptedDeal(deal=deal, created=True)

@@ -203,7 +203,7 @@ class ChatPhotoTests(TestCase):
         args, kwargs = pub.call_args
         self.assertEqual(args[0], "chat.message.new")
         self.assertEqual(set(args[1]), EVENT_KEYS)
-        self.assertEqual(set(kwargs), {"targets"})
+        self.assertEqual(set(kwargs), {"targets", "actor_id"})
         history = _client(self.traveler).get(reverse("chat-messages", args=[self.match.pk]))
         self.assertEqual(history.status_code, 200, history.data)
         self.assertEqual(len(history.data["results"]), 1)

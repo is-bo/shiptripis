@@ -112,6 +112,7 @@ def register_interest(*, traveler, request_id: int, journey_id: int):
             channels.DISCOVERY_TRAVELER_INTERESTED,
             {"request_id": delivery_request.pk, "journey_id": journey_id},
             targets=[delivery_request.sender_id],
+            actor_id=traveler.pk,
             idempotency_key=f"traveler_interest:{interest.pk}",
         )
     return interest, True, differences

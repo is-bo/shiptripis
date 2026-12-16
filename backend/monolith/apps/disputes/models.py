@@ -41,6 +41,7 @@ class Dispute(models.Model):
         DAMAGED = "damaged", "Parcel damaged"
         WRONG_ITEM = "wrong_item", "Wrong or missing contents"
         LATE = "late", "Delivered far too late"
+        NOT_AS_DESCRIBED = "not_as_described", "Parcel not as described"
         NO_SHOW = "no_show", "Counterparty did not show up"
         PAYMENT = "payment", "Payment or amount problem"
         OTHER = "other", "Other"

@@ -3234,7 +3234,7 @@ abstract class L {
   /// No description provided for @recipientRequiredBody.
   ///
   /// In en, this message translates to:
-  /// **'Add the recipient before pickup so we can send them the delivery code.'**
+  /// **'Add the recipient to get your pickup code.'**
   String get recipientRequiredBody;
 
   /// No description provided for @recipientRecordedForTraveler.
@@ -3602,6 +3602,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Tell us what went wrong. Opening a dispute puts the traveler\'s payout on hold while we look into it.'**
   String get disputeOpenExplainer;
+
+  /// Explainer on the dispute form when the traveler opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what went wrong. Your payout stays on hold while we look into this.'**
+  String get disputeOpenExplainerTraveler;
 
   /// No description provided for @disputeCategory.
   ///
@@ -4707,11 +4713,23 @@ abstract class L {
   /// **'Arrived too late'**
   String get disputeCategoryLate;
 
+  /// Traveler's dispute reason: the parcel differs from what was described.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel isn\'t what was described'**
+  String get disputeCategoryNotAsDescribed;
+
   /// No description provided for @disputeCategoryNoShow.
   ///
   /// In en, this message translates to:
   /// **'The other person didn\'t show up'**
   String get disputeCategoryNoShow;
+
+  /// Traveler's dispute reason for no_show.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender didn\'t show up'**
+  String get disputeCategorySenderNoShow;
 
   /// No description provided for @disputeCategoryPayment.
   ///
@@ -5859,10 +5877,10 @@ abstract class L {
   /// **'Pickup is already confirmed on this delivery.'**
   String get pickupAlreadyConfirmedBody;
 
-  /// Traveller-facing form of recipient_not_set. Never blames the traveller.
+  /// Traveller-facing form of recipient_not_set and recipient_required. Never blames the traveller.
   ///
   /// In en, this message translates to:
-  /// **'The sender hasn\'t added the recipient yet. Ask them to do that, then try the code again.'**
+  /// **'The sender hasn\'t added the recipient yet. You can enter the pickup code once they do.'**
   String get recipientRequiredTravelerBody;
 
   /// Shown when handover_code_invalid carries requires_new_code.
@@ -5973,6 +5991,12 @@ abstract class L {
   /// **'The traveler\'s payout goes on hold'**
   String get disputeFreezesPayoutTitle;
 
+  /// Notice title on the dispute form when the traveler opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout stays on hold'**
+  String get disputeFreezesPayoutTravelerTitle;
+
   /// Notice body on the dispute form.
   ///
   /// In en, this message translates to:
@@ -6045,11 +6069,53 @@ abstract class L {
   /// **'Payout on hold'**
   String get disputePayoutFrozenTitle;
 
+  /// Notice title while payout_frozen is true, shown to the traveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout is on hold'**
+  String get disputePayoutFrozenTravelerTitle;
+
   /// Shown when payout_already_settled is true.
   ///
   /// In en, this message translates to:
   /// **'The payout had already gone out before this dispute was opened.'**
   String get disputePayoutSettledBody;
+
+  /// Resolved dispute outcome shown to the sender when the traveler is paid.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in the traveler\'s favour. The payout goes to the traveler.'**
+  String get disputeOutcomeTravelerPaidSender;
+
+  /// Resolved dispute outcome shown to the traveler when the traveler is paid.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in your favour. Your payout goes to you.'**
+  String get disputeOutcomeTravelerPaidTraveler;
+
+  /// Resolved dispute outcome shown to the sender when the sender is refunded.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in your favour. The money is refunded to you.'**
+  String get disputeOutcomeRefundedSender;
+
+  /// Resolved dispute outcome shown to the traveler when the sender is refunded.
+  ///
+  /// In en, this message translates to:
+  /// **'The dispute was resolved in the sender\'s favour. The money is refunded to the sender.'**
+  String get disputeOutcomeRefundedTraveler;
+
+  /// Resolved dispute outcome shown to the sender for a partial split.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the money is refunded to you and part goes to the traveler.'**
+  String get disputeOutcomeSplitSender;
+
+  /// Resolved dispute outcome shown to the traveler for a partial split.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the money goes to you and part is refunded to the sender.'**
+  String get disputeOutcomeSplitTraveler;
 
   /// Title of the settlement breakdown.
   ///
@@ -8619,30 +8685,6 @@ abstract class L {
   /// **'Pickup on or after'**
   String get browseFilterPickupDate;
 
-  /// No description provided for @countryAlgeria.
-  ///
-  /// In en, this message translates to:
-  /// **'Algeria'**
-  String get countryAlgeria;
-
-  /// No description provided for @countryFrance.
-  ///
-  /// In en, this message translates to:
-  /// **'France'**
-  String get countryFrance;
-
-  /// No description provided for @countrySpain.
-  ///
-  /// In en, this message translates to:
-  /// **'Spain'**
-  String get countrySpain;
-
-  /// No description provided for @countryGermany.
-  ///
-  /// In en, this message translates to:
-  /// **'Germany'**
-  String get countryGermany;
-
   /// No description provided for @corridorAll.
   ///
   /// In en, this message translates to:
@@ -8840,6 +8882,12 @@ abstract class L {
   /// In en, this message translates to:
   /// **'It would arrive after the deadline.'**
   String get rejectDeadline;
+
+  /// Label on a parcel card whose pickup window has already ended; the parcel stays visible and can still be signalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup time passed'**
+  String get discoveryPickupTimePassed;
 
   /// No description provided for @rejectPickupWindow.
   ///
@@ -10759,6 +10807,18 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Times on each city\'s clock. Only the recipient\'s code marks it delivered.'**
   String get trackingSubtitle;
+
+  /// No description provided for @trackingTitleTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel you\'re carrying'**
+  String get trackingTitleTraveler;
+
+  /// No description provided for @trackingSubtitleTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.'**
+  String get trackingSubtitleTraveler;
 
   /// No description provided for @trackingUpdateTrip.
   ///

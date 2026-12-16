@@ -583,7 +583,7 @@ void main() {
       );
     });
 
-    testWidgets('the traveler reads the same card and can update the trip', (
+    testWidgets('the traveler reads their own card and can update the trip', (
       tester,
     ) async {
       await _pumpDeal(
@@ -600,7 +600,10 @@ void main() {
       );
       final l = _dealL(tester);
 
-      expect(find.text(l.trackingTitle), findsOneWidget);
+      expect(find.text(l.trackingTitleTraveler), findsOneWidget);
+      expect(find.text(l.trackingSubtitleTraveler), findsOneWidget);
+      expect(find.text(l.trackingTitle), findsNothing);
+      expect(find.text(l.trackingSubtitle), findsNothing);
       expect(find.text(l.trackingUpdateTrip), findsOneWidget);
     });
 

@@ -29,6 +29,7 @@ enum DisputeCategory {
   damaged,
   wrongItem,
   late,
+  notAsDescribed,
   noShow,
   payment,
   other,
@@ -40,16 +41,16 @@ enum DisputeCategory {
     DisputeCategory.damaged => 'damaged',
     DisputeCategory.wrongItem => 'wrong_item',
     DisputeCategory.late => 'late',
+    DisputeCategory.notAsDescribed => 'not_as_described',
     DisputeCategory.noShow => 'no_show',
     DisputeCategory.payment => 'payment',
     DisputeCategory.other => 'other',
     DisputeCategory.unknown => '',
   };
 
-  /// The categories a party may choose. `unknown` is a parse fallback, not an
-  /// option, and `noShow`/`payment` remain selectable because both are real
-  /// party-reported failures.
-  static const selectable = [
+  /// The categories each role may choose. `unknown` is a parse fallback, not
+  /// an option. The server refuses a reason outside the caller's role.
+  static const senderSelectable = [
     notDelivered,
     damaged,
     wrongItem,
@@ -58,6 +59,7 @@ enum DisputeCategory {
     payment,
     other,
   ];
+  static const travelerSelectable = [noShow, notAsDescribed, payment, other];
 }
 
 enum DisputeResolution {

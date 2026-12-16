@@ -147,7 +147,7 @@ class DealScreen extends ConsumerWidget {
 
                 _ProtectionSection(deal: data, isSender: isSender),
 
-                _DisputeSection(deal: data),
+                _DisputeSection(deal: data, isSender: isSender),
 
                 ProblemsSection(
                   dealId: data.id,
@@ -248,7 +248,7 @@ class DealScreen extends ConsumerWidget {
           mine:
               (handover?.canSubmitPickupCode ?? false) ||
               (handover?.canRevealPickupCode ?? false),
-          reached: isFunded,
+          reached: isFunded && recipientRecorded,
         ),
         timeLabel: at(deal.pickupConfirmedAt),
         actionLabel:
@@ -668,8 +668,12 @@ class _RouteSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionHeader(
-            title: live ? l.trackingTitle : l.routeTitle,
-            subtitle: live ? l.trackingSubtitle : null,
+            title: live
+                ? (isSender ? l.trackingTitle : l.trackingTitleTraveler)
+                : l.routeTitle,
+            subtitle: live
+                ? (isSender ? l.trackingSubtitle : l.trackingSubtitleTraveler)
+                : null,
           ),
           AppCard(
             child: Column(
@@ -1105,7 +1109,7 @@ class _RecipientSection extends StatelessWidget {
             InfoNotice(
               message: isSender
                   ? l.recipientRequiredBody
-                  : l.pickupAwaitingSenderBody,
+                  : l.recipientRequiredTravelerBody,
               tone: isSender ? StatusTone.action : StatusTone.waiting,
               icon: Icons.person_add_alt_rounded,
               actionLabel: isSender ? l.dealActionRecipient : null,
@@ -1253,9 +1257,10 @@ class _ProtectionSection extends StatelessWidget {
 }
 
 class _DisputeSection extends StatelessWidget {
-  const _DisputeSection({required this.deal});
+  const _DisputeSection({required this.deal, required this.isSender});
 
   final Deal deal;
+  final bool isSender;
 
   @override
   Widget build(BuildContext context) {
@@ -1279,7 +1284,11 @@ class _DisputeSection extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    disputeCategoryLabel(context, dispute.category),
+                    disputeCategoryLabel(
+                      context,
+                      dispute.category,
+                      viewerIsSender: isSender,
+                    ),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),

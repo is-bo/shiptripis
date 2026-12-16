@@ -1802,8 +1802,7 @@ class LAr extends L {
   String get recipientSaved => 'تم حفظ المستلِم';
 
   @override
-  String get recipientRequiredBody =>
-      'أضف المستلِم قبل الاستلام حتى نتمكن من إرسال رمز التسليم إليه.';
+  String get recipientRequiredBody => 'أضف المستلِم للحصول على رمز الاستلام.';
 
   @override
   String get recipientRecordedForTraveler => 'قدّم المُرسِل بيانات المستلِم.';
@@ -2025,6 +2024,10 @@ class LAr extends L {
   @override
   String get disputeOpenExplainer =>
       'أخبرنا بالمشكلة. عند فتح نزاع، يتوقّف تحويل أرباح المسافر إلى حين مراجعة النزاع.';
+
+  @override
+  String get disputeOpenExplainerTraveler =>
+      'أخبرنا بالمشكلة. يبقى تحويل أرباحك معلّقًا إلى حين مراجعة النزاع.';
 
   @override
   String get disputeCategory => 'ماذا حدث؟';
@@ -2666,7 +2669,13 @@ class LAr extends L {
   String get disputeCategoryLate => 'وصل متأخرًا جدًا';
 
   @override
+  String get disputeCategoryNotAsDescribed => 'الطرد ليس كما وُصِف';
+
+  @override
   String get disputeCategoryNoShow => 'لم يحضر الطرف الآخر';
+
+  @override
+  String get disputeCategorySenderNoShow => 'لم يحضر المُرسِل';
 
   @override
   String get disputeCategoryPayment => 'هناك خطأ ما يتعلق بالمال';
@@ -3359,7 +3368,7 @@ class LAr extends L {
 
   @override
   String get recipientRequiredTravelerBody =>
-      'لم يضف المُرسِل المستلِم بعد. اطلب منه فعل ذلك، ثم جرّب الرمز مرة أخرى.';
+      'لم يضف المُرسِل المستلِم بعد. يمكنك إدخال رمز الاستلام عندما يضيفه.';
 
   @override
   String get codeRequiresNewCodeBody =>
@@ -3436,6 +3445,9 @@ class LAr extends L {
   String get disputeFreezesPayoutTitle => 'يُعلَّق تحويل أرباح المسافر';
 
   @override
+  String get disputeFreezesPayoutTravelerTitle => 'يبقى تحويل أرباحك معلّقًا';
+
+  @override
   String get disputeFreezesPayoutBody =>
       'لا يُدفع شيء ريثما ننظر في الأمر. يمكن لكلا الطرفين إضافة أدلة.';
 
@@ -3475,7 +3487,34 @@ class LAr extends L {
   String get disputePayoutFrozenTitle => 'تحويل الأرباح معلّق';
 
   @override
+  String get disputePayoutFrozenTravelerTitle => 'تحويل أرباحك معلّق';
+
+  @override
   String get disputePayoutSettledBody => 'حُوِّلت الأرباح قبل فتح هذا النزاع.';
+
+  @override
+  String get disputeOutcomeTravelerPaidSender =>
+      'تم حلّ النزاع لصالح المسافر. يُدفع المبلغ إلى المسافر.';
+
+  @override
+  String get disputeOutcomeTravelerPaidTraveler =>
+      'تم حلّ النزاع لصالحك. يُدفع لك مبلغ أرباحك.';
+
+  @override
+  String get disputeOutcomeRefundedSender =>
+      'تم حلّ النزاع لصالحك. يُستردّ المبلغ إليك.';
+
+  @override
+  String get disputeOutcomeRefundedTraveler =>
+      'تم حلّ النزاع لصالح المُرسِل. يُستردّ المبلغ إلى المُرسِل.';
+
+  @override
+  String get disputeOutcomeSplitSender =>
+      'يُستردّ جزء من المبلغ إليك ويُدفع الجزء الآخر إلى المسافر.';
+
+  @override
+  String get disputeOutcomeSplitTraveler =>
+      'يُدفع لك جزء من المبلغ ويُستردّ الجزء الآخر إلى المُرسِل.';
 
   @override
   String get disputeAmountsTitle => 'كيف تمت التسوية';
@@ -4950,18 +4989,6 @@ class LAr extends L {
   String get browseFilterPickupDate => 'الاستلام ابتداءً من';
 
   @override
-  String get countryAlgeria => 'الجزائر';
-
-  @override
-  String get countryFrance => 'فرنسا';
-
-  @override
-  String get countrySpain => 'إسبانيا';
-
-  @override
-  String get countryGermany => 'ألمانيا';
-
-  @override
   String get corridorAll => 'كل المسارات';
 
   @override
@@ -5073,6 +5100,9 @@ class LAr extends L {
 
   @override
   String get rejectDeadline => 'سيصل بعد الموعد النهائي.';
+
+  @override
+  String get discoveryPickupTimePassed => 'انتهى وقت الاستلام';
 
   @override
   String get rejectPickupWindow => 'يتعذّر استلام الطرد خلال الفترة المحددة.';
@@ -6227,6 +6257,13 @@ class LAr extends L {
   @override
   String get trackingSubtitle =>
       'الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.';
+
+  @override
+  String get trackingTitleTraveler => 'الطرد الذي تحمله';
+
+  @override
+  String get trackingSubtitleTraveler =>
+      'الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.';
 
   @override
   String get trackingUpdateTrip => 'تحديث رحلتك';

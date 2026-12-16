@@ -14,21 +14,28 @@ def dispatch_event(payload):
     from .push import enqueue_fcm_for_event
 
     event_id = payload["event_id"]
-    row = Notification.objects.filter(event_id=event_id).order_by("pk").first()
-    if row is None:
-        return "event_missing"
-    envelope = row.payload
+    envelope = payload.get("envelope")
+    if envelope is None:
+        row = Notification.objects.filter(event_id=event_id).order_by("pk").first()
+        if row is None:
+            return "event_missing"
+        envelope = row.payload
+        channel = row.channel
+        targets = list(Notification.objects.filter(event_id=event_id).values_list("recipient_id", flat=True))
+    else:
+        # An actor-only refresh has no inbox rows and therefore no push.
+        channel = payload["channel"]
+        targets = []
     PublishedEvent.objects.get_or_create(event_id=event_id, defaults={
-        "channel": row.channel, "payload_hash": _payload_hash(envelope),
+        "channel": channel, "payload_hash": _payload_hash(envelope),
     })
-    targets = list(Notification.objects.filter(event_id=event_id).values_list("recipient_id", flat=True))
     failed = False
     try:
-        enqueue_fcm_for_event(channel=row.channel, event_id=event_id, payload=envelope, targets=targets)
+        enqueue_fcm_for_event(channel=channel, event_id=event_id, payload=envelope, targets=targets)
     except Exception:
         failed = True
     try:
-        get_client().publish(row.channel, json.dumps(envelope, separators=(",", ":")))
+        get_client().publish(channel, json.dumps(envelope, separators=(",", ":")))
     except Exception:
         failed = True
     if failed:
@@ -36,10 +43,10 @@ def dispatch_event(payload):
     return "notification_dispatched"
 
 
-def dispatch_promptly(event_id):
+def dispatch_promptly(event_id, dispatch_payload=None):
     from apps.finance.models import ScheduledJob
     try:
-        dispatch_event({"event_id": event_id})
+        dispatch_event(dispatch_payload or {"event_id": event_id})
     except Exception:
         # Do not log transport exception strings: token/provider material may
         # be embedded. The durable obligation will retry independently.

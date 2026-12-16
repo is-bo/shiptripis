@@ -551,6 +551,7 @@ def review_kyc_submission(*, actor, submission_id: int, decision: str, reason: s
         KYC_STATUS_CHANGED,
         {"submission_id": submission.pk, "status": submission.status, "outcome": decision},
         targets=[submission.user_id],
+        actor_id=actor.pk,
     )
     return submission
 
@@ -634,63 +635,6 @@ def review_flight_proof(*, actor, proof_id: int, expected_leg_revision, decision
             "outcome": decision,
         },
         targets=[traveler.pk],
-    )
-    return proof
-    if proof.status != JourneyLegProof.Status.PENDING:
-        raise AdminReviewError("Only a pending flight proof may be reviewed.")
-    before = {"status": proof.status, "rejection_reason": proof.rejection_reason}
-    proof.status = decision
-    proof.rejection_reason = clean_reason if decision == JourneyLegProof.Status.REJECTED else ""
-    proof.reviewer = actor
-    proof.reviewed_at = timezone.now()
-    proof.save(
-        update_fields=(
-            "status",
-            "rejection_reason",
-            "reviewer",
-            "reviewed_at",
-            "updated_at",
-        )
-    )
-    record_admin_action(
-        actor=actor,
-        action=f"flight_proof.{decision}",
-        target=proof,
-        before=before,
-        after={"status": proof.status, "rejection_reason": proof.rejection_reason},
-        reason=clean_reason,
-    )
-    from apps.notifications.models import OutboundMessage
-    from apps.notifications.outbox import enqueue_message
-
-    traveler = proof.leg.journey.traveler
-    enqueue_message(
-        kind=OutboundMessage.Kind.LEG_PROOF_STATUS,
-        key=f"leg_proof_status:{proof.pk}:{decision}",
-        to_email=traveler.email,
-        recipient_user_id=traveler.pk,
-        context={
-            "status": (
-                "approved"
-                if decision == JourneyLegProof.Status.APPROVED
-                else "action_required"
-            ),
-            "reason": proof.rejection_reason,
-            "journey_reference": f"J-{proof.leg.journey_id}",
-            "mode": proof.leg.mode,
-        },
-    )
-    from apps.core.channels import LEG_PROOF_STATUS_CHANGED
-    from apps.core.redis_bus import publish_after_commit
-
-    publish_after_commit(
-        LEG_PROOF_STATUS_CHANGED,
-        {
-            "proof_id": proof.pk,
-            "journey_id": proof.leg.journey_id,
-            "mode": proof.leg.mode,
-            "status": proof.status,
-        },
-        targets=[traveler.pk],
+        actor_id=actor.pk,
     )
     return proof

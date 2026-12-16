@@ -1808,7 +1808,7 @@ class LEn extends L {
 
   @override
   String get recipientRequiredBody =>
-      'Add the recipient before pickup so we can send them the delivery code.';
+      'Add the recipient to get your pickup code.';
 
   @override
   String get recipientRecordedForTraveler =>
@@ -2029,6 +2029,10 @@ class LEn extends L {
   @override
   String get disputeOpenExplainer =>
       'Tell us what went wrong. Opening a dispute puts the traveler\'s payout on hold while we look into it.';
+
+  @override
+  String get disputeOpenExplainerTraveler =>
+      'Tell us what went wrong. Your payout stays on hold while we look into this.';
 
   @override
   String get disputeCategory => 'What happened?';
@@ -2669,7 +2673,14 @@ class LEn extends L {
   String get disputeCategoryLate => 'Arrived too late';
 
   @override
+  String get disputeCategoryNotAsDescribed =>
+      'The parcel isn\'t what was described';
+
+  @override
   String get disputeCategoryNoShow => 'The other person didn\'t show up';
+
+  @override
+  String get disputeCategorySenderNoShow => 'The sender didn\'t show up';
 
   @override
   String get disputeCategoryPayment => 'Something is wrong with the money';
@@ -3353,7 +3364,7 @@ class LEn extends L {
 
   @override
   String get recipientRequiredTravelerBody =>
-      'The sender hasn\'t added the recipient yet. Ask them to do that, then try the code again.';
+      'The sender hasn\'t added the recipient yet. You can enter the pickup code once they do.';
 
   @override
   String get codeRequiresNewCodeBody =>
@@ -3427,6 +3438,9 @@ class LEn extends L {
   String get disputeFreezesPayoutTitle => 'The traveler\'s payout goes on hold';
 
   @override
+  String get disputeFreezesPayoutTravelerTitle => 'Your payout stays on hold';
+
+  @override
   String get disputeFreezesPayoutBody =>
       'Nothing is paid out while we look into this. Both sides can add evidence.';
 
@@ -3466,8 +3480,35 @@ class LEn extends L {
   String get disputePayoutFrozenTitle => 'Payout on hold';
 
   @override
+  String get disputePayoutFrozenTravelerTitle => 'Your payout is on hold';
+
+  @override
   String get disputePayoutSettledBody =>
       'The payout had already gone out before this dispute was opened.';
+
+  @override
+  String get disputeOutcomeTravelerPaidSender =>
+      'The dispute was resolved in the traveler\'s favour. The payout goes to the traveler.';
+
+  @override
+  String get disputeOutcomeTravelerPaidTraveler =>
+      'The dispute was resolved in your favour. Your payout goes to you.';
+
+  @override
+  String get disputeOutcomeRefundedSender =>
+      'The dispute was resolved in your favour. The money is refunded to you.';
+
+  @override
+  String get disputeOutcomeRefundedTraveler =>
+      'The dispute was resolved in the sender\'s favour. The money is refunded to the sender.';
+
+  @override
+  String get disputeOutcomeSplitSender =>
+      'Part of the money is refunded to you and part goes to the traveler.';
+
+  @override
+  String get disputeOutcomeSplitTraveler =>
+      'Part of the money goes to you and part is refunded to the sender.';
 
   @override
   String get disputeAmountsTitle => 'How this was settled';
@@ -4954,18 +4995,6 @@ class LEn extends L {
   String get browseFilterPickupDate => 'Pickup on or after';
 
   @override
-  String get countryAlgeria => 'Algeria';
-
-  @override
-  String get countryFrance => 'France';
-
-  @override
-  String get countrySpain => 'Spain';
-
-  @override
-  String get countryGermany => 'Germany';
-
-  @override
   String get corridorAll => 'All routes';
 
   @override
@@ -5078,6 +5107,9 @@ class LEn extends L {
 
   @override
   String get rejectDeadline => 'It would arrive after the deadline.';
+
+  @override
+  String get discoveryPickupTimePassed => 'Pickup time passed';
 
   @override
   String get rejectPickupWindow =>
@@ -6246,6 +6278,13 @@ class LEn extends L {
   @override
   String get trackingSubtitle =>
       'Times on each city\'s clock. Only the recipient\'s code marks it delivered.';
+
+  @override
+  String get trackingTitleTraveler => 'The parcel you\'re carrying';
+
+  @override
+  String get trackingSubtitleTraveler =>
+      'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.';
 
   @override
   String get trackingUpdateTrip => 'Update your trip';

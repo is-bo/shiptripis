@@ -1018,6 +1018,18 @@ class _CandidateCard extends StatelessWidget {
             from: request.pickup?.coarseLabel ?? '',
             to: request.delivery?.coarseLabel ?? '',
           ),
+          if (request.pickupWindowPassed) ...[
+            const SizedBox(height: AppSpace.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StatusPill(
+                label: l.discoveryPickupTimePassed,
+                tone: StatusTone.waiting,
+                icon: Icons.schedule_rounded,
+                compact: true,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpace.md),
           Wrap(
             spacing: AppSpace.md,

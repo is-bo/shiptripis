@@ -830,6 +830,7 @@ class EarlyArrivalFlowTests(TestCase):
             "event_id",
             "ts",
             "targets",
+            "actor_id",
             "deal_id",
             "match_id",
             "parcel_id",

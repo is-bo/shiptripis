@@ -290,6 +290,7 @@ class CandidateRequest {
     this.actualWeightKg,
     this.readyWindowStart,
     this.readyWindowEnd,
+    this.pickupWindowPassed = false,
     this.deadlineAt,
     this.senderProposedReward,
     this.pickupTimeZone,
@@ -322,6 +323,7 @@ class CandidateRequest {
       actualWeightKg: readDouble(json['actual_weight_kg']),
       readyWindowStart: readDate(json['ready_window_start']),
       readyWindowEnd: readDate(json['ready_window_end']),
+      pickupWindowPassed: readBool(json['pickup_window_passed']),
       deadlineAt: readDate(json['deadline_at']),
       senderProposedReward: Money.eurCentsOrNull(
         json['sender_proposed_reward_eur_cents'],
@@ -344,6 +346,10 @@ class CandidateRequest {
   final double? actualWeightKg;
   final DateTime? readyWindowStart;
   final DateTime? readyWindowEnd;
+
+  /// Server verdict: the pickup window has already ended. The app never
+  /// compares [readyWindowEnd] with its own clock.
+  final bool pickupWindowPassed;
   final DateTime? deadlineAt;
 
   /// The sender's posted intent, shown to a browsing traveller so they can

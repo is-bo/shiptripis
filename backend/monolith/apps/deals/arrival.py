@@ -489,7 +489,7 @@ def report_early_arrival(*, deal_id: int, actor_id: int) -> ArrivalResult:
                 **(verdict.details or {}),
             )
         report = lifecycle.apply_early_arrival_reported(aggregate, actor_id=actor_id)
-        _notify_reported(deal, report)
+        _notify_reported(deal, report, actor_id=actor_id)
         return ArrivalResult(deal.pk, report.pk, report.status, True)
 
 
@@ -540,7 +540,7 @@ def decide_early_arrival(
         report = lifecycle.apply_early_arrival_decision(
             aggregate, report=open_report, actor_id=actor_id, confirm=confirm
         )
-        _notify_decision(deal, report)
+        _notify_decision(deal, report, actor_id=actor_id)
         return ArrivalResult(deal.pk, report.pk, report.status, True)
 
 
@@ -583,7 +583,7 @@ _REFUSALS = {
 # --- notifications ------------------------------------------------------------
 
 
-def _notify_reported(deal: Deal, report: DealArrivalReport) -> None:
+def _notify_reported(deal: Deal, report: DealArrivalReport, *, actor_id: int) -> None:
     """Tell the sender, once per report.
 
     The payload carries resource ids only. No route, no place, no schedule and
@@ -599,11 +599,12 @@ def _notify_reported(deal: Deal, report: DealArrivalReport) -> None:
         DEAL_ARRIVAL_REPORTED,
         deal_resources(deal),
         targets=[deal.sender_id],
+        actor_id=actor_id,
         idempotency_key=f"arrival_reported:{report.pk}",
     )
 
 
-def _notify_decision(deal: Deal, report: DealArrivalReport) -> None:
+def _notify_decision(deal: Deal, report: DealArrivalReport, *, actor_id: int) -> None:
     from apps.core.channels import DEAL_ARRIVAL_CONFIRMED, DEAL_ARRIVAL_DECLINED
     from apps.core.redis_bus import publish_after_commit
     from apps.core.event_resources import deal_resources
@@ -613,6 +614,7 @@ def _notify_decision(deal: Deal, report: DealArrivalReport) -> None:
         DEAL_ARRIVAL_CONFIRMED if confirmed else DEAL_ARRIVAL_DECLINED,
         deal_resources(deal),
         targets=[deal.traveler_id],
+        actor_id=actor_id,
         idempotency_key=(
             f"arrival_{'confirmed' if confirmed else 'declined'}:{report.pk}"
         ),

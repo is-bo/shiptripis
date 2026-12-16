@@ -581,6 +581,7 @@ class DeliveryV1CreateView(APIView):
                     "status": parcel.status,
                 },
                 targets=[request.user.id],
+                actor_id=request.user.id,
             )
 
         return _posting_response(

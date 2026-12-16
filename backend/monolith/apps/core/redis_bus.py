@@ -63,14 +63,15 @@ def publish_after_commit(
     payload: dict[str, Any],
     *,
     targets: list[int] | None = None,
+    actor_id: int | None = None,
     idempotency_key: str | None = None,
 ) -> str:
     """Schedule a Redis publish + audit-row write to fire on commit.
 
     `targets` lists user ids the Go notification dispatcher should fan out to
-    over WS. An omitted list intentionally targets nobody.
-
-    Returns the `event_id` (UUID4 hex).
+    over WS. An omitted list intentionally targets nobody. `actor_id` names the
+    user who did the action: it travels on the event and is left out of the
+    inbox rows and pushes, while still receiving the live WS refresh.
     """
     if not channel or not isinstance(channel, str):
         raise ValueError("channel must be a non-empty string")
@@ -84,10 +85,12 @@ def publish_after_commit(
     target_ids = list(
         dict.fromkeys(int(uid) for uid in (targets or []) if int(uid) > 0)
     )
+    actor = int(actor_id) if actor_id is not None else None
     enriched: dict[str, Any] = {
         "event_id": event_id,
         "ts": timezone.now().isoformat(),
         "targets": target_ids,
+        **({"actor_id": actor} if actor is not None else {}),
         **payload,
     }
     serialized = json.dumps(enriched, separators=(",", ":"))
@@ -97,27 +100,48 @@ def publish_after_commit(
         # The inbox obligation commits with the business
         # fact, not in the crash-prone after-commit delivery callback. Existing
         # uniqueness handles replay and concurrent callers without new tables.
-        from apps.notifications.models import Notification
+        from datetime import timedelta
 
+        from apps.finance.models import ScheduledJob
+        from apps.finance.services import schedule_job
+        from apps.notifications.models import Notification
+        from apps.notifications.transport import dispatch_promptly
+
+        notification_target_ids = [uid for uid in target_ids if uid != actor]
         created_targets = []
-        for uid in target_ids:
-            if channel == "chat.message.new" and uid == payload.get("sender_id"):
-                continue
+        for uid in notification_target_ids:
             _, created = Notification.objects.get_or_create(
                 recipient_id=uid, event_id=event_id,
                 defaults={"channel": channel, "payload": enriched},
             )
             if created:
                 created_targets.append(uid)
-        if not created_targets:
+        if notification_target_ids and not created_targets:
             return event_id
-        from datetime import timedelta
-        from apps.finance.services import schedule_job
-        from apps.notifications.transport import dispatch_promptly
-
-        schedule_job(kind="notification_dispatch", key=f"notification:{event_id}",
-                     run_at=timezone.now() + timedelta(seconds=30), payload={"event_id": event_id})
-        transaction.on_commit(lambda: dispatch_promptly(event_id))
+        notification_key = f"notification:{event_id}"
+        dispatch_payload: dict[str, Any] = {"event_id": event_id}
+        if not notification_target_ids:
+            # Only the actor was targeted: no inbox row and no push, but the
+            # event still reaches their socket so the screen can refresh.
+            if ScheduledJob.objects.filter(key=notification_key).exists():
+                return event_id
+            dispatch_payload = {
+                "event_id": event_id,
+                "channel": channel,
+                "envelope": enriched,
+            }
+        schedule_job(
+            kind="notification_dispatch",
+            key=notification_key,
+            run_at=timezone.now() + timedelta(seconds=30),
+            payload=dispatch_payload,
+        )
+        transaction.on_commit(
+            lambda: dispatch_promptly(
+                event_id,
+                None if notification_target_ids else dispatch_payload,
+            )
+        )
         return event_id
 
     def _fire() -> None:

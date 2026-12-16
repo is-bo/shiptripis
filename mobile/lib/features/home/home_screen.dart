@@ -569,6 +569,8 @@ class _InProgressSection extends ConsumerWidget {
               DeliveryCard(
                 deal: deal,
                 viewerId: accountId,
+                fromLabel: deal.pickupCity,
+                toLabel: deal.deliveryCity,
                 onTap: () => context.openDeal(deal.id),
               ),
               const SizedBox(height: AppSpace.md),

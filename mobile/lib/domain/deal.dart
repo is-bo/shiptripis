@@ -774,6 +774,8 @@ class Deal {
     this.deliveryRequestId,
     this.journeyId,
     this.trackingNumber,
+    this.pickupCity,
+    this.deliveryCity,
     this.cancellationReason,
     this.fundedAt,
     this.agreedPickupAt,
@@ -814,6 +816,8 @@ class Deal {
     deliveryRequestId: readInt(json['delivery_request_id']),
     journeyId: readInt(json['journey_id']),
     trackingNumber: readTrackingNumber(json['tracking_number']),
+    pickupCity: readString(json['pickup_city']),
+    deliveryCity: readString(json['delivery_city']),
     senderId: readInt(json['sender_id']) ?? 0,
     travelerId: readInt(json['traveler_id']) ?? 0,
     status: readEnum(
@@ -882,6 +886,11 @@ class Deal {
 
   /// The parcel's number, shown to both parties.
   final String? trackingNumber;
+
+  /// Public city labels for the route, as the list/detail projection sends
+  /// them. Null on a legacy payload or a route entry that names no city.
+  final String? pickupCity;
+  final String? deliveryCity;
   final int? journeyId;
   final int senderId;
   final int travelerId;

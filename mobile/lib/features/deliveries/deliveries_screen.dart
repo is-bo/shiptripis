@@ -163,6 +163,8 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
                               child: DeliveryCard(
                                 deal: deal,
                                 viewerId: accountId,
+                                fromLabel: deal.pickupCity,
+                                toLabel: deal.deliveryCity,
                                 needsYou: needsYou,
                                 needsYouLabel: needsYou
                                     ? l.offerAwaitingYou

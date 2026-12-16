@@ -169,7 +169,7 @@ class J1Contracts(TestCase):
         self.assertFalse(resolved_notifications(self.scenario.sender).get(pk=n.pk).resolved)
         badge = self.client.get("/api/notifications/unread-count").data
         self.assertGreaterEqual(badge["active"], 1)
-        self.assertEqual(badge["unread"], badge["active"])
+        self.assertEqual(badge["unread"], badge["unread_active"])
         self.assertIn(n.pk, [r["id"] for r in self.client.get("/api/notifications").data["results"]])
         Deal.objects.filter(pk=self.deal.pk).update(funded_at=timezone.now())
         self.assertIn(n.pk, [r["id"] for r in self.client.get("/api/notifications", {"bucket": "history"}).data["results"]])

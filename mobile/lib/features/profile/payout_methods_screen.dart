@@ -418,9 +418,12 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
   }
 }
 
+// A saved dinar choice that the server no longer offers cannot be kept, so
+// euro setup then saves euros alone rather than a choice it would refuse.
 PayoutPreference _eurChoice(PayoutMethodsSummary summary) =>
-    summary.preference == PayoutPreference.dzdOnly ||
-        summary.preference == PayoutPreference.both
+    summary.dzd?.supported == true &&
+        (summary.preference == PayoutPreference.dzdOnly ||
+            summary.preference == PayoutPreference.both)
     ? PayoutPreference.both
     : PayoutPreference.eurOnly;
 

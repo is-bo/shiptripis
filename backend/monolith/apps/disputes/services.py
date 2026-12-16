@@ -129,6 +129,26 @@ ADMIN_SETTABLE_STATUSES = (
 # location and device metadata, regardless of which MIME types staff allow.
 EVIDENCE_SUBMISSION_KINDS = (DisputeEvidence.Kind.TEXT, DisputeEvidence.Kind.PHOTO)
 
+#: Reasons that only describe what a parcel did after pickup, so only the
+#: sender may pick them.
+SENDER_ONLY_CATEGORIES = frozenset(
+    {
+        Dispute.Category.NOT_DELIVERED,
+        Dispute.Category.DAMAGED,
+        Dispute.Category.WRONG_ITEM,
+        Dispute.Category.LATE,
+    }
+)
+#: Reasons that only describe the sender's side of the deal, so only the
+#: traveler may pick them.
+TRAVELER_ONLY_CATEGORIES = frozenset({Dispute.Category.NOT_AS_DESCRIBED})
+CATEGORIES_BY_ROLE = {
+    Dispute.OpenedByRole.SENDER: frozenset(Dispute.Category.values)
+    - TRAVELER_ONLY_CATEGORIES,
+    Dispute.OpenedByRole.TRAVELER: frozenset(Dispute.Category.values)
+    - SENDER_ONLY_CATEGORIES,
+}
+
 
 # --- small helpers ------------------------------------------------------------
 
@@ -310,6 +330,13 @@ def open_dispute(
             raise NotAuthorized(
                 "Only a party to this delivery can open a dispute on it."
             )
+        if category not in CATEGORIES_BY_ROLE[role]:
+            raise DisputeError(
+                "That reason cannot be chosen by your role on this delivery.",
+                code="dispute_category_not_allowed",
+                category=category,
+                opened_by_role=role,
+            )
 
         existing = aggregate.active_dispute()
         if existing is not None:
@@ -389,7 +416,7 @@ def open_dispute(
             actor_id=actor_id,
         )
         _cancel_protection_ending_reminders(aggregate)
-        _notify_opened(aggregate, dispute)
+        _notify_opened(aggregate, dispute, actor_id=actor_id)
     return dispute
 
 
@@ -406,7 +433,9 @@ def _cancel_protection_ending_reminders(aggregate: LockedLifecycleAggregate) -> 
         )
 
 
-def _notify_opened(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> None:
+def _notify_opened(
+    aggregate: LockedLifecycleAggregate, dispute: Dispute, *, actor_id: int
+) -> None:
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
 
@@ -436,6 +465,7 @@ def _notify_opened(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> Non
         DISPUTE_OPENED,
         {**deal_resources(deal), "dispute_id": dispute.pk},
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )
 
 
@@ -1388,7 +1418,7 @@ def resolve_dispute(
             },
             actor_id=admin_actor_id,
         )
-        _notify_resolved(aggregate, dispute)
+        _notify_resolved(aggregate, dispute, actor_id=admin_actor_id)
         logger.info(
             "disputes.resolved dispute=%s deal=%s resolution=%s collected=%s",
             dispute.pk,
@@ -1424,7 +1454,9 @@ def _retire_live_codes(aggregate: LockedLifecycleAggregate, *, at) -> None:
     )
 
 
-def _notify_resolved(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> None:
+def _notify_resolved(
+    aggregate: LockedLifecycleAggregate, dispute: Dispute, *, actor_id: int
+) -> None:
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
 
@@ -1455,4 +1487,5 @@ def _notify_resolved(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> N
         DISPUTE_RESOLVED,
         {**deal_resources(deal), "dispute_id": dispute.pk},
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )

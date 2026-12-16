@@ -358,6 +358,76 @@ void main() {
     );
 
     testWidgets(
+      'an unavailable saved DZD preference lets EUR setup save EUR only',
+      (tester) async {
+        final opened = <String>[];
+        _mockChannel(tester, 'plugins.flutter.io/url_launcher', (call) async {
+          opened.add((call.arguments as Map)['url'] as String);
+          return true;
+        });
+        final backend = FakeBackend()
+          ..on(
+            'GET',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'dzd_only',
+                country: null,
+                countries: ['FR'],
+                options: ['eur_only'],
+                dzdSupported: false,
+                dzdReason: 'payout_dzd_unavailable',
+                dzdActions: [],
+                dzdState: 'not_configured',
+                hasProfile: false,
+                eurState: 'not_configured',
+                eurActions: ['configure_eur'],
+              ),
+            ),
+          )
+          ..on(
+            'PATCH',
+            _methodsPath,
+            FakeResponse(
+              200,
+              payoutMethodsFixture(
+                preference: 'eur_only',
+                country: 'FR',
+                options: ['eur_only'],
+                dzdSupported: false,
+                hasProfile: false,
+                eurState: 'not_configured',
+                eurActions: ['configure_eur'],
+              ),
+            ),
+          )
+          ..on(
+            'POST',
+            '$_methodsPath/stripe/onboarding',
+            const FakeResponse(201, {
+              'onboarding_url': 'https://connect.stripe.com/fixture',
+            }),
+          );
+        await pumpRouted(
+          tester,
+          const PayoutMethodsScreen(focus: PayoutRail.stripeEur),
+          container: containerFor(backend),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Set up EUR payouts'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('France'));
+        await tester.pumpAndSettle();
+        final patches = backend.to('PATCH', _methodsPath);
+        expect(patches, hasLength(1));
+        expect(patches.single.body['preference'], 'eur_only');
+        expect(opened, ['https://connect.stripe.com/fixture']);
+      },
+    );
+
+    testWidgets(
       'DZD intake off keeps the saved choice and profile management',
       (tester) async {
         final backend = FakeBackend()

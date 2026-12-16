@@ -228,10 +228,16 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       return;
     }
 
+    final deal = ref.read(dealDetailProvider(widget.dealId)).value;
+    final viewerId = ref.read(accountProvider)?.id;
+    final isSender =
+        deal != null && viewerId != null && deal.isSender(viewerId);
     final blocking = switch (error.code) {
       ApiErrorCode.pickupAlreadyConfirmed => l.pickupAlreadyConfirmedBody,
       ApiErrorCode.dealNotFunded => l.pickupNotFundedBody,
       ApiErrorCode.dealNotPickupReady => l.pickupNotReadyBody,
+      ApiErrorCode.recipientRequired =>
+        isSender ? l.recipientRequiredBody : l.recipientRequiredTravelerBody,
       ApiErrorCode.recipientNotSet => l.recipientRequiredTravelerBody,
       _ => error.kind == ApiFailureKind.forbidden ? l.stateForbiddenBody : null,
     };
@@ -349,9 +355,9 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       if (handover?.isPickupConfirmed ?? false)
         ..._confirmed(deal, isSender: isSender)
       else if (isSender)
-        ..._senderSections(canReveal: canReveal)
+        ..._senderSections(deal: deal, canReveal: canReveal)
       else ...[
-        ..._travelerSections(canSubmit: canSubmit),
+        ..._travelerSections(deal: deal, canSubmit: canSubmit),
         if (!_busy) RefuseParcelAction(dealId: deal.id),
       ],
     ];
@@ -361,9 +367,10 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   // Sender
   // -------------------------------------------------------------------------
 
-  List<Widget> _senderSections({required bool canReveal}) {
+  List<Widget> _senderSections({required Deal deal, required bool canReveal}) {
     final l = L.of(context);
     final revealed = _revealed;
+    final recipientRecorded = deal.recipient?.recorded ?? false;
 
     return [
       AppInsetGroup(
@@ -418,12 +425,22 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
         ),
       ] else if (revealed == null) ...[
         const SizedBox(height: AppSpace.lg),
-        AppEmptyState(
-          title: l.pickupAwaitingTitle,
-          body: l.pickupAwaitingSenderBody,
-          icon: Icons.inventory_2_outlined,
-          compact: true,
-        ),
+        if (deal.status == DealStatus.funded && !recipientRecorded)
+          AppEmptyState(
+            title: l.pickupAwaitingTitle,
+            body: l.recipientRequiredBody,
+            icon: Icons.person_add_alt_rounded,
+            actionLabel: l.dealActionRecipient,
+            onAction: () => context.openRecipient(deal.id),
+            compact: true,
+          )
+        else
+          AppEmptyState(
+            title: l.pickupAwaitingTitle,
+            body: l.pickupAwaitingSenderBody,
+            icon: Icons.inventory_2_outlined,
+            compact: true,
+          ),
       ],
     ];
   }
@@ -432,7 +449,10 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
   // Traveller
   // -------------------------------------------------------------------------
 
-  List<Widget> _travelerSections({required bool canSubmit}) {
+  List<Widget> _travelerSections({
+    required Deal deal,
+    required bool canSubmit,
+  }) {
     final l = L.of(context);
     final locale = Localizations.localeOf(context);
     final lockedUntil = _attempt?.lockedUntil;
@@ -441,7 +461,9 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
       return [
         AppEmptyState(
           title: l.pickupAwaitingTitle,
-          body: l.pickupAwaitingTravelerBody,
+          body: (deal.recipient?.recorded ?? false)
+              ? l.pickupAwaitingTravelerBody
+              : l.recipientRequiredTravelerBody,
           icon: Icons.inventory_2_outlined,
         ),
       ];

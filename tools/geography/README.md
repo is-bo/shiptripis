@@ -106,9 +106,9 @@ Eleven more countries are in the catalogue so that the database is ready
 before they launch: Great Britain (the whole United Kingdom, `GB`), Portugal,
 Türkiye, the United Arab Emirates, China (mainland; Hong Kong, Macao and
 Taiwan are not included), Qatar, Saudi Arabia, Canada, the United States,
-Morocco and Tunisia. They are not offered in the app until the owner changes
-the launch list (`_launchCountries` in the place picker and the
-`Launch countries` invariant).
+Morocco and Tunisia. They are offered in the app alongside the four original
+launch countries (`_launchCountries` in the place picker and the
+`Launch countries` invariant cover all fifteen).
 
 Their source policy is different from the launch countries', and it is the
 first thing to review:

@@ -399,6 +399,47 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a parcel whose pickup time passed is labelled and can still be signalled',
+      (tester) async {
+        final backend = discoveryBackend()
+          ..on(
+            'GET',
+            '/api/discovery/matches',
+            FakeResponse(200, {
+              'state': 'results',
+              'groups': [
+                travelerMatchGroup(3, [
+                  compatibleRequestFixture(21, pickupWindowPassed: true),
+                ]),
+              ],
+            }),
+          )
+          ..on(
+            'POST',
+            '/api/discovery/requests/21/interest',
+            const FakeResponse(201, {
+              'request_id': 21,
+              'journey_id': 3,
+              'created': true,
+            }),
+          );
+        await _pumpHome(tester, backend, role: RoleContext.traveler);
+
+        expect(find.text('Pickup time passed'), findsOneWidget);
+        expect(find.text('I can carry this'), findsOneWidget);
+
+        await tester.tap(find.text('I can carry this'));
+        await tester.pumpAndSettle();
+
+        expect(
+          backend.lastTo('POST', '/api/discovery/requests/21/interest'),
+          isNotNull,
+        );
+        expect(find.text('Sender notified'), findsOneWidget);
+      },
+    );
+
     testWidgets('a refusal from the server is shown as the server\'s reasons', (
       tester,
     ) async {

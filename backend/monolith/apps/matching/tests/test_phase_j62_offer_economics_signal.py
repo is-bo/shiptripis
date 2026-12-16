@@ -97,7 +97,10 @@ class OfferEconomicsSignalTests(TestCase):
             signals = self._edit(scenario, amount)
             assert [row.recipient_id for row in signals] == [scenario.traveler.pk]
             payload = signals[0].payload
-            assert set(payload) == {"event_id", "ts", "targets", "match_id", "offer_id"}
+            assert set(payload) == {
+                "event_id", "ts", "targets", "actor_id", "match_id", "offer_id",
+            }
+            assert payload["actor_id"] == scenario.sender.pk
             assert payload["match_id"] == match_id
             assert payload["offer_id"] == proposed["id"]
             assert payload["targets"] == [scenario.traveler.pk]

@@ -376,7 +376,7 @@ def cancel_funded_deal(
             {"status": deal.status, "reason": deal.cancellation_reason},
             actor_id=actor_id,
         )
-        _notify_cancelled(aggregate, quote)
+        _notify_cancelled(aggregate, quote, actor_id=actor_id)
         # A waiting schedule change may have been waiting on this parcel.
         from apps.trips.schedule_changes import settle_after_commit
 
@@ -489,7 +489,7 @@ def _cancel_live_codes(aggregate: LockedLifecycleAggregate, *, at: datetime) -> 
 
 
 def _notify_cancelled(
-    aggregate: LockedLifecycleAggregate, quote: CancellationQuote
+    aggregate: LockedLifecycleAggregate, quote: CancellationQuote, *, actor_id: int
 ) -> None:
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
@@ -522,6 +522,7 @@ def _notify_cancelled(
         DEAL_CANCELLED,
         deal_resources(deal),
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )
 
 

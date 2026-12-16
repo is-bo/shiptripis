@@ -1828,7 +1828,7 @@ class LFr extends L {
 
   @override
   String get recipientRequiredBody =>
-      'Ajoutez le destinataire avant la remise afin que nous puissions lui envoyer le code de livraison.';
+      'Ajoutez le destinataire pour obtenir votre code de remise.';
 
   @override
   String get recipientRecordedForTraveler =>
@@ -2049,6 +2049,10 @@ class LFr extends L {
   @override
   String get disputeOpenExplainer =>
       'Expliquez-nous ce qui s’est passé. L’ouverture d’un litige gèle le versement du voyageur pendant que nous examinons la situation.';
+
+  @override
+  String get disputeOpenExplainerTraveler =>
+      'Expliquez-nous ce qui s’est passé. Votre versement reste gelé pendant que nous examinons la situation.';
 
   @override
   String get disputeCategory => 'Que s’est-il passé ?';
@@ -2693,7 +2697,15 @@ class LFr extends L {
   String get disputeCategoryLate => 'Arrivé trop tard';
 
   @override
+  String get disputeCategoryNotAsDescribed =>
+      'Le colis n’est pas ce qui était décrit';
+
+  @override
   String get disputeCategoryNoShow => 'L’autre personne ne s’est pas présentée';
+
+  @override
+  String get disputeCategorySenderNoShow =>
+      'L’expéditeur ne s’est pas présenté';
 
   @override
   String get disputeCategoryPayment => 'Il y a un problème avec l’argent';
@@ -3388,7 +3400,7 @@ class LFr extends L {
 
   @override
   String get recipientRequiredTravelerBody =>
-      'L’expéditeur n’a pas encore ajouté le destinataire. Demandez-lui de le faire, puis réessayez le code.';
+      'L’expéditeur n’a pas encore ajouté le destinataire. Vous pourrez saisir le code de remise une fois qu’il l’aura fait.';
 
   @override
   String get codeRequiresNewCodeBody =>
@@ -3462,6 +3474,9 @@ class LFr extends L {
   String get disputeFreezesPayoutTitle => 'Le versement du voyageur est gelé';
 
   @override
+  String get disputeFreezesPayoutTravelerTitle => 'Votre versement reste gelé';
+
+  @override
   String get disputeFreezesPayoutBody =>
       'Rien n’est versé pendant que nous examinons la situation. Les deux parties peuvent ajouter des preuves.';
 
@@ -3502,8 +3517,35 @@ class LFr extends L {
   String get disputePayoutFrozenTitle => 'Versement gelé';
 
   @override
+  String get disputePayoutFrozenTravelerTitle => 'Votre versement est gelé';
+
+  @override
   String get disputePayoutSettledBody =>
       'Le versement avait déjà été effectué avant l’ouverture de ce litige.';
+
+  @override
+  String get disputeOutcomeTravelerPaidSender =>
+      'Le litige a été tranché en faveur du voyageur. Le versement revient au voyageur.';
+
+  @override
+  String get disputeOutcomeTravelerPaidTraveler =>
+      'Le litige a été tranché en votre faveur. Votre versement vous revient.';
+
+  @override
+  String get disputeOutcomeRefundedSender =>
+      'Le litige a été tranché en votre faveur. Le montant vous est remboursé.';
+
+  @override
+  String get disputeOutcomeRefundedTraveler =>
+      'Le litige a été tranché en faveur de l’expéditeur. Le montant est remboursé à l’expéditeur.';
+
+  @override
+  String get disputeOutcomeSplitSender =>
+      'Une partie du montant vous est remboursée et l’autre revient au voyageur.';
+
+  @override
+  String get disputeOutcomeSplitTraveler =>
+      'Une partie du montant vous revient et l’autre est remboursée à l’expéditeur.';
 
   @override
   String get disputeAmountsTitle => 'Comment cela a été réglé';
@@ -5001,18 +5043,6 @@ class LFr extends L {
   String get browseFilterPickupDate => 'Récupération à partir du';
 
   @override
-  String get countryAlgeria => 'Algérie';
-
-  @override
-  String get countryFrance => 'France';
-
-  @override
-  String get countrySpain => 'Espagne';
-
-  @override
-  String get countryGermany => 'Allemagne';
-
-  @override
   String get corridorAll => 'Tous les itinéraires';
 
   @override
@@ -5128,6 +5158,9 @@ class LFr extends L {
 
   @override
   String get rejectDeadline => 'Il arriverait après la date limite.';
+
+  @override
+  String get discoveryPickupTimePassed => 'Heure de retrait dépassée';
 
   @override
   String get rejectPickupWindow =>
@@ -6319,6 +6352,13 @@ class LFr extends L {
   @override
   String get trackingSubtitle =>
       'Heures locales de chaque ville. Seul le code du destinataire marque la livraison.';
+
+  @override
+  String get trackingTitleTraveler => 'Le colis que vous transportez';
+
+  @override
+  String get trackingSubtitleTraveler =>
+      'Heures locales de chaque ville. Saisissez le code du destinataire à la livraison pour marquer le colis comme livré.';
 
   @override
   String get trackingUpdateTrip => 'Mettre à jour votre trajet';
