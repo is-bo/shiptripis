@@ -202,12 +202,14 @@ def cancel_delivery_request(
         channels.PARCEL_CANCELLED,
         {"parcel_id": parcel.pk, "sender_id": parcel.sender_id},
         targets=[parcel.sender_id],
+        actor_id=actor_id,
     )
     for match in pending_matches:
         redis_bus.publish_after_commit(
             channels.OFFER_UPDATED,
             match_resources(match),
             targets=[match.sender_id, match.traveler_id],
+            actor_id=actor_id,
         )
     return ParcelCancellationResult(parcel_id=parcel.pk)
 
@@ -315,6 +317,7 @@ def update_delivery_request(
                 channels.OFFER_UPDATED,
                 match_resources(match),
                 targets=[match.sender_id, match.traveler_id],
+                actor_id=actor_id,
             )
     return ParcelUpdateResult(
         parcel_id=parcel.pk, withdrawn_proposals=len(pending_matches)

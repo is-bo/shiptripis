@@ -235,6 +235,7 @@ class MatchCancelView(APIView):
                     "recipient_id": recipient,
                 },
                 targets=[recipient],
+                actor_id=request.user.id,
             )
 
         return Response(
@@ -335,6 +336,7 @@ class OfferDeclineView(APIView):
                     "recipient_id": offer.proposer_id,
                 },
                 targets=[offer.proposer_id],
+                actor_id=request.user.id,
             )
 
         return Response(
@@ -462,6 +464,7 @@ class OfferWithdrawView(APIView):
                     "recipient_id": recipient,
                 },
                 targets=[recipient],
+                actor_id=request.user.id,
             )
 
         return Response(

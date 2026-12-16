@@ -440,7 +440,7 @@ void main() {
       final backend = _backend()
         ..handle('GET', '/api/notifications/unread-count', (_) {
           reads++;
-          return const FakeResponse(200, {'active': 3, 'unread_active': 2});
+          return const FakeResponse(200, {'unread': 3, 'unread_active': 2});
         });
       final container = await _signedIn(backend);
 
