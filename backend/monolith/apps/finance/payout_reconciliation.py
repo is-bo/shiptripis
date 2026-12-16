@@ -540,7 +540,7 @@ def _failure_history(disbursement, snapshot, gateway):
 
 
 def _bank_matches(current, snapshot, operation, allocations):
-    from .payout_execution import _operation_metadata
+    from .payout_execution import _operation_metadata, bank_currency
 
     account = current.account
     return (
@@ -552,8 +552,11 @@ def _bank_matches(current, snapshot, operation, allocations):
         and current.provider_payout_id in ("", snapshot.payout_id)
         and operation.provider_object_id in ("", snapshot.payout_id)
         and snapshot.amount_minor == current.amount_minor == operation.amount_minor
-        and sum(row.amount_eur_cents for row in allocations) == current.amount_minor
-        and snapshot.currency == current.currency == operation.currency == "EUR"
+        # Euros pay out as transferred; another currency pays what Stripe
+        # converted, which `_arrived_minor` fixed when it planned this payout.
+        and (current.currency != "EUR"
+             or sum(row.amount_eur_cents for row in allocations) == current.amount_minor)
+        and snapshot.currency == current.currency == operation.currency == bank_currency(account)
         and snapshot.method == current.method == "standard" and snapshot.automatic is False
         and snapshot.destination and snapshot.destination == current.external_account_id
         and (not current.balance_transaction_id
@@ -563,7 +566,7 @@ def _bank_matches(current, snapshot, operation, allocations):
         and all(
             row.payout.traveler_id == account.traveler_id
             and row.payout.provider_mode == current.provider_mode
-            and row.payout.payout_currency == current.currency
+            and row.payout.payout_currency == "EUR"
             and row.payout.active_instruction_version_id
             and row.payout.active_instruction_version.stripe_account_id == account.pk
             and row.attempt_id and row.attempt.payout_id == row.payout_id

@@ -172,7 +172,8 @@ def stripe_already_created_transfer(gateway, operation, payout):
 def plan_and_commit_bank_payout(payout, gateway):
     attempt = payout.attempts.get()
     disbursement_id, operation_id = _plan_bank_payout(
-        payout.pk, attempt_id=attempt.pk
+        payout.pk, attempt_id=attempt.pk, currency="EUR",
+        amount_minor=int(attempt.amount_eur_cents),
     )
     _commit_bank_payout(
         payout.pk, disbursement_id=disbursement_id, operation_id=operation_id

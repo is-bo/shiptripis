@@ -113,7 +113,7 @@
         <thead><tr><th scope="col">Reference</th><th scope="col">State</th><th scope="col" class="is-numeric">Amount</th><th scope="col">Submitted</th><th scope="col">Paid</th><th scope="col">Expected arrival</th></tr></thead>
         <tbody>
           {% for row in stripe.disbursements %}
-          <tr><td><span class="st-ref">{{ row.reference|default:"—" }}</span></td><td>{{ row.status }}{% if row.failure_code %} &middot; {{ row.failure_code }}{% endif %}</td><td class="is-numeric">{{ row.amount_eur_cents|eur }}</td><td>{{ row.submitted_at|date:"d M Y, H:i"|default:"—" }}</td><td>{{ row.paid_at|date:"d M Y, H:i"|default:"—" }}</td><td>{{ row.arrival_estimate|date:"d M Y"|default:"—" }}</td></tr>
+          <tr><td><span class="st-ref">{{ row.reference|default:"—" }}</span></td><td>{{ row.status }}{% if row.failure_code %} &middot; {{ row.failure_code }}{% endif %}</td><td class="is-numeric">{{ row.amount_eur_cents|eur }}{% if row.bank_amount %} &middot; {{ row.bank_amount }} to the bank{% endif %}</td><td>{{ row.submitted_at|date:"d M Y, H:i"|default:"—" }}</td><td>{{ row.paid_at|date:"d M Y, H:i"|default:"—" }}</td><td>{{ row.arrival_estimate|date:"d M Y"|default:"—" }}</td></tr>
           {% empty %}
           <tr><td colspan="6">No bank payout has been created.</td></tr>
           {% endfor %}

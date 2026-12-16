@@ -3924,7 +3924,7 @@ class LEn extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'Connect your European bank account to receive payouts in EUR.';
+      'Connect your bank account with Stripe. Your earnings are in euros; a UK, US or Canadian bank receives them in its own currency, converted by Stripe.';
 
   @override
   String get payoutEurSetupRequiredBody =>

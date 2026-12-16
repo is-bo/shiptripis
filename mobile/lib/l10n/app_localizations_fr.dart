@@ -3967,7 +3967,7 @@ class LFr extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'Connectez votre compte bancaire européen pour recevoir vos versements en EUR.';
+      'Connectez votre compte bancaire avec Stripe. Vos gains sont en euros ; une banque au Royaume-Uni, aux États-Unis ou au Canada les reçoit dans sa propre devise, convertis par Stripe.';
 
   @override
   String get payoutEurSetupRequiredBody =>

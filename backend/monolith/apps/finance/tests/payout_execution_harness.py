@@ -49,7 +49,9 @@ from apps.finance.providers.stripe_connect import (
     BalanceSnapshot,
     BankPayoutSnapshot,
     ChargeSnapshot,
+    TransferArrivalSnapshot,
     TransferSnapshot,
+    payout_currency,
 )
 
 from .factories import build_scenario
@@ -123,8 +125,14 @@ class FakeConnect:
     executed returns the original object rather than making a second one.
     """
 
-    def __init__(self, *, balance_available=6000, reference_prefix=""):
+    def __init__(self, *, balance_available=6000, reference_prefix="", currency="EUR",
+                 arrival_rate=None):
         self.reference_prefix = reference_prefix
+        # The connected account's own currency, and what one euro cent of a
+        # Transfer becomes on arrival there (None: euros arrive as sent).
+        self.currency = currency
+        self.arrival_rate = arrival_rate
+        self.arrival_override: dict = {}
         self.calls: list[RecordedCall] = []
         self.fail: dict = {}
         self.transfers: dict = {}
@@ -250,11 +258,26 @@ class FakeConnect:
         )
         raise AssertionError("No H3 path reverses a transfer automatically.")
 
+    def retrieve_transfer_arrival(self, *, account_id, payment_id):
+        self._record("retrieve_transfer_arrival", account_id=account_id, payment_id=payment_id)
+        if payment_id in self.arrival_override:
+            return self.arrival_override[payment_id]
+        transfer = next(
+            item for item in self.transfers.values() if item.destination_payment == payment_id
+        )
+        return TransferArrivalSnapshot(
+            payment_id=payment_id,
+            account_id=account_id,
+            currency=self.currency,
+            net_minor=round(transfer.amount_minor * (self.arrival_rate or 1)),
+            livemode=False,
+        )
+
     def retrieve_balance(self, *, account_id="", currency="eur"):
         self._record("retrieve_balance", account_id=account_id, currency=currency)
         return BalanceSnapshot(
             account_id=account_id or PLATFORM,
-            currency="EUR",
+            currency=currency.upper(),
             available_minor=self.balance_available,
             pending_minor=0,
             livemode=False,
@@ -265,7 +288,7 @@ class FakeConnect:
             payout_id=payout_id,
             account_id=CONNECTED,
             amount_minor=amount_minor,
-            currency="EUR",
+            currency=self.currency,
             status=status or self.payout_status,
             method="standard",
             destination=BANK,
@@ -293,6 +316,7 @@ class FakeConnect:
             "create_bank_payout",
             account_id=account_id,
             amount_minor=amount_minor,
+            currency=currency,
             destination=destination,
             idempotency_key=idempotency_key,
             metadata=dict(metadata),
@@ -373,8 +397,9 @@ def build_stripe_payout(
     reward_eur_cents=6000,
     protection_expired=True,
     captures=None,
+    country="FR",
 ):
-    """A funded, delivered Deal whose Traveler is ready to be paid in EUR.
+    """A funded, delivered Deal whose Traveler is ready to be paid by Stripe.
 
     Funding goes through `reconcile_attempt`, the same path a real Stripe
     webhook takes, so the Deal is funded by the production service and the
@@ -394,7 +419,7 @@ def build_stripe_payout(
         actor=scenario.traveler,
         currency="EUR",
         enabled=True,
-        country="FR",
+        country=country,
         expected_revision=0,
     )
     account = StripePayoutAccount.objects.create(
@@ -402,8 +427,8 @@ def build_stripe_payout(
         platform_id=PLATFORM,
         provider_account_id=CONNECTED,
         provider_mode="test",
-        declared_country="FR",
-        verified_country="FR",
+        declared_country=country,
+        verified_country=country,
         creation_operation_key=f"{prefix}-account",
         status="ready",
         transfers_status="active",
@@ -411,7 +436,7 @@ def build_stripe_payout(
         details_submitted=True,
         eur_bank_present=True,
         external_account_id=BANK,
-        default_currency="eur",
+        default_currency=payout_currency(country),
         controller_summary=dict(CONTROLLER_SUMMARY),
         payout_schedule_interval="manual",
         readiness_checked_at=timezone.now(),
@@ -421,7 +446,7 @@ def build_stripe_payout(
         sequence=2,
         rail="stripe_transfer",
         currency="EUR",
-        country="FR",
+        country=country,
         stripe_account=account,
         policy_version="payout_profile_v1",
         consent_at=timezone.now(),

@@ -6834,7 +6834,7 @@ abstract class L {
   /// No description provided for @payoutEurNotConfiguredBody.
   ///
   /// In en, this message translates to:
-  /// **'Connect your European bank account to receive payouts in EUR.'**
+  /// **'Connect your bank account with Stripe. Your earnings are in euros; a UK, US or Canadian bank receives them in its own currency, converted by Stripe.'**
   String get payoutEurNotConfiguredBody;
 
   /// No description provided for @payoutEurSetupRequiredBody.
