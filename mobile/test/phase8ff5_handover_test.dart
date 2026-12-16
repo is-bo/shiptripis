@@ -8,8 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
+import 'package:shiptrip/features/deals/pickup_screen.dart';
+import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
+import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
@@ -95,6 +98,37 @@ Future<void> _emitAvailability(
   await tester.pumpAndSettle();
 }
 
+Map<String, dynamic> _pickupDeal({
+  required bool viewerIsSender,
+  required bool recipientRecorded,
+  String status = 'funded',
+  bool canRevealPickup = false,
+  bool canSubmitPickup = false,
+}) {
+  final payload = dealFixture(
+    status: status,
+    recipient: recipientRecorded
+        ? (viewerIsSender ? recipientFixture() : {'recorded': true})
+        : null,
+  );
+  payload['sender_id'] = viewerIsSender ? _viewerId : 99;
+  payload['traveler_id'] = viewerIsSender ? 99 : _viewerId;
+  payload['handover'] = {
+    'deal_status': status,
+    'pickup': {'exists': true, 'status': 'active', 'rotation': 1},
+    'delivery': {'exists': false, 'status': 'unknown'},
+    'can_reveal_pickup_code': canRevealPickup,
+    'can_reveal_delivery_code': false,
+    'traveler_can_view_delivery_code': false,
+    'can_submit_pickup_code': canSubmitPickup,
+    'can_submit_delivery_code': false,
+    'in_delivery_code_buffer': false,
+  };
+  return payload;
+}
+
+const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
+
 void main() {
   for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
     testWidgets('${locale.languageCode}: safety wait has no delivery action', (
@@ -167,12 +201,18 @@ void main() {
       expect(find.text(l.deliverySafetyWaitingTravelerBody), findsOneWidget);
       expect(find.text(l.deliveryConfirmAction), findsNothing);
       expect(find.text(l.deliveryCodeTravelerNever), findsOneWidget);
+      expect(find.text(l.deliverySenderTitle), findsNothing);
+      expect(find.text(l.deliverySenderExplainer), findsNothing);
+      expect(find.text(l.deliveryCodeSenderWarning), findsNothing);
 
       available = true;
       await _emitAvailability(tester, container);
 
       expect(find.text(l.deliveryConfirmAction), findsWidgets);
       expect(find.text(l.deliverySafetyWaitingTravelerBody), findsNothing);
+      expect(find.text(l.deliveryTravelerTitle), findsWidgets);
+      expect(find.text(l.deliveryTravelerExplainer), findsOneWidget);
+      expect(find.text(l.deliverySenderExplainer), findsNothing);
       expect(backend.to('GET', '/api/deals/7').length, greaterThanOrEqualTo(2));
     },
   );
@@ -288,5 +328,252 @@ void main() {
     expect(find.text(l.dealStatusCompleted), findsWidgets);
     expect(find.text(l.dealActionDelivery), findsNothing);
     expect(find.text(l.dealStepCompleted), findsWidgets);
+  });
+
+  testWidgets('sender deal screen asks for the recipient before the code', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+      ..on(
+        'GET',
+        '/api/deals/7',
+        FakeResponse(
+          200,
+          _pickupDeal(
+            viewerIsSender: true,
+            recipientRecorded: false,
+            status: 'funded',
+          ),
+        ),
+      );
+
+    await pumpApp(
+      tester,
+      const DealScreen(dealId: 7),
+      container: containerFor(backend),
+      device: _tall,
+    );
+    await tester.pumpAndSettle();
+    final l = L.of(tester.element(find.byType(DealScreen)));
+
+    expect(find.text(l.recipientRequiredBody), findsOneWidget);
+    expect(find.text(l.dealActionRecipient), findsWidgets);
+    expect(find.text(l.dealActionPickup), findsNothing);
+    expect(find.text(l.pickupAwaitingSenderBody), findsNothing);
+  });
+
+  testWidgets(
+    'traveler deal screen explains the missing recipient in their words',
+    (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/deals/7',
+          FakeResponse(
+            200,
+            _pickupDeal(
+              viewerIsSender: false,
+              recipientRecorded: false,
+              status: 'funded',
+            ),
+          ),
+        );
+
+      await pumpApp(
+        tester,
+        const DealScreen(dealId: 7),
+        container: containerFor(backend),
+        device: _tall,
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(DealScreen)));
+
+      expect(find.text(l.recipientRequiredTravelerBody), findsOneWidget);
+      expect(find.text(l.pickupAwaitingSenderBody), findsNothing);
+      expect(find.text(l.dealActionRecipient), findsNothing);
+    },
+  );
+
+  testWidgets('sender pickup screen sends them to add the recipient first', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+      ..on(
+        'GET',
+        '/api/deals/7',
+        FakeResponse(
+          200,
+          _pickupDeal(
+            viewerIsSender: true,
+            recipientRecorded: false,
+            status: 'funded',
+          ),
+        ),
+      );
+
+    await pumpApp(
+      tester,
+      const PickupScreen(dealId: 7),
+      container: containerFor(backend),
+    );
+    await tester.pumpAndSettle();
+    final l = L.of(tester.element(find.byType(PickupScreen)));
+
+    expect(find.text(l.recipientRequiredBody), findsOneWidget);
+    expect(find.text(l.dealActionRecipient), findsOneWidget);
+    expect(find.text(l.pickupSenderReveal), findsNothing);
+  });
+
+  testWidgets(
+    'traveler pickup screen waits for the sender to add the recipient',
+    (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/deals/7',
+          FakeResponse(
+            200,
+            _pickupDeal(
+              viewerIsSender: false,
+              recipientRecorded: false,
+              status: 'funded',
+            ),
+          ),
+        );
+
+      await pumpApp(
+        tester,
+        const PickupScreen(dealId: 7),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(PickupScreen)));
+
+      expect(find.text(l.recipientRequiredTravelerBody), findsOneWidget);
+      expect(find.text(l.pickupAwaitingTravelerBody), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'traveler pickup screen can enter the code once recipient exists',
+    (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/deals/7',
+          FakeResponse(
+            200,
+            _pickupDeal(
+              viewerIsSender: false,
+              recipientRecorded: true,
+              status: 'pickup_ready',
+              canSubmitPickup: true,
+            ),
+          ),
+        );
+
+      await pumpApp(
+        tester,
+        const PickupScreen(dealId: 7),
+        container: containerFor(backend),
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(PickupScreen)));
+
+      expect(find.text(l.pickupTravelerTitle), findsWidgets);
+      expect(find.text(l.pickupConfirmAction), findsWidgets);
+      expect(find.text(l.recipientRequiredTravelerBody), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'sender reveal refused until the recipient exists uses the clear reason',
+    (tester) async {
+      final backend = FakeBackend()
+        ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+        ..on(
+          'GET',
+          '/api/deals/7',
+          FakeResponse(
+            200,
+            _pickupDeal(
+              viewerIsSender: true,
+              recipientRecorded: false,
+              status: 'funded',
+              canRevealPickup: true,
+            ),
+          ),
+        )
+        ..on(
+          'GET',
+          '/api/deals/7/handover/pickup-code',
+          const FakeResponse(409, {
+            'code': 'recipient_required',
+            'detail': 'Add the recipient to get your pickup code.',
+          }),
+        );
+
+      await pumpApp(
+        tester,
+        const PickupScreen(dealId: 7),
+        container: containerFor(backend),
+        device: _tall,
+      );
+      await tester.pumpAndSettle();
+      final l = L.of(tester.element(find.byType(PickupScreen)));
+
+      await tester.tap(find.text(l.pickupSenderReveal));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l.recipientRequiredBody), findsOneWidget);
+    },
+  );
+
+  testWidgets('Home needs-you asks the sender to add the recipient', (
+    tester,
+  ) async {
+    final backend = discoveryBackend()
+      ..on(
+        'GET',
+        '/api/deals',
+        FakeResponse(200, {
+          'count': 1,
+          'next': null,
+          'previous': null,
+          'results': [
+            {
+              'id': 7,
+              'match_id': 77,
+              'delivery_request_id': 88,
+              'sender_id': 42,
+              'traveler_id': 99,
+              'status': 'funded',
+              'activity_state': 'active',
+              'is_legacy': false,
+              'leg_allocations': <Object>[],
+              'created_at': '2026-12-16T10:00:00Z',
+              'funded_at': '2026-12-16T10:05:00Z',
+              'attention': {
+                'can_reveal_pickup_code': false,
+                'can_submit_pickup_code': false,
+                'can_reveal_delivery_code': false,
+                'can_submit_delivery_code': false,
+                'can_rate': false,
+              },
+            },
+          ],
+        }),
+      );
+
+    await pumpDiscovery(tester, const HomeScreen(), backend, device: _tall);
+    final l = lookupL(const Locale('en'));
+
+    expect(find.text(l.homeAttentionRecipient), findsOneWidget);
+    expect(find.text(l.homeAttentionRevealPickup), findsNothing);
   });
 }

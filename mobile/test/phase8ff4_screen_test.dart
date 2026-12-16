@@ -8,6 +8,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/delivery_screen.dart';
@@ -66,11 +68,13 @@ Map<String, dynamic> _travelerDeal({
 Map<String, dynamic> _senderDeal({
   required String status,
   String? pickupConfirmedAt,
+  Map<String, dynamic>? recipient,
 }) {
   final payload = dealFixture(
     id: 7,
     status: status,
     pickupConfirmedAt: pickupConfirmedAt,
+    recipient: recipient,
   );
   payload['match_id'] = 77;
   payload['handover'] = {
@@ -82,7 +86,10 @@ Map<String, dynamic> _senderDeal({
       'rotation': 1,
     },
     'delivery': {'exists': false, 'status': 'unknown'},
-    'can_reveal_pickup_code': pickupConfirmedAt == null,
+    'can_reveal_pickup_code':
+        pickupConfirmedAt == null &&
+        status == 'pickup_ready' &&
+        recipient != null,
     'can_reveal_delivery_code': false,
     'traveler_can_view_delivery_code': false,
     'can_submit_pickup_code': false,
@@ -364,12 +371,13 @@ void main() {
   ) async {
     var paymentStatus = 'pending';
     var attemptStatus = 'processing';
+    var dealStatus = 'payment_required';
     final backend = FakeBackend()
       ..on('GET', '/api/me', FakeResponse(200, meFixture()))
-      ..on(
+      ..handle(
         'GET',
         '/api/deals/7',
-        FakeResponse(200, _senderDeal(status: 'funded')),
+        (_) => FakeResponse(200, _senderDeal(status: dealStatus)),
       )
       ..on(
         'GET',
@@ -414,6 +422,15 @@ void main() {
       tester,
       const DealPaymentScreen(dealId: 7),
       container: container,
+      routed: true,
+      extraRoutes: [
+        GoRoute(
+          path: '/deals/:id/recipient',
+          name: Routes.dealRecipient,
+          builder: (_, state) =>
+              Scaffold(body: Text('recipient ${state.pathParameters['id']}')),
+        ),
+      ],
     );
     await tester.pumpAndSettle();
     final l = L.of(tester.element(find.byType(DealPaymentScreen)));
@@ -424,6 +441,7 @@ void main() {
 
     paymentStatus = 'paid';
     attemptStatus = 'succeeded';
+    dealStatus = 'funded';
     await _emit(
       tester,
       container,
@@ -431,8 +449,8 @@ void main() {
       eventId: 'payment-captured-7',
       data: {'deal_id': 7},
     );
-    // J7D: the balance settled while the Sender watched.
-    expect(find.text(l.guestPaidTitle), findsOneWidget);
+    // A payment that funds the deal opens the recipient form next.
+    expect(find.text('recipient 7'), findsOneWidget);
   });
 
   testWidgets('payment screen refreshes to failed after a failed event', (
