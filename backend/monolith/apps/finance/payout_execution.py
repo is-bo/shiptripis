@@ -60,7 +60,7 @@ from .models import (
     StripeDisbursement,
     StripeDisbursementAllocation,
 )
-from .payout_accounts import expected_mode, evaluate_readiness, refresh_account
+from .payout_accounts import account_country, expected_mode, evaluate_readiness, refresh_account
 from .payout_domain import (
     active_holds,
     append_event_locked,
@@ -75,7 +75,7 @@ from .providers.base import (
     ProviderNotConfigured,
     ProviderUnavailable,
 )
-from .providers.stripe_connect import get_connect_gateway
+from .providers.stripe_connect import get_connect_gateway, payout_currency
 
 logger = logging.getLogger(__name__)
 
@@ -954,10 +954,16 @@ def _recover_unknown_transfer(operation, *, gateway) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _connected_available_cents(account, *, gateway) -> int:
+def bank_currency(account) -> str:
+    """The currency this connected account holds and pays its bank in."""
+
+    return payout_currency(account_country(account)).upper()
+
+
+def _connected_available_minor(account, *, currency: str, gateway) -> int:
     try:
         balance = gateway.retrieve_balance(
-            account_id=account.provider_account_id, currency="eur"
+            account_id=account.provider_account_id, currency=currency.lower()
         )
     except ProviderUnavailable as exc:
         raise PayoutDeferred(
@@ -972,6 +978,58 @@ def _connected_available_cents(account, *, gateway) -> int:
             code="balance_mode_mismatch",
         )
     return int(balance.available_minor)
+
+
+def _arrived_minor(payout, attempt, account, *, currency: str, gateway) -> int:
+    """What this attempt's Transfers credited, in the account's own currency.
+
+    Euros arrive as sent. Into a pound, dollar or Canadian-dollar account
+    Stripe converts each Transfer on arrival, and only the transfer payment's
+    balance transaction says to what; the bank payout pays exactly that sum.
+    Anything that does not add up is a person's call, never a guess.
+    """
+
+    if currency == "EUR":
+        return int(attempt.amount_eur_cents)
+    expected_live = expected_mode() == "live"
+    total = 0
+    for operation in PayoutProviderOperation.objects.filter(
+        attempt_id=attempt.pk, kind="transfer_create"
+    ).order_by("pk"):
+        if (
+            operation.status not in ("accepted", "reconciled")
+            or operation.amount_reversed_minor
+            or not operation.destination_payment_id.startswith("py_")
+        ):
+            arrival = None
+        else:
+            try:
+                arrival = gateway.retrieve_transfer_arrival(
+                    account_id=account.provider_account_id,
+                    payment_id=operation.destination_payment_id,
+                )
+            except ProviderUnavailable as exc:
+                raise PayoutDeferred(
+                    "The converted transfer amount could not be read.",
+                    code=f"arrival_{exc.code}"[:64],
+                    delay=timedelta(minutes=15),
+                ) from exc
+            except ProviderError:
+                arrival = None
+        if (
+            arrival is None
+            or arrival.account_id != account.provider_account_id
+            or arrival.currency != currency
+            or arrival.net_minor <= 0
+            or (arrival.livemode is not None and arrival.livemode is not expected_live)
+        ):
+            open_execution_hold(payout, reason="transfer_arrival_mismatch")
+            raise PayoutBlocked(
+                "What the transfers credited could not be confirmed.",
+                code="transfer_arrival_mismatch",
+            )
+        total += arrival.net_minor
+    return total
 
 
 class _TransferCoverageShort(Exception):
@@ -997,7 +1055,7 @@ def _assert_transfer_coverage(*, attempt_id: int, amount_cents: int) -> None:
         raise _TransferCoverageShort()
 
 
-def _plan_bank_payout(payout_id: int, *, attempt_id: int):
+def _plan_bank_payout(payout_id: int, *, attempt_id: int, currency: str, amount_minor: int):
     """Create the disbursement intent, still revocable, under the lock."""
 
     try:
@@ -1032,11 +1090,18 @@ def _plan_bank_payout(payout_id: int, *, attempt_id: int):
                     ).first()
                     return disbursement.pk, (operation.pk if operation else None)
             account = payout.active_instruction_version.stripe_account
-            amount = int(attempt.amount_eur_cents)
+            if currency != bank_currency(account) or (
+                currency == "EUR" and amount_minor != int(attempt.amount_eur_cents)
+            ):
+                raise PayoutBlocked(
+                    "The bank payout amount no longer matches its account.",
+                    code="bank_amount_mismatch",
+                )
+            amount = int(amount_minor)
             disbursement = StripeDisbursement.objects.create(
                 account=account,
                 provider_mode=payout.provider_mode,
-                currency="EUR",
+                currency=currency,
                 amount_minor=amount,
                 method="standard",
                 external_account_id=account.external_account_id,
@@ -1045,7 +1110,7 @@ def _plan_bank_payout(payout_id: int, *, attempt_id: int):
                 disbursement=disbursement,
                 payout=payout,
                 attempt=attempt,
-                amount_eur_cents=amount,
+                amount_eur_cents=int(attempt.amount_eur_cents),
             )
             operation = PayoutProviderOperation.objects.create(
                 attempt=attempt,
@@ -1057,7 +1122,7 @@ def _plan_bank_payout(payout_id: int, *, attempt_id: int):
                 request_fingerprint=_fingerprint(
                     "bank_payout_create",
                     amount,
-                    "EUR",
+                    currency,
                     account.provider_account_id,
                     account.external_account_id,
                     payout.provider_mode,
@@ -1065,7 +1130,7 @@ def _plan_bank_payout(payout_id: int, *, attempt_id: int):
                     payout.state_version,
                 ),
                 amount_minor=amount,
-                currency="EUR",
+                currency=currency,
                 disbursement=disbursement,
             )
             return disbursement.pk, operation.pk
@@ -1100,7 +1165,10 @@ def _commit_bank_payout(payout_id: int, *, disbursement_id: int, operation_id: i
             )
             _assert_transfer_coverage(
                 attempt_id=operation.attempt_id,
-                amount_cents=int(disbursement.amount_minor),
+                amount_cents=sum(
+                    row.amount_eur_cents
+                    for row in disbursement.allocations.filter(active=True)
+                ),
             )
             now = timezone.now()
             if operation.retry_after and operation.retry_after > now:
@@ -1156,6 +1224,7 @@ def _send_bank_payout(*, disbursement_id: int, operation_id: int, gateway) -> st
         snapshot = gateway.create_bank_payout(
             account_id=disbursement.account.provider_account_id,
             amount_minor=int(disbursement.amount_minor),
+            currency=disbursement.currency.lower(),
             destination=disbursement.external_account_id,
             idempotency_key=operation.idempotency_key,
             metadata=_operation_metadata(operation, payout),
@@ -1186,6 +1255,7 @@ def _recover_unknown_bank_payout(operation, disbursement, *, gateway) -> str:
             snapshot = gateway.create_bank_payout(
                 account_id=account.provider_account_id,
                 amount_minor=int(disbursement.amount_minor),
+                currency=disbursement.currency.lower(),
                 destination=disbursement.external_account_id,
                 idempotency_key=operation.idempotency_key,
                 metadata=_operation_metadata(operation, payout),
@@ -1505,8 +1575,10 @@ def _advance_to_bank_payout(payout_id: int, attempt, *, gateway) -> str:
             code="payout_below_minimum",
         )
 
-    available = _connected_available_cents(account, gateway=gateway)
-    if available < amount:
+    currency = bank_currency(account)
+    arrived = _arrived_minor(payout, attempt, account, currency=currency, gateway=gateway)
+    available = _connected_available_minor(account, currency=currency, gateway=gateway)
+    if available < arrived:
         # Expected: a Transfer made against an unsettled charge lands in the
         # connected account's *pending* balance and becomes available when the
         # source charge settles. Waiting is correct behaviour, so it must not
@@ -1516,7 +1588,9 @@ def _advance_to_bank_payout(payout_id: int, attempt, *, gateway) -> str:
             code="connected_balance_pending",
             delay=timedelta(hours=1),
         )
-    disbursement_id, operation_id = _plan_bank_payout(payout_id, attempt_id=attempt.pk)
+    disbursement_id, operation_id = _plan_bank_payout(
+        payout_id, attempt_id=attempt.pk, currency=currency, amount_minor=arrived
+    )
     if operation_id is None:
         return "bank_payout_in_flight"
     _commit_bank_payout(

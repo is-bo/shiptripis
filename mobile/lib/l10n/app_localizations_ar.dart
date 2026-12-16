@@ -3888,7 +3888,7 @@ class LAr extends L {
 
   @override
   String get payoutEurNotConfiguredBody =>
-      'اربط حسابك المصرفي الأوروبي لتلقّي أرباحك باليورو.';
+      'اربط حسابك المصرفي عبر Stripe. أرباحك باليورو، ويتلقّاها البنك في المملكة المتحدة أو الولايات المتحدة أو كندا بعملته المحلية بعد أن يحوّلها Stripe.';
 
   @override
   String get payoutEurSetupRequiredBody =>

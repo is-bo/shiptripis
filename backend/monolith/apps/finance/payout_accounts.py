@@ -54,7 +54,7 @@ from .providers.base import (
     ProviderError,
 )
 from .payout_profiles import _traveler, member_refusal
-from .providers.stripe_connect import EXPECTED_CONTROLLER, get_connect_gateway
+from .providers.stripe_connect import EXPECTED_CONTROLLER, get_connect_gateway, payout_currency
 
 logger = logging.getLogger(__name__)
 
@@ -234,7 +234,7 @@ class Readiness:
 
 
 def allowed_countries() -> tuple:
-    """The deployment's Connect country list, inside H0's FR/DE/ES ceiling.
+    """The deployment's Connect country list, inside `CONNECT_COUNTRY_CEILING`.
 
     Empty by default. A country appears here because a real TEST onboarding was
     completed for it, not because Stripe's documentation lists it.
@@ -287,7 +287,7 @@ def require_supported_country(country: str) -> str:
 def evaluate_readiness(
     account: StripePayoutAccount, *, holds_exist: bool = None
 ) -> Readiness:
-    """Decide whether this connected account can actually receive EUR earnings.
+    """Decide whether this connected account can actually receive earnings.
 
     Ordered from "this is the wrong account entirely" down to "one more field".
     `details_submitted=true` alone is never sufficient — H0 is explicit about
@@ -327,7 +327,7 @@ def evaluate_readiness(
     ):
         return Readiness(STATUS_NEEDS_ATTENTION, "controller_unexpected", False)
 
-    if account.default_currency and account.default_currency != "eur":
+    if account.default_currency and account.default_currency != payout_currency(country):
         return Readiness(STATUS_NEEDS_ATTENTION, "default_currency_unexpected", False)
 
     reason = account.disabled_reason

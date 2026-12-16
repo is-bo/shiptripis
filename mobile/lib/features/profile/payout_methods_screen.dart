@@ -23,6 +23,7 @@ import '../../core/format/locale_formats.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
@@ -129,7 +130,7 @@ class _PayoutMethodsScreenState extends ConsumerState<PayoutMethodsScreen>
                 vertical: AppSpace.lg,
               ),
               onPressed: () => Navigator.of(ctx).pop(country),
-              child: Text(_countryName(l, country)),
+              child: Text(countryDisplayName(l, country)),
             ),
           SimpleDialogOption(
             padding: const EdgeInsets.symmetric(
@@ -423,24 +424,6 @@ PayoutPreference _eurChoice(PayoutMethodsSummary summary) =>
     ? PayoutPreference.both
     : PayoutPreference.eurOnly;
 
-String _countryName(L l, String country) => switch (country) {
-  'FR' => l.countryNameFrance,
-  'DE' => l.countryNameGermany,
-  'ES' => l.countryNameSpain,
-  'DZ' => l.countryNameAlgeria,
-  'AE' => l.countryNameUnitedArabEmirates,
-  'TR' => l.countryNameTurkiye,
-  'CN' => l.countryNameChina,
-  'QA' => l.countryNameQatar,
-  'SA' => l.countryNameSaudiArabia,
-  'MA' => l.countryNameMorocco,
-  'TN' => l.countryNameTunisia,
-  'GB' => l.countryNameUnitedKingdom,
-  'US' => l.countryNameUnitedStates,
-  'CA' => l.countryNameCanada,
-  _ => country,
-};
-
 String _preferenceLabel(L l, PayoutPreference choice) => switch (choice) {
   PayoutPreference.eurOnly => l.payoutPreferenceEurOnly,
   PayoutPreference.dzdOnly => l.payoutPreferenceDzdOnly,
@@ -642,7 +625,7 @@ class _EurCard extends StatelessWidget {
                   ? l.payoutEurBankCountryLabel
                   : l.payoutLegalCountryLabel,
               value: Text(
-                _countryName(l, country),
+                countryDisplayName(l, country),
                 style: text.bodySmall?.copyWith(color: c.textTertiary),
               ),
             ),

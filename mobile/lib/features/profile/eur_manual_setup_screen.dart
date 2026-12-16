@@ -24,6 +24,7 @@ import '../../design/components/feedback.dart';
 import '../../design/components/forms.dart';
 import '../../design/components/images.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
@@ -408,7 +409,7 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
             DetailRow(
               label: l.payoutEurBankCountryLabel,
               value: Text(
-                _countryName(l, widget.country),
+                countryDisplayName(l, widget.country),
                 style: text.bodyMedium,
               ),
             ),
@@ -577,21 +578,3 @@ class _EurManualFormState extends ConsumerState<_EurManualForm> {
     );
   }
 }
-
-String _countryName(L l, String country) => switch (country) {
-  'FR' => l.countryNameFrance,
-  'DE' => l.countryNameGermany,
-  'ES' => l.countryNameSpain,
-  'DZ' => l.countryNameAlgeria,
-  'AE' => l.countryNameUnitedArabEmirates,
-  'TR' => l.countryNameTurkiye,
-  'CN' => l.countryNameChina,
-  'QA' => l.countryNameQatar,
-  'SA' => l.countryNameSaudiArabia,
-  'MA' => l.countryNameMorocco,
-  'TN' => l.countryNameTunisia,
-  'GB' => l.countryNameUnitedKingdom,
-  'US' => l.countryNameUnitedStates,
-  'CA' => l.countryNameCanada,
-  _ => country,
-};

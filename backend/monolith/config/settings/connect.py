@@ -14,10 +14,24 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
+#: The connected-account countries this architecture may ever pay, each with
+#: the one currency its account and bank payouts use. Transfers always leave the
+#: platform in euros; Stripe converts them on arrival in a non-euro account
+#: (cross-border payouts: EEA, UK, US and Canada only). Widening this is an
+#: architecture change, not a config edit.
+CONNECT_PAYOUT_CURRENCY = {
+    "FR": "eur",
+    "DE": "eur",
+    "ES": "eur",
+    "PT": "eur",
+    "GB": "gbp",
+    "US": "usd",
+    "CA": "cad",
+}
+
 #: H0's country safety ceiling. `STRIPE_CONNECT_ALLOWED_COUNTRIES` is the
-#: deployment's own list; the ceiling is what this architecture has decided may
-#: ever appear in it. Widening it is an architecture change, not a config edit.
-CONNECT_COUNTRY_CEILING = ("FR", "DE", "ES")
+#: deployment's own list; the ceiling is what may ever appear in it.
+CONNECT_COUNTRY_CEILING = tuple(CONNECT_PAYOUT_CURRENCY)
 
 #: The pinned contract for the Connect adapter and both Connect event
 #: destinations. A different value is allowed but must be deliberate.

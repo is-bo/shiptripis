@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("core", "0013_case_retention"),
         ("deals", "0013_alter_dealevent_kind"),
-        ("finance", "0043_confirm_payout_destination"),
+        ("finance", "0044_stripe_local_currency"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

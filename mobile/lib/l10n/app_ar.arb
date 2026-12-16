@@ -1111,7 +1111,7 @@
   "payoutPreferenceBothExplainer": "تُحوَّل أرباح الطلبات المدفوعة عبر Stripe باليورو، وأرباح الطلبات المدفوعة عبر Chargily بالدينار الجزائري.",
   "payoutPreferenceScopeNote": "اختر العملات التي يمكن للمرسلين استخدامها للدفع لك في التوصيلات القادمة.",
   "payoutEurTitle": "تحويل الأرباح باليورو (Stripe)",
-  "payoutEurNotConfiguredBody": "اربط حسابك المصرفي الأوروبي لتلقّي أرباحك باليورو.",
+  "payoutEurNotConfiguredBody": "اربط حسابك المصرفي عبر Stripe. أرباحك باليورو، ويتلقّاها البنك في المملكة المتحدة أو الولايات المتحدة أو كندا بعملته المحلية بعد أن يحوّلها Stripe.",
   "payoutEurSetupRequiredBody": "أكمل إعداد حسابك لدى Stripe لتفعيل تحويل الأرباح باليورو.",
   "payoutEurPendingVerificationBody": "تقوم Stripe حالياً بالتحقق من بيانات حسابك. سيتم إشعارك فور اعتمادها.",
   "payoutEurReadyBody": "حسابك باليورو معتمد وجاهز لتلقّي الأرباح.",

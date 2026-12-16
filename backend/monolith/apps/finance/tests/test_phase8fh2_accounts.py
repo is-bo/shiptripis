@@ -312,7 +312,7 @@ class TestCountryEligibility:
             )
 
     def test_the_architecture_ceiling_bounds_the_deployment_list(self, db):
-        with override_settings(**{**H2, "STRIPE_CONNECT_ALLOWED_COUNTRIES": ["US", "FR"]}):
+        with override_settings(**{**H2, "STRIPE_CONNECT_ALLOWED_COUNTRIES": ["MA", "FR"]}):
             assert accounts.allowed_countries() == ("FR",)
 
 

@@ -4,11 +4,23 @@
 
 Travelers banking in AE, TR, CN, QA, SA, MA and TN can receive their EUR
 earnings by manual international bank transfer paid by staff and recorded with
-a receipt, with the payroll switch `payments.payout.manual_eur_enabled`
+a receipt, with the payout switch `payments.payout.manual_eur_enabled`
 (seeded on, editable in Business settings with audit), a new
 `/api/payouts/profiles/eur-manual` endpoint, console reveal/review support and
 the new mobile bank-details screen. See the
 [phase record](PHASE_ME_MANUAL_EURO_PAYOUTS.md).
+
+## Stripe payouts in pounds and dollars for the UK, the US and Canada (2026-12-16)
+
+See the [phase record](PHASE_LC_STRIPE_LOCAL_CURRENCY.md).
+
+## Stripe payouts: Portugal joins France, Germany and Spain (2026-12-16)
+
+- `CONNECT_COUNTRY_CEILING` is now FR, DE, ES, PT. Portugal banks in euros, so nothing else in the
+  payout path changes. The deployment still lists its own countries in
+  `STRIPE_CONNECT_ALLOWED_COUNTRIES`; PT must be added there (and in the Stripe dashboard's Connect
+  countries) at the next deploy. The payout screen names countries with the shared
+  `countryDisplayName` instead of its own four-country copy.
 
 ## Release payout holds from the Stripe payout page and keep stuck payouts visible (2026-12-16)
 

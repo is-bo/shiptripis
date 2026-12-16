@@ -2025,7 +2025,7 @@
   "payoutPreferenceBothExplainer": "Stripe-funded deliveries are paid in EUR; Chargily-funded deliveries are paid in DZD.",
   "payoutPreferenceScopeNote": "Choose the currencies senders can use to pay you on future deliveries.",
   "payoutEurTitle": "EUR payouts (Stripe)",
-  "payoutEurNotConfiguredBody": "Connect your European bank account to receive payouts in EUR.",
+  "payoutEurNotConfiguredBody": "Connect your bank account with Stripe. Your earnings are in euros; a UK, US or Canadian bank receives them in its own currency, converted by Stripe.",
   "payoutEurSetupRequiredBody": "Complete your account setup with Stripe to enable EUR payouts.",
   "payoutEurPendingVerificationBody": "Stripe is verifying your account details. You'll be notified once approved.",
   "payoutEurReadyBody": "Your EUR account is verified and ready to receive payouts.",

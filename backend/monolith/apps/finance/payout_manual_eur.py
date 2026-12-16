@@ -2,8 +2,7 @@
 
 A Traveler whose bank is in a country Stripe Connect does not pay out to is
 paid in euros by hand: the Sender pays Wassla by card as usual, and staff send
-the euro amount from the platform bank account and record the receipt. The
-country list is one constant so adding GB, US or CA later edits one tuple.
+the euro amount from the platform bank account and record the receipt.
 """
 
 from __future__ import annotations
@@ -17,16 +16,10 @@ from django.core.exceptions import ValidationError
 #: dinar rail.
 MANUAL_EUR_COUNTRIES = ("AE", "TR", "CN", "QA", "SA", "MA", "TN")
 
-#: Countries in the SWIFT IBAN registry with their IBAN lengths. A country in
-#: MANUAL_EUR_COUNTRIES that is absent here (CN and MA; US and CA if added
-#: later) uses a plain bank account number instead. Morocco is not in the IBAN
-#: registry.
+#: IBAN lengths of the manual countries in the SWIFT IBAN registry. China and
+#: Morocco are not in it, so they use a plain bank account number instead.
 IBAN_COUNTRY_LENGTHS = {
     "AE": 23,
-    "DE": 22,
-    "ES": 24,
-    "FR": 27,
-    "GB": 22,
     "QA": 29,
     "SA": 24,
     "TN": 24,
