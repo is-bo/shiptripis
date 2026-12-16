@@ -729,14 +729,15 @@ AsyncValue<int> _projectBadge(Ref ref, int Function(BadgeCounts) count) =>
       _badgeCountsQuery(_watchAccountId(ref)),
     ).whenData(count);
 
-/// The bell count — notifications that still need attention, not unread ones.
+/// The bell count — unread notices only. Things waiting on the user are
+/// already shown in "Needs you" on Home.
 final unreadNotificationsProvider = Provider.autoDispose<AsyncValue<int>>(
-  (ref) => _projectBadge(ref, (counts) => counts.active),
+  (ref) => _projectBadge(ref, (counts) => counts.unread),
 );
 
-/// Active notifications the user has not opened. Gates "Mark all read", which
-/// the badge total must not: a fully-read inbox can still be full of live
-/// actions, and offering to mark them read there does nothing the user can see.
+/// Unread notices in the Active inbox. Gates "Mark all read", which the bell
+/// total must not: an unread row that already moved to History is not on the
+/// Active screen, and offering to mark it read there does nothing visible.
 final unreadActiveNotificationsProvider = Provider.autoDispose<AsyncValue<int>>(
   (ref) => _projectBadge(ref, (counts) => counts.unreadActive),
 );

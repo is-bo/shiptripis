@@ -42,6 +42,7 @@ def release_pending_deal_reservation(
     reason: str,
     at: datetime | None = None,
     require_expired: bool = False,
+    actor_id: int | None = None,
 ) -> ReservationReleaseResult:
     """Release every pending leg allocation using the acceptance lock order."""
 
@@ -150,6 +151,7 @@ def release_pending_deal_reservation(
         else channels.DEAL_CANCELLED,
         deal_resources(deal),
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )
     # A waiting schedule change may have been waiting on this parcel (L9A).
     from apps.trips.schedule_changes import settle_after_commit
@@ -217,6 +219,7 @@ def cancel_pending_deal(*, deal_id: int, actor_id: int) -> ReservationReleaseRes
     result = release_pending_deal_reservation(
         deal_id=deal_id,
         reason="deal_cancelled",
+        actor_id=actor_id,
     )
     if not result.changed:
         deal_status = Deal.objects.values_list("status", flat=True).get(pk=deal_id)
@@ -456,16 +459,6 @@ def fund_deal(*, deal_id: int, order_id: int) -> DealFundingResult:
                 "material_early_threshold_seconds"
             ),
         },
-    )
-    redis_bus.publish_after_commit(
-        channels.PAYMENT_CAPTURED,
-        {
-            **deal_resources(deal),
-            "status": deal.status,
-            "payment_order_id": order_id,
-            "currency": terms_payload["currency"],
-        },
-        targets=[deal.sender_id, deal.traveler_id],
     )
     return DealFundingResult(
         deal_id=deal.pk,

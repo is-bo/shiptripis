@@ -91,12 +91,18 @@ def mark_all_read(request: Request) -> Response:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def unread_count(request: Request) -> Response:
-    """GET /api/notifications/unread-count — for badge rendering."""
+    """GET /api/notifications/unread-count — for badge rendering.
+
+    `unread` counts every unread inbox row. `unread_active` counts unread rows
+    still in the Active bucket; `active` counts live actions regardless of read.
+    """
     from .resolution import resolved_notifications
+    unread = Notification.objects.filter(
+        recipient=request.user, read_at__isnull=True
+    ).count()
     active = resolved_notifications(request.user).filter(resolved=False)
     counts = active.aggregate(active=Count("pk"), unread_active=Count("pk", filter=Q(read_at__isnull=True)))
-    # Keep the historical badge key for installed clients, with J1 semantics.
-    return Response({"unread": counts["active"], **counts})
+    return Response({"unread": unread, **counts})
 
 
 def _session_id(request: Request):

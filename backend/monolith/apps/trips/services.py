@@ -338,7 +338,7 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
                 kind=ScheduledJob.Kind.JOURNEY_CANCEL_MATCHES,
                 key=f"journey_cancel_matches:{locked.pk}",
                 run_at=timezone.now(),
-                payload={"journey_id": locked.pk},
+                payload={"journey_id": locked.pk, "actor_id": actor.id},
             )
 
     from apps.deals.services import release_pending_deal_reservation
@@ -357,6 +357,7 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
         result = release_pending_deal_reservation(
             deal_id=deal_id,
             reason="journey_cancelled",
+            actor_id=actor.id,
         )
         released += result.released_allocations
 
@@ -368,7 +369,9 @@ def cancel_journey(*, journey: Journey, actor) -> JourneyCancellationResult:
     )
 
 
-def close_cancelled_journey_matches(journey_id: int) -> str:
+def close_cancelled_journey_matches(
+    journey_id: int, *, actor_id: int | None = None
+) -> str:
     """The journey is terminal. Lock matches in order and close each only once."""
     from apps.matching.models import Match, MatchEvent, Offer
 
@@ -409,6 +412,7 @@ def close_cancelled_journey_matches(journey_id: int) -> str:
                     channels.OFFER_UPDATED,
                     match_resources(match),
                     targets=[match.sender_id, match.traveler_id],
+                    actor_id=actor_id,
                 )
 
     return "closed" if pending_ids else "already_closed"

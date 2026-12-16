@@ -389,7 +389,7 @@ def open_dispute(
             actor_id=actor_id,
         )
         _cancel_protection_ending_reminders(aggregate)
-        _notify_opened(aggregate, dispute)
+        _notify_opened(aggregate, dispute, actor_id=actor_id)
     return dispute
 
 
@@ -406,7 +406,9 @@ def _cancel_protection_ending_reminders(aggregate: LockedLifecycleAggregate) -> 
         )
 
 
-def _notify_opened(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> None:
+def _notify_opened(
+    aggregate: LockedLifecycleAggregate, dispute: Dispute, *, actor_id: int
+) -> None:
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
 
@@ -436,6 +438,7 @@ def _notify_opened(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> Non
         DISPUTE_OPENED,
         {**deal_resources(deal), "dispute_id": dispute.pk},
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )
 
 
@@ -1388,7 +1391,7 @@ def resolve_dispute(
             },
             actor_id=admin_actor_id,
         )
-        _notify_resolved(aggregate, dispute)
+        _notify_resolved(aggregate, dispute, actor_id=admin_actor_id)
         logger.info(
             "disputes.resolved dispute=%s deal=%s resolution=%s collected=%s",
             dispute.pk,
@@ -1424,7 +1427,9 @@ def _retire_live_codes(aggregate: LockedLifecycleAggregate, *, at) -> None:
     )
 
 
-def _notify_resolved(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> None:
+def _notify_resolved(
+    aggregate: LockedLifecycleAggregate, dispute: Dispute, *, actor_id: int
+) -> None:
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
 
@@ -1455,4 +1460,5 @@ def _notify_resolved(aggregate: LockedLifecycleAggregate, dispute: Dispute) -> N
         DISPUTE_RESOLVED,
         {**deal_resources(deal), "dispute_id": dispute.pk},
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )

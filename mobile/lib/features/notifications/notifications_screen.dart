@@ -121,9 +121,8 @@ class NotificationsScreen extends ConsumerWidget {
       }
     }
 
-    // "Mark all read" is about unread rows, not about the bell total: the
-    // badge counts live actions, so gating on it offered the button when
-    // everything had already been read and pressing it changed nothing.
+    // "Mark all read" is about unread rows in the active inbox, not the bell
+    // total: an unread row already in History is not on this screen.
     final unreadActive =
         ref.watch(unreadActiveNotificationsProvider).value ?? 0;
 

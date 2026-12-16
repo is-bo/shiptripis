@@ -977,19 +977,21 @@ def _apply_successful_submission(
         lifecycle.apply_pickup_confirmed(aggregate, actor_id=actor_id, at=at)
         arm_delivery_code(aggregate, actor_id=actor_id)
         lifecycle.schedule_delivery_code_release(deal)
-        _notify_pickup_confirmed(aggregate)
+        _notify_pickup_confirmed(aggregate, actor_id=actor_id)
     else:
         lifecycle.apply_delivery_confirmed(aggregate, actor_id=actor_id, at=at)
         lifecycle.schedule_protection_expiry(deal)
         lifecycle.schedule_rating_reveal(deal)
-        _notify_delivery_confirmed(aggregate)
+        _notify_delivery_confirmed(aggregate, actor_id=actor_id)
 
     return SubmissionResult(
         deal_id=deal.pk, kind=kind, status=deal.status, changed=True
     )
 
 
-def _notify_pickup_confirmed(aggregate: LockedLifecycleAggregate) -> None:
+def _notify_pickup_confirmed(
+    aggregate: LockedLifecycleAggregate, *, actor_id: int
+) -> None:
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
 
@@ -1018,10 +1020,13 @@ def _notify_pickup_confirmed(aggregate: LockedLifecycleAggregate) -> None:
         MATCH_IN_TRANSIT,
         deal_resources(deal),
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )
 
 
-def _notify_delivery_confirmed(aggregate: LockedLifecycleAggregate) -> None:
+def _notify_delivery_confirmed(
+    aggregate: LockedLifecycleAggregate, *, actor_id: int
+) -> None:
     from apps.notifications.models import OutboundMessage
     from apps.notifications.outbox import enqueue_message
 
@@ -1091,6 +1096,7 @@ def _notify_delivery_confirmed(aggregate: LockedLifecycleAggregate) -> None:
         HANDOVER_DELIVERY_CONFIRMED,
         deal_resources(deal),
         targets=[deal.sender_id, deal.traveler_id],
+        actor_id=actor_id,
     )
 
 

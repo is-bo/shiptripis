@@ -372,11 +372,11 @@ def set_boost_intent(
             business_settings_version=policy.settings_version,
             request_status=request.status,
         )
-        _signal_open_offer_economics(request)
+        _signal_open_offer_economics(request, actor_id=actor_id)
     return boost_state(delivery_request=request, viewer_id=actor_id)
 
 
-def _signal_open_offer_economics(request) -> None:
+def _signal_open_offer_economics(request, *, actor_id: int) -> None:
     """J6.2 -- tell each Traveler holding a pending offer that its money moved.
 
     A pending offer's totals are provisional: they include whatever Boost the
@@ -418,6 +418,7 @@ def _signal_open_offer_economics(request) -> None:
             channels.OFFER_ECONOMICS_CHANGED,
             {"match_id": match_id, "offer_id": offer_id},
             targets=[traveler_id],
+            actor_id=actor_id,
         )
 
 
