@@ -2051,6 +2051,10 @@ class LFr extends L {
       'Expliquez-nous ce qui s’est passé. L’ouverture d’un litige gèle le versement du voyageur pendant que nous examinons la situation.';
 
   @override
+  String get disputeOpenExplainerTraveler =>
+      'Expliquez-nous ce qui s’est passé. Votre versement reste gelé pendant que nous examinons la situation.';
+
+  @override
   String get disputeCategory => 'Que s’est-il passé ?';
 
   @override
@@ -2693,7 +2697,15 @@ class LFr extends L {
   String get disputeCategoryLate => 'Arrivé trop tard';
 
   @override
+  String get disputeCategoryNotAsDescribed =>
+      'Le colis n’est pas ce qui était décrit';
+
+  @override
   String get disputeCategoryNoShow => 'L’autre personne ne s’est pas présentée';
+
+  @override
+  String get disputeCategorySenderNoShow =>
+      'L’expéditeur ne s’est pas présenté';
 
   @override
   String get disputeCategoryPayment => 'Il y a un problème avec l’argent';
@@ -3462,6 +3474,9 @@ class LFr extends L {
   String get disputeFreezesPayoutTitle => 'Le versement du voyageur est gelé';
 
   @override
+  String get disputeFreezesPayoutTravelerTitle => 'Votre versement reste gelé';
+
+  @override
   String get disputeFreezesPayoutBody =>
       'Rien n’est versé pendant que nous examinons la situation. Les deux parties peuvent ajouter des preuves.';
 
@@ -3502,8 +3517,35 @@ class LFr extends L {
   String get disputePayoutFrozenTitle => 'Versement gelé';
 
   @override
+  String get disputePayoutFrozenTravelerTitle => 'Votre versement est gelé';
+
+  @override
   String get disputePayoutSettledBody =>
       'Le versement avait déjà été effectué avant l’ouverture de ce litige.';
+
+  @override
+  String get disputeOutcomeTravelerPaidSender =>
+      'Le litige a été tranché en faveur du voyageur. Le versement revient au voyageur.';
+
+  @override
+  String get disputeOutcomeTravelerPaidTraveler =>
+      'Le litige a été tranché en votre faveur. Votre versement vous revient.';
+
+  @override
+  String get disputeOutcomeRefundedSender =>
+      'Le litige a été tranché en votre faveur. Le montant vous est remboursé.';
+
+  @override
+  String get disputeOutcomeRefundedTraveler =>
+      'Le litige a été tranché en faveur de l’expéditeur. Le montant est remboursé à l’expéditeur.';
+
+  @override
+  String get disputeOutcomeSplitSender =>
+      'Une partie du montant vous est remboursée et l’autre revient au voyageur.';
+
+  @override
+  String get disputeOutcomeSplitTraveler =>
+      'Une partie du montant vous revient et l’autre est remboursée à l’expéditeur.';
 
   @override
   String get disputeAmountsTitle => 'Comment cela a été réglé';

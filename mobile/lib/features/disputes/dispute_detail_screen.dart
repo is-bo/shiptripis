@@ -217,6 +217,9 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
+    final accountId = ref.watch(
+      accountProvider.select((account) => account?.id),
+    );
     final dispute = ref.watch(_disputeProvider(widget.disputeId));
 
     return AppScaffold(
@@ -233,7 +236,10 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
           data: (data) => ListView(
             padding: AppScrollPadding.page(context),
             children: [
-              _Header(dispute: data),
+              _Header(
+                dispute: data,
+                viewerIsSender: _viewerIsSender(data, accountId),
+              ),
               ContactSupportButton(trackingNumber: data.trackingNumber),
               const SizedBox(height: AppSpace.lg),
 
@@ -261,10 +267,22 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
   }
 }
 
+/// A party's dispute is visible to both sides; the opener's role and user on
+/// the payload tell the other party which role the viewer holds.
+bool? _viewerIsSender(Dispute dispute, int? accountId) {
+  if (accountId == null || dispute.openedById == null) return null;
+  return switch (dispute.openedByRole) {
+    'sender' => accountId == dispute.openedById,
+    'traveler' => accountId != dispute.openedById,
+    _ => null,
+  };
+}
+
 class _Header extends StatelessWidget {
-  const _Header({required this.dispute});
+  const _Header({required this.dispute, required this.viewerIsSender});
 
   final Dispute dispute;
+  final bool? viewerIsSender;
 
   @override
   Widget build(BuildContext context) {
@@ -272,6 +290,7 @@ class _Header extends StatelessWidget {
     final c = context.colors;
     final locale = Localizations.localeOf(context);
     final copy = disputeStatusCopy(context, dispute.status);
+    final isSender = viewerIsSender ?? true;
 
     return AppCard(
       accent: copy.tone,
@@ -282,7 +301,11 @@ class _Header extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  disputeCategoryLabel(context, dispute.category),
+                  disputeCategoryLabel(
+                    context,
+                    dispute.category,
+                    viewerIsSender: isSender,
+                  ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
@@ -337,14 +360,44 @@ class _Header extends StatelessWidget {
               ),
             ),
 
-          // The consequence for the other party, stated wherever it is true.
-          if (dispute.payoutFrozen) ...[
+          // `payout_frozen` records that this dispute froze the payout once;
+          // only an active dispute is still holding it. Once resolved, state
+          // the outcome instead of a stale hold.
+          if (dispute.isActive) ...[
+            if (dispute.payoutFrozen) ...[
+              const SizedBox(height: AppSpace.md),
+              InfoNotice(
+                title: isSender
+                    ? l.disputePayoutFrozenTitle
+                    : l.disputePayoutFrozenTravelerTitle,
+                message: l.disputeFreezesPayoutBody,
+                tone: StatusTone.waiting,
+                icon: Icons.ac_unit_rounded,
+              ),
+            ] else if (dispute.payoutAlreadySettled) ...[
+              const SizedBox(height: AppSpace.md),
+              InfoNotice(message: l.disputePayoutSettledBody),
+            ],
+          ] else if (dispute.hasResolution) ...[
             const SizedBox(height: AppSpace.md),
             InfoNotice(
-              title: l.disputePayoutFrozenTitle,
-              message: l.disputeFreezesPayoutBody,
-              tone: StatusTone.waiting,
-              icon: Icons.ac_unit_rounded,
+              message: switch (dispute.resolution) {
+                DisputeResolution.fullSenderRefund =>
+                  isSender
+                      ? l.disputeOutcomeRefundedSender
+                      : l.disputeOutcomeRefundedTraveler,
+                DisputeResolution.fullTravelerPayout =>
+                  isSender
+                      ? l.disputeOutcomeTravelerPaidSender
+                      : l.disputeOutcomeTravelerPaidTraveler,
+                DisputeResolution.partialSplit =>
+                  isSender
+                      ? l.disputeOutcomeSplitSender
+                      : l.disputeOutcomeSplitTraveler,
+                DisputeResolution.unknown => l.disputeResolutionTitle,
+              },
+              tone: StatusTone.good,
+              icon: Icons.check_circle_rounded,
             ),
           ] else if (dispute.payoutAlreadySettled) ...[
             const SizedBox(height: AppSpace.md),

@@ -147,7 +147,7 @@ class DealScreen extends ConsumerWidget {
 
                 _ProtectionSection(deal: data, isSender: isSender),
 
-                _DisputeSection(deal: data),
+                _DisputeSection(deal: data, isSender: isSender),
 
                 ProblemsSection(
                   dealId: data.id,
@@ -1253,9 +1253,10 @@ class _ProtectionSection extends StatelessWidget {
 }
 
 class _DisputeSection extends StatelessWidget {
-  const _DisputeSection({required this.deal});
+  const _DisputeSection({required this.deal, required this.isSender});
 
   final Deal deal;
+  final bool isSender;
 
   @override
   Widget build(BuildContext context) {
@@ -1279,7 +1280,11 @@ class _DisputeSection extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    disputeCategoryLabel(context, dispute.category),
+                    disputeCategoryLabel(
+                      context,
+                      dispute.category,
+                      viewerIsSender: isSender,
+                    ),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),

@@ -561,14 +561,22 @@ StatusCopy disputeStatusCopy(BuildContext context, DisputeStatus status) {
   };
 }
 
-String disputeCategoryLabel(BuildContext context, DisputeCategory category) {
+String disputeCategoryLabel(
+  BuildContext context,
+  DisputeCategory category, {
+  bool? viewerIsSender,
+}) {
   final l = L.of(context);
   return switch (category) {
     DisputeCategory.notDelivered => l.disputeCategoryNotDelivered,
     DisputeCategory.damaged => l.disputeCategoryDamaged,
     DisputeCategory.wrongItem => l.disputeCategoryWrongItem,
     DisputeCategory.late => l.disputeCategoryLate,
-    DisputeCategory.noShow => l.disputeCategoryNoShow,
+    DisputeCategory.notAsDescribed => l.disputeCategoryNotAsDescribed,
+    DisputeCategory.noShow =>
+      viewerIsSender == false
+          ? l.disputeCategorySenderNoShow
+          : l.disputeCategoryNoShow,
     DisputeCategory.payment => l.disputeCategoryPayment,
     DisputeCategory.other => l.disputeCategoryOther,
     DisputeCategory.unknown => l.stateUnexpectedTitle,

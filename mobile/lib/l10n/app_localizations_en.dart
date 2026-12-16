@@ -2031,6 +2031,10 @@ class LEn extends L {
       'Tell us what went wrong. Opening a dispute puts the traveler\'s payout on hold while we look into it.';
 
   @override
+  String get disputeOpenExplainerTraveler =>
+      'Tell us what went wrong. Your payout stays on hold while we look into this.';
+
+  @override
   String get disputeCategory => 'What happened?';
 
   @override
@@ -2669,7 +2673,14 @@ class LEn extends L {
   String get disputeCategoryLate => 'Arrived too late';
 
   @override
+  String get disputeCategoryNotAsDescribed =>
+      'The parcel isn\'t what was described';
+
+  @override
   String get disputeCategoryNoShow => 'The other person didn\'t show up';
+
+  @override
+  String get disputeCategorySenderNoShow => 'The sender didn\'t show up';
 
   @override
   String get disputeCategoryPayment => 'Something is wrong with the money';
@@ -3427,6 +3438,9 @@ class LEn extends L {
   String get disputeFreezesPayoutTitle => 'The traveler\'s payout goes on hold';
 
   @override
+  String get disputeFreezesPayoutTravelerTitle => 'Your payout stays on hold';
+
+  @override
   String get disputeFreezesPayoutBody =>
       'Nothing is paid out while we look into this. Both sides can add evidence.';
 
@@ -3466,8 +3480,35 @@ class LEn extends L {
   String get disputePayoutFrozenTitle => 'Payout on hold';
 
   @override
+  String get disputePayoutFrozenTravelerTitle => 'Your payout is on hold';
+
+  @override
   String get disputePayoutSettledBody =>
       'The payout had already gone out before this dispute was opened.';
+
+  @override
+  String get disputeOutcomeTravelerPaidSender =>
+      'The dispute was resolved in the traveler\'s favour. The payout goes to the traveler.';
+
+  @override
+  String get disputeOutcomeTravelerPaidTraveler =>
+      'The dispute was resolved in your favour. Your payout goes to you.';
+
+  @override
+  String get disputeOutcomeRefundedSender =>
+      'The dispute was resolved in your favour. The money is refunded to you.';
+
+  @override
+  String get disputeOutcomeRefundedTraveler =>
+      'The dispute was resolved in the sender\'s favour. The money is refunded to the sender.';
+
+  @override
+  String get disputeOutcomeSplitSender =>
+      'Part of the money is refunded to you and part goes to the traveler.';
+
+  @override
+  String get disputeOutcomeSplitTraveler =>
+      'Part of the money goes to you and part is refunded to the sender.';
 
   @override
   String get disputeAmountsTitle => 'How this was settled';
