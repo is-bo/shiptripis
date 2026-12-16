@@ -1425,6 +1425,7 @@
   "carryJourneyGone": "Ce trajet n'est plus disponible.",
   "rejectCapacity": "Il ne reste pas assez de place sur chaque tronçon.",
   "rejectDeadline": "Il arriverait après la date limite.",
+  "discoveryPickupTimePassed": "Heure de retrait dépassée",
   "rejectPickupWindow": "Le colis ne peut pas être récupéré pendant le créneau prévu.",
   "rejectPickupStop": "Ce trajet ne s’arrête pas dans la ville ou le pays de retrait du colis.",
   "rejectDeliveryStop": "Ce trajet ne s’arrête pas dans la ville ou le pays de livraison du colis.",

@@ -43,6 +43,19 @@ class InterestTests(DiscoveryWorld, TestCase):
         self.assertEqual(response.status_code, status, response.data)
         return response.data, publish
 
+    def test_a_parcel_whose_pickup_window_passed_can_still_be_signalled(self):
+        self.request.ready_window_start = self.now - timedelta(hours=3)
+        self.request.ready_window_end = self.now - timedelta(hours=2)
+        self.request.save(
+            update_fields=["ready_window_start", "ready_window_end"]
+        )
+
+        body, publish = self.signal()
+
+        self.assertTrue(body["created"])
+        self.assertEqual(body["differences"], ["pickup_within_ready_window"])
+        publish.assert_called_once()
+
     def test_a_compatible_journey_notifies_the_sender_once_with_two_ids(self):
         body, publish = self.signal()
 

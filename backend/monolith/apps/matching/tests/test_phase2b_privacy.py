@@ -373,6 +373,11 @@ class Phase2BDerivedGeometryPrivacyTests(TestCase):
             assert response.status_code == 200, (name, response.data)
             self._assert_no_forbidden_keys(response.data, name)
 
+        [deal_row] = surfaces["deals-list"].data["results"]
+        assert "pickup_city" in deal_row and "delivery_city" in deal_row
+        assert "pickup_location" not in deal_row
+        assert "delivery_location" not in deal_row
+
     def test_persisted_snapshots_keep_the_internal_form_for_audit(self):
         """Storage is unchanged; only serialization is narrowed."""
 

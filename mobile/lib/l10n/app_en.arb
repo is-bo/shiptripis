@@ -2644,6 +2644,10 @@
   "carryJourneyGone": "That trip is no longer available.",
   "rejectCapacity": "There isn't enough space left on every leg.",
   "rejectDeadline": "It would arrive after the deadline.",
+  "discoveryPickupTimePassed": "Pickup time passed",
+  "@discoveryPickupTimePassed": {
+    "description": "Label on a parcel card whose pickup window has already ended; the parcel stays visible and can still be signalled."
+  },
   "rejectPickupWindow": "The traveler can’t collect the parcel during its pickup window.",
   "rejectPickupStop": "This trip doesn't stop in the parcel's pickup city or country.",
   "rejectDeliveryStop": "This trip doesn't stop in the parcel's delivery city or country.",

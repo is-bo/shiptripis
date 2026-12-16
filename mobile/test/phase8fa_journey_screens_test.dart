@@ -276,6 +276,41 @@ void main() {
       expect(find.textContaining('ALG'), findsWidgets);
       expect(find.textContaining('CDG'), findsWidgets);
     });
+
+    testWidgets(
+      'a parcel along the route whose pickup time passed is labelled',
+      (tester) async {
+        final backend = FakeBackend()
+          ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+          ..on(
+            'GET',
+            '/api/journeys/7',
+            FakeResponse(200, journeyFixture(status: 'active')),
+          )
+          ..on(
+            'GET',
+            '/api/matches/compatible-requests',
+            FakeResponse(200, {
+              'count': 1,
+              'results': [
+                compatibleRequestFixture(21, pickupWindowPassed: true),
+              ],
+            }),
+          );
+        final container = await _signedIn(tester, backend);
+
+        await pumpRouted(
+          tester,
+          const JourneyDetailScreen(journeyId: 7),
+          container: container,
+          device: const DeviceProfile(name: 'tall', size: Size(412, 5000)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pickup time passed'), findsOneWidget);
+        expect(find.text('I can carry this'), findsOneWidget);
+      },
+    );
   });
 
   // -------------------------------------------------------------------------

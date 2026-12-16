@@ -4967,6 +4967,9 @@ class LEn extends L {
   String get rejectDeadline => 'It would arrive after the deadline.';
 
   @override
+  String get discoveryPickupTimePassed => 'Pickup time passed';
+
+  @override
   String get rejectPickupWindow =>
       'The traveler can’t collect the parcel during its pickup window.';
 

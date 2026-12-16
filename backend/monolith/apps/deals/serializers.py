@@ -24,6 +24,8 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.core.languages import CommunicationLanguage
+from apps.locations.city_names import city_name
+from apps.locations.models import attach_served_mappings
 
 from apps.matching.public_contract import public_terms_snapshot
 from apps.parcels import tracking
@@ -115,6 +117,39 @@ LIFECYCLE_TIMESTAMP_FIELDS = (
 )
 
 
+def _request_city(delivery_request, place_field: str, location_field: str) -> str:
+    """The public city label for one end of the parcel's route.
+
+    The catalogue place wins whenever there is one, as on every card
+    (`apps.locations.city_names.city_name`); a legacy row without a place
+    falls back to its coarse `Location` label, never the exact address.
+    """
+
+    place = getattr(delivery_request, place_field)
+    if place is not None:
+        return city_name(place)
+    location = getattr(delivery_request, location_field)
+    if location is not None:
+        return location.public_label or location.city
+    return ""
+
+
+class DealSummaryListSerializer(serializers.ListSerializer):
+    """The list serializer: one mapping query for all airports on the page."""
+
+    def to_representation(self, data):
+        deals = list(data)
+        attach_served_mappings(
+            place
+            for deal in deals
+            for place in (
+                deal.delivery_request.pickup_place,
+                deal.delivery_request.delivery_place,
+            )
+        )
+        return super().to_representation(deals)
+
+
 class DealSummarySerializer(serializers.ModelSerializer):
     """The list projection. Adds no per-row query."""
 
@@ -122,11 +157,14 @@ class DealSummarySerializer(serializers.ModelSerializer):
     terms = DealTermsSnapshotSerializer(read_only=True)
     leg_allocations = DealLegAllocationSerializer(many=True, read_only=True)
     tracking_number = serializers.SerializerMethodField()
+    pickup_city = serializers.SerializerMethodField()
+    delivery_city = serializers.SerializerMethodField()
     activity_state = serializers.SerializerMethodField()
     attention = serializers.SerializerMethodField()
 
     class Meta:
         model = Deal
+        list_serializer_class = DealSummaryListSerializer
         fields = (
             "id",
             "tracking_number",
@@ -134,6 +172,8 @@ class DealSummarySerializer(serializers.ModelSerializer):
             "match_id",
             "delivery_request_id",
             "journey_id",
+            "pickup_city",
+            "delivery_city",
             "sender_id",
             "traveler_id",
             "status",
@@ -151,6 +191,14 @@ class DealSummarySerializer(serializers.ModelSerializer):
 
     def get_tracking_number(self, deal: Deal) -> str:
         return tracking.for_deal(deal)
+
+    def get_pickup_city(self, deal: Deal) -> str:
+        return _request_city(deal.delivery_request, "pickup_place", "pickup_location")
+
+    def get_delivery_city(self, deal: Deal) -> str:
+        return _request_city(
+            deal.delivery_request, "delivery_place", "delivery_location"
+        )
 
     def get_attention(self, deal: Deal) -> dict:
         """The viewer's pending Deal actions, as the detail would state them.

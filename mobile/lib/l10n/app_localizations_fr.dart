@@ -5015,6 +5015,9 @@ class LFr extends L {
   String get rejectDeadline => 'Il arriverait après la date limite.';
 
   @override
+  String get discoveryPickupTimePassed => 'Heure de retrait dépassée';
+
+  @override
   String get rejectPickupWindow =>
       'Le colis ne peut pas être récupéré pendant le créneau prévu.';
 

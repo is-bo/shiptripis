@@ -1425,6 +1425,7 @@
   "carryJourneyGone": "هذه الرحلة لم تعد متاحة.",
   "rejectCapacity": "لا توجد مساحة كافية على كل مرحلة.",
   "rejectDeadline": "سيصل بعد الموعد النهائي.",
+  "discoveryPickupTimePassed": "انتهى وقت الاستلام",
   "rejectPickupWindow": "يتعذّر استلام الطرد خلال الفترة المحددة.",
   "rejectPickupStop": "هذه الرحلة لا تتوقف في مدينة أو بلد استلام الطرد.",
   "rejectDeliveryStop": "هذه الرحلة لا تتوقف في مدينة أو بلد تسليم الطرد.",

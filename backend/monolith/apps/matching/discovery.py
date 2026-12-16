@@ -27,7 +27,12 @@ from apps.core.business_settings import get_active_business_settings
 from apps.deals.models import Deal, DealLegAllocation
 from apps.kyc.models import KycSubmission
 from apps.locations.city_names import card_place
-from apps.locations.models import AirportLocalityMapping, Place
+from apps.locations.models import (
+    AirportLocalityMapping,
+    Place,
+    active_served_mapping_queryset,
+    attach_served_mappings,
+)
 from apps.locations.serializers import PublicLocationSerializer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.routing.providers import RouteProvider, get_route_provider
@@ -60,6 +65,9 @@ class CandidateEvaluation:
     ranking: dict | None
     #: The traveler's listed price for this parcel (L4A), or `None`.
     listed: ListedPrice | None = None
+    #: Server-side clock verdict for the card label; the client never compares
+    #: `ready_window_end` with its own clock.
+    pickup_window_passed: bool = False
 
     def _request_block(self, *, cards: bool = False) -> dict:
         request = self.delivery_request
@@ -81,6 +89,7 @@ class CandidateEvaluation:
             "actual_weight_kg": str(self.delivery_request.actual_weight_kg),
             "ready_window_start": self.delivery_request.ready_window_start,
             "ready_window_end": self.delivery_request.ready_window_end,
+            "pickup_window_passed": self.pickup_window_passed,
             "deadline_at": self.delivery_request.deadline_at,
             "sender_proposed_reward_eur_cents": (
                 self.delivery_request.traveler_reward_eur_cents
@@ -286,12 +295,7 @@ def _place_matching_prefetches(*relations: str) -> list[Prefetch]:
     `display_label` (K7-E).
     """
 
-    active_mapping = AirportLocalityMapping.objects.filter(
-        active=True,
-        is_primary=True,
-        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-        locality__active=True,
-    ).select_related("locality__parent")
+    active_mapping = active_served_mapping_queryset()
     return [
         Prefetch(
             f"{relation}__airport_mappings",
@@ -463,29 +467,11 @@ def _load_endpoint_mappings(journeys: list[Journey]) -> None:
     `_place_matching_prefetches` applies, so the resolved locality is the same.
     """
 
-    pending: dict[int, list[Place]] = {}
-    for journey in journeys:
-        for place in (journey.start_place, journey.destination_place):
-            if (
-                place is not None
-                and place.place_type == Place.PlaceType.AIRPORT
-                and not hasattr(place, "_active_matching_mappings")
-            ):
-                pending.setdefault(place.pk, []).append(place)
-    if not pending:
-        return
-    found: dict[int, list[AirportLocalityMapping]] = {pk: [] for pk in pending}
-    for mapping in AirportLocalityMapping.objects.filter(
-        airport_id__in=pending,
-        active=True,
-        is_primary=True,
-        relationship_type=AirportLocalityMapping.RelationshipType.SERVED,
-        locality__active=True,
-    ).select_related("locality__parent"):
-        found[mapping.airport_id].append(mapping)
-    for pk, places in pending.items():
-        for place in places:
-            place._active_matching_mappings = found[pk]
+    attach_served_mappings(
+        place
+        for journey in journeys
+        for place in (journey.start_place, journey.destination_place)
+    )
 
 
 def _canonical_node_mapping_q(*, relation: str, locality_id: int) -> Q:
@@ -587,6 +573,10 @@ def evaluate_candidate(
         pricing=pricing,
         ranking=ranking,
         listed=listed,
+        pickup_window_passed=(
+            delivery_request.ready_window_end is not None
+            and delivery_request.ready_window_end <= at
+        ),
     )
 
 
