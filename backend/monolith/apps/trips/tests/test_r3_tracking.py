@@ -118,7 +118,7 @@ class RelaxedOrderTests(TrackingActions, ProgressWorld, TestCase):
     def setUp(self):
         self.build_progress_world()
         activate_marketplace({})
-        self.go_back_in_time(72)
+        self.go_back_in_time(80)
 
     def code(self, response):
         return response.json()["code"]
@@ -520,6 +520,18 @@ class CurrentQuestionTests(TrackingActions, ProgressWorld, TestCase):
         self.first.refresh_from_db()
         assert due_at(self.first, DEPARTED) == when + timedelta(minutes=30)
 
+    def test_an_early_estimate_does_not_ask_before_the_report_window_opens(self):
+        journey = self.make_journey(self.traveler, [(FLIGHT, self.alg, self.cdg)])
+        leg = journey.legs.get()
+        early = self.now + timedelta(minutes=30)
+        JourneyLeg.objects.filter(pk=leg.pk).update(
+            expected_depart_at=early,
+            expected_arrive_at=early + timedelta(hours=2),
+        )
+        leg.refresh_from_db()
+
+        assert due_at(leg, DEPARTED) == leg.depart_at - timedelta(hours=3)
+
 
 # ---------------------------------------------------------------------------
 # A schedule change replaces the estimate
@@ -669,7 +681,7 @@ class ReminderResolutionTests(TrackingActions, ProgressWorld, TestCase):
     def setUp(self):
         self.build_progress_world()
         activate_marketplace({})
-        self.go_back_in_time(72)
+        self.go_back_in_time(80)
 
     def notify(self, leg, kind):
         return Notification.objects.create(
@@ -760,7 +772,8 @@ class DealTrackingTests(TrackingActions, ProgressWorld, TestCase):
         }
 
     def test_a_report_confirms_and_a_later_one_supersedes_the_rest(self):
-        self.report(self.second, ARRIVED)
+        with freeze_at(self.second.depart_at + timedelta(seconds=1)):
+            self.report(self.second, ARRIVED)
         assert self.states() == {
             (0, DEPARTED): "not_reported",
             (0, ARRIVED): "not_reported",

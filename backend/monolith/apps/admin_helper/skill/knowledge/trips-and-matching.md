@@ -122,7 +122,7 @@ Worked example: traveler 8 EUR/kg (800 cents), minimum 10 EUR (1000), parcel cha
 ## How does a traveler report progress on a leg, and what are the reminders?
 - Report kinds: `at_port` (sea legs only), `departed`, `arrived`. Only on `active` or `in_progress` journeys, only by the owner.
 - Order: `departed` needs the previous leg's `arrived`; `arrived` needs `departed`; `at_port` is refused after `departed`. Errors `progress_out_of_order`, `progress_kind_not_allowed`.
-- Earliest: 24 hours before the planned time. Else `progress_too_early`: "It is too early to report this."
+- Earliest: "departed" opens 3 hours before the planned departure; "arrived" opens after the planned departure. Else `progress_too_early`: "It is too early to report this."
 - A report can be retracted within 10 minutes, unless a later report depends on it (`progress_retract_window_closed`: "A report can be retracted for ten minutes only."; `progress_has_followup`).
 - It is the traveler's statement, not proof. It is copied to the timeline of every funded parcel on that leg, labelled "reported by the traveler", and the sender is notified. It changes no deal status and moves no money.
 - Reminders ("did you depart / arrive?"): sent only for a leg that carries a funded parcel and is not yet reported. First reminder is 30 minutes after planned departure and 60 minutes after planned arrival; repeated every 180 minutes, up to 2 repeats. Also shown on Home as "needs attention". Reminders stop if the journey is not live, the time changed, or the traveler reported.

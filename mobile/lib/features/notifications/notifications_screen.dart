@@ -463,18 +463,6 @@ class _Row extends StatelessWidget {
         l.notificationDelivery,
         Icons.local_shipping_rounded,
       ),
-      NotificationChannel.dealArrivalReported => (
-        l.notificationArrivalReported,
-        Icons.flight_land_rounded,
-      ),
-      NotificationChannel.dealArrivalConfirmed => (
-        l.notificationArrivalConfirmed,
-        Icons.check_circle_outline_rounded,
-      ),
-      NotificationChannel.dealArrivalDeclined => (
-        l.notificationArrivalDeclined,
-        Icons.info_outline_rounded,
-      ),
       NotificationChannel.legProofStatusChanged => (
         _ticketTitle(l, notification) ?? l.notificationAccount,
         Icons.verified_user_outlined,

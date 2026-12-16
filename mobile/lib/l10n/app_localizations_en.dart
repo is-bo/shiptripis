@@ -4152,61 +4152,15 @@ class LEn extends L {
   String get payoutProfileNeedsAttention => 'Method needs attention';
 
   @override
-  String get earlyArrivalAction => 'I arrived early';
-
-  @override
-  String get earlyArrivalConfirmSheetTitle => 'Report early arrival';
-
-  @override
-  String get earlyArrivalConfirmSheetBody =>
-      'This notifies the sender that you arrived before the scheduled arrival. It does not confirm delivery of the parcel. The sender must confirm your arrival, and payout timing still follows Wassla protection rules.';
-
-  @override
-  String get earlyArrivalWaitingSenderTitle =>
-      'Waiting for Sender confirmation';
-
-  @override
-  String get earlyArrivalWaitingSenderBody =>
-      'You reported your early arrival. The sender has been notified to confirm it. Handover and delivery remain separate.';
-
-  @override
-  String get earlyArrivalSenderNoticeTitle =>
-      'Traveler says they arrived early';
-
-  @override
-  String get earlyArrivalSenderNoticeBody =>
-      'The traveler reported early arrival for this delivery. Confirming arrival acknowledges their presence; parcel delivery and payout protection remain separate.';
-
-  @override
-  String get earlyArrivalConfirmAction => 'Confirm arrival';
-
-  @override
-  String get earlyArrivalDeclineAction => 'Decline';
-
-  @override
-  String get earlyArrivalConfirmedTitle => 'Arrival confirmed';
-
-  @override
-  String get earlyArrivalConfirmedBody =>
-      'Early arrival is confirmed. Parcel delivery and 48-hour protection will begin only after the delivery code is verified.';
-
-  @override
-  String get earlyArrivalDeclinedTitle => 'Early arrival not confirmed';
-
-  @override
-  String get earlyArrivalDeclinedBody =>
-      'The early arrival report was not confirmed. Delivery will proceed according to the scheduled route.';
-
-  @override
-  String get earlyArrivalScheduledArrivalLabel =>
+  String get payoutFloorScheduledArrivalLabel =>
       'Scheduled arrival for this delivery';
 
   @override
-  String get earlyArrivalPayoutFloorExplanation =>
+  String get payoutFloorExplanation =>
       'Arriving early does not make the payout available earlier than the protected payout date for this delivery.';
 
   @override
-  String get earlyArrivalPayoutProtectedGateLabel => 'Payout eligible from';
+  String get payoutFloorEligibleFromLabel => 'Payout eligible from';
 
   @override
   String get routeTitle => 'Route';
@@ -4224,15 +4178,6 @@ class LEn extends L {
 
   @override
   String get routeDriveMode => 'Drive';
-
-  @override
-  String get notificationArrivalReported => 'Traveler arrived early';
-
-  @override
-  String get notificationArrivalConfirmed => 'Early arrival confirmed';
-
-  @override
-  String get notificationArrivalDeclined => 'Early arrival not confirmed';
 
   @override
   String get routeBasisSnapshot => 'Frozen at booking';
@@ -5885,8 +5830,7 @@ class LEn extends L {
       'No connection, so your update was not sent. Try again when you are back online.';
 
   @override
-  String get progressErrorTooEarly =>
-      'It is too early to report this. Reports open 24 hours before the planned time.';
+  String get progressErrorTooEarly => 'It is too early to report this.';
 
   @override
   String get progressErrorOutOfOrder =>

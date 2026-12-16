@@ -94,7 +94,6 @@ Other statuses:
 - Match: `pending`, `accepted`, `in_transit`, `delivered`, `completed`, `cancelled`, `expired`.
 - Offer: `pending`, `countered`, `accepted`, `declined`, `withdrawn`, `expired`. Proposed by `sender` or `traveler`.
 - Deal leg allocation (one slice of a deal per leg): `pending_payment`, `funded`, `in_transit`, `released`, `completed`, `cancelled`.
-- Early arrival report on a deal: `pending_confirmation` (sender must answer), `confirmed`, `declined`. It never moves money or the delivery code.
 - Boost today is a plain extra reward amount on the request (smallest non-zero Boost 1.00 EUR, Settings: boost). It has no status, timer or expiry of its own; it is frozen into the deal when an offer is accepted.
 - There is no paid boost and no visibility package to buy.
 <!-- src: apps/deals/models.py, apps/parcels/models.py, apps/matching/models.py, apps/boosts/models.py (module docstring), apps/core/migrations/0010_seed_j2_boost_commission.py -->

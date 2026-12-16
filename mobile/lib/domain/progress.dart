@@ -179,7 +179,7 @@ class ProgressAction {
 
   final ProgressKind kind;
 
-  /// When the report opens (24 hours before the planned time).
+  /// When the report opens, as the server computed it.
   final DateTime? availableAt;
   final bool canReportNow;
 }

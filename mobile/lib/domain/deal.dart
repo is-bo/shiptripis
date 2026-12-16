@@ -87,138 +87,6 @@ enum ActivityState {
   };
 }
 
-/// The journey-timing arrival state.
-enum DealArrivalState {
-  notReported,
-  pendingConfirmation,
-  confirmed,
-  declined,
-  unknown;
-
-  static DealArrivalState parse(String? raw) => switch (raw) {
-    'not_reported' => notReported,
-    'pending_confirmation' => pendingConfirmation,
-    'confirmed' => confirmed,
-    'declined' => declined,
-    _ => unknown,
-  };
-
-  String get wire => switch (this) {
-    notReported => 'not_reported',
-    pendingConfirmation => 'pending_confirmation',
-    confirmed => 'confirmed',
-    declined => 'declined',
-    unknown => '',
-  };
-}
-
-/// Where the funded arrival instant comes from.
-enum DealArrivalBasis {
-  matchDeliveryInterpolation,
-  allocatedLegArrival,
-  matchedEndLegArrival,
-  unavailable,
-  unknown;
-
-  static DealArrivalBasis parse(String? raw) => switch (raw) {
-    'match_delivery_interpolation' => matchDeliveryInterpolation,
-    'allocated_leg_arrival' => allocatedLegArrival,
-    'matched_end_leg_arrival' => matchedEndLegArrival,
-    'unavailable' => unavailable,
-    _ => unknown,
-  };
-}
-
-/// Server-derived arrival timing and actions projection.
-class DealArrivalInfo {
-  const DealArrivalInfo({
-    required this.state,
-    required this.basis,
-    required this.materialEarlyThresholdSeconds,
-    required this.isMateriallyEarlyNow,
-    required this.confirmedArrivalIsNotDelivery,
-    required this.reportAvailable,
-    required this.decisionAvailable,
-    required this.availableActions,
-    this.fundedScheduledArrivalAt,
-    this.secondsUntilScheduledArrival,
-    this.serverTime,
-    this.reportedAt,
-    this.reportedEarlyBySeconds,
-    this.decidedAt,
-    this.arrivalConfirmedAt,
-    this.deliveryConfirmedAt,
-    this.reportUnavailableReason,
-    this.decisionUnavailableReason,
-  });
-
-  factory DealArrivalInfo.fromJson(Map<String, dynamic> json) {
-    final actionsRaw = json['available_actions'] as List<dynamic>? ?? const [];
-    final actions = actionsRaw.map((e) => e.toString()).toList(growable: false);
-
-    return DealArrivalInfo(
-      state: DealArrivalState.parse(readString(json['state'])),
-      basis: DealArrivalBasis.parse(readString(json['basis'])),
-      fundedScheduledArrivalAt: readDate(json['funded_scheduled_arrival_at']),
-      materialEarlyThresholdSeconds:
-          readInt(json['material_early_threshold_seconds']) ?? 21600,
-      isMateriallyEarlyNow: readBool(json['is_materially_early_now']),
-      secondsUntilScheduledArrival: readInt(
-        json['seconds_until_scheduled_arrival'],
-      ),
-      serverTime: readDate(json['server_time']),
-      reportedAt: readDate(json['reported_at']),
-      reportedEarlyBySeconds: readInt(json['reported_early_by_seconds']),
-      decidedAt: readDate(json['decided_at']),
-      arrivalConfirmedAt: readDate(json['arrival_confirmed_at']),
-      confirmedArrivalIsNotDelivery: readBool(
-        json['confirmed_arrival_is_not_delivery'],
-        fallback: true,
-      ),
-      deliveryConfirmedAt: readDate(json['delivery_confirmed_at']),
-      reportAvailable: readBool(json['report_available']),
-      reportUnavailableReason: readString(json['report_unavailable_reason']),
-      decisionAvailable: readBool(json['decision_available']),
-      decisionUnavailableReason: readString(
-        json['decision_unavailable_reason'],
-      ),
-      availableActions: actions,
-    );
-  }
-
-  static DealArrivalInfo? maybe(Object? raw) {
-    final json = readObject(raw);
-    return json == null ? null : DealArrivalInfo.fromJson(json);
-  }
-
-  final DealArrivalState state;
-  final DealArrivalBasis basis;
-  final DateTime? fundedScheduledArrivalAt;
-  final int materialEarlyThresholdSeconds;
-  final bool isMateriallyEarlyNow;
-  final int? secondsUntilScheduledArrival;
-  final DateTime? serverTime;
-  final DateTime? reportedAt;
-  final int? reportedEarlyBySeconds;
-  final DateTime? decidedAt;
-  final DateTime? arrivalConfirmedAt;
-  final bool confirmedArrivalIsNotDelivery;
-  final DateTime? deliveryConfirmedAt;
-  final bool reportAvailable;
-  final String? reportUnavailableReason;
-  final bool decisionAvailable;
-  final String? decisionUnavailableReason;
-  final List<String> availableActions;
-
-  bool get canReportEarlyArrival =>
-      availableActions.contains('report_early_arrival');
-
-  bool get isPendingConfirmation =>
-      state == DealArrivalState.pendingConfirmation;
-  bool get isConfirmed => state == DealArrivalState.confirmed;
-  bool get isDeclined => state == DealArrivalState.declined;
-}
-
 class DealTerms {
   const DealTerms({
     required this.currency,
@@ -799,8 +667,6 @@ class Deal {
     this.payoutSummary,
     this.activityState = ActivityState.unknown,
     this.fundedScheduledArrivalFloorAt,
-    this.arrivalConfirmedAt,
-    this.arrival,
     this.route,
     this.availableActions = const [],
     this.tracking = const [],
@@ -841,7 +707,6 @@ class Deal {
     fundedScheduledArrivalFloorAt: readDate(
       json['funded_scheduled_arrival_floor_at'],
     ),
-    arrivalConfirmedAt: readDate(json['arrival_confirmed_at']),
     protectionEndsAt: readDate(json['protection_ends_at']),
     ratingWindowEndsAt: readDate(json['rating_window_ends_at']),
     completedAt: readDate(json['completed_at']),
@@ -861,7 +726,6 @@ class Deal {
     attention: DealAttentionFlags.maybe(json['attention']),
     noShow: NoShowRecord.maybe(json['no_show']),
     payoutSummary: PayoutMobile.maybe(json['payout_summary']),
-    arrival: DealArrivalInfo.maybe(json['arrival']),
     route: DealRoute.maybe(json['route']),
     availableActions: (json['available_actions'] as List<dynamic>? ?? const [])
         .whereType<String>()
@@ -916,9 +780,6 @@ class Deal {
   /// The frozen scheduled-arrival instant — the payout floor.
   final DateTime? fundedScheduledArrivalFloorAt;
 
-  /// The instant an early arrival was confirmed by sender.
-  final DateTime? arrivalConfirmedAt;
-
   /// End of the 48-hour protection window. Payout waits for it; a dispute
   /// freezes it.
   final DateTime? protectionEndsAt;
@@ -946,7 +807,6 @@ class Deal {
   final DealAttentionFlags? attention;
   final NoShowRecord? noShow;
   final PayoutMobile? payoutSummary;
-  final DealArrivalInfo? arrival;
   final DealRoute? route;
   final List<String> availableActions;
   final DateTime? serverTime;

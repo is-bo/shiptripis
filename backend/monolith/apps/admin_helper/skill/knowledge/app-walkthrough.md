@@ -122,7 +122,6 @@ Home > "Send a parcel" (or Deliveries > Sending section). Four steps: **Route**,
 - Wrong code: "That code isn't right", "{n} attempts left". Locked: "Too many wrong attempts / Try again {when}." "Get a new code" (confirm "Issue a new code? The code you already shared will stop working immediately.") is for the sender only: the pickup code can be replaced before pickup (deal funded or ready for pickup), the delivery code only after the 30-minute lock and before delivery is confirmed.
 - If the sender has not added the recipient: "The sender hasn't added the recipient yet. Ask them to do that, then try the code again."
 - Chat shows "Never send a pickup or delivery code in chat."
-- "I arrived early" (traveler): "Report early arrival" notifies the sender, who can "Confirm arrival" or "Decline". It does not confirm delivery or release payout earlier: "Arriving early does not make the payout available earlier than the protected payout date."
 <!-- src: mobile/lib/features/deals/pickup_screen.dart, delivery_screen.dart; backend handover/services.py (rotate), core/migrations/0006_seed_phase4_business_settings.py -->
 
 ## What does the sender see during the protection window?
@@ -145,7 +144,7 @@ Home > "Add a journey" (or Deliveries > "Post a trip"). Screen "Add a journey".
 - **Pause / Resume**: "Pause journey": senders stop finding it, pending offers cannot be accepted, paid deliveries carry on. If staff paused it: "Wassla paused this journey. Contact support to have it resumed." with a "Contact support" button (just "Wassla paused this journey." while the server has no support address).
 - **Cancel journey**: "Senders stop seeing it and any space they were holding is released. This can't be undone." Refused if a paid delivery depends on it ("A paid delivery is riding on this journey.").
 - **Change times** on a live trip: "Change times", review, "Send new times". Senders who must agree (new arrival after their deadline, arrival moves more than the allowed margin, pickup moves) answer; default margin 360 minutes (setting marketplace > route_change). Senders see "Accept the new times" / "Decline"; a decline lets them cancel and "that cancellation is not counted as yours". Traveler can "Withdraw the new times". Others are just told.
-- **Progress reports**: "I'm at the port", "I've departed", "I've arrived", opens 24 hours before the planned time, undo within 10 minutes; needs a connection ("Nothing is saved for later."). Reminders: 30 min after planned departure, 60 min after arrival, repeat every 180 min up to 2 times (settings, marketplace > reminders).
+- **Progress reports**: "I'm at the port", "I've departed", "I've arrived". "Departed" opens 3 hours before the planned departure; "arrived" opens after the planned departure; undo within 10 minutes; needs a connection ("Nothing is saved for later."). Reminders: 30 min after planned departure, 60 min after arrival, repeat every 180 min up to 2 times (settings, marketplace > reminders).
 <!-- src: mobile/lib/features/journeys/*.dart, journey_route_draft.dart; backend trips/constraints.py, trips/services.py (journey_editability, EDITABLE_JOURNEY_STATUSES), trips/progress.py, core/marketplace_policy.py -->
 
 ## How does a traveler answer proposals and carry the parcel?

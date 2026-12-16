@@ -1236,54 +1236,6 @@ class DealRepository {
       outcome: CancellationOutcome.fromJson(body),
     );
   }
-
-  /// The traveler's "I arrived early". Idempotent.
-  Future<
-    ({Deal deal, int arrivalReportId, String arrivalReportStatus, bool changed})
-  >
-  reportEarlyArrival(int dealId) async {
-    final body = await _api.postObject('/api/deals/$dealId/arrival/report');
-    return (
-      deal: Deal.fromJson(
-        Map<String, dynamic>.from(body['deal'] as Map? ?? const {}),
-      ),
-      arrivalReportId: readInt(body['arrival_report_id']) ?? 0,
-      arrivalReportStatus: readText(body['arrival_report_status']),
-      changed: readBool(body['changed'], fallback: true),
-    );
-  }
-
-  /// The sender's early arrival confirmation. Idempotent.
-  Future<
-    ({Deal deal, int arrivalReportId, String arrivalReportStatus, bool changed})
-  >
-  confirmEarlyArrival(int dealId) async {
-    final body = await _api.postObject('/api/deals/$dealId/arrival/confirm');
-    return (
-      deal: Deal.fromJson(
-        Map<String, dynamic>.from(body['deal'] as Map? ?? const {}),
-      ),
-      arrivalReportId: readInt(body['arrival_report_id']) ?? 0,
-      arrivalReportStatus: readText(body['arrival_report_status']),
-      changed: readBool(body['changed'], fallback: true),
-    );
-  }
-
-  /// The sender's early arrival decline.
-  Future<
-    ({Deal deal, int arrivalReportId, String arrivalReportStatus, bool changed})
-  >
-  declineEarlyArrival(int dealId) async {
-    final body = await _api.postObject('/api/deals/$dealId/arrival/decline');
-    return (
-      deal: Deal.fromJson(
-        Map<String, dynamic>.from(body['deal'] as Map? ?? const {}),
-      ),
-      arrivalReportId: readInt(body['arrival_report_id']) ?? 0,
-      arrivalReportStatus: readText(body['arrival_report_status']),
-      changed: readBool(body['changed'], fallback: true),
-    );
-  }
 }
 
 String dealStatusWire(DealStatus status) => switch (status) {

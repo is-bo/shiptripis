@@ -107,9 +107,8 @@ class Deal(models.Model):
     #: once, at funding, and never rewritten. `apps.deals.arrival` documents
     #: every key.
     arrival_snapshot = models.JSONField(default=dict, blank=True)
-    #: When the *sender* confirmed the traveler's early-arrival report. It is
-    #: emphatically not a delivery: no protection window starts here, no
-    #: payout becomes eligible, and the delivery code stays where it was.
+    #: Retired with the early-arrival report; no writer. The column stays until
+    #: an approved cleanup drops it.
     arrival_confirmed_at = models.DateTimeField(null=True, blank=True)
 
     cancelled_at = models.DateTimeField(null=True, blank=True)
@@ -222,9 +221,8 @@ class Deal(models.Model):
             # the floor only exists once funding froze it. Neither implies a
             # delivery: there is deliberately no constraint tying
             # `arrival_confirmed_at` to `delivery_confirmed_at` in either
-            # direction, because a parcel may be delivered without an early
-            # arrival ever being reported, and an early arrival may be
-            # confirmed days before the recipient is available.
+            # direction (the arrival report is retired; the column stays until
+            # an approved cleanup drops it).
             models.CheckConstraint(
                 condition=(
                     Q(arrival_confirmed_at__isnull=True) | Q(funded_at__isnull=False)
@@ -481,6 +479,8 @@ class DealEvent(models.Model):
             "arrival_snapshot_frozen",
             "Funded arrival basis frozen",
         )
+        # Early-arrival kinds are retired (no writer); kept because choices
+        # live in a migration and the event table is append-only.
         EARLY_ARRIVAL_REPORTED = (
             "early_arrival_reported",
             "Traveler reported an early arrival",
@@ -718,24 +718,10 @@ class DealRecipient(models.Model):
 
 
 class DealArrivalReport(models.Model):
-    """One auditable "I arrived early" claim and the sender's answer to it.
+    """Retired early-arrival claim table; kept until an approved cleanup drops it.
 
-    Three things about this table are deliberate.
-
-    **The traveler never writes an arrival time.** They assert a fact about
-    *now*; the server stamps `reported_at` from its own clock and copies the
-    funded basis it was measured against out of the Deal's frozen snapshot. A
-    client cannot backdate an arrival, cannot choose the schedule it is early
-    against, and cannot decide that it qualifies.
-
-    **The sender's confirmation is a separate row state, not a second table.**
-    A report is the whole conversation: who claimed, when, against which basis,
-    by how much, and what the counterparty decided. A dispute reads one row.
-
-    **Confirmation is not delivery and does not touch money.** Nothing here
-    releases a delivery code, starts a protection window, or moves payout
-    eligibility. `Deal.funded_scheduled_arrival_floor_at` is frozen at funding
-    and this table cannot reach it.
+    Nothing in the application writes to it. The model and its constraints stay
+    so the schema keeps matching the migrations.
     """
 
     class Status(models.TextChoices):

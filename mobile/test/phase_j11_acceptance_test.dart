@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/core/api/error_codes.dart';
-import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/domain/rating.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
@@ -352,24 +351,6 @@ void main() {
       expect(find.text('How did it go?'), findsNothing);
       expect(find.text('Rating saved'), findsOneWidget);
       expect(find.text('Rate'), findsNothing);
-    });
-  });
-
-  group('Live updates', () {
-    test('the arrival channels are no longer dropped', () {
-      for (final type in [
-        'deal.arrival_reported',
-        'deal.arrival_confirmed',
-        'deal.arrival_declined',
-      ]) {
-        final resources = resourcesForLiveEvent(type, {'deal_id': 7});
-        expect(
-          resources,
-          contains(const LiveResource.deals()),
-          reason: '$type must refresh the deal lists',
-        );
-        expect(resources, contains(const LiveResource.deal(7)));
-      }
     });
   });
 

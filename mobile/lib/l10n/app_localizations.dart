@@ -7251,101 +7251,23 @@ abstract class L {
   /// **'Method needs attention'**
   String get payoutProfileNeedsAttention;
 
-  /// No description provided for @earlyArrivalAction.
-  ///
-  /// In en, this message translates to:
-  /// **'I arrived early'**
-  String get earlyArrivalAction;
-
-  /// No description provided for @earlyArrivalConfirmSheetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Report early arrival'**
-  String get earlyArrivalConfirmSheetTitle;
-
-  /// No description provided for @earlyArrivalConfirmSheetBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This notifies the sender that you arrived before the scheduled arrival. It does not confirm delivery of the parcel. The sender must confirm your arrival, and payout timing still follows Wassla protection rules.'**
-  String get earlyArrivalConfirmSheetBody;
-
-  /// No description provided for @earlyArrivalWaitingSenderTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Waiting for Sender confirmation'**
-  String get earlyArrivalWaitingSenderTitle;
-
-  /// No description provided for @earlyArrivalWaitingSenderBody.
-  ///
-  /// In en, this message translates to:
-  /// **'You reported your early arrival. The sender has been notified to confirm it. Handover and delivery remain separate.'**
-  String get earlyArrivalWaitingSenderBody;
-
-  /// No description provided for @earlyArrivalSenderNoticeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler says they arrived early'**
-  String get earlyArrivalSenderNoticeTitle;
-
-  /// No description provided for @earlyArrivalSenderNoticeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler reported early arrival for this delivery. Confirming arrival acknowledges their presence; parcel delivery and payout protection remain separate.'**
-  String get earlyArrivalSenderNoticeBody;
-
-  /// No description provided for @earlyArrivalConfirmAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm arrival'**
-  String get earlyArrivalConfirmAction;
-
-  /// No description provided for @earlyArrivalDeclineAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Decline'**
-  String get earlyArrivalDeclineAction;
-
-  /// No description provided for @earlyArrivalConfirmedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Arrival confirmed'**
-  String get earlyArrivalConfirmedTitle;
-
-  /// No description provided for @earlyArrivalConfirmedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Early arrival is confirmed. Parcel delivery and 48-hour protection will begin only after the delivery code is verified.'**
-  String get earlyArrivalConfirmedBody;
-
-  /// No description provided for @earlyArrivalDeclinedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Early arrival not confirmed'**
-  String get earlyArrivalDeclinedTitle;
-
-  /// No description provided for @earlyArrivalDeclinedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The early arrival report was not confirmed. Delivery will proceed according to the scheduled route.'**
-  String get earlyArrivalDeclinedBody;
-
-  /// No description provided for @earlyArrivalScheduledArrivalLabel.
+  /// No description provided for @payoutFloorScheduledArrivalLabel.
   ///
   /// In en, this message translates to:
   /// **'Scheduled arrival for this delivery'**
-  String get earlyArrivalScheduledArrivalLabel;
+  String get payoutFloorScheduledArrivalLabel;
 
-  /// No description provided for @earlyArrivalPayoutFloorExplanation.
+  /// No description provided for @payoutFloorExplanation.
   ///
   /// In en, this message translates to:
   /// **'Arriving early does not make the payout available earlier than the protected payout date for this delivery.'**
-  String get earlyArrivalPayoutFloorExplanation;
+  String get payoutFloorExplanation;
 
-  /// No description provided for @earlyArrivalPayoutProtectedGateLabel.
+  /// No description provided for @payoutFloorEligibleFromLabel.
   ///
   /// In en, this message translates to:
   /// **'Payout eligible from'**
-  String get earlyArrivalPayoutProtectedGateLabel;
+  String get payoutFloorEligibleFromLabel;
 
   /// No description provided for @routeTitle.
   ///
@@ -7376,24 +7298,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Drive'**
   String get routeDriveMode;
-
-  /// No description provided for @notificationArrivalReported.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler arrived early'**
-  String get notificationArrivalReported;
-
-  /// No description provided for @notificationArrivalConfirmed.
-  ///
-  /// In en, this message translates to:
-  /// **'Early arrival confirmed'**
-  String get notificationArrivalConfirmed;
-
-  /// No description provided for @notificationArrivalDeclined.
-  ///
-  /// In en, this message translates to:
-  /// **'Early arrival not confirmed'**
-  String get notificationArrivalDeclined;
 
   /// No description provided for @routeBasisSnapshot.
   ///
@@ -10169,7 +10073,7 @@ abstract class L {
   /// No description provided for @progressErrorTooEarly.
   ///
   /// In en, this message translates to:
-  /// **'It is too early to report this. Reports open 24 hours before the planned time.'**
+  /// **'It is too early to report this.'**
   String get progressErrorTooEarly;
 
   /// No description provided for @progressErrorOutOfOrder.

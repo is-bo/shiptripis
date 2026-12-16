@@ -1,15 +1,9 @@
-/// Phase I1B: Early Arrival, Route Visibility & Delivery Lifecycle Mobile UX tests.
+/// Phase I1B: Route Visibility & Delivery Lifecycle Mobile UX tests.
 ///
 /// Asserts on:
-/// - Traveler reporting flow (dialog, body, payout floor consequence, server POST).
-/// - Traveler pending confirmation state ("Waiting for Sender confirmation").
-/// - Sender banner, "Confirm arrival" and "Decline" actions, server POSTs.
-/// - Arrival confirmed and arrival declined presentations.
-/// - Arrival != Delivery: traveler never gets delivery code, 30m buffer honored.
 /// - Route timeline: ordered stops, FLIGHT/DRIVE modes, snapshot basis.
 /// - Activity query filtering: active vs completed lists query backend activity endpoints.
 /// - Payout floor presentation and explanation.
-/// - Notification parsing and deep-link routing.
 /// - Localization in EN, FR, AR with RTL layout and zero overflow.
 library;
 
@@ -19,10 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/data/repositories.dart';
-import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/deal.dart';
-import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 
 import 'support/fake_api.dart';
@@ -64,13 +56,7 @@ Map<String, dynamic> _i1bDeal({
   int travelerId = _travelerId,
   String status = 'in_transit',
   String activityState = 'active',
-  String arrivalState = 'not_reported',
-  String arrivalBasis = 'allocated_leg_arrival',
-  bool canReportEarly = false,
-  bool canConfirmEarly = false,
-  bool canDeclineEarly = false,
   DateTime? fundedScheduledArrivalAt,
-  DateTime? arrivalConfirmedAt,
   DateTime? deliveryConfirmedAt,
   Map<String, dynamic>? route,
   Map<String, dynamic>? payoutFloor,
@@ -83,13 +69,7 @@ Map<String, dynamic> _i1bDeal({
       (fundedScheduledArrivalAt ?? DateTime.parse('2026-09-10T14:00:00Z'))
           .toUtc()
           .toIso8601String();
-  final arrivalConfirmedStr = arrivalConfirmedAt?.toUtc().toIso8601String();
   final deliveryConfirmedStr = deliveryConfirmedAt?.toUtc().toIso8601String();
-
-  final arrivalActions = <String>[];
-  if (canReportEarly) arrivalActions.add('report_early_arrival');
-  if (canConfirmEarly) arrivalActions.add('confirm_early_arrival');
-  if (canDeclineEarly) arrivalActions.add('decline_early_arrival');
 
   return {
     'id': id,
@@ -98,35 +78,10 @@ Map<String, dynamic> _i1bDeal({
     'status': status,
     'activity_state': activityState,
     'funded_scheduled_arrival_floor_at': scheduledStr,
-    'arrival_confirmed_at': arrivalConfirmedStr,
     'pickup_confirmed_at': '2026-09-06T09:00:00Z',
     'delivery_confirmed_at': deliveryConfirmedStr,
     'created_at': '2026-09-05T10:00:00Z',
     'funded_at': '2026-09-05T11:00:00Z',
-    'arrival': {
-      'state': arrivalState,
-      'basis': arrivalBasis,
-      'funded_scheduled_arrival_at': scheduledStr,
-      'material_early_threshold_seconds': 21600,
-      'is_materially_early_now': true,
-      'seconds_until_scheduled_arrival': 86400,
-      'server_time': '2026-09-06T12:00:00Z',
-      'reported_at': arrivalState != 'not_reported'
-          ? '2026-09-06T12:00:00Z'
-          : null,
-      'reported_early_by_seconds': arrivalState != 'not_reported' ? 7200 : null,
-      'decided_at': arrivalState == 'confirmed' || arrivalState == 'declined'
-          ? '2026-09-06T12:30:00Z'
-          : null,
-      'arrival_confirmed_at': arrivalConfirmedStr,
-      'confirmed_arrival_is_not_delivery': true,
-      'delivery_confirmed_at': deliveryConfirmedStr,
-      'report_available': canReportEarly,
-      'report_unavailable_reason': canReportEarly ? null : 'already_reported',
-      'decision_available': canConfirmEarly || canDeclineEarly,
-      'decision_unavailable_reason': null,
-      'available_actions': arrivalActions,
-    },
     'route':
         route ??
         {
@@ -255,309 +210,6 @@ Map<String, dynamic> _i1bDeal({
 void main() {
   setUpAll(LocaleFormats.ensureInitialized);
 
-  group('Phase I1B — Traveler Early Arrival Flow', () {
-    testWidgets(
-      'Traveler sees "I arrived early", opens sheet, confirms, and transitions to pending state',
-      (tester) async {
-        final backend = FakeBackend();
-        var reported = false;
-
-        backend.handle('GET', '/api/deals/7', (_) {
-          if (!reported) {
-            return FakeResponse(
-              200,
-              _i1bDeal(
-                id: 7,
-                canReportEarly: true,
-                arrivalState: 'not_reported',
-              ),
-            );
-          } else {
-            return FakeResponse(
-              200,
-              _i1bDeal(
-                id: 7,
-                canReportEarly: false,
-                arrivalState: 'pending_confirmation',
-              ),
-            );
-          }
-        });
-
-        backend.handle('POST', '/api/deals/7/arrival/report', (_) {
-          reported = true;
-          return FakeResponse(200, {
-            'deal': _i1bDeal(
-              id: 7,
-              canReportEarly: false,
-              arrivalState: 'pending_confirmation',
-            ),
-            'arrival_report_id': 1,
-            'arrival_report_status': 'pending_confirmation',
-            'changed': true,
-          });
-        });
-
-        final container = _containerForAccount(
-          backend,
-          _accountFor(_travelerId),
-        );
-
-        await pumpApp(
-          tester,
-          const DealScreen(dealId: 7),
-          container: container,
-        );
-        await tester.pumpAndSettle();
-
-        // "I arrived early" button is visible for traveler
-        expect(
-          find.widgetWithText(AppButton, 'I arrived early'),
-          findsOneWidget,
-        );
-
-        // Tap "I arrived early" button
-        await tester.tap(find.widgetWithText(AppButton, 'I arrived early'));
-        await tester.pumpAndSettle();
-
-        // Confirmation dialog is shown
-        expect(find.text('Report early arrival'), findsOneWidget);
-        expect(
-          find.text(
-            'Arriving early does not make the payout available earlier than the protected payout date for this delivery.',
-          ),
-          findsOneWidget,
-        );
-
-        // Confirm in dialog
-        await tester.tap(find.widgetWithText(TextButton, 'I arrived early'));
-        await tester.pumpAndSettle();
-
-        // Verify POST call was recorded
-        final postRequest = backend.requests.firstWhere(
-          (r) => r.path == '/api/deals/7/arrival/report',
-        );
-        expect(postRequest.method, 'POST');
-
-        // Traveler now sees "Waiting for Sender confirmation"
-        expect(
-          find.widgetWithText(InfoNotice, 'Waiting for Sender confirmation'),
-          findsOneWidget,
-        );
-        expect(
-          find.text(
-            'You reported your early arrival. The sender has been notified to confirm it. Handover and delivery remain separate.',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
-
-    testWidgets(
-      'Traveler cannot report early arrival when server disallows it',
-      (tester) async {
-        final backend = FakeBackend();
-        backend.handle(
-          'GET',
-          '/api/deals/7',
-          (_) => FakeResponse(
-            200,
-            _i1bDeal(
-              id: 7,
-              canReportEarly: false,
-              arrivalState: 'not_reported',
-            ),
-          ),
-        );
-
-        final container = _containerForAccount(
-          backend,
-          _accountFor(_travelerId),
-        );
-
-        await pumpApp(
-          tester,
-          const DealScreen(dealId: 7),
-          container: container,
-        );
-        await tester.pumpAndSettle();
-
-        // No "I arrived early" button when server reportAvailable == false
-        expect(find.text('I arrived early'), findsNothing);
-      },
-    );
-  });
-
-  group('Phase I1B — Sender Early Arrival Review & Actions', () {
-    testWidgets('Sender sees banner and confirms early arrival', (
-      tester,
-    ) async {
-      final backend = FakeBackend();
-      var confirmed = false;
-
-      backend.handle('GET', '/api/deals/7', (_) {
-        if (!confirmed) {
-          return FakeResponse(
-            200,
-            _i1bDeal(
-              id: 7,
-              arrivalState: 'pending_confirmation',
-              canConfirmEarly: true,
-              canDeclineEarly: true,
-            ),
-          );
-        } else {
-          return FakeResponse(
-            200,
-            _i1bDeal(
-              id: 7,
-              arrivalState: 'confirmed',
-              arrivalConfirmedAt: DateTime.parse('2026-09-06T12:30:00Z'),
-            ),
-          );
-        }
-      });
-
-      backend.handle('POST', '/api/deals/7/arrival/confirm', (_) {
-        confirmed = true;
-        return FakeResponse(200, {
-          'deal': _i1bDeal(
-            id: 7,
-            arrivalState: 'confirmed',
-            arrivalConfirmedAt: DateTime.parse('2026-09-06T12:30:00Z'),
-          ),
-          'arrival_report_id': 1,
-          'arrival_report_status': 'confirmed',
-          'changed': true,
-        });
-      });
-
-      final container = _containerForAccount(backend, _accountFor(_senderId));
-
-      await pumpApp(tester, const DealScreen(dealId: 7), container: container);
-      await tester.pumpAndSettle();
-
-      // Notice title and buttons are shown
-      expect(find.text('Traveler says they arrived early'), findsOneWidget);
-      expect(find.text('Confirm arrival'), findsOneWidget);
-      expect(find.text('Decline'), findsOneWidget);
-
-      // Tap "Confirm arrival"
-      await tester.tap(find.text('Confirm arrival'));
-      await tester.pumpAndSettle();
-
-      // Verify POST call
-      final postRequest = backend.requests.firstWhere(
-        (r) => r.path == '/api/deals/7/arrival/confirm',
-      );
-      expect(postRequest.method, 'POST');
-
-      // Confirmed banner is rendered
-      expect(
-        find.widgetWithText(InfoNotice, 'Arrival confirmed'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('Sender can decline early arrival', (tester) async {
-      final backend = FakeBackend();
-      var declined = false;
-
-      backend.handle('GET', '/api/deals/7', (_) {
-        if (!declined) {
-          return FakeResponse(
-            200,
-            _i1bDeal(
-              id: 7,
-              arrivalState: 'pending_confirmation',
-              canConfirmEarly: true,
-              canDeclineEarly: true,
-            ),
-          );
-        } else {
-          return FakeResponse(200, _i1bDeal(id: 7, arrivalState: 'declined'));
-        }
-      });
-
-      backend.handle('POST', '/api/deals/7/arrival/decline', (_) {
-        declined = true;
-        return FakeResponse(200, {
-          'deal': _i1bDeal(id: 7, arrivalState: 'declined'),
-          'arrival_report_id': 1,
-          'arrival_report_status': 'declined',
-          'changed': true,
-        });
-      });
-
-      final container = _containerForAccount(backend, _accountFor(_senderId));
-
-      await pumpApp(tester, const DealScreen(dealId: 7), container: container);
-      await tester.pumpAndSettle();
-
-      // Tap "Decline"
-      await tester.tap(find.text('Decline'));
-      await tester.pumpAndSettle();
-
-      // Verify POST call
-      final postRequest = backend.requests.firstWhere(
-        (r) => r.path == '/api/deals/7/arrival/decline',
-      );
-      expect(postRequest.method, 'POST');
-
-      // Declined banner is rendered
-      expect(
-        find.widgetWithText(InfoNotice, 'Early arrival not confirmed'),
-        findsOneWidget,
-      );
-    });
-  });
-
-  group('Phase I1B — Arrival != Delivery Separation & Security', () {
-    testWidgets(
-      'Confirmed arrival does NOT complete delivery and traveler NEVER sees delivery code',
-      (tester) async {
-        final backend = FakeBackend();
-        backend.handle(
-          'GET',
-          '/api/deals/7',
-          (_) => FakeResponse(
-            200,
-            _i1bDeal(
-              id: 7,
-              arrivalState: 'confirmed',
-              arrivalConfirmedAt: DateTime.parse('2026-09-06T12:30:00Z'),
-              inBuffer: true,
-              delivered: false,
-            ),
-          ),
-        );
-
-        final container = _containerForAccount(
-          backend,
-          _accountFor(_travelerId),
-        );
-
-        await pumpApp(
-          tester,
-          const DealScreen(dealId: 7),
-          container: container,
-        );
-        await tester.pumpAndSettle();
-
-        // Arrival is confirmed
-        expect(find.text('Arrival confirmed'), findsOneWidget);
-
-        // Handover delivery code is still locked / in buffer
-        expect(
-          find.text('Delivery safety buffer active'),
-          findsNothing,
-        ); // Never leaks delivery code
-        // Delivery has NOT been completed
-        expect(find.text('Deal completed'), findsNothing);
-      },
-    );
-  });
-
   group('Phase I1B — Route Visibility', () {
     test('a route endpoint keeps the clock of its own city', () {
       final route = DealRoute.fromJson(
@@ -666,7 +318,7 @@ void main() {
 
   group('Phase I1B — Payout Floor Presentation', () {
     testWidgets(
-      'Protection section displays scheduled arrival floor and early arrival payout floor explanation',
+      'Protection section displays scheduled arrival floor and payout floor explanation',
       (tester) async {
         final backend = FakeBackend();
         backend.handle(
@@ -676,8 +328,6 @@ void main() {
             200,
             _i1bDeal(
               id: 7,
-              arrivalState: 'confirmed',
-              arrivalConfirmedAt: DateTime.parse('2026-09-06T12:30:00Z'),
               fundedScheduledArrivalAt: DateTime.parse('2026-09-10T14:00:00Z'),
               delivered: true,
             ),
@@ -712,47 +362,6 @@ void main() {
     );
   });
 
-  group('Phase I1B — Notifications & Deep Linking', () {
-    test(
-      'NotificationChannel parses early arrival events and maps to OpenDeal',
-      () {
-        final reported = AppNotification.fromJson({
-          'id': 100,
-          'user_id': 42,
-          'channel': 'deal.arrival_reported',
-          'event_id': 'evt-1',
-          'payload': {'deal_id': 7},
-          'created_at': '2026-09-06T12:00:00Z',
-        });
-        expect(reported.channel, NotificationChannel.dealArrivalReported);
-        expect(reported.destination, isA<OpenDeal>());
-        expect((reported.destination as OpenDeal).dealId, 7);
-
-        final confirmed = AppNotification.fromJson({
-          'id': 101,
-          'user_id': 99,
-          'channel': 'deal.arrival_confirmed',
-          'event_id': 'evt-2',
-          'payload': {'deal_id': 7},
-          'created_at': '2026-09-06T12:30:00Z',
-        });
-        expect(confirmed.channel, NotificationChannel.dealArrivalConfirmed);
-        expect(confirmed.destination, isA<OpenDeal>());
-
-        final declined = AppNotification.fromJson({
-          'id': 102,
-          'user_id': 99,
-          'channel': 'deal.arrival_declined',
-          'event_id': 'evt-3',
-          'payload': {'deal_id': 7},
-          'created_at': '2026-09-06T12:30:00Z',
-        });
-        expect(declined.channel, NotificationChannel.dealArrivalDeclined);
-        expect(declined.destination, isA<OpenDeal>());
-      },
-    );
-  });
-
   group('Phase I1B — Localization & Arabic RTL', () {
     for (final locale in [
       const Locale('en'),
@@ -760,21 +369,13 @@ void main() {
       const Locale('ar'),
     ]) {
       testWidgets(
-        '${locale.languageCode}: DealScreen renders early arrival and route without overflow',
+        '${locale.languageCode}: DealScreen renders route and payout floor without overflow',
         (tester) async {
           final backend = FakeBackend();
           backend.handle(
             'GET',
             '/api/deals/7',
-            (_) => FakeResponse(
-              200,
-              _i1bDeal(
-                id: 7,
-                arrivalState: 'pending_confirmation',
-                canConfirmEarly: true,
-                canDeclineEarly: true,
-              ),
-            ),
+            (_) => FakeResponse(200, _i1bDeal(id: 7, delivered: true)),
           );
 
           final container = _containerForAccount(

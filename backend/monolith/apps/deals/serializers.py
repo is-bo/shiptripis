@@ -108,12 +108,9 @@ LIFECYCLE_TIMESTAMP_FIELDS = (
     "rating_window_ends_at",
     "completed_at",
     "cancelled_at",
-    # Phase I1A. Both are Deal columns, so a list row carries them for free and
-    # cannot disagree with the detail payload. `arrival_confirmed_at` is an
-    # arrival, never a delivery: `delivery_confirmed_at` above is the only
-    # timestamp that starts protection or gates a payout.
+    # Phase I1A. The frozen scheduled-arrival floor is a Deal column, so a list
+    # row carries it for free and cannot disagree with the detail payload.
     "funded_scheduled_arrival_floor_at",
-    "arrival_confirmed_at",
 )
 
 
@@ -261,7 +258,6 @@ class DealSerializer(serializers.ModelSerializer):
     cancellation = serializers.SerializerMethodField()
     no_show = serializers.SerializerMethodField()
     activity_state = serializers.SerializerMethodField()
-    arrival = serializers.SerializerMethodField()
     route = serializers.SerializerMethodField()
     tracking = serializers.SerializerMethodField()
     available_actions = serializers.SerializerMethodField()
@@ -305,7 +301,6 @@ class DealSerializer(serializers.ModelSerializer):
             "ratings",
             "cancellation",
             "no_show",
-            "arrival",
             "route",
             "tracking",
             "available_actions",
@@ -446,18 +441,6 @@ class DealSerializer(serializers.ModelSerializer):
         from .activity import activity_state
 
         return activity_state(deal)
-
-    def get_arrival(self, deal: Deal) -> dict:
-        """The journey-timing contract: arrival state and what may be done now.
-
-        Server-derived throughout. The client is told whether the arrival is
-        materially early, not how earliness is measured; and it is told which
-        actions exist, not the conditions behind them.
-        """
-
-        from .arrival import arrival_projection
-
-        return arrival_projection(deal=deal, viewer_id=self._viewer_id())
 
     def get_route(self, deal: Deal) -> dict | None:
         """The funded carrying route, for a Deal party only.

@@ -68,7 +68,6 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
   - chat message: once the message is read
   - leg reminder: once the traveler reports that leg step
   - schedule change proposed: once the sender answered or it is no longer pending
-  - early arrival reported: once the sender confirms or declines
   - payout setup needed: once payout setup is ready
   - `deal.updated` and `offer.economics_changed`: silent refresh hints, treated as already resolved
   - everything else stays active until the user reads it.
@@ -88,7 +87,7 @@ Staff cannot unlock chat for an unfunded deal from the chat itself; the rule fol
 <!-- src: backend/monolith/apps/notifications/push.py, services/internal/notification/fcm.go, management/commands/prune_push_devices.py -->
 
 ## Which events send a push? (category decides if the user can switch it off)
-Essential (cannot be switched off): offer accepted, payment received, payment failed, refund update, pickup confirmed, delivery confirmed (all three "match.completed / handover.delivery_confirmed" wordings: "The 48-hour protection window has started."), delivery code available (sender only), identity verification result (approved / needs attention / new upload needed), ticket (flight or ferry) result, traveler progress report, trip leg reminder, problem reported, schedule change proposed / answered / applied / withdrawn, delivery cancelled, early arrival reported / confirmed / not confirmed, dispute opened ("Payout is paused while the dispute is reviewed."), dispute resolved, payout update, request cancelled.
+Essential (cannot be switched off): offer accepted, payment received, payment failed, refund update, pickup confirmed, delivery confirmed (all three "match.completed / handover.delivery_confirmed" wordings: "The 48-hour protection window has started."), delivery code available (sender only), identity verification result (approved / needs attention / new upload needed), ticket (flight or ferry) result, traveler progress report, trip leg reminder, problem reported, schedule change proposed / answered / applied / withdrawn, delivery cancelled, dispute opened ("Payout is paused while the dispute is reviewed."), dispute resolved, payout update, request cancelled.
 
 Marketplace (user can switch off): request published, new offer, offer updated (including "Proposal expired: It was not answered in time. Nothing was reserved or charged."), proposal response reminder, "New on your route" (route alert), "A traveler can carry your parcel", "A parcel fits your trip".
 

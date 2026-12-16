@@ -8,7 +8,7 @@ question is no longer worth asking.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -20,7 +20,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.deals.models import Deal, DealEvent
-from apps.deals.tests.phase4_factories import enable_mock_rail
+from apps.deals.tests.phase4_factories import enable_mock_rail, freeze_at
 from apps.deals.timeline import deal_timeline
 from apps.discovery.tests.support import activate_marketplace
 from apps.finance.jobs import PermanentJobError, run_job
@@ -45,6 +45,10 @@ pytestmark = pytest.mark.usefixtures("simulated_stripe")
 ARRIVED = JourneyLegProgress.Kind.ARRIVED
 DEPARTED = JourneyLegProgress.Kind.DEPARTED
 AT_PORT = JourneyLegProgress.Kind.AT_PORT
+
+
+def instant(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def client_for(user) -> APIClient:
@@ -146,7 +150,8 @@ class ProgressRulesTests(ProgressWorld, TestCase):
     def test_the_second_leg_can_depart_without_the_first_arriving(self):
         assert self.report(self.second, DEPARTED).status_code == 201
         assert self.code(self.report(self.first, ARRIVED)) == "progress_out_of_order"
-        assert self.report(self.second, ARRIVED).status_code == 201
+        with freeze_at(self.second.depart_at + timedelta(seconds=1)):
+            assert self.report(self.second, ARRIVED).status_code == 201
 
     def test_at_the_port_is_for_a_sea_leg_only(self):
         response = self.report(self.first, AT_PORT)
@@ -170,18 +175,6 @@ class ProgressRulesTests(ProgressWorld, TestCase):
         assert first.json()["id"] == again.json()["id"]
         assert JourneyLegProgress.objects.count() == 1
         assert DealEvent.objects.filter(kind=DealEvent.Kind.TRAVELER_PROGRESS).count() == 1
-
-    def test_more_than_a_day_early_is_refused_with_the_time_it_opens(self):
-        self.go_back_in_time(-48)  # the legs now depart in two days
-        response = self.report(self.first, DEPARTED)
-
-        assert response.status_code == 409
-        assert self.code(response) == "progress_too_early"
-        assert response.json()["available_at"]
-
-    def test_a_day_before_is_accepted(self):
-        self.go_back_in_time(-23)  # departs in 23 hours
-        assert self.report(self.first, DEPARTED).status_code == 201
 
     def test_only_the_owner_reports(self):
         stranger = client_for(self.sender)
@@ -221,6 +214,97 @@ class ProgressRulesTests(ProgressWorld, TestCase):
         ).status_code == 403
 
 
+class ProgressWindowTests(ProgressWorld, TestCase):
+    """Departure opens 3 hours before planned departure; arrival after it."""
+
+    def setUp(self):
+        self.build_progress_world(with_deals=False)
+        self.at = self.now + timedelta(days=1)
+
+    def place(self, leg, depart_at):
+        JourneyLeg.objects.filter(pk=leg.pk).update(
+            depart_at=depart_at, arrive_at=depart_at + timedelta(hours=2)
+        )
+        leg.refresh_from_db()
+
+    def report_at(self, leg, kind):
+        with freeze_at(self.at):
+            return self.report(leg, kind)
+
+    def progress_at(self):
+        with freeze_at(self.at):
+            return self.traveler_client.get(
+                reverse("journeys-progress", args=(self.journey.pk,))
+            ).json()
+
+    def assert_too_early(self, response, *, opens_at):
+        assert response.status_code == 409
+        assert response.json()["code"] == "progress_too_early"
+        assert response.json()["available_at"] == opens_at.isoformat()
+
+    def test_departed_is_refused_just_before_three_hours_before_departure(self):
+        self.place(self.first, self.at + timedelta(hours=3, seconds=1))
+        self.assert_too_early(
+            self.report_at(self.first, DEPARTED),
+            opens_at=self.at + timedelta(seconds=1),
+        )
+
+    def test_departed_is_accepted_exactly_three_hours_before_departure(self):
+        self.place(self.first, self.at + timedelta(hours=3))
+        assert self.report_at(self.first, DEPARTED).status_code == 201
+
+    def test_departed_is_accepted_inside_the_window(self):
+        self.place(self.first, self.at + timedelta(hours=3) - timedelta(seconds=1))
+        assert self.report_at(self.first, DEPARTED).status_code == 201
+
+    def test_arrived_is_refused_just_before_planned_departure(self):
+        self.place(self.first, self.at + timedelta(seconds=1))
+        self.assert_too_early(
+            self.report_at(self.first, ARRIVED),
+            opens_at=self.at + timedelta(seconds=1),
+        )
+
+    def test_arrived_is_accepted_at_planned_departure(self):
+        self.place(self.first, self.at)
+        assert self.report_at(self.first, ARRIVED).status_code == 201
+
+    def test_arrived_is_accepted_after_planned_departure(self):
+        self.place(self.first, self.at - timedelta(seconds=1))
+        assert self.report_at(self.first, ARRIVED).status_code == 201
+
+    def test_the_progress_read_reports_each_kinds_opening_time(self):
+        self.place(self.first, self.at + timedelta(hours=3))
+        first = self.progress_at()["legs"][0]
+        actions = {row["kind"]: row for row in first["next_actions"]}
+
+        assert instant(actions[DEPARTED]["available_at"]) == self.at
+        assert actions[DEPARTED]["can_report_now"] is True
+        assert instant(actions[ARRIVED]["available_at"]) == self.at + timedelta(
+            hours=3
+        )
+        assert actions[ARRIVED]["can_report_now"] is False
+
+    def test_the_progress_read_is_closed_before_the_window(self):
+        self.place(self.first, self.at + timedelta(hours=3, seconds=1))
+        first = self.progress_at()["legs"][0]
+        actions = {row["kind"]: row for row in first["next_actions"]}
+
+        assert instant(actions[DEPARTED]["available_at"]) == self.at + timedelta(
+            seconds=1
+        )
+        assert actions[DEPARTED]["can_report_now"] is False
+        assert actions[ARRIVED]["can_report_now"] is False
+
+    def test_the_progress_read_opens_arrived_at_departure(self):
+        self.place(self.first, self.at)
+        first = self.progress_at()["legs"][0]
+        actions = {row["kind"]: row for row in first["next_actions"]}
+
+        assert actions[DEPARTED]["can_report_now"] is True
+        assert actions[ARRIVED]["can_report_now"] is True
+        assert instant(actions[ARRIVED]["available_at"]) == self.at
+
+
 # ---------------------------------------------------------------------------
 # Effects: fan-out, the deal row, retraction
 # ---------------------------------------------------------------------------
@@ -234,7 +318,7 @@ def deal_row(deal: Deal) -> dict:
 class ProgressEffectsTests(ProgressWorld, TestCase):
     def setUp(self):
         self.build_progress_world()
-        self.go_back_in_time(72)
+        self.go_back_in_time(80)
 
     def events(self, deal, kind=DealEvent.Kind.TRAVELER_PROGRESS):
         return list(DealEvent.objects.filter(deal=deal, kind=kind))
@@ -310,7 +394,7 @@ class ProgressEffectsTests(ProgressWorld, TestCase):
 class ProgressRetractionTests(ProgressWorld, TestCase):
     def setUp(self):
         self.build_progress_world()
-        self.go_back_in_time(72)
+        self.go_back_in_time(80)
 
     def test_a_report_can_be_retracted_and_history_stays(self):
         row = self.report(self.first, DEPARTED).json()["id"]

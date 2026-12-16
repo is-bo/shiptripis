@@ -129,8 +129,6 @@ def resolved_notifications(user, *, at=None):
     rows = rows.alias(_progress_kind=KeyTextTransform("progress_kind", "payload")).alias(
         _owned_deal=Exists(deals),
         _payment=Exists(deals.filter(activity_q("active"), sender=user, funded_at__isnull=True)),
-        _arrival=Exists(deals.filter(sender=user, delivery_confirmed_at__isnull=True,
-                                    arrival_reports__status="pending_confirmation").filter(activity_q("active"))),
         _rating=Exists(rateable),
         _dispute=Exists(disputable),
         _recipient=Exists(deals.filter(sender=user, funded_at__isnull=False,
@@ -155,7 +153,6 @@ def resolved_notifications(user, *, at=None):
             then=Q(_leg_reported=True) | Q(_leg_superseded=True),
         ),
         When(channel="journey.schedule_change_proposed", then=~Q(_awaiting_answer=True)),
-        When(channel="deal.arrival_reported", then=~Q(_arrival=True)),
         When(channel__in=["rating.required", "rating.prompt"], then=~Q(_rating=True)),
         When(channel="dispute.action_required", then=~Q(_dispute=True)),
         When(channel="recipient.required", then=~Q(_recipient=True)),
