@@ -35,7 +35,7 @@ from apps.finance.tests.factories import (
     open_mock_checkout,
     pay_order_with_mock,
 )
-from apps.matching.v1_services import accept_offer, counter_offer, create_sender_offer
+from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.notifications.models import Notification
 from apps.parcels.services import cancel_delivery_request
 
@@ -83,7 +83,7 @@ class LivePublicationTests(TestCase):
         assert payload["parcel_id"] == deal.delivery_request_id
         assert payload["journey_id"] == deal.journey_id
 
-    def test_proposal_counter_accept_publish_only_after_commit_and_replay_is_quiet(self):
+    def test_proposal_and_accept_publish_only_after_commit_and_replay_is_quiet(self):
         scenario = build_scenario(prefix="f4-offer")
         with self.captureOnCommitCallbacks(execute=True):
             offer = scenario.propose()
@@ -99,20 +99,11 @@ class LivePublicationTests(TestCase):
         assert rows[0].payload["journey_id"] == scenario.journey.pk
 
         with self.captureOnCommitCallbacks(execute=True):
-            child = counter_offer(
-                pending_offer=offer, actor=scenario.traveler,
-                traveler_reward_eur_cents=2_100,
-            )
-        rows = self._rows("offer.updated")
-        self._assert_counterparty(rows, scenario, scenario.traveler)
-        assert rows[0].payload["offer_id"] == child.pk
-
-        with self.captureOnCommitCallbacks(execute=True):
-            deal = accept_offer(pending_offer=child, actor=scenario.sender).deal
-            accept_offer(pending_offer=child, actor=scenario.sender)
+            deal = accept_offer(pending_offer=offer, actor=scenario.traveler).deal
+            accept_offer(pending_offer=offer, actor=scenario.traveler)
         rows = self._rows("offer.accepted")
         assert len(rows) == 1
-        self._assert_counterparty(rows, scenario, scenario.sender)
+        self._assert_counterparty(rows, scenario, scenario.traveler)
         self._assert_deal_ids(rows[0].payload, deal)
 
     def test_rolled_back_proposal_never_publishes(self):
@@ -134,7 +125,6 @@ class LivePublicationTests(TestCase):
         losing_offer = create_sender_offer(
             sender=winner.sender, delivery_request=winner.delivery_request,
             journey=loser.journey, start_leg_id=loser.leg.pk, end_leg_id=loser.leg.pk,
-            traveler_reward_eur_cents=2_000,
         )
         with self.captureOnCommitCallbacks(execute=True):
             winner.accept()
@@ -149,7 +139,7 @@ class LivePublicationTests(TestCase):
 
     def test_grace_expiry_emits_neutral_refresh_once(self):
         scenario = build_scenario(prefix="f4-expiry")
-        deal = scenario.accept()
+        deal = scenario.accept_with_balance_due()
         with self.captureOnCommitCallbacks(execute=True):
             for _ in range(2):
                 release_pending_deal_reservation(deal_id=deal.pk, reason="payment_grace_expired")
@@ -161,7 +151,7 @@ class LivePublicationTests(TestCase):
 
     def test_pending_deal_cancellation_notifies_the_other_party_once(self):
         scenario = build_scenario(prefix="f4-cancel")
-        deal = scenario.accept()
+        deal = scenario.accept_with_balance_due()
         with self.captureOnCommitCallbacks(execute=True):
             cancel_pending_deal(deal_id=deal.pk, actor_id=scenario.sender.pk)
             cancel_pending_deal(deal_id=deal.pk, actor_id=scenario.sender.pk)
@@ -188,7 +178,7 @@ class LivePublicationTests(TestCase):
 
     def test_payment_failure_and_refund_carry_authoritative_resource_ids(self):
         scenario = build_scenario(prefix="f4-payment")
-        deal = scenario.accept()
+        deal = scenario.accept_with_balance_due()
         order = scenario.balance_order()
         attempt = open_mock_checkout(order)
         with self.captureOnCommitCallbacks(execute=True):
@@ -268,7 +258,7 @@ class LivePublicationTests(TestCase):
 
     def test_one_payment_capture_gives_each_party_one_notice(self):
         scenario = build_scenario(prefix="f4-capture")
-        scenario.accept()
+        scenario.accept_with_balance_due()
         order = scenario.balance_order()
         with self.captureOnCommitCallbacks(execute=True):
             pay_order_with_mock(self.client, order)

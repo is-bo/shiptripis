@@ -203,6 +203,24 @@ class Scenario:
         self.delivery_request.refresh_from_db()
         return self.deal
 
+    def accept_with_balance_due(self, boost_eur_cents: int = 500) -> Deal:
+        """Accept with a Boost, the only thing left to pay after acceptance (FP).
+
+        For tests of a deal still waiting for its balance: grace expiry, a
+        pending cancellation, a failed or a captured balance payment.
+        """
+
+        from apps.boosts.services import set_boost_intent
+
+        set_boost_intent(
+            delivery_request_id=self.delivery_request.pk,
+            actor_id=self.sender.pk,
+            amount_eur_cents=boost_eur_cents,
+        )
+        deal = self.accept()
+        assert deal.status == Deal.Status.PAYMENT_REQUIRED, deal.status
+        return deal
+
 
 def build_scenario(
     *,

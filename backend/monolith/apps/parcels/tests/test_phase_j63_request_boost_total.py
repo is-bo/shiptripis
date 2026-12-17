@@ -1,18 +1,16 @@
-"""J6.3 — the request pricing quote states the Boost-inclusive total.
+"""J6.3, fixed price: the request's pricing states the Boost-inclusive total.
 
 What is being defended:
 
-**The posting screen's total is the Deal's total.** A €30.00 reward with a
-€5.00 Boost owes €43.75, not €37.50. The quote publishes `chosen_terms` --
-Traveler total, Boost fee and the sender's Boost-inclusive total -- built by the
-same functions an Offer projection and acceptance use, so request quote, Offer
-and Deal state one set of numbers.
+**The request's total is the Deal's total.** A €20.00 fixed reward with a €5.00
+Boost owes €31.25, not €25.00. The request pricing publishes `chosen_terms` --
+traveler total, Boost fee and the sender's Boost-inclusive total -- built by the
+same functions an Offer projection and acceptance use, so request, Offer and
+Deal state one set of numbers.
 
-**The old fields keep their meaning.** `chosen_economics.sender_total_minor` is
-still the base total and the `boost` block is unchanged.
-
-**The deposit ceiling is the same total.** The draft quote's deposit
-`maximum_eur_cents` is the figure creation enforces.
+**A Boost never reprices what was paid.** The posting payment (`price`,
+`payment`) stays the fixed reward plus fee; the Boost and its fee are the only
+thing a sender can still owe after acceptance.
 
 **Committed means frozen.** Once a Deal exists, the request's pricing reports the
 Deal's terms, not the request's Boost column (which funding clears) or a later
@@ -20,8 +18,6 @@ Admin rate.
 """
 
 from __future__ import annotations
-
-from unittest.mock import patch
 
 import pytest
 
@@ -42,10 +38,6 @@ from apps.matching.tests.test_phase_j61_offer_boost_projection import (
     latest_offer,
     propose,
 )
-from apps.parcels.models import DeliveryRequest
-
-# Imported as a module so pytest does not collect J2PostingTests a second time.
-from apps.parcels.tests import test_j2_posting as j2
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -72,175 +64,119 @@ def pricing(user, request_id: int):
     return response.data
 
 
-@patch("apps.core.redis_bus.publish_after_commit")
-class DraftQuoteTotalsTests(TestCase):
-    setUp = j2.J2PostingTests.setUp
-    _photo = j2.J2PostingTests._photo
-    _payload = j2.J2PostingTests._payload
-    _create = j2.J2PostingTests._create
-    _draft_quote = j2.J2PostingTests._draft_quote
+def boost(scenario, amount: int) -> None:
+    set_boost_intent(
+        delivery_request_id=scenario.delivery_request.pk,
+        actor_id=scenario.sender.pk,
+        amount_eur_cents=amount,
+    )
 
-    def _quote(self, **overrides) -> dict:
-        response = self._draft_quote(**overrides)
-        assert response.status_code == 200, response.data
-        return response.data
 
-    def test_zero_boost_total_is_the_base_total(self, _publish):
-        data = self._quote(chosen_reward_eur_cents=3_000)
+class SavedRequestTotalsTests(TestCase):
+    def setUp(self):
+        enable_mock_rail()
+        self.scenario = build_scenario(prefix="j63t")
+
+    def _pricing(self) -> dict:
+        return pricing(self.scenario.sender, self.scenario.delivery_request.pk)
+
+    def test_without_a_boost_the_total_is_the_paid_price(self):
+        data = self._pricing()
 
         terms = data["chosen_terms"]
         assert terms["terms_status"] == "provisional"
         assert terms["currency"] == "EUR"
         assert terms["boost_economics_version"] == "additive_commission_v2"
         assert money(terms) == {
-            "traveler_reward_minor": 3_000,
-            "platform_fee_minor": 750,
-            "sender_total_minor": 3_750,
+            "traveler_reward_minor": 2_000,
+            "platform_fee_minor": 500,
+            "sender_total_minor": 2_500,
             "boost_amount_minor": 0,
             "boost_traveler_bonus_minor": 0,
             "boost_platform_fee_minor": 0,
-            "traveler_total_minor": 3_000,
-            "sender_total_with_boost_minor": 3_750,
+            "traveler_total_minor": 2_000,
+            "sender_total_with_boost_minor": 2_500,
         }
-        assert data["deposit"]["maximum_eur_cents"] == 3_750
+        assert data["price"]["economics"]["sender_total_minor"] == 2_500
+        assert data["payment"]["amount_eur_cents"] == 2_500
+        assert data["payment"]["outstanding_eur_cents"] == 0
 
-    def test_a_boost_is_in_the_travelers_total_and_the_senders_total(self, _publish):
-        data = self._quote(chosen_reward_eur_cents=3_000, boost_eur_cents=500)
+    def test_a_boost_is_in_both_totals_and_never_in_the_paid_price(self):
+        boost(self.scenario, 500)
+        data = self._pricing()
 
         assert money(data["chosen_terms"]) == {
-            "traveler_reward_minor": 3_000,
-            "platform_fee_minor": 750,
-            "sender_total_minor": 3_750,
+            "traveler_reward_minor": 2_000,
+            "platform_fee_minor": 500,
+            "sender_total_minor": 2_500,
             "boost_amount_minor": 500,
             "boost_traveler_bonus_minor": 500,
             "boost_platform_fee_minor": 125,
             # the whole Boost goes to the Traveler
-            "traveler_total_minor": 3_500,
-            # 3000 + 750 + 500 + 125: the figure the Deal will freeze
-            "sender_total_with_boost_minor": 4_375,
+            "traveler_total_minor": 2_500,
+            # 2000 + 500 + 500 + 125: the figure the Deal will freeze
+            "sender_total_with_boost_minor": 3_125,
         }
-        # Old fields keep their meaning: base economics, and the Boost block.
-        assert data["chosen_economics"]["sender_total_minor"] == 3_750
         assert data["boost"]["boost_eur_cents"] == 500
-        assert data["boost"]["total_offered_reward_eur_cents"] == 3_500
-        # The ceiling is the whole obligation, Boost and fee counted once.
-        assert data["deposit"]["maximum_eur_cents"] == 4_375
-        # The recommendation stays on the recommended base total.
-        assert (
-            data["deposit"]["recommendation_basis_eur_cents"]
-            == data["recommended_economics"]["sender_total_minor"]
-        )
+        assert data["boost"]["total_offered_reward_eur_cents"] == 2_500
+        # The posting payment is the fixed price alone.
+        assert data["price"]["economics"]["sender_total_minor"] == 2_500
+        assert data["payment"]["amount_eur_cents"] == 2_500
 
-    def test_no_chosen_reward_states_no_total(self, _publish):
-        data = self._quote(boost_eur_cents=500)
-
-        assert data["chosen_terms"]["terms_status"] == "unavailable"
-        assert all(data["chosen_terms"][field] is None for field in MONEY)
-        assert data["deposit"]["maximum_eur_cents"] is None
-
-    def test_a_different_boost_rate_rounds_the_fee_up_and_the_base_rate_is_separate(
-        self, _publish
-    ):
+    def test_a_different_boost_rate_rounds_the_fee_up(self):
         set_boost_commission(1_500)
-        data = self._quote(chosen_reward_eur_cents=3_001, boost_eur_cents=777)
+        boost(self.scenario, 777)
 
-        terms = data["chosen_terms"]
-        # Base: ceil(3001 x 25%) = 751. Boost: ceil(777 x 15%) = ceil(116.55).
-        assert terms["platform_fee_minor"] == 751
+        terms = self._pricing()["chosen_terms"]
+        # Base fee unchanged; Boost: ceil(777 x 15%) = ceil(116.55).
+        assert terms["platform_fee_minor"] == 500
         assert terms["boost_platform_fee_minor"] == 117
-        assert terms["traveler_total_minor"] == 3_001 + 777
-        assert terms["sender_total_with_boost_minor"] == 3_001 + 751 + 777 + 117
-        assert data["deposit"]["maximum_eur_cents"] == 4_646
+        assert terms["traveler_total_minor"] == 2_000 + 777
+        assert terms["sender_total_with_boost_minor"] == 2_000 + 500 + 777 + 117
 
-    def test_changing_the_reward_or_the_boost_moves_the_totals(self, _publish):
-        first = self._quote(chosen_reward_eur_cents=3_000, boost_eur_cents=500)
-        reward = self._quote(chosen_reward_eur_cents=4_000, boost_eur_cents=500)
-        boost = self._quote(chosen_reward_eur_cents=4_000, boost_eur_cents=1_000)
-        removed = self._quote(chosen_reward_eur_cents=4_000, boost_eur_cents=0)
-
-        totals = [
-            (
-                q["chosen_terms"]["traveler_total_minor"],
-                q["chosen_terms"]["sender_total_with_boost_minor"],
-                q["deposit"]["maximum_eur_cents"],
+    def test_changing_the_boost_moves_the_totals(self):
+        totals = []
+        for amount in (500, 1_000, 0):
+            boost(self.scenario, amount)
+            terms = self._pricing()["chosen_terms"]
+            totals.append(
+                (terms["traveler_total_minor"], terms["sender_total_with_boost_minor"])
             )
-            for q in (first, reward, boost, removed)
-        ]
-        assert totals == [
-            (3_500, 4_375, 4_375),
-            (4_500, 5_625, 5_625),
-            (5_000, 6_250, 6_250),
-            (4_000, 5_000, 5_000),
-        ]
+        assert totals == [(2_500, 3_125), (3_000, 3_750), (2_000, 2_500)]
 
-    def test_an_admin_rate_change_reaches_a_fresh_quote(self, _publish):
-        before = self._quote(chosen_reward_eur_cents=3_000, boost_eur_cents=500)
+    def test_an_admin_boost_rate_change_reaches_the_boost_fee_only(self):
+        boost(self.scenario, 500)
+        before = self._pricing()
         set_boost_commission(1_000)
-        after = self._quote(chosen_reward_eur_cents=3_000, boost_eur_cents=500)
+        after = self._pricing()
 
         assert before["chosen_terms"]["boost_platform_fee_minor"] == 125
         assert after["chosen_terms"]["boost_platform_fee_minor"] == 50
-        assert after["chosen_terms"]["sender_total_with_boost_minor"] == 4_300
-
-    def test_the_draft_ceiling_is_the_one_creation_enforces(self, _publish):
-        # No Boost exists at creation (J7E): 3000 + 750 commission.
-        quote = self._quote(chosen_reward_eur_cents=3_000)
-        ceiling = quote["deposit"]["maximum_eur_cents"]
-        assert ceiling == 3_750
-
-        over = self._create(posting_deposit_eur_cents=ceiling + 1)
-        assert over.status_code in (400, 409), over.data
-        assert not DeliveryRequest.objects.exists()
-
-        created = self._create(posting_deposit_eur_cents=ceiling)
-        assert created.status_code == 201, created.data
-        request_id = created.data["id"]
-
-        saved = pricing(self.sender, request_id)
-        # Draft quote -> saved request: the same terms, the same ceiling.
-        assert money(saved["chosen_terms"]) == money(quote["chosen_terms"])
-        assert saved["chosen_terms"]["terms_status"] == "provisional"
-        assert saved["deposit"]["maximum_eur_cents"] == ceiling
-        deposit = client_for(self.sender).get(
-            reverse("finance-posting-deposit", args=[request_id])
-        )
-        assert deposit.status_code == 200, deposit.data
-        assert deposit.data["quote"]["maximum_eur_cents"] == ceiling
-
-    def test_a_boost_is_not_accepted_at_creation(self, _publish):
-        response = self._create(boost_eur_cents=800)
-
-        assert response.status_code == 400, response.data
-        assert "boost_eur_cents" in response.data
-        assert not DeliveryRequest.objects.exists()
+        assert after["chosen_terms"]["sender_total_with_boost_minor"] == 3_050
+        assert after["price"] == before["price"]
 
 
 class RequestOfferDealConsistencyTests(TestCase):
-    def test_request_quote_offer_and_deal_state_one_set_of_numbers(self):
+    def test_request_offer_and_deal_state_one_set_of_numbers(self):
         enable_mock_rail()
         set_boost_commission(2_500)
         scenario = build_scenario(prefix="j63c")
-        set_boost_intent(
-            delivery_request_id=scenario.delivery_request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=500,
-        )
+        boost(scenario, 500)
 
         quoted = pricing(scenario.sender, scenario.delivery_request.pk)
         request_terms = quoted["chosen_terms"]
         assert request_terms["terms_status"] == "provisional"
         assert request_terms["traveler_total_minor"] == 2_500
         assert request_terms["sender_total_with_boost_minor"] == 3_125
-        assert quoted["deposit"]["maximum_eur_cents"] == 3_125
 
-        # Request quote -> proposed Offer.
-        offer = propose(scenario, reward=quoted["chosen_reward_eur_cents"])
+        # Request -> proposed Offer: the fixed price, no reward chosen.
+        offer = propose(scenario)
         for field in TERMS_FIELDS:
             assert offer[field] == request_terms[field], field
         assert offer["sender_total_minor"] == request_terms["sender_total_minor"]
         assert offer["platform_fee_minor"] == request_terms["platform_fee_minor"]
 
-        # Offer -> Deal.
+        # Offer -> Deal, funded from the posting payment except the Boost.
         shown = latest_offer(scenario.traveler, offer["match"])
         response = accept(scenario.traveler, shown["id"], **confirmed(shown))
         assert response.status_code == 201, response.data
@@ -252,6 +188,8 @@ class RequestOfferDealConsistencyTests(TestCase):
             int(balance.amount_eur_cents)
             == request_terms["sender_total_with_boost_minor"]
         )
+        assert int(balance.credited_eur_cents) == request_terms["sender_total_minor"]
+        assert balance.outstanding_eur_cents == 625
 
         # Committed: the request pricing reports the frozen Deal, and a later
         # Admin rate change does not reach it.
@@ -268,16 +206,12 @@ class RequestOfferDealConsistencyTests(TestCase):
         assert funded["chosen_terms"]["terms_status"] == "frozen"
         assert money(funded["chosen_terms"]) == money(request_terms)
 
-    def test_a_rate_change_before_commitment_moves_quote_offer_and_deal_together(
+    def test_a_rate_change_before_commitment_moves_request_offer_and_deal_together(
         self,
     ):
         enable_mock_rail()
         scenario = build_scenario(prefix="j63r")
-        set_boost_intent(
-            delivery_request_id=scenario.delivery_request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=800,
-        )
+        boost(scenario, 800)
         match_id = propose(scenario)["match"]
         set_boost_commission(1_000)
 

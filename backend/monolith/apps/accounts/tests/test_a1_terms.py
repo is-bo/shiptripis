@@ -36,8 +36,6 @@ GOVERNED = (
     ("post", reverse("journeys-list-create")),
     ("post", reverse("journeys-publish", args=[1])),
     ("post", reverse("matches-propose-v1")),
-    ("post", reverse("offers-counter-v1", args=[1])),
-    ("post", reverse("offers-raise-v1", args=[1])),
     ("post", reverse("offers-accept", args=[1])),
     ("post", reverse("discovery-request-interest", args=[1])),
     ("post", reverse("ratings-submit", args=[1])),
