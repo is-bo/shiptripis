@@ -275,6 +275,9 @@ void main() {
 
     test('the new countries drive only where a road joins them', () {
       expect(driveIsAvailable('PT', 'ES'), isTrue);
+      expect(driveIsAvailable('NL', 'BE'), isTrue);
+      expect(driveIsAvailable('IT', 'CH'), isTrue);
+      expect(driveIsAvailable('BE', 'DZ'), isFalse);
       expect(driveIsAvailable('TN', 'DZ'), isTrue);
       expect(driveIsAvailable('US', 'CA'), isTrue);
       expect(driveIsAvailable('SA', 'AE'), isTrue);

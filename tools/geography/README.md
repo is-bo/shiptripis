@@ -222,6 +222,23 @@ back to the catalogue and never participates in matching. F2 adds only the
 reviewed ALG `Algiers` locality alias described above; airport identities,
 associations and matching mappings are unchanged.
 
+## Belgium, the Netherlands, Italy and Switzerland (2026-12-17)
+
+Four more GeoNames countries, built by the same patch command and rules:
+
+- **Parents:** Belgium's three regions (BRU, VLG, WAL; OurAirports' ten provinces are aliased to
+  them), the twelve Dutch provinces (GeoNames admin1 codes crosswalked), Italy's twenty regions
+  (crosswalked from GeoNames' 01 to 20) and the twenty-six cantons. The Netherlands' Caribbean parts
+  (AW, CW, SX, BQ) are not included.
+- **Airports:** 57 in, none left out. Overrides make BRU serve Brussels, MXP and LIN Milan, BGY
+  Bergamo, TRN Turin, VBS Brescia, TRS Trieste, VRN Verona, AOI Ancona, CRV Crotone and LUG Lugano.
+  CRL serves Charleroi, the town it is in.
+- **Names:** every region in Arabic from CLDR (prefixes removed, a few corrected), 229 towns in
+  Arabic and 96 French exonyms written by hand and checked against GeoNames' Arabic alternates
+  (dr5hn could not be fetched), English names for eight towns GeoNames spells locally, and all 56
+  airports with an IATA code.
+- **Counts** (regions/towns/airports): BE 3/1,735/5, NL 12/1,524/5, IT 20/10,051/42, CH 26/1,425/5.
+
 ## What ships in the release
 
 Downloads are still not committed as migrations, and the normalizer's raw

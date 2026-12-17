@@ -1683,6 +1683,404 @@
         "WY": "WY"
       },
       "excluded_geonames_admin1": []
+    },
+    "BE": {
+      "name": "Belgium",
+      "parents": {
+        "BRU": {
+          "name": "Brussels-Capital Region",
+          "iso_name": "Bruxelles-Capitale, Région de",
+          "type": "Region"
+        },
+        "VLG": {
+          "name": "Flemish Region",
+          "iso_name": "Vlaams Gewest",
+          "type": "Region"
+        },
+        "WAL": {
+          "name": "Walloon Region",
+          "iso_name": "wallonne, Région",
+          "type": "Region"
+        }
+      },
+      "geonames_admin1": {
+        "BRU": "BRU",
+        "VLG": "VLG",
+        "WAL": "WAL"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "NL": {
+      "name": "Netherlands",
+      "parents": {
+        "DR": {
+          "name": "Drenthe",
+          "iso_name": "Drenthe",
+          "type": "Province"
+        },
+        "FL": {
+          "name": "Flevoland",
+          "iso_name": "Flevoland",
+          "type": "Province"
+        },
+        "FR": {
+          "name": "Friesland",
+          "iso_name": "Fryslân",
+          "type": "Province"
+        },
+        "GE": {
+          "name": "Gelderland",
+          "iso_name": "Gelderland",
+          "type": "Province"
+        },
+        "GR": {
+          "name": "Groningen",
+          "iso_name": "Groningen",
+          "type": "Province"
+        },
+        "LI": {
+          "name": "Limburg",
+          "iso_name": "Limburg",
+          "type": "Province"
+        },
+        "NB": {
+          "name": "North Brabant",
+          "iso_name": "Noord-Brabant",
+          "type": "Province"
+        },
+        "NH": {
+          "name": "North Holland",
+          "iso_name": "Noord-Holland",
+          "type": "Province"
+        },
+        "OV": {
+          "name": "Overijssel",
+          "iso_name": "Overijssel",
+          "type": "Province"
+        },
+        "UT": {
+          "name": "Utrecht",
+          "iso_name": "Utrecht",
+          "type": "Province"
+        },
+        "ZE": {
+          "name": "Zeeland",
+          "iso_name": "Zeeland",
+          "type": "Province"
+        },
+        "ZH": {
+          "name": "South Holland",
+          "iso_name": "Zuid-Holland",
+          "type": "Province"
+        }
+      },
+      "geonames_admin1": {
+        "01": "DR",
+        "02": "FR",
+        "03": "GE",
+        "04": "GR",
+        "05": "LI",
+        "06": "NB",
+        "07": "NH",
+        "09": "UT",
+        "10": "ZE",
+        "11": "ZH",
+        "15": "OV",
+        "16": "FL"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "IT": {
+      "name": "Italy",
+      "parents": {
+        "21": {
+          "name": "Piedmont",
+          "iso_name": "Piemonte",
+          "type": "Region"
+        },
+        "23": {
+          "name": "Aosta Valley",
+          "iso_name": "Valle d'Aosta",
+          "type": "Autonomous region"
+        },
+        "25": {
+          "name": "Lombardy",
+          "iso_name": "Lombardia",
+          "type": "Region"
+        },
+        "32": {
+          "name": "Trentino-South Tyrol",
+          "iso_name": "Trentino-Alto Adige",
+          "type": "Autonomous region"
+        },
+        "34": {
+          "name": "Veneto",
+          "iso_name": "Veneto",
+          "type": "Region"
+        },
+        "36": {
+          "name": "Friuli Venezia Giulia",
+          "iso_name": "Friuli Venezia Giulia",
+          "type": "Autonomous region"
+        },
+        "42": {
+          "name": "Liguria",
+          "iso_name": "Liguria",
+          "type": "Region"
+        },
+        "45": {
+          "name": "Emilia-Romagna",
+          "iso_name": "Emilia-Romagna",
+          "type": "Region"
+        },
+        "52": {
+          "name": "Tuscany",
+          "iso_name": "Toscana",
+          "type": "Region"
+        },
+        "55": {
+          "name": "Umbria",
+          "iso_name": "Umbria",
+          "type": "Region"
+        },
+        "57": {
+          "name": "Marche",
+          "iso_name": "Marche",
+          "type": "Region"
+        },
+        "62": {
+          "name": "Lazio",
+          "iso_name": "Lazio",
+          "type": "Region"
+        },
+        "65": {
+          "name": "Abruzzo",
+          "iso_name": "Abruzzo",
+          "type": "Region"
+        },
+        "67": {
+          "name": "Molise",
+          "iso_name": "Molise",
+          "type": "Region"
+        },
+        "72": {
+          "name": "Campania",
+          "iso_name": "Campania",
+          "type": "Region"
+        },
+        "75": {
+          "name": "Apulia",
+          "iso_name": "Puglia",
+          "type": "Region"
+        },
+        "77": {
+          "name": "Basilicata",
+          "iso_name": "Basilicata",
+          "type": "Region"
+        },
+        "78": {
+          "name": "Calabria",
+          "iso_name": "Calabria",
+          "type": "Region"
+        },
+        "82": {
+          "name": "Sicily",
+          "iso_name": "Sicilia",
+          "type": "Autonomous region"
+        },
+        "88": {
+          "name": "Sardinia",
+          "iso_name": "Sardegna",
+          "type": "Autonomous region"
+        }
+      },
+      "geonames_admin1": {
+        "01": "65",
+        "02": "77",
+        "03": "78",
+        "04": "72",
+        "05": "45",
+        "06": "36",
+        "07": "62",
+        "08": "42",
+        "09": "25",
+        "10": "57",
+        "11": "67",
+        "12": "21",
+        "13": "75",
+        "14": "88",
+        "15": "82",
+        "16": "52",
+        "17": "32",
+        "18": "55",
+        "19": "23",
+        "20": "34"
+      },
+      "excluded_geonames_admin1": []
+    },
+    "CH": {
+      "name": "Switzerland",
+      "parents": {
+        "AG": {
+          "name": "Aargau",
+          "iso_name": "Aargau",
+          "type": "Canton"
+        },
+        "AI": {
+          "name": "Appenzell Innerrhoden",
+          "iso_name": "Appenzell Innerrhoden",
+          "type": "Canton"
+        },
+        "AR": {
+          "name": "Appenzell Ausserrhoden",
+          "iso_name": "Appenzell Ausserrhoden",
+          "type": "Canton"
+        },
+        "BE": {
+          "name": "Bern",
+          "iso_name": "Berne",
+          "type": "Canton"
+        },
+        "BL": {
+          "name": "Basel-Landschaft",
+          "iso_name": "Basel-Landschaft",
+          "type": "Canton"
+        },
+        "BS": {
+          "name": "Basel-Stadt",
+          "iso_name": "Basel-Stadt",
+          "type": "Canton"
+        },
+        "FR": {
+          "name": "Fribourg",
+          "iso_name": "Fribourg",
+          "type": "Canton"
+        },
+        "GE": {
+          "name": "Geneva",
+          "iso_name": "Genève",
+          "type": "Canton"
+        },
+        "GL": {
+          "name": "Glarus",
+          "iso_name": "Glarus",
+          "type": "Canton"
+        },
+        "GR": {
+          "name": "Graubünden",
+          "iso_name": "Graubünden",
+          "type": "Canton"
+        },
+        "JU": {
+          "name": "Jura",
+          "iso_name": "Jura",
+          "type": "Canton"
+        },
+        "LU": {
+          "name": "Lucerne",
+          "iso_name": "Luzern",
+          "type": "Canton"
+        },
+        "NE": {
+          "name": "Neuchâtel",
+          "iso_name": "Neuchâtel",
+          "type": "Canton"
+        },
+        "NW": {
+          "name": "Nidwalden",
+          "iso_name": "Nidwalden",
+          "type": "Canton"
+        },
+        "OW": {
+          "name": "Obwalden",
+          "iso_name": "Obwalden",
+          "type": "Canton"
+        },
+        "SG": {
+          "name": "St. Gallen",
+          "iso_name": "Sankt Gallen",
+          "type": "Canton"
+        },
+        "SH": {
+          "name": "Schaffhausen",
+          "iso_name": "Schaffhausen",
+          "type": "Canton"
+        },
+        "SO": {
+          "name": "Solothurn",
+          "iso_name": "Solothurn",
+          "type": "Canton"
+        },
+        "SZ": {
+          "name": "Schwyz",
+          "iso_name": "Schwyz",
+          "type": "Canton"
+        },
+        "TG": {
+          "name": "Thurgau",
+          "iso_name": "Thurgau",
+          "type": "Canton"
+        },
+        "TI": {
+          "name": "Ticino",
+          "iso_name": "Ticino",
+          "type": "Canton"
+        },
+        "UR": {
+          "name": "Uri",
+          "iso_name": "Uri",
+          "type": "Canton"
+        },
+        "VD": {
+          "name": "Vaud",
+          "iso_name": "Vaud",
+          "type": "Canton"
+        },
+        "VS": {
+          "name": "Valais",
+          "iso_name": "Valais",
+          "type": "Canton"
+        },
+        "ZG": {
+          "name": "Zug",
+          "iso_name": "Zug",
+          "type": "Canton"
+        },
+        "ZH": {
+          "name": "Zurich",
+          "iso_name": "Zürich",
+          "type": "Canton"
+        }
+      },
+      "geonames_admin1": {
+        "AG": "AG",
+        "AI": "AI",
+        "AR": "AR",
+        "BE": "BE",
+        "BL": "BL",
+        "BS": "BS",
+        "FR": "FR",
+        "GE": "GE",
+        "GL": "GL",
+        "GR": "GR",
+        "JU": "JU",
+        "LU": "LU",
+        "NE": "NE",
+        "NW": "NW",
+        "OW": "OW",
+        "SG": "SG",
+        "SH": "SH",
+        "SO": "SO",
+        "SZ": "SZ",
+        "TG": "TG",
+        "TI": "TI",
+        "UR": "UR",
+        "VD": "VD",
+        "VS": "VS",
+        "ZG": "ZG",
+        "ZH": "ZH"
+      },
+      "excluded_geonames_admin1": []
     }
   },
   "ourairports_region_aliases": {
@@ -1716,7 +2114,17 @@
     "CN-62": "CN-GS",
     "CN-63": "CN-QH",
     "CN-64": "CN-NX",
-    "CN-65": "CN-XJ"
+    "CN-65": "CN-XJ",
+    "BE-VAN": "BE-VLG",
+    "BE-VBR": "BE-VLG",
+    "BE-VLI": "BE-VLG",
+    "BE-VOV": "BE-VLG",
+    "BE-VWV": "BE-VLG",
+    "BE-WBR": "BE-WAL",
+    "BE-WHT": "BE-WAL",
+    "BE-WLG": "BE-WAL",
+    "BE-WLX": "BE-WAL",
+    "BE-WNA": "BE-WAL"
   },
   "source_time_zone_countries": [
     "US",
@@ -1756,6 +2164,50 @@
     "3602": [
       "4140963",
       "Washington Dulles International (municipality Dulles) -> Washington"
+    ],
+    "2155": [
+      "2800866",
+      "Brussels Airport (municipality Zaventem) -> Brussels"
+    ],
+    "4309": [
+      "2524881",
+      "Crotone Sant'Anna (municipality Isola di Capo Rizzuto) -> Crotone"
+    ],
+    "4340": [
+      "3173435",
+      "Milan Malpensa (municipality Ferno) -> Milan"
+    ],
+    "4345": [
+      "3173435",
+      "Milano Linate (municipality Segrate) -> Milan"
+    ],
+    "4341": [
+      "3182164",
+      "Bergamo Orio al Serio (municipality Orio al Serio) -> Bergamo"
+    ],
+    "4342": [
+      "3165524",
+      "Turin Airport (municipality Caselle Torinese) -> Turin"
+    ],
+    "4360": [
+      "3181554",
+      "Brescia Montichiari (municipality Montichiari) -> Brescia"
+    ],
+    "4361": [
+      "3165185",
+      "Trieste Airport (municipality Ronchi dei Legionari) -> Trieste"
+    ],
+    "4366": [
+      "3164527",
+      "Verona Villafranca (municipality Caselle) -> Verona"
+    ],
+    "4367": [
+      "3183089",
+      "Marche Airport (municipality Falconara Marittima) -> Ancona"
+    ],
+    "4502": [
+      "2659836",
+      "Lugano Airport (municipality Agno) -> Lugano"
     ]
   }
 }

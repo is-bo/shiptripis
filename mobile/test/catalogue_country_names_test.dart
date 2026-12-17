@@ -7,7 +7,8 @@ void main() {
   test('every catalogue country is named in the reader\'s language', () {
     const codes = [
       'DZ', 'FR', 'ES', 'DE', //
-      'GB', 'PT', 'TR', 'AE', 'CN', 'QA', 'SA', 'CA', 'US', 'MA', 'TN',
+      'GB', 'PT', 'TR', 'AE', 'CN', 'QA', 'SA', 'CA', 'US', 'MA', 'TN', //
+      'BE', 'NL', 'IT', 'CH',
     ];
     for (final locale in const [Locale('en'), Locale('fr'), Locale('ar')]) {
       final l = lookupL(locale);
@@ -22,6 +23,8 @@ void main() {
       'Royaume-Uni',
     );
     expect(countryDisplayName(lookupL(const Locale('ar')), 'MA'), 'المغرب');
+    expect(countryDisplayName(lookupL(const Locale('fr')), 'NL'), 'Pays-Bas');
+    expect(countryDisplayName(lookupL(const Locale('ar')), 'BE'), 'بلجيكا');
     expect(countryDisplayName(lookupL(const Locale('en')), 'ZZ'), 'ZZ');
   });
 }

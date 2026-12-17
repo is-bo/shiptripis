@@ -35,7 +35,7 @@ import '../../design/tokens.dart';
 import '../../domain/canonical_place.dart';
 import '../../l10n/app_localizations.dart';
 
-/// The fifteen countries the catalogue serves and the app offers.
+/// The nineteen countries the catalogue serves and the app offers.
 const _launchCountries = {
   'DZ',
   'FR',
@@ -52,6 +52,10 @@ const _launchCountries = {
   'US',
   'MA',
   'TN',
+  'BE',
+  'NL',
+  'IT',
+  'CH',
 };
 
 class CanonicalPlacePickerScreen extends ConsumerStatefulWidget {

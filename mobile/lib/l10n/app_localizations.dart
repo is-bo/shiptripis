@@ -4107,6 +4107,30 @@ abstract class L {
   /// **'Tunisia'**
   String get countryNameTunisia;
 
+  /// No description provided for @countryNameBelgium.
+  ///
+  /// In en, this message translates to:
+  /// **'Belgium'**
+  String get countryNameBelgium;
+
+  /// No description provided for @countryNameNetherlands.
+  ///
+  /// In en, this message translates to:
+  /// **'Netherlands'**
+  String get countryNameNetherlands;
+
+  /// No description provided for @countryNameItaly.
+  ///
+  /// In en, this message translates to:
+  /// **'Italy'**
+  String get countryNameItaly;
+
+  /// No description provided for @countryNameSwitzerland.
+  ///
+  /// In en, this message translates to:
+  /// **'Switzerland'**
+  String get countryNameSwitzerland;
+
   /// No description provided for @locationCountryQuestion.
   ///
   /// In en, this message translates to:

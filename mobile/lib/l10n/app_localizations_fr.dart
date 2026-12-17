@@ -2348,6 +2348,18 @@ class LFr extends L {
   String get countryNameTunisia => 'Tunisie';
 
   @override
+  String get countryNameBelgium => 'Belgique';
+
+  @override
+  String get countryNameNetherlands => 'Pays-Bas';
+
+  @override
+  String get countryNameItaly => 'Italie';
+
+  @override
+  String get countryNameSwitzerland => 'Suisse';
+
+  @override
   String get locationCountryQuestion => 'Quel pays ?';
 
   @override
