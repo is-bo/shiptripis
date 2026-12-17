@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Mobile UX redesign, phase 3: fixed-price offers, payments and handovers (2026-12-17)
+
+A traveler sees one request with what they earn and Accept or Decline; the sender sees what they paid
+and can withdraw. Payment screens show paid and left from the server, and paying for a parcel ends on
+"Your parcel is published". Pickup and delivery screens keep the parcel on top, explain each code
+error and end on a clear success that leads back to the trip. See the
+[phase record](PHASE_UX_REDESIGN.md).
+
 ## Mobile UX redesign, phase 2: trip dashboard, parcel workspace and delivery screen (2026-12-17)
 
 A trip opens on a dashboard: what it is carrying and earning, then Deliveries, Offers and Trip
