@@ -26,7 +26,7 @@ from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
 from apps.core.languages import CommunicationLanguage
-from apps.discovery.profiles import is_visible
+from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city
 from apps.locations.models import attach_served_mappings
 from apps.matching.find_travelers import name_seen_by
@@ -44,45 +44,30 @@ def _viewer_for(serializer_context) -> object | None:
     return getattr(request, "user", None)
 
 
-def _profiles_enabled(serializer_context) -> bool:
-    """The `profiles_enabled` switch, read once per response; closed if unreadable."""
-
-    if "profiles_enabled" not in serializer_context:
-        from apps.core.business_settings import NoActiveBusinessSettings
-        from apps.core.marketplace_policy import (
-            InvalidMarketplacePolicy,
-            marketplace_policy,
-        )
-
-        try:
-            enabled = marketplace_policy().discovery.profiles_enabled
-        except (NoActiveBusinessSettings, InvalidMarketplacePolicy):
-            enabled = False
-        serializer_context["profiles_enabled"] = enabled
-    return serializer_context["profiles_enabled"]
-
-
-def deal_counterparty(deal: Deal, viewer, *, profiles_enabled: bool) -> dict:
-    """The other party, as either projection may name them.
-
-    One helper for the list row and the detail. The public profile id is
-    published only while that profile is visible, so the client never links to
-    a profile the person endpoint would refuse.
-    """
+def deal_counterparty(deal: Deal, viewer) -> dict:
+    """The other party, as the list row and the detail both name them."""
 
     viewer_id = getattr(viewer, "id", None)
     member = deal.traveler if viewer_id == deal.sender_id else deal.sender
-    profile = getattr(member, "public_profile", None)
     return {
         "id": member.pk,
         "name": name_seen_by(viewer, member),
         "photo": public_photo(member),
-        "public_profile_id": (
-            str(profile.public_id)
-            if is_visible(profile, profiles_enabled=profiles_enabled)
-            else None
-        ),
     }
+
+
+def deal_counterparty_with_profile(deal: Deal, viewer, serializer_context) -> dict:
+    """The detail's counterparty, plus their public profile id while it is
+    visible, so the client never links to a profile the server would refuse."""
+
+    counterparty = deal_counterparty(deal, viewer)
+    member = deal.traveler if counterparty["id"] == deal.traveler_id else deal.sender
+    profile = getattr(member, "public_profile", None)
+    visible = is_visible(
+        profile, profiles_enabled=profiles_enabled_in(serializer_context)
+    )
+    counterparty["public_profile_id"] = str(profile.public_id) if visible else None
+    return counterparty
 
 
 def deal_parcel(deal: Deal) -> dict:
@@ -263,11 +248,7 @@ class DealSummarySerializer(serializers.ModelSerializer):
         return deal_delivery_city(deal)
 
     def get_counterparty(self, deal: Deal) -> dict:
-        return deal_counterparty(
-            deal,
-            _viewer_for(self.context),
-            profiles_enabled=_profiles_enabled(self.context),
-        )
+        return deal_counterparty(deal, _viewer_for(self.context))
 
     def get_parcel(self, deal: Deal) -> dict:
         return deal_parcel(deal)
@@ -356,10 +337,8 @@ class DealSerializer(serializers.ModelSerializer):
         return deal_delivery_city(deal)
 
     def get_counterparty(self, deal: Deal) -> dict:
-        return deal_counterparty(
-            deal,
-            _viewer_for(self.context),
-            profiles_enabled=_profiles_enabled(self.context),
+        return deal_counterparty_with_profile(
+            deal, _viewer_for(self.context), self.context
         )
 
     def get_parcel(self, deal: Deal) -> dict:

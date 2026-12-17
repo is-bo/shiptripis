@@ -78,6 +78,24 @@ def is_visible(profile: PublicProfile | None, *, profiles_enabled: bool) -> bool
     )
 
 
+def profiles_enabled_in(cache: dict) -> bool:
+    """The `profiles_enabled` switch, read once per response into `cache` (a
+    serializer context); closed when no readable policy is active."""
+
+    if "profiles_enabled" not in cache:
+        from apps.core.business_settings import NoActiveBusinessSettings
+        from apps.core.marketplace_policy import (
+            InvalidMarketplacePolicy,
+            marketplace_policy,
+        )
+
+        try:
+            cache["profiles_enabled"] = marketplace_policy().discovery.profiles_enabled
+        except (NoActiveBusinessSettings, InvalidMarketplacePolicy):
+            cache["profiles_enabled"] = False
+    return cache["profiles_enabled"]
+
+
 def visible_profiles() -> QuerySet:
     """Profiles anyone may see, with everything their card renders loaded."""
 
