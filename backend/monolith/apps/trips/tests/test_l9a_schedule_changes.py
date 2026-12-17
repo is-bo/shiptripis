@@ -552,7 +552,6 @@ class SmallChangeTests(ScheduleWorld, TestCase):
                 journey=flight_journey,
                 start_leg_id=leg.pk,
                 end_leg_id=leg.pk,
-                traveler_reward_eur_cents=3_000,
             )
 
         assert offer("l9a-before@example.com").status == Offer.Status.PENDING
@@ -854,7 +853,6 @@ class PendingOfferTests(ScheduleWorld, TestCase):
             journey=journey,
             start_leg_id=leg.pk,
             end_leg_id=leg.pk,
-            traveler_reward_eur_cents=3_000,
         )
 
         # No deal yet, so nothing waits: the new times apply at once.

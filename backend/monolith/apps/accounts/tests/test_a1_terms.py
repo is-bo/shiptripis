@@ -206,9 +206,10 @@ class GateTests(TestCase):
 class GuestPayerTests(TestCase):
     def setUp(self):
         _enable_mock()
-        scenario = build_scenario(prefix="terms-guest")
-        scenario.accept(reward_eur_cents=3_200)
+        scenario = build_scenario(prefix="terms-guest", reward_eur_cents=3_200)
+        scenario.accept_with_balance_due()
         order = scenario.balance_order()
+        self.order = order
         issued = create_guest_link(order_id=order.pk, actor_id=scenario.sender.pk, label="Aunt")
         self.link = issued.link
         self.api = reverse("finance-guest-checkout", args=[issued.token])
@@ -223,7 +224,7 @@ class GuestPayerTests(TestCase):
                 response = APIClient().post(self.api, body, format="json")
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.data["accept_terms"][0].code, code)
-        self.assertFalse(PaymentAttempt.objects.exists())
+        self.assertFalse(PaymentAttempt.objects.filter(order=self.order).exists())
         self.assertFalse(TermsAcceptance.objects.exists())
 
     def test_the_app_checkout_records_the_payer_once_for_the_link(self):
@@ -256,7 +257,7 @@ class GuestPayerTests(TestCase):
         body = missing.content.decode()
         self.assertIn("Tick this box to continue.", body)
         self.assertIn('value="aunt@example.com"', body)
-        self.assertFalse(PaymentAttempt.objects.exists())
+        self.assertFalse(PaymentAttempt.objects.filter(order=self.order).exists())
         self.assertFalse(TermsAcceptance.objects.exists())
 
     @override_settings(TRANSACTIONAL_EMAIL_ENABLED=True)

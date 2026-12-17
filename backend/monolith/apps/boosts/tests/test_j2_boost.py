@@ -211,8 +211,8 @@ class BoostIntentEditingTests(TestCase):
 
         state = boost_state(delivery_request=request, viewer_id=scenario.sender.pk)
         assert state["can_edit"] is False
-        assert _permitted_actions(request)["can_edit_boost"] is False
-        assert _permitted_actions(request)["can_cancel"] is True
+        assert _permitted_actions(request, deadline_passed=False)["can_edit_boost"] is False
+        assert _permitted_actions(request, deadline_passed=False)["can_cancel"] is True
         with self.assertRaises(BoostError) as caught:
             set_boost_intent(
                 delivery_request_id=request.pk,
@@ -231,8 +231,8 @@ class BoostIntentEditingTests(TestCase):
             )["can_edit"]
             is True
         )
-        assert _permitted_actions(request)["can_edit_boost"] is True
-        assert _permitted_actions(request)["can_cancel"] is True
+        assert _permitted_actions(request, deadline_passed=False)["can_edit_boost"] is True
+        assert _permitted_actions(request, deadline_passed=False)["can_cancel"] is True
         assert (
             set_boost_intent(
                 delivery_request_id=request.pk,
@@ -281,65 +281,6 @@ class BoostIntentEditingTests(TestCase):
                 amount_eur_cents=100,
             )["boost_eur_cents"]
             == 100
-        )
-
-    def test_lowering_a_boost_cannot_strand_a_deposit_already_committed(self):
-        """A deposit pre-pays a total; the total cannot shrink below it.
-
-        Without this, `apply_posting_deposit_credit` would credit only what the
-        balance owes and leave the difference discharging nothing -- neither
-        credited nor refunded, which is real money quietly stuck.
-        """
-
-        from apps.finance.models import PaymentOrder
-
-        scenario = build_scenario(prefix="bi7")
-        request = scenario.delivery_request
-        set_boost_intent(
-            delivery_request_id=request.pk,
-            actor_id=scenario.sender.pk,
-            amount_eur_cents=1_000,
-        )
-        request.refresh_from_db()
-        # Reward 2000 + 500 commission + boost 1000 + 250 boost commission.
-        # A real deposit is taken before publication, when no Boost can exist
-        # yet, so this one is written directly: the guard below must still
-        # hold for a deposit committed against a boosted total.
-        PaymentOrder.objects.create(
-            owner_id=scenario.sender.pk,
-            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            amount_eur_cents=3_750,
-            delivery_request_id=request.pk,
-        )
-
-        with self.assertRaises(BoostError) as caught:
-            set_boost_intent(
-                delivery_request_id=request.pk,
-                actor_id=scenario.sender.pk,
-                amount_eur_cents=0,
-            )
-        assert caught.exception.code == "boost_below_prepaid_deposit"
-        assert caught.exception.details()["deposit_eur_cents"] == 3_750
-
-        request.refresh_from_db()
-        assert request.boost_eur_cents == 1_000
-
-        # Raising it is always fine, and so is a cut the deposit still covers.
-        assert (
-            set_boost_intent(
-                delivery_request_id=request.pk,
-                actor_id=scenario.sender.pk,
-                amount_eur_cents=2_000,
-            )["boost_eur_cents"]
-            == 2_000
-        )
-        assert (
-            set_boost_intent(
-                delivery_request_id=request.pk,
-                actor_id=scenario.sender.pk,
-                amount_eur_cents=1_000,
-            )["boost_eur_cents"]
-            == 1_000
         )
 
     def test_only_the_sender_may_change_their_own_requests_boost(self):
@@ -423,7 +364,7 @@ class BoostFreezeTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         terms = deal.terms
 
         assert terms.boost_economics_version == "additive_commission_v2"
@@ -451,7 +392,7 @@ class BoostFreezeTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
 
         set_boost_commission(9_000)
 
@@ -468,7 +409,7 @@ class BoostFreezeTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        scenario.accept(reward_eur_cents=2_000)
+        scenario.accept()
 
         for attempt in (0, 100, 5_000):
             with self.assertRaises(BoostError) as caught:
@@ -488,7 +429,7 @@ class BoostFreezeTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         assert deal.terms.boost_commission_rate_bps == 1_000
         assert deal.terms.boost_platform_fee_minor == 80
         assert scenario.balance_order().amount_eur_cents == 3_380
@@ -506,7 +447,7 @@ class BoostLifetimeTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         pay_order_with_mock(self.client, scenario.balance_order())
 
         scenario.delivery_request.refresh_from_db()
@@ -530,7 +471,7 @@ class BoostLifetimeTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
 
         release_pending_deal_reservation(
             deal_id=deal.pk, reason="payment_grace_expired"
@@ -566,7 +507,7 @@ class BoostLifetimeTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         cancel_pending_deal(deal_id=deal.pk, actor_id=scenario.sender.pk)
 
         scenario.delivery_request.refresh_from_db()
@@ -632,7 +573,7 @@ class BoostAccountingTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         pay_order_with_mock(self.client, scenario.balance_order())
 
         # The Traveler is owed the reward plus the whole Boost.
@@ -674,7 +615,7 @@ class BoostAccountingTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         pay_order_with_mock(self.client, scenario.balance_order())
         money = read_deal_money(deal)
         assert money.collected_eur_cents == 3_500
@@ -682,7 +623,9 @@ class BoostAccountingTests(TestCase):
         quote = cancel_funded_deal(deal_id=deal.pk, actor_id=scenario.traveler.pk)
 
         refunded = sum(
-            PaymentRefund.objects.filter(order__deal_id=deal.pk)
+            PaymentRefund.objects.filter(
+                order__delivery_request_id=deal.delivery_request_id
+            )
             .exclude(status=PaymentRefund.Status.FAILED)
             .values_list("amount_eur_cents", flat=True)
         )
@@ -697,8 +640,7 @@ class BoostAccountingTests(TestCase):
     def test_a_zero_boost_creates_no_allocation_and_changes_no_total(self):
         enable_mock_rail()
         scenario = build_scenario(prefix="bac3")
-        deal = scenario.accept(reward_eur_cents=2_000)
-        pay_order_with_mock(self.client, scenario.balance_order())
+        deal = scenario.accept()
 
         assert deal.terms.boost_amount_minor == 0
         assert scenario.balance_order().amount_eur_cents == 2_500
@@ -728,7 +670,7 @@ class BoostConcurrencyTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
 
         with self.assertRaises(BoostError):
             set_boost_intent(
@@ -747,7 +689,7 @@ class BoostConcurrencyTests(TestCase):
             actor_id=scenario.sender.pk,
             amount_eur_cents=800,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         order = scenario.balance_order()
         attempt = pay_order_with_mock(self.client, order)
 

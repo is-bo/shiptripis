@@ -30,14 +30,13 @@ from apps.deals.tests.phase4_factories import (
     fund_scenario,
 )
 from apps.disputes.models import Dispute
-from apps.finance.models import PaymentAttempt, PaymentRefund, Payout
+from apps.finance.models import PaymentAttempt, PaymentRefund
 from apps.finance.services import (
     _enqueue_payment_failed_email,
     _enqueue_refund_status_email,
     create_guest_link,
-    ensure_posting_deposit_order,
 )
-from apps.finance.tests.factories import build_scenario
+from apps.finance.tests.factories import build_scenario, posting_order_for
 from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.notifications import outbox
 from apps.notifications.models import OutboundMessage
@@ -271,7 +270,7 @@ class ReopenedRequestTests(TestCase):
     def test_a_reopened_request_keeps_its_number_on_the_next_deal(self):
         scenario = build_scenario(prefix="l11a-reopen")
         number = scenario.delivery_request.tracking_number
-        first = scenario.accept()
+        first = scenario.accept_with_balance_due()
         cancelled = _client(scenario.sender).post(
             reverse("deals-cancel", args=[first.pk]), format="json"
         )
@@ -346,7 +345,6 @@ class PayloadTests(TestCase):
                 "journey_id": self.scenario.journey.pk,
                 "start_leg_id": quote.data["journey"]["start_leg_id"],
                 "end_leg_id": quote.data["journey"]["end_leg_id"],
-                "traveler_reward_eur_cents": 2_000,
             },
             format="json",
         )
@@ -361,12 +359,6 @@ class PayloadTests(TestCase):
     def test_deal_payment_order_payout_and_dispute_payloads_carry_it(self):
         deal = self.scenario.accept()
         order = self.scenario.balance_order()
-        Payout.objects.create(
-            deal=deal,
-            traveler=self.scenario.traveler,
-            amount_eur_cents=2_000,
-            method=Payout.Method.MANUAL,
-        )
         dispute = Dispute.objects.create(
             deal=deal,
             opened_by=self.scenario.sender,
@@ -418,9 +410,7 @@ class PayloadTests(TestCase):
 
     def test_the_deposit_order_names_the_request(self):
         scenario = build_scenario(prefix="l11a-deposit", open_request=False)
-        order = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request
-        )
+        order = posting_order_for(scenario.delivery_request)
         assert order.tracking_number == scenario.delivery_request.tracking_number
         response = _client(scenario.sender).get(
             reverse("finance-posting-deposit", args=[scenario.delivery_request.pk])
@@ -455,23 +445,11 @@ class ListQueryCountTests(TestCase):
     def test_each_touched_list_costs_the_same_for_one_row_or_two(self):
         scenario = build_scenario(prefix="l11a-count")
         deals = [scenario.accept()]
-        Payout.objects.create(
-            deal=deals[0],
-            traveler=scenario.traveler,
-            amount_eur_cents=2_000,
-            method=Payout.Method.MANUAL,
-        )
         one = {
             name: self._count(client, url)
             for name, (client, url) in self._lists(scenario).items()
         }
         deals.append(_second_deal(scenario))
-        Payout.objects.create(
-            deal=deals[1],
-            traveler=scenario.traveler,
-            amount_eur_cents=2_000,
-            method=Payout.Method.MANUAL,
-        )
         two = {
             name: self._count(client, url)
             for name, (client, url) in self._lists(scenario).items()
@@ -558,7 +536,7 @@ class EmailContextTests(TestCase):
 
         enable_mock_rail()
         scenario = build_scenario(prefix="l11a-mail-guest")
-        scenario.accept()
+        scenario.accept_with_balance_due()
         order = scenario.balance_order()
         issued = create_guest_link(order_id=order.pk, actor_id=scenario.sender.pk)
         attempt = PaymentAttempt.objects.create(
@@ -590,7 +568,7 @@ class EmailContextTests(TestCase):
 
         enable_mock_rail()
         scenario = build_scenario(prefix="l11a-mail-deposit", open_request=False)
-        order = ensure_posting_deposit_order(delivery_request=scenario.delivery_request)
+        order = posting_order_for(scenario.delivery_request)
         issued = create_guest_link(order_id=order.pk, actor_id=scenario.sender.pk)
         attempt = PaymentAttempt.objects.create(
             order=order,
@@ -662,7 +640,8 @@ class StaffSearchTests(TestCase):
         self.other.accept()
         self.other_number = self.other.delivery_request.tracking_number
         attempt = PaymentAttempt.objects.filter(
-            order__deal=self.deal, status=PaymentAttempt.Status.SUCCEEDED
+            order__delivery_request_id=self.deal.delivery_request_id,
+            status=PaymentAttempt.Status.SUCCEEDED,
         ).first()
         self.refund = PaymentRefund.objects.create(
             order=attempt.order,
@@ -702,7 +681,9 @@ class StaffSearchTests(TestCase):
     def test_detail_pages_name_the_parcel_in_their_heading(self):
         staff_login(self.client, self.operator)
         dispute = Dispute.objects.get(deal=self.deal)
-        payment = PaymentAttempt.objects.filter(order__deal=self.deal).first()
+        payment = PaymentAttempt.objects.filter(
+            order__delivery_request_id=self.deal.delivery_request_id
+        ).first()
         for url in (
             reverse("admin_console:deal-detail", args=[self.deal.pk]),
             reverse("admin_console:dispute-detail", args=[dispute.pk]),

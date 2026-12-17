@@ -18,7 +18,7 @@ from time import perf_counter
 import pytest
 
 from django.db import connection
-from django.test import Client, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -27,8 +27,7 @@ from rest_framework.test import APIClient
 from apps.chat.models import ChatMessage
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
-from apps.finance.models import PaymentOrder
-from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
+from apps.finance.tests.factories import ready_for_test_eur
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.v1_services import accept_offer
 from apps.notifications.models import Notification
@@ -56,12 +55,6 @@ class K4ReadPathBudgets(CanonicalOfferFixture, TestCase):
             pending_offer=self.propose(), actor=self.traveler
         )
         self.deal = accepted.deal
-        pay_order_with_mock(
-            Client(),
-            PaymentOrder.objects.get(
-                deal=self.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
-            ),
-        )
         self.deal.refresh_from_db()
         self.sender_client = _client(self.sender)
         self.traveler_client = _client(self.traveler)

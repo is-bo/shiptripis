@@ -8,6 +8,8 @@ had removed; there is now one average in the product.
 
 from __future__ import annotations
 
+import pytest
+
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -20,6 +22,8 @@ from apps.ratings.models import Rating
 from apps.ratings.tests.test_l13a_reviews import ReviewsWorld
 
 URL = reverse("ratings-mine-summary")
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class OwnRatingSummaryTests(ReviewsWorld, TestCase):

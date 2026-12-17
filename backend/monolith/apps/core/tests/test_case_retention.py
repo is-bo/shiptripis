@@ -54,8 +54,14 @@ pytestmark = pytest.mark.usefixtures("simulated_stripe")
 class CaseRetentionTests(TestCase):
     def setUp(self):
         self.world = build_scenario(prefix="case-retention")
-        self.deal = self.world.accept()
+        self.deal = self.world.accept_with_balance_due()
         self.order = self.world.balance_order()
+        # The fixed price's card capture is old news: these tests are about
+        # the 90-day case windows, not the 180-day chargeback window.
+        posting_age = timezone.now() - timedelta(days=400)
+        PaymentAttempt.objects.filter(
+            order__delivery_request_id=self.deal.delivery_request_id
+        ).update(succeeded_at=posting_age, updated_at=posting_age)
         self.now = timezone.now() + timedelta(days=91)
         self.cutoff = self.now - timedelta(days=90)
 
@@ -66,9 +72,13 @@ class CaseRetentionTests(TestCase):
         ParcelRequest.objects.filter(pk=self.deal.delivery_request_id).update(
             status="cancelled"
         )
-        PaymentOrder.objects.filter(pk=self.order.pk, status="pending").update(
-            status="cancelled", cancelled_at=at
-        )
+        PaymentOrder.objects.filter(
+            pk=self.order.pk,
+            status__in=(
+                PaymentOrder.Status.PENDING,
+                PaymentOrder.Status.PARTIALLY_PAID,
+            ),
+        ).update(status="cancelled", cancelled_at=at)
 
     def test_report_holds_chat_inbox_and_recipient_until_the_last_decision(self):
         recipient = DealRecipient.objects.create(

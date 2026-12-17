@@ -164,7 +164,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         offer = self.propose(parcel, journey, leg, leg)
         assert offer["status"] == Offer.Status.PENDING
         deal = self.accept(offer)
-        assert deal.status == Deal.Status.PAYMENT_REQUIRED
+        assert deal.status == Deal.Status.FUNDED
 
     # -- a no-show recorded by staff ----------------------------------------
 
@@ -212,17 +212,13 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
             problem.status == ShipmentProblem.Status.CLOSED
             and problem.closed_by_audit_id == audit.pk
         )
-        # A traveler no-show gives the sender everything back: the cash paid
-        # on the deal and the posting deposit that was credited to it.
-        on_deal = PaymentRefund.objects.filter(order__deal=deal).aggregate(
-            n=Sum("amount_eur_cents")
-        )["n"]
-        everything = PaymentRefund.objects.filter(order__owner=self.sender).aggregate(
-            n=Sum("amount_eur_cents")
-        )["n"]
-        assert on_deal and everything == deal.terms.sender_total_minor, (
-            on_deal,
-            everything,
+        # A traveler no-show gives the sender everything back: the posting
+        # payment that funded the deal is refunded in full, fee included.
+        refunded = PaymentRefund.objects.filter(
+            order__delivery_request_id=parcel.pk
+        ).aggregate(n=Sum("amount_eur_cents"))["n"]
+        assert refunded == deal.terms.sender_total_minor, (
+            refunded,
             deal.terms.sender_total_minor,
         )
 
