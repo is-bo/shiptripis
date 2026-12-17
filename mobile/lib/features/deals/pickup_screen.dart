@@ -613,7 +613,6 @@ class _PickupScreenState extends ConsumerState<PickupScreen> {
           },
         ),
       ],
-
     ];
   }
 
