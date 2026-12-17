@@ -286,10 +286,12 @@ class StaffRefundTests(PostingPaymentTestCase):
 
     def test_cumulative_dinar_refunds_match_the_original_charge(self):
         for rate in (280_000_000, 279_333_333):
-            for amounts in ((1, 999), (17, 202, 781)):
+            for parts in ((1,), (17, 202)):
                 capture = refundable_deposit(
-                    f"dzd-{rate}-{len(amounts)}", provider="chargily", rate=rate
+                    f"dzd-{rate}-{len(parts)}", provider="chargily", rate=rate
                 )
+                # The last refund takes the rest, so the parts add up to the charge.
+                amounts = (*parts, int(capture.amount_eur_cents) - sum(parts))
                 total = 0
                 for amount in amounts:
                     refund = self.refund(capture, amount)

@@ -21,6 +21,7 @@ from datetime import timedelta
 
 import pytest
 
+from django.db.models import Q
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -46,6 +47,7 @@ from apps.finance import jobs
 from apps.finance.models import (
     LedgerAccount,
     PaymentAttempt,
+    PaymentOrder,
     PaymentRefund,
     Payout,
     PayoutFundingAllocation,
@@ -107,9 +109,18 @@ def _money(
 
 
 def _refunds(deal_id: int) -> int:
+    """Refunds of the deal's balance order and of its parcel's posting payment."""
+
+    request_id = Deal.objects.values_list("delivery_request_id", flat=True).get(pk=deal_id)
     return int(
         sum(
-            PaymentRefund.objects.filter(order__deal_id=deal_id)
+            PaymentRefund.objects.filter(
+                Q(order__deal_id=deal_id)
+                | Q(
+                    order__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+                    order__delivery_request_id=request_id,
+                )
+            )
             .exclude(status=PaymentRefund.Status.FAILED)
             .values_list("amount_eur_cents", flat=True)
         )
@@ -252,13 +263,13 @@ class LateCancellationServiceTests(TestCase):
 class BoostedLateCancellationTests(TestCase):
     def test_the_boost_and_its_commission_go_back_to_the_sender(self):
         enable_mock_rail()
-        scenario = build_scenario(prefix="m4-boost")
+        scenario = build_scenario(prefix="m4-boost", reward_eur_cents=2_000)
         set_boost_intent(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=1_000,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         pay_order_with_mock(self.client, scenario.balance_order())
         wrapped = Phase4Scenario(base=scenario)
         record_recipient(wrapped)

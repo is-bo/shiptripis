@@ -236,7 +236,7 @@ class FundingTests(PostingPaymentTestCase):
     def test_the_credit_is_a_balanced_ledger_move_with_no_new_cash(self):
         posting = self._paid()
         clearing_before = ledger.account_balance(LedgerAccount.PROVIDER_CLEARING)
-        self.scenario.accept()
+        terms = self.scenario.accept().terms
 
         assert (
             ledger.account_balance(LedgerAccount.PROVIDER_CLEARING) == clearing_before
@@ -247,9 +247,16 @@ class FundingTests(PostingPaymentTestCase):
             )
             == 0
         )
-        assert ledger.account_balance(LedgerAccount.DEAL_FUNDS) == -int(
-            posting.paid_eur_cents
+        # Funded at acceptance: the credited funds are split at once into
+        # what the traveler and Wassla are owed, so nothing stays pooled.
+        assert ledger.account_balance(LedgerAccount.DEAL_FUNDS) == 0
+        assert ledger.account_balance(
+            LedgerAccount.TRAVELER_PAYABLE, user_id=self.scenario.traveler.pk
+        ) == -int(terms.traveler_reward_minor)
+        assert ledger.account_balance(LedgerAccount.PLATFORM_COMMISSION) == -int(
+            terms.platform_fee_minor
         )
+        assert int(terms.sender_total_minor) == int(posting.paid_eur_cents)
 
     def test_an_unpaid_request_cannot_be_proposed_even_if_open(self):
         from apps.finance.services import PostingPaymentMissing
@@ -287,7 +294,7 @@ class FundingTests(PostingPaymentTestCase):
         assert deal.status == Deal.Status.PAYMENT_REQUIRED
         assert balance.credited_eur_cents == posting.paid_eur_cents
         assert balance.outstanding_eur_cents == (
-            int(deal.terms.sender_total_minor) - int(posting.paid_eur_cents)
+            deal.terms.sender_total_with_boost_minor - int(posting.paid_eur_cents)
         )
         attempt = pay_order_with_mock(self.client, balance)
 
@@ -296,7 +303,7 @@ class FundingTests(PostingPaymentTestCase):
         assert deal.status == Deal.Status.FUNDED
         assert balance.outstanding_eur_cents == 0
         assert int(attempt.amount_eur_cents) == (
-            int(deal.terms.sender_total_minor) - int(posting.paid_eur_cents)
+            deal.terms.sender_total_with_boost_minor - int(posting.paid_eur_cents)
         )
 
 

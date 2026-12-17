@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import (
+    CREDITABLE_POSTING_STATUSES,
     PaymentAttempt,
     PaymentOrder,
     Payout,
@@ -72,11 +73,7 @@ def posting_payment_currency(delivery_request_id: int) -> str | None:
         PaymentAttempt.objects.filter(
             order__delivery_request_id=delivery_request_id,
             order__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            order__status__in=(
-                PaymentOrder.Status.PAID,
-                PaymentOrder.Status.REFUND_PENDING,
-                PaymentOrder.Status.PARTIALLY_REFUNDED,
-            ),
+            order__status__in=CREDITABLE_POSTING_STATUSES,
             status=PaymentAttempt.Status.SUCCEEDED,
             is_unapplied=False,
             succeeded_at__isnull=False,

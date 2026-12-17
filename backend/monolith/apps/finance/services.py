@@ -63,6 +63,7 @@ from .money import (
     require_positive_cents,
 )
 from .models import (
+    CREDITABLE_POSTING_STATUSES,
     HELD_PAYMENT,
     LIVE_CHECKOUT,
     OUTSTANDING,
@@ -630,7 +631,7 @@ def posting_payment_economics(delivery_request: DeliveryRequest) -> dict:
         PaymentOrder.objects.filter(
             delivery_request_id=delivery_request.pk,
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            status=PaymentOrder.Status.PAID,
+            status__in=CREDITABLE_POSTING_STATUSES,
         )
         .select_related("business_settings_version")
         .first()
@@ -762,11 +763,7 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
             owner_id=order.owner_id,
             delivery_request_id=order.delivery_request_id,
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            status__in=(
-                PaymentOrder.Status.PAID,
-                PaymentOrder.Status.REFUND_PENDING,
-                PaymentOrder.Status.PARTIALLY_REFUNDED,
-            ),
+            status__in=CREDITABLE_POSTING_STATUSES,
         )
         .exclude(pk__in=already_credited)
         .first()

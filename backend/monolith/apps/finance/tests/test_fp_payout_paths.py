@@ -284,7 +284,8 @@ class ChargilyFloorTests(PayoutPathCase):
 
         version = get_active_business_settings()
         policy = deepcopy(version.policy)
-        policy["payments"]["chargily"]["min_amount_dzd"] = 10_000_000
+        # Above the Boost balance (625 cents at 260 DZD/EUR), at the policy maximum.
+        policy["payments"]["chargily"]["min_amount_dzd"] = 1_000_000
         BusinessSettingsVersion.objects.filter(pk=version.pk).update(policy=policy)
 
         with override_settings(**CHARGILY):

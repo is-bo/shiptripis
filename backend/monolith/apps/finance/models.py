@@ -351,6 +351,10 @@ HELD_PAYMENT = (
     & Q(operational_resolution="")
 )
 
+#: A posting order whose price was paid: refunds of part of it are settled
+#: at acceptance, so pricing, the currency rule and the credit read the same set.
+CREDITABLE_POSTING_STATUSES = ("paid", "refund_pending", "partially_refunded")
+
 #: What the order must still account for before it collects again: a checkout
 #: that can still collect, or a held payment (G1).
 OUTSTANDING = LIVE_CHECKOUT | HELD_PAYMENT
