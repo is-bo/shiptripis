@@ -1258,14 +1258,30 @@ final attentionBadgesProvider = Provider.autoDispose<AttentionBadges>((ref) {
     for (final match in ref.watch(matchesProvider).value ?? const <Match>[])
       match.id: match,
   };
-  final parcels = <int>{};
-  final trips = <int>{};
+  final parcels = <String>{};
+  final trips = <String>{};
   for (final item in ref.watch(attentionProvider)) {
-    final key = item.dealId ?? item.matchId ?? item.requestId;
+    // Identity and travel questions are the traveler's; a bare request is
+    // always the member's own parcel.
+    if (item.reason == AttentionReason.kycRequired ||
+        item.reason == AttentionReason.progressQuestion) {
+      trips.add('${item.reason.name}${item.question?.legId ?? ''}');
+      continue;
+    }
+    final key = item.dealId != null
+        ? 'd${item.dealId}'
+        : item.matchId != null
+        ? 'm${item.matchId}'
+        : item.requestId != null
+        ? 'r${item.requestId}'
+        : null;
     if (key == null) continue;
     final deal = item.dealId == null ? null : deals[item.dealId];
     final match = item.matchId == null ? null : matches[item.matchId];
-    final isSender = deal?.isSender(accountId) ?? match?.isSender(accountId);
+    final isSender =
+        deal?.isSender(accountId) ??
+        match?.isSender(accountId) ??
+        (item.requestId != null ? true : null);
     if (isSender == null) continue;
     (isSender ? parcels : trips).add(key);
   }
