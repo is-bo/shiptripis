@@ -548,7 +548,10 @@ void main() {
       );
       expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
       expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
-      expect(find.text(l.offerHistoryTitle), findsOneWidget);
+      expect(
+        find.text(l.offerHistoryTitle, skipOffstage: false),
+        findsOneWidget,
+      );
 
       await tester.tap(find.widgetWithText(AppButton, l.offerDecline));
       await tester.pumpAndSettle();
