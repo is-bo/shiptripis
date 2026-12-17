@@ -1,7 +1,7 @@
 /// Phase J7D — payment success, return and completion, as the payer sees it.
 ///
 /// Every payment result in the app is now one visual system with different
-/// words: the deposit that publishes a request, a Deal balance paid in full or
+/// words: the posting payment that publishes a request, a Deal balance paid in full or
 /// in part, a payment someone else made, a return from the provider that is
 /// still being checked, a declined card, an abandoned checkout, and a payment
 /// opened long after it was settled. These tests hold the words, the figures'
@@ -29,7 +29,7 @@ import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/common/payment_result.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/features/requests/checkout_section.dart';
-import 'package:shiptrip/features/requests/deposit_screen.dart';
+import 'package:shiptrip/features/requests/posting_payment_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -176,7 +176,7 @@ Map<String, dynamic> _request({
   'handling_notes': '',
   'actual_weight_kg': '1.00',
   'declared_value_eur_cents': 5000,
-  'sender_proposed_reward_eur_cents': 3000,
+  'traveler_reward_eur_cents': 3000,
   'boost_eur_cents': 0,
   'total_offered_reward_eur_cents': 3000,
   'ready_window_start': '2026-10-01T09:00:00Z',
@@ -190,25 +190,26 @@ Map<String, dynamic> _request({
   'delivery_place': withRoute ? _place(22, 'Paris', 'FR') : null,
 };
 
-Map<String, dynamic> _depositState(
-  Map<String, dynamic> order, {
-  int maximum = 3500,
-}) => {
-  'timing_mode': 'posting_deposit',
-  'deposit_required': true,
+Map<String, dynamic> _price() => {
+  'currency': 'EUR',
+  'traveler_reward_eur_cents': 2800,
+  'economics': {
+    'traveler_reward_minor': 2800,
+    'commission_rate_bps': 2500,
+    'platform_fee_minor': 700,
+    'sender_total_minor': 3500,
+  },
+  'commission_rate_bps': 2500,
+  'pricing_version': 'v1',
+  'actual_weight_kg': '1.00',
+  'volumetric_weight_kg': '0.50',
+  'chargeable_weight_kg': '1.0',
+};
+
+Map<String, dynamic> _depositState(Map<String, dynamic> order) => {
   'request_status': order['status'] == 'paid' ? 'open' : 'awaiting_deposit',
   'order': order,
-  'quote': {
-    'amount_eur_cents': 500,
-    'recommended_eur_cents': 500,
-    'minimum_eur_cents': 300,
-    'maximum_eur_cents': maximum,
-    'percent_bps': 1000,
-    'min_eur_cents': 300,
-    'max_eur_cents': 700,
-    'estimated_sender_total_eur_cents': 3500,
-    'clamped': '',
-  },
+  'price': _price(),
 };
 
 Map<String, dynamic> _depositOrder({
@@ -342,9 +343,9 @@ Future<GoRouter> _pumpRouter(
             Scaffold(body: Text('request ${state.pathParameters['id']}')),
         routes: [
           GoRoute(
-            path: 'deposit',
-            name: Routes.requestDeposit,
-            builder: (_, state) => DepositScreen(
+            path: 'payment',
+            name: Routes.requestPayment,
+            builder: (_, state) => PostingPaymentScreen(
               requestId: int.parse(state.pathParameters['id']!),
             ),
           ),
@@ -389,43 +390,41 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('purpose-specific content', () {
-    test('a deposit that just published a request', () {
+    test('a posting payment that just published a request', () {
       final content = settledPaymentResult(
         l: _en,
         locale: _locale,
         order: _parse(_depositOrder()),
         justPaid: true,
         requestPublished: true,
-        currentObligation: Money.eurCents(3500),
       );
       expect(content.kind, PaymentResultKind.received);
       expect(content.title, 'Payment received');
       expect(content.eyebrow, _en.guestPurposeDeposit);
       expect(content.amount, Money.eurCents(500));
       expect(content.outcome, 'Your request is now published');
-      expect(content.nextStep, _en.payResultDepositNext);
-      expect(content.ledgerNote, _en.payResultDepositCredited);
-      // A deposit is not the delivery: nothing is "paid in full" yet.
-      expect(content.paidInFull, isFalse);
+      expect(content.nextStep, _en.payResultPaymentNext);
+      expect(content.ledgerNote, _en.payResultPaymentCoversTotal);
+      // The full price is paid before posting.
+      expect(content.paidInFull, isTrue);
       expect(content.lines, isEmpty);
     });
 
-    test('a deposit that covers the whole current obligation', () {
+    test('a posting payment note still names the Boost paid later', () {
       final content = settledPaymentResult(
         l: _en,
         locale: _locale,
         order: _parse(_depositOrder(amount: 3500)),
         justPaid: true,
         requestPublished: true,
-        currentObligation: Money.eurCents(3500),
       );
       expect(content.paidInFull, isTrue);
       expect(content.outcome, 'Your request is now published');
-      expect(content.ledgerNote, _en.payResultDepositCoversTotal);
-      // It must not promise that nothing can ever be due again.
+      expect(content.ledgerNote, _en.payResultPaymentCoversTotal);
       final note = content.ledgerNote!.toLowerCase();
       expect(note, isNot(contains('never')));
-      expect(note, contains('only the difference'));
+      expect(note, contains('boost'));
+      expect(note, contains('when a traveler accepts'));
     });
 
     test('a request that is not open is not announced as published', () {
@@ -578,7 +577,7 @@ void main() {
       final container = containerFor(backend);
       await pumpApp(
         tester,
-        const DepositScreen(requestId: 77),
+        const PostingPaymentScreen(requestId: 77),
         container: container,
         device: DeviceProfile.iphone,
       );
@@ -608,7 +607,7 @@ void main() {
       final backend = depositBackend(() => _depositState(_depositOrder()));
       await pumpApp(
         tester,
-        const DepositScreen(requestId: 77),
+        const PostingPaymentScreen(requestId: 77),
         container: containerFor(backend),
       );
       await _settle(tester);
@@ -621,16 +620,16 @@ void main() {
       tester,
     ) async {
       final backend = depositBackend(
-        () => _depositState(_depositOrder(amount: 3500), maximum: 3500),
+        () => _depositState(_depositOrder(amount: 3500)),
       );
       await pumpApp(
         tester,
-        const DepositScreen(requestId: 77),
+        const PostingPaymentScreen(requestId: 77),
         container: containerFor(backend),
       );
       await _settle(tester);
       expect(find.text('PAID IN FULL'), findsOneWidget);
-      expect(find.text(_en.payResultDepositCoversTotal), findsOneWidget);
+      expect(find.text(_en.payResultPaymentCoversTotal), findsOneWidget);
       expect(find.textContaining('€0.00'), findsNothing);
     });
 
@@ -645,7 +644,7 @@ void main() {
         );
       await pumpApp(
         tester,
-        const DepositScreen(requestId: 77),
+        const PostingPaymentScreen(requestId: 77),
         container: containerFor(backend),
       );
       await _settle(tester);
@@ -1043,12 +1042,12 @@ void main() {
       final router = await _pumpRouter(
         tester,
         container: containerFor(settledDeposit()),
-        initialLocation: '/requests/77/deposit',
+        initialLocation: '/requests/77/payment',
       );
       await _tap(tester, find.text('View request'));
       await tester.pumpAndSettle();
       expect(find.text('request 77'), findsOneWidget);
-      expect(find.byType(DepositScreen), findsNothing);
+      expect(find.byType(PostingPaymentScreen), findsNothing);
       // Popped, not pushed: there is no second copy of the request, and no
       // settled payment waiting one Back away.
       expect(router.canPop(), isFalse);
@@ -1061,9 +1060,9 @@ void main() {
         container: containerFor(settledDeposit()),
         initialLocation: '/start',
       );
-      unawaited(router.push('/requests/77/deposit'));
+      unawaited(router.push('/requests/77/payment'));
       await tester.pumpAndSettle();
-      expect(find.byType(DepositScreen), findsOneWidget);
+      expect(find.byType(PostingPaymentScreen), findsOneWidget);
 
       await _tap(tester, find.text('View request'));
       await tester.pumpAndSettle();
@@ -1071,14 +1070,14 @@ void main() {
       router.pop();
       await tester.pumpAndSettle();
       expect(find.text('start page'), findsOneWidget);
-      expect(find.byType(DepositScreen), findsNothing);
+      expect(find.byType(PostingPaymentScreen), findsNothing);
     });
 
     testWidgets('Back to Home goes home', (tester) async {
       await _pumpRouter(
         tester,
         container: containerFor(settledDeposit()),
-        initialLocation: '/requests/77/deposit',
+        initialLocation: '/requests/77/payment',
       );
       await _tap(tester, find.text('Back to Home'));
       await tester.pumpAndSettle();
@@ -1106,13 +1105,12 @@ void main() {
 
   group('localisation and layout', () {
     final results = <String, PaymentResultContent Function(L l, Locale loc)>{
-      'deposit': (l, loc) => settledPaymentResult(
+      'posting payment': (l, loc) => settledPaymentResult(
         l: l,
         locale: loc,
         order: _parse(_depositOrder(lastPaidBy: 'guest')),
         justPaid: true,
         requestPublished: true,
-        currentObligation: Money.eurCents(3500),
       ),
       'deal in full': (l, loc) => settledPaymentResult(
         l: l,
@@ -1237,7 +1235,7 @@ void main() {
           l.payResultCancelledTitle,
           l.payResultCancelledBody,
           l.payResultDealNext,
-          l.payResultDepositCoversTotal,
+          l.payResultPaymentCoversTotal,
           l.guestPayHandoffTitle,
           l.guestPayHandoffBody,
         ].join(' ').toLowerCase();

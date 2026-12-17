@@ -12,13 +12,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/route.dart';
-import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
 import 'package:shiptrip/domain/payment.dart';
 import 'package:shiptrip/features/common/payment_result.dart';
 import 'package:shiptrip/features/guest/guest_payment_sheet.dart';
 import 'package:shiptrip/features/requests/boost_screen.dart';
-import 'package:shiptrip/features/requests/deposit_screen.dart';
 import 'package:shiptrip/features/requests/discovery_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
@@ -126,14 +124,12 @@ void main() {
       expect(find.text(l.boostTravelerBonusLabel), findsOneWidget);
       expect(find.text(l.boostYourCostLabel), findsOneWidget);
 
-      // The card used to be headed "Remaining balance at delivery", to label
-      // the Boost alone "Traveler receives", to call Boost plus its fee the
-      // "Total sender cost", and to close with the deposit screen's paid-in-full
-      // notice. Four sentences about other money, on the Boost screen.
-      expect(find.text(l.depositRemainingBalance), findsNothing);
-      expect(find.text(l.pricingTravelerReceives), findsNothing);
-      expect(find.text(l.pricingTotalSenderCost), findsNothing);
-      expect(find.text(l.depositFullDepositNotice), findsNothing);
+      // The card names only the Boost: not the delivery total, the traveler's
+      // base reward, the sender's total or Wassla's commission on the parcel.
+      expect(find.text(l.postingPaymentTotal), findsNothing);
+      expect(find.text(l.moneyTravelerReceives), findsNothing);
+      expect(find.text(l.moneyYouPay), findsNothing);
+      expect(find.text(l.moneyPlatformFee), findsNothing);
     });
 
     testWidgets('base reward plus Boost is stated, not left to be worked out', (
@@ -510,41 +506,6 @@ void main() {
       expect(reads.length, lessThanOrEqualTo(2));
     });
   });
-
-  // -------------------------------------------------------------------------
-  // Deposit bounds
-  // -------------------------------------------------------------------------
-
-  testWidgets('a custom deposit under the floor is refused at the field', (
-    tester,
-  ) async {
-    await pumpApp(
-      tester,
-      const DepositScreen(requestId: 42),
-      container: containerFor(j6DepositBackend()),
-    );
-    await tester.pumpAndSettle();
-    final l = L.of(tester.element(find.byType(DepositScreen)));
-
-    await tester.ensureVisible(find.text(l.depositPresetCustom));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(l.depositPresetCustom));
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.byType(TextField).first);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '1.00');
-    await tester.pumpAndSettle();
-
-    // Was accepted locally and refused by the server a round trip later, as a
-    // failure snackbar with no connection to the field that caused it.
-    expect(
-      find.text(
-        l.depositBelowMinimum(Money.eurCents(300).format(const Locale('en'))),
-      ),
-      findsOneWidget,
-    );
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -606,26 +567,6 @@ FakeBackend j6BoostBackend({
         'has_expiry': false,
       },
       'history': history ?? <Object>[],
-    }),
-  );
-
-FakeBackend j6DepositBackend() => FakeBackend()
-  ..on(
-    'GET',
-    '/api/parcels/42/posting-deposit',
-    const FakeResponse(200, {
-      'timing_mode': 'posting_deposit',
-      'deposit_required': true,
-      'request_status': 'awaiting_deposit',
-      'quote': {
-        'amount_eur_cents': 500,
-        'currency': 'EUR',
-        'percent_bps': 1000,
-        'min_eur_cents': 300,
-        'max_eur_cents': 700,
-        'estimated_sender_total_eur_cents': 5000,
-        'clamped': '',
-      },
     }),
   );
 

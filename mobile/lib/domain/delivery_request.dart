@@ -4,9 +4,8 @@
 /// airport/DZD contract and are structurally empty of V1 fields; the client
 /// neither creates nor renders them as live requests.
 ///
-/// `senderProposedReward` is the sender's **posted intent**, not a price. The
-/// agreed price only exists once an Offer carries it. The two are kept
-/// separate here so no screen can accidentally present an intent as a deal.
+/// `travelerReward` is the fixed reward frozen when the request was paid for
+/// and posted.
 library;
 
 import '../core/money/money.dart';
@@ -119,7 +118,7 @@ class DeliveryRequest {
     this.widthCm,
     this.heightCm,
     this.declaredValue,
-    this.senderProposedReward,
+    this.travelerReward,
     this.boostEur,
     this.totalOfferedReward,
     this.createdAt,
@@ -149,9 +148,7 @@ class DeliveryRequest {
         widthCm: readDouble(json['width_cm']),
         heightCm: readDouble(json['height_cm']),
         declaredValue: Money.eurCentsOrNull(json['declared_value_eur_cents']),
-        senderProposedReward: Money.eurCentsOrNull(
-          json['sender_proposed_reward_eur_cents'],
-        ),
+        travelerReward: Money.eurCentsOrNull(json['traveler_reward_eur_cents']),
         boostEur: Money.eurCentsOrNull(json['boost_eur_cents']),
         totalOfferedReward: Money.eurCentsOrNull(
           json['total_offered_reward_eur_cents'],
@@ -205,8 +202,8 @@ class DeliveryRequest {
 
   final Money? declaredValue;
 
-  /// The sender's posted intent. Never an agreed price.
-  final Money? senderProposedReward;
+  /// The fixed reward the traveler receives, frozen at posting.
+  final Money? travelerReward;
 
   /// J2 additive boost reward.
   final Money? boostEur;

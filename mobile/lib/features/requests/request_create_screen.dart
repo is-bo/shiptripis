@@ -1,14 +1,13 @@
 /// Posting a delivery request.
 ///
 /// Four steps, in the order a sender actually thinks: where it goes, what it
-/// is, when it has to happen, and only then what they are willing to pay. Put
-/// the money first and every other answer gets bent to fit it.
+/// is, when it has to happen, and only then what it costs. Put the money first
+/// and every other answer gets bent to fit it.
 ///
-/// **There is no price on this screen and there cannot be one.** Pricing needs
-/// a journey to price against, and none exists yet — the pre-creation quote
-/// endpoint was retired and now answers 410. So the last field is a *proposal*,
-/// labelled as a starting point, and the real numbers appear in discovery
-/// where a candidate traveller gives them meaning.
+/// **The price is the server's fixed posting price.** The sender does not
+/// choose a reward or a payment amount: the last step shows what the traveler
+/// receives, Wassla's fee and the total, computed and frozen by the server. The
+/// full total is paid before the request is published.
 ///
 /// ## Validation, and why it is written this way (Phase 8F-B)
 ///
@@ -46,31 +45,16 @@
 ///   submitting, and a server field error moves to the owning step *and* says
 ///   so, in a notice, next to the marked field.
 ///
-/// ## There is no Boost on this screen (Phase J7A)
+/// ## There is no Boost on this screen
 ///
-/// Boost used to sit on the last step, as three chips under the offer. It was
-/// the wrong question at the wrong moment, and the reason is not cosmetic:
-/// before the request exists there is nothing to make more attractive, and a
-/// sender who wants a traveller to look harder can simply offer more. Two
-/// controls for "pay the traveller more", one of which also charges a separate
-/// fee, is a decision nobody should be asked to make about a parcel they have
-/// not posted yet.
-///
-/// So the offer step asks one question — how much are you offering — against
-/// the server's minimum and recommendation. A Boost is what a *published*
-/// request can be given later, when the sender has watched it sit unmatched;
-/// it lives on the request detail screen and on [BoostScreen].
-///
-/// The economics are untouched. J2's Boost is still extra reward the traveller
-/// receives in full with its own fee on top, and J6.1–J6.3's authoritative
-/// totals still come from the server. This phase changed *when* the question
-/// is asked, not what the answer costs. Creation simply omits `boost_eur_cents`
-/// from the body; the server's contract defaults it to zero.
+/// A Boost is what a *published* request can be given later, when the sender
+/// has watched it sit unmatched; it lives on the request detail screen and on
+/// [BoostScreen], and is paid when a traveler accepts. Creation sends no Boost
+/// field.
 library;
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
@@ -86,7 +70,6 @@ import '../../core/media/pick_guard.dart';
 import '../../core/media/pick_blocked_message.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/format/locale_formats.dart';
-import '../../core/money/money.dart';
 import '../../core/session/session.dart';
 import '../../core/session/token_store.dart' show randomUuid;
 import '../../core/time/clock.dart';
@@ -122,8 +105,7 @@ import 'request_quick_times.dart';
 String requestPricingFailureMessage(BuildContext context, ApiException error) {
   if (error.kind == ApiFailureKind.validation ||
       error.kind == ApiFailureKind.conflict) {
-    if (error.code != ApiErrorCode.rewardBelowMinimum &&
-        error.code != ApiErrorCode.routeInputsChanged &&
+    if (error.code != ApiErrorCode.routeInputsChanged &&
         error.code != ApiErrorCode.routePreflightMissing) {
       return L.of(context).stateUnexpectedBody;
     }
@@ -156,13 +138,6 @@ enum _SizePreset {
   final String? widthCm;
   final String? heightCm;
 }
-
-/// One press of `−` or `+` on the offer, in cents.
-///
-/// One euro, as `pricingIncrementStep` says out loud in all three languages.
-/// J7A moved where the control sits and how it is drawn; O2 made a press worth
-/// whole euros and a held press repeat it.
-const _rewardStepCents = 100;
 
 /// The server's own ceiling (`MAX_UPLOAD_BYTES`). Checked here as well so a
 /// 12 MB camera original is refused before it is pushed up a mobile uplink.
@@ -294,36 +269,12 @@ typedef RequestQuoteInputs = ({
   double? heightCm,
   DateTime readyWindowEnd,
   DateTime deadlineAt,
-  int? rewardCents,
 });
 
 bool requestQuoteIsCurrent(
   RequestQuoteInputs? quoted,
   RequestQuoteInputs? current,
 ) => quoted != null && quoted == current;
-
-/// Like [requestQuoteIsCurrent], but ignores the chosen reward.
-///
-/// Only the totals depend on the reward: the server's minimum, recommendation
-/// and deposit are priced from the route, the parcel and the timing (see
-/// `quote_posting_price`). So the band, the floor and the minimum check stay
-/// usable while a reward change is still being priced, instead of vanishing
-/// and pulling the screen up on every tap.
-bool requestQuoteBandIsCurrent(
-  RequestQuoteInputs? quoted,
-  RequestQuoteInputs? current,
-) =>
-    quoted != null &&
-    current != null &&
-    quoted.pickupPlaceId == current.pickupPlaceId &&
-    quoted.deliveryPlaceId == current.deliveryPlaceId &&
-    quoted.category == current.category &&
-    quoted.weightKg == current.weightKg &&
-    quoted.lengthCm == current.lengthCm &&
-    quoted.widthCm == current.widthCm &&
-    quoted.heightCm == current.heightCm &&
-    quoted.readyWindowEnd == current.readyWindowEnd &&
-    quoted.deadlineAt == current.deadlineAt;
 
 bool requestQuoteResponseMayApply({
   required int responseSequence,
@@ -357,7 +308,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     'width_cm',
     'height_cm',
     'declared_value_eur_cents',
-    'sender_proposed_reward_eur_cents',
     'title',
     'category',
     'handling_notes',
@@ -398,7 +348,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       'no_prohibited_goods',
       'declared_value_is_accurate',
       'customs_responsibilities_understood',
-      'sender_proposed_reward_eur_cents',
     ],
   };
 
@@ -411,7 +360,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   final _height = TextEditingController();
   final _declaredValue = TextEditingController();
   final _handlingNotes = TextEditingController();
-  final _reward = TextEditingController();
 
   /// One anchor per field that can carry an error, so an invalid field can be
   /// scrolled into view rather than merely coloured red somewhere off-screen.
@@ -500,10 +448,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   /// Set once the server has created the request, so its draft is not kept.
   bool _posted = false;
 
-  PostingPricingQuote? _pricingQuote;
+  PostingPrice? _pricingQuote;
   bool _pricingLoading = false;
   String? _pricingError;
-  Timer? _rewardDebounceTimer;
 
   /// Which request is the latest. A response from any earlier one is dropped,
   /// so a slow quote for €40.00 can never land after a quick one for €30.00 and
@@ -617,7 +564,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         widget.debugPricingSeed == null) {
       _draftStore.save(_snapshotDraft()).ignore();
     }
-    _rewardDebounceTimer?.cancel();
     _quoteCancel?.cancel();
     _title.dispose();
     _weight.dispose();
@@ -626,7 +572,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _height.dispose();
     _declaredValue.dispose();
     _handlingNotes.dispose();
-    _reward.dispose();
     _scroll.dispose();
     for (final node in _focusNodes.values) {
       node.dispose();
@@ -647,7 +592,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     _height.text = draft.height;
     _declaredValue.text = draft.declaredValue;
     _handlingNotes.text = draft.handlingNotes;
-    _reward.text = draft.reward;
     _fragile = draft.fragile;
     _restoreSizeChoice();
     _readyStart = draft.readyStart;
@@ -694,7 +638,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     height: _height.text,
     declaredValue: _declaredValue.text,
     handlingNotes: _handlingNotes.text,
-    reward: _reward.text,
     fragile: _fragile,
     readyStart: _readyStart,
     readyEnd: _readyEnd,
@@ -734,7 +677,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   }
 
   void _resetForm() {
-    _rewardDebounceTimer?.cancel();
     _quoteCancel?.cancel();
     setState(() {
       _restoredDraft = false;
@@ -748,7 +690,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       _height.clear();
       _declaredValue.clear();
       _handlingNotes.clear();
-      _reward.clear();
       _fragile = false;
       _sizePreset = null;
       _packedInBox = false;
@@ -942,7 +883,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         _height,
         _declaredValue,
         _handlingNotes,
-        _reward,
       ].every((controller) => controller.text.isEmpty);
 
   /// Everything wrong with [step] right now, keyed by server field name.
@@ -1032,21 +972,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           problems['customs_responsibilities_understood'] =
               l.validationRequired;
         }
-        final reward = _amountProblem(l, _reward);
-        if (reward != null) {
-          problems['sender_proposed_reward_eur_cents'] = reward;
-        } else if (_bandIsCurrent) {
-          final rewardCents = AppAmountField.centsOf(_reward) ?? 0;
-          final minCents = _pricingQuote!.minimumReward.minorUnits;
-          if (rewardCents < minCents) {
-            problems['sender_proposed_reward_eur_cents'] = l
-                .pricingBelowMinimumError(
-                  _pricingQuote!.minimumReward.format(
-                    Localizations.localeOf(context),
-                  ),
-                );
-          }
-        }
     }
     return problems;
   }
@@ -1131,7 +1056,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       cancelLabel: l.requestKeepRoute,
     );
     if (!mounted || !apply || !_canReceiveRoute || _busy) return;
-    _rewardDebounceTimer?.cancel();
     _quoteCancel?.cancel();
     _quoteSeq++;
     setState(() {
@@ -1252,46 +1176,15 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     });
   }
 
-  /// Picks a moment on the clock of [zone], and returns the instant that wall
-  /// time means there. Without a zone the phone's own clock stands in.
-  Future<void> _pickMoment({
-    required DateTime? current,
-    required DateTime? notBefore,
-    required String? zone,
-    required ValueChanged<DateTime> onPicked,
-  }) async {
-    final now = DateTime.now();
-    final floor = notBefore != null && notBefore.isAfter(now) ? notBefore : now;
-    final seed = current != null && current.isAfter(now) ? current : floor;
-    final initial = PlaceClock.wall(zone, seed.isBefore(floor) ? floor : seed);
-
-    final date = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: PlaceClock.today(zone, floor),
-      lastDate: PlaceClock.today(zone, now.add(const Duration(days: 365))),
+  Future<void> _pickReadyStart() async {
+    final value = await pickMomentInZone(
+      context,
+      current: _readyStart,
+      notBefore: null,
+      zone: _pickup?.timeZone,
     );
-    if (!mounted || date == null) return;
-
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (!mounted || time == null) return;
-
-    onPicked(
-      PlaceClock.instant(
-        zone,
-        DateTime(date.year, date.month, date.day, time.hour, time.minute),
-      ),
-    );
-  }
-
-  Future<void> _pickReadyStart() => _pickMoment(
-    current: _readyStart,
-    notBefore: null,
-    zone: _pickup?.timeZone,
-    onPicked: (value) => setState(() {
+    if (!mounted || value == null) return;
+    setState(() {
       _readyStart = value;
       if (_readyEnd != null && !_readyEnd!.isAfter(value)) {
         _readyEnd = null;
@@ -1300,28 +1193,36 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         'ready_window_start',
         'ready_window_end',
       ]);
-    }),
-  );
+    });
+  }
 
-  Future<void> _pickReadyEnd() => _pickMoment(
-    current: _readyEnd,
-    notBefore: _readyStart,
-    zone: _pickup?.timeZone,
-    onPicked: (value) => setState(() {
+  Future<void> _pickReadyEnd() async {
+    final value = await pickMomentInZone(
+      context,
+      current: _readyEnd,
+      notBefore: _readyStart,
+      zone: _pickup?.timeZone,
+    );
+    if (!mounted || value == null) return;
+    setState(() {
       _readyEnd = value;
       if (_deadline != null && _deadline!.isBefore(value)) {
         _deadline = null;
       }
       _errors = _errors.without(const ['ready_window_end', 'deadline_at']);
-    }),
-  );
+    });
+  }
 
-  Future<void> _pickDeadline() => _pickMoment(
-    current: _deadline,
-    notBefore: _readyEnd,
-    zone: _delivery?.timeZone,
-    onPicked: _applyDeadline,
-  );
+  Future<void> _pickDeadline() async {
+    final value = await pickMomentInZone(
+      context,
+      current: _deadline,
+      notBefore: _readyEnd,
+      zone: _delivery?.timeZone,
+    );
+    if (!mounted || value == null) return;
+    _applyDeadline(value);
+  }
 
   void _applyDeadline(DateTime value) {
     setState(() {
@@ -1604,11 +1505,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
             heightCm: inputs.heightCm,
             readyWindowEnd: inputs.readyWindowEnd,
             deadlineAt: inputs.deadlineAt,
-            chosenRewardEurCents: inputs.rewardCents,
-            // No Boost is offered before publication (J7A), so none is quoted
-            // for. The key is omitted rather than sent as zero; the server's
-            // creation contract defaults it, and an explicit zero would only
-            // say the sender declined something they were never shown.
             cancelToken: cancel,
           );
       if (!mounted) return;
@@ -1622,20 +1518,11 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         setState(() => _pricingLoading = false);
         return;
       }
-      var prefilled = false;
       setState(() {
         _pricingQuote = quote;
         _quotedInputs = inputs;
         _pricingLoading = false;
-        // If reward is empty, prefill with recommended
-        if (_reward.text.trim().isEmpty) {
-          _reward.text = quote.recommendedReward.editableString;
-          prefilled = true;
-        }
       });
-      // The prefill chose a reward, and a quote without a chosen reward has
-      // no totals. One follow-up read prices it; the server does the sums.
-      if (prefilled) unawaited(_fetchPricingQuote());
     } on ApiException catch (e) {
       if (!mounted || seq != _quoteSeq) return;
       setState(() {
@@ -1665,7 +1552,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
     final length = sized ? parseDecimalInput(_length.text) : null;
     final width = sized ? parseDecimalInput(_width.text) : null;
     final height = sized ? parseDecimalInput(_height.text) : null;
-    final reward = AppAmountField.centsOf(_reward);
     final readyEnd = _readyEnd;
     final deadline = _deadline;
     if (pickup == null ||
@@ -1675,8 +1561,7 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         deadline == null ||
         (sized && _length.text.trim().isNotEmpty && length == null) ||
         (sized && _width.text.trim().isNotEmpty && width == null) ||
-        (sized && _height.text.trim().isNotEmpty && height == null) ||
-        (_reward.text.trim().isNotEmpty && reward == null)) {
+        (sized && _height.text.trim().isNotEmpty && height == null)) {
       return null;
     }
     return (
@@ -1689,7 +1574,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       heightCm: height,
       readyWindowEnd: readyEnd,
       deadlineAt: deadline,
-      rewardCents: reward,
     );
   }
 
@@ -1697,51 +1581,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
   bool get _quoteIsCurrent =>
       _pricingQuote != null &&
       requestQuoteIsCurrent(_quotedInputs, _currentQuoteInputs());
-
-  /// True when the quote's band and deposit fit the form as it stands,
-  /// ignoring only the reward that is being adjusted.
-  bool get _bandIsCurrent =>
-      _pricingQuote != null &&
-      requestQuoteBandIsCurrent(_quotedInputs, _currentQuoteInputs());
-
-  /// Moves the offer by one step and prices it.
-  ///
-  /// The step is a whole euro. The floor is the server's minimum — pressing
-  /// `−` at the minimum leaves the value where it is rather than sending an
-  /// amount the server will refuse — and it is read from the band, which does
-  /// not change when the reward does.
-  void _adjustReward(int deltaCents) {
-    final currentCents =
-        AppAmountField.centsOf(_reward) ??
-        (_quoteIsCurrent
-            ? _pricingQuote?.recommendedReward.minorUnits
-            : null) ??
-        _rewardStepCents * 20;
-    final minCents =
-        (_bandIsCurrent ? _pricingQuote?.minimumReward.minorUnits : null) ??
-        _rewardStepCents;
-    final newCents = max(minCents, currentCents + deltaCents);
-    final text = Money.eurCents(newCents).editableString;
-    // Assigning `.text` collapses the selection to offset -1, which drops the
-    // caret to the head of the field. A sender holding `+` would watch their
-    // cursor jump to the front of the number they are adjusting.
-    _reward.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-    // The same path as typing, deliberately. A press is a keystroke here, not
-    // a discrete choice: holding `+` through five steps must move the field
-    // five times and read the price once.
-    _onRewardChanged(text);
-  }
-
-  void _onRewardChanged(String text) {
-    _onEdit(const ['sender_proposed_reward_eur_cents'])(text);
-    _rewardDebounceTimer?.cancel();
-    _rewardDebounceTimer = Timer(const Duration(milliseconds: 350), () {
-      if (mounted) _fetchPricingQuote();
-    });
-  }
 
   /// Says what is wrong, then puts the cursor on it.
   ///
@@ -1820,7 +1659,6 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
         widthCm: _sizeIsAsked ? parseDecimalInput(_width.text) : null,
         heightCm: _sizeIsAsked ? parseDecimalInput(_height.text) : null,
         declaredValueEurCents: AppAmountField.centsOf(_declaredValue) ?? 0,
-        senderProposedRewardEurCents: AppAmountField.centsOf(_reward) ?? 0,
         // Documents are named by their category, never by a title the field
         // kept from another category.
         title: documents
@@ -1855,13 +1693,13 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
       refreshVolatileState(ref);
       AppSnack.success(context, L.of(context).requestCreated);
 
-      // A request that owes a deposit is `awaiting_deposit`: it exists, but no
-      // traveller can see it. Sending the sender anywhere other than the
-      // deposit would leave them believing they had posted something.
+      // A request with a posting payment owed is `awaiting_deposit`: it
+      // exists, but no traveller can see it. Sending the sender anywhere other
+      // than the payment would leave them believing they had posted something.
       final id = '${created.request.id}';
       if (created.postingDeposit != null) {
         context.pushReplacementNamed(
-          Routes.requestDeposit,
+          Routes.requestPayment,
           pathParameters: {'id': id},
         );
       } else {
@@ -2758,12 +2596,9 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           icon: Icons.error_outline_rounded,
         ),
       ],
-      // The offer, and nothing else. There is no Boost here and there cannot
-      // be one: see the library comment. The whole section is about one
-      // number — what the sender is offering the traveller to carry this.
       SectionHeader(
-        title: l.pricingYourOfferLabel,
-        subtitle: l.requestProposedRewardHelp,
+        title: l.pricingFixedPriceTitle,
+        subtitle: l.pricingFixedPriceHelp,
       ),
       if (_pricingLoading && _pricingQuote == null)
         const Center(
@@ -2773,65 +2608,16 @@ class RequestCreateScreenState extends ConsumerState<RequestCreateScreen> {
           ),
         )
       else ...[
-        // The band the offer sits in, stated before the sender chooses rather
-        // than discovered by being refused. Both figures are the server's, and
-        // neither depends on the reward, so the band stays while one is being
-        // priced.
-        if (_bandIsCurrent) ...[
-          _OfferBand(
-            minimum: _pricingQuote!.minimumReward,
-            recommended: _pricingQuote!.recommendedReward,
-          ),
-          // The price band is priced from the parcel, not from the reward, so
-          // this note belongs with it and survives a reward change.
+        if (_pricingQuote != null) ...[
           if (_pricingQuote!.isPricedBySize) ...[
-            const SizedBox(height: AppSpace.sm),
             SizePricingNote(
               chargeableKg: _pricingQuote!.chargeableWeightKg,
               actualKg: _pricingQuote!.actualWeightKg,
             ),
+            const SizedBox(height: AppSpace.md),
           ],
-          const SizedBox(height: AppSpace.md),
-        ],
-
-        AppAmountStepper(
-          key: _anchor('sender_proposed_reward_eur_cents'),
-          focusNode: _focus('sender_proposed_reward_eur_cents'),
-          label: l.pricingYourOfferLabel,
-          // The section heading two lines above already says "Your offer".
-          labelVisible: false,
-          controller: _reward,
-          errorText: _errorFor(l, 'sender_proposed_reward_eur_cents'),
-          onChanged: _onRewardChanged,
-          decrementLabel: l.pricingDecrementStep,
-          incrementLabel: l.pricingIncrementStep,
-          onDecrement: () => _adjustReward(-_rewardStepCents),
-          onIncrement: () => _adjustReward(_rewardStepCents),
-        ),
-
-        // The typed amount is compared with the band's recommendation, so
-        // this note is instant and survives the quote refresh.
-        if (_bandIsCurrent &&
-            _errorFor(l, 'sender_proposed_reward_eur_cents') == null) ...[
-          if ((AppAmountField.centsOf(_reward) ?? 0) <
-              _pricingQuote!.recommendedReward.minorUnits)
-            InfoNotice(
-              message: l.pricingBelowRecommended,
-              tone: StatusTone.neutral,
-              icon: Icons.info_outline_rounded,
-            )
-          else
-            InfoNotice(
-              message: l.pricingCompetitive,
-              tone: StatusTone.good,
-              icon: Icons.check_circle_outline_rounded,
-            ),
-          const SizedBox(height: AppSpace.md),
-        ],
-
-        if (_pricingQuote != null)
           _PricingTotalsCard(quote: _pricingQuote!, isCurrent: _quoteIsCurrent),
-
+        ],
         if (_pricingError != null) ...[
           const SizedBox(height: AppSpace.sm),
           InfoNotice(
@@ -3229,174 +3015,35 @@ class _DimensionField extends StatelessWidget {
   );
 }
 
-/// The band the offer has to sit in: the server's minimum and its
-/// recommendation, side by side above the input.
+/// The fixed price the sender pays, as the server states it.
 ///
-/// Read-only on purpose. The recommendation is already in the field when the
-/// step opens, so these two are reference points rather than controls — what
-/// the sender may not go below, and what the server thinks will get carried.
-/// One sunken strip divided by a hairline rather than two bordered cards: this
-/// is supporting context for the number below it, not two more decisions.
-class _OfferBand extends StatelessWidget {
-  const _OfferBand({required this.minimum, required this.recommended});
-
-  final Money minimum;
-  final Money recommended;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final locale = Localizations.localeOf(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surfaceSunken,
-        borderRadius: AppRadius.rMd,
-        border: Border.all(color: c.hairline),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _OfferBandCell(
-                label: l.pricingMinimumLabel,
-                value: minimum.format(locale),
-                emphasised: false,
-              ),
-            ),
-            SizedBox(width: 1, child: ColoredBox(color: c.hairline)),
-            Expanded(
-              child: _OfferBandCell(
-                label: l.pricingRecommendedLabel,
-                value: recommended.format(locale),
-                emphasised: true,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OfferBandCell extends StatelessWidget {
-  const _OfferBandCell({
-    required this.label,
-    required this.value,
-    required this.emphasised,
-  });
-
-  final String label;
-  final String value;
-
-  /// The recommendation carries the brand colour; the minimum is a bound, not
-  /// a suggestion, and colouring both would recommend neither.
-  final bool emphasised;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return Semantics(
-      container: true,
-      label: label,
-      value: value,
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.md,
-            vertical: AppSpace.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: text.bodySmall?.copyWith(
-                  color: emphasised ? c.brandInk : c.textSecondary,
-                  fontWeight: emphasised ? FontWeight.w600 : null,
-                ),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                value,
-                style: text.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: emphasised ? c.brandInk : c.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// What the sender is about to owe for this offer, as the server states it
-/// (J6.3, narrowed by J7A).
-///
-/// Every figure is a `chosen_terms` field: the same terms, under the same
-/// names, that the Offer and the Deal will carry. Nothing here adds anything
-/// to anything — `travelerTotal` and `senderTotalWithBoost` are read verbatim,
-/// and they are the whole obligation whatever it is made of.
-///
-/// Three lines, always. A request being created carries no Boost (J7A), so
-/// there is no Boost bonus, no Boost fee and no split between a base reward
-/// and a total to print — and a card that could name a Boost here would be
-/// naming something the sender was never offered. The itemised Boost reading
-/// lives where a Boost can exist: the Boost screen, the Offer and the Deal.
-///
-/// While the form holds a reward the quote was not priced for, the old figures
-/// are dimmed, hidden from screen readers and marked as updating: a stale
-/// total must never read as this request's total.
+/// Every figure is the server's: the traveler's reward, Wassla's fee and the
+/// total (`economics`). Nothing here adds anything to anything.
 class _PricingTotalsCard extends StatelessWidget {
   const _PricingTotalsCard({required this.quote, required this.isCurrent});
 
-  final PostingPricingQuote quote;
+  final PostingPrice quote;
   final bool isCurrent;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final terms = quote.chosenTerms;
-
-    final lines = <MoneyLine>[];
-    if (terms.hasTotals) {
-      lines.add(
-        MoneyLine(label: l.moneyTravelerReceives, amount: terms.travelerTotal!),
-      );
-      if (terms.platformFee case final fee?) {
-        lines.add(MoneyLine(label: l.moneyPlatformFee, amount: fee));
-      }
-      lines.add(
-        MoneyLine.total(
-          label: l.moneyYouPay,
-          amount: terms.senderTotalWithBoost!,
-        ),
-      );
-    }
+    final lines = <MoneyLine>[
+      MoneyLine(label: l.moneyTravelerReceives, amount: quote.travelerReward),
+      MoneyLine(label: l.moneyPlatformFee, amount: quote.platformFee),
+      MoneyLine.total(label: l.moneyYouPay, amount: quote.senderTotal),
+    ];
 
     final figures = Column(
       key: const ValueKey('request-pricing-totals'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (lines.isNotEmpty)
-          MoneyBreakdown(title: l.moneyBreakdownTitle, lines: lines),
-        const SizedBox(height: AppSpace.sm),
-        AppCard(
-          child: DetailRow(
-            label: l.depositSectionTitle,
-            value: Text(
-              quote.deposit.recommendedDeposit.format(locale),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
+        MoneyBreakdown(title: l.moneyBreakdownTitle, lines: lines),
+        const SizedBox(height: AppSpace.md),
+        InfoNotice(
+          message: l.postingPaymentFullPriceNote,
+          tone: StatusTone.neutral,
+          icon: Icons.info_outline_rounded,
         ),
       ],
     );
@@ -3404,9 +3051,6 @@ class _PricingTotalsCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The bar's slot is always reserved, even while current: inserting it
-        // only while stale pushed the card and everything below it down by its
-        // own height on every keystroke.
         SizedBox(
           height: 2,
           child: isCurrent

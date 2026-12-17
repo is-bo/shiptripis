@@ -133,9 +133,9 @@
   "moneyPlatformFee": "Wassla fee",
   "moneyMinimumReward": "Minimum reward",
   "moneyTotal": "Total",
-  "moneyDepositPaid": "Deposit already paid",
-  "moneyDepositPaidFee": "Your deposit (counts toward Wassla's fee)",
-  "moneyDepositFeeNotice": "Your deposit was paid in {currency}, so it counts toward Wassla's service fee. Your traveler still receives their full price.",
+  "moneyDepositPaid": "Posting payment already paid",
+  "moneyDepositPaidFee": "Your payment (counts toward Wassla's fee)",
+  "moneyDepositFeeNotice": "Your payment was paid in {currency}, so it counts toward Wassla's service fee. Your traveler still receives their full price.",
   "@moneyDepositFeeNotice": {
     "placeholders": {
       "currency": {
@@ -143,7 +143,7 @@
       }
     }
   },
-  "moneyDepositRefundNotice": "{amount} of your deposit isn't needed. It is refunded to you in {currency} once this delivery is paid in full.",
+  "moneyDepositRefundNotice": "{amount} of your payment isn't needed. It is refunded to you in {currency} once this delivery is paid in full.",
   "@moneyDepositRefundNotice": {
     "placeholders": {
       "amount": {
@@ -194,7 +194,7 @@
   "deliveriesEmptyHistoryBody": "Completed and cancelled deliveries stay here.",
   "deliveriesEmptyAwaitingTitle": "You're all caught up",
   "deliveriesEmptyAwaitingBody": "Nothing is waiting on you.",
-  "requestStatusAwaitingDeposit": "Deposit unpaid",
+  "requestStatusAwaitingDeposit": "Payment needed",
   "requestStatusOpen": "Finding a traveler",
   "requestStatusMatched": "Matched",
   "requestStatusInTransit": "On the way",
@@ -281,19 +281,8 @@
   "sizePricingWhy": "Larger parcels take more luggage space.",
   "requestCreated": "Posted",
   "requestAlreadyCreated": "Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.",
-  "depositTitle": "Publish your request",
-  "depositExplainer": "Paid now to list your request. 100% credited toward your final delivery payment.",
-  "depositAmount": "Deposit",
-  "depositCreditedNote": "It's credited towards your final payment when a traveler accepts.",
-  "depositRefundNote": "If nobody takes it, or you cancel before accepting an offer, you get it back in full.",
-  "depositGuidanceTitle": "Deposit guidance",
-  "depositSuggestedTotal": "Wassla suggested total",
-  "depositWholeAmount": "Your total for this delivery",
+  "depositRefundNote": "It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.",
   "pricingUpdating": "Updating the price",
-  "depositRecommended": "Recommended deposit",
-  "depositMinimumAllowed": "Minimum deposit",
-  "depositGuidanceNote": "Wassla calculates the deposit from the suggested total and applies the current minimum and maximum. This is credit toward the final payment, not an extra fee.",
-  "depositPayAction": "Pay deposit and publish",
   "journeyTitle": "Journey",
   "journeyCreateTitle": "Add a journey",
   "journeyFrom": "From",
@@ -509,7 +498,7 @@
   "findTravelersWhyThisFits": "Why this trip fits",
   "findTravelersEmptyTitle": "No travelers going your way yet",
   "findTravelersEmptyBody": "Your request stays active. We’ll tell you as soon as somebody posts a trip along your route.",
-  "findTravelersIneligibleAwaitingDeposit": "Pay the posting deposit to publish this request.",
+  "findTravelersIneligibleAwaitingDeposit": "Pay to publish this request. Travelers can't see it yet.",
   "findTravelersIneligibleAlreadyMatched": "This parcel already has a traveler.",
   "findTravelersIneligibleClosed": "This request is closed.",
   "findTravelersIneligibleInProgress": "This parcel is already on its way.",
@@ -730,7 +719,7 @@
   "offerCannotAcceptTitle": "This offer can't be accepted yet",
   "offerPayoutCurrencySender": "The traveler hasn't chosen how to be paid yet, so this price can't be accepted. Try again a little later, or choose another traveler.",
   "offerFundingUnavailableSenderTitle": "Payment isn't possible for this traveler right now",
-  "offerFundingUnavailableSender": "Choose another traveler, or cancel your request to get your deposit back in full.",
+  "offerFundingUnavailableSender": "Choose another traveler, or cancel your request to get your full payment back.",
   "offerDepositRouteTraveler": "Wassla can't pay you for this parcel with your current payout choice, so this offer can't be accepted yet. Check your payout methods, or look at other parcels.",
   "offerPaymentsPaused": "Accepting offers is paused while payments are being set up. Please try again later.",
   "offerNoLongerFits": "The parcel or the trip changed, and they no longer fit together.",
@@ -1512,9 +1501,6 @@
   "requestCategoryElectronics": "Electronics",
   "requestCategoryClothing": "Clothing",
   "requestCategoryOther": "Something else",
-  "requestProposedReward": "What you propose to pay",
-  "requestProposedRewardHelp": "A starting point, not a price. Travelers can accept it or come back with a different amount.",
-  "requestRewardIsIntent": "This is what you proposed. The price is settled when a traveler accepts an offer.",
   "requestReviewTitle": "Check this over",
   "requestAckAllRequired": "Confirm all five before you post.",
   "requestDraftKept": "We kept what you entered last time.",
@@ -1526,13 +1512,12 @@
   "requestRouteNotRecorded": "Route not recorded",
   "requestMatchesSection": "Travelers you've approached",
   "requestNoMatchesYet": "You haven't proposed to anyone yet.",
-  "requestNotPublishedTitle": "Not published yet",
-  "requestAwaitingDepositNotice": "Travelers can't see this yet. Pay the deposit to publish it.",
+  "requestNotPublishedTitle": "Not published yet: pay to publish",
+  "requestAwaitingDepositNotice": "Travelers can't see this request until the full payment is made.",
   "requestFindTravelers": "Find travelers",
-  "requestPayDepositAction": "Pay deposit",
   "requestCancelAction": "Cancel request",
   "requestCancelConfirmTitle": "Cancel this request?",
-  "requestCancelConfirmBody": "It stops being visible to travelers. Any deposit you paid comes back to you.",
+  "requestCancelConfirmBody": "It stops being visible to travelers. Your full payment, Wassla's fee included, comes back to you.",
   "requestCancelled": "Request cancelled",
   "requestCancelNotCancellableBody": "A traveler is already matched with this request, so it can't be cancelled here.",
   "requestCancelViaDealBody": "This request has become a delivery. Cancel it from the delivery instead.",
@@ -1547,10 +1532,6 @@
   "requestNotFragile": "Standard handling",
   "requestFragileYes": "Handle with care",
   "requestTargetedNotice": "You addressed this request to one traveler. Nobody else can see it.",
-  "depositNotRequiredTitle": "No deposit needed",
-  "depositNotRequiredBody": "This request publishes without one. There is nothing to pay here.",
-  "depositClampedMin": "This is the smallest deposit we take.",
-  "depositClampedMax": "This is the largest deposit we take, whatever the parcel is worth.",
   "discoveryProposeBlocked": "We can't work out which part of this journey fits your parcel. Refresh and try again.",
   "discoveryBreakdownNote": "This is how the suggested amount adds up. Offer something different and the total moves with it.",
   "discoveryProposalSent": "Offer sent",
@@ -2188,53 +2169,6 @@
   "routeDriveMode": "Drive",
   "routeBasisSnapshot": "Frozen at booking",
   "routeBasisLive": "Live journey",
-  "pricingMinimumLabel": "Minimum price",
-  "pricingRecommendedLabel": "Recommended price",
-  "pricingYourOfferLabel": "Your offer",
-  "pricingBelowRecommended": "Below recommendation — travelers may take longer to accept.",
-  "pricingCompetitive": "Competitive offer — matches more quickly with travelers.",
-  "pricingBelowMinimumError": "Offer must be at least {amount}",
-  "@pricingBelowMinimumError": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "pricingTravelerReceives": "Traveler receives",
-  "pricingPlatformFee": "Wassla fee",
-  "pricingTotalSenderCost": "Total sender cost",
-  "pricingIncrementStep": "Increase by €1",
-  "pricingDecrementStep": "Decrease by €1",
-  "depositSectionTitle": "Posting deposit",
-  "depositPresetMin": "Minimum ({amount})",
-  "@depositPresetMin": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "depositPresetRecommended": "Recommended ({amount})",
-  "@depositPresetRecommended": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "depositPresetFull": "Pay in full ({amount})",
-  "@depositPresetFull": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "depositPresetCustom": "Custom",
-  "depositFullDepositNotice": "Your current amount is paid in full. If you increase the reward or Boost later, an additional balance may be due.",
-  "depositRemainingBalance": "Remaining balance at delivery",
-  "depositCustomAmountLabel": "Custom deposit amount",
   "boostSectionTitle": "Boost this request",
   "boostPresetNone": "No Boost (€0)",
   "boostPreset5": "+€5",
@@ -2314,7 +2248,7 @@
   "guestErrorRevokeBusy": "Someone is paying with this link right now, so it can’t be revoked.",
   "guestErrorRevoke": "We couldn’t revoke the link. Try again.",
   "guestErrorShare": "Sharing isn’t available right now. Copy the link instead.",
-  "guestPurposeDeposit": "Deposit for your request",
+  "guestPurposeDeposit": "Payment for your request",
   "guestPurposeRemaining": "Remaining delivery payment",
   "guestPurposeDelivery": "Delivery payment",
   "guestPurposeBoost": "Boost payment",
@@ -2326,10 +2260,10 @@
   "paymentUnderReviewTitle": "A payment is being checked",
   "paymentUnderReviewBody": "A payment for this order is being checked. Please don’t pay again. Check again for an update.",
   "paymentStatusRefreshFailed": "We couldn’t refresh the payment status. You’re seeing the last confirmed status.",
-  "guestPayPurposeDeposit": "Deposit for a delivery request",
+  "guestPayPurposeDeposit": "Payment for a delivery request",
   "guestPayPurposeDelivery": "Payment for a delivery",
   "guestPayPurposeBoost": "Extra reward for a delivery",
-  "guestPayHandoff": "You’ll finish on our payment partner’s secure page. Wassla never sees your card details.",
+  "guestPayHandoff": "You’ll finish on our payment provider’s secure page. Wassla never sees your card details.",
   "paymentSuccessAmountPaid": "Amount paid",
   "paymentSuccessViewRequestAction": "View request",
   "paymentSuccessViewDeliveryAction": "View delivery",
@@ -2345,7 +2279,7 @@
   "@boostYourCostLabel": {
     "description": "boostYourCostLabel"
   },
-  "boostAddsOnTop": "The Boost is added on top of the delivery reward you already offered. Base reward + Boost is what the Traveler receives.",
+  "boostAddsOnTop": "The Boost is added on top of the fixed delivery price. The traveler receives the reward plus the Boost.",
   "@boostAddsOnTop": {
     "description": "boostAddsOnTop"
   },
@@ -2415,7 +2349,7 @@
   "@findTravelersIneligibleUnknown": {
     "description": "findTravelersIneligibleUnknown"
   },
-  "findTravelersPayDeposit": "Pay deposit",
+  "findTravelersPayDeposit": "Pay to publish",
   "@findTravelersPayDeposit": {
     "description": "findTravelersPayDeposit"
   },
@@ -2443,24 +2377,6 @@
   "journeyPostNew": "Post a trip",
   "@journeyPostNew": {
     "description": "journeyPostNew"
-  },
-  "depositBelowMinimum": "The smallest deposit is {amount}",
-  "@depositBelowMinimum": {
-    "description": "depositBelowMinimum",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "depositAboveMaximum": "That's more than the whole amount of {amount}",
-  "@depositAboveMaximum": {
-    "description": "depositAboveMaximum",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
   },
   "offerBoostIncludedTraveler": "Includes the sender's Boost of {amount}. The total is locked in when you accept.",
   "@offerBoostIncludedTraveler": {
@@ -2531,12 +2447,7 @@
     }
   },
   "payResultRequestPublished": "Your request is now published",
-  "payResultDepositNext": "Find a traveler going your way and send them an offer.",
   "payResultPaidInFull": "Paid in full",
-  "payResultDepositCoversTotal": "This covers your delivery total as it stands. If you later add a Boost or raise the reward, only the difference would be due.",
-  "@payResultDepositCoversTotal": {
-    "description": "Deposit result when the deposit paid the whole current delivery total. Must not promise that nothing can ever be due again."
-  },
   "payResultPaidNow": "Paid now",
   "payResultDeliveryTotal": "Delivery total",
   "payResultRemaining": "Remaining",
@@ -2577,8 +2488,7 @@
     }
   },
   "guestPayHandoffTitle": "Finish on the payment page",
-  "guestPayHandoffBody": "Complete the payment on our payment partner's secure page. That page will show you the result, and the person who asked you will see it in Wassla.",
-  "payResultDepositCredited": "This deposit counts toward your delivery total when a traveler accepts.",
+  "guestPayHandoffBody": "Complete the payment on our payment provider's secure page. That page will show you the result, and the person who asked you will see it in Wassla.",
   "alertsTitle": "Route alerts",
   "alertsIntro": "We send at most one notification per alert every few hours.",
   "alertsEmptyTitle": "No route alerts yet",
@@ -4057,39 +3967,15 @@
       }
     }
   },
-  "updateParcelTitle": "Update your parcel for this trip",
-  "@updateParcelTitle": {
-    "description": "updateParcelTitle"
-  },
-  "updateParcelDeliveryTo": "Change delivery to {city}",
-  "@updateParcelDeliveryTo": {
-    "placeholders": {
-      "city": {
-        "type": "String"
-      }
-    }
-  },
-  "updateParcelPickupTo": "Change pickup to {city}",
-  "@updateParcelPickupTo": {
-    "placeholders": {
-      "city": {
-        "type": "String"
-      }
-    }
-  },
   "updateParcelDates": "Change my parcel's dates",
   "@updateParcelDates": {
     "description": "updateParcelDates"
-  },
-  "updateParcelToFit": "Update my parcel to fit",
-  "@updateParcelToFit": {
-    "description": "updateParcelToFit"
   },
   "updateParcelOffersNote": "Any offer you already sent for this parcel is withdrawn.",
   "@updateParcelOffersNote": {
     "description": "updateParcelOffersNote"
   },
-  "updateParcelMoneyNote": "Your price, deposit and Boost stay the same.",
+  "updateParcelMoneyNote": "Your price and Boost stay the same.",
   "@updateParcelMoneyNote": {
     "description": "updateParcelMoneyNote"
   },
@@ -4253,5 +4139,51 @@
   "homeNoDeliveriesYet": "No active deliveries",
   "@homeNoDeliveriesYet": {
     "description": "homeNoDeliveriesYet"
-  }
+  },
+  "postingPaymentTitle": "Payment needed",
+  "postingPaymentTotal": "Your total for this delivery",
+  "postingPaymentFullPriceNote": "This is the full price, paid now. It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.",
+  "postingPaymentNoneTitle": "Nothing to pay",
+  "postingPaymentNoneBody": "There is no payment to make for this request.",
+  "postingPaymentPayAction": "Pay {amount} to post",
+  "@postingPaymentPayAction": {
+    "description": "Button on an unpaid request to pay and publish it.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "postingPaymentPayActionGeneric": "Pay to post",
+  "pricingFixedPriceTitle": "Your fixed price",
+  "pricingFixedPriceHelp": "Wassla calculates this price from your route and parcel. It is fixed when you pay.",
+  "requestTravelerReward": "Traveler's reward",
+  "requestFixedPriceCaption": "This is the fixed price you paid when you posted. Your traveler receives it in full.",
+  "requestDeadlinePassedTitle": "No traveler took your parcel by its deadline",
+  "requestDeadlineAutoRefund": "If you don't choose, we refund you in full on {date}",
+  "@requestDeadlineAutoRefund": {
+    "description": "Automatic refund date shown when a request passed its deadline.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestExtendDeadlineAction": "Extend the deadline",
+  "requestFullRefundAction": "Get a full refund",
+  "requestRefundConfirmTitle": "Get a full refund?",
+  "requestRefundConfirmBody": "The whole amount, {amount} including Wassla's fee, comes back to you. Card refunds are automatic; dinar refunds are sent by the Wassla team.",
+  "@requestRefundConfirmBody": {
+    "description": "Confirmation before cancelling a request after its deadline for a full refund.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payResultPaymentCoversTotal": "This covers your delivery price in full. A Boost added later is paid when a traveler accepts.",
+  "payResultPaymentNext": "Find a traveler going your way and ask them to carry it.",
+  "notificationParcelDeadlinePassed": "No traveler by your deadline. Extend it or get a full refund.",
+  "boostPaidWhenAccepted": "Paid when a traveler accepts",
+  "partialRouteFixedNotice": "Your route is fixed by the price you paid. To change cities, cancel for a full refund and post a new request."
 }

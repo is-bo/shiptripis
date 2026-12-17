@@ -120,38 +120,47 @@ RequestCreatePricingSeed _seed({
   );
 }
 
-/// The pricing answer. The figures are literals; nothing here computes.
-Map<String, dynamic> _quote(Map<String, dynamic> body) {
-  final chosen = body['chosen_reward_eur_cents'] as int?;
-  return {
-    'currency': 'EUR',
-    'minimum_reward_eur_cents': 2000,
-    'recommended_reward_eur_cents': 3000,
-    'chosen_reward_eur_cents': chosen,
-    'minimum_economics': {
-      'traveler_reward_minor': 2000,
-      'platform_fee_minor': 500,
-      'sender_total_minor': 2500,
-    },
-    'recommended_economics': {
-      'traveler_reward_minor': 3000,
-      'platform_fee_minor': 750,
-      'sender_total_minor': 3750,
-    },
-    'chosen_is_below_minimum': false,
-    'chosen_is_below_recommended': false,
+/// The fixed posting price. The figures are literals; nothing here computes.
+Map<String, dynamic> _quote(Map<String, dynamic> body) => {
+  'currency': 'EUR',
+  'traveler_reward_eur_cents': 3000,
+  'economics': {
+    'traveler_reward_minor': 3000,
     'commission_rate_bps': 2500,
-    'pricing_version': 'v1',
-    'boost': <String, dynamic>{},
-    'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
-    'deposit': {
-      'currency': 'EUR',
-      'required': false,
-      'recommended_eur_cents': 0,
-      'minimum_eur_cents': 0,
-    },
-  };
-}
+    'platform_fee_minor': 750,
+    'sender_total_minor': 3750,
+  },
+  'commission_rate_bps': 2500,
+  'pricing_version': 'v1',
+  'actual_weight_kg': '2.50',
+  'volumetric_weight_kg': '1.50',
+  'chargeable_weight_kg': '2.5',
+};
+
+/// The sender's pricing read for an existing request.
+Map<String, dynamic> _requestPricing() => {
+  'delivery_request_id': 42,
+  'request_status': 'open',
+  'currency': 'EUR',
+  'price': _quote(const {}),
+  'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+  'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
+  'payment': {
+    'reference': 'pay-ref',
+    'amount_eur_cents': 3750,
+    'paid_eur_cents': 3750,
+    'outstanding_eur_cents': 0,
+    'order_status': 'paid',
+  },
+  'deadline_passed': false,
+  'auto_refund_at': null,
+  'actions': {
+    'can_pay': false,
+    'can_edit_boost': false,
+    'can_extend_deadline': false,
+    'can_cancel': false,
+  },
+};
 
 Map<String, dynamic> _createdRequest({String category = 'documents'}) => {
   'id': 42,
@@ -164,7 +173,7 @@ Map<String, dynamic> _createdRequest({String category = 'documents'}) => {
   'fragile': false,
   'handling_notes': '',
   'declared_value_eur_cents': 0,
-  'sender_proposed_reward_eur_cents': 3000,
+  'traveler_reward_eur_cents': 3000,
   'total_offered_reward_eur_cents': 3000,
   'ready_window_start': '2026-10-01T09:00:00Z',
   'ready_window_end': '2026-10-01T11:00:00Z',
@@ -288,9 +297,9 @@ Future<void> _pumpForm(
         builder: (_, _) => const Scaffold(body: Text('posted')),
       ),
       GoRoute(
-        path: '/posted/:id/deposit',
-        name: Routes.requestDeposit,
-        builder: (_, _) => const Scaffold(body: Text('deposit')),
+        path: '/posted/:id/payment',
+        name: Routes.requestPayment,
+        builder: (_, _) => const Scaffold(body: Text('payment')),
       ),
     ],
   );
@@ -435,7 +444,6 @@ RequestFormDraft _draft(
   height: '',
   declaredValue: '',
   handlingNotes: '',
-  reward: '',
   fragile: false,
   readyStart: null,
   readyEnd: null,
@@ -725,16 +733,7 @@ void main() {
         ..handle(
           'GET',
           '/api/parcels/42/pricing',
-          (_) async => FakeResponse(200, {
-            ..._quote(const {}),
-            'delivery_request_id': 42,
-            'request_status': 'open',
-            'actions': {
-              'can_edit_boost': false,
-              'can_choose_deposit': false,
-              'can_cancel': false,
-            },
-          }),
+          (_) async => FakeResponse(200, _requestPricing()),
         )
         ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
       final container = await _signedIn(tester, backend);
@@ -832,7 +831,7 @@ void main() {
   // -------------------------------------------------------------------------
   group('the size the quote and the create call carry', () {
     test('the quote reads the three weights the server priced with', () {
-      final quote = PostingPricingQuote.fromJson({
+      final quote = PostingPrice.fromJson({
         ..._quote(const {}),
         'actual_weight_kg': '2.00',
         'volumetric_weight_kg': '5.000',
@@ -1761,16 +1760,7 @@ void main() {
         ..handle(
           'GET',
           '/api/parcels/42/pricing',
-          (_) async => FakeResponse(200, {
-            ..._quote(const {}),
-            'delivery_request_id': 42,
-            'request_status': 'open',
-            'actions': {
-              'can_edit_boost': false,
-              'can_choose_deposit': false,
-              'can_cancel': false,
-            },
-          }),
+          (_) async => FakeResponse(200, _requestPricing()),
         )
         ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
       final container = await _signedIn(tester, backend);

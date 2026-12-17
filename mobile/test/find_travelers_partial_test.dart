@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/design/components/primitives.dart' show DetailRow;
 import 'package:shiptrip/features/requests/discovery_screen.dart';
 
 import 'support/fake_api.dart';
@@ -315,7 +314,7 @@ void main() {
     );
   });
 
-  testWidgets('a delivery-only change names the city in the footer', (
+  testWidgets('a city-change suggestion explains the route is fixed', (
     tester,
   ) async {
     final backend = _backend();
@@ -341,7 +340,14 @@ void main() {
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Change delivery to Constantine'), findsOneWidget);
+    expect(
+      find.text(
+        'Your route is fixed by the price you paid. To change cities, '
+        'cancel for a full refund and post a new request.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text("Change my parcel's dates"), findsNothing);
     expect(find.text('Make an offer'), findsNothing);
   });
 
@@ -381,7 +387,7 @@ void main() {
   });
 
   testWidgets(
-    'the confirm sheet shows old and new, sends exactly the update, then '
+    'the confirm sheet shows the new dates, sends exactly the update, then '
     'offers the trip again',
     (tester) async {
       var reads = 0;
@@ -397,7 +403,12 @@ void main() {
                     _partial(
                       journeyId: 601,
                       name: 'Karim',
-                      parcelUpdate: const {'delivery_place_id': 77},
+                      differences: const ['pickup_within_ready_window'],
+                      newCity: null,
+                      parcelUpdate: const {
+                        'ready_window_start': '2026-12-03T08:00:00Z',
+                        'ready_window_end': '2026-12-03T12:00:00Z',
+                      },
                     ),
                   ],
                   total: 1,
@@ -422,21 +433,20 @@ void main() {
       await _open(tester, backend);
       await tester.tap(find.text('Karim'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Change delivery to Constantine'));
+      await tester.tap(find.text("Change my parcel's dates"));
       await tester.pumpAndSettle();
 
-      expect(find.text('Update your parcel for this trip'), findsOneWidget);
-      // Old from the request summary, new from the trip's own difference.
-      expect(find.text('Jijel'), findsOneWidget);
-      expect(find.text('Constantine'), findsOneWidget);
-      // One notice carries the consequences, one line each. Senders choose no
-      // meeting point since R3, so only these two remain.
+      expect(find.text("Change my parcel's dates"), findsOneWidget);
+      expect(find.text('Pickup window'), findsOneWidget);
+      // No city field is editable or shown any more.
+      expect(find.text('Jijel'), findsNothing);
+      expect(find.text('Constantine'), findsNothing);
       expect(
         find.textContaining('Any offer you already sent for this parcel'),
         findsOneWidget,
       );
       expect(
-        find.textContaining('Your price, deposit and Boost stay the same.'),
+        find.textContaining('Your price and Boost stay the same.'),
         findsOneWidget,
       );
 
@@ -445,11 +455,12 @@ void main() {
 
       final patch = backend.lastTo('PATCH', '/api/parcels/$_requestId');
       expect(patch, isNotNull);
-      expect(patch!.body, {'delivery_place_id': 77});
+      expect(patch!.body, {
+        'ready_window_start': '2026-12-03T08:00:00Z',
+        'ready_window_end': '2026-12-03T12:00:00Z',
+      });
       expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
       expect(find.text('Parcel updated.'), findsOneWidget);
-      // The re-read row can propose, so the sender lands on the offer sheet,
-      // whose button states the sender's own €30.00.
       expect(find.text('Offer €30.00'), findsOneWidget);
     },
   );
@@ -469,7 +480,12 @@ void main() {
             _partial(
               journeyId: 701,
               name: 'Karim',
-              parcelUpdate: const {'delivery_place_id': 77},
+              differences: const ['pickup_within_ready_window'],
+              newCity: null,
+              parcelUpdate: const {
+                'ready_window_start': '2026-12-03T08:00:00Z',
+                'ready_window_end': '2026-12-03T12:00:00Z',
+              },
             ),
           ],
           total: 1,
@@ -488,7 +504,7 @@ void main() {
     await _open(tester, backend);
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change delivery to Constantine'));
+    await tester.tap(find.text("Change my parcel's dates"));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(FilledButton));
@@ -502,10 +518,10 @@ void main() {
 
     expect(backend.to('PATCH', '/api/parcels/$_requestId').length, 1);
     expect(find.text("This parcel can't be changed any more."), findsOneWidget);
-    expect(find.text('Update your parcel for this trip'), findsOneWidget);
+    expect(find.text("Change my parcel's dates"), findsOneWidget);
   });
 
-  testWidgets('the confirm sheet holds at 360 px in Arabic, arrow mirrored', (
+  testWidgets('the dates confirm sheet holds at 360 px in Arabic', (
     tester,
   ) async {
     final backend = _backend();
@@ -519,7 +535,12 @@ void main() {
             _partial(
               journeyId: 801,
               name: 'Karim',
-              parcelUpdate: const {'delivery_place_id': 77},
+              differences: const ['pickup_within_ready_window'],
+              newCity: null,
+              parcelUpdate: const {
+                'ready_window_start': '2026-12-03T08:00:00Z',
+                'ready_window_end': '2026-12-03T12:00:00Z',
+              },
             ),
           ],
           total: 1,
@@ -535,22 +556,12 @@ void main() {
     );
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('تغيير التوصيل إلى Constantine'));
+    await tester.tap(find.text('تغيير تواريخ طردي'));
     await tester.pumpAndSettle();
 
-    expect(find.text('حدّث طردك لهذه الرحلة'), findsOneWidget);
+    final title = find.text('تغيير تواريخ طردي');
+    expect(title, findsOneWidget);
     expect(tester.takeException(), isNull);
-
-    final deliveryRow = find.byWidgetPredicate(
-      (widget) => widget is DetailRow && widget.label == 'التوصيل إلى',
-    );
-    expect(deliveryRow, findsOneWidget);
-    final arrow = find.descendant(
-      of: deliveryRow,
-      matching: find.byIcon(Icons.arrow_forward_rounded),
-    );
-    expect(arrow, findsOneWidget);
-    expect(tester.widget<Icon>(arrow).icon!.matchTextDirection, isTrue);
-    expect(Directionality.of(tester.element(arrow)), TextDirection.rtl);
+    expect(Directionality.of(tester.element(title)), TextDirection.rtl);
   });
 }

@@ -967,10 +967,15 @@ class _TripDetailSheet extends StatelessWidget {
     final locale = Localizations.localeOf(context);
     final canPropose = candidate.can(CandidateAction.proposeOffer);
     // The server offers the parcel update on partial rows only, and always
-    // with the changes that make this trip fit.
+    // with the changes that make this trip fit. A suggestion that moves the
+    // route can no longer be applied: the route is fixed by the price paid.
+    final parcelUpdate = candidate.parcelUpdate;
+    final wantsRouteChange = parcelUpdateMovesRoute(parcelUpdate);
     final canUpdate =
         candidate.can(CandidateAction.updateParcel) &&
-        candidate.parcelUpdate != null;
+        parcelUpdate != null &&
+        parcelUpdate.isNotEmpty &&
+        !wantsRouteChange;
     // An open negotiation is viewed on its own screen; a decline that still
     // allows a higher offer keeps today's propose button with the amount to
     // beat in front of it; a closed one gets a notice and no button.
@@ -1043,9 +1048,15 @@ class _TripDetailSheet extends StatelessWidget {
               tone: StatusTone.neutral,
               icon: Icons.do_not_disturb_on_rounded,
             )
+          : wantsRouteChange && candidate.can(CandidateAction.updateParcel)
+          ? InfoNotice(
+              message: l.partialRouteFixedNotice,
+              tone: StatusTone.waiting,
+              icon: Icons.info_outline_rounded,
+            )
           : canUpdate
           ? AppButton(
-              label: updateParcelButtonLabel(l, candidate),
+              label: updateParcelButtonLabel(l),
               onPressed: () =>
                   Navigator.of(context).pop(_TripSheetResult.updateParcel),
             )
@@ -1174,8 +1185,11 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
   bool _busy = false;
   String? _notice;
 
-  Map<String, dynamic> get _changes =>
-      widget.candidate.parcelUpdate ?? const <String, dynamic>{};
+  Map<String, dynamic> get _changes => {
+    for (final entry
+        in (widget.candidate.parcelUpdate ?? const <String, dynamic>{}).entries)
+      if (requestDateKeys.contains(entry.key)) entry.key: entry.value,
+  };
 
   Future<void> _confirm() async {
     if (_busy) return;
@@ -1221,9 +1235,6 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
     final locale = Localizations.localeOf(context);
     final summary = widget.requestSummary;
     final changes = _changes;
-    final routeDifference = widget.candidate.routeDifference;
-    final pickup = routeDifference?.pickup;
-    final delivery = routeDifference?.delivery;
 
     // A key not sent keeps the parcel's current value, so the new side is the
     // changed value merged over the old one.
@@ -1237,31 +1248,14 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
       locale,
       _dateOf(changes['ready_window_start']) ?? summary?.readyWindowStart,
       _dateOf(changes['ready_window_end']) ?? summary?.readyWindowEnd,
-      zone: pickup?.place.timeZone ?? summary?.pickupPlace?.timeZone,
+      zone: summary?.pickupPlace?.timeZone,
     );
     final oldDeadline = summary?.deadlineAt;
     final newDeadline = _dateOf(changes['deadline_at']) ?? oldDeadline;
     final oldDeadlineZone = summary?.deliveryPlace?.timeZone;
-    final newDeadlineZone =
-        delivery?.place.timeZone ?? summary?.deliveryPlace?.timeZone;
+    final newDeadlineZone = summary?.deliveryPlace?.timeZone;
 
     final rows = <Widget>[
-      if (changes.containsKey('pickup_place_id') && pickup != null)
-        DetailRow(
-          label: l.requestPickupLocation,
-          value: _Change(
-            from: placeLabel(summary?.pickupPlace),
-            to: placeLabel(pickup.place),
-          ),
-        ),
-      if (changes.containsKey('delivery_place_id') && delivery != null)
-        DetailRow(
-          label: l.requestDeliveryLocation,
-          value: _Change(
-            from: placeLabel(summary?.deliveryPlace),
-            to: placeLabel(delivery.place),
-          ),
-        ),
       if ((changes.containsKey('ready_window_start') ||
               changes.containsKey('ready_window_end')) &&
           newWindow != null)
@@ -1290,7 +1284,7 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
     ];
 
     return AppSheet(
-      title: l.updateParcelTitle,
+      title: l.updateParcelDates,
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2237,13 +2231,13 @@ class _IneligibleView extends StatelessWidget {
     final l = L.of(context);
 
     final (title, body, actionLabel, onAction) = switch (reason) {
-      // The button opens the deposit checkout, so it says so. "Continue" named
+      // The button opens the posting payment, so it says so. "Continue" named
       // the flow rather than the thing the sender has to do.
       IneligibleReason.awaitingDeposit => (
-        l.depositTitle,
+        l.postingPaymentTitle,
         l.findTravelersIneligibleAwaitingDeposit,
         l.findTravelersPayDeposit,
-        () => context.openDeposit(requestId),
+        () => context.openPostingPayment(requestId),
       ),
       IneligibleReason.alreadyMatched => (
         l.findTravelersIneligibleAlreadyMatched,

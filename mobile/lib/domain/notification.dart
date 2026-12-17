@@ -19,6 +19,7 @@ import 'transport_mode.dart';
 enum NotificationChannel {
   parcelCreated,
   parcelCancelled,
+  parcelDeadlinePassed,
   offerCreated,
   offerUpdated,
   offerEconomicsChanged,
@@ -54,6 +55,8 @@ enum NotificationChannel {
   static NotificationChannel parse(String raw) => switch (raw) {
     'parcel.created' => parcelCreated,
     'parcel.cancelled' => parcelCancelled,
+    'parcel.deadline_passed' ||
+    'parcel_deadline_passed' => parcelDeadlinePassed,
     'offer.created' => offerCreated,
     'offer.updated' => offerUpdated,
     'offer.economics_changed' => offerEconomicsChanged,
@@ -344,6 +347,11 @@ class AppNotification {
     NotificationChannel.parcelCreated ||
     NotificationChannel.parcelCancelled => switch (parcelId) {
       final int id => OpenRequest(id),
+      _ => null,
+    },
+    NotificationChannel.parcelDeadlinePassed => switch ((parcelId, requestId)) {
+      (final int id, _) => OpenRequest(id),
+      (_, final int id) => OpenRequest(id),
       _ => null,
     },
     NotificationChannel.legProofStatusChanged => switch (journeyId) {

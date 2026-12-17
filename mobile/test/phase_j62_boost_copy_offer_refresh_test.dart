@@ -535,7 +535,7 @@ void main() {
       // A card titled "What the Boost costs" used to list "Wassla fee", the
       // same words the delivery's own commission goes by everywhere else.
       expect(find.text(l.moneyBoostFee), findsOneWidget);
-      expect(find.text(l.pricingPlatformFee), findsNothing);
+      expect(find.text(l.moneyPlatformFee), findsNothing);
       expect(find.text('€1.25'), findsOneWidget);
     });
 

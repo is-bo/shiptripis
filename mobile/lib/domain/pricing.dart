@@ -1,9 +1,9 @@
-/// J2 Authoritative Posting Pricing & Request Pricing domain models.
+/// Authoritative posting pricing and request pricing domain models.
 ///
-/// Under Phase J2, all monetary calculations (rewards, platform fees,
-/// deposits, boosts, balances, and traveler payouts) are calculated
-/// authoritatively on the backend. This file defines the read contracts
-/// returned by `POST /api/parcels/pricing-quote` and `GET /api/parcels/<id>/pricing`.
+/// Every monetary calculation (the fixed reward, Wassla's fee, the sender's
+/// total, boosts and balances) is calculated by the backend. This file defines
+/// the read contracts returned by `POST /api/parcels/pricing-quote` and
+/// `GET /api/parcels/<id>/pricing`.
 library;
 
 import '../core/money/money.dart';
@@ -35,21 +35,9 @@ class EconomicsBlock {
   });
 
   factory EconomicsBlock.fromJson(Map<String, dynamic> json) => EconomicsBlock(
-    travelerReward: Money.eurCents(
-      readInt(json['traveler_reward_minor']) ??
-          readInt(json['traveler_reward_eur_cents']) ??
-          0,
-    ),
-    platformFee: Money.eurCents(
-      readInt(json['platform_fee_minor']) ??
-          readInt(json['platform_fee_eur_cents']) ??
-          0,
-    ),
-    senderTotal: Money.eurCents(
-      readInt(json['sender_total_minor']) ??
-          readInt(json['sender_total_eur_cents']) ??
-          0,
-    ),
+    travelerReward: Money.eurCents(readInt(json['traveler_reward_minor']) ?? 0),
+    platformFee: Money.eurCents(readInt(json['platform_fee_minor']) ?? 0),
+    senderTotal: Money.eurCents(readInt(json['sender_total_minor']) ?? 0),
   );
 
   final Money travelerReward;
@@ -57,79 +45,65 @@ class EconomicsBlock {
   final Money senderTotal;
 }
 
-/// Deposit bounds and recommendation from pricing quote / request pricing.
-class PostingDepositQuote {
-  const PostingDepositQuote({
+/// The fixed price of a request, from `POST /api/parcels/pricing-quote` and
+/// the `price` block of the per-request pricing and posting payment reads.
+class PostingPrice {
+  const PostingPrice({
     required this.currency,
-    required this.required,
-    required this.recommendedDeposit,
-    required this.minimumDeposit,
-    this.maximumDeposit,
-    this.chosenDeposit,
-    required this.percentBps,
-    required this.recommendationBasis,
-    required this.isFlexible,
-    this.orderStatus,
-    this.paid,
-    this.outstanding,
+    required this.travelerReward,
+    required this.economics,
+    required this.commissionRateBps,
+    required this.pricingVersion,
+    this.actualWeightKg,
+    this.volumetricWeightKg,
+    this.chargeableWeightKg,
   });
 
-  factory PostingDepositQuote.fromJson(Map<String, dynamic> json) {
-    final currency = readText(json['currency']).isEmpty
-        ? 'EUR'
-        : readText(json['currency']);
-    final rec =
-        readInt(json['recommended_eur_cents']) ??
-        readInt(json['rec_eur_cents']) ??
-        300;
-    final min =
-        readInt(json['minimum_eur_cents']) ??
-        readInt(json['min_eur_cents']) ??
-        readInt(json['chosen_min_eur_cents']) ??
-        300;
-    // `maximum_eur_cents` is the obligation ceiling. `max_eur_cents` is only
-    // the upper clamp on the *recommendation*; reading it as a ceiling would
-    // cap a sender's deposit at a number that is not a limit (J6.3).
-    final maxCents = readInt(json['maximum_eur_cents']);
-    final chosenCents = readInt(json['chosen_eur_cents']);
-    final paidCents = readInt(json['paid_eur_cents']);
-    final outstandingCents = readInt(json['outstanding_eur_cents']);
-
-    return PostingDepositQuote(
-      currency: currency,
-      required: readBool(json['required']),
-      recommendedDeposit: Money.eurCents(rec),
-      minimumDeposit: Money.eurCents(min),
-      maximumDeposit: maxCents != null ? Money.eurCents(maxCents) : null,
-      chosenDeposit: chosenCents != null ? Money.eurCents(chosenCents) : null,
-      percentBps: readInt(json['percent_bps']) ?? 1000,
-      recommendationBasis: Money.eurCents(
-        readInt(json['recommendation_basis_eur_cents']) ?? 0,
-      ),
-      isFlexible: readBool(json['is_flexible']),
-      orderStatus: readText(json['order_status']),
-      paid: paidCents != null ? Money.eurCents(paidCents) : null,
-      outstanding: outstandingCents != null
-          ? Money.eurCents(outstandingCents)
-          : null,
+  factory PostingPrice.fromJson(Map<String, dynamic> json) {
+    final economics = EconomicsBlock.fromJson(
+      readObject(json['economics']) ?? const {},
+    );
+    final rewardCents = readInt(json['traveler_reward_eur_cents']);
+    return PostingPrice(
+      currency: readText(json['currency']).isEmpty
+          ? 'EUR'
+          : readText(json['currency']),
+      travelerReward: rewardCents != null
+          ? Money.eurCents(rewardCents)
+          : economics.travelerReward,
+      economics: economics,
+      commissionRateBps: readInt(json['commission_rate_bps']) ?? 0,
+      pricingVersion: readText(json['pricing_version']),
+      actualWeightKg: readDouble(json['actual_weight_kg']),
+      volumetricWeightKg: readDouble(json['volumetric_weight_kg']),
+      chargeableWeightKg: readDouble(json['chargeable_weight_kg']),
     );
   }
 
   final String currency;
-  final bool required;
-  final Money recommendedDeposit;
-  final Money minimumDeposit;
-  final Money? maximumDeposit;
-  final Money? chosenDeposit;
-  final int percentBps;
-  final Money recommendationBasis;
-  final bool isFlexible;
-  final String? orderStatus;
-  final Money? paid;
-  final Money? outstanding;
+  final Money travelerReward;
+  final EconomicsBlock economics;
+  final int commissionRateBps;
+  final String pricingVersion;
+
+  /// The three weights the server priced with. All null when the server sent
+  /// none.
+  final double? actualWeightKg;
+  final double? volumetricWeightKg;
+  final double? chargeableWeightKg;
+
+  Money get platformFee => economics.platformFee;
+  Money get senderTotal => economics.senderTotal;
+
+  /// True when the server priced this parcel by its size, not its weight.
+  bool get isPricedBySize => pricedBySize(
+    actualKg: actualWeightKg,
+    volumetricKg: volumetricWeightKg,
+    chargeableKg: chargeableWeightKg,
+  );
 }
 
-/// Boost pricing block from pricing quote / request pricing.
+/// Boost pricing block from request pricing.
 ///
 /// Describes the Boost on its own. The sender's whole obligation, Boost
 /// included, is [ChosenTerms.senderTotalWithBoost] — never a sum of this block
@@ -160,7 +134,6 @@ class PricingBoostQuote {
       travelerBonus: Money.eurCents(
         readInt(json['boost_traveler_bonus_eur_cents']) ?? 0,
       ),
-      // Absent until a reward is chosen. Null, not €0.00.
       baseReward: baseCents != null ? Money.eurCents(baseCents) : null,
       totalOfferedReward: totalCents != null
           ? Money.eurCents(totalCents)
@@ -178,12 +151,12 @@ class PricingBoostQuote {
   final BoostPolicy? policy;
 }
 
-/// J6.3 — what committing the chosen reward with the current Boost would
-/// freeze, published by the server as `chosen_terms`.
+/// What committing the request's terms with its Boost freezes, published by
+/// the server as `chosen_terms`.
 ///
-/// The same field names and meanings as an Offer (J6.1) and a Deal's terms,
-/// parsed through [DealTerms] so the three cannot drift. Every figure is the
-/// server's; nothing here adds a Boost to anything.
+/// The same field names and meanings as an Offer and a Deal's terms, parsed
+/// through [DealTerms] so the three cannot drift. Every figure is the server's;
+/// nothing here adds a Boost to anything.
 class ChosenTerms {
   const ChosenTerms({required this.status, this.terms});
 
@@ -224,126 +197,55 @@ class ChosenTerms {
   bool get hasBoost => boostAmount?.isPositive ?? false;
 }
 
+/// The posting payment summary in `GET /api/parcels/<id>/pricing`.
+class RequestPayment {
+  const RequestPayment({
+    this.reference,
+    this.amount,
+    this.paid,
+    this.outstanding,
+    required this.orderStatus,
+  });
+
+  static RequestPayment? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    return RequestPayment(
+      reference: readString(json['reference']),
+      amount: Money.eurCentsOrNull(json['amount_eur_cents']),
+      paid: Money.eurCentsOrNull(json['paid_eur_cents']),
+      outstanding: Money.eurCentsOrNull(json['outstanding_eur_cents']),
+      orderStatus: readText(json['order_status']),
+    );
+  }
+
+  final String? reference;
+  final Money? amount;
+  final Money? paid;
+  final Money? outstanding;
+  final String orderStatus;
+}
+
 /// Permitted actions determined authoritatively by the backend.
 class PricingActions {
   const PricingActions({
+    required this.canPay,
     required this.canEditBoost,
-    required this.canChooseDeposit,
+    required this.canExtendDeadline,
     required this.canCancel,
   });
 
   factory PricingActions.fromJson(Map<String, dynamic> json) => PricingActions(
+    canPay: readBool(json['can_pay']),
     canEditBoost: readBool(json['can_edit_boost']),
-    canChooseDeposit: readBool(json['can_choose_deposit']),
+    canExtendDeadline: readBool(json['can_extend_deadline']),
     canCancel: readBool(json['can_cancel']),
   );
 
+  final bool canPay;
   final bool canEditBoost;
-  final bool canChooseDeposit;
+  final bool canExtendDeadline;
   final bool canCancel;
-}
-
-/// The response from `POST /api/parcels/pricing-quote`.
-class PostingPricingQuote {
-  const PostingPricingQuote({
-    required this.currency,
-    required this.minimumReward,
-    required this.recommendedReward,
-    this.chosenReward,
-    required this.minimumEconomics,
-    required this.recommendedEconomics,
-    this.chosenEconomics,
-    required this.chosenIsBelowMinimum,
-    required this.chosenIsBelowRecommended,
-    required this.deposit,
-    required this.boost,
-    this.chosenTerms = const ChosenTerms(status: ChosenTerms.unavailable),
-    required this.commissionRateBps,
-    required this.pricingVersion,
-    this.actualWeightKg,
-    this.volumetricWeightKg,
-    this.chargeableWeightKg,
-  });
-
-  factory PostingPricingQuote.fromJson(Map<String, dynamic> json) {
-    final currency = readText(json['currency']).isEmpty
-        ? 'EUR'
-        : readText(json['currency']);
-    final minReward = Money.eurCents(
-      readInt(json['minimum_reward_eur_cents']) ?? 0,
-    );
-    final recReward = Money.eurCents(
-      readInt(json['recommended_reward_eur_cents']) ?? 0,
-    );
-    final chosenRewardCents = readInt(json['chosen_reward_eur_cents']);
-    final chosenReward = chosenRewardCents != null
-        ? Money.eurCents(chosenRewardCents)
-        : null;
-
-    final minEcon = EconomicsBlock.fromJson(
-      readObject(json['minimum_economics']) ?? const {},
-    );
-    final recEcon = EconomicsBlock.fromJson(
-      readObject(json['recommended_economics']) ?? const {},
-    );
-    final chosenEconRaw = readObject(json['chosen_economics']);
-    final chosenEcon = chosenEconRaw != null
-        ? EconomicsBlock.fromJson(chosenEconRaw)
-        : null;
-
-    return PostingPricingQuote(
-      currency: currency,
-      minimumReward: minReward,
-      recommendedReward: recReward,
-      chosenReward: chosenReward,
-      minimumEconomics: minEcon,
-      recommendedEconomics: recEcon,
-      chosenEconomics: chosenEcon,
-      chosenIsBelowMinimum: readBool(json['chosen_is_below_minimum']),
-      chosenIsBelowRecommended: readBool(json['chosen_is_below_recommended']),
-      deposit: PostingDepositQuote.fromJson(
-        readObject(json['deposit']) ?? const {},
-      ),
-      boost: PricingBoostQuote.fromJson(readObject(json['boost']) ?? const {}),
-      chosenTerms: ChosenTerms.fromJson(readObject(json['chosen_terms'])),
-      commissionRateBps: readInt(json['commission_rate_bps']) ?? 0,
-      pricingVersion: readText(json['pricing_version']),
-      actualWeightKg: readDouble(json['actual_weight_kg']),
-      volumetricWeightKg: readDouble(json['volumetric_weight_kg']),
-      chargeableWeightKg: readDouble(json['chargeable_weight_kg']),
-    );
-  }
-
-  final String currency;
-  final Money minimumReward;
-  final Money recommendedReward;
-  final Money? chosenReward;
-  final EconomicsBlock minimumEconomics;
-  final EconomicsBlock recommendedEconomics;
-  final EconomicsBlock? chosenEconomics;
-  final bool chosenIsBelowMinimum;
-  final bool chosenIsBelowRecommended;
-  final PostingDepositQuote deposit;
-  final PricingBoostQuote boost;
-
-  /// The Boost-inclusive totals. Read these for "Traveler receives" and "You
-  /// pay"; [chosenEconomics] is base-only.
-  final ChosenTerms chosenTerms;
-  final int commissionRateBps;
-  final String pricingVersion;
-
-  /// The three weights the server priced with. All null when an older server
-  /// sent none.
-  final double? actualWeightKg;
-  final double? volumetricWeightKg;
-  final double? chargeableWeightKg;
-
-  /// True when the server priced this parcel by its size, not its weight.
-  bool get isPricedBySize => pricedBySize(
-    actualKg: actualWeightKg,
-    volumetricKg: volumetricWeightKg,
-    chargeableKg: chargeableWeightKg,
-  );
 }
 
 /// The response from `GET /api/parcels/<id>/pricing`.
@@ -352,63 +254,29 @@ class RequestPricing {
     required this.deliveryRequestId,
     required this.requestStatus,
     required this.currency,
-    required this.minimumReward,
-    required this.recommendedReward,
-    this.chosenReward,
-    required this.minimumEconomics,
-    required this.recommendedEconomics,
-    this.chosenEconomics,
-    required this.chosenIsBelowMinimum,
-    required this.chosenIsBelowRecommended,
-    required this.deposit,
+    required this.price,
     required this.boost,
     this.chosenTerms = const ChosenTerms(status: ChosenTerms.unavailable),
+    this.payment,
+    required this.deadlinePassed,
+    this.autoRefundAt,
     required this.actions,
   });
 
   factory RequestPricing.fromJson(Map<String, dynamic> json) {
-    final currency = readText(json['currency']).isEmpty
-        ? 'EUR'
-        : readText(json['currency']);
-    final minReward = Money.eurCents(
-      readInt(json['minimum_reward_eur_cents']) ?? 0,
-    );
-    final recReward = Money.eurCents(
-      readInt(json['recommended_reward_eur_cents']) ?? 0,
-    );
-    final chosenRewardCents = readInt(json['chosen_reward_eur_cents']);
-    final chosenReward = chosenRewardCents != null
-        ? Money.eurCents(chosenRewardCents)
-        : null;
-
-    final minEcon = EconomicsBlock.fromJson(
-      readObject(json['minimum_economics']) ?? const {},
-    );
-    final recEcon = EconomicsBlock.fromJson(
-      readObject(json['recommended_economics']) ?? const {},
-    );
-    final chosenEconRaw = readObject(json['chosen_economics']);
-    final chosenEcon = chosenEconRaw != null
-        ? EconomicsBlock.fromJson(chosenEconRaw)
-        : null;
-
+    final price = PostingPrice.fromJson(readObject(json['price']) ?? const {});
     return RequestPricing(
       deliveryRequestId: readInt(json['delivery_request_id']) ?? 0,
       requestStatus: readText(json['request_status']),
-      currency: currency,
-      minimumReward: minReward,
-      recommendedReward: recReward,
-      chosenReward: chosenReward,
-      minimumEconomics: minEcon,
-      recommendedEconomics: recEcon,
-      chosenEconomics: chosenEcon,
-      chosenIsBelowMinimum: readBool(json['chosen_is_below_minimum']),
-      chosenIsBelowRecommended: readBool(json['chosen_is_below_recommended']),
-      deposit: PostingDepositQuote.fromJson(
-        readObject(json['deposit']) ?? const {},
-      ),
+      currency: readText(json['currency']).isEmpty
+          ? price.currency
+          : readText(json['currency']),
+      price: price,
       boost: PricingBoostQuote.fromJson(readObject(json['boost']) ?? const {}),
       chosenTerms: ChosenTerms.fromJson(readObject(json['chosen_terms'])),
+      payment: RequestPayment.maybe(json['payment']),
+      deadlinePassed: readBool(json['deadline_passed']),
+      autoRefundAt: readDate(json['auto_refund_at']),
       actions: PricingActions.fromJson(readObject(json['actions']) ?? const {}),
     );
   }
@@ -416,19 +284,15 @@ class RequestPricing {
   final int deliveryRequestId;
   final String requestStatus;
   final String currency;
-  final Money minimumReward;
-  final Money recommendedReward;
-  final Money? chosenReward;
-  final EconomicsBlock minimumEconomics;
-  final EconomicsBlock recommendedEconomics;
-  final EconomicsBlock? chosenEconomics;
-  final bool chosenIsBelowMinimum;
-  final bool chosenIsBelowRecommended;
-  final PostingDepositQuote deposit;
+
+  /// The frozen posting price.
+  final PostingPrice price;
   final PricingBoostQuote boost;
 
-  /// The Boost-inclusive totals. Read these for "Traveler receives" and "You
-  /// pay"; [chosenEconomics] is base-only.
+  /// Reward + fee + boost + boost fee.
   final ChosenTerms chosenTerms;
+  final RequestPayment? payment;
+  final bool deadlinePassed;
+  final DateTime? autoRefundAt;
   final PricingActions actions;
 }

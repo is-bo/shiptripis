@@ -292,7 +292,7 @@ class CandidateRequest {
     this.readyWindowEnd,
     this.pickupWindowPassed = false,
     this.deadlineAt,
-    this.senderProposedReward,
+    this.travelerReward,
     this.pickupTimeZone,
     this.deliveryTimeZone,
   });
@@ -325,9 +325,7 @@ class CandidateRequest {
       readyWindowEnd: readDate(json['ready_window_end']),
       pickupWindowPassed: readBool(json['pickup_window_passed']),
       deadlineAt: readDate(json['deadline_at']),
-      senderProposedReward: Money.eurCentsOrNull(
-        json['sender_proposed_reward_eur_cents'],
-      ),
+      travelerReward: Money.eurCentsOrNull(json['traveler_reward_eur_cents']),
     );
   }
 
@@ -352,9 +350,8 @@ class CandidateRequest {
   final bool pickupWindowPassed;
   final DateTime? deadlineAt;
 
-  /// The sender's posted intent, shown to a browsing traveller so they can
-  /// judge whether waiting for a proposal is worth it. Not a price.
-  final Money? senderProposedReward;
+  /// The fixed reward the traveler receives, shown to a browsing traveler.
+  final Money? travelerReward;
 }
 
 /// The journey as it appears inside a discovery candidate.

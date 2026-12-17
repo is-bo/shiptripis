@@ -27,7 +27,6 @@ class RequestFormDraft {
     required this.height,
     required this.declaredValue,
     required this.handlingNotes,
-    required this.reward,
     required this.fragile,
     required this.readyStart,
     required this.readyEnd,
@@ -56,7 +55,6 @@ class RequestFormDraft {
   final String height;
   final String declaredValue;
   final String handlingNotes;
-  final String reward;
 
   final bool fragile;
   final DateTime? readyStart;
@@ -107,7 +105,6 @@ class RequestFormDraft {
     'height': height,
     'declaredValue': declaredValue,
     'handlingNotes': handlingNotes,
-    'reward': reward,
     'fragile': fragile,
     'ackDescription': ackDescription,
     'ackLegal': ackLegal,
@@ -159,7 +156,6 @@ class RequestFormDraft {
       height: json['height'] as String,
       declaredValue: json['declaredValue'] as String,
       handlingNotes: json['handlingNotes'] as String,
-      reward: json['reward'] as String,
       fragile: json['fragile'] as bool,
       ackDescription: json['ackDescription'] as bool,
       ackLegal: json['ackLegal'] as bool,

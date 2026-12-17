@@ -199,7 +199,7 @@ Map<String, dynamic> _requestRow(int id) => {
   'width_cm': '30.0',
   'height_cm': '20.0',
   'declared_value_eur_cents': 12000,
-  'sender_proposed_reward_eur_cents': 2500,
+  'traveler_reward_eur_cents': 2500,
   'boost_eur_cents': 500,
   'total_offered_reward_eur_cents': 3000,
   'title': 'Coffret de gâteaux traditionnels $id',

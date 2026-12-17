@@ -616,19 +616,19 @@ void main() {
   });
 
   group('delivery requests', () {
-    test('the proposed reward is intent, kept separate from a price', () {
+    test('the fixed traveler reward is read from the parcel payload', () {
       final request = DeliveryRequest.fromJson(const {
         'id': 55,
         'sender_id': 20,
         'status': 'open',
         'schema_version': 2,
-        'sender_proposed_reward_eur_cents': 3000,
+        'traveler_reward_eur_cents': 3000,
         'title': 'Laptop',
         'description': 'Boxed',
         'category': 'electronics',
       });
 
-      expect(request.senderProposedReward!.minorUnits, 3000);
+      expect(request.travelerReward!.minorUnits, 3000);
       expect(request.isV1, isTrue);
       expect(request.category, ItemCategory.electronics);
     });
