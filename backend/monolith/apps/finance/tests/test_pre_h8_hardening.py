@@ -186,18 +186,28 @@ def test_future_snapshot_cannot_reuse_superseded_identity(configured_h4):
     s, payout, profile = build_manual(prefix="pre-h8-old")
     successor(s)
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        future = build_scenario(prefix="pre-h8-future")
-        future.journey = s.journey
-        future.leg = s.leg
-        future.traveler = s.traveler
-        # A second parcel on the old journey's own route, from the same sender.
-        future.sender = s.sender
-        future.delivery_request = request_like(s.delivery_request)
-        future.accept(reward_eur_cents=6000)
-    from .factories import pending_test_capture, reconcile_test_capture
+        future = build_scenario(
+            prefix="pre-h8-future", open_request=False, reward_eur_cents=6000
+        )
+    future.journey = s.journey
+    future.leg = s.leg
+    future.traveler = s.traveler
+    # A second parcel on the old journey's own route, from the same sender.
+    future.sender = s.sender
+    future.delivery_request = request_like(
+        s.delivery_request, status="awaiting_deposit"
+    )
+    from .factories import (
+        pending_test_capture,
+        posting_order_for,
+        reconcile_test_capture,
+    )
 
-    capture = pending_test_capture(future.balance_order(), provider="chargily")
+    posting = posting_order_for(future.delivery_request)
+    capture = pending_test_capture(posting, provider="chargily")
     assert reconcile_test_capture(capture) == "applied"
+    future.delivery_request.refresh_from_db()
+    future.accept()
     new = Payout.objects.get(deal=future.deal)
     assert new.method_version_id == payout.method_version_id
     assert not approved_profile(profile, funded_payout=new)
