@@ -805,17 +805,22 @@ void main() {
         expect(find.text(l.earningsHeld), findsNothing);
         expect(find.text(l.earningsAwaitingPayout), findsNothing);
 
+        // The last row is below the fold of the lazy list: bring it in, and
+        // count built widgets whether on screen or not.
+        await tester.scrollUntilVisible(find.text('WSL-CCCC3333'), 200);
+        Finder built(String text) => find.text(text, skipOffstage: false);
+
         // EUR paid out and Expected each appear in the overview and their row.
-        expect(find.text(eur100), findsNWidgets(2));
-        expect(find.text(eur70), findsNWidgets(2));
+        expect(built(eur100), findsNWidgets(2));
+        expect(built(eur70), findsNWidgets(2));
         // The DZD payout's canonical EUR column is not added to the EUR
         // overview, so it appears only on its own row.
-        expect(find.text(eur50), findsOneWidget);
-        expect(find.text(dzd13), findsNWidgets(2));
+        expect(built(eur50), findsOneWidget);
+        expect(built(dzd13), findsNWidgets(2));
 
-        expect(find.text('WSL-AAAA1111'), findsOneWidget);
-        expect(find.text('WSL-BBBB2222'), findsOneWidget);
-        expect(find.text('WSL-CCCC3333'), findsOneWidget);
+        expect(built('WSL-AAAA1111'), findsOneWidget);
+        expect(built('WSL-BBBB2222'), findsOneWidget);
+        expect(built('WSL-CCCC3333'), findsOneWidget);
 
         await tester.ensureVisible(find.text('WSL-AAAA1111'));
         await tester.tap(find.text('WSL-AAAA1111'));
