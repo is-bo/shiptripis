@@ -37,7 +37,6 @@ from apps.finance.serializers import payment_settlement_payload
 from apps.finance.services import (
     cancel_order,
     create_guest_link,
-    ensure_posting_deposit_order,
     revoke_guest_link,
 )
 from apps.notifications.models import OutboundMessage
@@ -48,6 +47,7 @@ from .factories import (
     open_mock_checkout,
     pay_order_with_mock,
     pending_test_capture,
+    posting_order_for,
     visible_page_text,
 )
 
@@ -71,15 +71,15 @@ def _enable_mock() -> None:
 
 
 class _BalanceCase(TestCase):
-    """A Deal balance of EUR 25.00 owned by the sender, nothing paid yet."""
+    """A Deal balance of EUR 25.00, of which EUR 25.00 is still due (a Boost)."""
 
     prefix = "j7d"
 
     def setUp(self):
         cache.clear()
         _enable_mock()
-        self.scenario = build_scenario(prefix=self.prefix)
-        self.scenario.accept(reward_eur_cents=2_000)
+        self.scenario = build_scenario(prefix=self.prefix, reward_eur_cents=1_500)
+        self.scenario.accept_with_balance_due(boost_eur_cents=2_000)
         self.order = self.scenario.balance_order()
         self.url = f"/pay/{self.order.public_reference}/return"
 
@@ -145,9 +145,7 @@ class DepositEndpointServesSettlementTests(TestCase):
         cache.clear()
         _enable_mock()
         self.scenario = build_scenario(prefix="j7d-dep", open_request=False)
-        self.deposit = ensure_posting_deposit_order(
-            delivery_request=self.scenario.delivery_request
-        )
+        self.deposit = posting_order_for(self.scenario.delivery_request)
         self.sender = APIClient()
         self.sender.force_authenticate(self.scenario.sender)
         self.url = f"/api/parcels/{self.scenario.delivery_request.pk}/posting-deposit"
@@ -168,10 +166,10 @@ class DepositEndpointServesSettlementTests(TestCase):
         assert order["settlement"]["last_payment_eur_cents"] == int(
             self.deposit.amount_eur_cents
         )
-        # The live obligation still rides beside it, so the app can say whether
-        # this deposit covers the whole current total.
-        assert res.data["quote"]["maximum_eur_cents"] >= int(
-            self.deposit.amount_eur_cents
+        # The frozen posting price still rides beside it.
+        assert (
+            res.data["price"]["economics"]["sender_total_minor"]
+            == int(self.deposit.amount_eur_cents)
         )
         self.scenario.delivery_request.refresh_from_db()
         assert self.scenario.delivery_request.status == "open"

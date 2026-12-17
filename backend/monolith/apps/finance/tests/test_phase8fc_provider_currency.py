@@ -54,7 +54,7 @@ from apps.finance.providers.chargily import (
 from apps.finance.providers.stripe import StripeGateway
 from apps.finance.services import provider_options, settlement_amounts
 
-from .factories import build_scenario
+from .factories import build_scenario, pay_posting_in_full
 
 STRIPE_TEST = {
     "STRIPE_SECRET_KEY": "sk_test_phase8fc",
@@ -504,7 +504,7 @@ class CheckoutContractRefusesAClientCurrencyTests(PolicyTestCase):
         from .factories import ready_for_test_eur
 
         ready_for_test_eur(self.scenario.traveler)
-        self.scenario.accept()
+        self.scenario.accept_with_balance_due()
         enable_in_active_settings(stripe_enabled=True)
         self.order = self.scenario.balance_order()
         self.client = APIClient()
@@ -588,9 +588,21 @@ class HostedCheckoutReturnTests(PolicyTestCase):
             assert response.status_code == 404
             assert "Payment complete" not in response.content.decode()
 
+    @override_settings(
+        PAYOUT_PROFILES_ENABLED=True, STRIPE_CONNECT_ALLOWED_COUNTRIES=["FR"]
+    )
     def test_it_discloses_nothing_about_the_parties(self):
-        scenario = build_scenario(prefix="p8fc-return")
-        scenario.accept()
+        from apps.finance.payout_profiles import set_preference
+
+        scenario = build_scenario(prefix="p8fc-return", reward_eur_cents=1_500)
+        set_preference(
+            actor=scenario.traveler,
+            currency="EUR",
+            enabled=True,
+            country="FR",
+            expected_revision=0,
+        )
+        scenario.accept_with_balance_due()
         order = scenario.balance_order()
 
         body = self.client.get(
@@ -613,10 +625,16 @@ class FrozenFxSnapshotTests(PolicyTestCase):
         from .factories import enable_test_chargily
 
         enable_test_chargily()
-        self.scenario = build_scenario(prefix="p8fc-fx")
-        # The traveler chooses a payout currency before any acceptance (O-01).
+        self.scenario = build_scenario(prefix="p8fc-fx", open_request=False)
+        # The traveler chooses a payout currency before any acceptance (O-01);
+        # the posting payment settled in that currency (Chargily, DZD).
         set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
-        self.scenario.accept()
+        pay_posting_in_full(
+            self.scenario.delivery_request,
+            provider="chargily",
+            rate=phase3_policy().chargily.eur_dzd_rate_micros,
+        )
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
 
     def _open_chargily_attempt(self, policy):
@@ -719,16 +737,30 @@ class GuestPayerRailsTests(PolicyTestCase):
     STRIPE_CONNECT_ALLOWED_COUNTRIES=["FR"],
 )
 class TravelerCurrencyTests(PolicyTestCase):
+    DZD_RATE = 260_123_456
+
     def setUp(self):
         from apps.finance.payout_profiles import set_preference
 
         enable_in_active_settings(stripe_enabled=True, chargily_enabled=True, new_checkouts=True)
-        self.world = build_scenario(prefix="c1")
+        version = get_active_business_settings()
+        policy = deepcopy(version.policy)
+        policy["payments"]["chargily"]["eur_dzd_rate_micros"] = self.DZD_RATE
+        BusinessSettingsVersion.objects.filter(pk=version.pk).update(policy=policy)
+        self.world = build_scenario(
+            prefix="c1", open_request=False, reward_eur_cents=5_500
+        )
         # The traveler chooses a payout currency before any acceptance (O-01).
         self.dzd = set_preference(
             actor=self.world.traveler, currency="DZD", enabled=True, expected_revision=0,
         )
-        self.world.accept(reward_eur_cents=6000)
+        self.posting = pay_posting_in_full(
+            self.world.delivery_request, provider="chargily", rate=self.DZD_RATE
+        )
+        self.posting_capture = self.posting.attempts.get(
+            status="succeeded"
+        )
+        self.world.accept_with_balance_due()
         self.order = self.world.balance_order()
         self.owner = APIClient()
         self.owner.force_authenticate(self.world.sender)
@@ -842,19 +874,31 @@ class TravelerCurrencyTests(PolicyTestCase):
     def test_existing_guest_link_hides_unaccepted_rail_and_remains_revocable(self):
         from apps.finance.payout_profiles import set_preference
 
+        scenario = build_scenario(
+            prefix="c1-guest", open_request=False, reward_eur_cents=1_500
+        )
+        set_preference(
+            actor=scenario.traveler, currency="DZD", enabled=True,
+            expected_revision=0,
+        )
         eur = set_preference(
-            actor=self.world.traveler, currency="EUR", enabled=True,
+            actor=scenario.traveler, currency="EUR", enabled=True,
             expected_revision=0, country="FR",
         )
-        link_url = reverse("finance-order-guest-link", args=[self.order.public_reference])
-        issued = self.owner.post(link_url, {}, format="json")
-        assert issued.status_code == 201
+        pay_posting_in_full(scenario.delivery_request)
+        scenario.accept_with_balance_due()
+        order = scenario.balance_order()
+        owner = APIClient()
+        owner.force_authenticate(scenario.sender)
+        link_url = reverse("finance-order-guest-link", args=[order.public_reference])
+        issued = owner.post(link_url, {}, format="json")
+        assert issued.status_code == 201, issued.data
         token = issued.data["token"]
         browser = APIClient()
         page = f"/pay/guest/{token}"
         assert browser.get(page).status_code == 200
         set_preference(
-            actor=self.world.traveler, currency="EUR", enabled=False,
+            actor=scenario.traveler, currency="EUR", enabled=False,
             expected_revision=eur.revision,
         )
 
@@ -886,10 +930,10 @@ class TravelerCurrencyTests(PolicyTestCase):
         assert denied.status_code == 409
         assert denied.data["code"] == "payment_currency_not_accepted"
         create.assert_not_called()
-        assert self.owner.get(link_url).data["can_create"] is False
-        assert self.owner.post(link_url, {}, format="json").status_code == 409
-        assert self.owner.post(
-            reverse("finance-order-guest-link-revoke", args=[self.order.public_reference]),
+        assert owner.get(link_url).data["can_create"] is False
+        assert owner.post(link_url, {}, format="json").status_code == 409
+        assert owner.post(
+            reverse("finance-order-guest-link-revoke", args=[order.public_reference]),
             {}, format="json",
         ).data["revoked"] == 1
         assert browser.get(page).status_code == 404
@@ -942,13 +986,16 @@ class TravelerCurrencyTests(PolicyTestCase):
         from apps.finance.payout_snapshots import create_snapshot
         from .factories import pending_test_capture, reconcile_test_capture
 
-        attempt = pending_test_capture(self.order, provider="chargily", rate=260123456)
+        attempt = pending_test_capture(
+            self.order, provider="chargily", rate=self.DZD_RATE
+        )
         enable_in_active_settings(chargily_enabled=False, new_checkouts=False)
         assert reconcile_test_capture(attempt) == "applied"
         payout = Payout.objects.get(deal=self.world.deal)
         assert payout.payout_currency == "DZD"
-        assert payout.fx_source_attempt_id == attempt.pk
-        assert payout.fx_rate_micros == 260123456
+        assert payout.funding_attempt_id == attempt.pk
+        assert payout.fx_source_attempt_id == self.posting_capture.pk
+        assert payout.fx_rate_micros == self.DZD_RATE
         assert payout.payout_amount_minor == 15608
         set_preference(
             actor=self.world.traveler, currency="DZD", enabled=False,
@@ -969,13 +1016,17 @@ class TravelerCurrencyTests(PolicyTestCase):
         from apps.finance.services import request_refund
         from .factories import pending_test_capture, reconcile_test_capture
 
-        first = pending_test_capture(self.order, provider="chargily")
+        first = pending_test_capture(
+            self.order, provider="chargily", rate=self.DZD_RATE
+        )
         first.amount_eur_cents = 500
-        first.provider_amount_minor = 1300
+        first.provider_amount_minor = 1301
         first.save(update_fields=["amount_eur_cents", "provider_amount_minor"])
         assert reconcile_test_capture(first) == "applied"
         self.order.refresh_from_db()
-        later = pending_test_capture(self.order, provider="chargily")
+        later = pending_test_capture(
+            self.order, provider="chargily", rate=self.DZD_RATE
+        )
         request_refund(
             order_id=self.order.pk, attempt_id=first.pk, amount_eur_cents=500,
             reason=PaymentRefund.Reason.ADMIN, requested_by_id=self.world.admin.pk,

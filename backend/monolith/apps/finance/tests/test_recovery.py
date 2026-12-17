@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import timedelta
-from importlib import import_module
 from unittest.mock import patch
 
 import pytest
@@ -39,7 +38,6 @@ from apps.finance.services import (
     _settle_refund_with_provider,
     apply_provider_event,
     apply_refund_observation,
-    ensure_posting_deposit_order,
     request_refund,
     settle_refund_manually,
 )
@@ -52,6 +50,7 @@ from .factories import (
     build_scenario,
     deliver_mock_webhook,
     open_mock_checkout,
+    posting_order_for,
     succeed_attempt,
 )
 
@@ -60,20 +59,9 @@ pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _seed_and_enable_mock() -> None:
-    active = BusinessSettingsVersion.objects.filter(status="active").first()
-    if active is None:
-        document = import_module(
-            "apps.core.migrations.0005_seed_phase3_payment_settings"
-        ).PHASE3_POLICY
-        active = BusinessSettingsVersion.objects.create(
-            version=3,
-            status=BusinessSettingsVersion.Status.ACTIVE,
-            canonical_currency="EUR",
-            commission_rate_bps=2_500,
-            pricing_version="v1-payments-1",
-            policy=deepcopy(document),
-            activated_at=timezone.now(),
-        )
+    from apps.core.tests.business_settings_seed import seed_business_settings
+
+    seed_business_settings()
     settings_version = get_active_business_settings()
     policy = deepcopy(settings_version.policy)
     policy["payments"]["providers"]["stripe_enabled"] = True
@@ -91,8 +79,10 @@ class RecoveryTestCase(TransactionTestCase):
         self.addCleanup(publisher.stop)
         MockGateway.reset()
         _seed_and_enable_mock()
-        self.scenario = build_scenario(prefix=self.__class__.__name__.lower())
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(
+            prefix=self.__class__.__name__.lower(), reward_eur_cents=3_200
+        )
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.attempt = open_mock_checkout(self.order)
         # The provider's own handle, captured before anything can roll back.
@@ -110,6 +100,11 @@ class RecoveryTestCase(TransactionTestCase):
             kind=ScheduledJob.Kind.PROVIDER_EVENT_PROCESS,
             payload__event_id=event.pk,
         ).update(status=ScheduledJob.Status.PENDING, run_at=timezone.now())
+        # Keep unrelated publication jobs out of the way of a single-job claim.
+        ScheduledJob.objects.filter(status=ScheduledJob.Status.PENDING).exclude(
+            kind=ScheduledJob.Kind.PROVIDER_EVENT_PROCESS,
+            payload__event_id=event.pk,
+        ).update(run_at=timezone.now() + timedelta(days=1))
 
     def _assert_applied_once(self) -> None:
         event = self._event()
@@ -118,8 +113,22 @@ class RecoveryTestCase(TransactionTestCase):
         assert event.processing_result == PaymentProviderEvent.ProcessingResult.APPLIED
         assert self.attempt.status == PaymentAttempt.Status.SUCCEEDED
         assert self.order.status == PaymentOrder.Status.PAID
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
-        assert LedgerTransaction.objects.filter(kind="deal_funding").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="deal_funding", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert_provider_funds_are_locally_accounted(
             order_ids=[self.order.pk], session_ids=[self.session_id]
         )
@@ -158,7 +167,9 @@ class ProviderEventRecoveryTests(RecoveryTestCase):
         assert first.status_code == 200
         event = self._event()
         assert event.processing_result == PaymentProviderEvent.ProcessingResult.RETRYABLE
-        assert not LedgerTransaction.objects.filter(kind="customer_payment").exists()
+        assert not LedgerTransaction.objects.filter(
+            kind="customer_payment", entries__order=self.order
+        ).exists()
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == 0
 
@@ -178,7 +189,9 @@ class ProviderEventRecoveryTests(RecoveryTestCase):
         assert first.status_code == 200
         self.attempt.refresh_from_db()
         assert self.attempt.status == PaymentAttempt.Status.CHECKOUT_PENDING
-        assert not LedgerTransaction.objects.filter(kind="customer_payment").exists()
+        assert not LedgerTransaction.objects.filter(
+            kind="customer_payment", entries__order=self.order
+        ).exists()
 
         self._make_event_job_due(self._event())
         assert jobs.run_due_jobs(limit=10).failed == 0
@@ -565,10 +578,7 @@ class CheckoutRecoveryTests(TransactionTestCase):
 
     def test_checkout_handle_is_recovered_with_the_original_idempotency_key(self):
         scenario = build_scenario(prefix="checkout-recovery", open_request=False)
-        order = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request,
-            policy=scenario.policy,
-        )
+        order = posting_order_for(scenario.delivery_request)
         attempt = open_mock_checkout(order)
         original_session = attempt.provider_session_id
         PaymentAttempt.objects.filter(pk=attempt.pk).update(
@@ -588,10 +598,7 @@ class CheckoutRecoveryTests(TransactionTestCase):
 
     def test_checkout_provider_call_runs_without_database_transaction(self):
         scenario = build_scenario(prefix="checkout-io", open_request=False)
-        order = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request,
-            policy=scenario.policy,
-        )
+        order = posting_order_for(scenario.delivery_request)
         observed: list[bool] = []
         original = MockGateway.create_checkout
 
@@ -610,10 +617,7 @@ class CheckoutRecoveryTests(TransactionTestCase):
         held, so a slow provider never holds the order up (G1)."""
 
         scenario = build_scenario(prefix="expiry-io", open_request=False)
-        order = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request,
-            policy=scenario.policy,
-        )
+        order = posting_order_for(scenario.delivery_request)
         attempt = open_mock_checkout(order)
         PaymentAttempt.objects.filter(pk=attempt.pk).update(
             expires_at=timezone.now() - timedelta(seconds=1)
@@ -646,10 +650,7 @@ class ChargilyLateSuccessTests(TransactionTestCase):
         from apps.parcels.services import cancel_delivery_request
 
         scenario = build_scenario(prefix="chargily-late", open_request=False)
-        order = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request,
-            policy=scenario.policy,
-        )
+        order = posting_order_for(scenario.delivery_request)
         attempt = open_mock_checkout(order)
         provider_amount = int(attempt.amount_eur_cents) * 150
         PaymentAttempt.objects.filter(pk=attempt.pk).update(
