@@ -90,6 +90,25 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
             "ar": ("تم إلغاء الطلب", "أُلغي طلب التوصيل."),
         },
     ),
+    "parcel.deadline_passed": (
+        "essential",
+        "deliveries",
+        "",
+        {
+            "en": (
+                "No traveler by your deadline",
+                "Extend your deadline or get a full refund.",
+            ),
+            "fr": (
+                "Aucun voyageur avant votre date limite",
+                "Prolongez votre date limite ou obtenez un remboursement complet.",
+            ),
+            "ar": (
+                "لم يتقدّم أي مسافر قبل موعدك النهائي",
+                "مدّد الموعد النهائي أو استرجع المبلغ كاملًا.",
+            ),
+        },
+    ),
     "offer.created": (
         "marketplace",
         "deliveries",

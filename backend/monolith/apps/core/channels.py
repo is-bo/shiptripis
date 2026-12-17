@@ -11,6 +11,9 @@ from __future__ import annotations
 # parcels
 PARCEL_CREATED = "parcel.created"
 PARCEL_CANCELLED = "parcel.cancelled"
+#: FP. Nobody took the sender's open request by its deadline: they choose a new
+#: deadline or a full refund before `auto_refund_at`. Identifiers and that time.
+PARCEL_DEADLINE_PASSED = "parcel.deadline_passed"
 
 # matching
 MATCH_IN_TRANSIT = "match.in_transit"

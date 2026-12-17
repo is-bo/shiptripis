@@ -184,20 +184,19 @@ class Scenario:
             .first()
         )
 
-    def propose(self, *, reward_eur_cents: int = 2_000) -> Offer:
+    def propose(self) -> Offer:
         self.offer = create_sender_offer(
             sender=self.sender,
             delivery_request=self.delivery_request,
             journey=self.journey,
             start_leg_id=self.leg.pk,
             end_leg_id=self.leg.pk,
-            traveler_reward_eur_cents=reward_eur_cents,
         )
         return self.offer
 
-    def accept(self, *, reward_eur_cents: int = 2_000) -> Deal:
+    def accept(self) -> Deal:
         if self.offer is None:
-            self.propose(reward_eur_cents=reward_eur_cents)
+            self.propose()
         accepted = accept_offer(pending_offer=self.offer, actor=self.traveler)
         self.deal = accepted.deal
         self.delivery_request.refresh_from_db()
@@ -212,9 +211,10 @@ def build_scenario(
 ) -> Scenario:
     """One sender, one traveler, one corridor, one matchable request.
 
-    `open_request=True` creates the request already published, which is what a
-    test that only cares about the deal balance wants. A deposit test passes
-    `False` and drives publication through a real payment instead.
+    `open_request=True` publishes the request the way the server does: its
+    fixed price is paid in full by card (`pay_posting_in_full`), so an accepted
+    offer is funded at once. A posting-payment test passes `False` and drives
+    publication through a real checkout instead.
     """
 
     at = timezone.now()
@@ -269,11 +269,7 @@ def build_scenario(
     delivery_request = DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
-        status=(
-            ParcelRequest.Status.OPEN
-            if open_request
-            else ParcelRequest.Status.AWAITING_DEPOSIT
-        ),
+        status=ParcelRequest.Status.AWAITING_DEPOSIT,
         pickup_place=start_place,
         delivery_place=end_place,
         pickup_location=pickup,
@@ -301,6 +297,8 @@ def build_scenario(
 
     if providers.StripeGateway is SimulatedStripe and settings.PAYOUT_PROFILES_ENABLED:
         ready_for_test_eur(traveler)
+    if open_request:
+        pay_posting_in_full(delivery_request)
     return Scenario(
         sender=sender,
         traveler=traveler,
@@ -362,18 +360,48 @@ def enable_test_chargily():
     return version
 
 
-def refundable_deposit(prefix, *, provider="stripe", rate=260000000):
-    """A captured payment with no negotiation or delivery claiming the deposit."""
+def posting_order_for(delivery_request: DeliveryRequest) -> PaymentOrder:
+    """The request's posting payment order, priced and created as posting does.
+
+    Prices the request with the server's own formula, writes the fixed reward
+    onto it and creates the full-price order (FP). For requests built straight
+    in the database, so they hold exactly what posting would have produced.
+    """
+
     from apps.finance.services import ensure_posting_deposit_order
+    from apps.matching.posting_pricing import quote_posting_price
+
+    price = quote_posting_price(delivery_request=delivery_request)
+    DeliveryRequest.objects.filter(pk=delivery_request.pk).update(
+        traveler_reward_eur_cents=price.traveler_reward_eur_cents
+    )
+    delivery_request.traveler_reward_eur_cents = price.traveler_reward_eur_cents
+    return ensure_posting_deposit_order(delivery_request=delivery_request, price=price)
+
+
+def pay_posting_in_full(
+    delivery_request: DeliveryRequest, *, provider: str = "stripe", rate=260000000
+) -> PaymentOrder:
+    """Pay a request's fixed price before posting, which publishes it (FP).
+
+    The request must still be `awaiting_deposit`: a payment for a request that
+    is already published is refunded, exactly as in production.
+    """
+
+    order = posting_order_for(delivery_request)
+    capture = pending_test_capture(order, provider=provider, rate=rate)
+    assert reconcile_test_capture(capture) == "applied"
+    order.refresh_from_db()
+    delivery_request.refresh_from_db()
+    return order
+
+
+def refundable_deposit(prefix, *, provider="stripe", rate=260000000):
+    """A captured posting payment that no deal has claimed."""
 
     scenario = build_scenario(prefix=prefix, open_request=False)
-    deposit = ensure_posting_deposit_order(
-        delivery_request=scenario.delivery_request, chosen_amount_eur_cents=1000
-    )
-    capture = pending_test_capture(deposit, provider=provider, rate=rate)
-    assert reconcile_test_capture(capture) == "applied"
-    capture.refresh_from_db()
-    return capture
+    order = pay_posting_in_full(scenario.delivery_request, provider=provider, rate=rate)
+    return order.attempts.get(status=PaymentAttempt.Status.SUCCEEDED)
 
 
 def pending_test_capture(order, *, provider, provider_mode="test", rate=260000000):
