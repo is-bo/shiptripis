@@ -14,6 +14,7 @@ from datetime import timedelta
 
 import pytest
 from django.db import transaction
+from django.db.models import Q
 from django.test import override_settings
 from django.utils import timezone
 
@@ -40,7 +41,13 @@ from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.providers.stripe_connect import ConnectedAccountSnapshot
 from apps.finance.services import reconcile_attempt
 
-from .factories import build_scenario
+from .factories import (
+    build_scenario,
+    enable_test_chargily,
+    pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
+)
 from .payout_execution_harness import (
     BANK,
     CONTROLLER_SUMMARY,
@@ -50,8 +57,8 @@ from .payout_execution_harness import (
     authorise_auto_stripe,
     build_stripe_payout,
 )
+from .test_fp_payout_paths import _reviewed_dzd_traveler
 from .test_phase8fh4_manual import (  # noqa: F401 - fixtures used by name
-    build_manual,
     configured_h4,
     image_upload,
 )
@@ -108,7 +115,9 @@ def stripe_world(prefix: str, *, ready: bool = True, bind: bool = True):
     """
 
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix=prefix)
+        scenario = build_scenario(
+            prefix=prefix, reward_eur_cents=6000, open_request=False
+        )
     method = set_preference(
         actor=scenario.traveler,
         currency="EUR",
@@ -154,8 +163,7 @@ def stripe_world(prefix: str, *, ready: bool = True, bind: bool = True):
         method.save(
             update_fields=["current_version", "status", "status_reason"]
         )
-    scenario.accept(reward_eur_cents=6000)
-    order = scenario.balance_order()
+    order = posting_order_for(scenario.delivery_request)
     outstanding = order.outstanding_eur_cents
     capture = PaymentAttempt.objects.create(
         order=order,
@@ -177,6 +185,8 @@ def stripe_world(prefix: str, *, ready: bool = True, bind: bool = True):
         provider_currency="EUR",
     )
     capture.refresh_from_db()
+    scenario.delivery_request.refresh_from_db()
+    scenario.accept()
     payout = Payout.objects.get(deal=scenario.deal)
     return scenario, method, account, payout, capture
 
@@ -261,6 +271,32 @@ def pay_dzd(scenario, payout: Payout) -> Payout:
     return payout
 
 
+def dzd_world(prefix):
+    """A funded dinar deal with an approved manual profile, ready to pay out."""
+
+    with override_settings(PAYOUT_PROFILES_ENABLED=False):
+        scenario = build_scenario(
+            prefix=prefix, reward_eur_cents=6000, open_request=False
+        )
+    enable_test_chargily()
+    posting = posting_order_for(scenario.delivery_request)
+    capture = pending_test_capture(posting, provider="chargily")
+    assert reconcile_test_capture(capture) == "applied"
+    scenario.delivery_request.refresh_from_db()
+    with override_settings(PAYOUT_PROFILES_ENABLED=True):
+        _reviewed_dzd_traveler(scenario)
+        deal = scenario.accept()
+    payout = Payout.objects.get(deal=deal)
+    return scenario, payout, None
+
+
+def deal_refunds(deal):
+    return PaymentRefund.objects.filter(
+        Q(order__deal_id=deal.pk)
+        | Q(order__delivery_request_id=deal.delivery_request_id)
+    )
+
+
 # ---------------------------------------------------------------------------
 # 1. Late sender cancellation on an undelivered deal
 # ---------------------------------------------------------------------------
@@ -289,9 +325,7 @@ def test_late_sender_cancellation_is_paid_on_the_eur_rail(h3):
 
 @pytest.mark.usefixtures("configured_h4")
 def test_late_sender_cancellation_is_paid_on_the_dzd_rail():
-    scenario, payout, _profile = build_manual(
-        prefix="b1-dzd-cancel", delivered=False
-    )
+    scenario, payout, _profile = dzd_world("b1-dzd-cancel")
     Deal.objects.filter(pk=scenario.deal.pk).update(
         agreed_pickup_at=timezone.now() + timedelta(hours=2)
     )
@@ -358,7 +392,7 @@ def test_inside_window_split_is_released_and_paid_at_window_end_eur(
     )
     payout.refresh_from_db()
     assert payout.status == "not_eligible"
-    refunds = PaymentRefund.objects.filter(order__deal_id=scenario.deal.pk)
+    refunds = deal_refunds(scenario.deal)
     assert refunds.exists()
     if refund_completed:
         # The provider confirmed the sender's refund before the window closed.
@@ -377,9 +411,7 @@ def test_inside_window_split_is_released_and_paid_at_window_end_eur(
 def test_inside_window_split_is_released_and_paid_at_window_end_dzd(
     refund_completed,
 ):
-    scenario, payout, _profile = build_manual(
-        prefix="b1-dzd-window", delivered=False
-    )
+    scenario, payout, _profile = dzd_world("b1-dzd-window")
     now = timezone.now()
     Deal.objects.filter(pk=scenario.deal.pk).update(
         status=Deal.Status.PROTECTION_WINDOW,
@@ -405,7 +437,7 @@ def test_inside_window_split_is_released_and_paid_at_window_end_dzd(
     payout.refresh_from_db()
     assert payout.status == "not_eligible"
     if refund_completed:
-        PaymentRefund.objects.filter(order__deal_id=scenario.deal.pk).update(
+        deal_refunds(scenario.deal).update(
             status=PaymentRefund.Status.SUCCEEDED
         )
     Deal.objects.filter(pk=scenario.deal.pk).update(
@@ -448,9 +480,7 @@ def test_after_window_split_is_paid_immediately_eur(h3):
 
 @pytest.mark.usefixtures("configured_h4")
 def test_after_window_split_is_paid_immediately_dzd():
-    scenario, payout, _profile = build_manual(
-        prefix="b1-dzd-after", delivered=False
-    )
+    scenario, payout, _profile = dzd_world("b1-dzd-after")
     now = timezone.now()
     Deal.objects.filter(pk=scenario.deal.pk).update(
         status=Deal.Status.PROTECTION_WINDOW,

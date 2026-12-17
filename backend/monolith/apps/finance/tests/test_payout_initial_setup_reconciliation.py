@@ -16,7 +16,7 @@ from apps.admin_panel.console_manual_presenter import manual_view
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.core.financial_locks import lock_deal_lifecycle
 from apps.deals.models import Deal
-from apps.finance.models import PaymentAttempt, Payout, PayoutInstructionAmendment
+from apps.finance.models import Payout, PayoutInstructionAmendment
 from apps.finance.payout_evidence import upload_evidence
 from apps.finance.payout_manual import prepare
 from apps.finance.payout_manual_profiles import _record_profile_review, review_profile
@@ -30,50 +30,40 @@ from apps.finance.payout_setup_reconciliation import (
     complete_initial_dzd_setup,
     release_after_profile_approval,
 )
-from apps.finance.services import reconcile_attempt
 from apps.finance.settlement import apply_settlement, plan_settlement, read_deal_money
-from .factories import build_scenario, ccp_rip
-from .test_phase8fh4_manual import build_manual, configured_h4, image_upload  # noqa: F401
+from .factories import (
+    build_scenario,
+    ccp_rip,
+    pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
+)
+from .test_phase8fh4_manual import configured_h4, image_upload  # noqa: F401
 from apps.admin_panel.tests.two_step_helpers import staff_login
 
 
-pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("configured_h4")]
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.usefixtures("configured_h4", "simulated_stripe"),
+]
 
 
 def funded_placeholder(prefix):
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix=prefix)
-        scenario.accept(reward_eur_cents=6000)
+        scenario = build_scenario(
+            prefix=prefix, reward_eur_cents=6000, open_request=False
+        )
     assign_admin_roles(scenario.admin, ["finance"])
     scenario.traveler.role = "traveler"
     scenario.traveler.save(update_fields=["role"])
     method = set_preference(
         actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0
     )
-    balance = scenario.balance_order()
-    amount = balance.outstanding_eur_cents
-    capture = PaymentAttempt.objects.create(
-        order=balance,
-        provider="chargily",
-        provider_mode="test",
-        amount_eur_cents=amount,
-        payment_currency="DZD",
-        provider_amount_exponent=0,
-        provider_amount_minor=(amount * 260 + 99) // 100,
-        fx_rate_micros=260000000,
-        fx_settings_version=scenario.policy.settings_version,
-        fx_source="business_settings",
-        fx_snapshot_at=timezone.now(),
-        idempotency_key=f"{prefix}-capture",
-        status="checkout_pending",
-    )
-    reconcile_attempt(
-        attempt_id=capture.pk,
-        outcome="succeeded",
-        provider_payment_id=f"qa-{prefix}",
-        provider_amount_minor=capture.provider_amount_minor,
-        provider_currency="DZD",
-    )
+    posting = posting_order_for(scenario.delivery_request)
+    capture = pending_test_capture(posting, provider="chargily")
+    assert reconcile_test_capture(capture) == "applied"
+    scenario.delivery_request.refresh_from_db()
+    scenario.accept()
     payout = Payout.objects.get(deal=scenario.deal)
     assert payout.active_instruction_version.dzd_profile_revision_id is None
     assert payout.block_reason == "payout_setup_required"
@@ -105,6 +95,32 @@ def submit_initial(scenario, method):
         family_name="Synthetic",
     )
     return method.current_version.dzd_profile_revision
+
+
+def approved_dzd_profile_scenario(prefix):
+    """A funded dinar deal whose manual profile was approved before funding."""
+
+    with override_settings(PAYOUT_PROFILES_ENABLED=False):
+        scenario = build_scenario(
+            prefix=prefix, reward_eur_cents=6000, open_request=False
+        )
+    assign_admin_roles(scenario.admin, ["finance"])
+    scenario.traveler.role = "traveler"
+    scenario.traveler.save(update_fields=["role"])
+    method = set_preference(
+        actor=scenario.traveler, currency="DZD", enabled=True, expected_revision=0
+    )
+    profile = submit_initial(scenario, method)
+    review_profile(
+        actor=scenario.admin, reference=profile.public_reference, approve=True
+    )
+    posting = posting_order_for(scenario.delivery_request)
+    capture = pending_test_capture(posting, provider="chargily")
+    assert reconcile_test_capture(capture) == "applied"
+    scenario.delivery_request.refresh_from_db()
+    scenario.accept()
+    payout = Payout.objects.get(deal=scenario.deal)
+    return scenario, payout, profile
 
 
 def complete_delivery(scenario):
@@ -285,14 +301,14 @@ def test_reapproval_is_idempotent_and_real_destination_never_rebinds():
 
 
 def test_approved_profile_before_funding_needs_no_reconciliation():
-    _, payout, profile = build_manual(prefix="initial-before")
+    _, payout, profile = approved_dzd_profile_scenario("initial-before")
     assert payout.active_instruction_version_id == payout.method_version_id
     assert payout.dzd_profile_revision_id == profile.pk
     assert not payout.instruction_amendments.exists()
 
 
 def test_cancellation_award_uses_settlement_gate_and_presenter():
-    scenario, payout, _ = build_manual(prefix="initial-comp", delivered=False)
+    scenario, payout, _ = approved_dzd_profile_scenario("initial-comp")
     award_compensation(scenario, "initial-comp-award")
     payout.refresh_from_db()
     assert payout.eligibility_basis == "cancellation_compensation"

@@ -84,8 +84,8 @@ class HeldPaymentTestCase(TestCase):
     def setUp(self):
         _enable_mock()
         MockGateway.reset()
-        self.scenario = build_scenario(prefix="held")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(prefix="held", reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         self.order = self.scenario.balance_order()
         self.owner = self.scenario.sender
         self.token = create_guest_link(
@@ -895,8 +895,8 @@ class LateEvidenceTests(StatesAndEvents):
     def test_money_returned_never_names_another_payment(self):
         paid = self.state_paid()
         paid.refresh_from_db()
-        second = build_scenario(prefix="held-second")
-        second.accept(reward_eur_cents=3_200)
+        second = build_scenario(prefix="held-second", reward_eur_cents=3_200)
+        second.accept_with_balance_due(boost_eur_cents=500)
         self.order = second.balance_order()
         self.owner = second.sender
         own = self.owner_taps().attempt
