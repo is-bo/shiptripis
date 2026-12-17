@@ -321,6 +321,9 @@ class DismissKeyboardOnTap extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.translucent,
+    // Dismissing the keyboard is not an action for a screen reader: without
+    // this the whole screen became an unlabelled button.
+    excludeFromSemantics: true,
     onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
     child: child,
   );

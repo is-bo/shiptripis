@@ -7019,7 +7019,7 @@ class LEn extends L {
 
   @override
   String get findTravelersOtherTripsBody =>
-      'They need a change to your parcel\'s city or dates first.';
+      'These trips don\'t fit your parcel as posted.';
 
   @override
   String findTravelersNoDirectBody(int count) {

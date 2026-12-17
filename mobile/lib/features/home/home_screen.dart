@@ -891,29 +891,32 @@ class _ExploreRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
-    return AppCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.lg,
-        vertical: AppSpace.md,
-      ),
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: AppIconSize.medium, color: c.brandStrong),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Text(
-              title,
-              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppSpace.minTapTarget),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.md,
+        ),
+        onTap: onTap,
+        child: Row(
+          children: [
+            Icon(icon, size: AppIconSize.medium, color: c.brandStrong),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                title,
+                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: AppIconSize.medium,
-            color: c.textTertiary,
-          ),
-        ],
+            const SizedBox(width: AppSpace.sm),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: AppIconSize.medium,
+              color: c.textTertiary,
+            ),
+          ],
+        ),
       ),
     );
   }

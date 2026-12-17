@@ -21,6 +21,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -1325,7 +1326,11 @@ void main() {
         captureBoundary: deliveryBoundary,
       );
       expect(tester.takeException(), isNull);
-      await saveUxScreenshot(tester, deliveryBoundary, 'delivery-traveler-ar');
+      await saveUxScreenshot(
+        tester,
+        deliveryBoundary,
+        'delivery-code-traveler-ar',
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
 
@@ -1354,3 +1359,80 @@ void main() {
     });
   });
 }
+
+/// Pickup and delivery-code handover screens for both sides.
+List<UxMatrixScreen> uxHandoverMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Pickup sender',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        const PickupScreen(dealId: 7),
+        _baseBackend(
+          _deal(sender: true, status: 'pickup_ready', canRevealPickup: true),
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.pickupSenderReveal),
+  ),
+  UxMatrixScreen(
+    name: 'Pickup traveler',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        const PickupScreen(dealId: 7),
+        _baseBackend(
+          _deal(sender: false, status: 'pickup_ready', canSubmitPickup: true),
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.pickupConfirmAction),
+  ),
+  UxMatrixScreen(
+    name: 'Delivery-code sender',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        const DeliveryScreen(dealId: 7),
+        _baseBackend(
+          _deal(
+            sender: true,
+            status: 'delivery_ready',
+            pickupConfirmed: true,
+            pickupConfirmedAt: '2026-12-17T10:00:00Z',
+            canRevealDelivery: true,
+          ),
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.deliveryCodeReveal),
+  ),
+  UxMatrixScreen(
+    name: 'Delivery-code traveler',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        const DeliveryScreen(dealId: 7),
+        _baseBackend(
+          _deal(
+            sender: false,
+            status: 'delivery_ready',
+            pickupConfirmed: true,
+            pickupConfirmedAt: '2026-12-17T10:00:00Z',
+            canSubmitDelivery: true,
+          ),
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.deliveryConfirmAction),
+  ),
+];

@@ -394,10 +394,15 @@ class _Header extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              children: [
+                Text(
                   disputeCategoryLabel(
                     context,
                     dispute.category,
@@ -405,14 +410,14 @@ class _Header extends StatelessWidget {
                   ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              StatusPill(
-                label: copy.label,
-                tone: copy.tone,
-                icon: copy.icon,
-                compact: true,
-              ),
-            ],
+                StatusPill(
+                  label: copy.label,
+                  tone: copy.tone,
+                  icon: copy.icon,
+                  compact: true,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpace.md),
           DetailRow(

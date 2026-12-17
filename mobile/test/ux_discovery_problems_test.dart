@@ -30,6 +30,7 @@ import 'support/fake_image_picker.dart';
 import 'support/harness.dart';
 import 'support/journey_form_walk.dart';
 import 'support/photo_rig.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -393,6 +394,8 @@ Future<void> _saveJourney(
   FakeBackend backend, {
   bool captureBoundary = false,
   GlobalKey? boundary,
+  Locale locale = _en,
+  DeviceProfile device = _phone,
 }) async {
   final container = discoveryContainer(backend);
   addTearDown(container.dispose);
@@ -404,7 +407,8 @@ Future<void> _saveJourney(
       debugNow: () => DateTime(2026, 9, 1),
     ),
     container: container,
-    device: _phone,
+    locale: locale,
+    device: device,
     routed: true,
     extraRoutes: [
       ...discoveryMarkers(),
@@ -416,16 +420,25 @@ Future<void> _saveJourney(
   await tester.pumpAndSettle();
   final l = L.of(tester.element(find.byType(JourneyCreateScreen)));
   await journeyWalkTo(tester, l, 4);
-  await tester.tap(find.text(l.routeCapacityMore));
+  final more = find.text(l.routeCapacityMore);
+  await tester.ensureVisible(more);
+  await tester.pumpAndSettle();
+  await tester.tap(more);
   await tester.pumpAndSettle();
   expect(find.text(l.routeParcelsLabel), findsOneWidget);
-  expect(l.routeParcelsLabel.toLowerCase(), contains('optional'));
+  if (locale.languageCode == 'en') {
+    expect(l.routeParcelsLabel.toLowerCase(), contains('optional'));
+  }
   await journeyNext(tester, l);
-  expect(l.routeHandoverNoteLabel.toLowerCase(), contains('optional'));
+  if (locale.languageCode == 'en') {
+    expect(l.routeHandoverNoteLabel.toLowerCase(), contains('optional'));
+  }
   expect(find.text(l.routeHandoverNoteLabel), findsWidgets);
   await journeyNext(tester, l);
   expect(find.text(l.journeyNotesLabel), findsOneWidget);
-  expect(l.journeyNotesLabel.toLowerCase(), contains('optional'));
+  if (locale.languageCode == 'en') {
+    expect(l.journeyNotesLabel.toLowerCase(), contains('optional'));
+  }
   await journeySubmit(tester, l.journeySaveDraft);
 }
 
@@ -1395,3 +1408,159 @@ void main() {
     });
   });
 }
+
+Future<void> _openHelpSheet(
+  WidgetTester tester,
+  DeviceProfile device,
+  Locale locale,
+) async {
+  final deal = _deal(
+    sender: true,
+    status: 'funded',
+    publicProfileId: 'prof-karim',
+    cancellation: const {
+      'allowed': true,
+      'mode': 'pre_funding',
+      'refusal_code': '',
+    },
+  );
+  final problems = _problems(
+    role: 'sender',
+    canNoShow: true,
+    kinds: ['parcel_mismatch', 'other'],
+    photoKinds: ['parcel_mismatch'],
+  );
+  final backend = _dealBackend(deal: deal, problems: problems);
+  await pumpDiscovery(
+    tester,
+    const DealScreen(dealId: 7),
+    backend,
+    locale: locale,
+    device: device,
+  );
+  final trigger = find.text(lookupL(locale).dealHavingProblem);
+  final scrollable = find.byWidgetPredicate(
+    (widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down,
+  );
+  if (trigger.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      trigger,
+      240,
+      scrollable: scrollable.first,
+      maxScrolls: 80,
+    );
+  } else {
+    await tester.ensureVisible(trigger.first);
+  }
+  await tester.pumpAndSettle();
+  await tester.tap(trigger.first);
+  await tester.pumpAndSettle();
+}
+
+FakeBackend _disputeDetailBackend() {
+  final deal = _deal(
+    sender: true,
+    status: 'completed',
+    pickupConfirmedAt: '2026-12-20T10:00:00Z',
+    deliveryConfirmedAt: '2026-12-21T10:00:00Z',
+  );
+  return FakeBackend()
+    ..on('GET', '/api/me', FakeResponse(200, meFixture()))
+    ..on('GET', '/api/deals/7', FakeResponse(200, deal))
+    ..on(
+      'GET',
+      '/api/disputes/9',
+      FakeResponse(200, {
+        'id': 9,
+        'public_reference': 'DS-108',
+        'deal_id': 7,
+        'tracking_number': 'WSL-7K3M9QXD',
+        'deal_status': 'completed',
+        'status': 'resolved',
+        'category': 'damaged',
+        'reason_text': 'The box arrived crushed.',
+        'opened_by_id': 42,
+        'opened_by_role': 'sender',
+        'opened_at': '2026-12-21T12:00:00Z',
+        'protection_ends_at': '2026-12-23T10:00:00Z',
+        'resolution': 'full_sender_refund',
+        'sender_refund_eur_cents': 3500,
+        'traveler_payout_eur_cents': 0,
+        'platform_fee_eur_cents': 0,
+        'collected_total_eur_cents': 3500,
+        'resolution_note': null,
+        'resolved_at': '2026-12-22T12:00:00Z',
+        'closed_at': null,
+        'payout_frozen': true,
+        'payout_already_settled': false,
+        'evidence': [
+          {
+            'id': 1,
+            'dispute_id': 9,
+            'kind': 'text',
+            'text': 'Photos of the box.',
+            'has_file': false,
+            'created_at': '2026-12-21T13:00:00Z',
+          },
+        ],
+        'events': [
+          {
+            'id': 1,
+            'kind': 'opened',
+            'payload': <String, dynamic>{},
+            'created_at': '2026-12-21T12:00:00Z',
+          },
+          {
+            'id': 2,
+            'kind': 'resolved',
+            'payload': {'status': 'resolved'},
+            'created_at': '2026-12-22T12:00:00Z',
+          },
+        ],
+      }),
+    );
+}
+
+/// Find travelers, the trip publication checklist, the help sheet and the
+/// dispute case page.
+List<UxMatrixScreen> uxDiscoveryProblemsMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Find travelers',
+    pump: (tester, device, locale) => _openDiscovery(
+      tester,
+      _discoveryBackend(results: [_directCandidate(), _routeFixedCandidate()]),
+      locale: locale,
+      device: device,
+    ),
+    primary: (_, _, _) => find.text('Karim'),
+  ),
+  UxMatrixScreen(
+    name: 'Trip publication checklist',
+    pump: (tester, device, locale) async {
+      final backend = _publishBackend(
+        verified: false,
+        created: _journeyJson(),
+        refreshed: _journeyJson(proofState: 'pending'),
+      );
+      await _saveJourney(tester, backend, locale: locale, device: device);
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.journeyPublish),
+  ),
+  UxMatrixScreen(
+    name: 'Help sheet',
+    pump: _openHelpSheet,
+    primary: (_, _, _) => find.byKey(const ValueKey('help-support')),
+  ),
+  UxMatrixScreen(
+    name: 'Dispute page',
+    pump: (tester, device, locale) => pumpDiscovery(
+      tester,
+      const DisputeDetailScreen(disputeId: 9),
+      _disputeDetailBackend(),
+      locale: locale,
+      device: device,
+    ),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.disputeViewDelivery),
+  ),
+];

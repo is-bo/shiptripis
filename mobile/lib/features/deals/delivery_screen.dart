@@ -571,6 +571,8 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
           body: l.deliverySafetyWaitingTravelerBody,
           availableAt: availableAt,
           onAvailable: availableAt == null ? null : _refetch,
+          explainerTitle: l.deliveryCodeLockedWhy,
+          explainerBody: l.deliveryCodeLockedWhyBody,
         ),
       ];
     }

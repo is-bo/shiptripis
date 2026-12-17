@@ -1153,29 +1153,34 @@ class _ProviderTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Expanded(
-                          child: Text(
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpace.sm,
+                        runSpacing: AppSpace.xs,
+                        children: [
+                          Text(
                             name,
                             style: text.titleSmall?.copyWith(
                               color: enabled ? c.textPrimary : c.textTertiary,
                             ),
                           ),
-                        ),
-                        if (charge != null) ...[
-                          const SizedBox(width: AppSpace.sm),
-                          MoneyText(
-                            charge,
-                            style: text.titleSmall?.copyWith(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600,
+                          if (charge != null)
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: MoneyText(
+                                charge,
+                                style: text.titleSmall?.copyWith(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                          ),
                         ],
-                      ],
+                      ),
                     ),
                     const SizedBox(height: AppSpace.xs),
                     Text(

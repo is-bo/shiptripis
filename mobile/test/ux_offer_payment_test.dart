@@ -27,6 +27,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart' show marker;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -113,8 +114,18 @@ Map<String, dynamic> _match({
     'title': 'Winter clothes',
     'category': 'clothing',
     'actual_weight_kg': '2.50',
-    'origin': {'id': 1, 'name': 'Paris', 'country_code': 'FR'},
-    'destination': {'id': 2, 'name': 'Algiers', 'country_code': 'DZ'},
+    'origin': {
+      'id': 1,
+      'public_label': 'Paris',
+      'city': 'Paris',
+      'country_code': 'FR',
+    },
+    'destination': {
+      'id': 2,
+      'public_label': 'Algiers',
+      'city': 'Algiers',
+      'country_code': 'DZ',
+    },
   },
 };
 
@@ -537,7 +548,10 @@ void main() {
       );
       expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
       expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
-      expect(find.text(l.offerHistoryTitle), findsOneWidget);
+      expect(
+        find.text(l.offerHistoryTitle, skipOffstage: false),
+        findsOneWidget,
+      );
 
       await tester.tap(find.widgetWithText(AppButton, l.offerDecline));
       await tester.pumpAndSettle();
@@ -1195,3 +1209,91 @@ void main() {
     });
   });
 }
+
+/// Offer, posting payment, published success and recipient.
+List<UxMatrixScreen> uxOfferPaymentMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Offer traveler',
+    pump: (tester, device, locale) => _pumpOffer(
+      tester,
+      _negotiationBackend(
+        viewerIsSender: false,
+        offer: () => _offer(viewerIsSender: false),
+      ),
+      locale: locale,
+      device: device,
+    ),
+    primary: (_, l, locale) => find.widgetWithText(
+      AppButton,
+      l.offerAcceptEarn(_eur(_reward, locale)),
+    ),
+  ),
+  UxMatrixScreen(
+    name: 'Offer sender',
+    pump: (tester, device, locale) => _pumpOffer(
+      tester,
+      _negotiationBackend(
+        viewerIsSender: true,
+        offer: () => _offer(viewerIsSender: true),
+      ),
+      locale: locale,
+      device: device,
+    ),
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.offerWithdraw),
+  ),
+  UxMatrixScreen(
+    name: 'Posting payment',
+    pump: (tester, device, locale) async {
+      final backend = _postingBackend(
+        order: () => _orderJson(),
+        request: () => _requestJson(),
+      );
+      await pumpApp(
+        tester,
+        const PostingPaymentScreen(requestId: 77),
+        container: containerFor(backend),
+        locale: locale,
+        device: device,
+      );
+      await tester.pumpAndSettle();
+    },
+    primary: (_, l, locale) => find.widgetWithText(
+      AppButton,
+      l.paymentPayWith(_eur(_total, locale), l.paymentProviderStripe),
+    ),
+  ),
+  UxMatrixScreen(
+    name: 'Published success',
+    pump: (tester, device, locale) async {
+      final backend = _postingBackend(
+        order: () => _orderJson(status: 'paid', paid: _total),
+        request: () => _requestJson(status: 'open'),
+      );
+      await pumpApp(
+        tester,
+        const PostingPaymentScreen(requestId: 77),
+        container: containerFor(backend),
+        locale: locale,
+        device: device,
+      );
+      await tester.pumpAndSettle();
+    },
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.requestFindTravelers),
+  ),
+  UxMatrixScreen(
+    name: 'Recipient',
+    pump: (tester, device, locale) async {
+      final backend = _recipientBackend(onSaved: () {});
+      await pumpApp(
+        tester,
+        const RecipientScreen(dealId: 7),
+        container: containerFor(backend),
+        locale: locale,
+        device: device,
+      );
+      await tester.pumpAndSettle();
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.recipientSave),
+  ),
+];

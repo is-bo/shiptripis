@@ -24,6 +24,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -1357,3 +1358,137 @@ void _expectDirection(WidgetTester tester, Locale locale) {
     locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
   );
 }
+
+/// Profile hub, earnings, the public profile and the review form.
+List<UxMatrixScreen> uxProfileMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Profile hub',
+    pump: (tester, device, locale) async {
+      final backend = _memberBackend(
+        me: _me(name: 'Amina Bouzid'),
+        completed: 12,
+        ratingSummary: {'state': 'rated', 'average': 4.9, 'count': 8},
+        supportEmail: 'help@example.test',
+      );
+      await pumpDiscovery(
+        tester,
+        const ProfileScreen(),
+        backend,
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.profileViewPublicProfile),
+  ),
+  UxMatrixScreen(
+    name: 'Earnings',
+    pump: (tester, device, locale) async {
+      final backend = _memberBackend(
+        payouts: [
+          _payoutItemJson(
+            id: 1,
+            reference: 'p-1',
+            dealId: 11,
+            displayState: 'paid',
+            eurCents: 10000,
+            tracking: 'WSL-AAAA1111',
+          ),
+          _payoutItemJson(
+            id: 2,
+            reference: 'p-2',
+            dealId: 12,
+            displayState: 'protection_active',
+            eurCents: 5000,
+            settlement: 'DZD',
+            dzd: 13000,
+            tracking: 'WSL-BBBB2222',
+          ),
+        ],
+        deals: [
+          _dealJson(
+            id: 21,
+            travelerId: 42,
+            activity: 'active',
+            travelerMinor: 7000,
+          ),
+        ],
+      );
+      await pumpDiscovery(
+        tester,
+        const PayoutsScreen(),
+        backend,
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, _, _) => find.text('WSL-AAAA1111'),
+  ),
+  UxMatrixScreen(
+    name: 'Public profile',
+    pump: (tester, device, locale) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/people/p-1',
+          FakeResponse(
+            200,
+            _personPage(trips: [tripCardFixture(11, name: 'Samira')]),
+          ),
+        )
+        ..on(
+          'GET',
+          '/api/discovery/people/p-1/reviews',
+          FakeResponse(200, _reviewsPage()),
+        );
+      await pumpDiscovery(
+        tester,
+        const PersonScreen(profileId: 'p-1'),
+        backend,
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.text(l.actionSeeAll),
+  ),
+  UxMatrixScreen(
+    name: 'Public profile preview',
+    pump: (tester, device, locale) async {
+      final routes = [usualRouteFixture()];
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/profile/me',
+          FakeResponse(200, {
+            ...ownProfileFixture(routes: routes),
+            'card': {
+              ...profileCardFixture(id: 'me', name: 'Amina', routes: routes),
+              'rating': {'state': 'rated', 'average': 4.9, 'count': 12},
+              'completed_deliveries': 5,
+            },
+          }),
+        );
+      await pumpDiscovery(
+        tester,
+        const PublicProfileScreen(),
+        backend,
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.text(l.publicShowSwitch),
+  ),
+  UxMatrixScreen(
+    name: 'Review',
+    pump: (tester, device, locale) async {
+      await pumpDiscovery(
+        tester,
+        const RateScreen(dealId: 7),
+        _reviewBackend(),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.ratingSubmit),
+  ),
+];

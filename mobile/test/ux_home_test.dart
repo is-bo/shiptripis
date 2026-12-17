@@ -15,6 +15,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -381,3 +382,53 @@ void main() {
     }
   });
 }
+
+/// Home, member and guest, as the matrix pumps them.
+List<UxMatrixScreen> uxHomeMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Home member',
+    pump: (tester, device, locale) => pumpDiscovery(
+      tester,
+      const MatrixShell(currentIndex: 0, child: HomeScreen()),
+      _backend(deals: _twoPerspectives()),
+      locale: locale,
+      device: device,
+      extraRoutes: [marker(Routes.profile, '/profile')],
+    ),
+    primary: (_, _, _) => find.byKey(const ValueKey('home-send-action')),
+  ),
+  UxMatrixScreen(
+    name: 'Home guest',
+    pump: (tester, device, locale) async {
+      final backend = _backend(
+        trips: [tripCardFixture(11, name: 'Samira')],
+        parcels: [
+          requestCardFixture(31, title: 'Passport photos', sender: 'Yacine'),
+        ],
+      );
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+          sessionCoreProvider.overrideWithValue(
+            coreFor(backend, signedIn: false),
+          ),
+          fakeApiClient(backend),
+        ],
+      );
+      addTearDown(container.dispose);
+      await launchPumped(tester, container);
+      await pumpApp(
+        tester,
+        const MatrixShell(currentIndex: 0, child: HomeScreen()),
+        container: container,
+        locale: locale,
+        device: device,
+        routed: true,
+        extraRoutes: discoveryMarkers(),
+      );
+      await tester.pumpAndSettle();
+    },
+    primary: (_, _, _) => find.byKey(const ValueKey('home-send-action')),
+  ),
+];

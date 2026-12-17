@@ -17,6 +17,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -854,3 +855,52 @@ void main() {
     });
   });
 }
+
+/// Messages inbox, conversation and notifications.
+List<UxMatrixScreen> uxMessagesMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Messages inbox',
+    pump: (tester, device, locale) async {
+      await _pumpScreen(
+        tester,
+        const MatrixShell(currentIndex: 3, child: ChatListScreen()),
+        _inboxBackend(),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, _, _) => find.text('Winter clothes'),
+  ),
+  UxMatrixScreen(
+    name: 'Conversation',
+    pump: (tester, device, locale) async {
+      await _pumpScreen(
+        tester,
+        const ChatThreadScreen(matchId: 7),
+        _conversationBackend(),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.byTooltip(l.chatSend),
+  ),
+  UxMatrixScreen(
+    name: 'Notifications',
+    pump: (tester, device, locale) async {
+      await _pumpScreen(
+        tester,
+        const NotificationsScreen(),
+        _notificationsBackend(
+          rows: [
+            _notification(1, 'deal.problem_reported', const {'deal_id': 7}),
+          ],
+          deals: [_deal(id: 7)],
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) =>
+        find.text(l.notificationProblemReportedNamed('Karim')),
+  ),
+];

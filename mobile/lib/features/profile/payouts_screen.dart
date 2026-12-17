@@ -317,33 +317,50 @@ class _EarningsOverviewSection extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(
                           vertical: AppSpace.xs,
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _bucketLabel(l, bucket),
-                                    style: text.bodyMedium,
-                                  ),
-                                  if (bucket == EarningsBucket.expected)
-                                    Text(
-                                      l.earningsExpectedNote,
-                                      style: text.bodySmall?.copyWith(
-                                        color: c.textTertiary,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final maxAmount = constraints.hasBoundedWidth
+                                ? constraints.maxWidth * 0.5
+                                : double.infinity;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _bucketLabel(l, bucket),
+                                        style: text.bodyMedium,
                                       ),
+                                      if (bucket == EarningsBucket.expected)
+                                        Text(
+                                          l.earningsExpectedNote,
+                                          style: text.bodySmall?.copyWith(
+                                            color: c.textTertiary,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpace.md),
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: maxAmount,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: MoneyText(
+                                      amount,
+                                      semanticPrefix: _bucketLabel(l, bucket),
                                     ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: AppSpace.md),
-                            MoneyText(
-                              amount,
-                              semanticPrefix: _bucketLabel(l, bucket),
-                            ),
-                          ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                 ],

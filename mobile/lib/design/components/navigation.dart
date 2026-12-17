@@ -379,9 +379,19 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               child: InkWell(
                 onTap: onTitleTap,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-                  child: titleContent,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSpace.minTapTarget,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpace.xs,
+                      ),
+                      child: titleContent,
+                    ),
+                  ),
                 ),
               ),
             ),

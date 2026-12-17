@@ -6996,7 +6996,7 @@ class LAr extends L {
 
   @override
   String get findTravelersOtherTripsBody =>
-      'تحتاج أولًا إلى تغيير مدينة الطرد أو تواريخه.';
+      'هذه الرحلات لا تناسب طردك كما نُشر.';
 
   @override
   String findTravelersNoDirectBody(int count) {
