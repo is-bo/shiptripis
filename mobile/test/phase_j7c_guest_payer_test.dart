@@ -1402,7 +1402,7 @@ void main() {
       );
       for (final finder in [
         find.widgetWithText(FilledButton, l.guestShareAction),
-        find.widgetWithText(OutlinedButton, l.guestCopyAction),
+        find.widgetWithText(FilledButton, l.guestCopyAction),
         find.byTooltip(l.guestMoreActions),
       ]) {
         final size = tester.getSize(finder);

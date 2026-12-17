@@ -33,6 +33,14 @@ Future<void> saveUxScreenshot(
   String name,
 ) async {
   if (!uxScreenshots) return;
+  // Asset images (the Wassla mark) decode off the fake clock; without this
+  // the picture is taken before they paint.
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pump();
   await tester.runAsync(() async {
     final box =
         boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;

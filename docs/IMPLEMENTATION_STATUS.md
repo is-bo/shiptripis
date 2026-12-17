@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Mobile visual polish (2026-12-17)
+
+The app looks less flat: Home's two main actions are solid sun and navy tiles, sending and carrying
+each have their own colour, statuses are coloured badges, cards stand off the background, and only
+one button per screen is solid ink. Layout and behaviour are unchanged. See the
+[phase record](PHASE_UX_VISUAL_POLISH.md).
+
 ## Mobile UX redesign, phase 5: usability scenarios and device, language and accessibility sweep (2026-12-17)
 
 The redesign's seventeen usability scenarios run as tests, and every redesigned screen is checked on

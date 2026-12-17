@@ -46,6 +46,7 @@ import '../auth/account_gate.dart';
 import '../auth/account_name_screen.dart';
 import '../auth/guest_states.dart';
 import '../common/next_step.dart';
+import '../common/parcel_context.dart';
 import '../common/status_copy.dart';
 import '../discovery/discovery_widgets.dart' show PageGutter;
 import '../journeys/progress_widgets.dart';
@@ -131,7 +132,7 @@ class _PrimaryActions extends StatelessWidget {
           icon: Icons.outbox_rounded,
           title: l.homeCreateRequest,
           hint: l.homeSendParcelHint,
-          accent: true,
+          sending: true,
           onTap: () => context.openRequestCreate(),
         );
         final travel = _ActionTile(
@@ -172,7 +173,7 @@ class _ActionTile extends StatelessWidget {
     required this.title,
     required this.hint,
     required this.onTap,
-    this.accent = false,
+    this.sending = false,
     super.key,
   });
 
@@ -181,15 +182,19 @@ class _ActionTile extends StatelessWidget {
   final String hint;
   final VoidCallback onTap;
 
-  /// The one sun accent on the page.
-  final bool accent;
+  /// Sending wears the sun, traveling the carrying navy: the two front doors
+  /// of the app, told apart at a glance.
+  final bool sending;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
+    final fill = sending ? c.sending : c.carrying;
+    final ink = sending ? c.onSending : c.onCarrying;
     return AppCard(
       onTap: onTap,
+      color: fill,
       semanticLabel: '$title. $hint',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -198,23 +203,25 @@ class _ActionTile extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: accent ? c.accent : c.brandSoft,
+              color: ink.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(
-              icon,
-              size: AppIconSize.large,
-              color: accent ? c.onAccent : c.brandStrong,
-            ),
+            child: Icon(icon, size: AppIconSize.large, color: ink),
           ),
           const SizedBox(height: AppSpace.md),
           Text(
             title,
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: text.titleMedium?.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: AppSpace.xs),
-          Text(hint, style: text.bodySmall?.copyWith(color: c.textSecondary)),
+          Text(
+            hint,
+            style: text.bodySmall?.copyWith(color: ink.withValues(alpha: 0.82)),
+          ),
         ],
       ),
     );
@@ -294,9 +301,10 @@ class _AttentionSectionState extends ConsumerState<_AttentionSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionHeader(title: l.homeNeedsAttention),
-          for (final item in visible) ...[
+          for (final (index, item) in visible.indexed) ...[
             _AttentionCard(
               item: item,
+              lead: index == 0,
               account: account,
               accountId: accountId,
               deal: item.dealId == null ? null : deals[item.dealId],
@@ -319,6 +327,7 @@ class _AttentionSectionState extends ConsumerState<_AttentionSection> {
 class _AttentionCard extends StatelessWidget {
   const _AttentionCard({
     required this.item,
+    required this.lead,
     required this.account,
     required this.accountId,
     required this.deal,
@@ -326,6 +335,9 @@ class _AttentionCard extends StatelessWidget {
   });
 
   final AttentionItem item;
+
+  /// The most urgent card keeps the one ink button on the page.
+  final bool lead;
   final Account? account;
   final int? accountId;
   final Deal? deal;
@@ -343,12 +355,12 @@ class _AttentionCard extends StatelessWidget {
       );
     }
     if (item.reason == AttentionReason.offerAwaitingYou) {
-      return _OfferAttentionCard(item: item);
+      return _OfferAttentionCard(item: item, lead: lead);
     }
     if (item.reason == AttentionReason.kycRequired) {
       final current = account;
       if (current == null) return const SizedBox.shrink();
-      return _KycAttentionCard(account: current);
+      return _KycAttentionCard(account: current, lead: lead);
     }
     if (item.reason == AttentionReason.postingPayment ||
         item.reason == AttentionReason.deadlinePassed) {
@@ -356,6 +368,7 @@ class _AttentionCard extends StatelessWidget {
       if (parcel == null) return const SizedBox.shrink();
       return _RequestAttentionCard(
         request: parcel,
+        lead: lead,
         situation: item.reason == AttentionReason.postingPayment
             ? l.situationPaymentNeeded
             : l.homeDeadlinePassedSituation,
@@ -371,38 +384,10 @@ class _AttentionCard extends StatelessWidget {
     if (currentDeal == null || accountId == null) {
       return const SizedBox.shrink();
     }
-    return _DealAttentionCard(deal: currentDeal, viewerId: accountId!);
-  }
-}
-
-class _PerspectiveTag extends StatelessWidget {
-  const _PerspectiveTag({required this.sending});
-
-  final bool sending;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          sending ? Icons.outbox_rounded : Icons.luggage_rounded,
-          size: AppIconSize.small,
-          color: c.brandStrong,
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(
-          child: Text(
-            sending ? l.perspectiveSending : l.perspectiveCarrying,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: c.brandStrong,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
+    return _DealAttentionCard(
+      deal: currentDeal,
+      viewerId: accountId!,
+      lead: lead,
     );
   }
 }
@@ -430,10 +415,15 @@ Widget? _inlineRoute(
 }
 
 class _DealAttentionCard extends StatelessWidget {
-  const _DealAttentionCard({required this.deal, required this.viewerId});
+  const _DealAttentionCard({
+    required this.deal,
+    required this.viewerId,
+    required this.lead,
+  });
 
   final Deal deal;
   final int viewerId;
+  final bool lead;
 
   @override
   Widget build(BuildContext context) {
@@ -448,12 +438,13 @@ class _DealAttentionCard extends StatelessWidget {
     );
     final counterparty = deal.counterparty?.name.trim() ?? '';
 
+    final situation = dealSituationCopy(l, deal, step);
     return AppCard(
-      accent: StatusTone.action,
+      rail: step.isSending ? c.sending : c.carrying,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _PerspectiveTag(sending: step.isSending),
+          PerspectiveTag(sending: step.isSending),
           const SizedBox(height: AppSpace.sm),
           Text(
             dealParcelName(l, deal),
@@ -467,12 +458,23 @@ class _DealAttentionCard extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: c.textSecondary),
             ),
           ],
-          const SizedBox(height: AppSpace.sm),
-          Text(dealSituation(l, deal, step), style: text.bodyMedium),
+          const SizedBox(height: AppSpace.md),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusPill(
+              label: situation.label,
+              tone: situation.tone,
+              icon: situation.icon,
+              compact: true,
+            ),
+          ),
           if (step.action != null) ...[
             const SizedBox(height: AppSpace.md),
             AppButton(
               label: nextActionLabel(l, step.action!),
+              variant: lead
+                  ? AppButtonVariant.primary
+                  : AppButtonVariant.secondary,
               onPressed: () => openNextAction(context, deal, step.action!),
             ),
           ],
@@ -485,12 +487,14 @@ class _DealAttentionCard extends StatelessWidget {
 class _RequestAttentionCard extends StatelessWidget {
   const _RequestAttentionCard({
     required this.request,
+    required this.lead,
     required this.situation,
     required this.actionLabel,
     required this.onOpen,
   });
 
   final DeliveryRequest request;
+  final bool lead;
   final String situation;
   final String actionLabel;
   final VoidCallback onOpen;
@@ -512,11 +516,11 @@ class _RequestAttentionCard extends StatelessWidget {
         : null;
 
     return AppCard(
-      accent: StatusTone.action,
+      rail: c.sending,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _PerspectiveTag(sending: true),
+          const PerspectiveTag(sending: true),
           const SizedBox(height: AppSpace.sm),
           Text(
             title,
@@ -532,10 +536,24 @@ class _RequestAttentionCard extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: c.textSecondary),
             ),
           ],
-          const SizedBox(height: AppSpace.sm),
-          Text(situation, style: text.bodyMedium),
           const SizedBox(height: AppSpace.md),
-          AppButton(label: actionLabel, onPressed: onOpen),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StatusPill(
+              label: situation,
+              tone: StatusTone.action,
+              icon: Icons.priority_high_rounded,
+              compact: true,
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          AppButton(
+            label: actionLabel,
+            variant: lead
+                ? AppButtonVariant.primary
+                : AppButtonVariant.secondary,
+            onPressed: onOpen,
+          ),
         ],
       ),
     );
@@ -543,9 +561,10 @@ class _RequestAttentionCard extends StatelessWidget {
 }
 
 class _OfferAttentionCard extends StatelessWidget {
-  const _OfferAttentionCard({required this.item});
+  const _OfferAttentionCard({required this.item, required this.lead});
 
   final AttentionItem item;
+  final bool lead;
 
   @override
   Widget build(BuildContext context) {
@@ -582,6 +601,9 @@ class _OfferAttentionCard extends StatelessWidget {
           const SizedBox(height: AppSpace.md),
           AppButton(
             label: l.discoveryViewOffer,
+            variant: lead
+                ? AppButtonVariant.primary
+                : AppButtonVariant.secondary,
             onPressed: (item.matchId != null || item.dealId != null)
                 ? open
                 : null,
@@ -593,9 +615,10 @@ class _OfferAttentionCard extends StatelessWidget {
 }
 
 class _KycAttentionCard extends StatelessWidget {
-  const _KycAttentionCard({required this.account});
+  const _KycAttentionCard({required this.account, required this.lead});
 
   final Account account;
+  final bool lead;
 
   @override
   Widget build(BuildContext context) {
@@ -637,6 +660,9 @@ class _KycAttentionCard extends StatelessWidget {
             const SizedBox(height: AppSpace.md),
             AppButton(
               label: l.kycStartAction,
+              variant: lead
+                  ? AppButtonVariant.primary
+                  : AppButtonVariant.secondary,
               onPressed: () => context.openKyc(),
             ),
           ],
@@ -765,7 +791,7 @@ class _InProgressDealRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _PerspectiveTag(sending: step.isSending),
+          PerspectiveTag(sending: step.isSending),
           const SizedBox(height: AppSpace.xs),
           Text(
             dealParcelName(l, deal),
@@ -823,7 +849,7 @@ class _InProgressJourneyRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _PerspectiveTag(sending: false),
+          const PerspectiveTag(sending: false),
           const SizedBox(height: AppSpace.xs),
           if (route != null)
             route

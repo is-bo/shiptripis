@@ -48,6 +48,7 @@ import '../../domain/chat.dart';
 import '../../domain/deal.dart';
 import '../../domain/public_discovery.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/parcel_context.dart';
 import '../common/formatters.dart';
 import '../common/listing_safety.dart';
 import '../common/next_step.dart';
@@ -688,8 +689,7 @@ class _ContextStrip extends StatelessWidget {
                     runSpacing: AppSpace.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (sending != null)
-                        ChatPerspectiveTag(sending: sending!),
+                      if (sending != null) PerspectiveTag(sending: sending!),
                       if (hasRoute)
                         ChatRoute(
                           pickupCity: thread.pickupCity,

@@ -111,6 +111,7 @@ Future<void> _pumpMember(
   Locale locale = const Locale('en'),
   DeviceProfile device = _phone,
   GlobalKey? captureBoundary,
+  Brightness brightness = Brightness.light,
 }) => pumpDiscovery(
   tester,
   const HomeScreen(),
@@ -119,6 +120,7 @@ Future<void> _pumpMember(
   device: device,
   extraRoutes: [marker(Routes.profile, '/profile')],
   captureBoundary: captureBoundary,
+  brightness: brightness,
 );
 
 Future<void> _pumpGuest(
@@ -348,6 +350,18 @@ void main() {
   });
 
   group('screenshots', () {
+    testWidgets('home-member-dark', (tester) async {
+      final boundary = GlobalKey();
+      await _pumpMember(
+        tester,
+        _backend(deals: _twoPerspectives()),
+        captureBoundary: boundary,
+        brightness: Brightness.dark,
+      );
+      expect(tester.takeException(), isNull);
+      await saveUxScreenshot(tester, boundary, 'home-member-dark');
+    });
+
     for (final language in const ['en', 'ar']) {
       final locale = Locale(language);
       testWidgets('home-member-$language', (tester) async {

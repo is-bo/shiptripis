@@ -24,6 +24,7 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/chat.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/parcel_context.dart';
 import '../auth/account_gate.dart';
 import '../auth/guest_states.dart';
 import '../common/formatters.dart';
@@ -170,7 +171,7 @@ class _ThreadRow extends StatelessWidget {
                       ),
                       if (sending != null) ...[
                         const SizedBox(height: AppSpace.xs),
-                        ChatPerspectiveTag(sending: sending),
+                        PerspectiveTag(sending: sending),
                       ],
                       const SizedBox(height: AppSpace.xs),
                       Text(

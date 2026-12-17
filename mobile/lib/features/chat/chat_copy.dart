@@ -4,7 +4,6 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../design/components/route.dart';
-import '../../design/tokens.dart';
 import '../../domain/chat.dart';
 import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/json.dart';
@@ -85,39 +84,6 @@ class ChatRoute extends StatelessWidget {
       style: style,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-    );
-  }
-}
-
-/// "You're sending" or "You're carrying", with its icon as well as its words.
-class ChatPerspectiveTag extends StatelessWidget {
-  const ChatPerspectiveTag({required this.sending, super.key});
-
-  final bool sending;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          sending ? Icons.outbox_rounded : Icons.luggage_rounded,
-          size: AppIconSize.small,
-          color: c.brandStrong,
-        ),
-        const SizedBox(width: AppSpace.xs),
-        Flexible(
-          child: Text(
-            sending ? l.perspectiveSending : l.perspectiveCarrying,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: c.brandStrong,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
