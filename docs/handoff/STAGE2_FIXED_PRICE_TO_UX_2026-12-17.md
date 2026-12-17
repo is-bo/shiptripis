@@ -52,6 +52,11 @@ Known rough edges left for the UX stage:
 
 - The request status pill still says "Finding a traveler" while the deadline-passed card is shown.
 - The traveler's offer header shows an empty route line when the match payload has no place labels.
+- Find travelers: for a trip that only fits after a route change, the server still suggests the new
+  city (`parcel_update` with `pickup_place_id`/`delivery_place_id`, `update_parcel` available),
+  although the route can no longer change. The app hides the button and shows "route fixed"
+  (`parcelUpdateMovesRoute`). Decide in the UX stage whether such trips are listed at all; then the
+  server should stop offering the route keys and the app check can go.
 
 ## Decisions taken in this stage (recorded on PR #213)
 
@@ -63,6 +68,15 @@ Known rough edges left for the UX stage:
   sender's currency can carry a paid parcel.
 - Lead: 7-day choice window after the deadline (`EXPIRED_REQUEST_CHOICE_WINDOW`); route and weight
   cannot change after posting.
+
+## Behaviour worth knowing
+
+- A deal is funded at acceptance, so its traveler sees the exact addresses from that moment
+  (before, only after the sender paid the balance).
+- A staff refund of part of a posting payment before acceptance leaves the request open; at
+  acceptance the refunded part becomes a balance the sender pays.
+- Finance dashboard and exports read a deal paid only by its posting payment in that payment's
+  mode (test or live); the ledger infers it from the credited order.
 
 ## Left open (not blocking)
 
