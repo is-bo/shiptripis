@@ -115,6 +115,10 @@ def _manifest(*, rename: str = "Jijel", inactive: bool = False) -> dict:
     }
 
 
+def _airport(manifest: dict) -> dict:
+    return next(row for row in manifest["places"] if row["place_type"] == "airport")
+
+
 def _run_manifest(manifest: dict, *, deactivate_missing: bool = False) -> None:
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "manifest.json"
@@ -188,10 +192,24 @@ class GeographyImportTests(TestCase):
         invalid_format["format_version"] = 2
         cases.append(invalid_format)
 
+        for bad_icao in ("DAA", "DAAVX", "DA-V", "DAÀV"):
+            invalid_icao = _manifest()
+            _airport(invalid_icao)["icao_code"] = bad_icao
+            cases.append(invalid_icao)
+
         for manifest in cases:
             with self.subTest(manifest=manifest):
                 with self.assertRaises(CommandError):
                     _run_manifest(manifest)
+
+    def test_icao_identifiers_with_digits_are_accepted(self):
+        manifest = _manifest()
+        _airport(manifest)["icao_code"] = "caj4"
+        _run_manifest(manifest)
+        self.assertEqual(
+            Place.objects.get(source="test-airport", source_id="airport-1").icao_code,
+            "CAJ4",
+        )
 
     def test_importer_rejects_cross_country_mapping_and_parent_cycle(self):
         cross_country = _manifest()
