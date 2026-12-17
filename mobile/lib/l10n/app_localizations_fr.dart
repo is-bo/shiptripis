@@ -88,15 +88,6 @@ class LFr extends L {
   String get navHome => 'Accueil';
 
   @override
-  String get navDeliveries => 'Livraisons';
-
-  @override
-  String get navChat => 'Chat';
-
-  @override
-  String get navProfile => 'Profil';
-
-  @override
   String get navNotifications => 'Notifications';
 
   @override
@@ -445,9 +436,6 @@ class LFr extends L {
   String get deliveriesFilterActive => 'Actives';
 
   @override
-  String get deliveriesFilterAwaitingYou => 'Votre attention';
-
-  @override
   String get deliveriesFilterHistory => 'Historique';
 
   @override
@@ -455,26 +443,6 @@ class LFr extends L {
 
   @override
   String get deliveriesJourneysSection => 'Mes trajets';
-
-  @override
-  String get deliveriesEmptyActiveTitle => 'Rien en cours';
-
-  @override
-  String get deliveriesEmptyActiveBody =>
-      'Les livraisons que vous envoyez ou transportez apparaîtront ici.';
-
-  @override
-  String get deliveriesEmptyHistoryTitle => 'Aucun historique pour le moment';
-
-  @override
-  String get deliveriesEmptyHistoryBody =>
-      'Les livraisons terminées ou annulées restent ici.';
-
-  @override
-  String get deliveriesEmptyAwaitingTitle => 'Vous êtes à jour';
-
-  @override
-  String get deliveriesEmptyAwaitingBody => 'Rien n’attend votre action.';
 
   @override
   String get requestStatusAwaitingDeposit => 'Paiement requis';
@@ -2043,7 +2011,7 @@ class LFr extends L {
   }
 
   @override
-  String get chatTitle => 'Chat';
+  String get chatTitle => 'Messages';
 
   @override
   String get chatEmptyTitle => 'Aucune conversation';
@@ -6780,13 +6748,6 @@ class LFr extends L {
   String get guestAccountAction => 'Se connecter ou créer un compte';
 
   @override
-  String get guestDeliveriesTitle => 'Vos livraisons apparaissent ici';
-
-  @override
-  String get guestDeliveriesBody =>
-      'Connectez-vous pour suivre les colis que vous envoyez et ceux que vous transportez.';
-
-  @override
   String get guestChatTitle => 'Vos conversations apparaissent ici';
 
   @override
@@ -7071,11 +7032,11 @@ class LFr extends L {
 
   @override
   String get deleteAccountBlockerRequests =>
-      'Une demande d’envoi encore ouverte. Annulez-la depuis Livraisons.';
+      'Une demande d’envoi encore ouverte. Annulez-la depuis Mes colis.';
 
   @override
   String get deleteAccountBlockerJourneys =>
-      'Un trajet publié ou en cours. Annulez-le ou terminez-le depuis Livraisons.';
+      'Un trajet publié ou en cours. Annulez-le ou terminez-le depuis Mes trajets.';
 
   @override
   String get deleteAccountBlockerPreservation =>
@@ -7086,7 +7047,7 @@ class LFr extends L {
       'Quelque chose encore en cours sur votre compte';
 
   @override
-  String get deleteAccountOpenDeliveries => 'Ouvrir Livraisons';
+  String get deleteAccountOpenDeliveries => 'Ouvrir Mes colis';
 
   @override
   String get deleteAccountCheckAgain => 'Vérifier à nouveau';
@@ -7633,4 +7594,126 @@ class LFr extends L {
 
   @override
   String get perspectiveCarrying => 'Vous transportez';
+
+  @override
+  String get navParcels => 'Mes colis';
+
+  @override
+  String get navTrips => 'Mes trajets';
+
+  @override
+  String get guestParcelsTitle => 'Vos colis apparaissent ici';
+
+  @override
+  String get guestParcelsBody =>
+      'Connectez-vous pour suivre les colis que vous envoyez.';
+
+  @override
+  String get guestTripsTitle => 'Vos trajets apparaissent ici';
+
+  @override
+  String get guestTripsBody =>
+      'Connectez-vous pour publier des trajets et suivre les colis que vous transportez.';
+
+  @override
+  String get parcelsEmptyTitle => 'Envoyez votre premier colis';
+
+  @override
+  String get parcelsEmptyBody =>
+      'Publiez un colis et trouvez un voyageur qui fait déjà ce trajet.';
+
+  @override
+  String get parcelsHistoryEmptyBody =>
+      'Les colis terminés, annulés ou expirés restent ici.';
+
+  @override
+  String get listHistoryEmptyTitle => 'Aucun historique pour le moment';
+
+  @override
+  String get tripsEmptyTitle => 'Publiez votre prochain trajet';
+
+  @override
+  String get tripsEmptyBody =>
+      'Indiquez où vous allez et ce que vous pouvez transporter.';
+
+  @override
+  String get tripsHistoryEmptyBody => 'Les trajets terminés restent ici.';
+
+  @override
+  String get parcelStatusDeadlinePassed => 'Délai dépassé';
+
+  @override
+  String get parcelStatusLookingForTraveler => 'Recherche d’un voyageur';
+
+  @override
+  String parcelStatusWaitingForAnswer(String name) {
+    return 'En attente de la réponse de $name';
+  }
+
+  @override
+  String get parcelActionExtendOrRefund => 'Prolonger ou rembourser';
+
+  @override
+  String parcelCardTraveler(String name) {
+    return 'Voyageur : $name';
+  }
+
+  @override
+  String tripCardBooked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colis réservés',
+      one: '1 colis réservé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count à récupérer',
+      one: '1 à récupérer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count en votre garde',
+      one: '1 en votre garde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardAsksWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count demandes en attente',
+      one: '1 demande en attente',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripManageAction => 'Gérer le trajet';
+
+  @override
+  String get tripNeedsIdentityCheck => 'Vérification d’identité requise';
+
+  @override
+  String get tripNeedsFlightTicket => 'Billet d’avion requis';
+
+  @override
+  String get tripNeedsFerryTicket => 'Billet de ferry requis';
+
+  @override
+  String get tripsUnlinkedParcelsTitle => 'Colis transportés sans trajet';
 }

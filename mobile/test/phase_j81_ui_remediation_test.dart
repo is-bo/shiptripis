@@ -28,7 +28,7 @@ import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/communication_language.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
 import 'package:shiptrip/domain/rating.dart';
-import 'package:shiptrip/features/deliveries/deliveries_screen.dart';
+import 'package:shiptrip/features/parcels/my_parcels_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/profile/profile_screen.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
@@ -350,11 +350,11 @@ void main() {
     );
 
     testWidgets(
-      'DeliveriesScreen card renders RouteSummary with correct RTL progression',
+      'MyParcelsScreen card renders RouteSummary with correct RTL progression',
       (tester) async {
         await _pumpScreenWithRoute(
           tester,
-          const DeliveriesScreen(),
+          const MyParcelsScreen(),
           locale: const Locale('ar'),
           pickupName: 'الجزائر',
           deliveryName: 'باريس',
@@ -368,7 +368,7 @@ void main() {
           originPos.dx > destPos.dx,
           isTrue,
           reason:
-              'DeliveriesScreen card: origin must be on the right in Arabic RTL',
+              'MyParcelsScreen card: origin must be on the right in Arabic RTL',
         );
       },
     );

@@ -563,7 +563,7 @@ class _InProgressSection extends ConsumerWidget {
             SectionHeader(
               title: l.homeInProgress,
               actionLabel: active.length > 3 ? l.actionSeeAll : null,
-              onAction: active.length > 3 ? () => context.goDeliveries() : null,
+              onAction: active.length > 3 ? () => context.goParcels() : null,
             ),
             for (final deal in active.take(3)) ...[
               DeliveryCard(
@@ -622,7 +622,7 @@ class _MyRequestsSection extends ConsumerWidget {
             SectionHeader(
               title: l.deliveriesSenderSection,
               actionLabel: l.actionSeeAll,
-              onAction: () => context.goDeliveries(),
+              onAction: () => context.goParcels(),
             ),
             for (final request in live.take(3)) ...[
               _RequestRow(
@@ -769,7 +769,7 @@ class _MyJourneysSection extends ConsumerWidget {
             SectionHeader(
               title: l.deliveriesJourneysSection,
               actionLabel: l.actionSeeAll,
-              onAction: () => context.goDeliveries(),
+              onAction: () => context.goTrips(),
             ),
             for (final journey in live.take(3)) ...[
               _journeyCard(context, journey),

@@ -15,10 +15,11 @@ import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/feedback.dart';
 import 'package:shiptrip/design/components/images.dart';
 import 'package:shiptrip/domain/rating.dart';
-import 'package:shiptrip/features/deliveries/deliveries_screen.dart';
+import 'package:shiptrip/features/parcels/my_parcels_screen.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
 import 'package:shiptrip/features/profile/ratings_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
+import 'package:shiptrip/features/trips/my_trips_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -120,41 +121,45 @@ Future<ProviderContainer> _signedIn(
   return container;
 }
 
-FakeBackend _deliveriesBackend({
-  FakeResponse? parcels,
-  FakeResponse? journeys,
-}) => FakeBackend()
-  ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
-  ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
-  ..on('GET', '/api/journeys', journeys ?? FakeResponse(200, <Object>[]))
-  ..on(
-    'GET',
-    '/api/notifications/unread-count',
-    FakeResponse(200, {'unread': 0}),
-  )
-  ..on('GET', '/api/parcels', parcels ?? FakeResponse(200, <Object>[]));
+FakeBackend _listsBackend({FakeResponse? parcels, FakeResponse? journeys}) =>
+    FakeBackend()
+      ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
+      ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
+      ..on('GET', '/api/journeys', journeys ?? FakeResponse(200, <Object>[]))
+      ..on(
+        'GET',
+        '/api/notifications/unread-count',
+        FakeResponse(200, {'unread': 0}),
+      )
+      ..on('GET', '/api/parcels', parcels ?? FakeResponse(200, <Object>[]));
 
-Future<L> _pumpDeliveries(WidgetTester tester, ProviderContainer c) async {
-  await pumpApp(tester, const DeliveriesScreen(), container: c);
+Future<L> _pumpParcels(WidgetTester tester, ProviderContainer c) async {
+  await pumpApp(tester, const MyParcelsScreen(), container: c);
   await tester.pumpAndSettle();
-  return L.of(tester.element(find.byType(DeliveriesScreen)));
+  return L.of(tester.element(find.byType(MyParcelsScreen)));
+}
+
+Future<L> _pumpTrips(WidgetTester tester, ProviderContainer c) async {
+  await pumpApp(tester, const MyTripsScreen(), container: c);
+  await tester.pumpAndSettle();
+  return L.of(tester.element(find.byType(MyTripsScreen)));
 }
 
 void main() {
   // -------------------------------------------------------------------------
-  group('Deliveries: own requests and journeys', () {
+  group('My parcels and My trips: own lists', () {
     testWidgets('200 requests build only the rows near the viewport', (
       tester,
     ) async {
-      final backend = _deliveriesBackend(
+      final backend = _listsBackend(
         parcels: FakeResponse(200, [
           for (var i = 0; i < _rows; i++) _parcel(i),
         ]),
       );
       final container = await _signedIn(tester, backend);
-      final l = await _pumpDeliveries(tester, container);
+      final l = await _pumpParcels(tester, container);
 
-      expect(find.text(l.deliveriesSenderSection), findsOneWidget);
+      expect(find.text(l.deliveriesFilterActive), findsOneWidget);
       expect(_built('Parcel'), inInclusiveRange(1, 20));
 
       await tester.scrollUntilVisible(
@@ -167,45 +172,41 @@ void main() {
       expect(_built('Parcel'), lessThan(30));
     });
 
-    testWidgets('a failed request read still says so, beside the Deals', (
+    testWidgets('a failed request read shows an inline failure', (
       tester,
     ) async {
-      final backend = _deliveriesBackend(
+      final backend = _listsBackend(
         parcels: const FakeResponse(500, {'detail': 'boom'}),
       );
       final container = await _signedIn(tester, backend);
-      final l = await _pumpDeliveries(tester, container);
+      await _pumpParcels(tester, container);
 
       expect(find.byType(InlineFailure), findsOneWidget);
-      // The Deals part of the screen is unaffected: its own empty state.
-      expect(find.text(l.deliveriesEmptyActiveTitle), findsOneWidget);
     });
 
-    testWidgets('no requests: the empty Deals state and no section header', (
-      tester,
-    ) async {
-      final container = await _signedIn(tester, _deliveriesBackend());
-      final l = await _pumpDeliveries(tester, container);
+    testWidgets('no requests: the empty My parcels state with the create '
+        'button', (tester) async {
+      final container = await _signedIn(tester, _listsBackend());
+      final l = await _pumpParcels(tester, container);
 
-      expect(find.text(l.deliveriesEmptyActiveTitle), findsOneWidget);
-      expect(find.text(l.deliveriesSenderSection), findsNothing);
+      expect(find.text(l.parcelsEmptyTitle), findsOneWidget);
+      expect(find.text(l.homeCreateRequest), findsOneWidget);
     });
 
     testWidgets('200 finished journeys in History build lazily too', (
       tester,
     ) async {
-      final backend = _deliveriesBackend(
+      final backend = _listsBackend(
         journeys: FakeResponse(200, [
           for (var i = 0; i < _rows; i++) _journey(i),
         ]),
       );
       final container = await _signedIn(tester, backend, role: 'traveler');
-      final l = await _pumpDeliveries(tester, container);
+      final l = await _pumpTrips(tester, container);
 
       await tester.tap(find.text(l.deliveriesFilterHistory));
       await tester.pumpAndSettle();
 
-      expect(find.text(l.deliveriesJourneysSection), findsOneWidget);
       expect(_built('Origin'), inInclusiveRange(1, 12));
 
       await tester.scrollUntilVisible(
@@ -215,11 +216,6 @@ void main() {
       );
       expect(find.text('Origin ${_rows - 1}'), findsOneWidget);
       expect(_built('Origin'), lessThan(20));
-
-      // History outlives its last viewer briefly (K5); let that run out
-      // before the test's pending-timer check.
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(DealHistoryController.keptFor);
     });
   });
 

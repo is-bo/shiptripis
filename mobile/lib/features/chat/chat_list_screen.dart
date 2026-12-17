@@ -25,6 +25,7 @@ import '../auth/account_gate.dart';
 import '../auth/guest_states.dart';
 import '../common/formatters.dart';
 import '../shell/app_shell.dart';
+import '../shell/profile_button.dart';
 import 'chat_copy.dart';
 
 class ChatListScreen extends ConsumerWidget {
@@ -47,7 +48,7 @@ class ChatListScreen extends ConsumerWidget {
     return AppScaffold(
       topBar: AppTopBar(
         title: l.chatTitle,
-        actions: const [NotificationBell()],
+        actions: const [NotificationBell(), ProfileAvatarButton()],
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(chatThreadsProvider),

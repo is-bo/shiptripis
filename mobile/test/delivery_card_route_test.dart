@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/features/common/delivery_card.dart';
-import 'package:shiptrip/features/deliveries/deliveries_screen.dart';
+import 'package:shiptrip/features/parcels/my_parcels_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 
 import 'support/discovery_harness.dart';
@@ -60,22 +60,23 @@ void main() {
     );
   });
 
-  testWidgets('the Deliveries tab card shows the route cities', (tester) async {
+  testWidgets('the My parcels card shows the route cities', (tester) async {
     await pumpDiscovery(
       tester,
-      const DeliveriesScreen(),
+      const MyParcelsScreen(),
       _backend(),
       device: _tall,
     );
 
-    final route = _cardRoute(tester);
+    final card = find.byType(ParcelCard);
+    expect(card, findsOneWidget);
+    final route = tester.widget<RouteSummary>(
+      find.descendant(of: card, matching: find.byType(RouteSummary)),
+    );
     expect(route.from, 'Algiers');
     expect(route.to, 'Paris');
     expect(
-      find.descendant(
-        of: find.byType(DeliveryCard),
-        matching: find.text('Deliveries'),
-      ),
+      find.descendant(of: card, matching: find.text('Deliveries')),
       findsNothing,
     );
   });

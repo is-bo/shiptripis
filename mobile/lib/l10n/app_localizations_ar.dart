@@ -88,15 +88,6 @@ class LAr extends L {
   String get navHome => 'الرئيسية';
 
   @override
-  String get navDeliveries => 'التوصيلات';
-
-  @override
-  String get navChat => 'المحادثة';
-
-  @override
-  String get navProfile => 'الحساب';
-
-  @override
   String get navNotifications => 'الإشعارات';
 
   @override
@@ -434,9 +425,6 @@ class LAr extends L {
   String get deliveriesFilterActive => 'نشطة';
 
   @override
-  String get deliveriesFilterAwaitingYou => 'يحتاج انتباهك';
-
-  @override
   String get deliveriesFilterHistory => 'السجل';
 
   @override
@@ -444,26 +432,6 @@ class LAr extends L {
 
   @override
   String get deliveriesJourneysSection => 'رحلاتي';
-
-  @override
-  String get deliveriesEmptyActiveTitle => 'لا شيء نشط';
-
-  @override
-  String get deliveriesEmptyActiveBody =>
-      'ستظهر هنا التوصيلات التي ترسلها أو تحملها.';
-
-  @override
-  String get deliveriesEmptyHistoryTitle => 'لا يوجد سجل بعد';
-
-  @override
-  String get deliveriesEmptyHistoryBody =>
-      'تبقى هنا التوصيلات المكتملة والملغاة.';
-
-  @override
-  String get deliveriesEmptyAwaitingTitle => 'أنت على اطلاع بكل شيء';
-
-  @override
-  String get deliveriesEmptyAwaitingBody => 'لا شيء بانتظارك.';
 
   @override
   String get requestStatusAwaitingDeposit => 'الدفع مطلوب';
@@ -2018,7 +1986,7 @@ class LAr extends L {
   }
 
   @override
-  String get chatTitle => 'المحادثة';
+  String get chatTitle => 'الرسائل';
 
   @override
   String get chatEmptyTitle => 'لا توجد محادثات';
@@ -6670,13 +6638,6 @@ class LAr extends L {
   String get guestAccountAction => 'سجّل الدخول أو أنشئ حسابًا';
 
   @override
-  String get guestDeliveriesTitle => 'تظهر توصيلاتك هنا';
-
-  @override
-  String get guestDeliveriesBody =>
-      'سجّل الدخول لمتابعة الطرود التي ترسلها وتحملها.';
-
-  @override
   String get guestChatTitle => 'تظهر محادثاتك هنا';
 
   @override
@@ -6953,11 +6914,11 @@ class LAr extends L {
 
   @override
   String get deleteAccountBlockerRequests =>
-      'طلب إرسال طرد لا يزال مفتوحًا. ألغِه من التوصيلات.';
+      'طلب إرسال طرد لا يزال مفتوحًا. ألغِه من طرودي.';
 
   @override
   String get deleteAccountBlockerJourneys =>
-      'رحلة منشورة أو جارية. ألغِها أو أنهِها من التوصيلات.';
+      'رحلة منشورة أو جارية. ألغِها أو أنهِها من رحلاتي.';
 
   @override
   String get deleteAccountBlockerPreservation =>
@@ -6967,7 +6928,7 @@ class LAr extends L {
   String get deleteAccountBlockerOther => 'شيء لا يزال مفتوحًا في حسابك';
 
   @override
-  String get deleteAccountOpenDeliveries => 'فتح التوصيلات';
+  String get deleteAccountOpenDeliveries => 'فتح طرودي';
 
   @override
   String get deleteAccountCheckAgain => 'التحقق من جديد';
@@ -7503,4 +7464,139 @@ class LAr extends L {
 
   @override
   String get perspectiveCarrying => 'أنت تحمل';
+
+  @override
+  String get navParcels => 'طرودي';
+
+  @override
+  String get navTrips => 'رحلاتي';
+
+  @override
+  String get guestParcelsTitle => 'تظهر طرودك هنا';
+
+  @override
+  String get guestParcelsBody => 'سجّل الدخول لمتابعة الطرود التي ترسلها.';
+
+  @override
+  String get guestTripsTitle => 'تظهر رحلاتك هنا';
+
+  @override
+  String get guestTripsBody =>
+      'سجّل الدخول لنشر الرحلات ومتابعة الطرود التي تحملها.';
+
+  @override
+  String get parcelsEmptyTitle => 'أرسل طردك الأول';
+
+  @override
+  String get parcelsEmptyBody => 'انشر طردًا واعثر على مسافر يسلك هذا الطريق.';
+
+  @override
+  String get parcelsHistoryEmptyBody =>
+      'تبقى هنا الطرود المكتملة والملغاة والمنتهية.';
+
+  @override
+  String get listHistoryEmptyTitle => 'لا يوجد سجل بعد';
+
+  @override
+  String get tripsEmptyTitle => 'انشر رحلتك القادمة';
+
+  @override
+  String get tripsEmptyBody => 'أخبرنا إلى أين تذهب وما يمكنك حمله.';
+
+  @override
+  String get tripsHistoryEmptyBody => 'تبقى الرحلات المنتهية هنا.';
+
+  @override
+  String get parcelStatusDeadlinePassed => 'انتهت المهلة';
+
+  @override
+  String get parcelStatusLookingForTraveler => 'جارٍ البحث عن مسافر';
+
+  @override
+  String parcelStatusWaitingForAnswer(String name) {
+    return 'بانتظار رد $name';
+  }
+
+  @override
+  String get parcelActionExtendOrRefund => 'مدّد المهلة أو استرد المبلغ';
+
+  @override
+  String parcelCardTraveler(String name) {
+    return 'المسافر: $name';
+  }
+
+  @override
+  String tripCardBooked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طرد محجوز',
+      many: '$count طردًا محجوزًا',
+      few: '$count طرود محجوزة',
+      two: 'طردان محجوزان',
+      one: 'طرد واحد محجوز',
+      zero: 'لا طرود محجوزة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طرد للاستلام',
+      many: '$count طردًا للاستلام',
+      few: '$count طرود للاستلام',
+      two: 'طردان للاستلام',
+      one: 'طرد واحد للاستلام',
+      zero: 'لا طرود للاستلام',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طرد في عهدتك',
+      many: '$count طردًا في عهدتك',
+      few: '$count طرود في عهدتك',
+      two: 'طردان في عهدتك',
+      one: 'طرد واحد في عهدتك',
+      zero: 'لا طرود في عهدتك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardAsksWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طلب بانتظارك',
+      many: '$count طلبًا بانتظارك',
+      few: '$count طلبات بانتظارك',
+      two: 'طلبان بانتظارك',
+      one: 'طلب واحد بانتظارك',
+      zero: 'لا طلبات بانتظارك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripManageAction => 'إدارة الرحلة';
+
+  @override
+  String get tripNeedsIdentityCheck => 'يلزم التحقق من الهوية';
+
+  @override
+  String get tripNeedsFlightTicket => 'يلزم تذكرة الطيران';
+
+  @override
+  String get tripNeedsFerryTicket => 'يلزم تذكرة العبّارة';
+
+  @override
+  String get tripsUnlinkedParcelsTitle => 'طرود تحملها دون رحلة';
 }

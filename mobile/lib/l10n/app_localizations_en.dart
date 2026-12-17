@@ -88,15 +88,6 @@ class LEn extends L {
   String get navHome => 'Home';
 
   @override
-  String get navDeliveries => 'Deliveries';
-
-  @override
-  String get navChat => 'Chat';
-
-  @override
-  String get navProfile => 'Profile';
-
-  @override
   String get navNotifications => 'Notifications';
 
   @override
@@ -439,9 +430,6 @@ class LEn extends L {
   String get deliveriesFilterActive => 'Active';
 
   @override
-  String get deliveriesFilterAwaitingYou => 'Needs you';
-
-  @override
   String get deliveriesFilterHistory => 'History';
 
   @override
@@ -449,26 +437,6 @@ class LEn extends L {
 
   @override
   String get deliveriesJourneysSection => 'My journeys';
-
-  @override
-  String get deliveriesEmptyActiveTitle => 'Nothing active';
-
-  @override
-  String get deliveriesEmptyActiveBody =>
-      'Deliveries you\'re sending or carrying will appear here.';
-
-  @override
-  String get deliveriesEmptyHistoryTitle => 'No history yet';
-
-  @override
-  String get deliveriesEmptyHistoryBody =>
-      'Completed and cancelled deliveries stay here.';
-
-  @override
-  String get deliveriesEmptyAwaitingTitle => 'You\'re all caught up';
-
-  @override
-  String get deliveriesEmptyAwaitingBody => 'Nothing is waiting on you.';
 
   @override
   String get requestStatusAwaitingDeposit => 'Payment needed';
@@ -2020,7 +1988,7 @@ class LEn extends L {
   }
 
   @override
-  String get chatTitle => 'Chat';
+  String get chatTitle => 'Messages';
 
   @override
   String get chatEmptyTitle => 'No conversations';
@@ -6685,13 +6653,6 @@ class LEn extends L {
   String get guestAccountAction => 'Sign in or create an account';
 
   @override
-  String get guestDeliveriesTitle => 'Your deliveries appear here';
-
-  @override
-  String get guestDeliveriesBody =>
-      'Sign in to follow the parcels you send and the ones you carry.';
-
-  @override
   String get guestChatTitle => 'Your conversations appear here';
 
   @override
@@ -6974,11 +6935,11 @@ class LEn extends L {
 
   @override
   String get deleteAccountBlockerRequests =>
-      'A parcel request that is still open. Cancel it from Deliveries.';
+      'A parcel request that is still open. Cancel it from My parcels.';
 
   @override
   String get deleteAccountBlockerJourneys =>
-      'A trip that is published or under way. Cancel or finish it from Deliveries.';
+      'A trip that is published or under way. Cancel or finish it from My trips.';
 
   @override
   String get deleteAccountBlockerPreservation =>
@@ -6989,7 +6950,7 @@ class LEn extends L {
       'Something still open on your account';
 
   @override
-  String get deleteAccountOpenDeliveries => 'Open Deliveries';
+  String get deleteAccountOpenDeliveries => 'Open My parcels';
 
   @override
   String get deleteAccountCheckAgain => 'Check again';
@@ -7528,4 +7489,125 @@ class LEn extends L {
 
   @override
   String get perspectiveCarrying => 'You\'re carrying';
+
+  @override
+  String get navParcels => 'My parcels';
+
+  @override
+  String get navTrips => 'My trips';
+
+  @override
+  String get guestParcelsTitle => 'Your parcels appear here';
+
+  @override
+  String get guestParcelsBody => 'Sign in to follow the parcels you send.';
+
+  @override
+  String get guestTripsTitle => 'Your trips appear here';
+
+  @override
+  String get guestTripsBody =>
+      'Sign in to post trips and follow the parcels you carry.';
+
+  @override
+  String get parcelsEmptyTitle => 'Send your first parcel';
+
+  @override
+  String get parcelsEmptyBody =>
+      'Post a parcel and find a traveler already going that way.';
+
+  @override
+  String get parcelsHistoryEmptyBody =>
+      'Completed, cancelled and expired parcels stay here.';
+
+  @override
+  String get listHistoryEmptyTitle => 'No history yet';
+
+  @override
+  String get tripsEmptyTitle => 'Post your next trip';
+
+  @override
+  String get tripsEmptyBody =>
+      'Tell us where you are going and what you can carry.';
+
+  @override
+  String get tripsHistoryEmptyBody => 'Finished trips stay here.';
+
+  @override
+  String get parcelStatusDeadlinePassed => 'Deadline passed';
+
+  @override
+  String get parcelStatusLookingForTraveler => 'Looking for a traveler';
+
+  @override
+  String parcelStatusWaitingForAnswer(String name) {
+    return 'Waiting for $name to answer';
+  }
+
+  @override
+  String get parcelActionExtendOrRefund => 'Extend or refund';
+
+  @override
+  String parcelCardTraveler(String name) {
+    return 'Traveler: $name';
+  }
+
+  @override
+  String tripCardBooked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels booked',
+      one: '1 parcel booked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to collect',
+      one: '1 to collect',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count in your care',
+      one: '1 in your care',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardAsksWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count asks waiting for you',
+      one: '1 ask waiting for you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripManageAction => 'Manage trip';
+
+  @override
+  String get tripNeedsIdentityCheck => 'Identity check needed';
+
+  @override
+  String get tripNeedsFlightTicket => 'Flight ticket needed';
+
+  @override
+  String get tripNeedsFerryTicket => 'Ferry ticket needed';
+
+  @override
+  String get tripsUnlinkedParcelsTitle => 'Parcels you carry without a trip';
 }

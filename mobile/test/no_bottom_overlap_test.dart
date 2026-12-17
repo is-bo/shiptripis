@@ -50,17 +50,17 @@ class _ShellHarness extends StatelessWidget {
                   NavDestination(
                     icon: Icons.inventory_2_outlined,
                     selectedIcon: Icons.inventory_2_rounded,
-                    label: 'Deliveries',
+                    label: 'My parcels',
+                  ),
+                  NavDestination(
+                    icon: Icons.flight_takeoff_outlined,
+                    selectedIcon: Icons.flight_takeoff_rounded,
+                    label: 'My trips',
                   ),
                   NavDestination(
                     icon: Icons.forum_outlined,
                     selectedIcon: Icons.forum_rounded,
-                    label: 'Chat',
-                  ),
-                  NavDestination(
-                    icon: Icons.person_outline_rounded,
-                    selectedIcon: Icons.person_rounded,
-                    label: 'Profile',
+                    label: 'Messages',
                   ),
                 ],
                 currentIndex: 0,

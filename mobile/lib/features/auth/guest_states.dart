@@ -13,6 +13,8 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_localizations.dart';
+import '../shell/app_shell.dart';
+import '../shell/profile_button.dart';
 import 'account_gate.dart';
 
 /// "You were signed out. Sign in again." on guest Home and guest Profile,
@@ -96,7 +98,8 @@ class SignedOutNotice extends ConsumerWidget {
   }
 }
 
-/// Deliveries or Chat for a guest: what will be here, and the way in. It
+/// My parcels, My trips or Messages for a guest: what will be here, and the
+/// way in. It
 /// reads nothing.
 class GuestTabScreen extends StatelessWidget {
   const GuestTabScreen({
@@ -118,7 +121,10 @@ class GuestTabScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     return AppScaffold(
-      topBar: AppTopBar(title: title),
+      topBar: AppTopBar(
+        title: title,
+        actions: const [NotificationBell(), ProfileAvatarButton()],
+      ),
       body: ListView(
         padding: AppScrollPadding.page(context),
         children: [

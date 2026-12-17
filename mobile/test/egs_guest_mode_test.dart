@@ -318,6 +318,12 @@ Future<void> _openTab(WidgetTester tester, String label) async {
   await _settle(tester);
 }
 
+/// Opens Profile from the avatar in the current tab header.
+Future<void> _openProfile(WidgetTester tester, L l) async {
+  await tester.tap(find.byTooltip(l.profileTitle).first);
+  await _settle(tester);
+}
+
 Finder _field(String label) => find.descendant(
   of: find.ancestor(of: find.text(label), matching: find.byType(AppTextField)),
   matching: find.byType(TextFormField),
@@ -583,7 +589,8 @@ void main() {
     test('one list says where a guest may be', () {
       for (final path in [
         '/home',
-        '/deliveries',
+        '/parcels',
+        '/trips',
         '/chat',
         '/profile',
         '/profile/language',
@@ -788,13 +795,16 @@ void main() {
     await _systemBack(tester);
 
     // The other tabs.
-    await _openTab(tester, _en.navDeliveries);
-    expect(find.text(_en.guestDeliveriesTitle), findsOneWidget);
-    await _openTab(tester, _en.navChat);
+    await _openTab(tester, _en.navParcels);
+    expect(find.text(_en.guestParcelsTitle), findsOneWidget);
+    await _openTab(tester, _en.navTrips);
+    expect(find.text(_en.guestTripsTitle), findsOneWidget);
+    await _openTab(tester, _en.chatTitle);
     expect(find.text(_en.guestChatTitle), findsOneWidget);
-    await _openTab(tester, _en.navProfile);
+    await _openProfile(tester, _en);
     expect(find.text(_en.guestProfileTitle), findsOneWidget);
     expect(find.text(_en.guestHowItWorks), findsOneWidget);
+    await _systemBack(tester);
 
     // Everything a guest can open.
     for (final path in [
@@ -1455,26 +1465,34 @@ void main() {
       await _shutdown(tester);
     });
 
-    testWidgets('Deliveries, Chat and How Wassla works lead to the account '
-        'screen', (tester) async {
+    testWidgets('My parcels, My trips, Messages and How Wassla works lead to '
+        'the account screen', (tester) async {
       final container = await _boot(tester, _Server());
 
-      await _openTab(tester, _en.navDeliveries);
+      await _openTab(tester, _en.navParcels);
       await tester.tap(_button(_en.guestAccountAction));
       await _settle(tester);
       _expectGate(AccountReason.deliveries);
       await tester.tap(find.byType(PaperCloseButton));
       await _settle(tester);
-      expect(_at(container).path, '/deliveries');
+      expect(_at(container).path, '/parcels');
 
-      await _openTab(tester, _en.navChat);
+      await _openTab(tester, _en.navTrips);
+      await tester.tap(_button(_en.guestAccountAction));
+      await _settle(tester);
+      _expectGate(AccountReason.postTrip);
+      await tester.tap(find.byType(PaperCloseButton));
+      await _settle(tester);
+      expect(_at(container).path, '/trips');
+
+      await _openTab(tester, _en.chatTitle);
       await tester.tap(_button(_en.guestAccountAction));
       await _settle(tester);
       _expectGate(AccountReason.chat);
       await tester.tap(find.byType(PaperCloseButton));
       await _settle(tester);
 
-      await _openTab(tester, _en.navProfile);
+      await _openProfile(tester, _en);
       await tester.tap(find.text(_en.guestHowItWorks));
       await _settle(tester);
       expect(find.byType(BenefitsScreen), findsOneWidget);
@@ -1517,7 +1535,8 @@ void main() {
       expect(find.text(_en.guestSignedOutNotice), findsOneWidget);
       expect(find.byType(NotificationBell), findsNothing);
 
-      await _openTab(tester, _en.navProfile);
+      await _openTab(tester, _en.chatTitle);
+      await _openProfile(tester, _en);
       expect(find.text(_en.guestSignedOutNotice), findsOneWidget);
       await tester.tap(
         find.descendant(
@@ -1531,6 +1550,7 @@ void main() {
       final session = guest.read(sessionProvider);
       expect(session, isA<SessionSignedOut>());
       expect((session as SessionSignedOut).becauseExpired, isFalse);
+      await _systemBack(tester);
       await _openTab(tester, _en.navHome);
       expect(find.text(_en.guestSignedOutNotice), findsNothing);
 
@@ -1597,7 +1617,8 @@ void main() {
       tester,
     ) async {
       final container = await _boot(tester, _Server(), member: true);
-      await _openTab(tester, _en.navProfile);
+      await _openTab(tester, _en.chatTitle);
+      await _openProfile(tester, _en);
 
       // Awaited while fake time runs; awaiting it bare would wait on timers
       // the test clock never fires.
@@ -1796,7 +1817,8 @@ void main() {
       );
       final storage = MemoryStorage({SessionCore.recordKey: signedInRecord()});
       final container = await _boot(tester, server, storage: storage);
-      await _openTab(tester, _en.navProfile);
+      await _openTab(tester, _en.chatTitle);
+      await _openProfile(tester, _en);
       final from = server.backend.requests.length;
 
       final out = container.read(sessionProvider.notifier).signOut();
@@ -1884,7 +1906,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expectAboveNavigation(tester, _hero());
 
-      for (final tab in ['/deliveries', '/chat']) {
+      for (final tab in ['/parcels', '/trips', '/chat']) {
         router.go(tab);
         await _settle(tester);
         expect(tester.takeException(), isNull, reason: tab);
@@ -1910,7 +1932,10 @@ void main() {
       );
       await _settle(tester, 5);
       expect(tester.takeException(), isNull);
-      expectAboveNavigation(tester, howItWorks);
+      expect(
+        tester.getBottomLeft(howItWorks).dy,
+        lessThanOrEqualTo(small.height - 34 + 0.5),
+      );
 
       for (final reason in AccountReason.values) {
         router.push('/auth/continue?reason=${reason.wire}');

@@ -16,6 +16,7 @@ import 'package:shiptrip/core/push/push_messaging.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/core/session/session_core.dart';
 import 'package:shiptrip/core/session/token_store.dart';
+import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/features/profile/notification_settings_screen.dart';
 import 'package:shiptrip/features/profile/profile_screen.dart';
@@ -179,7 +180,14 @@ void main() {
         tester.element(find.byType(ShipTripApp)),
       );
       await _settle(tester);
-      await tester.tap(find.text('Profile'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppNavigationBar),
+          matching: find.text('Messages'),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byTooltip('Profile').first);
       await _settle(tester);
       return (container, backend, push);
     }

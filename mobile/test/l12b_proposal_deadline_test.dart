@@ -20,7 +20,6 @@ import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/offer.dart';
-import 'package:shiptrip/features/deliveries/deliveries_screen.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/features/notifications/notifications_screen.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
@@ -491,19 +490,31 @@ void main() {
   });
 
   group('the lists', () {
-    testWidgets('Open offers carries the deadline on each row', (tester) async {
-      final backend = _negotiation(
-        _offer(deadline: const Duration(minutes: 42)),
-        traveler: true,
+    testWidgets('the parcel\'s proposal row carries the deadline', (
+      tester,
+    ) async {
+      final backend =
+          _negotiation(_offer(deadline: const Duration(minutes: 42)))
+            ..on(
+              'GET',
+              '/api/parcels/12',
+              FakeResponse(200, ownRequestFixture(12, title: 'Documents')),
+            )
+            ..on(
+              'GET',
+              '/api/parcels/12/pricing',
+              const FakeResponse(404, {'code': 'not_found', 'detail': 'n/a'}),
+            );
+      await _pump(tester, const RequestDetailScreen(requestId: 12), backend);
+      await tester.scrollUntilVisible(
+        find.text('Waiting for an answer, 42 minutes left'),
+        300,
+        scrollable: find.byType(Scrollable).first,
       );
-      await _pump(
-        tester,
-        const DeliveriesScreen(),
-        backend,
-        role: RoleContext.traveler,
+      expect(
+        find.text('Waiting for an answer, 42 minutes left'),
+        findsOneWidget,
       );
-      expect(find.text('Answer within 42 minutes'), findsOneWidget);
-      expect(find.text('Your move'), findsWidgets);
     });
 
     testWidgets('a request keeps its expired proposal in the list', (
