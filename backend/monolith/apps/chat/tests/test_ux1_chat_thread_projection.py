@@ -18,6 +18,7 @@ from django.utils import timezone
 from apps.accounts.models import UserBlock
 from apps.deals.recipient import set_recipient
 from apps.discovery.models import PublicProfile
+from apps.discovery.tests.support import activate_marketplace
 from apps.finance.tests.factories import make_locality
 from apps.parcels.models import DeliveryRequest
 
@@ -171,6 +172,8 @@ class ChatThreadProjectionTests(TestCase):
         )
         # The sender has no public profile, so the traveler gets no link.
         self.assertIsNone(self.row_for(self.traveler)["counterparty_profile_id"])
+        activate_marketplace({"discovery": {"profiles_enabled": False}})
+        self.assertIsNone(self.row_for(self.sender)["counterparty_profile_id"])
 
     def test_the_profile_link_is_null_when_hidden_or_blocked(self):
         profile = PublicProfile.objects.create(

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
+from apps.discovery.profiles import is_visible, profiles_enabled_in
 from apps.locations.city_names import request_city
 from apps.matching.find_travelers import first_name
 from apps.parcels.projection import parcel_category, parcel_title
@@ -147,22 +148,15 @@ class ChatThreadSerializer(serializers.Serializer):
         return self._counterparty(obj).deleted_at is not None
 
     def get_counterparty_profile_id(self, obj) -> str | None:
-        """The other member's public profile id when it is visible to this viewer.
+        """The other member's public profile id while it is visible and the
+        pair is not blocked; read from the joined profile, no query per row."""
 
-        The same rules as `visible_profiles` plus the viewer's blocks, read from
-        the joined profile so the inbox costs no query per thread. Null for an
-        unlisted, hidden, banned, inactive or deleted member, or a blocked pair.
-        """
         member = self._counterparty(obj)
         profile = getattr(member, "public_profile", None)
         if (
-            profile is None
-            or not profile.is_discoverable
-            or profile.hidden_at is not None
-            or not member.is_active
-            or member.is_banned
+            not is_visible(profile, profiles_enabled=profiles_enabled_in(self.context))
             or member.deleted_at is not None
-            or bool(getattr(obj, "parties_blocked", False))
+            or getattr(obj, "parties_blocked", False)
         ):
             return None
         return str(profile.public_id)
