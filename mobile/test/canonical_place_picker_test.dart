@@ -219,7 +219,7 @@ void main() {
       'سويسرا',
     ],
   }.entries) {
-    testWidgets('the countries added after Algeria and Europe show their ${entry.key} names', (
+    testWidgets('the fifteen new countries show their ${entry.key} names', (
       tester,
     ) async {
       final backend = _backendWithPlaces(<Object>[]);
