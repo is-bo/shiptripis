@@ -160,8 +160,10 @@ does not replace it). The ponytail plugin's hooks, its cost board and its webhoo
   posting a request; payout setup needs a confirmed email too.
 - The sender proposes first. Boost cannot bypass compatibility. "I can carry this" is a signal of
   interest, not a proposal.
-- A traveler may list a price per kg and a minimum per parcel; the offer is pre-filled and still
-  negotiable, Wassla's minimum applies, and the fee is on top.
+- The sender pays a fixed price, in full, before the request is published: the formula's suggested
+  reward for the parcel's route, weight and dates, plus Wassla's fee. No negotiation, counter-offer,
+  traveler-listed price or deposit. A traveler carries a paid parcel only if paid in its currency.
+  Nobody by the deadline: the sender extends it or gets a full refund (automatic after 7 days).
 - Exact locations stay hidden until the deal is funded.
 - The traveler can never retrieve the delivery code, and it stays locked for 30 minutes after pickup.
   Final delivery is the traveler entering the recipient's code.
