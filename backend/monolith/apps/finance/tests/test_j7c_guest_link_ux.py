@@ -108,14 +108,14 @@ def _enable_mock() -> None:
 
 
 class _BalanceCase(TestCase):
-    """A funded-ready Deal balance of EUR 25.00 owned by the sender."""
+    """A Deal balance waiting for its Boost: EUR 6.25 owned by the sender."""
 
     prefix = "j7c"
 
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix=self.prefix)
-        self.scenario.accept(reward_eur_cents=2_000)
+        self.scenario = build_scenario(prefix=self.prefix, reward_eur_cents=2_000)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         self.order = self.scenario.balance_order()
         self.sender = APIClient()
         self.sender.force_authenticate(self.scenario.sender)
@@ -152,7 +152,7 @@ class OwnerLinkLifecycleTests(_BalanceCase):
         # The authoritative amount and a machine purpose -- never a label the
         # client would have to trust, and never a figure it computed.
         assert res.data["amount_eur_cents"] == self.order.outstanding_eur_cents
-        assert res.data["amount_eur_cents"] == 2_500
+        assert res.data["amount_eur_cents"] == 625
         assert res.data["purpose"] == "deal_balance"
 
     def test_sharing_creates_the_first_link_then_hands_back_the_same_one(self):
@@ -164,7 +164,7 @@ class OwnerLinkLifecycleTests(_BalanceCase):
         assert first.data["payment_link"].endswith(
             f"/pay/guest/{first.data['token']}"
         )
-        assert first.data["amount_eur_cents"] == 2_500
+        assert first.data["amount_eur_cents"] == 625
 
         second = self.sender.post(self.url, {}, format="json")
         assert second.status_code == 200, second.data
@@ -461,9 +461,9 @@ class PublicPageTests(_BalanceCase):
         html = res.content.decode()
         text = visible_page_text(html)
         assert 'lang="en"' in html and 'dir="ltr"' in html
-        assert "€25.00" in text
+        assert "€6.25" in text
         assert "Payment for a delivery" in text
-        assert "Pay €25.00" in text
+        assert "Pay €6.25" in text
         assert "You don't need an account" in text.replace("&#x27;", "'")
         assert "3 more days" in text
         assert "Wassla never sees your card details" in text
@@ -502,7 +502,7 @@ class PublicPageTests(_BalanceCase):
         html = ar.content.decode()
         assert 'lang="ar"' in html and 'dir="rtl"' in html
         assert "دفع مقابل توصيل" in html
-        assert "25,00 €" in html
+        assert "6,25 €" in html
 
         # No usable browser language: the language the link was issued in.
         fallback = APIClient().get(self.page, HTTP_ACCEPT_LANGUAGE="de-DE")
@@ -556,10 +556,10 @@ class PublicPageTests(_BalanceCase):
         assert res.status_code == 302
         attempt = PaymentAttempt.objects.get(order=self.order)
         assert res["Location"] == attempt.checkout_url
-        assert attempt.amount_eur_cents == 2_500
+        assert attempt.amount_eur_cents == 625
         assert attempt.guest_link_id == self.issued.link.pk
         self.order.refresh_from_db()
-        assert self.order.status == PaymentOrder.Status.PENDING
+        assert self.order.status == PaymentOrder.Status.PARTIALLY_PAID
 
 
 # --- G1: the page in the browser that opens it ------------------------------------
@@ -629,9 +629,9 @@ class BrowserCheckoutTests(_BalanceCase):
         assert attempt.status == PaymentAttempt.Status.CHECKOUT_PENDING
         assert attempt.payer_id is None
         assert attempt.guest_link_id == self.link.pk
-        assert attempt.amount_eur_cents == 2_500
+        assert attempt.amount_eur_cents == 625
         self.order.refresh_from_db()
-        assert self.order.status == PaymentOrder.Status.PENDING
+        assert self.order.status == PaymentOrder.Status.PARTIALLY_PAID
 
     def test_a_submission_with_neither_origin_nor_referer_is_accepted(self):
         handed_off = self.tap(secure=True)
@@ -747,7 +747,7 @@ class BrowserCheckoutTests(_BalanceCase):
             assert deliver_mock_webhook(self.client, event).status_code == 200
         self.order.refresh_from_db()
         assert self.order.status == PaymentOrder.Status.PAID
-        assert self.order.paid_eur_cents == 2_500
+        assert self.order.paid_eur_cents == 625
         assert LedgerTransaction.objects.filter(kind="deal_funding").count() == 1
 
         # A tap after the payment lands says so and starts nothing.
@@ -906,7 +906,7 @@ class BrowserCheckoutTests(_BalanceCase):
         assert attempt.status == PaymentAttempt.Status.FAILED
         assert attempt.checkout_url == ""
         self.order.refresh_from_db()
-        assert self.order.status == PaymentOrder.Status.PENDING
+        assert self.order.status == PaymentOrder.Status.PARTIALLY_PAID
         assert self.order.paid_eur_cents == 0
 
         # The link was never the problem: it still shows the amount and pays.
@@ -918,14 +918,14 @@ class BrowserCheckoutTests(_BalanceCase):
         assert retried["Location"] == live.checkout_url
         assert deliver_mock_webhook(self.client, succeed_attempt(live)).status_code == 200
         self.order.refresh_from_db()
-        assert self.order.paid_eur_cents == 2_500
+        assert self.order.paid_eur_cents == 625
         attempt.refresh_from_db()
         assert attempt.status == PaymentAttempt.Status.FAILED
 
     @override_settings(TRANSACTIONAL_EMAIL_ENABLED=False)
     def test_fields_the_payer_adds_cannot_steer_the_payment(self):
-        other = build_scenario(prefix="g1-other")
-        other.accept(reward_eur_cents=2_000)
+        other = build_scenario(prefix="g1-other", reward_eur_cents=2_000)
+        other.accept_with_balance_due(boost_eur_cents=500)
         other_order = other.balance_order()
         other_token = create_guest_link(
             order_id=other_order.pk, actor_id=other.sender.pk
@@ -960,7 +960,7 @@ class BrowserCheckoutTests(_BalanceCase):
         attempt = self.attempts().get()
         assert response["Location"] == attempt.checkout_url
         assert "evil.example" not in response["Location"]
-        assert attempt.amount_eur_cents == 2_500
+        assert attempt.amount_eur_cents == 625
         assert attempt.payment_currency == "EUR"
         assert attempt.payer_id is None
         assert attempt.guest_link_id == self.link.pk
@@ -969,7 +969,7 @@ class BrowserCheckoutTests(_BalanceCase):
         assert attempt.status == PaymentAttempt.Status.CHECKOUT_PENDING
         assert not PaymentAttempt.objects.filter(order=other_order).exists()
         self.order.refresh_from_db()
-        assert self.order.status == PaymentOrder.Status.PENDING
+        assert self.order.status == PaymentOrder.Status.PARTIALLY_PAID
 
     def test_every_guest_response_is_private_and_sends_no_referrer(self):
         responses = {
@@ -1160,7 +1160,7 @@ class BrowserCheckoutTests(_BalanceCase):
         )
         assert back.status_code == 200
         self.order.refresh_from_db()
-        assert self.order.status == PaymentOrder.Status.PENDING
+        assert self.order.status == PaymentOrder.Status.PARTIALLY_PAID
 
         # A forged event is refused and moves no money.
         forged = deliver_mock_webhook(
@@ -1168,7 +1168,7 @@ class BrowserCheckoutTests(_BalanceCase):
         )
         assert forged.status_code == 400
         self.order.refresh_from_db()
-        assert self.order.status == PaymentOrder.Status.PENDING
+        assert self.order.status == PaymentOrder.Status.PARTIALLY_PAID
         assert self.order.paid_eur_cents == 0
 
         # The provider's signed event does.

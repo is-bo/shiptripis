@@ -43,7 +43,15 @@ from apps.finance.services import (
     schedule_job,
 )
 
-from .factories import build_scenario, open_mock_checkout, pay_order_with_mock
+from .factories import (
+    build_scenario,
+    enable_test_chargily,
+    open_mock_checkout,
+    pay_order_with_mock,
+    pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
+)
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -82,8 +90,8 @@ def test_failed_job_sweeps_reach_later_rows_and_wrap(monkeypatch):
 class ScheduledJobTests(TestCase):
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="jobs")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(prefix="jobs", reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         self.order = self.scenario.balance_order()
 
     def test_acceptance_records_the_grace_release_obligation_in_the_database(self):
@@ -238,7 +246,7 @@ class ScheduledJobTests(TestCase):
         attempt.refresh_from_db()
         assert attempt.status == PaymentAttempt.Status.EXPIRED
         self.order.refresh_from_db()
-        assert self.order.status == PaymentOrder.Status.PENDING
+        assert self.order.status == PaymentOrder.Status.PARTIALLY_PAID
 
     def test_the_grace_release_job_frees_capacity_and_closes_the_obligation(self):
         job = ScheduledJob.objects.get(
@@ -341,8 +349,8 @@ class ScheduledJobTests(TestCase):
 class PayoutCapabilityTests(TestCase):
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="payout-cap")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(prefix="payout-cap", reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
 
     def test_no_country_implies_a_payout_capability(self):
         from apps.finance.payout_accounts import CountryUnsupported
@@ -436,9 +444,8 @@ class ManualPayoutTests(TestCase):
 
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="manual-payout")
-        self.scenario.accept(reward_eur_cents=3_200)
-        pay_order_with_mock(self.client, self.scenario.balance_order())
+        self.scenario = build_scenario(prefix="manual-payout", reward_eur_cents=3_200)
+        self.scenario.accept()
         self.payout = Payout.objects.get(deal=self.scenario.deal)
 
     def _release_for_phase_four(self):
@@ -544,7 +551,7 @@ class ManualPayoutTests(TestCase):
         from apps.finance import ledger
         from apps.finance.models import LedgerAccount
 
-        order = self.scenario.balance_order()
+        order = self.scenario.deposit_order()
         attempt = PaymentAttempt.objects.get(
             order=order, status=PaymentAttempt.Status.SUCCEEDED
         )
@@ -583,17 +590,29 @@ class ManualRefundSettlementTests(TestCase):
 
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="manual-refund")
         from apps.admin_panel.permissions import AdminRole, assign_admin_roles
 
+        self.scenario = build_scenario(
+            prefix="manual-refund", reward_eur_cents=3_200, open_request=False
+        )
         assign_admin_roles(self.scenario.admin, (AdminRole.FINANCE,))
-        self.scenario.accept(reward_eur_cents=3_200)
-        self.order = self.scenario.balance_order()
-        from apps.finance.payout_profiles import set_preference
-        from .factories import enable_test_chargily, pending_test_capture, reconcile_test_capture
-
         enable_test_chargily()
-        set_preference(actor=self.scenario.traveler, currency="DZD", enabled=True, expected_revision=0)
+        from apps.finance.payout_profiles import set_preference
+
+        traveler = self.scenario.traveler
+        eur = TravelerPayoutMethod.objects.get(traveler=traveler, currency="EUR")
+        set_preference(
+            actor=traveler, currency="EUR", enabled=False, expected_revision=eur.revision
+        )
+        set_preference(
+            actor=traveler, currency="DZD", enabled=True, expected_revision=0
+        )
+        posting = posting_order_for(self.scenario.delivery_request)
+        posting_capture = pending_test_capture(posting, provider="chargily")
+        assert reconcile_test_capture(posting_capture) == "applied"
+        self.scenario.delivery_request.refresh_from_db()
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.order = self.scenario.balance_order()
         self.attempt = pending_test_capture(self.order, provider="chargily")
         assert reconcile_test_capture(self.attempt) == "applied"
         self.attempt.refresh_from_db()

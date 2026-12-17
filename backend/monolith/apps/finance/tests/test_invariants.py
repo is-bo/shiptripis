@@ -43,7 +43,6 @@ from apps.finance.models import (
 from apps.finance.services import (
     RefundExceedsCapture,
     apply_posting_deposit_credit,
-    ensure_posting_deposit_order,
     reconcile_attempt,
     request_refund,
 )
@@ -54,6 +53,7 @@ from .factories import (
     mock_event_body,
     open_mock_checkout,
     pay_order_with_mock,
+    posting_order_for,
     succeed_attempt,
 )
 
@@ -73,8 +73,8 @@ def _enable_mock():
 class FinanceStateAttackTests(TestCase):
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="attack")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(prefix="attack", reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         self.order = self.scenario.balance_order()
 
     # --- free / double funding -------------------------------------------
@@ -109,7 +109,12 @@ class FinanceStateAttackTests(TestCase):
         assert self.scenario.deal.status == Deal.Status.FUNDED
         assert PaymentProviderEvent.objects.filter(provider_event_id="evt_dup").count() == 1
         assert (
-            LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
         )
         assert LedgerTransaction.objects.filter(kind="deal_funding").count() == 1
 
@@ -123,7 +128,14 @@ class FinanceStateAttackTests(TestCase):
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == int(attempt.amount_eur_cents)
         assert self.order.outstanding_eur_cents == 0
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
     def test_a_second_succeeded_attempt_becomes_unapplied_and_is_refunded(self):
         """The residual double-pay race: real money, but not a second funding."""
@@ -274,9 +286,7 @@ class FinanceStateAttackTests(TestCase):
 
     def test_a_deposit_cannot_be_credited_to_two_deals(self):
         scenario = build_scenario(prefix="attack-credit", open_request=False)
-        deposit = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request, policy=scenario.policy
-        )
+        deposit = posting_order_for(scenario.delivery_request)
         pay_order_with_mock(self.client, deposit)
         scenario.delivery_request.refresh_from_db()
         scenario.accept()
@@ -306,14 +316,17 @@ class FinanceStateAttackTests(TestCase):
         second.refresh_from_db()
         assert second.credit_source_id is None
         assert (
-            LedgerTransaction.objects.filter(kind="deposit_credit").count() == 1
+            LedgerTransaction.objects.filter(
+                kind="deposit_credit", entries__deal_id=scenario.deal.pk
+            )
+            .distinct()
+            .count()
+            == 1
         )
 
     def test_applying_the_credit_twice_is_a_no_op(self):
         scenario = build_scenario(prefix="attack-credit2", open_request=False)
-        deposit = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request, policy=scenario.policy
-        )
+        deposit = posting_order_for(scenario.delivery_request)
         pay_order_with_mock(self.client, deposit)
         scenario.delivery_request.refresh_from_db()
         scenario.accept()
@@ -326,14 +339,17 @@ class FinanceStateAttackTests(TestCase):
         assert again == before
         assert int(balance.credited_eur_cents) == before
         assert (
-            LedgerTransaction.objects.filter(kind="deposit_credit").count() == 1
+            LedgerTransaction.objects.filter(
+                kind="deposit_credit", entries__deal_id=scenario.deal.pk
+            )
+            .distinct()
+            .count()
+            == 1
         )
 
     def test_the_database_refuses_two_orders_claiming_one_deposit(self):
         scenario = build_scenario(prefix="attack-credit3", open_request=False)
-        deposit = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request, policy=scenario.policy
-        )
+        deposit = posting_order_for(scenario.delivery_request)
         pay_order_with_mock(self.client, deposit)
         scenario.delivery_request.refresh_from_db()
         scenario.accept()
@@ -468,8 +484,8 @@ class FinanceStateAttackTests(TestCase):
 class LedgerIntegrityTests(TestCase):
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="ledger")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(prefix="ledger", reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         self.order = self.scenario.balance_order()
 
     def test_every_transaction_balances_to_zero(self):
@@ -532,8 +548,10 @@ class LedgerIntegrityTests(TestCase):
             ledger_transaction.delete()
 
     def test_a_correction_is_a_new_linked_transaction(self):
-        pay_order_with_mock(self.client, self.order)
-        original = LedgerTransaction.objects.get(kind="customer_payment")
+        attempt = pay_order_with_mock(self.client, self.order)
+        original = LedgerTransaction.objects.get(
+            key=f"customer_payment:attempt:{attempt.pk}"
+        )
         original_entries = list(
             original.entries.values_list("account", "amount_eur_cents")
         )
@@ -562,15 +580,15 @@ class LedgerIntegrityTests(TestCase):
 
         assert ledger.account_balance(
             LedgerAccount.TRAVELER_PAYABLE, user_id=self.scenario.traveler.pk
-        ) == -int(terms.traveler_reward_minor)
+        ) == -int(terms.traveler_total_minor)
         assert ledger.account_balance(LedgerAccount.PLATFORM_COMMISSION) == -int(
-            terms.platform_fee_minor
+            terms.platform_total_minor
         )
         # The pooled deal-funds liability is fully released by the split.
         assert ledger.deal_balance(self.scenario.deal.pk, LedgerAccount.DEAL_FUNDS) == 0
-        # And the platform still holds the cash.
+        # And the platform still holds the cash, Boost included.
         assert ledger.account_balance(LedgerAccount.PROVIDER_CLEARING) == int(
-            terms.sender_total_minor
+            terms.sender_total_with_boost_minor
         )
 
 
@@ -579,9 +597,8 @@ class PayoutGateTests(TestCase):
 
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="payout-gate")
-        self.scenario.accept(reward_eur_cents=3_200)
-        pay_order_with_mock(self.client, self.scenario.balance_order())
+        self.scenario = build_scenario(prefix="payout-gate", reward_eur_cents=3_200)
+        self.scenario.accept()
         self.payout = Payout.objects.get(deal=self.scenario.deal)
 
     def test_funding_creates_a_gated_payout_for_the_traveler_reward(self):
@@ -695,10 +712,7 @@ class TrappedDepositRegressionTests(TestCase):
     def setUp(self):
         _enable_mock()
         self.scenario = build_scenario(prefix="trap", open_request=False)
-        self.deposit = ensure_posting_deposit_order(
-            delivery_request=self.scenario.delivery_request,
-            policy=self.scenario.policy,
-        )
+        self.deposit = posting_order_for(self.scenario.delivery_request)
         pay_order_with_mock(self.client, self.deposit)
         self.deposit.refresh_from_db()
         self.scenario.delivery_request.refresh_from_db()
@@ -711,7 +725,7 @@ class TrappedDepositRegressionTests(TestCase):
         )
 
     def test_an_expired_deal_returns_the_deposit_credit(self):
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         balance = self.scenario.balance_order()
         assert balance.credit_source_id == self.deposit.pk
 
@@ -728,7 +742,7 @@ class TrappedDepositRegressionTests(TestCase):
         ) == -int(self.deposit.paid_eur_cents)
 
     def test_the_release_is_a_compensating_entry_not_an_edit(self):
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         balance = self.scenario.balance_order()
         original = LedgerTransaction.objects.get(
             key=f"deposit_credit:order:{balance.pk}"
@@ -759,11 +773,13 @@ class TrappedDepositRegressionTests(TestCase):
         from apps.finance.models import ScheduledJob
         from apps.parcels.models import DeliveryRequest
 
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         self._expire_the_grace()
 
         DeliveryRequest.objects.filter(pk=self.scenario.delivery_request.pk).update(
-            deadline_at=timezone.now() - timedelta(minutes=1)
+            deadline_at=timezone.now()
+            - jobs.EXPIRED_REQUEST_CHOICE_WINDOW
+            - timedelta(minutes=1)
         )
         ScheduledJob.objects.filter(
             kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND
@@ -782,7 +798,7 @@ class TrappedDepositRegressionTests(TestCase):
     def test_the_released_deposit_can_credit_a_second_acceptance(self):
         """The request returns to open, so the next deal gets the credit."""
 
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
         self._expire_the_grace()
         self.scenario.delivery_request.refresh_from_db()
         assert self.scenario.delivery_request.status == "open"
@@ -791,7 +807,7 @@ class TrappedDepositRegressionTests(TestCase):
         # Re-negotiate the original request with the same traveler.
         self.scenario.offer = None
         self.scenario.deal = None
-        deal = self.scenario.accept(reward_eur_cents=3_200)
+        deal = self.scenario.accept()
 
         balance = PaymentOrder.objects.get(
             deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
@@ -801,17 +817,28 @@ class TrappedDepositRegressionTests(TestCase):
         assert second is not None
 
     def test_a_cancelled_order_with_no_credit_is_unaffected(self):
-        scenario = build_scenario(prefix="trap-nocredit")
-        scenario.accept(reward_eur_cents=3_200)
-        balance = scenario.balance_order()
-        assert balance.credited_eur_cents == 0
-
+        from apps.deals.services import release_pending_deal_reservation
         from apps.finance.services import cancel_order
 
-        cancel_order(order_id=balance.pk, reason="test")
+        scenario = build_scenario(prefix="trap-nocredit")
+        scenario.accept_with_balance_due(boost_eur_cents=500)
+        # Retire the credited obligation, then cancel a bare one with no credit.
+        release_pending_deal_reservation(
+            deal_id=scenario.deal.pk, reason="payment_grace_expired"
+        )
+        bare = PaymentOrder.objects.create(
+            owner_id=scenario.sender.pk,
+            purpose=PaymentOrder.Purpose.DEAL_BALANCE,
+            amount_eur_cents=1_000,
+            deal_id=scenario.deal.pk,
+            status=PaymentOrder.Status.PENDING,
+        )
+        assert bare.credited_eur_cents == 0
 
-        balance.refresh_from_db()
-        assert balance.status == PaymentOrder.Status.CANCELLED
+        cancel_order(order_id=bare.pk, reason="test")
+
+        bare.refresh_from_db()
+        assert bare.status == PaymentOrder.Status.CANCELLED
         assert not LedgerTransaction.objects.filter(
-            key=f"deposit_credit_release:order:{balance.pk}"
+            key=f"deposit_credit_release:order:{bare.pk}"
         ).exists()

@@ -38,6 +38,7 @@ from .factories import (
     build_scenario,
     enable_test_chargily,
     pending_test_capture,
+    posting_order_for,
     ready_for_test_eur,
     reconcile_test_capture,
 )
@@ -69,14 +70,19 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         publisher.start()
         self.addCleanup(publisher.stop)
         enable_test_chargily()
-        scenario = build_scenario(prefix="f1race")
+        scenario = build_scenario(
+            prefix="f1race", reward_eur_cents=6_000, open_request=False
+        )
+        posting = posting_order_for(scenario.delivery_request)
+        self.posting_capture = pending_test_capture(posting, provider="chargily")
+        assert reconcile_test_capture(self.posting_capture) == "applied"
+        scenario.delivery_request.refresh_from_db()
         self.traveler = scenario.traveler
         # Only an enabled DZD row exists, as the single-currency POST leaves it.
-        # The traveler chooses a payout currency before any acceptance (O-01).
         self.dzd = set_preference(
             actor=self.traveler, currency="DZD", enabled=True, expected_revision=0
         )
-        self.deal = scenario.accept(reward_eur_cents=6_000)
+        self.deal = scenario.accept_with_balance_due(boost_eur_cents=500)
         self.capture = pending_test_capture(scenario.balance_order(), provider="chargily")
 
     def change_to_eur_only(self):
@@ -181,7 +187,8 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.assertEqual(outcome, "applied")
         payout = Payout.objects.get(deal_id=self.deal.pk)
         self.assertEqual((payout.method, payout.payout_currency), ("manual", "DZD"))
-        self.assertEqual(payout.fx_source_attempt_id, self.capture.pk)
+        self.assertEqual(payout.fx_source_attempt_id, self.posting_capture.pk)
+        self.assertEqual(payout.funding_attempt_id, self.capture.pk)
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["preference"], "eur_only")
         self.assertEqual(self.fund(), "already_succeeded")
@@ -195,19 +202,26 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
             "consent_policy": "payout_profile_v1",
         }, format="json")
 
-    def test_capture_waits_for_the_first_preference_insert(self):
-        world = build_scenario(prefix="c1-first-capture")
-        # The traveler chooses a payout currency before any acceptance (O-01).
+    def test_acceptance_waits_for_the_first_preference_insert(self):
+        world = build_scenario(
+            prefix="c1-first-capture", reward_eur_cents=6000, open_request=False
+        )
+        posting = posting_order_for(world.delivery_request)
+        capture = pending_test_capture(posting, provider="chargily")
+        assert reconcile_test_capture(capture) == "applied"
+        world.delivery_request.refresh_from_db()
+        world.propose()
         self.eur = ready_for_test_eur(world.traveler)
-        world.accept(reward_eur_cents=6000)
         self.traveler = world.traveler
-        self.capture = pending_test_capture(world.balance_order(), provider="chargily")
-        response, outcome = self.race(
-            self.first_dzd_choice, self.fund, pause=(PayoutMethodsView, "get"),
+        response, deal = self.race(
+            self.first_dzd_choice, world.accept,
+            pause=(PayoutMethodsView, "get"), on_method_set=False,
         )
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(outcome, "applied")
-        self.assertEqual(Payout.objects.get(deal=world.deal).funding_attempt_id, self.capture.pk)
+        self.assertEqual(response.data["preference"], "dzd_only")
+        self.assertEqual(deal.status, "funded")
+        payout = Payout.objects.get(deal=world.deal)
+        self.assertEqual(payout.funding_attempt_id, capture.pk)
 
     @override_settings(
         CHARGILY_SECRET_KEY="test_sk_c1_race", CHARGILY_API_BASE=TEST_API_BASE,
@@ -217,25 +231,37 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         from apps.finance.providers.chargily import ChargilyGateway
         from apps.finance.services import start_checkout
 
-        world = build_scenario(prefix="c1-first-choice")
-        # The traveler chooses a payout currency before any acceptance (O-01).
+        world = build_scenario(
+            prefix="c1-first-choice", reward_eur_cents=6000, open_request=False
+        )
+        posting = posting_order_for(world.delivery_request)
+        capture = pending_test_capture(posting, provider="chargily")
+        assert reconcile_test_capture(capture) == "applied"
+        world.delivery_request.refresh_from_db()
+        world.propose()
         self.eur = ready_for_test_eur(world.traveler)
-        world.accept(reward_eur_cents=6000)
         self.traveler = world.traveler
-        order = world.balance_order()
 
-        def checkout():
-            return start_checkout(order_id=order.pk, provider="chargily", actor_id=order.owner_id)
+        def accept_and_checkout():
+            world.accept_with_balance_due(boost_eur_cents=500)
+            order = world.balance_order()
+            return start_checkout(
+                order_id=order.pk, provider="chargily", actor_id=order.owner_id
+            )
 
         with patch.object(ChargilyGateway, "create_checkout", return_value=CheckoutResult(
             provider_session_id="chk_c1_first_choice",
             checkout_url="https://pay.chargily.invalid/c1-first-choice",
         )) as create:
-            response, session = self.race(self.first_dzd_choice, checkout, pause=(PayoutMethodsView, "get"))
+            response, session = self.race(
+                self.first_dzd_choice, accept_and_checkout,
+                pause=(PayoutMethodsView, "get"), on_method_set=False,
+            )
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["preference"], "dzd_only")
         self.assertEqual(session.attempt.payment_currency, "DZD")
         create.assert_called_once()
+        order = world.balance_order()
         self.assertEqual(order.attempts.count(), 1)
 
     @override_settings(CHARGILY_SECRET_KEY="test_sk_c1_race", CHARGILY_API_BASE=TEST_API_BASE)
@@ -262,48 +288,19 @@ class PayoutMethodSetRaceTest(TransactionTestCase):
         self.assertEqual(order.attempts.count(), 1)
 
     def _full_deposit(self, prefix):
-        from apps.finance.models import PaymentOrder
-
-        world = build_scenario(prefix=prefix, open_request=False)
-        deposit = PaymentOrder.objects.create(
-            owner=world.sender, delivery_request=world.delivery_request,
-            purpose="posting_deposit", amount_eur_cents=7500,
-            business_settings_version=world.policy.settings_version,
-            terms_snapshot=world.policy.snapshot(),
+        world = build_scenario(
+            prefix=prefix, reward_eur_cents=6_000, open_request=False
         )
-        deposit_capture = pending_test_capture(deposit, provider="chargily")
+        posting = posting_order_for(world.delivery_request)
+        deposit_capture = pending_test_capture(posting, provider="chargily")
         self.assertEqual(reconcile_test_capture(deposit_capture), "applied")
         world.delivery_request.refresh_from_db()
-        world.propose(reward_eur_cents=6000)
+        world.propose()
         self.traveler = world.traveler
-        self.dzd = set_preference(actor=self.traveler, currency="DZD", enabled=True, expected_revision=0)
+        self.dzd = set_preference(
+            actor=self.traveler, currency="DZD", enabled=True, expected_revision=0
+        )
         return world, deposit_capture
-
-    def test_full_deposit_in_another_currency_waits_for_the_switch_and_pays_the_fee(self):
-        """P-1: the switched-to EUR traveler still accepts; the DZD deposit is fee credit."""
-
-        from apps.deals.models import Deal
-        from apps.finance.models import PaymentOrder
-
-        world, capture = self._full_deposit("c1-deposit-after")
-
-        response, deal = self.race(
-            self.change_to_eur_only, world.accept, pause=(PayoutMethodsView, "get"),
-            on_method_set=False,
-        )
-        self.assertEqual(response.status_code, 200, response.data)
-        deal.refresh_from_db()
-        self.assertEqual(deal.status, Deal.Status.PAYMENT_REQUIRED)
-        balance = PaymentOrder.objects.get(deal=deal, purpose="deal_balance")
-        self.assertEqual(balance.credit_source_id, capture.order_id)
-        self.assertEqual(balance.credited_eur_cents, deal.terms.platform_total_minor)
-        self.assertEqual(
-            balance.outstanding_eur_cents,
-            int(deal.terms.sender_total_minor) - balance.credited_eur_cents,
-        )
-        # Nothing is refunded until the deal is funded; the unused part then
-        # goes back on its own Chargily capture.
-        self.assertFalse(capture.refunds.exists())
 
     def test_full_deposit_funds_once_before_the_waiting_preference_switch(self):
         from apps.deals.models import Deal

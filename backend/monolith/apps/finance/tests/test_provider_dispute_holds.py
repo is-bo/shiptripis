@@ -5,44 +5,77 @@ webhook opens sits on the card capture, not on the payout, so these tests also
 prove the payout page and `clear_hold` reach it through `active_holds`.
 """
 
+from datetime import timedelta
+
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.test import Client
+from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.admin_panel.models import AdminAuditLog
 from apps.admin_panel.permissions import assign_admin_roles
 from apps.admin_panel.tests.two_step_helpers import staff_login
-from apps.finance.models import FinanceHold, PaymentAttempt, PaymentOrder
+from apps.deals.models import Deal
+from apps.finance.models import FinanceHold, PaymentAttempt, PaymentOrder, Payout
 from apps.finance.payout_domain import active_holds, clear_hold
-from .factories import deliver_stripe_dispute, refundable_deposit
+from apps.finance.payout_release import evaluate_payout_release
+from .factories import (
+    build_scenario,
+    deliver_stripe_dispute,
+    enable_test_chargily,
+    pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
+    refundable_deposit,
+)
+from .test_fp_payout_paths import _reviewed_dzd_traveler
 from .test_phase8fh41_console import console_staticfiles  # noqa: F401
-from .test_phase8fh4_manual import build_manual, configured_h4  # noqa: F401
+from .test_phase8fh4_manual import configured_h4  # noqa: F401
 
 REASON = "Chargeback closed; the parcel was delivered, Wassla carries the loss."
 
 
-def card_deposit(s):
-    """A card deposit credited into the Deal's balance, as a sender pays one."""
+def dispute_world(prefix):
+    """A delivered manual DZD Deal with a payout and a finance admin."""
 
-    balance = s.balance_order()
-    deposit = PaymentOrder.objects.create(
-        owner_id=s.sender.pk,
-        purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-        amount_eur_cents=500,
-        paid_eur_cents=500,
-        status=PaymentOrder.Status.PAID,
-        delivery_request_id=s.delivery_request.pk,
-        paid_at=timezone.now(),
+    with override_settings(PAYOUT_PROFILES_ENABLED=False):
+        scenario = build_scenario(
+            prefix=prefix, reward_eur_cents=6000, open_request=False
+        )
+    enable_test_chargily()
+    posting = posting_order_for(scenario.delivery_request)
+    capture = pending_test_capture(posting, provider="chargily")
+    assert reconcile_test_capture(capture) == "applied"
+    scenario.delivery_request.refresh_from_db()
+    with override_settings(PAYOUT_PROFILES_ENABLED=True):
+        _reviewed_dzd_traveler(scenario)
+        deal = scenario.accept()
+    payout = Payout.objects.get(deal=deal)
+    now = timezone.now()
+    Deal.objects.filter(pk=deal.pk).update(
+        status="protection_window",
+        pickup_confirmed_at=now - timedelta(hours=96),
+        delivery_code_available_at=now - timedelta(hours=95),
+        delivery_code_released_at=now - timedelta(hours=95),
+        delivery_confirmed_at=now - timedelta(hours=72),
+        funded_scheduled_arrival_floor_at=now - timedelta(hours=73),
+        protection_ends_at=now - timedelta(hours=24),
     )
-    PaymentOrder.objects.filter(pk=balance.pk).update(
-        credit_source=deposit,
-        credited_eur_cents=500,
-        amount_eur_cents=balance.amount_eur_cents + 500,
+    evaluate_payout_release(deal_id=deal.pk)
+    payout.refresh_from_db()
+    return scenario, payout
+
+
+def card_deposit(s):
+    """A card capture credited into the Deal's balance, as a sender pays one."""
+
+    posting = PaymentOrder.objects.get(
+        delivery_request_id=s.deal.delivery_request_id,
+        purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
     )
     return PaymentAttempt.objects.create(
-        order=deposit,
+        order=posting,
         provider="stripe",
         provider_mode="test",
         amount_eur_cents=500,
@@ -79,7 +112,7 @@ def release(s, payout, hold, *, actor=None, reason=REASON):
 def test_finance_releases_a_closed_chargeback_hold_with_an_audited_reason(
     configured_h4, outcome, event  # noqa: F811
 ):
-    s, payout, _ = build_manual(prefix=f"a4-{outcome}")
+    s, payout = dispute_world(prefix=f"a4-{outcome}")
     capture = card_deposit(s)
     deliver_stripe_dispute(Client(), capture, "dp_a4", "needs_response", "charge.dispute.created")
     hold = FinanceHold.objects.get(kind="provider_dispute")
@@ -119,7 +152,7 @@ def test_finance_releases_a_closed_chargeback_hold_with_an_audited_reason(
 
 @pytest.mark.django_db
 def test_only_the_closed_disputes_own_hold_on_this_payout_is_released(configured_h4):  # noqa: F811
-    s, payout, _ = build_manual(prefix="a4-two")
+    s, payout = dispute_world(prefix="a4-two")
     capture = card_deposit(s)
     elsewhere = refundable_deposit("a4-elsewhere")
     for attempt, dispute in ((capture, "dp_closed"), (capture, "dp_open"), (elsewhere, "dp_other")):
@@ -143,7 +176,7 @@ def test_only_the_closed_disputes_own_hold_on_this_payout_is_released(configured
 
 @pytest.mark.django_db
 def test_payout_page_offers_the_release_only_once_the_dispute_is_closed(configured_h4):  # noqa: F811
-    s, payout, _ = build_manual(prefix="a4-console")
+    s, payout = dispute_world(prefix="a4-console")
     capture = card_deposit(s)
     deliver_stripe_dispute(Client(), capture, "dp_page", "needs_response", "charge.dispute.created")
     hold = FinanceHold.objects.get(kind="provider_dispute")

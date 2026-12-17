@@ -21,6 +21,7 @@ from __future__ import annotations
 import ast
 import pathlib
 import unittest
+from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
@@ -33,6 +34,9 @@ from django.test import SimpleTestCase
 from django.test.client import Client
 from django.test.utils import CaptureQueriesContext
 
+from apps.core.business_settings import get_active_business_settings
+from apps.core.models import BusinessSettingsVersion
+from apps.core.tests.business_settings_seed import seed_business_settings
 from apps.finance.models import (
     LedgerEntry,
     LedgerTransaction,
@@ -49,6 +53,7 @@ from apps.finance.services import (
 )
 
 from .factories import (
+    build_scenario,
     deliver_mock_webhook,
     open_mock_checkout,
     pay_order_with_mock,
@@ -63,6 +68,24 @@ POSTGRES_ONLY = unittest.skipUnless(
     connection.vendor == "postgresql",
     "Row-lock strength is PostgreSQL behaviour.",
 )
+
+class FixedPriceConcurrencyCase(FinanceConcurrencyTestCase):
+    """The concurrency world on the fixed-price flow: a Boost leaves a balance due."""
+
+    def setUp(self):
+        publisher = patch("apps.core.redis_bus.publish_after_commit")
+        publisher.start()
+        self.addCleanup(publisher.stop)
+        MockGateway.reset()
+        seed_business_settings()
+        active = get_active_business_settings()
+        policy = deepcopy(active.policy)
+        policy["payments"]["providers"]["stripe_enabled"] = True
+        BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=policy)
+        self.scenario = build_scenario(prefix=self.prefix, reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=500)
+        self.order = self.scenario.balance_order()
+
 
 #: Every module that locks a row named in the canonical finance/deal lock order.
 #: L1A removed the legacy rails Phase 8D-R recorded as removal candidates (the
@@ -92,11 +115,6 @@ CANONICAL_LOCK_MODULES = (
     "apps/finance/payout_manual_profiles.py",
     "apps/finance/payout_reconciliation.py",
     "apps/parcels/services.py",
-    # J2. `apps.boosts` reaches a PaymentOrder from the request graph in three
-    # places -- binding a historical purchase, unwinding one, and checking that
-    # a Boost cut does not strand a committed deposit -- so it is a canonical
-    # lock site and is held to the same mode as the rest of the graph.
-    "apps/boosts/services.py",
     "apps/deals/services.py",
     "apps/disputes/services.py",
     "apps/trips/services.py",
@@ -167,7 +185,7 @@ class FinanceLockContractTests(SimpleTestCase):
 
 
 @POSTGRES_ONLY
-class EmittedLockModeTests(FinanceConcurrencyTestCase):
+class EmittedLockModeTests(FixedPriceConcurrencyCase):
     """What the helpers actually send to PostgreSQL, not what they intend to."""
 
     prefix = "p8df-sql"
@@ -203,7 +221,7 @@ class EmittedLockModeTests(FinanceConcurrencyTestCase):
 
 
 @POSTGRES_ONLY
-class RefundReconciliationRaceTests(FinanceConcurrencyTestCase):
+class RefundReconciliationRaceTests(FixedPriceConcurrencyCase):
     """A. The reproduced deadlock, and the invariant it was hiding."""
 
     prefix = "p8df-refund"
@@ -272,7 +290,14 @@ class RefundReconciliationRaceTests(FinanceConcurrencyTestCase):
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == captured
         assert self.order.refunded_eur_cents <= self.order.paid_eur_cents
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert PaymentProviderEvent.objects.count() >= 2
         self._assert_books_balance()
 
@@ -296,7 +321,14 @@ class RefundReconciliationRaceTests(FinanceConcurrencyTestCase):
         assert self.order.paid_eur_cents == captured
         assert self.order.refunded_eur_cents <= self.order.paid_eur_cents
         assert self.order.refunded_eur_cents == rounds * slice_eur_cents
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert (
             PaymentRefund.objects.filter(
                 attempt=attempt, status=PaymentRefund.Status.SUCCEEDED
@@ -336,7 +368,7 @@ class RefundReconciliationRaceTests(FinanceConcurrencyTestCase):
 
 
 @POSTGRES_ONLY
-class WebhookRefundRaceTests(FinanceConcurrencyTestCase):
+class WebhookRefundRaceTests(FixedPriceConcurrencyCase):
     """B. A first-time capture landing while a refund of another one runs."""
 
     prefix = "p8df-webhook"
@@ -419,7 +451,7 @@ class WebhookRefundRaceTests(FinanceConcurrencyTestCase):
 
 
 @POSTGRES_ONLY
-class DuplicateRefundRequestTests(FinanceConcurrencyTestCase):
+class DuplicateRefundRequestTests(FixedPriceConcurrencyCase):
     """C. Two refund requests, and the operator who clicks twice."""
 
     prefix = "p8df-dupe"
@@ -491,7 +523,7 @@ class DuplicateRefundRequestTests(FinanceConcurrencyTestCase):
 
 
 @POSTGRES_ONLY
-class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
+class ReconciliationConcurrencyTests(FixedPriceConcurrencyCase):
     """D. Reconciliation against reconciliation, and the ordering around it."""
 
     prefix = "p8df-reconcile"
@@ -518,7 +550,14 @@ class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == int(attempt.amount_eur_cents)
         assert self.order.outstanding_eur_cents == 0
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert LedgerTransaction.objects.filter(kind="deal_funding").count() == 1
 
     def test_reconciliation_after_a_webhook_moves_no_further_money(self):
@@ -537,7 +576,14 @@ class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
         assert result == "already_succeeded", result
         self.order.refresh_from_db()
         assert int(self.order.paid_eur_cents) == before
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
     def test_a_webhook_after_a_reconciliation_moves_no_further_money(self):
         """Item 7: the same pair in the other order."""
@@ -558,11 +604,18 @@ class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
         assert response.status_code == 200, response.content
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == int(attempt.amount_eur_cents)
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
 
 @POSTGRES_ONLY
-class RefundRollbackTests(FinanceConcurrencyTestCase):
+class RefundRollbackTests(FixedPriceConcurrencyCase):
     """E. A transaction that dies mid-way leaves no half-refund behind."""
 
     prefix = "p8df-rollback"

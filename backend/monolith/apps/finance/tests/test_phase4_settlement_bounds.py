@@ -26,7 +26,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import delivered_scenario, rewind_deal
 from apps.disputes.models import Dispute
 from apps.disputes.services import DisputeError, open_dispute, resolve_dispute
-from apps.finance.models import Payout
+from apps.finance.models import PaymentAttempt, Payout
 from apps.finance.settlement import (
     LedgerAccount,
     SettlementError,
@@ -148,6 +148,11 @@ class DoublePayRegressionTests(TestCase):
         from apps.finance.payout_release import evaluate_payout_release
 
         payout = Payout.objects.get(deal_id=self.deal.pk)
+        # The Stripe harness resolves the charge from a `pi_` payment intent.
+        PaymentAttempt.objects.filter(
+            order__delivery_request_id=self.deal.delivery_request_id,
+            status=PaymentAttempt.Status.SUCCEEDED,
+        ).update(provider_payment_id=f"pi_payout_{self.deal.pk}")
         with freeze_at(self.deal.protection_ends_at + timedelta(seconds=2)):
             evaluate_payout_release(deal_id=self.deal.pk)
             settle_test_eur(payout)

@@ -12,6 +12,7 @@ from decimal import Decimal
 import pytest
 
 from django.core.cache import cache
+from django.db.models import Q
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -31,7 +32,12 @@ from apps.finance.models import (
     Payout,
 )
 from apps.finance.payout_snapshots import deal_funding_order, funding_attempt
-from .factories import build_scenario, pending_test_capture, reconcile_test_capture
+from .factories import (
+    build_scenario,
+    pending_test_capture,
+    reconcile_test_capture,
+    simulated_stripe_rail,
+)
 
 KEYRING = {
     "PAYOUT_DATA_KEYRING": json.dumps({"l19": base64.b64encode(b"n" * 32).decode()}),
@@ -43,8 +49,9 @@ KEYRING = {
 @override_settings(PAYOUT_PROFILES_ENABLED=False)
 class UnfundedPayoutTests(TestCase):
     def test_profiles_off_records_and_refunds_a_capture_without_a_payout(self):
-        scenario = build_scenario(prefix="l19")
-        scenario.accept(reward_eur_cents=3_200)
+        with simulated_stripe_rail():
+            scenario = build_scenario(prefix="l19", reward_eur_cents=3_200)
+            scenario.accept_with_balance_due(boost_eur_cents=500)
         attempt = pending_test_capture(scenario.balance_order(), provider="stripe")
         assert reconcile_test_capture(attempt) == "unapplied_payment_refunded"
         attempt.refresh_from_db()
@@ -89,7 +96,6 @@ class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
             [self.leg_payload(DRIVE, self.algiers, self.setif, depart, hours=3)]
         )
         self.publish(journey)
-        self.set_price(journey, 400, 1_000)
         journey.refresh_from_db()
         (leg,) = journey.legs.all()
         parcel = self.post_parcel(
@@ -112,9 +118,11 @@ class FundedPayoutModeTests(AcceptanceWorld, TransactionTestCase):
 
         # Nothing of this deal is in another mode: its payments, its payout
         # and every ledger transaction that touches it.
-        attempts = PaymentAttempt.objects.filter(
-            order__in=PaymentOrder.objects.filter(deal=deal), status="succeeded"
+        orders = PaymentOrder.objects.filter(
+            Q(deal=deal) | Q(delivery_request_id=deal.delivery_request_id)
         )
+        attempts = PaymentAttempt.objects.filter(order__in=orders, status="succeeded")
+        assert attempts.exists()
         assert set(attempts.values_list("provider_mode", flat=True)) == {"test"}
         transactions = LedgerTransaction.objects.filter(
             entries__deal_id=deal.pk
