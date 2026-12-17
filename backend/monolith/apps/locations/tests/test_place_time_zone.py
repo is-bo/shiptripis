@@ -71,6 +71,10 @@ PLACE_CASES = (
     ("CN", 43.8256, 87.6168, "Asia/Shanghai"),  # Urumqi keeps Beijing time
     ("MA", 33.5731, -7.5898, "Africa/Casablanca"),  # Casablanca
     ("TN", 36.8065, 10.1815, "Africa/Tunis"),  # Tunis
+    ("BE", 50.8503, 4.3517, "Europe/Brussels"),  # Brussels
+    ("NL", 52.3740, 4.8897, "Europe/Amsterdam"),  # Amsterdam
+    ("IT", 37.5079, 15.0830, "Europe/Rome"),  # Catania
+    ("CH", 46.2044, 6.1432, "Europe/Zurich"),  # Geneva
 )
 
 #: (country, source zone, expected): the reviewed source zone decides in the

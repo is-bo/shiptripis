@@ -176,9 +176,10 @@ does not replace it). The ponytail plugin's hooks, its cost board and its webhoo
   number never appears on a public or guest surface.
 - Kaba/ProductRequest is not active.
 - Launch countries: Algeria, France, Spain, Germany, United Kingdom, Portugal, Türkiye, United Arab Emirates,
-  China, Qatar, Saudi Arabia, Canada, United States, Morocco and Tunisia (fifteen). Stripe Connect payouts:
-  France, Germany, Spain, Portugal, United Kingdom, United States, Canada; manual euro payouts by staff:
-  UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
+  China, Qatar, Saudi Arabia, Canada, United States, Morocco, Tunisia, Belgium, the Netherlands, Italy and
+  Switzerland (nineteen). Stripe Connect payouts: France, Germany, Spain, Portugal, Belgium, the Netherlands,
+  Italy, United Kingdom, United States, Canada, Switzerland; manual euro payouts by staff: UAE, Türkiye,
+  China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
 
 ## Engineering rules
 

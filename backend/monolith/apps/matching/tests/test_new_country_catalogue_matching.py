@@ -53,16 +53,16 @@ TOWNS = {
 AIRPORTS = ("JFK", "YYZ", "LHR", "DXB", "DOH", "RUH", "IST", "LIS", "CMN", "TUN")
 
 
-def _route_catalogue() -> bytes:
-    """The towns and airports above, the shipped links between them, and parents."""
+def _route_catalogue(towns=TOWNS, airports=AIRPORTS) -> bytes:
+    """The towns and airports given, the shipped links between them, and parents."""
 
     manifest = json.loads(read_manifest_bytes(BUNDLED_MANIFEST))
     by_key = {(row["source"], row["source_id"]): row for row in manifest["places"]}
-    keys = {("geonames", geonameid) for geonameid in TOWNS.values()}
+    keys = {("geonames", geonameid) for geonameid in towns.values()}
     keys |= {
         key
         for key, row in by_key.items()
-        if row["place_type"] == "airport" and row.get("iata_code") in AIRPORTS
+        if row["place_type"] == "airport" and row.get("iata_code") in airports
     }
     mappings = [
         row

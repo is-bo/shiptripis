@@ -829,7 +829,7 @@ class BrowseFilter {
 
 /// A direction between the main Europe–Algeria lanes, for the Home corridor chips.
 ///
-/// The app serves fifteen countries; these six corridors stay as shortcuts for
+/// The app serves nineteen countries; these six corridors stay as shortcuts for
 /// the lanes the product began with, one of France, Spain or Germany paired
 /// with Algeria, in either direction.
 class Corridor {

@@ -46,6 +46,10 @@ EXPECTED_SELECTABLE_AIRPORTS = {
     "US": 498,
     "MA": 17,
     "TN": 7,
+    "BE": 5,
+    "NL": 5,
+    "IT": 42,
+    "CH": 5,
 }
 DOWNLOADS = {
     "algeria_official": "https://www.joradp.dz/FTP/jo-francais/2026/F2026025.pdf",
@@ -1884,7 +1888,9 @@ def download_coordinate_sources(source_dir: Path) -> None:
 # OurAirports rule as the launch countries. Every judgement the build makes is
 # in the reviewed file ``new_countries_2026.json``, so the result is repeatable.
 
-GEONAMES_COUNTRIES = ("GB", "PT", "TR", "AE", "CN", "QA", "SA", "CA", "US", "MA", "TN")
+GEONAMES_COUNTRIES = (
+    "GB", "PT", "TR", "AE", "CN", "QA", "SA", "CA", "US", "MA", "TN", "BE", "NL", "IT", "CH",
+)
 CATALOGUE_COUNTRIES = LAUNCH_COUNTRIES + GEONAMES_COUNTRIES
 NEW_COUNTRIES_PATH = Path(__file__).with_name("new_countries_2026.json")
 GEONAMES_SOURCE = "geonames"
@@ -1910,6 +1916,10 @@ EXPECTED_GEONAMES_COUNTS = {
     "US": {"admin_region": 51, "locality": 17341},
     "MA": {"admin_region": 12, "locality": 478},
     "TN": {"admin_region": 24, "locality": 285},
+    "BE": {"admin_region": 3, "locality": 1735},
+    "NL": {"admin_region": 12, "locality": 1524},
+    "IT": {"admin_region": 20, "locality": 10051},
+    "CH": {"admin_region": 26, "locality": 1425},
 }
 _GEONAMES_TSV_COLUMNS = (
     "geonameid", "name", "asciiname", "alternatenames", "latitude", "longitude",

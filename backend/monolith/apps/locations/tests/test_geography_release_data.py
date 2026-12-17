@@ -40,7 +40,7 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 #: and that has to be a deliberate reviewed change with this constant updated in
 #: the same commit, not a quiet one that lands on a phone.
 REVIEWED_MANIFEST_SHA256 = (
-    "4d3426059615f0118930bb23d67282ed5a567779da5618ff15ca9dac4c3c1e2a"
+    "273115daa5171d4b24a228cc8923c3312516d11c587fe854d1ae794f0760bbe6"
 )
 
 #: The Phase 8B/8C reviewed coverage, per `docs/GEOGRAPHY_CATALOGUE.md`.
@@ -92,6 +92,19 @@ REVIEWED_COUNTS = {
     ("TN", "admin_region"): 24,
     ("TN", "locality"): 285,
     ("TN", "airport"): 7,
+    # Belgium, the Netherlands (European part), Italy and Switzerland.
+    ("BE", "admin_region"): 3,
+    ("BE", "locality"): 1735,
+    ("BE", "airport"): 5,
+    ("NL", "admin_region"): 12,
+    ("NL", "locality"): 1524,
+    ("NL", "airport"): 5,
+    ("IT", "admin_region"): 20,
+    ("IT", "locality"): 10051,
+    ("IT", "airport"): 42,
+    ("CH", "admin_region"): 26,
+    ("CH", "locality"): 1425,
+    ("CH", "airport"): 5,
 }
 
 
@@ -99,6 +112,7 @@ REVIEWED_COUNTS = {
 CATALOGUE_COUNTRIES = {
     "DZ", "FR", "ES", "DE",
     "GB", "PT", "TR", "AE", "CN", "QA", "SA", "CA", "US", "MA", "TN",
+    "BE", "NL", "IT", "CH",
 }
 
 #: Official coordinate supplements and the only host each may come from.
@@ -129,8 +143,8 @@ class BundledManifestTests(TestCase):
             counted[key] = counted.get(key, 0) + 1
 
         assert counted == REVIEWED_COUNTS
-        assert len(self.manifest["places"]) == 91_890
-        assert len(self.manifest["alternate_names"]) == 6_960
+        assert len(self.manifest["places"]) == 106_743
+        assert len(self.manifest["alternate_names"]) == 7_507
         assert {row["code"] for row in self.manifest["countries"]} == (
             CATALOGUE_COUNTRIES
         )
@@ -150,8 +164,8 @@ class BundledManifestTests(TestCase):
             (row["airport_source"], row["airport_source_id"]) for row in served
         }
 
-        assert len(airports) == 1_225
-        assert len(served) == 1_225, "an airport with two primary served rows is ambiguous"
+        assert len(airports) == 1_282
+        assert len(served) == 1_282, "an airport with two primary served rows is ambiguous"
         assert served_airports == airports
 
     def test_new_country_hubs_serve_their_commercial_city(self):
@@ -168,6 +182,12 @@ class BundledManifestTests(TestCase):
             "JFK": "5128581", "LGA": "5128581",  # New York City
             "IAD": "4140963", "DFW": "4684888",  # Washington, Dallas
             "CMN": "2553604", "TUN": "2464470",  # Casablanca, Tunis
+            "BRU": "2800866", "CRL": "2800481",  # Brussels, Charleroi
+            "AMS": "2759794", "RTM": "2747891",  # Amsterdam, Rotterdam
+            "FCO": "3169070", "CIA": "3169070",  # Rome
+            "MXP": "3173435", "LIN": "3173435",  # Milan
+            "BGY": "3182164", "NAP": "3172394",  # Bergamo, Naples
+            "ZRH": "2657896", "GVA": "2660646",  # Zurich, Geneva
         }
         airports = {
             place["iata_code"]: (place["source"], place["source_id"])
@@ -209,6 +229,16 @@ class BundledManifestTests(TestCase):
             ("geonames", "2464470"): ("Tunis", "تونس", None),
             ("geonames", "745044"): ("Istanbul", "إسطنبول", None),
             ("geonames", "1796236"): ("Shanghai", "شانغهاي", None),
+            ("iso-3166-2", "BE-WAL"): ("Walloon Region", "والونيا", "Région wallonne"),
+            ("iso-3166-2", "IT-82"): ("Sicily", "صقلية", "Sicile"),
+            ("geonames", "2800866"): ("Brussels", "بروكسل", "Bruxelles"),
+            ("geonames", "2803138"): ("Antwerp", "أنتويرب", "Anvers"),
+            ("geonames", "2759794"): ("Amsterdam", "أمستردام", None),
+            ("geonames", "2747373"): ("The Hague", "لاهاي", "La Haye"),
+            ("geonames", "3173435"): ("Milan", "ميلانو", None),
+            ("geonames", "3176219"): ("Genoa", "جنوة", "Gênes"),
+            ("geonames", "2660646"): ("Geneva", "جنيف", "Genève"),
+            ("geonames", "2661604"): ("Basel", "بازل", "Bâle"),
         }
         for key, (official, arabic, french) in expected.items():
             with self.subTest(place=key):
@@ -221,6 +251,12 @@ class BundledManifestTests(TestCase):
             "fr": "Aéroport international de Dubaï",
         }
         assert airports["LHR"]["display_names"]["ar"] == "مطار هيثرو"
+        assert airports["FCO"]["display_names"] == {
+            "ar": "مطار روما فيوميتشينو",
+            "fr": "Aéroport de Rome-Fiumicino",
+        }
+        # A town whose GeoNames name is not its English one reads in English too.
+        assert places[("geonames", "2797656")]["display_names"]["en"] == "Ghent"
 
         new_regions = [
             place
@@ -228,7 +264,7 @@ class BundledManifestTests(TestCase):
             if place["place_type"] == "admin_region"
             and place["country_code"] not in {"DZ", "FR", "ES", "DE"}
         ]
-        assert len(new_regions) == 264
+        assert len(new_regions) == 325
         assert all(place["display_names"].get("ar") for place in new_regions)
         assert all("[" not in place["name"] for place in new_regions)
 
@@ -291,6 +327,13 @@ class BundledManifestTests(TestCase):
             (("geonames", "745044"), ("geonames", "2553604"), 3312),
             (("geonames", "1796236"), ("geonames", "108410"), 7240),
             (("geonames", "2464470"), ("algeria-commune", "1601"), 637),
+            # Brussels-Amsterdam, Rome-Milan, Zurich-Geneva, Brussels-Paris,
+            # Rome-Tunis.
+            (("geonames", "2800866"), ("geonames", "2759794"), 173),
+            (("geonames", "3169070"), ("geonames", "3173435"), 477),
+            (("geonames", "2657896"), ("geonames", "2660646"), 224),
+            (("geonames", "2800866"), ("insee-cog-commune", "75056"), 264),
+            (("geonames", "3169070"), ("geonames", "2464470"), 600),
         ):
             measured = haversine_meters(point(*origin), point(*destination)) / 1000
             assert abs(measured - kilometres) < 15, (origin, destination, measured)

@@ -193,6 +193,9 @@ class TransportRuleTests(APITestCase, GeographyFixture):
         # Joined by land, open borders.
         assert drive_is_available("PT", "ES") is True
         assert drive_is_available("PT", "DE") is True
+        assert drive_is_available("NL", "BE") is True
+        assert drive_is_available("IT", "FR") is True
+        assert drive_is_available("CH", "DE") is True
         assert drive_is_available("TN", "DZ") is True
         assert drive_is_available("US", "CA") is True
         assert drive_is_available("SA", "AE") is True
@@ -205,6 +208,8 @@ class TransportRuleTests(APITestCase, GeographyFixture):
         assert drive_is_available("CN", "TR") is False
         assert drive_is_available("US", "GB") is False
         assert drive_is_available("AE", "TN") is False
+        assert drive_is_available("IT", "TN") is False
+        assert drive_is_available("NL", "GB") is False
         # Domestic legs stay driveable, declared or not.
         for code in ("GB", "TR", "CN", "MA", "US", "SA"):
             assert drive_is_available(code, code) is True

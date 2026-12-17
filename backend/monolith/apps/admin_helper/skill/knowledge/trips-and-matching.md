@@ -65,8 +65,8 @@ Journey statuses (field `status`):
 <!-- src: trips/transport_rules.py, locations/sea_crossings.py, locations/data/sea_crossings.json, admin_panel/console_urls.py -->
 
 ## What countries and places can be used?
-- Launch countries: Algeria (DZ), France (FR), Spain (ES), Germany (DE), United Kingdom (GB), Portugal (PT), Türkiye (TR), United Arab Emirates (AE), China (CN), Qatar (QA), Saudi Arabia (SA), Canada (CA), United States (US), Morocco (MA), Tunisia (TN) (fifteen). Stripe Connect payouts: France, Germany, Spain, Portugal, United Kingdom, United States, Canada; manual euro payouts by staff: UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
-- Catalogue (seed file): 91,890 places in 15 countries (regions, localities and 1,225 passenger airports, each with one primary served town). Live counts may differ after later imports.
+- Launch countries: Algeria (DZ), France (FR), Spain (ES), Germany (DE), United Kingdom (GB), Portugal (PT), Türkiye (TR), United Arab Emirates (AE), China (CN), Qatar (QA), Saudi Arabia (SA), Canada (CA), United States (US), Morocco (MA), Tunisia (TN), Belgium (BE), the Netherlands (NL), Italy (IT), Switzerland (CH) (nineteen). Stripe Connect payouts: France, Germany, Spain, Portugal, Belgium, the Netherlands, Italy, United Kingdom, United States, Canada, Switzerland; manual euro payouts by staff: UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria.
+- Catalogue (seed file): 106,743 places in 19 countries (regions, localities and 1,282 passenger airports, each with one primary served town). Live counts may differ after later imports.
 - Journeys and parcels use "localities" as the matching identity. An airport is mapped to the city it serves (one primary "served" mapping). An airport with no active mapping cannot be used for matching, and a city is matched whether the traveler picked the city or its airport.
 - Place search: `GET /api/geography/places` (filters q, country, place_type, parent; 25 per page, max 100). Airports are only offered when mapped to a city.
 - A place retired from the catalogue stops matching (fails closed).

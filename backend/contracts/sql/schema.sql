@@ -107,7 +107,7 @@ CREATE FUNCTION public.finance_payout_execution_guard() RETURNS trigger
              JOIN finance_stripe_disbursement d ON d.id = NEW.disbursement_id
              WHERE p.id = NEW.payout_id AND p.provider_mode = d.provider_mode
                AND (p.payout_currency = d.currency
-                    OR (p.payout_currency = 'EUR' AND d.currency IN ('GBP', 'USD', 'CAD'))))
+                    OR (p.payout_currency = 'EUR' AND d.currency IN ('GBP', 'USD', 'CAD', 'CHF'))))
           THEN RAISE EXCEPTION 'Disbursement allocation contract mismatch'; END IF;
         SELECT COALESCE(SUM(amount_eur_cents), 0) INTO allocated
           FROM finance_stripe_disbursement_allocation
@@ -2947,7 +2947,7 @@ CREATE TABLE public.finance_stripe_disbursement (
     CONSTRAINT fin_disbursement_known_mode CHECK (((provider_mode)::text = ANY ((ARRAY['test'::character varying, 'live'::character varying])::text[]))),
     CONSTRAINT fin_disbursement_paid_requires_timestamp CHECK (((NOT ((status)::text = 'paid'::text)) OR (paid_at IS NOT NULL))),
     CONSTRAINT fin_disbursement_positive CHECK ((amount_minor > 0)),
-    CONSTRAINT fin_disbursement_rail CHECK ((((currency)::text = ANY ((ARRAY['EUR'::character varying, 'GBP'::character varying, 'USD'::character varying, 'CAD'::character varying])::text[])) AND ((method)::text = 'standard'::text))),
+    CONSTRAINT fin_disbursement_rail CHECK ((((currency)::text = ANY ((ARRAY['EUR'::character varying, 'GBP'::character varying, 'USD'::character varying, 'CAD'::character varying, 'CHF'::character varying])::text[])) AND ((method)::text = 'standard'::text))),
     CONSTRAINT finance_stripe_disbursement_amount_minor_check CHECK ((amount_minor >= 0)),
     CONSTRAINT finance_stripe_disbursement_observation_generation_check CHECK ((observation_generation >= 0))
 );

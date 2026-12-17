@@ -35,6 +35,10 @@ const _countries = [
   {'code': 'US', 'name': 'United States', 'active': true},
   {'code': 'MA', 'name': 'Morocco', 'active': true},
   {'code': 'TN', 'name': 'Tunisia', 'active': true},
+  {'code': 'BE', 'name': 'Belgium', 'active': true},
+  {'code': 'NL', 'name': 'Netherlands', 'active': true},
+  {'code': 'IT', 'name': 'Italy', 'active': true},
+  {'code': 'CH', 'name': 'Switzerland', 'active': true},
 ];
 
 Map<String, dynamic> _place({
@@ -119,6 +123,10 @@ void main() {
       'United States',
       'Morocco',
       'Tunisia',
+      'Belgium',
+      'Netherlands',
+      'Italy',
+      'Switzerland',
     ];
     for (final country in countries) {
       final tile = find.widgetWithText(CountryChoiceTile, country);
@@ -137,7 +145,7 @@ void main() {
     }
   });
 
-  testWidgets('lists all fifteen countries sorted by localized name', (
+  testWidgets('lists all nineteen countries sorted by localized name', (
     tester,
   ) async {
     final backend = _backendWithPlaces(<Object>[]);
@@ -154,15 +162,19 @@ void main() {
         .toList();
     expect(names, const [
       'Algeria',
+      'Belgium',
       'Canada',
       'China',
       'France',
       'Germany',
+      'Italy',
       'Morocco',
+      'Netherlands',
       'Portugal',
       'Qatar',
       'Saudi Arabia',
       'Spain',
+      'Switzerland',
       'Tunisia',
       'Türkiye',
       'United Arab Emirates',
@@ -184,6 +196,10 @@ void main() {
       'États-Unis',
       'Maroc',
       'Tunisie',
+      'Belgique',
+      'Pays-Bas',
+      'Italie',
+      'Suisse',
     ],
     'ar': [
       'المملكة المتحدة',
@@ -197,9 +213,13 @@ void main() {
       'الولايات المتحدة',
       'المغرب',
       'تونس',
+      'بلجيكا',
+      'هولندا',
+      'إيطاليا',
+      'سويسرا',
     ],
   }.entries) {
-    testWidgets('the eleven new countries show their ${entry.key} names', (
+    testWidgets('the fifteen new countries show their ${entry.key} names', (
       tester,
     ) async {
       final backend = _backendWithPlaces(<Object>[]);
@@ -849,7 +869,7 @@ void main() {
 
           // Country stage: every country reachable, no English leaking into a
           // translated build.
-          expect(find.byType(CountryChoiceTile), findsNWidgets(15));
+          expect(find.byType(CountryChoiceTile), findsNWidgets(19));
           if (locale.languageCode == 'ar') {
             expect(find.text('Algeria'), findsNothing);
           }

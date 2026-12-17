@@ -1,7 +1,7 @@
 """Which transport modes are physically possible on a Journey leg.
 
 There are three modes: FLIGHT, DRIVE and SEA (spec 5.2). The catalogue serves
-fifteen countries, and not every pair of them is reachable by road: Algeria is
+nineteen countries, and not every pair of them is reachable by road: Algeria is
 separated from the European corridor by the Mediterranean. A traveller who
 declares a DRIVE leg from Jijel to Marseille is describing a journey nobody
 can make, and every downstream promise built on it — capacity, timing, a
@@ -20,9 +20,10 @@ the client:
 
 The road networks are declared, not inferred. Algeria and Tunisia share the
 Maghreb one (their land border is open; Morocco's border with Algeria is
-closed, so Morocco is not on it); France, Spain, Germany and Portugal share the
-continental European one; the United States and Canada share one; Saudi
-Arabia, Qatar and the United Arab Emirates share the Gulf one. A country the
+closed, so Morocco is not on it); France, Spain, Germany, Portugal, Belgium,
+the Netherlands, Italy and Switzerland share the continental European one; the
+United States and Canada share one; Saudi Arabia, Qatar and the United Arab
+Emirates share the Gulf one. A country the
 catalogue serves but this table does not name is treated as its own isolated
 network, which fails closed: an unknown pair cannot drive across an ocean.
 Great Britain (the Channel Tunnel is a rail shuttle), Türkiye (no catalogue
@@ -53,6 +54,10 @@ ROAD_NETWORK_BY_COUNTRY: dict[str, str] = {
     "ES": "eu-continental-west",
     "DE": "eu-continental-west",
     "PT": "eu-continental-west",
+    "BE": "eu-continental-west",
+    "NL": "eu-continental-west",
+    "IT": "eu-continental-west",
+    "CH": "eu-continental-west",
     "TN": "dz-maghreb",
     "US": "north-america",
     "CA": "north-america",

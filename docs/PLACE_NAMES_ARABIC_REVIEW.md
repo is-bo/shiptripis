@@ -428,3 +428,34 @@ their official name with the IATA code. Smaller towns without an airport are not
 | Watertown | US | ATY |
 | Weyers Cave | US | SHD |
 | Wrangell | US | WRG |
+
+## Belgium, the Netherlands, Italy and Switzerland (2026-12-17)
+
+These Arabic names were written by hand and checked against GeoNames' Arabic alternates, not by a
+native reader. They are in `tools/geography/new_country_names_2026.json`. The main question is the
+Dutch and Flemish "g": these rows write it خ, as Arabic news usually does (خرونينغن); a reader may
+prefer غ.
+
+| Official name | Arabic used | Why it needs a check |
+|---|---|---|
+| Gent | غنت | Also written جنت |
+| Groningen (town and province) | خرونينغن | Also غرونينغن |
+| Gouda | خاودا | Also غودا, the cheese's name in Arabic |
+| 's-Hertogenbosch | هرتوخنبوس | Long local form; Den Bosch is also used |
+| Mechelen | ميخلن | Rarely written in Arabic |
+| Schaerbeek | سخاربيك | Also شاربيك, from the French reading |
+| Woluwe-Saint-Lambert | فولوفه سان لامبير | Mixed Dutch and French reading |
+| Roeselare | روسلاره | Rarely written in Arabic |
+| Enschede | إنسخيده | Rarely written in Arabic |
+| Leeuwarden | ليوواردن | Rarely written in Arabic |
+| Nieuwegein | نيوفيخين | Rarely written in Arabic |
+| Spijkenisse | سبايكينيسه | Rarely written in Arabic |
+| Bergen op Zoom | برخن أوب زوم | Rarely written in Arabic |
+| Capelle aan den IJssel | كابيله آن دن آيسل | Rarely written in Arabic |
+| Biel/Bienne | بيل | The French Bienne gives بيين |
+| Basel-Landschaft, Basel-Stadt | ريف بازل، مدينة بازل | CLDR's names, kept |
+| Flemish Region | الإقليم الفلامندي | Also منطقة فلاندرز |
+| Brussels-Capital Region | بروكسل العاصمة | Also منطقة بروكسل العاصمة |
+| Gelderland, Limburg (NL), Friesland | خيلدرلند، ليمبورخ، فرايزلاند | Also غيلدرلاند، ليمبورغ، فريزلاند |
+| Valais, Zug, Schwyz | فاليز، تسوغ، شفيتس | Rarely written in Arabic |
+| Bergamo airport (BGY) | مطار بيرغامو أوريو آل سيريو | Long; مطار ميلانو بيرغامو is also used |

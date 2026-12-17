@@ -40,6 +40,10 @@ _COUNTRY_ZONES = {
     "SA": "Asia/Riyadh",
     "MA": "Africa/Casablanca",
     "TN": "Africa/Tunis",
+    "BE": "Europe/Brussels",
+    "NL": "Europe/Amsterdam",
+    "IT": "Europe/Rome",
+    "CH": "Europe/Zurich",
 }
 
 #: Countries spanning several clocks that no small table of boxes can draw.

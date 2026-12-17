@@ -60,6 +60,10 @@ String countryDisplayName(L l, String code, {String? fallback}) =>
       'US' => l.countryNameUnitedStates,
       'MA' => l.countryNameMorocco,
       'TN' => l.countryNameTunisia,
+      'BE' => l.countryNameBelgium,
+      'NL' => l.countryNameNetherlands,
+      'IT' => l.countryNameItaly,
+      'CH' => l.countryNameSwitzerland,
       _ => fallback ?? code.toUpperCase(),
     };
 

@@ -37,7 +37,7 @@ from .payout_execution_harness import (
 
 pytestmark = pytest.mark.django_db
 
-COUNTRIES = ["FR", "PT", "GB", "US", "CA"]
+COUNTRIES = ["FR", "PT", "GB", "US", "CA", "CH"]
 
 
 @pytest.fixture
@@ -68,7 +68,9 @@ class TestCurrencies:
     @pytest.mark.parametrize(
         ("country", "currency"),
         [("FR", "eur"), ("DE", "eur"), ("ES", "eur"), ("PT", "eur"),
-         ("GB", "gbp"), ("US", "usd"), ("CA", "cad"), ("DZ", ""), ("MA", ""), ("", "")],
+         ("BE", "eur"), ("NL", "eur"), ("IT", "eur"),
+         ("GB", "gbp"), ("US", "usd"), ("CA", "cad"), ("CH", "chf"),
+         ("DZ", ""), ("MA", ""), ("", "")],
     )
     def test_each_country_has_one_payout_currency(self, country, currency):
         assert payout_currency(country) == currency
@@ -184,6 +186,15 @@ class TestPoundPayout:
         reconcile_payout(payout.pk, gateway=gateway)
         disbursement.refresh_from_db()
         assert disbursement.status == StripeDisbursement.Status.FAILED
+
+    def test_a_swiss_account_is_paid_the_francs_that_arrived(self, h3):
+        _, payout, _, _ = build_stripe_payout(prefix="lc-chf", country="CH")
+        gateway = FakeConnect(currency="CHF", arrival_rate=0.95, balance_available=5700)
+        drive(payout, gateway, times=2)
+        created = gateway.names("create_bank_payout")[0].kwargs
+        assert (created["currency"], created["amount_minor"]) == ("chf", 5700)
+        disbursement = StripeDisbursement.objects.get()
+        assert (disbursement.currency, disbursement.amount_minor) == ("CHF", 5700)
 
 
 def _fields(snapshot):

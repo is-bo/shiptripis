@@ -2319,6 +2319,18 @@ class LAr extends L {
   String get countryNameTunisia => 'تونس';
 
   @override
+  String get countryNameBelgium => 'بلجيكا';
+
+  @override
+  String get countryNameNetherlands => 'هولندا';
+
+  @override
+  String get countryNameItaly => 'إيطاليا';
+
+  @override
+  String get countryNameSwitzerland => 'سويسرا';
+
+  @override
   String get locationCountryQuestion => 'أي بلد؟';
 
   @override

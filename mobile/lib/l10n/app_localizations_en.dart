@@ -2321,6 +2321,18 @@ class LEn extends L {
   String get countryNameTunisia => 'Tunisia';
 
   @override
+  String get countryNameBelgium => 'Belgium';
+
+  @override
+  String get countryNameNetherlands => 'Netherlands';
+
+  @override
+  String get countryNameItaly => 'Italy';
+
+  @override
+  String get countryNameSwitzerland => 'Switzerland';
+
+  @override
   String get locationCountryQuestion => 'Which country?';
 
   @override

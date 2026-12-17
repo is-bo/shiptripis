@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Belgium, the Netherlands, Italy and Switzerland (2026-12-17)
+
+The catalogue and the app add Belgium, the Netherlands, Italy and Switzerland: 14,735 towns, 61
+regions and 57 airports, each airport linked to the town it serves, with Arabic and French names, and
+road legs in the continental European network. Belgium, the Netherlands and Italy are paid by Stripe
+in euros; Switzerland by Stripe in Swiss francs, like Canada (migration `finance/0047`).
+See the [phase record](PHASE_NC2_BE_NL_IT_CH_CATALOGUE.md).
+
 ## Partial city matches at the paid price; "posted" only after payment (2026-12-17)
 
 A sender whose parcel matches a trip from or to another city of the same countries can move pickup or
