@@ -16,7 +16,8 @@ from apps.finance.models import GuestPaymentLink
 
 from .factories import pay_order_with_mock
 from .test_held_payments import STATES, TABLE, StatesAndEvents
-from .test_posting_deposit import DepositTestCase
+from .factories import posting_order_for
+from .test_fp_posting_payment import PostingPaymentTestCase
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
@@ -160,13 +161,10 @@ for _state in STATES:
         )
 
 
-class DepositCheckoutSummaryTests(DepositTestCase):
+class DepositCheckoutSummaryTests(PostingPaymentTestCase):
     def test_the_deposit_summary_shows_a_hold_without_attempt_history(self):
         request = self.scenario.delivery_request
-        order = services.ensure_posting_deposit_order(
-            delivery_request=request,
-            policy=self.scenario.policy,
-        )
+        order = posting_order_for(request)
         session = services.start_checkout(
             order_id=order.pk, provider="stripe", actor_id=self.scenario.sender.pk
         )
@@ -185,10 +183,7 @@ class DepositCheckoutSummaryTests(DepositTestCase):
 
     def test_the_cancelled_deposit_summary_stays_closed(self):
         request = self.scenario.delivery_request
-        order = services.ensure_posting_deposit_order(
-            delivery_request=request,
-            policy=self.scenario.policy,
-        )
+        order = posting_order_for(request)
         services.cancel_order(order_id=order.pk, reason="cancelled")
         request.status = request.Status.CANCELLED
         request.save(update_fields=["status"])
