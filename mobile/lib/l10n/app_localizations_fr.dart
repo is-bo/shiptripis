@@ -7122,7 +7122,7 @@ class LFr extends L {
 
   @override
   String get findTravelersOtherTripsBody =>
-      'Il faut d’abord modifier la ville ou les dates de votre colis.';
+      'Ces trajets ne correspondent pas à votre colis tel qu’il est publié.';
 
   @override
   String findTravelersNoDirectBody(int count) {

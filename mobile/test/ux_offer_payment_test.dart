@@ -114,8 +114,18 @@ Map<String, dynamic> _match({
     'title': 'Winter clothes',
     'category': 'clothing',
     'actual_weight_kg': '2.50',
-    'origin': {'id': 1, 'public_label': 'Paris', 'city': 'Paris', 'country_code': 'FR'},
-    'destination': {'id': 2, 'public_label': 'Algiers', 'city': 'Algiers', 'country_code': 'DZ'},
+    'origin': {
+      'id': 1,
+      'public_label': 'Paris',
+      'city': 'Paris',
+      'country_code': 'FR',
+    },
+    'destination': {
+      'id': 2,
+      'public_label': 'Algiers',
+      'city': 'Algiers',
+      'country_code': 'DZ',
+    },
   },
 };
 

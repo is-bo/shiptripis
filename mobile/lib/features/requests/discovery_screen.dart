@@ -919,18 +919,22 @@ class _SortPill extends StatelessWidget {
         child: Container(
           constraints: AppSpace.tapConstraints,
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.sm,
+            horizontal: AppSpace.md,
             vertical: AppSpace.xs,
           ),
           decoration: BoxDecoration(
             borderRadius: AppRadius.rPill,
             border: Border.all(color: isSelected ? c.brandInk : c.hairline),
           ),
-          child: Text(
-            label,
-            style: text.labelSmall?.copyWith(
-              color: isSelected ? c.onBrand : c.textSecondary,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+          // Centres the label in the 48 px tap height without stretching the pill.
+          child: Align(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: text.labelSmall?.copyWith(
+                color: isSelected ? c.onBrand : c.textSecondary,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
         ),

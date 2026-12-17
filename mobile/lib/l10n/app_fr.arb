@@ -1989,7 +1989,7 @@
   "guestManagePaymentLink": "Gérer le lien de paiement",
   "guestPaymentUnavailable": "Aucun moyen de paiement n’est actuellement disponible pour ce lien.",
   "findTravelersOtherTripsTitle": "Autres trajets possibles",
-  "findTravelersOtherTripsBody": "Il faut d’abord modifier la ville ou les dates de votre colis.",
+  "findTravelersOtherTripsBody": "Ces trajets ne correspondent pas à votre colis tel qu’il est publié.",
   "findTravelersNoDirectBody": "Aucun voyageur ne correspond encore exactement à votre colis. {count, plural, =1{1 trajet pourrait convenir} other{{count} trajets pourraient convenir}} si vous modifiez votre colis.",
   "updateParcelDates": "Changer les dates de mon colis",
   "updateParcelOffersNote": "Toute offre déjà envoyée pour ce colis est retirée.",

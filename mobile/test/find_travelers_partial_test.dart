@@ -245,7 +245,7 @@ void main() {
     expect(headerY, greaterThan(tester.getTopLeft(find.text('Direct Two')).dy));
     expect(headerY, lessThan(tester.getTopLeft(find.text('Partial One')).dy));
     expect(
-      find.text("They need a change to your parcel's city or dates first."),
+      find.text("These trips don't fit your parcel as posted."),
       findsOneWidget,
     );
 
@@ -301,10 +301,10 @@ void main() {
       tester.getTopLeft(notice).dy,
       lessThan(tester.getTopLeft(find.text('Partial One')).dy),
     );
-    // The notice already says these trips need a change; no header on top.
+    // The notice already says these trips don't fit; no header on top.
     expect(find.text('Other trips that could work'), findsNothing);
     expect(
-      find.text("They need a change to your parcel's city or dates first."),
+      find.text("These trips don't fit your parcel as posted."),
       findsNothing,
     );
   });

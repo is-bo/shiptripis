@@ -3619,7 +3619,7 @@
   "@findTravelersOtherTripsTitle": {
     "description": "Section heading above the partial matches on Find Travelers."
   },
-  "findTravelersOtherTripsBody": "They need a change to your parcel's city or dates first.",
+  "findTravelersOtherTripsBody": "These trips don't fit your parcel as posted.",
   "@findTravelersOtherTripsBody": {
     "description": "findTravelersOtherTripsBody"
   },

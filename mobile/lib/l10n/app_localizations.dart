@@ -12041,7 +12041,7 @@ abstract class L {
   /// findTravelersOtherTripsBody
   ///
   /// In en, this message translates to:
-  /// **'They need a change to your parcel\'s city or dates first.'**
+  /// **'These trips don\'t fit your parcel as posted.'**
   String get findTravelersOtherTripsBody;
 
   /// Shown above the list when every candidate needs a parcel change.
