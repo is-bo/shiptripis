@@ -648,9 +648,9 @@ def test_retiring_during_funding_rechecks_the_payout_set(race):
 
     # Fund in a second connection while retirement has read the empty set
     # but has not yet acquired the account's method.
-    from . import payout_execution_harness as harness
+    from . import factories
 
-    reconcile = harness.reconcile_attempt
+    accept = factories.accept_offer
 
     def fund(**kwargs):
         account = StripePayoutAccount.objects.get(active=True)
@@ -674,7 +674,7 @@ def test_retiring_during_funding_rechecks_the_payout_set(race):
             ) as lock_method,
         ):
             with transaction.atomic():
-                result = reconcile(**kwargs)
+                result = accept(**kwargs)
                 future = pool.submit(in_own_connection(retire))
                 # Use a fresh statistics snapshot outside the funding transaction.
                 pool.submit(in_own_connection(wait_for_a_lock_wait)).result(timeout=35)
@@ -682,7 +682,7 @@ def test_retiring_during_funding_rechecks_the_payout_set(race):
         assert lock_method.call_count >= 2
         return result
 
-    with patch.object(harness, "reconcile_attempt", side_effect=fund):
+    with patch.object(factories, "accept_offer", side_effect=fund):
         _, payout, old, _ = build_stripe_payout()
     old.refresh_from_db()
     assert (
