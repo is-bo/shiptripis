@@ -138,3 +138,22 @@ Each phase's pull request lists what it built and the screenshots (EN and AR at 
   allows (refusal at pickup included); the handover screens' separate problem button was removed.
   Reports confirm with the server status; disputes explain the payout freeze before opening, and the
   case page shows status, next steps, evidence and the real timeline.
+
+## Phase 5 record (quality assurance)
+
+- Usability scenarios (guidance §20) run as widget tests in `mobile/test/ux_scenarios_test.dart`, all
+  17 of them, through the real screens and router; "sender receives a counter-offer" became "the
+  sender's request is accepted or declined" (fixed price). Scenarios 1, 4, 8 and 16 also run in Arabic
+  at 360x760 with 1.3x text. Real-user testing was skipped as instructed.
+- Device, language and accessibility sweep in `mobile/test/ux_matrix_test.dart` (868 combinations):
+  31 redesigned screens on 320x640, 360x760, 412x915 and 844x390 landscape, in EN/FR/AR, at 1.0 and
+  1.3x text plus 2.0x on 360x760, with a 34 px bottom inset; no overflow, the primary action
+  reachable above the navigation and system inset, RTL direction and single mirroring; Android and
+  iOS tap-target, labelled tap-target and text-contrast guidelines on every screen in EN and AR.
+- Fixes it found: the keyboard-dismiss wrapper no longer exposes whole screens as an unlabelled
+  button; 48 px minimum for the tappable conversation title and Home Explore rows; the route-alert
+  switch is labelled; the reviews chevron is mirrored once in Arabic; section-header actions, the
+  payment rail row, the dispute header and earnings amounts wrap or scale at 2.0x text; the
+  traveler's safety-lock card gets the same "Why the wait?" explainer as the sender's.
+- Performance: the `k5_*` budget tests pass unchanged.
+- Handoff for the admin console stage: `docs/handoff/STAGE3_MOBILE_UX_TO_ADMIN_CONSOLE_2026-12-17.md`.

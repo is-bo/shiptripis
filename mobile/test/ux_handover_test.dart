@@ -1326,7 +1326,7 @@ void main() {
         captureBoundary: deliveryBoundary,
       );
       expect(tester.takeException(), isNull);
-      await saveUxScreenshot(tester, deliveryBoundary, 'delivery-traveler-ar');
+      await saveUxScreenshot(tester, deliveryBoundary, 'delivery-code-traveler-ar');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
 

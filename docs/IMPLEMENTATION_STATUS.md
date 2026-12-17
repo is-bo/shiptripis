@@ -1,5 +1,13 @@
 # Waçla V1 Implementation Status
 
+## Mobile UX redesign, phase 5: usability scenarios and device, language and accessibility sweep (2026-12-17)
+
+The redesign's seventeen usability scenarios run as tests, and every redesigned screen is checked on
+four phone shapes, three languages and three text sizes for overflow, reachability, right-to-left and
+accessibility; the issues found were fixed. The mobile redesign is complete; the admin console
+redesign is next. See the [phase record](PHASE_UX_REDESIGN.md) and the
+[handoff](handoff/STAGE3_MOBILE_UX_TO_ADMIN_CONSOLE_2026-12-17.md).
+
 ## Mobile UX redesign, phase 4: messages, notifications, profile, discovery and problems (2026-12-17)
 
 Messages and notifications name the parcel, the route and the other person. The profile is one hub
