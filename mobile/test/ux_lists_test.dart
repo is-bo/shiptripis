@@ -25,6 +25,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -822,3 +823,34 @@ void main() {
     }
   });
 }
+
+/// My parcels and My trips, as the matrix pumps them.
+List<UxMatrixScreen> uxListsMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'My parcels',
+    pump: (tester, device, locale) async {
+      await _pumpScreen(
+        tester,
+        const MatrixShell(currentIndex: 1, child: MyParcelsScreen()),
+        _parcelsBackend(),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.findTravelersPayDeposit),
+  ),
+  UxMatrixScreen(
+    name: 'My trips',
+    pump: (tester, device, locale) async {
+      await _pumpScreen(
+        tester,
+        const MatrixShell(currentIndex: 2, child: MyTripsScreen()),
+        _tripsBackend(),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.tripManageAction),
+  ),
+];

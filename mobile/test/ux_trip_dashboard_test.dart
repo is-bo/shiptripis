@@ -20,6 +20,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -1178,3 +1179,52 @@ void main() {
     });
   });
 }
+
+Future<void> _openTripTab(WidgetTester tester, String label) async {
+  final tab = find.text(label);
+  if (tab.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      tab,
+      200,
+      scrollable: _verticalScroll.first,
+      maxScrolls: 80,
+    );
+  } else {
+    await tester.ensureVisible(tab.first);
+  }
+  await tester.pumpAndSettle();
+  await tester.tap(tab.first);
+  await tester.pumpAndSettle();
+}
+
+/// The owner's trip dashboard, one screen per tab.
+List<UxMatrixScreen> uxTripDashboardMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Trip dashboard · Deliveries',
+    pump: (tester, device, locale) async {
+      await _pump(tester, _backend(), locale: locale, device: device);
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.nextActionViewIssue),
+  ),
+  UxMatrixScreen(
+    name: 'Trip dashboard · Offers',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        _backend(compatibles: [compatibleRequestFixture(21)]),
+        locale: locale,
+        device: device,
+      );
+      await _openTripTab(tester, lookupL(locale).tripTabOffers);
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.homeFindParcels),
+  ),
+  UxMatrixScreen(
+    name: 'Trip dashboard · Trip details',
+    pump: (tester, device, locale) async {
+      await _pump(tester, _backend(), locale: locale, device: device);
+      await _openTripTab(tester, lookupL(locale).tripTabDetails);
+    },
+    primary: (_, l, _) => find.widgetWithText(AppButton, l.journeyCancel),
+  ),
+];

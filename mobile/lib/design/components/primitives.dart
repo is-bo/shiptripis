@@ -416,41 +416,52 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final c = context.colors;
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(header: true, child: Text(title, style: text.titleLarge)),
+        if (subtitle != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            subtitle!,
+            style: text.bodySmall?.copyWith(color: c.textSecondary),
+          ),
+        ],
+      ],
+    );
+    final hasAction = actionLabel != null && onAction != null;
 
     return Padding(
       // More space above a heading than below it: the heading belongs to what
       // follows, not to what precedes it.
       padding: const EdgeInsets.only(top: AppSpace.xxl, bottom: AppSpace.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
+      child: hasAction
+          ? LayoutBuilder(
+              builder: (context, constraints) {
+                final maxAction = constraints.hasBoundedWidth
+                    ? constraints.maxWidth * 0.55
+                    : double.infinity;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: heading),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxAction),
+                      child: AppButton(
+                        label: actionLabel!,
+                        onPressed: onAction,
+                        variant: AppButtonVariant.tertiary,
+                        expand: false,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            )
+          : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(title, style: text.titleLarge),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    subtitle!,
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
-                ],
-              ],
+              children: [Expanded(child: heading)],
             ),
-          ),
-          if (actionLabel != null && onAction != null)
-            AppButton(
-              label: actionLabel!,
-              onPressed: onAction,
-              variant: AppButtonVariant.tertiary,
-              expand: false,
-            ),
-        ],
-      ),
     );
   }
 }

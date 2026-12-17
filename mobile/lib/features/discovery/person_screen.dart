@@ -603,16 +603,18 @@ class _RouteAlertRowState extends ConsumerState<_RouteAlertRow> {
                 child: Text(l.actionRetry),
               )
             else
-              Semantics(
-                label:
-                    '${l.alertSwitchLabel}: '
-                    '${routeSemanticLabel(stops: stops, locale: Localizations.localeOf(context))}',
-                toggled: existing != null,
-                child: Switch.adaptive(
-                  value: existing != null,
-                  onChanged: _busy || !alerts.hasValue
-                      ? null
-                      : (on) => _toggle(on, existing),
+              MergeSemantics(
+                child: Semantics(
+                  label:
+                      '${l.alertSwitchLabel}: '
+                      '${routeSemanticLabel(stops: stops, locale: Localizations.localeOf(context))}',
+                  toggled: existing != null,
+                  child: Switch.adaptive(
+                    value: existing != null,
+                    onChanged: _busy || !alerts.hasValue
+                        ? null
+                        : (on) => _toggle(on, existing),
+                  ),
                 ),
               ),
           ],

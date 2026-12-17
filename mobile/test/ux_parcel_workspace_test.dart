@@ -21,6 +21,7 @@ import 'package:shiptrip/l10n/app_localizations.dart';
 import 'support/discovery_harness.dart';
 import 'support/fake_api.dart';
 import 'support/harness.dart';
+import 'support/ux_matrix.dart';
 import 'support/ux_screenshots.dart';
 
 const _phone = DeviceProfile(name: '360x760', size: Size(360, 760));
@@ -920,3 +921,63 @@ void main() {
     }
   });
 }
+
+/// The parcel workspace and the delivery screen for both sides.
+List<UxMatrixScreen> uxParcelWorkspaceMatrixScreens() => [
+  UxMatrixScreen(
+    name: 'Parcel workspace',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        const RequestDetailScreen(requestId: 42),
+        _requestBackend(
+          request: _requestJson(),
+          pricing: _pricing(),
+          matches: [_askMatch()],
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.requestFindTravelers),
+  ),
+  UxMatrixScreen(
+    name: 'Delivery screen sender',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        const DealScreen(dealId: 7),
+        _dealBackend(
+          _deal(sender: true, status: 'pickup_ready', canRevealPickup: true),
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.nextActionShowPickupCode),
+  ),
+  UxMatrixScreen(
+    name: 'Delivery screen traveler',
+    pump: (tester, device, locale) async {
+      await _pump(
+        tester,
+        const DealScreen(dealId: 7),
+        _dealBackend(
+          _deal(
+            sender: false,
+            status: 'picked_up',
+            pickupConfirmedAt: '2026-12-20T10:00:00Z',
+            canSubmitDelivery: true,
+          ),
+          sender: false,
+        ),
+        locale: locale,
+        device: device,
+      );
+    },
+    primary: (_, l, _) =>
+        find.widgetWithText(AppButton, l.nextActionConfirmDelivery),
+  ),
+];

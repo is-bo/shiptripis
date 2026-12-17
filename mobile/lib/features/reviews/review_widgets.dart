@@ -120,9 +120,9 @@ class ReviewsLink extends StatelessWidget {
                 ),
               ),
               Icon(
-                Directionality.of(context) == TextDirection.rtl
-                    ? Icons.chevron_left_rounded
-                    : Icons.chevron_right_rounded,
+                // Directional: Flutter mirrors it under RTL, where it points
+                // to the end of the row.
+                Icons.chevron_right_rounded,
                 size: AppIconSize.medium,
                 color: c.brandInk,
               ),
