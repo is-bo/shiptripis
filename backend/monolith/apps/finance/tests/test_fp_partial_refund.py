@@ -118,6 +118,7 @@ class PartialRefundTests(PostingPaymentTestCase):
         posting = posting_order_for(self.scenario.delivery_request)
         capture = pending_test_capture(posting, provider="chargily")
         assert reconcile_test_capture(capture) == "applied"
+        posting.refresh_from_db()
         self.scenario.delivery_request.refresh_from_db()
         self.refund(capture, STAFF_REFUND)
         traveler = self.scenario.traveler

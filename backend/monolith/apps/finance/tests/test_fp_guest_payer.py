@@ -244,7 +244,8 @@ class GuestPayerTests(TestCase):
     def test_two_payers_on_one_obligation_cannot_fund_it_twice(self):
         enable_mock_rail()
         scenario, deal, balance = boosted_balance("j2g7")
-        due = balance.amount_eur_cents
+        # Cash still due: the Boost; the posting payment is already credited.
+        due = balance.outstanding_eur_cents
         issued = self._link(balance, scenario.sender)
 
         # A guest opens a checkout, then the sender opens their own. Only one
