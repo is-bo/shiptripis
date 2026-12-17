@@ -113,3 +113,28 @@ Each phase's pull request lists what it built and the screenshots (EN and AR at 
   tapped for the sender, actionable code errors (wrong code with attempts left, locked until a
   server time, too early), "Having a problem?" with the right problem actions, success states
   ("Collected", "Delivery confirmed" with payout timing) and "Back to my trip" for the traveler.
+
+## Phase 4 record (supporting experiences)
+
+- Messages: inbox rows carry the other person, side, parcel, route, preview, time, unread count and
+  closed state, unread first, one row per parcel. A conversation has a folding parcel strip with the
+  shared next step and View delivery; the menu has View delivery / offer, View profile, Report this
+  person, Block, and Get help (the delivery help sheet). Chat rows publish `counterparty_profile_id`
+  under the same visibility predicate and switch as the deal detail, and never for a blocked pair.
+- Notifications: sentences built from loaded deals, matches and requests ("Karim reported a
+  problem"), a second line with parcel and route, "Action needed" while the attention list still asks.
+  Push titles and bodies (EN/FR/AR) carry no names, cities, amounts or codes.
+- Profile hub: overview (identity, rating and review count, completed deliveries, public profile),
+  Trust and identity, Money, Preferences, Help and account. Earnings: per currency (EUR and DZD never
+  added), paid out, in protection, awaiting payout, held, and "Expected · Not yet earned" from live
+  deals, each row with its tracking number. Public profile and review screens redesigned.
+- Discovery: Find travelers shows the parcel header, candidate cards in a fixed order, and asking
+  stays on the list with "Request sent · Waiting for {name} to answer by …"; the find-travelers
+  request block carries the sender's own `title` and `category`. Browse cards add pickup timing.
+- Trip posting: after saving, a publication checklist (details, identity, each ticket), Publish
+  disabled until all are met, then "Your trip is published" with Find parcels / Manage my trip.
+- Problems: one "Having a problem?" sheet (`showDeliveryHelp`) on the delivery, pickup and
+  delivery-code screens and in the chat menu, grouped by what happened and limited to what the server
+  allows (refusal at pickup included); the handover screens' separate problem button was removed.
+  Reports confirm with the server status; disputes explain the payout freeze before opening, and the
+  case page shows status, next steps, evidence and the real timeline.
