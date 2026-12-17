@@ -65,6 +65,19 @@ def _routes_prefetch() -> Prefetch:
     )
 
 
+def is_visible(profile: PublicProfile | None, *, profiles_enabled: bool) -> bool:
+    """`visible_profiles()` for one profile already loaded with its user."""
+
+    return (
+        profiles_enabled
+        and profile is not None
+        and profile.is_discoverable
+        and profile.hidden_at is None
+        and profile.user.is_active
+        and not profile.user.is_banned
+    )
+
+
 def visible_profiles() -> QuerySet:
     """Profiles anyone may see, with everything their card renders loaded."""
 

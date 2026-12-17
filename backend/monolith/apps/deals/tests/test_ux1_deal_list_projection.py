@@ -20,6 +20,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import ProfilePhoto
 from apps.core.storage import make_key, storage_for
 from apps.discovery.models import PublicProfile
+from apps.discovery.tests.support import activate_marketplace
 from apps.disputes.models import Dispute
 from apps.problems.models import ShipmentProblem
 
@@ -190,6 +191,9 @@ class DealListProjectionTests(TestCase):
             detail_for(self.sender, self.deal.pk)["counterparty"]["public_profile_id"],
             str(profile.public_id),
         )
+        activate_marketplace({"discovery": {"profiles_enabled": False}})
+        self.assertIsNone(detail_for(self.sender, self.deal.pk)["counterparty"]["public_profile_id"])
+        activate_marketplace({"discovery": {"profiles_enabled": True}})
         profile.is_discoverable = False
         profile.save(update_fields=["is_discoverable"])
         self.assertIsNone(detail_for(self.sender, self.deal.pk)["counterparty"]["public_profile_id"])
