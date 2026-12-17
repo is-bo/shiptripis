@@ -50,7 +50,7 @@ class MemberNamesByAudienceTests(AcceptanceWorld, TestCase):
             deliver_by=depart + timedelta(hours=12),
         )
         self.pay_deposit(self.parcel)
-        self.offer = self.propose(self.parcel, self.journey, leg, leg, 3_000)
+        self.offer = self.propose(self.parcel, self.journey, leg, leg)
         self.match_id = self.offer["match"]
 
     def fund(self):

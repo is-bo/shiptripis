@@ -19,8 +19,7 @@ engine:
 * A row the sender can reach by updating their own parcel carries
   `parcel_update` and `differences`, and offers no proposal until they do.
 * A row says what the sender already did with that trip for this parcel: a
-  waiting offer, a received counter, or a history of declines that caps the
-  next amount (`negotiation`).
+  waiting offer, or a traveler decline that closes the pair (`negotiation`).
 * Every field here is derived from that verdict, from the published Journey
   schedule, or from the sender's own request. Nothing is recomputed, softened
   or second-guessed.
@@ -121,7 +120,6 @@ ACTION_UPDATE_PARCEL = "update_parcel"
 #: Frozen negotiation states: what the sender already did with this trip for
 #: this parcel.
 NEGOTIATION_OFFER_SENT = "offer_sent"
-NEGOTIATION_COUNTER_RECEIVED = "counter_received"
 NEGOTIATION_DECLINED = "declined"
 
 #: A bounded first page. Four compact cards fill a 390x844 viewport (measured
@@ -567,10 +565,9 @@ def _negotiations(
 ) -> dict[int, dict]:
     """What the sender already did with each journey for this parcel.
 
-    A waiting offer or a received counter blocks a second proposal; a decline
-    history caps the next amount. Two queries at most for the whole page — the
-    waiting and declined offers in one read, then the "no more offers" flags
-    only when something was declined — never one per row.
+    A waiting offer blocks a second proposal; a traveler decline closes the
+    pair. One query for the whole page — the waiting and declined offers in one
+    read — never one per row.
     """
 
     if not journey_ids:
@@ -591,23 +588,20 @@ def _negotiations(
             continue
         negotiations[offer.match.journey_id] = {
             "match_id": offer.match_id,
-            "state": (
-                NEGOTIATION_OFFER_SENT
-                if offer.proposed_by == Offer.ProposedBy.SENDER
-                else NEGOTIATION_COUNTER_RECEIVED
-            ),
+            "state": NEGOTIATION_OFFER_SENT,
             "amount_eur_cents": offer.traveler_reward_minor,
             "can_offer_again": False,
         }
-    for journey_id, history in decline_history_rows(
-        parcel_id=delivery_request.pk, journey_ids=journey_ids, declines=declines
-    ).items():
+    declined_amounts = {
+        journey_id: amount for journey_id, amount in declines
+    }
+    for journey_id, history in decline_history_rows(declines=declines).items():
         if journey_id in negotiations:
             continue
         negotiations[journey_id] = {
             "match_id": None,
             "state": NEGOTIATION_DECLINED,
-            "amount_eur_cents": history.last_reward_eur_cents,
+            "amount_eur_cents": declined_amounts.get(journey_id),
             "can_offer_again": not history.closed,
         }
     return negotiations
@@ -618,7 +612,6 @@ def candidate_payload(
     *,
     trust: dict,
     public_compatibility: dict,
-    public_pricing: dict | None,
     negotiation: dict | None,
     at: datetime,
 ) -> dict:
@@ -671,9 +664,8 @@ def candidate_payload(
     can_propose = (
         compatible and start_leg_id is not None and end_leg_id is not None
     )
-    has_open_negotiation = negotiation is not None and negotiation["state"] in (
-        NEGOTIATION_OFFER_SENT,
-        NEGOTIATION_COUNTER_RECEIVED,
+    has_open_negotiation = (
+        negotiation is not None and negotiation["state"] == NEGOTIATION_OFFER_SENT
     )
     if has_open_negotiation:
         propose_reason = "offer_pending"
@@ -738,27 +730,12 @@ def candidate_payload(
             approved_ticket_modes=approved_ticket_modes,
         ),
         "caveats": list(public_compatibility.get("limitations") or []),
-        # The propose sheet's own inputs. Deliberately four numbers and not the
-        # whole pricing block: bands, precision tags, version strings and
-        # adjustment flags are diagnostics, and a sheet that asks "how much are
-        # you offering" renders none of them. `listed` (L4A) is the traveler's
-        # price for this parcel, the sheet's pre-filled amount, or null.
-        "economics": (
-            None
-            if public_pricing is None
-            else {
-                "currency": public_pricing.get("currency", "EUR"),
-                "minimum_reward_eur_cents": public_pricing.get(
-                    "minimum_reward_eur_cents"
-                ),
-                "minimum_economics": public_pricing.get("minimum_economics"),
-                "recommended_reward_eur_cents": public_pricing.get(
-                    "recommended_reward_eur_cents"
-                ),
-                "recommended_economics": public_pricing.get("recommended_economics"),
-                "listed": evaluation.listed.as_dict() if evaluation.listed else None,
-            }
-        ),
+        # The traveler's own listed price, when a journey carries one. The
+        # fixed reward and Wassla's fee are the sender's own request terms.
+        "economics": {
+            "currency": "EUR",
+            "listed": evaluation.listed.as_dict() if evaluation.listed else None,
+        },
         # The sender's own parcel fields that would make this row a direct fit.
         "parcel_update": parcel_update,
         # Echoed back unchanged by `POST /api/matches/propose`. A recomputed
@@ -947,11 +924,10 @@ def find_travelers(
             evaluation,
             trust=signals.get(evaluation.journey.traveler_id) or _empty_trust(),
             public_compatibility=compatibility,
-            public_pricing=pricing,
             negotiation=negotiations.get(evaluation.journey.pk),
             at=at,
         )
-        for evaluation, compatibility, pricing in projections
+        for evaluation, compatibility, _pricing in projections
     ]
 
     if sort == SORT_SOONEST_DEPARTURE:

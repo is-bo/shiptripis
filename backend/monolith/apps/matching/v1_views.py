@@ -23,7 +23,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import TermsAcceptedToWrite
 from apps.admin_panel.permissions import CanViewMatches
 from apps.admin_panel.staff_api import StaffAPIView
-from apps.finance.services import FundingRefused
+from apps.finance.services import FundingRefused, PostingPaymentMissing, posting_payment_economics
 from apps.core.business_settings import NoActiveBusinessSettings
 from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.core.marketplace_policy import InvalidMarketplacePolicy
@@ -44,8 +44,6 @@ from .pricing import PricingError
 from .serializers import (
     CandidateExplanationQuerySerializer,
     CompatibleRequestsQuerySerializer,
-    CounterOfferV1Serializer,
-    RaiseOfferV1Serializer,
     FindTravelersQuerySerializer,
     OfferAcceptV1Serializer,
     OfferConfirmTotalSerializer,
@@ -63,9 +61,7 @@ from .v1_services import (
     V1OfferError,
     accept_offer,
     confirm_traveler_total,
-    counter_offer,
     create_sender_offer,
-    raise_offer,
 )
 
 logger = logging.getLogger(__name__)
@@ -93,6 +89,8 @@ def _domain_error_response(exc: Exception) -> Response:
     elif isinstance(exc, InvalidLegRange):
         response_status = status.HTTP_400_BAD_REQUEST
     elif isinstance(exc, (CapacityExceeded, OfferStateError, V1OfferError)):
+        response_status = status.HTTP_409_CONFLICT
+    elif isinstance(exc, PostingPaymentMissing):
         response_status = status.HTTP_409_CONFLICT
     elif isinstance(exc, NoActiveBusinessSettings):
         response_status = status.HTTP_503_SERVICE_UNAVAILABLE
@@ -153,70 +151,11 @@ class SenderProposeV1View(APIView):
                 journey=journey,
                 start_leg_id=data["start_leg_id"],
                 end_leg_id=data["end_leg_id"],
-                traveler_reward_eur_cents=data["traveler_reward_eur_cents"],
                 note=data.get("note", ""),
             )
         except (
             V1OfferError,
-            IntegrityError,
-            NoActiveBusinessSettings,
-            InvalidPhase2Policy,
-            InvalidMarketplacePolicy,
-            PricingError,
-        ) as exc:
-            return _domain_error_response(exc)
-        return Response(
-            OfferSerializer(offer, context={"request": request}).data,
-            status=status.HTTP_201_CREATED,
-        )
-
-
-class CounterOfferV1View(APIView):
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
-
-    def post(self, request: Request, pk: int) -> Response:
-        serializer = CounterOfferV1Serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        pending_offer = get_object_or_404(Offer, pk=pk)
-        try:
-            offer = counter_offer(
-                pending_offer=pending_offer,
-                actor=request.user,
-                **serializer.validated_data,
-            )
-        except (
-            V1OfferError,
-            IntegrityError,
-            NoActiveBusinessSettings,
-            InvalidPhase4Policy,
-            InvalidPhase2Policy,
-            InvalidMarketplacePolicy,
-            PricingError,
-        ) as exc:
-            return _domain_error_response(exc)
-        return Response(
-            OfferSerializer(offer, context={"request": request}).data,
-            status=status.HTTP_201_CREATED,
-        )
-
-
-class RaiseOfferV1View(APIView):
-    """The sender replaces their own waiting offer with a strictly higher one."""
-
-    permission_classes = (IsAuthenticated, TermsAcceptedToWrite)
-
-    def post(self, request: Request, pk: int) -> Response:
-        serializer = RaiseOfferV1Serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        pending_offer = get_object_or_404(Offer, pk=pk)
-        try:
-            offer = raise_offer(
-                pending_offer=pending_offer,
-                actor=request.user,
-                **serializer.validated_data,
-            )
-        except (
-            V1OfferError,
+            PostingPaymentMissing,
             IntegrityError,
             NoActiveBusinessSettings,
             InvalidPhase2Policy,
@@ -421,8 +360,10 @@ class PricingQuoteV1View(APIView):
                 delivery_request_id=delivery_request.pk,
                 journey_id=journey.pk,
             )
+            economics = posting_payment_economics(delivery_request)
         except (
             OfferAuthorizationError,
+            PostingPaymentMissing,
             NoActiveBusinessSettings,
             InvalidPhase2Policy,
             PricingError,
@@ -443,8 +384,15 @@ class PricingQuoteV1View(APIView):
             )
         # Sender-facing quote. Deliberately not `evaluation.as_dict()`: that is
         # the IsAdminUser explain payload (gate details, ranking weights,
-        # per-leg capacity, exact route geometry).
-        return Response(evaluation.as_public_dict(include_recommendation=True))
+        # per-leg capacity, exact route geometry). The money is the sender's
+        # fixed posting payment, identical for every journey.
+        payload = evaluation.as_public_dict(include_recommendation=False)
+        payload["pricing"] = {
+            "currency": "EUR",
+            "traveler_reward_eur_cents": economics["traveler_reward_minor"],
+            "economics": economics,
+        }
+        return Response(payload)
 
 
 class CandidateExplanationV1View(StaffAPIView):

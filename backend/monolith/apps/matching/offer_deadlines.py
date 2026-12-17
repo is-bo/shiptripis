@@ -1,6 +1,6 @@
 """Proposal response deadlines (spec 17.1, plan L12A).
 
-Every proposal and counter-proposal written while the switch is on carries a
+Every proposal written while the switch is on carries a
 deadline: the moment it was sent plus ``marketplace.offers.response_hours``, or
 the pickup time of that match if that comes first. The pickup time is the
 matching engine's own (``CompatibilityResult.pickup_at``, computed by the same
@@ -10,7 +10,7 @@ The deadline is fixed on the row when it is written (``Offer.expires_at`` is
 immutable) and drives three things:
 
 * **Refusal.** From the deadline on, the offer can no longer be accepted,
-  countered, declined or withdrawn; every write path asks `deadline_passed`
+  declined or withdrawn; every write path asks `deadline_passed`
   inside its row locks and refuses with ``offer_expired``, whether or not the
   expiry job has run yet.
 * **One reminder**, to the person who must answer, ``reminder_before_hours``

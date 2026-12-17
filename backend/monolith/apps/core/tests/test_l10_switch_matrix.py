@@ -167,13 +167,13 @@ class SwitchMatrixTests(AcceptanceWorld, TestCase):
                 "reminder_before_hours": 1,
             }
         )
-        offer = self.propose(parcel, self.journey, self.leg, self.leg, 3_000)
+        offer = self.propose(parcel, self.journey, self.leg, self.leg)
         assert offer["expires_at"] is None, offer
 
     def funded_and_past_departure(self, *, reminders: bool) -> None:
         parcel = self.open_parcel()
         deal = self.accept(
-            self.propose(parcel, self.journey, self.leg, self.leg, 3_000)
+            self.propose(parcel, self.journey, self.leg, self.leg)
         )
         self.pay_balance(deal)
         self.off(reminders={"enabled": reminders})

@@ -56,10 +56,15 @@ def set_pickup_in(scenario, delta: timedelta) -> None:
 
 
 def total_refunds(deal_id: int) -> int:
-    from django.db.models import Sum
+    from django.db.models import Q, Sum
 
+    deal = Deal.objects.get(pk=deal_id)
+    orders = Q(order__deal_id=deal_id) | Q(
+        order__delivery_request_id=deal.delivery_request_id,
+        order__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+    )
     return int(
-        PaymentRefund.objects.filter(order__deal_id=deal_id)
+        PaymentRefund.objects.filter(orders)
         .exclude(status=PaymentRefund.Status.FAILED)
         .aggregate(total=Sum("amount_eur_cents"))["total"]
         or 0
@@ -69,7 +74,7 @@ def total_refunds(deal_id: int) -> int:
 class AcceptedPickupTests(TestCase):
     def test_pending_trip_change_sets_both_cancellation_and_no_show_times(self):
         from apps.deals.tests.phase4_factories import enable_mock_rail
-        from apps.finance.tests.factories import build_scenario, pay_order_with_mock
+        from apps.finance.tests.factories import build_scenario
         from apps.problems.services import no_show_window
 
         enable_mock_rail()
@@ -88,7 +93,6 @@ class AcceptedPickupTests(TestCase):
 
         deal = scenario.accept()
         assert deal.agreed_pickup_at == leg.depart_at
-        pay_order_with_mock(self.client, scenario.balance_order())
         deal.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
         assert deal.effective_pickup_at == leg.depart_at
@@ -106,11 +110,18 @@ class AcceptedPickupTests(TestCase):
     def _older_deal(self, *, prefix, snapshot_pickup):
         """A deal accepted before acceptance froze its pickup instant."""
 
+        from apps.boosts.services import set_boost_intent
         from apps.deals.tests.phase4_factories import enable_mock_rail
         from apps.finance.tests.factories import build_scenario
 
         enable_mock_rail()
         scenario = build_scenario(prefix=prefix)
+        # A Boost leaves a balance to fund, so funding runs its legacy backfill.
+        set_boost_intent(
+            delivery_request_id=scenario.delivery_request.pk,
+            actor_id=scenario.sender.pk,
+            amount_eur_cents=500,
+        )
         offer = scenario.propose()
         snapshot = dict(offer.match.compatibility_snapshot)
         snapshot["pickup_at"] = snapshot_pickup
@@ -124,8 +135,10 @@ class AcceptedPickupTests(TestCase):
     def _fund(self, scenario, deal):
         from apps.finance.tests.factories import pay_order_with_mock
 
-        pay_order_with_mock(self.client, scenario.balance_order())
         deal.refresh_from_db()
+        if deal.status != Deal.Status.FUNDED:
+            pay_order_with_mock(self.client, scenario.balance_order())
+            deal.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
         return deal
 

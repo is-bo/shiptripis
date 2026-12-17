@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.core.models import BusinessSettingsVersion
-from apps.finance.tests.factories import place_for
+from apps.finance.tests.factories import pay_posting_deposit, place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
 from apps.matching.discovery import (
@@ -73,9 +73,10 @@ def _delivery_request(
     depart_at,
     sequence: int,
 ) -> DeliveryRequest:
-    return DeliveryRequest.objects.create(
+    request = DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
+        status=ParcelRequest.Status.AWAITING_DEPOSIT,
         pickup_location=pickup,
         pickup_place=pickup.canonical_place,
         delivery_location=delivery,
@@ -99,6 +100,8 @@ def _delivery_request(
         declared_value_is_accurate=True,
         customs_responsibilities_understood=True,
     )
+    pay_posting_deposit(request)
+    return request
 
 
 def _journey(

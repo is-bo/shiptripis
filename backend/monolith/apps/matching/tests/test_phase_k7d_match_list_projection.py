@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from unittest import mock
 
+import pytest
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -30,6 +31,8 @@ from apps.matching.tests.test_phase_j61_offer_boost_projection import (
     copy_request,
     propose,
 )
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 LIST_ONLY_DROPS = {"compatibility_snapshot"}
 OFFER_LIST_DROPS = {"terms_snapshot"}
@@ -92,11 +95,9 @@ class MatchListProjectionTests(TestCase):
                 assert field in row["latest_offer"]
         assert self._pair(self.scenario.traveler)[0]["latest_offer"]["allowed_actions"] == [
             "accept",
-            "counter",
             "decline",
         ]
         assert self._pair(self.scenario.sender)[0]["latest_offer"]["allowed_actions"] == [
-            "raise",
             "withdraw",
         ]
 

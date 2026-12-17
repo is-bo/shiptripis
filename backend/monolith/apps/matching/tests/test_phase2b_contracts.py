@@ -16,6 +16,7 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
+import pytest
 from django.core.cache import cache
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -34,6 +35,9 @@ from apps.parcels.models import ParcelRequest
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof
 
 from .test_phase2_matching import _approve_kyc, _journey, _leg, _location, _request, _user
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class _AuthedRequest:
@@ -138,7 +142,7 @@ class Phase2BContractTestCase(TestCase):
         assert response.status_code == 200, response.data
         return response.data
 
-    def propose(self, reward: int | None = None):
+    def propose(self):
         candidate = self.candidate()
         return self.client_for(self.sender).post(
             reverse("matches-propose-v1"),
@@ -147,8 +151,6 @@ class Phase2BContractTestCase(TestCase):
                 "journey_id": self.journey.pk,
                 "start_leg_id": candidate["journey"]["start_leg_id"],
                 "end_leg_id": candidate["journey"]["end_leg_id"],
-                "traveler_reward_eur_cents": reward
-                or candidate["pricing"]["recommended_reward_eur_cents"],
             },
             format="json",
         )
@@ -213,15 +215,6 @@ class Phase2BQuoteVersusExplainTests(Phase2BContractTestCase):
 class Phase2BStructuredErrorTests(Phase2BContractTestCase):
     """MAJOR-2 / MINOR-6: machine-readable failures, no prose parsing."""
 
-    def test_below_minimum_reports_the_structured_minimum(self):
-        response = self.propose(reward=1)
-
-        assert response.status_code == 409, response.data
-        assert response.data["code"] == "reward_below_minimum"
-        minimum = response.data["minimum_reward_eur_cents"]
-        assert isinstance(minimum, int) and minimum > 1
-        assert self.candidate()["pricing"]["minimum_reward_eur_cents"] == minimum
-
     def test_journey_not_active_is_distinguishable_from_request_not_open(self):
         candidate = self.candidate()
         body = {
@@ -229,9 +222,6 @@ class Phase2BStructuredErrorTests(Phase2BContractTestCase):
             "journey_id": self.journey.pk,
             "start_leg_id": candidate["journey"]["start_leg_id"],
             "end_leg_id": candidate["journey"]["end_leg_id"],
-            "traveler_reward_eur_cents": candidate["pricing"][
-                "recommended_reward_eur_cents"
-            ],
         }
 
         Journey.objects.filter(pk=self.journey.pk).update(
@@ -254,15 +244,13 @@ class Phase2BStructuredErrorTests(Phase2BContractTestCase):
         assert request_error.status_code == 409, request_error.data
         assert request_error.data["code"] == "request_not_open"
 
-    def test_offer_not_pending_is_distinct_after_a_counter(self):
+    def test_offer_not_pending_is_distinct_after_a_decline(self):
         proposal = self.propose()
         assert proposal.status_code == 201, proposal.data
-        counter = self.client_for(self.traveler).post(
-            reverse("offers-counter-v1", args=[proposal.data["id"]]),
-            {"traveler_reward_eur_cents": proposal.data["traveler_reward_minor"] + 100},
-            format="json",
+        declined = self.client_for(self.traveler).post(
+            reverse("offers-decline", args=[proposal.data["id"]]), format="json"
         )
-        assert counter.status_code == 201, counter.data
+        assert declined.status_code == 200, declined.data
 
         stale_accept = self.client_for(self.traveler).post(
             reverse("offers-accept", args=[proposal.data["id"]]), format="json"
@@ -336,9 +324,6 @@ class Phase2BStructuredErrorTests(Phase2BContractTestCase):
             "journey_id": self.journey.pk,
             "start_leg_id": candidate["journey"]["start_leg_id"],
             "end_leg_id": candidate["journey"]["end_leg_id"],
-            "traveler_reward_eur_cents": candidate["pricing"][
-                "recommended_reward_eur_cents"
-            ],
         }
         JourneyLeg.objects.filter(pk=self.second_leg.pk).update(
             capacity_kg=Decimal("0.10")
@@ -359,9 +344,6 @@ class Phase2BStructuredErrorTests(Phase2BContractTestCase):
             "journey_id": self.journey.pk,
             "start_leg_id": candidate["journey"]["start_leg_id"],
             "end_leg_id": candidate["journey"]["end_leg_id"],
-            "traveler_reward_eur_cents": candidate["pricing"][
-                "recommended_reward_eur_cents"
-            ],
         }
         from apps.matching import v1_views
 
@@ -412,40 +394,11 @@ class Phase2BOfferActionTests(Phase2BContractTestCase):
 
         assert proposal.data["awaiting_party"] == "traveler"
         assert proposal.data["awaiting_user_id"] == self.traveler.id
-        # O2: the sender's own waiting offer can be raised or withdrawn.
-        assert proposal.data["allowed_actions"] == ["raise", "withdraw"]
+        assert proposal.data["allowed_actions"] == ["withdraw"]
 
         traveler_view = self.offers_for(self.traveler, match_id)[0]
         assert traveler_view["awaiting_party"] == "traveler"
-        assert traveler_view["allowed_actions"] == ["accept", "counter", "decline"]
-
-    def test_a_counter_flips_the_awaiting_side(self):
-        proposal = self.propose()
-        counter = self.client_for(self.traveler).post(
-            reverse("offers-counter-v1", args=[proposal.data["id"]]),
-            {"traveler_reward_eur_cents": proposal.data["traveler_reward_minor"] + 100},
-            format="json",
-        )
-        assert counter.status_code == 201, counter.data
-        match_id = proposal.data["match"]
-
-        assert counter.data["awaiting_party"] == "sender"
-        assert counter.data["awaiting_user_id"] == self.sender.id
-        assert counter.data["allowed_actions"] == ["withdraw"]
-
-        sender_offers = {
-            row["id"]: row for row in self.offers_for(self.sender, match_id)
-        }
-        assert sender_offers[counter.data["id"]]["allowed_actions"] == [
-            "accept",
-            "counter",
-            "decline",
-        ]
-        # The superseded parent is terminal for everyone.
-        parent = sender_offers[proposal.data["id"]]
-        assert parent["status"] == Offer.Status.COUNTERED
-        assert parent["allowed_actions"] == []
-        assert parent["awaiting_party"] is None
+        assert traveler_view["allowed_actions"] == ["accept", "decline"]
 
     def test_terminal_and_stale_states_offer_no_actions(self):
         proposal = self.propose()
@@ -520,9 +473,6 @@ class Phase2BOfferActionTests(Phase2BContractTestCase):
                     "journey_id": candidate["journey"]["id"],
                     "start_leg_id": candidate["journey"]["start_leg_id"],
                     "end_leg_id": candidate["journey"]["end_leg_id"],
-                    "traveler_reward_eur_cents": candidate["pricing"][
-                        "recommended_reward_eur_cents"
-                    ],
                 },
                 format="json",
             )
@@ -572,9 +522,6 @@ class Phase2BDiscoveryContractTests(Phase2BContractTestCase):
                 "journey_id": journey["id"],
                 "start_leg_id": journey["start_leg_id"],
                 "end_leg_id": journey["end_leg_id"],
-                "traveler_reward_eur_cents": candidate["pricing"][
-                    "recommended_reward_eur_cents"
-                ],
             },
             format="json",
         )

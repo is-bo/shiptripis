@@ -38,7 +38,11 @@ from apps.boosts.services import set_boost_intent
 from apps.boosts.tests.test_j2_boost import set_boost_commission
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
-from apps.finance.tests.factories import build_scenario, pay_order_with_mock
+from apps.finance.tests.factories import (
+    build_scenario,
+    pay_order_with_mock,
+    pay_posting_deposit,
+)
 from apps.matching.models import Match, Offer
 from apps.matching.offer_economics import OfferEconomicsReader, PROJECTION_FIELDS
 from apps.parcels.models import DeliveryRequest, ParcelRequest
@@ -69,7 +73,7 @@ def set_boost(scenario, amount: int) -> None:
     )
 
 
-def propose(scenario, reward: int = 2_000) -> dict:
+def propose(scenario) -> dict:
     response = client_for(scenario.sender).post(
         reverse("matches-propose-v1"),
         {
@@ -77,7 +81,6 @@ def propose(scenario, reward: int = 2_000) -> dict:
             "journey_id": scenario.journey.pk,
             "start_leg_id": scenario.leg.pk,
             "end_leg_id": scenario.leg.pk,
-            "traveler_reward_eur_cents": reward,
         },
         format="json",
     )
@@ -140,7 +143,7 @@ class OfferProjectionContractTests(TestCase):
         assert sheet["chosen_reward_eur_cents"] == 2_000
         assert sheet["boost_eur_cents"] == 800
 
-        proposed = propose(scenario, reward=sheet["chosen_reward_eur_cents"])
+        proposed = propose(scenario)
         match_id = proposed["match"]
         # Proposal screen -> submitted offer: one number.
         assert proposed["traveler_total_minor"] == sheet["total_offered_reward_eur_cents"]
@@ -314,62 +317,27 @@ class OfferProjectionLifecycleTests(TestCase):
         invalid = accept(boosted.traveler, boosted_offer["id"], traveler_total_minor=-1)
         assert invalid.status_code == 400
 
-    def test_a_sender_accepting_a_counter_confirms_the_same_totals(self):
-        enable_mock_rail()
-        scenario = build_scenario(prefix="j61k")
-        set_boost(scenario, 800)
-        proposed = propose(scenario)
-        counter = client_for(scenario.traveler).post(
-            reverse("offers-counter-v1", args=[proposed["id"]]),
-            {"traveler_reward_eur_cents": 2_400},
-            format="json",
-        )
-        assert counter.status_code == 201, counter.data
-        assert counter.data["traveler_reward_minor"] == 2_400
-        assert counter.data["traveler_total_minor"] == 3_200
-        # base 2400 + fee 600 + Boost 800 + Boost fee 200
-        assert counter.data["sender_total_with_boost_minor"] == 4_000
-
-        shown = latest_offer(scenario.sender, proposed["match"])
-        assert projection(shown) == projection(counter.data)
-        response = accept(scenario.sender, shown["id"], **confirmed(shown))
-        assert response.status_code == 201, response.data
-        for field in TERMS_FIELDS:
-            assert response.data["terms"][field] == shown[field], field
-
 
 class HistoricalOfferProjectionTests(TestCase):
     def test_closed_offers_publish_no_invented_boost(self):
         scenario = build_scenario(prefix="j61h")
         set_boost(scenario, 800)
         proposed = propose(scenario)
-        client_for(scenario.traveler).post(
-            reverse("offers-counter-v1", args=[proposed["id"]]),
-            {"traveler_reward_eur_cents": 2_400},
-            format="json",
+
+        declined = client_for(scenario.traveler).post(
+            reverse("offers-decline", args=[proposed["id"]]), format="json"
         )
-        offers = client_for(scenario.sender).get(
-            reverse("matches-offers", args=[proposed["match"]])
-        ).data
-        countered = next(row for row in offers if row["id"] == proposed["id"])
-        assert countered["status"] == "countered"
-        assert countered["boost_terms_status"] == "unavailable"
+        assert declined.status_code == 200, declined.data
+        assert declined.data["status"] == "declined"
+        assert declined.data["boost_terms_status"] == "unavailable"
         assert all(
-            countered[field] is None
+            declined.data[field] is None
             for field in PROJECTION_FIELDS
             if field != "boost_terms_status"
         )
         # The base economics that were frozen on the row are still there.
-        assert countered["traveler_reward_minor"] == 2_000
-        assert countered["sender_total_minor"] == 2_500
-
-        latest = next(row for row in offers if row["status"] == "pending")
-        declined = client_for(scenario.sender).post(
-            reverse("offers-decline", args=[latest["id"]]), format="json"
-        )
-        assert declined.status_code == 200, declined.data
-        assert declined.data["boost_terms_status"] == "unavailable"
-        assert declined.data["traveler_total_minor"] is None
+        assert declined.data["traveler_reward_minor"] == 2_000
+        assert declined.data["sender_total_minor"] == 2_500
 
     def test_a_legacy_dzd_offer_publishes_no_boost(self):
         scenario = build_scenario(prefix="j61d")
@@ -447,4 +415,8 @@ def copy_request(source: DeliveryRequest) -> DeliveryRequest:
     values["boost_eur_cents"] = 0
     values["ranking_boost_weight"] = 0
     values["ranking_boost_expires_at"] = None
-    return DeliveryRequest.objects.create(**values)
+    values["status"] = ParcelRequest.Status.AWAITING_DEPOSIT
+    request = DeliveryRequest.objects.create(**values)
+    pay_posting_deposit(request)
+    request.refresh_from_db()
+    return request

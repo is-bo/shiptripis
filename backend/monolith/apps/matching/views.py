@@ -10,8 +10,7 @@ Routed here (see `urls.py`):
   POST /api/offers/<id>/withdraw             — proposer withdraws their own offer
 
 Every V1 *negotiation write* lives in `v1_views.py` and `v1_services.py`
-instead: `SenderProposeV1View`, `CounterOfferV1View`, `RaiseOfferV1View` and
-`OfferAcceptV1View`.
+instead: `SenderProposeV1View`, `OfferAcceptV1View` and `OfferConfirmTotalView`.
 L1A deleted the pre-V1 traveler-first write classes that used to sit in this
 module; their paths are no longer routed.
 
@@ -47,7 +46,6 @@ from .offer_economics import OfferEconomicsReader
 from .serializers import (
     MatchListSerializer,
     MatchSerializer,
-    OfferDeclineSerializer,
     OfferSerializer,
 )
 from .services import chat_eligibility, is_party
@@ -261,18 +259,15 @@ class OfferListView(APIView):
 
 
 class OfferDeclineView(APIView):
-    """Counterparty declines a pending offer (Match stays open for new offers).
+    """Counterparty declines a pending offer.
 
-    The body is optional. A traveler declining the sender's offer may send
-    `{"no_more_offers": true}` to take no further offer from this parcel on
-    this trip.
+    A traveler's decline closes this parcel and journey pair for good; another
+    trip or another parcel starts fresh.
     """
 
     permission_classes = (IsAuthenticated,)
 
     def post(self, request: Request, pk: int) -> Response:
-        serializer = OfferDeclineSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             initial_offer = get_object_or_404(Offer, pk=pk)
             match = get_object_or_404(
@@ -314,18 +309,12 @@ class OfferDeclineView(APIView):
                 # Who ended it stays recorded on the MatchEvent and the Offer.
                 match.status = Match.Status.CANCELLED
                 match.save(update_fields=["status", "updated_at"])
-            no_more_offers = (
-                serializer.validated_data["no_more_offers"]
-                and request.user.id == match.traveler_id
-                and offer.proposed_by == Offer.ProposedBy.SENDER
-                and offer.economics_version == Offer.EconomicsVersion.V1_EUR
-            )
             MatchEvent.objects.create(
                 match=match,
                 offer=offer,
                 actor=request.user,
                 kind=MatchEvent.Kind.OFFER_DECLINED,
-                payload={"no_more_offers": True} if no_more_offers else {},
+                payload={},
             )
             redis_bus.publish_after_commit(
                 channels.OFFER_UPDATED,

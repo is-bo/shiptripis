@@ -29,7 +29,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail, freeze_at
 from apps.finance.jobs import run_due_jobs
 from apps.finance.models import LedgerAccount, LedgerEntry, PaymentOrder, Payout
-from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur, settle_test_eur
+from apps.finance.tests.factories import pay_order_with_mock, settle_test_eur
 from apps.handover.models import DealHandoverCode
 from apps.notifications.models import OutboundMessage
 from apps.parcels.models import DeliveryRequest, ParcelMedia
@@ -60,7 +60,6 @@ class AcceptanceWorld(SeaWorld):
         self.traveler.full_name = "Yacine Bensalah"
         self.traveler.is_email_verified = True
         self.traveler.save(update_fields=["full_name", "is_email_verified"])
-        ready_for_test_eur(self.traveler)
         self.sender = self.person("l10-sender@example.com")
         self.sender.full_name = "Samira Haddadine"
         self.sender.is_email_verified = True
@@ -198,7 +197,6 @@ class AcceptanceWorld(SeaWorld):
             "width_cm": "15",
             "height_cm": "10",
             "declared_value_eur_cents": 10_000,
-            "sender_proposed_reward_eur_cents": 1_500,
             "title": "Urgent parcel",
             "description": "A small sealed box needed today.",
             "category": "small_box",
@@ -219,7 +217,7 @@ class AcceptanceWorld(SeaWorld):
         pay_order_with_mock(APIClient(), order)
         parcel.refresh_from_db()
 
-    def propose(self, parcel, journey, first_leg, last_leg, reward: int) -> dict:
+    def propose(self, parcel, journey, first_leg, last_leg) -> dict:
         response = api(self.sender).post(
             reverse("matches-propose-v1"),
             {
@@ -227,7 +225,6 @@ class AcceptanceWorld(SeaWorld):
                 "journey_id": journey.pk,
                 "start_leg_id": first_leg.pk,
                 "end_leg_id": last_leg.pk,
-                "traveler_reward_eur_cents": reward,
             },
             format="json",
         )
@@ -242,6 +239,9 @@ class AcceptanceWorld(SeaWorld):
         return Deal.objects.get(pk=response.data["id"])
 
     def pay_balance(self, deal: Deal) -> None:
+        deal.refresh_from_db()
+        if deal.status == Deal.Status.FUNDED:
+            return
         response = api(self.sender).get(
             reverse("finance-deal-payment", args=(deal.pk,))
         )
@@ -366,20 +366,11 @@ class AcceptanceWorld(SeaWorld):
             raise AssertionError(
                 explain_candidate(delivery_request_id=parcel.pk, journey_id=journey.pk)
             )
-        candidate = rows[0]
-        listed = candidate["economics"]["listed"]
-        assert (
-            listed["reward_eur_cents"]
-            >= candidate["economics"]["minimum_reward_eur_cents"]
-        )
-
-        # The sender proposes first, at the listed price; the traveler accepts.
-        offer = self.propose(
-            parcel, journey, first_leg, last_leg, listed["reward_eur_cents"]
-        )
+        # The sender proposes first at the fixed price; the traveler accepts.
+        offer = self.propose(parcel, journey, first_leg, last_leg)
         assert offer["tracking_number"] == tracking
         deal = self.accept(offer)
-        assert deal.terms.traveler_reward_minor == listed["reward_eur_cents"]
+        assert deal.terms.traveler_reward_minor == parcel.traveler_reward_eur_cents
 
         # Exact places stay hidden until the deal is funded.
         self.pay_balance(deal)
@@ -426,7 +417,7 @@ class AcceptanceWorld(SeaWorld):
             run_due_jobs(limit=50)
         payout.refresh_from_db()
         assert payout.status == Payout.Status.ELIGIBLE, payout.status
-        assert payout.amount_eur_cents == listed["reward_eur_cents"]
+        assert payout.amount_eur_cents == parcel.traveler_reward_eur_cents
 
         # The EUR transfer and bank confirmation both follow protection.
         with freeze_at(deal.protection_ends_at + timedelta(seconds=2)):

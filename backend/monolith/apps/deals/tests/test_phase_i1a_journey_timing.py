@@ -411,7 +411,9 @@ class SnapshotPayoutFloorTests(TestCase):
 
         from apps.finance.payout_profiles import set_preference
         from apps.finance.tests.factories import (
-            build_scenario, enable_test_chargily, pending_test_capture, reconcile_test_capture,
+            build_scenario,
+            enable_test_chargily,
+            pay_posting_deposit,
         )
 
         from .phase4_factories import (
@@ -422,16 +424,16 @@ class SnapshotPayoutFloorTests(TestCase):
         )
 
         enable_test_chargily()
-        base = build_scenario(prefix=prefix)
-        base.accept(reward_eur_cents=2_000)
+        base = build_scenario(prefix=prefix, open_request=False)
         set_preference(
             actor=base.traveler,
             currency="DZD",
             enabled=True,
             expected_revision=0,
         )
-        capture = pending_test_capture(base.balance_order(), provider="chargily")
-        assert reconcile_test_capture(capture) == "applied"
+        pay_posting_deposit(base.delivery_request, provider="chargily")
+        base.delivery_request.refresh_from_db()
+        base.accept()
         base.deal.refresh_from_db()
         assert base.deal.status == Deal.Status.FUNDED, base.deal.status
         scenario = Phase4Scenario(base=base)

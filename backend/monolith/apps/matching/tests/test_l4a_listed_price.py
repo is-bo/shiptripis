@@ -17,7 +17,7 @@ import pytest
 
 from django.core.cache import cache
 from django.db import connection
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -27,7 +27,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.discovery.tests.support import activate_marketplace
 from apps.finance.models import LedgerEntry, PaymentAttempt, PaymentOrder
-from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
+from apps.finance.tests.factories import ready_for_test_eur
 from apps.matching.discovery import compatible_journeys_for_request, phase2_policy
 from apps.matching.find_travelers import SORT_LISTED_PRICE
 from apps.matching.listed_price import (
@@ -37,12 +37,7 @@ from apps.matching.listed_price import (
     listed_reward,
 )
 from apps.matching.models import Offer
-from apps.matching.v1_services import (
-    PriceBelowMinimum,
-    accept_offer,
-    counter_offer,
-    create_sender_offer,
-)
+from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.trips.models import Journey
 from apps.trips.tests.sea_world import DRIVE, SeaWorld
 
@@ -189,7 +184,7 @@ class PricedWorld(SeaWorld):
     def row_for(self, page: dict, journey) -> dict:
         return next(row for row in page["results"] if row["journey_id"] == journey.pk)
 
-    def propose(self, delivery_request, journey, reward: int) -> Offer:
+    def propose(self, delivery_request, journey, reward: int | None = None) -> Offer:
         leg = journey.legs.get()
         return create_sender_offer(
             sender=delivery_request.sender,
@@ -197,7 +192,6 @@ class PricedWorld(SeaWorld):
             journey=journey,
             start_leg_id=leg.pk,
             end_leg_id=leg.pk,
-            traveler_reward_eur_cents=reward,
         )
 
 
@@ -227,10 +221,6 @@ class FindTravelersListedPriceTests(PricedWorld, TestCase):
             listed["economics"]["sender_total_minor"]
             == listed["reward_eur_cents"] + listed["economics"]["platform_fee_minor"]
         )
-        # The Wassla minimum next to it is unchanged by the price.
-        assert row["economics"]["minimum_reward_eur_cents"] == (
-            evaluation.pricing.minimum_reward_eur_cents
-        )
 
     def test_the_listed_price_never_goes_below_wasslas_minimum(self):
         self.set_price(self.journey, 1, 1)
@@ -238,7 +228,9 @@ class FindTravelersListedPriceTests(PricedWorld, TestCase):
 
         listed = row["economics"]["listed"]
         assert listed["basis"] == BASIS_WASSLA_MINIMUM
-        assert listed["reward_eur_cents"] == row["economics"]["minimum_reward_eur_cents"]
+        assert listed["reward_eur_cents"] == (
+            self.evaluation(self.parcel, self.journey).pricing.minimum_reward_eur_cents
+        )
 
     def test_an_unpriced_journey_has_no_listed_price(self):
         row = self.row_for(self.find(), self.journey)
@@ -251,8 +243,6 @@ class FindTravelersListedPriceTests(PricedWorld, TestCase):
         row = self.row_for(self.find(), self.journey)
 
         assert row["economics"]["listed"] is None
-        # Matching itself is untouched: the row is there, with its minimum.
-        assert row["economics"]["minimum_reward_eur_cents"] > 0
 
     def test_an_unreadable_marketplace_section_reads_as_pricing_off(self):
         self.set_price(self.journey, 900, 1_000)
@@ -330,34 +320,24 @@ class OfferOnPricedJourneyTests(PricedWorld, TestCase):
         ready_for_test_eur(self.traveler)
         self.set_price(self.journey, 900, 1_000)
         self.evaluated = self.evaluation(self.parcel, self.journey)
-        self.minimum = self.evaluated.pricing.minimum_reward_eur_cents
         self.listed = self.evaluated.listed
-        assert self.listed.reward_eur_cents > self.minimum + 1
 
-    def test_an_offer_below_wasslas_minimum_is_refused_exactly_as_before(self):
-        with self.assertRaises(PriceBelowMinimum) as caught:
-            self.propose(self.parcel, self.journey, self.minimum - 1)
-
-        assert caught.exception.code == "reward_below_minimum"
-        assert caught.exception.details() == {"minimum_reward_eur_cents": self.minimum}
-        assert not Offer.objects.exists()
-
-    def test_an_offer_below_the_listed_price_but_at_the_minimum_is_accepted(self):
-        offer = self.propose(self.parcel, self.journey, self.minimum)
+    def test_an_offer_uses_the_fixed_posting_price_and_records_the_listed_price(self):
+        offer = self.propose(self.parcel, self.journey)
 
         assert offer.status == Offer.Status.PENDING
-        assert offer.traveler_reward_minor == self.minimum
+        assert offer.traveler_reward_minor == self.parcel.traveler_reward_eur_cents
         assert offer.terms_snapshot["listed_price"] == self.listed.as_dict()
 
-    def test_the_traveler_may_accept_an_offer_below_their_own_price(self):
-        offer = self.propose(self.parcel, self.journey, self.minimum)
+    def test_the_traveler_may_accept_an_offer_on_a_priced_journey(self):
+        offer = self.propose(self.parcel, self.journey)
 
         deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
 
-        assert deal.terms.traveler_reward_minor == self.minimum
+        assert deal.terms.traveler_reward_minor == self.parcel.traveler_reward_eur_cents
 
     def test_changing_the_price_leaves_an_existing_offers_snapshot_identical(self):
-        offer = self.propose(self.parcel, self.journey, self.listed.reward_eur_cents)
+        offer = self.propose(self.parcel, self.journey)
         before = Offer.objects.values().get(pk=offer.pk)
 
         self.set_price(self.journey, 2_000, 4_000)
@@ -365,29 +345,15 @@ class OfferOnPricedJourneyTests(PricedWorld, TestCase):
 
         assert Offer.objects.values().get(pk=offer.pk) == before
 
-    def test_a_counter_made_after_a_price_change_records_the_new_price(self):
-        offer = self.propose(self.parcel, self.journey, self.minimum)
-        self.set_price(self.journey, 2_000, 4_000)
-
-        counter = counter_offer(
-            pending_offer=offer,
-            actor=self.traveler,
-            traveler_reward_eur_cents=self.minimum + 500,
-        )
-
-        assert counter.terms_snapshot["listed_price"]["price_per_kg_eur_cents"] == 2_000
-        offer.refresh_from_db()
-        assert offer.terms_snapshot["listed_price"]["price_per_kg_eur_cents"] == 900
-
     def test_an_offer_on_an_unpriced_journey_snapshots_no_listed_price(self):
         self.set_price(self.journey, None, None)
 
-        offer = self.propose(self.parcel, self.journey, self.minimum)
+        offer = self.propose(self.parcel, self.journey)
 
         assert offer.terms_snapshot["listed_price"] is None
 
     def test_the_parties_never_see_the_listed_price_in_the_public_snapshot(self):
-        offer = self.propose(self.parcel, self.journey, self.minimum)
+        offer = self.propose(self.parcel, self.journey)
 
         body = client_for(self.sender).get(reverse("matches-detail", args=(offer.match_id,)))
 
@@ -415,11 +381,9 @@ class ListedPriceDealEquivalenceTests(PricedWorld, TestCase):
         enable_mock_rail()
         self.build_priced_world()
 
-    def funded_deal(self, journey, delivery_request, reward: int) -> Deal:
-        offer = self.propose(delivery_request, journey, reward)
+    def funded_deal(self, journey, delivery_request) -> Deal:
+        offer = self.propose(delivery_request, journey)
         deal = accept_offer(pending_offer=offer, actor=journey.traveler).deal
-        order = PaymentOrder.objects.get(deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE)
-        pay_order_with_mock(Client(), order)
         deal.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
         return deal
@@ -449,19 +413,19 @@ class ListedPriceDealEquivalenceTests(PricedWorld, TestCase):
 
         listed = self.row_for(self.find(), self.journey)["economics"]["listed"]
         assert self.row_for(self.find(by_hand_parcel), by_hand_journey)["economics"]["listed"] is None
-        reward = listed["reward_eur_cents"]
 
         for member in (self.journey.traveler, by_hand_journey.traveler):
             member.is_email_verified = True
             member.save(update_fields=["is_email_verified"])
             ready_for_test_eur(member)
-        at_listed = self.funded_deal(self.journey, self.parcel, reward)
-        typed = self.funded_deal(by_hand_journey, by_hand_parcel, reward)
+        at_listed = self.funded_deal(self.journey, self.parcel)
+        typed = self.funded_deal(by_hand_journey, by_hand_parcel)
 
         listed_amounts = self.every_amount(at_listed)
         assert listed_amounts == self.every_amount(typed)
-        assert listed_amounts["terms"]["traveler_reward_minor"] == reward
-        assert listed_amounts["terms"]["sender_total_minor"] == listed["economics"]["sender_total_minor"]
+        assert listed_amounts["terms"]["traveler_reward_minor"] == (
+            self.parcel.traveler_reward_eur_cents
+        )
         assert listed_amounts["ledger"], "the funded deal posted ledger entries"
         # The only difference is the audit record of what was pre-filled.
         assert at_listed.terms.policy_snapshot["listed_price"] == listed
@@ -490,14 +454,13 @@ class InProgressPriceChangeTests(PricedWorld, TestCase):
         self.set_price(self.journey, 900, 1_000)
         self.first_leg, self.last_leg = self.journey.legs.order_by("position")
 
-    def offer_on(self, delivery_request, leg, reward: int) -> Offer:
+    def offer_on(self, delivery_request, leg, reward: int | None = None) -> Offer:
         return create_sender_offer(
             sender=delivery_request.sender,
             delivery_request=delivery_request,
             journey=self.journey,
             start_leg_id=leg.pk,
             end_leg_id=leg.pk,
-            traveler_reward_eur_cents=reward,
         )
 
     @staticmethod
@@ -520,18 +483,13 @@ class InProgressPriceChangeTests(PricedWorld, TestCase):
 
     def test_an_in_progress_price_change_reaches_only_future_offers(self):
         funded_parcel = self.request_over(self.sender, self.journey, 0, 0, weight="2.40")
-        listed = self.evaluation(funded_parcel, self.journey).listed
-        offer = self.offer_on(funded_parcel, self.first_leg, listed.reward_eur_cents)
+        offer = self.offer_on(funded_parcel, self.first_leg)
         deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
-        order = PaymentOrder.objects.get(deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE)
-        pay_order_with_mock(Client(), order)
+        deal.refresh_from_db()
+        assert deal.status == Deal.Status.FUNDED
         later_sender = self.person("l4a-later@example.com")
         pending_parcel = self.request_over(later_sender, self.journey, 1, 1, weight="2.40")
-        pending = self.offer_on(
-            pending_parcel,
-            self.last_leg,
-            self.evaluation(pending_parcel, self.journey).listed.reward_eur_cents,
-        )
+        pending = self.offer_on(pending_parcel, self.last_leg)
         Journey.objects.filter(pk=self.journey.pk).update(status=Journey.Status.IN_PROGRESS)
         before = self.agreed_rows()
         assert before["LedgerEntry"], "the funded deal posted ledger entries"
@@ -544,5 +502,5 @@ class InProgressPriceChangeTests(PricedWorld, TestCase):
         newest = self.request_over(self.sender, self.journey, 1, 1, weight="2.40")
         row = self.row_for(self.find(newest), self.journey)
         assert row["economics"]["listed"]["price_per_kg_eur_cents"] == 2_000
-        fresh = self.offer_on(newest, self.last_leg, row["economics"]["listed"]["reward_eur_cents"])
+        fresh = self.offer_on(newest, self.last_leg)
         assert fresh.terms_snapshot["listed_price"] == row["economics"]["listed"]

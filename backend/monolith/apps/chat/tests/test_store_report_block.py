@@ -42,7 +42,7 @@ class ReportAndBlockTests(AcceptanceWorld, TestCase):
         leg = self.journey.legs.get()
         self.depart = depart
         parcel = self.open_parcel()
-        self.deal = self.accept(self.propose(parcel, self.journey, leg, leg, 3_000))
+        self.deal = self.accept(self.propose(parcel, self.journey, leg, leg))
         self.pay_balance(self.deal)
         self.match = self.deal.match
 
@@ -195,7 +195,7 @@ class ReportAndBlockTests(AcceptanceWorld, TestCase):
 
     def test_a_block_stops_proposing_countering_and_accepting(self):
         leg = self.journey.legs.get()
-        pending = self.propose(self.open_parcel(), self.journey, leg, leg, 3_000)
+        pending = self.propose(self.open_parcel(), self.journey, leg, leg)
         fresh = self.open_parcel()
         api(self.traveler).post(reverse("match-block", args=(self.match.pk,)))
 
@@ -206,20 +206,11 @@ class ReportAndBlockTests(AcceptanceWorld, TestCase):
                 "journey_id": self.journey.pk,
                 "start_leg_id": leg.pk,
                 "end_leg_id": leg.pk,
-                "traveler_reward_eur_cents": 3_000,
             },
             format="json",
         )
         self.assertEqual(
             (refused.status_code, refused.data["code"]), (403, "party_blocked")
-        )
-        countered = api(self.traveler).post(
-            reverse("offers-counter-v1", args=(pending["id"],)),
-            {"traveler_reward_eur_cents": 3_500},
-            format="json",
-        )
-        self.assertEqual(
-            (countered.status_code, countered.data["code"]), (403, "party_blocked")
         )
         accepted = api(self.traveler).post(
             reverse("offers-accept", args=(pending["id"],)), {}, format="json"

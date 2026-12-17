@@ -333,7 +333,7 @@ class AccountDeletionTests(AcceptanceWorld, TestCase):
             deliver_by=depart + timedelta(hours=12),
         )
         self.pay_deposit(parcel)
-        deal = self.accept(self.propose(parcel, journey, leg, leg, 3_000))
+        deal = self.accept(self.propose(parcel, journey, leg, leg))
         self.pay_balance(deal)
 
         check = api(self.sender).get(DELETION).data

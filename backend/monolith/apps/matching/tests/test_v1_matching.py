@@ -8,6 +8,7 @@ from importlib import import_module
 from threading import Barrier, Event
 from unittest.mock import patch
 
+import pytest
 from django.core.exceptions import ValidationError
 from django.db import (
     IntegrityError,
@@ -25,10 +26,9 @@ from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
-from apps.chat.models import ChatMessage
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal, DealLegAllocation, DealTermsSnapshot
-from apps.finance.tests.factories import place_for
+from apps.finance.tests.factories import pay_posting_deposit, place_for
 from apps.kyc.models import KycSubmission
 from apps.locations.models import Location
 from apps.matching.models import Match, Offer
@@ -37,11 +37,13 @@ from apps.matching.v1_services import (
     CapacityExceeded,
     OfferStateError,
     accept_offer,
-    counter_offer,
     create_sender_offer,
 )
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.trips.models import Airport, Journey, JourneyLeg, JourneyLegProof
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _user(email: str) -> User:
@@ -60,7 +62,7 @@ def _client(user: User) -> APIClient:
 
 
 def _approve_kyc(user: User, suffix: str) -> KycSubmission:
-    return KycSubmission.objects.create(
+    submission = KycSubmission.objects.create(
         user=user,
         document_type=KycSubmission.DocumentType.PASSPORT,
         idempotency_key=f"{suffix:0<32}"[:32],
@@ -68,6 +70,24 @@ def _approve_kyc(user: User, suffix: str) -> KycSubmission:
         status=KycSubmission.Status.APPROVED,
         reviewed_at=timezone.now(),
     )
+    from django.conf import settings
+
+    from apps.finance.models import TravelerPayoutMethod
+
+    if not user.is_email_verified:
+        user.is_email_verified = True
+        user.save(update_fields=["is_email_verified"])
+    if (
+        settings.PAYOUT_PROFILES_ENABLED
+        and "FR" in getattr(settings, "STRIPE_CONNECT_ALLOWED_COUNTRIES", ())
+        and not TravelerPayoutMethod.objects.filter(
+            traveler=user, currency="EUR"
+        ).exists()
+    ):
+        from apps.finance.tests.factories import ready_for_test_eur
+
+        ready_for_test_eur(user)
+    return submission
 
 
 def _ensure_business_settings() -> BusinessSettingsVersion:
@@ -160,9 +180,10 @@ class V1OfferDealTests(APITestCase):
 
     def _delivery_request(self, weight: Decimal) -> DeliveryRequest:
         depart = self.first_leg.depart_at
-        return DeliveryRequest.objects.create(
+        request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
+            status=ParcelRequest.Status.AWAITING_DEPOSIT,
             pickup_location=self.pickup,
             pickup_place=self.pickup.canonical_place,
             delivery_location=self.delivery,
@@ -186,12 +207,11 @@ class V1OfferDealTests(APITestCase):
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        pay_posting_deposit(request)
+        request.refresh_from_db()
+        return request
 
-    def _propose(
-        self,
-        delivery_request: DeliveryRequest | None = None,
-        reward_eur_cents: int = 2_000,
-    ):
+    def _propose(self, delivery_request: DeliveryRequest | None = None):
         delivery_request = delivery_request or self.request
         return _client(self.sender).post(
             reverse("matches-propose-v1"),
@@ -200,7 +220,6 @@ class V1OfferDealTests(APITestCase):
                 "journey_id": self.journey.pk,
                 "start_leg_id": self.first_leg.pk,
                 "end_leg_id": self.second_leg.pk,
-                "traveler_reward_eur_cents": reward_eur_cents,
             },
             format="json",
         )
@@ -306,8 +325,13 @@ class V1OfferDealTests(APITestCase):
         assert declined.data["allowed_actions"] == []
         assert declined.data["awaiting_party"] is None
 
-        # O2: after a decline, the next offer must be strictly higher.
-        replacement = self._propose(reward_eur_cents=2_100)
+        # A traveler's decline closes that parcel and trip pair.
+        closed = self._propose()
+        assert closed.status_code == 409
+        assert closed.data["code"] == "traveler_declined"
+
+        second_request = self._delivery_request(Decimal("3.00"))
+        replacement = self._propose(second_request)
         traveler_withdraw = _client(self.traveler).post(
             reverse("offers-withdraw", args=[replacement.data["id"]]), format="json"
         )
@@ -322,7 +346,8 @@ class V1OfferDealTests(APITestCase):
             == Match.Status.CANCELLED
         )
 
-        third = self._propose(reward_eur_cents=2_100)
+        third_request = self._delivery_request(Decimal("3.00"))
+        third = self._propose(third_request)
         cancelled = _client(self.traveler).post(
             reverse("matches-cancel", args=[third.data["match"]]), format="json"
         )
@@ -330,26 +355,21 @@ class V1OfferDealTests(APITestCase):
         assert cancelled.data["status"] == Match.Status.CANCELLED
         assert Offer.objects.get(pk=third.data["id"]).status == Offer.Status.WITHDRAWN
 
-    def test_counter_then_accept_creates_deal_terms_and_segment_allocations(self):
+    def test_proposal_then_accept_creates_deal_terms_and_segment_allocations(self):
         proposal = self._propose()
-        counter = _client(self.traveler).post(
-            reverse("offers-counter-v1", args=[proposal.data["id"]]),
-            {"traveler_reward_eur_cents": 2_400},
-            format="json",
-        )
-        assert counter.status_code == 201, counter.data
 
-        accepted = _client(self.sender).post(
-            reverse("offers-accept", args=[counter.data["id"]]), format="json"
+        accepted = _client(self.traveler).post(
+            reverse("offers-accept", args=[proposal.data["id"]]), format="json"
         )
 
         assert accepted.status_code == 201, accepted.data
         deal = Deal.objects.select_related("terms").get(pk=accepted.data["id"])
-        assert deal.status == Deal.Status.PAYMENT_REQUIRED
+        assert deal.status == Deal.Status.FUNDED
+        assert deal.funded_at is not None
         assert deal.terms.currency == DealTermsSnapshot.Currency.EUR
-        assert deal.terms.traveler_reward_minor == 2_400
-        assert deal.terms.platform_fee_minor == 600
-        assert deal.terms.sender_total_minor == 3_000
+        assert deal.terms.traveler_reward_minor == 2_000
+        assert deal.terms.platform_fee_minor == 500
+        assert deal.terms.sender_total_minor == 2_500
         assert list(
             deal.leg_allocations.order_by("journey_leg__position").values_list(
                 "allocated_weight_kg", flat=True
@@ -367,19 +387,19 @@ class V1OfferDealTests(APITestCase):
         self.request.refresh_from_db()
         assert self.request.status == ParcelRequest.Status.MATCHED
 
-        repeated = _client(self.sender).post(
-            reverse("offers-accept", args=[counter.data["id"]]), format="json"
+        repeated = _client(self.traveler).post(
+            reverse("offers-accept", args=[proposal.data["id"]]), format="json"
         )
         assert repeated.status_code == 200
         assert repeated.data["id"] == deal.pk
 
         outsider = _client(self.other_traveler).post(
-            reverse("offers-accept", args=[counter.data["id"]]), format="json"
+            reverse("offers-accept", args=[proposal.data["id"]]), format="json"
         )
         assert outsider.status_code == 403
         assert "id" not in outsider.data
 
-    def test_v1_deal_requires_funding_before_chat_and_has_no_legacy_payment_or_handover_route(self):
+    def test_v1_acceptance_funds_the_deal_and_keeps_retired_routes_removed(self):
         proposal = self._propose()
         accepted = _client(self.traveler).post(
             reverse("offers-accept", args=[proposal.data["id"]]), format="json"
@@ -399,23 +419,12 @@ class V1OfferDealTests(APITestCase):
             {"kind": "pickup"},
             format="json",
         )
-        chat = _client(self.sender).post(
-            reverse("chat-messages", args=[offer.match_id]),
-            {"body": "unsafe legacy chat"},
-            format="json",
-        )
 
         assert payment.status_code == 404
         assert handover.status_code == 404
-        assert chat.status_code == 402
-        assert chat.data == {
-            "reason": "payment_pending",
-            "match_id": offer.match_id,
-        }
         deal = Deal.objects.get(match_id=offer.match_id)
-        assert deal.status == Deal.Status.PAYMENT_REQUIRED
-        assert deal.funded_at is None
-        assert ChatMessage.objects.count() == 0
+        assert deal.status == Deal.Status.FUNDED
+        assert deal.funded_at is not None
         offer.match.refresh_from_db()
         assert offer.match.status == Match.Status.ACCEPTED
 
@@ -435,7 +444,7 @@ class V1OfferDealTests(APITestCase):
         assert (
             DealLegAllocation.objects.filter(
                 deal_id=accepted.data["id"],
-                status=DealLegAllocation.Status.PENDING_PAYMENT,
+                status=DealLegAllocation.Status.FUNDED,
             ).count()
             == 2
         )
@@ -449,7 +458,7 @@ class V1OfferDealTests(APITestCase):
         assert response.status_code == 403
         assert Offer.objects.count() == 0
 
-    def test_reward_has_an_explicit_upper_bound(self):
+    def test_a_client_supplied_reward_is_ignored(self):
         response = _client(self.sender).post(
             reverse("matches-propose-v1"),
             {
@@ -462,9 +471,10 @@ class V1OfferDealTests(APITestCase):
             format="json",
         )
 
-        assert response.status_code == 400
-        assert "traveler_reward_eur_cents" in response.data
-        assert Offer.objects.count() == 0
+        assert response.status_code == 201, response.data
+        offer = Offer.objects.get(pk=response.data["id"])
+        assert offer.traveler_reward_minor == 2_000
+        assert offer.traveler_reward_minor == self.request.traveler_reward_eur_cents
 
     def test_accept_rechecks_current_kyc(self):
         proposal = self._propose()
@@ -503,10 +513,6 @@ class V1OfferDealTests(APITestCase):
 
     def test_exact_locations_reveal_to_traveler_only_after_funding(self):
         proposal = self._propose()
-        accepted = _client(self.traveler).post(
-            reverse("offers-accept", args=[proposal.data["id"]]), format="json"
-        )
-        deal = Deal.objects.get(pk=accepted.data["id"])
 
         before = _client(self.traveler).get(
             reverse("parcels-detail", args=[self.request.pk])
@@ -514,9 +520,12 @@ class V1OfferDealTests(APITestCase):
         assert "private_label" not in before.data["pickup_location"]
         assert "latitude" not in before.data["pickup_location"]
 
-        deal.funded_at = timezone.now()
-        deal.status = Deal.Status.FUNDED
-        deal.save(update_fields=["funded_at", "status", "updated_at"])
+        accepted = _client(self.traveler).post(
+            reverse("offers-accept", args=[proposal.data["id"]]), format="json"
+        )
+        assert accepted.status_code == 201, accepted.data
+        deal = Deal.objects.get(pk=accepted.data["id"])
+        assert deal.funded_at is not None
         after = _client(self.traveler).get(
             reverse("parcels-detail", args=[self.request.pk])
         )
@@ -584,8 +593,9 @@ class V1CapacityConcurrencyTests(TransactionTestCase):
             delivery_request = DeliveryRequest.objects.create(
                 sender=self.sender,
                 kind=ParcelRequest.Kind.DELIVERY,
-                    pickup_location=origin,
-                    pickup_place=origin.canonical_place,
+                status=ParcelRequest.Status.AWAITING_DEPOSIT,
+                pickup_location=origin,
+                pickup_place=origin.canonical_place,
                 delivery_location=destination,
                 delivery_place=destination.canonical_place,
                 ready_window_start=now + timedelta(days=2, hours=-1),
@@ -607,6 +617,8 @@ class V1CapacityConcurrencyTests(TransactionTestCase):
                 declared_value_is_accurate=True,
                 customs_responsibilities_understood=True,
             )
+            pay_posting_deposit(delivery_request)
+            delivery_request.refresh_from_db()
             offers.append(
                 create_sender_offer(
                     sender=self.sender,
@@ -614,7 +626,6 @@ class V1CapacityConcurrencyTests(TransactionTestCase):
                     journey=journey,
                     start_leg_id=leg.pk,
                     end_leg_id=leg.pk,
-                    traveler_reward_eur_cents=2_000,
                 ).pk
             )
         self.offer_ids = offers
@@ -783,6 +794,7 @@ class V1NegotiationConcurrencyTests(TransactionTestCase):
         self.request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
+            status=ParcelRequest.Status.AWAITING_DEPOSIT,
             pickup_location=self.origin,
             pickup_place=self.origin.canonical_place,
             delivery_location=self.destination,
@@ -806,6 +818,8 @@ class V1NegotiationConcurrencyTests(TransactionTestCase):
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        pay_posting_deposit(self.request)
+        self.request.refresh_from_db()
         self.offers = []
         for index, traveler in enumerate(self.travelers):
             journey = Journey.objects.create(
@@ -836,7 +850,6 @@ class V1NegotiationConcurrencyTests(TransactionTestCase):
                     journey=journey,
                     start_leg_id=leg.pk,
                     end_leg_id=leg.pk,
-                    traveler_reward_eur_cents=2_000,
                 ).pk
             )
 
@@ -870,48 +883,3 @@ class V1NegotiationConcurrencyTests(TransactionTestCase):
         assert Deal.objects.count() == 1
         assert DealLegAllocation.objects.count() == 1
 
-    def _accept_or_counter(self, action: str, offer_id: int, barrier: Barrier) -> str:
-        close_old_connections()
-        try:
-            barrier.wait(timeout=10)
-            actor = User.objects.get(pk=self.travelers[0].pk)
-            offer = Offer.objects.get(pk=offer_id)
-            if action == "accept":
-                accept_offer(pending_offer=offer, actor=actor)
-            else:
-                counter_offer(
-                    pending_offer=offer,
-                    actor=actor,
-                    traveler_reward_eur_cents=2_400,
-                )
-            return action
-        except OfferStateError:
-            return "conflict"
-        finally:
-            connections.close_all()
-
-    def test_accept_and_counter_share_one_lock_order(self):
-        barrier = Barrier(2)
-        offer_id = self.offers[0]
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            results = list(
-                executor.map(
-                    lambda action: self._accept_or_counter(action, offer_id, barrier),
-                    ("accept", "counter"),
-                )
-            )
-
-        # One side must lose, and the winner determines the whole terminal
-        # state. Asserting `Deal.objects.count() in {0, 1}` instead would pass
-        # no matter what the code did, which is not a concurrency test.
-        assert results.count("conflict") == 1
-        winner = next(result for result in results if result != "conflict")
-        match_id = Offer.objects.get(pk=offer_id).match_id
-        offers_on_match = Offer.objects.filter(match_id=match_id).count()
-        if winner == "accept":
-            assert Deal.objects.count() == 1
-            assert offers_on_match == 1
-        else:
-            assert winner == "counter"
-            assert Deal.objects.count() == 0
-            assert offers_on_match == 2

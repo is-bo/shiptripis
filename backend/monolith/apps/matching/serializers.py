@@ -1,4 +1,4 @@
-"""Matching serializers — read + create/counter/accept/decline.
+"""Matching serializers — read + create/accept/decline.
 
 Keep create-side serializers thin; the views own the state-machine + Redis
 publish logic. These just validate shape.
@@ -59,24 +59,16 @@ def allowed_offer_actions(
         return []
     if offer.proposer_id == user_id:
         if (
-            offer.proposed_by == Offer.ProposedBy.SENDER
-            and offer.economics_version == Offer.EconomicsVersion.V1_EUR
-            and match.parcel.status == ParcelRequest.Status.OPEN
-        ):
-            return ["raise", "withdraw"]
-        if (
             user_id == match.traveler_id
             and needs_traveler_confirmation(offer, traveler_total_minor)
             and match.parcel.status == ParcelRequest.Status.OPEN
         ):
-            return ["confirm_total", "counter", "withdraw"]
+            return ["confirm_total", "withdraw"]
         return ["withdraw"]
     actions = []
     is_v1 = offer.economics_version == Offer.EconomicsVersion.V1_EUR
     if is_v1 and match.parcel.status == ParcelRequest.Status.OPEN:
         actions.append("accept")
-    if is_v1:
-        actions.append("counter")
     actions.append("decline")
     return actions
 
@@ -463,30 +455,7 @@ class SenderProposeV1Serializer(serializers.Serializer):
     journey_id = serializers.IntegerField()
     start_leg_id = serializers.IntegerField()
     end_leg_id = serializers.IntegerField()
-    traveler_reward_eur_cents = serializers.IntegerField(
-        min_value=1, max_value=100_000_000
-    )
     note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
-
-
-class _OfferRewardSerializer(serializers.Serializer):
-    traveler_reward_eur_cents = serializers.IntegerField(
-        min_value=1, max_value=100_000_000
-    )
-
-
-class CounterOfferV1Serializer(_OfferRewardSerializer):
-    shown_traveler_total_minor = serializers.IntegerField(min_value=1, required=False)
-
-
-class RaiseOfferV1Serializer(_OfferRewardSerializer):
-    note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
-
-
-class OfferDeclineSerializer(serializers.Serializer):
-    """The traveler may close the negotiation with one decline."""
-
-    no_more_offers = serializers.BooleanField(required=False, default=False)
 
 
 class OfferConfirmTotalSerializer(serializers.Serializer):

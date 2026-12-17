@@ -12,6 +12,8 @@ that is the shape every journey has: legs described by
 
 from __future__ import annotations
 
+import pytest
+
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
@@ -58,6 +60,9 @@ def client_for(user) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=user)
     return client
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class FindTravelersFixture(CanonicalOfferFixture):
@@ -746,9 +751,6 @@ class LifecycleTests(FindTravelersFixture, TestCase):
                 "journey_id": target["journey_id"],
                 "start_leg_id": target["start_leg_id"],
                 "end_leg_id": target["end_leg_id"],
-                "traveler_reward_eur_cents": row["economics"][
-                    "recommended_reward_eur_cents"
-                ],
             },
             format="json",
         )
@@ -942,24 +944,14 @@ class PageTests(FindTravelersFixture, TestCase):
             },
         )
 
-    def test_a_row_carries_the_four_numbers_the_propose_sheet_renders(self):
+    def test_a_row_carries_no_minimum_or_recommended_price_to_choose(self):
         economics = self.page()["results"][0]["economics"]
+        self.assertEqual(set(economics), {"currency", "listed"})
         self.assertEqual(economics["currency"], "EUR")
-        self.assertIsNotNone(economics["minimum_reward_eur_cents"])
-        self.assertIsNotNone(economics["recommended_reward_eur_cents"])
-        # L4A added `listed`, the traveler's price for this parcel; this
-        # journey has none, so it is null (apps/matching/tests/test_l4a_pricing.py).
-        self.assertIsNone(economics["listed"])
+        # The sender's own fixed reward and boost travel on the request block.
+        block = self.page()["request"]
         self.assertEqual(
-            set(economics),
-            {
-                "currency",
-                "minimum_reward_eur_cents",
-                "minimum_economics",
-                "recommended_reward_eur_cents",
-                "recommended_economics",
-                "listed",
-            },
+            block["chosen_reward_eur_cents"], self.request.traveler_reward_eur_cents
         )
 
 

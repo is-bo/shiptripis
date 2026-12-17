@@ -65,6 +65,23 @@ PROVIDER_FOR_SETTLEMENT = {
 }
 
 
+def posting_payment_currency(delivery_request_id: int) -> str | None:
+    """The currency the request's paid posting payment settled in."""
+    attempt = (
+        PaymentAttempt.objects.filter(
+            order__delivery_request_id=delivery_request_id,
+            order__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+            order__status=PaymentOrder.Status.PAID,
+            status=PaymentAttempt.Status.SUCCEEDED,
+            is_unapplied=False,
+            succeeded_at__isnull=False,
+        )
+        .order_by("-succeeded_at", "-pk")
+        .first()
+    )
+    return SETTLEMENT_CURRENCY.get(attempt.provider) if attempt else None
+
+
 def choose_method(methods, provider):
     currency = SETTLEMENT_CURRENCY.get(provider)
     return next((m for m in methods if m.enabled and m.currency == currency), None)

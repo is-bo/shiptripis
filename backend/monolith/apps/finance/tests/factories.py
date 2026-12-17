@@ -184,22 +184,22 @@ class Scenario:
             .first()
         )
 
-    def propose(self, *, reward_eur_cents: int = 2_000) -> Offer:
+    def propose(self) -> Offer:
         self.offer = create_sender_offer(
             sender=self.sender,
             delivery_request=self.delivery_request,
             journey=self.journey,
             start_leg_id=self.leg.pk,
             end_leg_id=self.leg.pk,
-            traveler_reward_eur_cents=reward_eur_cents,
         )
         return self.offer
 
-    def accept(self, *, reward_eur_cents: int = 2_000) -> Deal:
+    def accept(self) -> Deal:
         if self.offer is None:
-            self.propose(reward_eur_cents=reward_eur_cents)
+            self.propose()
         accepted = accept_offer(pending_offer=self.offer, actor=self.traveler)
         self.deal = accepted.deal
+        self.deal.refresh_from_db()
         self.delivery_request.refresh_from_db()
         return self.deal
 
@@ -209,6 +209,7 @@ def build_scenario(
     prefix: str = "fin",
     open_request: bool = True,
     places: tuple[Place, Place] | None = None,
+    reward_eur_cents: int = 2_000,
 ) -> Scenario:
     """One sender, one traveler, one corridor, one matchable request.
 
@@ -269,11 +270,7 @@ def build_scenario(
     delivery_request = DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
-        status=(
-            ParcelRequest.Status.OPEN
-            if open_request
-            else ParcelRequest.Status.AWAITING_DEPOSIT
-        ),
+        status=ParcelRequest.Status.AWAITING_DEPOSIT,
         pickup_place=start_place,
         delivery_place=end_place,
         pickup_location=pickup,
@@ -286,7 +283,7 @@ def build_scenario(
         width_cm=Decimal("20"),
         height_cm=Decimal("20"),
         declared_value_eur_cents=10_000,
-        traveler_reward_eur_cents=2_000,
+        traveler_reward_eur_cents=reward_eur_cents,
         title="Phase 3 parcel",
         description="Safe test parcel",
         category=ParcelRequest.ItemType.DOCUMENTS,
@@ -301,6 +298,8 @@ def build_scenario(
 
     if providers.StripeGateway is SimulatedStripe and settings.PAYOUT_PROFILES_ENABLED:
         ready_for_test_eur(traveler)
+    if open_request:
+        pay_posting_deposit(delivery_request)
     return Scenario(
         sender=sender,
         traveler=traveler,
@@ -347,6 +346,53 @@ def request_like(base: DeliveryRequest, **fields) -> DeliveryRequest:
 
 def active_settings() -> BusinessSettingsVersion:
     return BusinessSettingsVersion.objects.get(status="active")
+
+
+def pay_posting_deposit(
+    delivery_request: DeliveryRequest, *, provider: str = "stripe"
+) -> PaymentOrder:
+    """Create and pay a request's fixed-price posting order in full.
+
+    Uses the request's own frozen reward against the active settings revision,
+    the way the posting flow does, then settles it through a provider capture.
+    """
+
+    from dataclasses import replace
+
+    from apps.core.business_settings import (
+        calculate_offer_economics,
+        get_active_business_settings,
+    )
+    from apps.finance.services import ensure_posting_deposit_order
+    from apps.matching.posting_pricing import quote_posting_price
+
+    settings_version = get_active_business_settings()
+    quote = quote_posting_price(
+        delivery_request=delivery_request, settings_version=settings_version
+    )
+    reward = int(delivery_request.traveler_reward_eur_cents or 0)
+    if reward != int(quote.traveler_reward_eur_cents):
+        quote = replace(
+            quote,
+            traveler_reward_eur_cents=reward,
+            economics=calculate_offer_economics(reward, settings_version),
+        )
+    order = ensure_posting_deposit_order(
+        delivery_request=delivery_request, price=quote
+    )
+    if delivery_request.status == ParcelRequest.Status.OPEN:
+        ParcelRequest.objects.filter(pk=delivery_request.pk).update(
+            status=ParcelRequest.Status.AWAITING_DEPOSIT
+        )
+        delivery_request.status = ParcelRequest.Status.AWAITING_DEPOSIT
+    if order.status != PaymentOrder.Status.PAID:
+        capture = pending_test_capture(order, provider=provider)
+        assert reconcile_test_capture(capture) == "applied"
+        order.refresh_from_db()
+    delivery_request.status = ParcelRequest.objects.values_list(
+        "status", flat=True
+    ).get(pk=delivery_request.pk)
+    return order
 
 
 def enable_test_chargily():
@@ -430,10 +476,27 @@ def simulated_stripe_rail():
 
 
 def ready_for_test_eur(traveler):
+    from apps.finance.models import TravelerPayoutMethod
     from apps.finance.payout_profiles import set_preference
 
+    existing = (
+        TravelerPayoutMethod.objects.filter(traveler=traveler, currency="EUR")
+        .select_related("current_version__stripe_account")
+        .first()
+    )
+    if (
+        existing is not None
+        and existing.enabled
+        and existing.current_version is not None
+        and existing.current_version.stripe_account_id is not None
+    ):
+        return existing
     method = set_preference(
-        actor=traveler, currency="EUR", enabled=True, country="FR", expected_revision=0,
+        actor=traveler,
+        currency="EUR",
+        enabled=True,
+        country="FR",
+        expected_revision=existing.revision if existing is not None else 0,
     )
     return attach_test_eur_account(method)
 

@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from threading import Event
 from unittest.mock import patch
 
+import pytest
 from django.db import close_old_connections, connection, connections, transaction
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
@@ -39,21 +40,18 @@ from apps.matching import offer_deadlines
 from apps.matching.models import Match, MatchEvent, Offer
 from apps.matching.offer_deadlines import handle_offer_expiry, handle_response_reminder
 from apps.matching.serializers import OfferSerializer
-from apps.matching.v1_services import (
-    OfferExpired,
-    OfferNotPending,
-    accept_offer,
-    counter_offer,
-)
+from apps.matching.v1_services import OfferExpired, OfferNotPending, accept_offer
 from apps.notifications.models import Notification
 from apps.notifications.push import _PUSH_SPECS, _STATUS_PUSH_COPY
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.ratings.models import Rating
 from apps.trips.models import Journey, JourneyLeg
 
-from .test_phase8dr_offer_locks import REWARD_EUR_CENTS, CanonicalOfferFixture
+from .test_phase8dr_offer_locks import CanonicalOfferFixture
 from .test_v1_matching import _client
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 UNTOUCHED_MODELS = (
     Deal,
@@ -194,37 +192,6 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
         self.assertIn(reminder.kind, HANDLERS)
         self.assertIn(expiry.kind, HANDLERS)
 
-    def test_only_the_sender_can_include_a_note_on_a_replacement_price(self):
-        offer = self.propose()
-        raised = _client(self.sender).post(
-            reverse("offers-raise-v1", args=[offer.pk]),
-            {"traveler_reward_eur_cents": 3_200, "note": "New price"},
-            format="json",
-        )
-        self.assertEqual(raised.status_code, 201, raised.data)
-        child = Offer.objects.get(pk=raised.data["id"])
-        self.assertEqual(child.note, "New price")
-        response = _client(self.traveler).post(
-            reverse("offers-counter-v1", args=[child.pk]),
-            {"traveler_reward_eur_cents": 3_400, "note": "Ignore this"},
-            format="json",
-        )
-        self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(Offer.objects.get(pk=response.data["id"]).note, "")
-
-    def test_a_counter_gets_its_own_deadline_from_when_it_is_sent(self):
-        offer = self.propose()
-        before = timezone.now()
-        child = counter_offer(
-            pending_offer=offer, actor=self.traveler, traveler_reward_eur_cents=3_400
-        )
-
-        self.assertLessEqual(before + timedelta(hours=6), child.expires_at)
-        self.assertEqual(set(self.jobs(child)), {
-            ScheduledJob.Kind.OFFER_RESPONSE_REMINDER,
-            ScheduledJob.Kind.OFFER_EXPIRY,
-        })
-
     def test_the_pickup_time_wins_when_it_comes_first_on_a_proposal(self):
         self.leave_in(timedelta(hours=3))
         departure = JourneyLeg.objects.get(pk=self.flight_leg.pk).depart_at
@@ -239,19 +206,6 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
         self.assertLess(offer.expires_at, timezone.now() + timedelta(hours=6))
         reminder = self.jobs(offer)[ScheduledJob.Kind.OFFER_RESPONSE_REMINDER]
         self.assertEqual(reminder.run_at, offer.expires_at - timedelta(hours=1))
-
-    def test_the_pickup_time_wins_when_it_comes_first_on_a_counter(self):
-        offer = self.propose()
-        self.leave_in(timedelta(hours=2))
-
-        child = counter_offer(
-            pending_offer=offer, actor=self.traveler, traveler_reward_eur_cents=3_400
-        )
-
-        # The counter's own evaluation found the new pickup time.
-        departure = JourneyLeg.objects.get(pk=self.flight_leg.pk).depart_at
-        self.assertEqual(child.expires_at, departure)
-        self.assertLess(child.expires_at, offer.expires_at)
 
     def test_no_reminder_when_the_deadline_is_closer_than_the_reminder_delay(self):
         self.leave_in(timedelta(minutes=50))
@@ -268,18 +222,13 @@ class DeadlineSetTests(DeadlineWorld, TestCase):
         self.assertIsNotNone(offer.expires_at)
         self.assertEqual(set(self.jobs(offer)), {ScheduledJob.Kind.OFFER_EXPIRY})
 
-    def test_with_the_switch_off_neither_a_proposal_nor_a_counter_gets_a_deadline(self):
+    def test_with_the_switch_off_a_proposal_gets_no_deadline(self):
         activate_marketplace({"offers": {"response_deadline_enabled": False}})
 
         offer = self.propose()
-        child = counter_offer(
-            pending_offer=offer, actor=self.traveler, traveler_reward_eur_cents=3_400
-        )
 
         self.assertIsNone(offer.expires_at)
-        self.assertIsNone(child.expires_at)
         self.assertEqual(self.jobs(offer), {})
-        self.assertEqual(self.jobs(child), {})
 
     def test_turning_the_switch_off_leaves_existing_deadlines_in_force(self):
         offer = self.propose()
@@ -348,17 +297,6 @@ class ReminderTests(DeadlineWorld, TestCase):
             },
         )
 
-    def test_a_counter_reminds_the_sender(self):
-        child = counter_offer(
-            pending_offer=self.offer, actor=self.traveler, traveler_reward_eur_cents=3_400
-        )
-
-        handle_response_reminder(self.payload(child))
-
-        self.assertEqual(
-            list(self.reminders().values_list("recipient_id", flat=True)), [self.sender.pk]
-        )
-
     def test_each_no_op_case_sends_nothing_even_run_twice(self):
         payload = self.payload(self.offer)
         cases = {
@@ -407,11 +345,11 @@ class ExpiryTests(DeadlineWorld, TestCase):
         response = _client(self.traveler).post(reverse("offers-decline", args=[declined.pk]))
         self.assertEqual(response.status_code, 200)
         declined_match = Match.objects.get(pk=declined.match_id)
-        request_after_decline = DeliveryRequest.objects.get(pk=self.request.pk).status
 
-        # The sender proposes again, strictly higher than the declined amount
-        # (O2), then nobody answers.
-        offer = self.propose(traveler_reward_eur_cents=REWARD_EUR_CENTS + 100)
+        other_request = self._request(
+            self.paris, self.jijel, title="Second canonical request"
+        )
+        offer = self.propose(delivery_request=other_request)
         self.lapse(offer)
         before = _table_snapshot()
 
@@ -424,9 +362,9 @@ class ExpiryTests(DeadlineWorld, TestCase):
         self.assertEqual(match.status, declined_match.status)
         self.assertEqual(match.status, Match.Status.CANCELLED)
         self.assertEqual(
-            DeliveryRequest.objects.get(pk=self.request.pk).status, request_after_decline
+            DeliveryRequest.objects.get(pk=other_request.pk).status,
+            ParcelRequest.Status.OPEN,
         )
-        self.assertEqual(request_after_decline, ParcelRequest.Status.OPEN)
         event = MatchEvent.objects.get(match=match, kind=MatchEvent.Kind.OFFER_EXPIRED)
         self.assertEqual(event.offer_id, offer.pk)
         self.assertIsNone(event.actor_id)
@@ -502,15 +440,9 @@ class RefusalTests(DeadlineWorld, TestCase):
         self.assertEqual(response.data["code"], "offer_expired")
         self.assertIn("expires_at", response.data)
 
-    def test_accept_counter_and_decline_refuse_before_the_job_has_run(self):
+    def test_accept_and_decline_refuse_before_the_job_has_run(self):
         traveler = _client(self.traveler)
         self.assert_expired(traveler.post(reverse("offers-accept", args=[self.offer.pk]), {}))
-        self.assert_expired(
-            traveler.post(
-                reverse("offers-counter-v1", args=[self.offer.pk]),
-                {"traveler_reward_eur_cents": REWARD_EUR_CENTS + 100},
-            )
-        )
         self.assert_expired(traveler.post(reverse("offers-decline", args=[self.offer.pk])))
         self.offer.refresh_from_db()
         self.assertEqual(self.offer.status, Offer.Status.PENDING)
@@ -526,16 +458,8 @@ class RefusalTests(DeadlineWorld, TestCase):
         handle_offer_expiry(self.payload(self.offer))
         self.offer.refresh_from_db()
 
-        for attempt in (
-            lambda: accept_offer(pending_offer=self.offer, actor=self.traveler),
-            lambda: counter_offer(
-                pending_offer=self.offer,
-                actor=self.traveler,
-                traveler_reward_eur_cents=REWARD_EUR_CENTS + 100,
-            ),
-        ):
-            with self.assertRaises(OfferExpired):
-                attempt()
+        with self.assertRaises(OfferExpired):
+            accept_offer(pending_offer=self.offer, actor=self.traveler)
         self.assert_expired(
             _client(self.traveler).post(reverse("offers-decline", args=[self.offer.pk]))
         )
@@ -602,8 +526,6 @@ class AcceptRacesExpiryTests(DeadlineWorld, TransactionTestCase):
             connections.close_all()
 
     def test_deadline_passes_while_waiting_for_the_journey(self):
-        from apps.matching.v1_services import raise_offer
-
         waiting = Event()
 
         def watch_lock(execute, sql, params, many, context):
@@ -611,31 +533,23 @@ class AcceptRacesExpiryTests(DeadlineWorld, TransactionTestCase):
                 waiting.set()
             return execute(sql, params, many, context)
 
-        def respond(action):
+        def accept_with_watch():
             with connection.execute_wrapper(watch_lock):
-                if action == accept_offer:
-                    return action(pending_offer=self.offer, actor=self.traveler)
-                return action(
-                    pending_offer=self.offer,
-                    actor=self.sender if action == raise_offer else self.traveler,
-                    traveler_reward_eur_cents=3_400,
-                )
+                return accept_offer(pending_offer=self.offer, actor=self.traveler)
 
         before = timezone.now()
-        for action in (counter_offer, raise_offer, accept_offer):
-            with self.subTest(action=action.__name__), ThreadPoolExecutor(max_workers=1) as pool:
-                waiting.clear()
-                with patch("apps.matching.v1_services.timezone.now", return_value=before) as clock:
-                    with transaction.atomic():
-                        Journey.objects.select_for_update(no_key=True).get(pk=self.journey.pk)
-                        result = pool.submit(self._thread, lambda: respond(action))
-                        self.assertTrue(waiting.wait(timeout=15))
-                        clock.return_value = self.offer.expires_at
-                    self.assertEqual(result.result(timeout=20), "offer_expired")
-                self.assertFalse(Deal.objects.exists())
-                self.assertEqual(Offer.objects.count(), 1)
-                self.offer.refresh_from_db()
-                self.assertEqual(self.offer.status, Offer.Status.PENDING)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with patch("apps.matching.v1_services.timezone.now", return_value=before) as clock:
+                with transaction.atomic():
+                    Journey.objects.select_for_update(no_key=True).get(pk=self.journey.pk)
+                    result = pool.submit(self._thread, accept_with_watch)
+                    self.assertTrue(waiting.wait(timeout=15))
+                    clock.return_value = self.offer.expires_at
+                self.assertEqual(result.result(timeout=20), "offer_expired")
+        self.assertFalse(Deal.objects.exists())
+        self.assertEqual(Offer.objects.count(), 1)
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.status, Offer.Status.PENDING)
 
     def test_acceptance_holding_the_locks_wins_and_the_expiry_finds_nothing_to_do(self):
         # Acceptance takes its locks while the deadline is still ahead, then

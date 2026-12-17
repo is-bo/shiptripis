@@ -16,6 +16,7 @@ from apps.matching.compatibility import evaluate_compatibility
 from apps.matching.discovery import evaluate_candidate
 from apps.matching.policy import Phase2Policy
 from apps.matching.pricing import calculate_pricing_quote
+from apps.finance.tests.factories import pay_posting_deposit
 from apps.matching.public_contract import public_compatibility_payload
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.parcels.serializers import ParcelRequestSerializer
@@ -187,9 +188,10 @@ class CanonicalLocalityMatchingTests(TestCase):
         delivery_point: Location | None = None,
     ) -> DeliveryRequest:
         depart = self.now + timedelta(days=2)
-        return DeliveryRequest.objects.create(
+        request = DeliveryRequest.objects.create(
             sender=self.sender,
             kind=ParcelRequest.Kind.DELIVERY,
+            status=ParcelRequest.Status.AWAITING_DEPOSIT,
             pickup_place=origin,
             delivery_place=destination,
             pickup_location=pickup_point,
@@ -213,6 +215,9 @@ class CanonicalLocalityMatchingTests(TestCase):
             declared_value_is_accurate=True,
             customs_responsibilities_understood=True,
         )
+        pay_posting_deposit(request)
+        request.refresh_from_db()
+        return request
 
     def _drive_journey(self, origin: Place, destination: Place) -> Journey:
         depart = self.now + timedelta(days=2)
