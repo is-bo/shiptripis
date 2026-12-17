@@ -1,5 +1,12 @@
 # Waçla V1 Implementation Status
 
+## Partial city matches at the paid price; "posted" only after payment (2026-12-17)
+
+A sender whose parcel matches a trip from or to another city of the same countries can move pickup or
+delivery to that city at the price already paid (no extra charge, no refund); another country is
+refused. The "Posted" popup no longer appears before the posting payment. See the
+[phase record](PHASE_PM_PARTIAL_CITY_MATCHES.md).
+
 ## Mobile visual polish (2026-12-17)
 
 The app looks less flat: Home's two main actions are solid sun and navy tiles, sending and carrying

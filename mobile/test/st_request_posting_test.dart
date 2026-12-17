@@ -183,6 +183,24 @@ Map<String, dynamic> _createdRequest({String category = 'documents'}) => {
   'delivery_place': _placeJson(_algiers),
 };
 
+Map<String, dynamic> _createdAwaitingPayment() => {
+  ..._createdRequest(),
+  'status': 'awaiting_deposit',
+  'posting_deposit': {
+    'public_reference': 'pay-ref',
+    'purpose': 'posting_deposit',
+    'status': 'pending',
+    'currency': 'EUR',
+    'amount_eur_cents': 3750,
+    'paid_eur_cents': 0,
+    'outstanding_eur_cents': 3750,
+    'delivery_request_id': 42,
+    'attempts': <Object>[],
+    'refunds': <Object>[],
+    'providers': <Object>[],
+  },
+};
+
 /// A backend that answers the posting flow: quotes, the create call, and the
 /// two destinations the screen navigates to afterwards.
 FakeBackend _postingBackend({String category = 'documents'}) => FakeBackend()
@@ -1705,6 +1723,50 @@ void main() {
         await container.read(tokenStoreProvider).readRequestDraft(42),
         isNull,
       );
+    });
+
+    testWidgets('a created request awaiting payment is not called posted', (
+      tester,
+    ) async {
+      final backend = _postingBackend()
+        ..handle(
+          'POST',
+          _createPath,
+          (_) async => FakeResponse(201, _createdAwaitingPayment()),
+        );
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.documents, declaredValue: '10.00'),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await _post(tester, l, backend);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('payment'), findsOneWidget);
+      expect(find.text('posted'), findsNothing);
+      expect(find.text(l.requestCreated), findsNothing);
+    });
+
+    testWidgets('a created request with no payment owed is called posted', (
+      tester,
+    ) async {
+      final backend = _postingBackend();
+      final container = await _signedIn(tester, backend);
+      await _pumpForm(
+        tester,
+        container: container,
+        seed: _seed(category: ItemCategory.documents, declaredValue: '10.00'),
+        settle: false,
+      );
+      final l = L.of(tester.element(find.byType(RequestCreateScreen)));
+      await _post(tester, l, backend);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('posted'), findsOneWidget);
+      expect(find.text(l.requestCreated), findsOneWidget);
     });
 
     testWidgets('an untouched form keeps nothing to restore', (tester) async {

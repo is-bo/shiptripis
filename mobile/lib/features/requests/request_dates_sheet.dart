@@ -1,8 +1,7 @@
 /// Editing a request's pickup window and deadline.
 ///
-/// The route is fixed by the price paid and can no longer be changed; this
-/// sheet only patches the three date fields. Used to extend a passed deadline
-/// and by the partial-match date update.
+/// This sheet only patches the three date fields. Used to extend a passed
+/// deadline from the request detail.
 library;
 
 import 'package:flutter/material.dart';
@@ -312,8 +311,8 @@ class _RequestDatesSheetState extends ConsumerState<RequestDatesSheet> {
           const SizedBox(height: AppSpace.md),
           InfoNotice(
             message: [
+              l.updateParcelPriceStays,
               l.updateParcelOffersNote,
-              l.updateParcelMoneyNote,
             ].join('\n'),
             tone: StatusTone.waiting,
             icon: Icons.info_outline_rounded,

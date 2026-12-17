@@ -63,8 +63,6 @@ class TravelerCandidateCard extends StatelessWidget {
     final traveler = candidate.traveler;
     final canView = candidate.can(CandidateAction.viewJourney);
     final partial = !candidate.isDirect;
-    final routeFixed =
-        partial && parcelUpdateMovesRoute(candidate.parcelUpdate);
     final partialTitle = partial
         ? partialMatchTitle(l, candidate.differences)
         : null;
@@ -143,7 +141,6 @@ class TravelerCandidateCard extends StatelessWidget {
         if (travelerReceives case final amount?)
           l.discoveryTheyReceive(amount.format(locale)),
         if (partial) ...partialLines.take(1),
-        if (routeFixed) l.findTravelersRouteFixedShort,
       ].join(' · '),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,17 +294,6 @@ class TravelerCandidateCard extends StatelessWidget {
               ),
             ],
             PartialMatchNotice(lines: partialLines.take(1).toList()),
-            if (routeFixed)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.xs),
-                child: Text(
-                  l.findTravelersRouteFixedShort,
-                  style: text.bodySmall?.copyWith(
-                    color: c.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
           ],
 
           // The sender's own request on this trip, when there is one.
