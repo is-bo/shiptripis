@@ -27,6 +27,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/app_state.dart';
+import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/api/error_codes.dart';
 import '../../core/session/session.dart';
@@ -44,9 +45,17 @@ import '../../domain/deal.dart';
 import '../../l10n/app_localizations.dart';
 
 class RecipientScreen extends ConsumerStatefulWidget {
-  const RecipientScreen({required this.dealId, super.key});
+  const RecipientScreen({
+    required this.dealId,
+    this.returnToDeal = false,
+    super.key,
+  });
 
   final int dealId;
+
+  /// Reached from a settled payment: saving lands on the delivery screen
+  /// rather than the stale payment result or wherever the payment opened from.
+  final bool returnToDeal;
 
   @override
   ConsumerState<RecipientScreen> createState() => _RecipientScreenState();
@@ -140,7 +149,24 @@ class _RecipientScreenState extends ConsumerState<RecipientScreen> {
       if (!mounted) return;
       refreshVolatileState(ref);
       AppSnack.success(context, l.recipientSaved);
-      context.pop();
+      if (widget.returnToDeal) {
+        final matches =
+            GoRouter.maybeOf(
+              context,
+            )?.routerDelegate.currentConfiguration.matches ??
+            const <RouteMatchBase>[];
+        final below = matches.length >= 2 ? matches[matches.length - 2] : null;
+        if (below?.matchedLocation == '/deals/${widget.dealId}') {
+          context.pop();
+        } else {
+          context.pushReplacementNamed(
+            Routes.deal,
+            pathParameters: {'id': '${widget.dealId}'},
+          );
+        }
+      } else {
+        context.pop();
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {

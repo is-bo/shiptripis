@@ -265,10 +265,7 @@ void main() {
         expect(find.text(l.requestFullRefundAction), findsOneWidget);
         expect(find.text(l.requestFindTravelers), findsNothing);
         expect(find.text(l.boostAddAction), findsNothing);
-        expect(
-          tester.getTopLeft(title).dy,
-          lessThan(tester.getTopLeft(find.text(l.requestRouteSection)).dy),
-        );
+        expect(tester.getTopLeft(title).dy, lessThan(740));
         expect(tester.takeException(), isNull);
         if (locale.languageCode != 'fr') {
           await saveFpScreenshot(

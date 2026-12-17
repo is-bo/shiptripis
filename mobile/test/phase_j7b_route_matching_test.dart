@@ -338,6 +338,19 @@ void main() {
         ),
       );
       expect(_routeSummary(tester).from, 'Algiers');
+      final details = find.text(l.dealParcelDetails);
+      await tester.scrollUntilVisible(
+        details,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(l.requestPickupLocation),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text(l.requestPickupLocation), findsOneWidget);
       expect(find.text('12 Rue Didouche Mourad'), findsOneWidget);
       expect(find.text(l.requestDeliveryLocation), findsNothing);

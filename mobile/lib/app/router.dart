@@ -685,8 +685,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'recipient',
             name: Routes.dealRecipient,
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) =>
-                RecipientScreen(dealId: _id(state, 'id')),
+            builder: (context, state) => RecipientScreen(
+              dealId: _id(state, 'id'),
+              returnToDeal: state.uri.queryParameters['from'] == 'payment',
+            ),
           ),
           GoRoute(
             path: 'pickup',
@@ -1080,6 +1082,14 @@ extension AppNavigation on BuildContext {
 
   void openRecipient(int dealId) =>
       pushNamed(Routes.dealRecipient, pathParameters: {'id': '$dealId'});
+
+  /// A settled payment hands off to the recipient form in its place, so the
+  /// form's save or Back lands on the delivery screen.
+  void replaceWithRecipient(int dealId) => pushReplacementNamed(
+    Routes.dealRecipient,
+    pathParameters: {'id': '$dealId'},
+    queryParameters: const {'from': 'payment'},
+  );
 
   void openPickup(int dealId) =>
       pushNamed(Routes.dealPickup, pathParameters: {'id': '$dealId'});

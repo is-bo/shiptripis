@@ -428,6 +428,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DealScreen)));
+      final moneyHeader = find.text(l.dealMoneySection);
+      await tester.scrollUntilVisible(
+        moneyHeader,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(moneyHeader);
+      await tester.pumpAndSettle();
 
       expect(find.text('Wassla boost share'), findsNothing);
       expect(find.text(l.moneyBoostFee), findsOneWidget);

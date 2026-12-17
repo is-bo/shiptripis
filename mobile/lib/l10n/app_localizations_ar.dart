@@ -2819,15 +2819,6 @@ class LAr extends L {
   String get requestDetailTitle => 'طلبك';
 
   @override
-  String get requestParcelSection => 'الطرد';
-
-  @override
-  String get requestTimingSection => 'التوقيت';
-
-  @override
-  String get requestRouteSection => 'المسار';
-
-  @override
   String get requestRouteNotRecorded => 'لم يُسجَّل المسار';
 
   @override
@@ -5680,7 +5671,7 @@ class LAr extends L {
 
   @override
   String get trackingSubtitle =>
-      'الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.';
+      'بتقرير من مسافرك، وليس عبر GPS. الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.';
 
   @override
   String get trackingTitleTraveler => 'الطرد الذي تحمله';
@@ -5688,9 +5679,6 @@ class LAr extends L {
   @override
   String get trackingSubtitleTraveler =>
       'الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.';
-
-  @override
-  String get trackingUpdateTrip => 'تحديث رحلتك';
 
   @override
   String get notificationProgressReported => 'تحديث من المسافر';
@@ -7688,4 +7676,81 @@ class LAr extends L {
 
   @override
   String get journeyStatusPaused => 'متوقفة مؤقتًا';
+
+  @override
+  String parcelContextSender(String name) {
+    return 'المُرسِل: $name';
+  }
+
+  @override
+  String get dealViewTrip => 'عرض الرحلة';
+
+  @override
+  String get dealViewProfile => 'عرض الملف';
+
+  @override
+  String dealDeliveryConfirmationOpensAt(String time) {
+    return 'يُفتح تأكيد التسليم في $time';
+  }
+
+  @override
+  String get dealAwaitingTravelerUpdate => 'بانتظار تحديث من مسافرك';
+
+  @override
+  String get dealExplainPay => 'أكمل الدفع لمتابعة هذا التسليم.';
+
+  @override
+  String get dealExplainMeetTraveler =>
+      'اعرض رمز الاستلام فقط عند تسليم الطرد.';
+
+  @override
+  String get dealExplainInTransit => 'الطرد مع المسافر.';
+
+  @override
+  String get dealExplainLocked =>
+      'تم تأكيد الاستلام. يُفتح رمز التسليم بعد 30 دقيقة من الاستلام.';
+
+  @override
+  String get dealExplainCarrying => 'احتفظ بالطرد معك وسلِّمه إلى المستلِم.';
+
+  @override
+  String get dealExplainCompleted => 'اكتمل هذا التسليم.';
+
+  @override
+  String get dealExplainClosed => 'تم إغلاق هذا التسليم.';
+
+  @override
+  String get dealExplainOpenProblem =>
+      'تم الإبلاغ عن مشكلة في هذا التسليم. تابعها أدناه.';
+
+  @override
+  String get dealHavingProblem => 'هل تواجه مشكلة؟';
+
+  @override
+  String get dealParcelDetails => 'تفاصيل الطرد';
+
+  @override
+  String get recipientSectionTitle => 'المستلِم';
+
+  @override
+  String requestBookedWith(String name) {
+    return 'تم الحجز مع $name';
+  }
+
+  @override
+  String get requestOpenExplain =>
+      'طردك ظاهر للمسافرين الذين يناسبهم هذا المسار.';
+
+  @override
+  String get requestBookedExplain =>
+      'دفعتك محمية. تابع التسليم للاطلاع على الاستلام والطريق والتسليم.';
+
+  @override
+  String get requestPriceSection => 'السعر';
+
+  @override
+  String get requestDatesSection => 'التواريخ';
+
+  @override
+  String get requestOpenTitle => 'طردك منشور';
 }

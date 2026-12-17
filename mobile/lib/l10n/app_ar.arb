@@ -810,9 +810,6 @@
   "requestDraftKept": "احتفظنا بما أدخلته في المرة السابقة.",
   "requestPostAction": "انشر هذا الطلب",
   "requestDetailTitle": "طلبك",
-  "requestParcelSection": "الطرد",
-  "requestTimingSection": "التوقيت",
-  "requestRouteSection": "المسار",
   "requestRouteNotRecorded": "لم يُسجَّل المسار",
   "requestMatchesSection": "المسافرون الذين تواصلت معهم",
   "requestNoMatchesYet": "لم تقترح على أحد بعد.",
@@ -1622,10 +1619,9 @@
   "progressErrorEstimateTooLate": "هذا يتجاوز 48 ساعة بعد الموعد المخطط. عدّل مواعيد الرحلة بدلًا من ذلك.",
   "progressErrorEstimateOrder": "يجب أن يكون الوصول بعد المغادرة.",
   "trackingTitle": "أين طردك",
-  "trackingSubtitle": "الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.",
+  "trackingSubtitle": "بتقرير من مسافرك، وليس عبر GPS. الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.",
   "trackingTitleTraveler": "الطرد الذي تحمله",
   "trackingSubtitleTraveler": "الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.",
-  "trackingUpdateTrip": "تحديث رحلتك",
   "notificationProgressReported": "تحديث من المسافر",
   "notificationProgressEstimate": "حدّث مسافرُك الوقت المتوقع",
   "notificationLegReminder": "كيف تسير رحلتك؟",
@@ -2167,5 +2163,48 @@
   "tripOffersCompatibleTitle": "طرود يمكنك حملها",
   "tripDetailsTicketsTitle": "التذاكر",
   "tripProgressInCare": "{count, plural, zero{لا طرود في عهدتك} one{طرد واحد في عهدتك} two{طردان في عهدتك} few{{count} طرود في عهدتك} many{{count} طردًا في عهدتك} other{{count} طرد في عهدتك}}",
-  "journeyStatusPaused": "متوقفة مؤقتًا"
+  "journeyStatusPaused": "متوقفة مؤقتًا",
+  "parcelContextSender": "المُرسِل: {name}",
+  "@parcelContextSender": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dealViewTrip": "عرض الرحلة",
+  "dealViewProfile": "عرض الملف",
+  "dealDeliveryConfirmationOpensAt": "يُفتح تأكيد التسليم في {time}",
+  "@dealDeliveryConfirmationOpensAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dealAwaitingTravelerUpdate": "بانتظار تحديث من مسافرك",
+  "dealExplainPay": "أكمل الدفع لمتابعة هذا التسليم.",
+  "dealExplainMeetTraveler": "اعرض رمز الاستلام فقط عند تسليم الطرد.",
+  "dealExplainInTransit": "الطرد مع المسافر.",
+  "dealExplainLocked": "تم تأكيد الاستلام. يُفتح رمز التسليم بعد 30 دقيقة من الاستلام.",
+  "dealExplainCarrying": "احتفظ بالطرد معك وسلِّمه إلى المستلِم.",
+  "dealExplainCompleted": "اكتمل هذا التسليم.",
+  "dealExplainClosed": "تم إغلاق هذا التسليم.",
+  "dealExplainOpenProblem": "تم الإبلاغ عن مشكلة في هذا التسليم. تابعها أدناه.",
+  "dealHavingProblem": "هل تواجه مشكلة؟",
+  "dealParcelDetails": "تفاصيل الطرد",
+  "recipientSectionTitle": "المستلِم",
+  "requestBookedWith": "تم الحجز مع {name}",
+  "@requestBookedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestOpenExplain": "طردك ظاهر للمسافرين الذين يناسبهم هذا المسار.",
+  "requestBookedExplain": "دفعتك محمية. تابع التسليم للاطلاع على الاستلام والطريق والتسليم.",
+  "requestPriceSection": "السعر",
+  "requestDatesSection": "التواريخ",
+  "requestOpenTitle": "طردك منشور"
 }

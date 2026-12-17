@@ -332,6 +332,14 @@ void main() {
           'available_actions': <String>['open_dispute'],
         },
       );
+      final header = find.text('Having a problem?');
+      await tester.scrollUntilVisible(
+        header,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(header);
+      await tester.pumpAndSettle();
       expect(find.text('Open a dispute'), findsOneWidget);
     });
 

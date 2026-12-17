@@ -123,7 +123,9 @@ class _DealPaymentScreenState extends ConsumerState<DealPaymentScreen> {
     _recipientOpened = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.openRecipient(deal.id);
+      // Replace the settled payment: saving the recipient then returns
+      // straight to the delivery screen, not to a stale result page.
+      context.replaceWithRecipient(deal.id);
     });
   }
 
@@ -417,7 +419,10 @@ class _SettledResult extends ConsumerWidget {
           primary: PaymentResultAction(
             label: l.paymentSuccessViewDeliveryAction,
             icon: Icons.arrow_forward_rounded,
-            onPressed: () => context.leavePaymentForDeal(dealId),
+            onPressed: () {
+              refreshVolatileState(ref);
+              context.leavePaymentForDeal(dealId);
+            },
           ),
         ),
       ],
@@ -425,7 +430,7 @@ class _SettledResult extends ConsumerWidget {
   }
 }
 
-class _SenderView extends StatelessWidget {
+class _SenderView extends ConsumerWidget {
   const _SenderView({
     required this.reference,
     required this.order,
@@ -441,7 +446,7 @@ class _SenderView extends StatelessWidget {
   final ValueChanged<CheckoutPhase> onPhaseChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final reference = this.reference;
 
@@ -462,7 +467,10 @@ class _SenderView extends StatelessWidget {
       onPhaseChanged: onPhaseChanged,
       exitAction: PaymentResultAction(
         label: l.paymentSuccessViewDeliveryAction,
-        onPressed: () => context.leavePaymentForDeal(order?.dealId ?? dealId),
+        onPressed: () {
+          refreshVolatileState(ref);
+          context.leavePaymentForDeal(order?.dealId ?? dealId);
+        },
       ),
     );
   }

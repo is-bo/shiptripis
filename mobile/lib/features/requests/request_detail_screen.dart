@@ -1,19 +1,14 @@
 /// One delivery request, as its sender sees it.
 ///
-/// The screen answers two questions in order: *is this actually live?* and
-/// *what do I do next?* A request sitting at `awaiting_deposit` looks posted
-/// but is invisible to every traveller, and that gap is the single most
-/// expensive misunderstanding this surface can create — so the status leads,
-/// the explanation is stated rather than implied, and the primary action is
-/// whatever unblocks it.
+/// The parcel workspace before a traveler is booked: the same identity header
+/// and one-action status card as the delivery screen, the asks sent, then the
+/// details, price and dates folded away. A request that has a deal shows it as
+/// booked and opens the delivery screen instead of pretending it is still
+/// looking for a traveler.
 ///
 /// The traveler's reward is the fixed price frozen when the request was paid
-/// for and posted.
-///
-/// Actions are driven by the server's pricing contract where it is published,
-/// with [RequestStatus] as the fallback while it loads. When the deadline has
-/// passed with no traveler, the sender chooses to extend it or get a full
-/// refund.
+/// for and posted. Every action is the server's pricing contract, falling back
+/// to [RequestStatus] only while it loads.
 library;
 
 import 'package:flutter/material.dart';
@@ -34,10 +29,8 @@ import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/place.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/route.dart';
 import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
-import '../../design/components/tracking.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/delivery_request.dart';
@@ -47,12 +40,14 @@ import '../../domain/payment.dart';
 import '../../domain/pricing.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
+import '../common/next_step.dart';
+import '../common/parcel_context.dart';
 import '../common/status_copy.dart';
 import '../offers/offer_deadline.dart';
 import 'request_dates_sheet.dart';
 import 'request_labels.dart';
 
-final _requestPricingProvider = FutureProvider.autoDispose
+final requestPricingProvider = FutureProvider.autoDispose
     .family<RequestPricing, int>((ref, id) async {
       return ref
           .watch(requestRepositoryProvider)
@@ -154,27 +149,43 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     );
     if (updated != true || !mounted) return;
     refreshVolatileState(ref);
-    ref.invalidate(_requestPricingProvider(request.id));
+    ref.invalidate(requestPricingProvider(request.id));
     AppSnack.success(context, L.of(context).updateParcelDone);
+  }
+
+  static String _parcelName(L l, DeliveryRequest request) {
+    final title = request.title.trim();
+    if (title.isNotEmpty) return title;
+    return itemCategoryLabel(l, request.category);
+  }
+
+  static String? _firstName(String? name) {
+    final trimmed = (name ?? '').trim();
+    if (trimmed.isEmpty) return null;
+    return trimmed.split(RegExp(r'\s+')).first;
   }
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
     final request = ref.watch(requestDetailProvider(widget.requestId));
+    final data = request.value;
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.requestDetailTitle, showBack: true),
+      topBar: AppTopBar(
+        title: data == null ? l.requestDetailTitle : _parcelName(l, data),
+        showBack: true,
+      ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(requestDetailProvider(widget.requestId));
-          ref.invalidate(_requestPricingProvider(widget.requestId));
+          ref.invalidate(requestPricingProvider(widget.requestId));
         },
         child: AsyncView<DeliveryRequest>(
           value: request,
           onRetry: () {
             ref.invalidate(requestDetailProvider(widget.requestId));
-            ref.invalidate(_requestPricingProvider(widget.requestId));
+            ref.invalidate(requestPricingProvider(widget.requestId));
           },
           loading: () => ListView(
             padding: AppScrollPadding.page(context),
@@ -183,141 +194,347 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
           data: (data) => _body(context, l, data),
         ),
       ),
-      footer: request.value == null
-          ? null
-          : _footer(context, l, request.value!),
     );
   }
 
   Widget _body(BuildContext context, L l, DeliveryRequest request) {
     final locale = Localizations.localeOf(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-    final status = requestStatusCopy(context, request.status);
-    final pricing = ref
-        .watch(_requestPricingProvider(request.id))
-        .asData
-        ?.value;
-
+    final pricing = ref.watch(requestPricingProvider(request.id)).asData?.value;
+    final deadlinePassed =
+        request.status == RequestStatus.open &&
+        (pricing != null ? pricing.deadlinePassed : request.deadlinePassed);
+    final bookedByStatus = switch (request.status) {
+      RequestStatus.matched ||
+      RequestStatus.inTransit ||
+      RequestStatus.delivered ||
+      RequestStatus.completed => true,
+      _ => false,
+    };
+    Match? dealMatch;
+    if (bookedByStatus) {
+      final matches = ref.watch(matchesProvider).value ?? const <Match>[];
+      for (final match in matches) {
+        if (match.parcelId == request.id && match.hasDeal) {
+          dealMatch = match;
+          break;
+        }
+      }
+    }
+    final booked = bookedByStatus || dealMatch != null;
+    final travelerName = dealMatch == null
+        ? null
+        : _firstName(dealMatch.travelerName);
     final pickup = request.pickupLocation;
     final delivery = request.deliveryLocation;
-    final pickupZone = request.pickupPlace?.timeZone;
-    final deliveryZone = request.deliveryPlace?.timeZone;
-    final reward = request.travelerReward;
-    final declared = request.declaredValue;
+    final hasRoute = requestHasRoute(request);
 
     return ListView(
-      padding: request.status.isFinished
-          ? AppScrollPadding.page(context)
-          : AppScrollPadding.pageWithFooter(context),
+      padding: AppScrollPadding.page(context),
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: AppSpace.md,
-          runSpacing: AppSpace.sm,
-          children: [
-            Text(request.title, style: text.headlineSmall),
-            StatusPill(
-              label: status.label,
-              tone: status.tone,
-              icon: status.icon,
-              semanticPrefix: l.a11yStatusPrefix,
-            ),
-          ],
+        ParcelContextHeader(
+          perspective: Perspective.sending,
+          title: _parcelName(l, request),
+          category: request.category,
+          fromLabel: hasRoute ? requestPickupLabel(l, request) : null,
+          toLabel: hasRoute ? requestDeliveryLabel(l, request) : null,
+          routeMissingLabel: hasRoute ? null : l.requestRouteNotRecorded,
+          weightKg: request.actualWeightKg,
+          counterpartyName: travelerName,
+          trackingNumber: request.trackingNumber,
         ),
         const SizedBox(height: AppSpace.lg),
 
-        if (request.trackingNumber != null) ...[
-          TrackingNumberView(number: request.trackingNumber),
-          const SizedBox(height: AppSpace.lg),
-        ],
+        _RequestStatusCard(
+          request: request,
+          pricing: pricing,
+          deadlinePassed: deadlinePassed,
+          booked: booked,
+          dealMatch: dealMatch,
+          travelerName: travelerName,
+          deliveryZone: request.deliveryPlace?.timeZone,
+          onExtend: () => _extendDeadline(request),
+          onRefund: pricing == null ? null : () => _refund(request, pricing),
+        ),
 
         if (_blockedNotice != null) ...[
+          const SizedBox(height: AppSpace.lg),
           InfoNotice(
             title: l.cancelNotAllowedTitle,
             message: _blockedNotice!,
             tone: StatusTone.waiting,
             icon: Icons.info_outline_rounded,
           ),
-          const SizedBox(height: AppSpace.lg),
-        ],
-
-        if (pricing != null && pricing.deadlinePassed) ...[
-          _DeadlinePassedCard(
-            pricing: pricing,
-            zone: deliveryZone,
-            onExtend: () => _extendDeadline(request),
-            onRefund: () => _refund(request, pricing),
-          ),
-          const SizedBox(height: AppSpace.lg),
-        ],
-
-        if (request.status == RequestStatus.awaitingDeposit) ...[
-          InfoNotice(
-            title: l.requestNotPublishedTitle,
-            message: l.requestAwaitingDepositNotice,
-            tone: StatusTone.action,
-            icon: Icons.visibility_off_outlined,
-          ),
-          const SizedBox(height: AppSpace.lg),
         ],
 
         if (request.isTargeted) ...[
+          const SizedBox(height: AppSpace.lg),
           InfoNotice(
             message: l.requestTargetedNotice,
             icon: Icons.person_outline_rounded,
           ),
-          const SizedBox(height: AppSpace.lg),
         ],
 
-        SectionHeader(title: l.requestRouteSection),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // The route is the two canonical places (J7B). It used to be
-              // drawn from the optional meeting points, which most requests
-              // do not have, so the card rendered empty.
-              if (requestHasRoute(request))
-                RouteSummary(
-                  from: requestPickupLabel(l, request),
-                  to: requestDeliveryLabel(l, request),
-                  style: text.titleMedium,
-                )
-              else
-                Text(
-                  l.requestRouteNotRecorded,
-                  style: text.bodyMedium?.copyWith(color: c.textSecondary),
-                ),
-              // The meeting points, when the sender chose them, are detail
-              // inside the route rather than the route itself.
-              if (pickup != null || delivery != null)
-                const SizedBox(height: AppSpace.md),
-              if (pickup != null)
-                DetailRow(
-                  label: l.requestPickupLocation,
-                  value: Text(_placeLabel(pickup), textAlign: TextAlign.end),
-                ),
-              if (delivery != null)
-                DetailRow(
-                  label: l.requestDeliveryLocation,
-                  value: Text(_placeLabel(delivery), textAlign: TextAlign.end),
-                ),
-              if (pickup != null && !pickup.isExact) ...[
-                const SizedBox(height: AppSpace.sm),
-                Text(
-                  l.locationHiddenUntilFunded,
-                  style: text.bodySmall?.copyWith(color: c.textTertiary),
-                ),
-              ],
-            ],
+        if (request.status != RequestStatus.awaitingDeposit && !booked) ...[
+          const SizedBox(height: AppSpace.lg),
+          _MatchesSection(requestId: request.id),
+        ],
+
+        const SizedBox(height: AppSpace.lg),
+        ParcelCollapsibleSection(
+          title: l.dealParcelDetails,
+          child: _ParcelDetails(
+            request: request,
+            pickup: pickup,
+            delivery: delivery,
           ),
         ),
-        const SizedBox(height: AppSpace.lg),
+        ParcelCollapsibleSection(
+          title: l.requestPriceSection,
+          child: _PriceSection(
+            request: request,
+            pricing: pricing,
+            canBoost:
+                !booked &&
+                !deadlinePassed &&
+                request.status != RequestStatus.awaitingDeposit,
+          ),
+        ),
+        ParcelCollapsibleSection(
+          title: l.requestDatesSection,
+          child: _DatesSection(
+            request: request,
+            pickupZone: request.pickupPlace?.timeZone,
+            deliveryZone: request.deliveryPlace?.timeZone,
+            locale: locale,
+          ),
+        ),
 
-        SectionHeader(title: l.requestParcelSection),
-        AppCard(
+        if (pricing?.actions.canCancel ??
+            request.status.isCancellableAsRequest) ...[
+          const SizedBox(height: AppSpace.md),
+          AppButton(
+            label: l.requestCancelAction,
+            variant: AppButtonVariant.destructive,
+            icon: Icons.cancel_outlined,
+            isLoading: _cancelling,
+            onPressed: () => _cancel(request),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _RequestStatusCard extends StatelessWidget {
+  const _RequestStatusCard({
+    required this.request,
+    required this.pricing,
+    required this.deadlinePassed,
+    required this.booked,
+    required this.dealMatch,
+    required this.travelerName,
+    required this.deliveryZone,
+    required this.onExtend,
+    required this.onRefund,
+  });
+
+  final DeliveryRequest request;
+  final RequestPricing? pricing;
+  final bool deadlinePassed;
+  final bool booked;
+  final Match? dealMatch;
+  final String? travelerName;
+  final String? deliveryZone;
+  final VoidCallback onExtend;
+  final VoidCallback? onRefund;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
+    final baseCopy = requestStatusCopy(context, request.status);
+
+    StatusCopy pill = baseCopy;
+    String title = baseCopy.label;
+    String? explanation;
+    Widget? action;
+    var tone = baseCopy.tone;
+
+    if (booked) {
+      title = travelerName == null
+          ? baseCopy.label
+          : l.requestBookedWith(travelerName!);
+      explanation = l.requestBookedExplain;
+      final dealId = dealMatch?.dealId;
+      if (dealId != null) {
+        action = AppButton(
+          label: l.paymentSuccessViewDeliveryAction,
+          icon: Icons.arrow_forward_rounded,
+          onPressed: () => context.openDeal(dealId),
+        );
+      }
+    } else if (request.status == RequestStatus.awaitingDeposit) {
+      title = l.requestNotPublishedTitle;
+      explanation = l.requestAwaitingDepositNotice;
+      tone = StatusTone.action;
+      if (pricing?.actions.canPay != false) {
+        action = _PostingPaymentButton(requestId: request.id);
+      }
+    } else if (deadlinePassed) {
+      pill = StatusCopy(
+        label: l.parcelStatusDeadlinePassed,
+        tone: StatusTone.waiting,
+        icon: Icons.timer_off_rounded,
+      );
+      title = l.requestDeadlinePassedTitle;
+      tone = StatusTone.waiting;
+      final autoRefundAt = pricing?.autoRefundAt;
+      if (autoRefundAt != null) {
+        explanation = l.requestDeadlineAutoRefund(
+          LocaleFormats.dateTime(locale, autoRefundAt, zone: deliveryZone),
+        );
+      }
+      if (pricing != null) {
+        action = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppButton(
+              label: l.requestExtendDeadlineAction,
+              icon: Icons.event_repeat_rounded,
+              onPressed: pricing!.actions.canExtendDeadline ? onExtend : null,
+            ),
+            const SizedBox(height: AppSpace.sm),
+            AppButton(
+              label: l.requestFullRefundAction,
+              variant: AppButtonVariant.secondary,
+              icon: Icons.undo_rounded,
+              onPressed: pricing!.actions.canCancel && onRefund != null
+                  ? onRefund
+                  : null,
+            ),
+          ],
+        );
+      }
+    } else if (request.status == RequestStatus.open) {
+      title = l.requestOpenTitle;
+      explanation = l.requestOpenExplain;
+      action = AppButton(
+        label: l.requestFindTravelers,
+        icon: Icons.travel_explore_rounded,
+        onPressed: () => context.openDiscovery(request.id),
+      );
+    }
+
+    return AppCard(
+      accent: tone,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StatusPill(
+            label: pill.label,
+            tone: pill.tone,
+            icon: pill.icon,
+            semanticPrefix: l.a11yStatusPrefix,
+          ),
+          const SizedBox(height: AppSpace.md),
+          Text(
+            title,
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (explanation != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              explanation,
+              style: text.bodyMedium?.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ],
+          if (action != null) ...[const SizedBox(height: AppSpace.lg), action],
+        ],
+      ),
+    );
+  }
+}
+
+class _PostingPaymentButton extends ConsumerWidget {
+  const _PostingPaymentButton({required this.requestId});
+
+  final int requestId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final payment = ref.watch(postingPaymentProvider(requestId)).asData?.value;
+    final order = payment?.order;
+    final resumable = order?.checkoutState == CheckoutState.resumable;
+    final amount =
+        order?.outstanding ?? order?.amount ?? payment?.price?.senderTotal;
+    return AppButton(
+      label: resumable
+          ? l.paymentContinueAction
+          : amount != null
+          ? l.postingPaymentPayAction(amount.format(locale))
+          : l.postingPaymentPayActionGeneric,
+      icon: Icons.account_balance_wallet_rounded,
+      onPressed: () => context.openPostingPayment(requestId),
+    );
+  }
+}
+
+class _ParcelDetails extends StatelessWidget {
+  const _ParcelDetails({
+    required this.request,
+    required this.pickup,
+    required this.delivery,
+  });
+
+  final DeliveryRequest request;
+  final AppLocation? pickup;
+  final AppLocation? delivery;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    final c = context.colors;
+    final declared = request.declaredValue;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (pickup != null || delivery != null) ...[
+          AppInsetGroup(
+            child: Column(
+              children: [
+                if (pickup != null)
+                  DetailRow(
+                    label: l.requestPickupLocation,
+                    value: Text(_placeLabel(pickup!)),
+                  ),
+                if (delivery != null)
+                  DetailRow(
+                    label: l.requestDeliveryLocation,
+                    value: Text(_placeLabel(delivery!)),
+                  ),
+                if (pickup != null && !pickup!.isExact) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      l.locationHiddenUntilFunded,
+                      style: text.bodySmall?.copyWith(color: c.textTertiary),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        AppInsetGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -391,278 +608,227 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpace.lg),
-
-        SectionHeader(title: l.requestTimingSection),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (request.readyWindowStart != null &&
-                  request.readyWindowEnd != null)
-                DetailRow(
-                  label: l.requestReadyWindow,
-                  value: _LocalTime(
-                    value: LocaleFormats.range(
-                      locale,
-                      request.readyWindowStart!,
-                      request.readyWindowEnd!,
-                      zone: pickupZone,
-                    ),
-                    city: request.pickupPlace == null
-                        ? ''
-                        : placeLabel(request.pickupPlace!),
-                    differs:
-                        pickupZone != null &&
-                        PlaceClock.differsFromDevice(
-                          pickupZone,
-                          request.readyWindowStart!,
-                        ),
-                  ),
-                ),
-              if (request.deadlineAt != null)
-                DetailRow(
-                  label: l.requestDeadline,
-                  value: _LocalTime(
-                    value: LocaleFormats.dateTime(
-                      locale,
-                      request.deadlineAt!,
-                      zone: deliveryZone,
-                    ),
-                    city: request.deliveryPlace == null
-                        ? ''
-                        : placeLabel(request.deliveryPlace!),
-                    differs:
-                        deliveryZone != null &&
-                        PlaceClock.differsFromDevice(
-                          deliveryZone,
-                          request.deadlineAt!,
-                        ),
-                  ),
-                  emphasise: request.isExpired,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.lg),
-
-        if (reward != null) ...[
-          SectionHeader(title: l.requestTravelerReward),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                MoneyHero(
-                  amount: reward,
-                  label: l.requestTravelerReward,
-                  caption: l.requestFixedPriceCaption,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.lg),
-        ],
-
-        // Unpaid, the request is invisible to travellers: Boost is bought for
-        // a live request, so it waits for the posting payment.
-        if (request.status != RequestStatus.awaitingDeposit)
-          Builder(
-            builder: (context) {
-              final boostAmount = pricing?.boost.amount ?? request.boostEur;
-              final isBoosted = boostAmount != null && boostAmount.isPositive;
-              final canEditBoost = pricing?.actions.canEditBoost ?? false;
-
-              if (!isBoosted && !canEditBoost) return const SizedBox.shrink();
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SectionHeader(title: l.boostSectionTitle),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (isBoosted) ...[
-                          // "Active Boost: €5.00" and a pill that repeats the
-                          // section title do not fit side by side in any of the
-                          // three languages — this row overflowed by 211 points
-                          // in English at 411 wide. The amount is the sentence
-                          // worth reading, so it takes the room and wraps; the
-                          // pill keeps its natural width.
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  l.boostCurrentActive(
-                                    boostAmount.format(locale),
-                                  ),
-                                  style: text.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: c.brandInk,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpace.sm),
-                              StatusPill(
-                                label: l.boostSectionTitle,
-                                tone: StatusTone.good,
-                                icon: Icons.rocket_launch_rounded,
-                                compact: true,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            l.boostExplainer,
-                            style: text.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            l.boostPaidWhenAccepted,
-                            style: text.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.md),
-                        ] else ...[
-                          // Boost is no longer offered while the request is
-                          // being written (J7A), so this card is the first time
-                          // the sender meets it. It says why it is appearing
-                          // now — the request is live — rather than assuming
-                          // they turned it down earlier.
-                          Text(
-                            l.boostPostPublicationOnly,
-                            style: text.bodyMedium,
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            l.boostExplainer,
-                            style: text.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            l.boostPaidWhenAccepted,
-                            style: text.bodySmall?.copyWith(
-                              color: c.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.md),
-                        ],
-                        if (canEditBoost)
-                          AppButton(
-                            label: isBoosted
-                                ? l.boostEditAction
-                                : l.boostAddAction,
-                            variant: isBoosted
-                                ? AppButtonVariant.secondary
-                                : AppButtonVariant.primary,
-                            icon: Icons.rocket_launch_outlined,
-                            onPressed: () => context.pushNamed(
-                              Routes.requestBoost,
-                              pathParameters: {'id': '${request.id}'},
-                            ),
-                          )
-                        else if (isBoosted)
-                          Text(
-                            l.boostNotEditable,
-                            style: text.bodySmall?.copyWith(
-                              color: c.textTertiary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.lg),
-                ],
-              );
-            },
-          ),
-
-        if (request.status != RequestStatus.awaitingDeposit)
-          _MatchesSection(requestId: request.id),
-
-        if (pricing?.actions.canCancel ??
-            request.status.isCancellableAsRequest) ...[
-          const SizedBox(height: AppSpace.xxl),
-          AppButton(
-            label: l.requestCancelAction,
-            variant: AppButtonVariant.destructive,
-            icon: Icons.cancel_outlined,
-            isLoading: _cancelling,
-            onPressed: () => _cancel(request),
-          ),
-        ],
       ],
     );
   }
 
-  Widget? _footer(BuildContext context, L l, DeliveryRequest request) {
-    final pricing = ref
-        .watch(_requestPricingProvider(widget.requestId))
-        .asData
-        ?.value;
-    return switch (request.status) {
-      RequestStatus.awaitingDeposit =>
-        pricing?.actions.canPay == false
-            ? null
-            : _paymentFooter(context, l, request),
-      // Past its deadline the request is the sender's choice (the card above),
-      // not something travelers can still match or a Boost can help.
-      RequestStatus.open when pricing?.deadlinePassed ?? false => null,
-      RequestStatus.open => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppButton(
-            label: l.requestFindTravelers,
-            icon: Icons.travel_explore_rounded,
-            onPressed: () => context.openDiscovery(request.id),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          // The post-publication entry point, and after J7A the *only* one:
-          // a sender who wants their parcel looked at harder never meets
-          // Boost until the request is open. It stays in the footer beside
-          // Find travelers rather than only in the card above, which scrolls
-          // away — this is where the sender is when they decide the request
-          // is not moving.
-          AppButton(
-            label: request.isBoosted ? l.boostEditAction : l.boostAddAction,
-            variant: AppButtonVariant.secondary,
-            icon: Icons.rocket_launch_outlined,
-            onPressed: () => context.openBoost(request.id),
-          ),
-        ],
-      ),
-      _ => null,
-    };
-  }
+  static String _placeLabel(AppLocation place) =>
+      place.isExact ? place.displayLabel : place.coarseLabel;
+}
 
-  /// Unpaid requests only: a sender who already started paying is told to
-  /// continue that payment rather than start one.
-  Widget _paymentFooter(BuildContext context, L l, DeliveryRequest request) {
+class _PriceSection extends StatelessWidget {
+  const _PriceSection({
+    required this.request,
+    required this.pricing,
+    required this.canBoost,
+  });
+
+  final DeliveryRequest request;
+  final RequestPricing? pricing;
+  final bool canBoost;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
     final locale = Localizations.localeOf(context);
-    final payment = ref.watch(postingPaymentProvider(request.id)).asData?.value;
-    final order = payment?.order;
-    final resumable = order?.checkoutState == CheckoutState.resumable;
-    final amount =
-        order?.outstanding ?? order?.amount ?? payment?.price?.senderTotal;
-    return AppButton(
-      label: resumable
-          ? l.paymentContinueAction
-          : amount != null
-          ? l.postingPaymentPayAction(amount.format(locale))
-          : l.postingPaymentPayActionGeneric,
-      icon: Icons.account_balance_wallet_rounded,
-      onPressed: () => context.openPostingPayment(request.id),
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final price = pricing?.price;
+    final reward = request.travelerReward ?? price?.travelerReward;
+    final boostAmount = pricing?.boost.amount ?? request.boostEur;
+    final isBoosted = boostAmount != null && boostAmount.isPositive;
+    final canEditBoost = canBoost && (pricing?.actions.canEditBoost ?? false);
+
+    final children = <Widget>[];
+    if (reward != null) {
+      children.add(
+        AppCard(
+          child: MoneyHero(
+            amount: reward,
+            label: l.requestTravelerReward,
+            caption: l.requestFixedPriceCaption,
+          ),
+        ),
+      );
+    }
+    if (price != null) {
+      if (children.isNotEmpty) {
+        children.add(const SizedBox(height: AppSpace.md));
+      }
+      children.add(
+        MoneyBreakdown(
+          title: l.moneyBreakdownTitle,
+          lines: [
+            MoneyLine(
+              label: l.moneyTravelerReceives,
+              amount: price.travelerReward,
+            ),
+            MoneyLine(label: l.moneyPlatformFee, amount: price.platformFee),
+            MoneyLine.total(label: l.moneyYouPay, amount: price.senderTotal),
+          ],
+        ),
+      );
+    }
+    if (canBoost && (isBoosted || canEditBoost)) {
+      if (children.isNotEmpty) {
+        children.add(const SizedBox(height: AppSpace.lg));
+      }
+      children.add(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l.boostSectionTitle,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isBoosted) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l.boostCurrentActive(boostAmount.format(locale)),
+                            style: text.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: c.brandInk,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                        StatusPill(
+                          label: l.boostSectionTitle,
+                          tone: StatusTone.good,
+                          icon: Icons.rocket_launch_rounded,
+                          compact: true,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      l.boostExplainer,
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      l.boostPaidWhenAccepted,
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                  ] else ...[
+                    Text(l.boostPostPublicationOnly, style: text.bodyMedium),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      l.boostExplainer,
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      l.boostPaidWhenAccepted,
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                  ],
+                  if (canEditBoost)
+                    AppButton(
+                      label: isBoosted ? l.boostEditAction : l.boostAddAction,
+                      variant: isBoosted
+                          ? AppButtonVariant.secondary
+                          : AppButtonVariant.primary,
+                      icon: Icons.rocket_launch_outlined,
+                      onPressed: () => context.openBoost(request.id),
+                    )
+                  else if (isBoosted)
+                    Text(
+                      l.boostNotEditable,
+                      style: text.bodySmall?.copyWith(color: c.textTertiary),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     );
   }
+}
 
-  String _placeLabel(AppLocation place) =>
-      place.isExact ? place.displayLabel : place.coarseLabel;
+class _DatesSection extends StatelessWidget {
+  const _DatesSection({
+    required this.request,
+    required this.pickupZone,
+    required this.deliveryZone,
+    required this.locale,
+  });
+
+  final DeliveryRequest request;
+  final String? pickupZone;
+  final String? deliveryZone;
+  final Locale locale;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return AppInsetGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (request.readyWindowStart != null &&
+              request.readyWindowEnd != null)
+            DetailRow(
+              label: l.requestReadyWindow,
+              value: _LocalTime(
+                value: LocaleFormats.range(
+                  locale,
+                  request.readyWindowStart!,
+                  request.readyWindowEnd!,
+                  zone: pickupZone,
+                ),
+                city: request.pickupPlace == null
+                    ? ''
+                    : placeLabel(request.pickupPlace!),
+                differs:
+                    pickupZone != null &&
+                    PlaceClock.differsFromDevice(
+                      pickupZone!,
+                      request.readyWindowStart!,
+                    ),
+              ),
+            ),
+          if (request.deadlineAt != null)
+            DetailRow(
+              label: l.requestDeadline,
+              value: _LocalTime(
+                value: LocaleFormats.dateTime(
+                  locale,
+                  request.deadlineAt!,
+                  zone: deliveryZone,
+                ),
+                city: request.deliveryPlace == null
+                    ? ''
+                    : placeLabel(request.deliveryPlace!),
+                differs:
+                    deliveryZone != null &&
+                    PlaceClock.differsFromDevice(
+                      deliveryZone!,
+                      request.deadlineAt!,
+                    ),
+              ),
+              emphasise: request.isExpired,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -739,73 +905,91 @@ class _MatchRow extends StatelessWidget {
     final offer = match.latestOffer;
     final awaitsMe = match.awaitsViewer(viewerId);
     final copy = offer == null ? null : offerStatusCopy(context, offer.status);
+    final waitingOnTraveler =
+        offer != null &&
+        offer.status == OfferStatus.pending &&
+        !awaitsMe &&
+        match.isSender(viewerId);
 
     return AppCard(
       onTap: () => context.openNegotiation(match.id),
       accent: awaitsMe ? StatusTone.action : null,
       semanticLabel: match.counterpartyName(viewerId),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppAvatar(
-            initials: initialsFor(match.counterpartyName(viewerId)),
-            name: match.counterpartyName(viewerId),
-            photo: match.counterpartyPhoto(viewerId),
-            size: 32,
-          ),
-          const SizedBox(width: AppSpace.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+          Row(
+            children: [
+              AppAvatar(
+                initials: initialsFor(match.counterpartyName(viewerId)),
+                name: match.counterpartyName(viewerId),
+                photo: match.counterpartyPhoto(viewerId),
+                size: 32,
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Text(
                   match.counterpartyName(viewerId),
                   style: text.titleSmall,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (offer != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  OfferDeadline(offer: offer, viewerId: viewerId, dense: true),
-                ],
-                if (offer?.senderTotal != null) ...[
-                  const SizedBox(height: AppSpace.xs),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l.moneyYouPay,
-                          style: text.bodySmall?.copyWith(
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpace.md),
-                      MoneyText(
-                        offer!.senderTotal!,
-                        semanticPrefix: l.moneyYouPay,
-                        color: c.textSecondary,
-                      ),
-                    ],
+              ),
+            ],
+          ),
+          if (waitingOnTraveler) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              l.parcelStatusWaitingForAnswer(match.counterpartyName(viewerId)),
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ],
+          if (offer != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            OfferDeadline(offer: offer, viewerId: viewerId, dense: true),
+          ],
+          if (offer?.senderTotal != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.moneyYouPay,
+                    style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
-                ],
+                ),
+                const SizedBox(width: AppSpace.md),
+                MoneyText(
+                  offer!.senderTotal!,
+                  semanticPrefix: l.moneyYouPay,
+                  color: c.textSecondary,
+                ),
               ],
             ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          if (awaitsMe)
-            StatusPill(
-              label: l.offerAwaitingYou,
-              tone: StatusTone.action,
-              icon: Icons.reply_rounded,
-              compact: true,
-            )
-          else if (copy != null)
-            StatusPill(
-              label: copy.label,
-              tone: copy.tone,
-              icon: copy.icon,
-              compact: true,
+          ],
+          if (awaitsMe || (copy != null && !waitingOnTraveler)) ...[
+            const SizedBox(height: AppSpace.sm),
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.xs,
+              children: [
+                if (awaitsMe)
+                  StatusPill(
+                    label: l.offerAwaitingYou,
+                    tone: StatusTone.action,
+                    icon: Icons.reply_rounded,
+                    compact: true,
+                  )
+                else
+                  StatusPill(
+                    label: copy!.label,
+                    tone: copy.tone,
+                    icon: copy.icon,
+                    compact: true,
+                  ),
+              ],
             ),
+          ],
         ],
       ),
     );
@@ -916,64 +1100,6 @@ class _ItemPhoto extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Shown at the top of a request whose deadline passed with no traveler:
-/// extend the deadline or get a full refund, with the automatic refund date.
-class _DeadlinePassedCard extends StatelessWidget {
-  const _DeadlinePassedCard({
-    required this.pricing,
-    required this.zone,
-    required this.onExtend,
-    required this.onRefund,
-  });
-
-  final RequestPricing pricing;
-  final String? zone;
-  final VoidCallback onExtend;
-  final VoidCallback onRefund;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final text = Theme.of(context).textTheme;
-    final autoRefundAt = pricing.autoRefundAt;
-    return AppCard(
-      accent: StatusTone.waiting,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l.requestDeadlinePassedTitle,
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          if (autoRefundAt != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              l.requestDeadlineAutoRefund(
-                LocaleFormats.dateTime(locale, autoRefundAt, zone: zone),
-              ),
-              style: text.bodyMedium,
-            ),
-          ],
-          const SizedBox(height: AppSpace.md),
-          AppButton(
-            label: l.requestExtendDeadlineAction,
-            icon: Icons.event_repeat_rounded,
-            onPressed: pricing.actions.canExtendDeadline ? onExtend : null,
-          ),
-          const SizedBox(height: AppSpace.sm),
-          AppButton(
-            label: l.requestFullRefundAction,
-            variant: AppButtonVariant.secondary,
-            icon: Icons.undo_rounded,
-            onPressed: pricing.actions.canCancel ? onRefund : null,
-          ),
-        ],
       ),
     );
   }

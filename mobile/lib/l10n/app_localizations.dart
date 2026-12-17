@@ -4959,24 +4959,6 @@ abstract class L {
   /// **'Your request'**
   String get requestDetailTitle;
 
-  /// No description provided for @requestParcelSection.
-  ///
-  /// In en, this message translates to:
-  /// **'The parcel'**
-  String get requestParcelSection;
-
-  /// No description provided for @requestTimingSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Timing'**
-  String get requestTimingSection;
-
-  /// No description provided for @requestRouteSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Route'**
-  String get requestRouteSection;
-
   /// No description provided for @requestRouteNotRecorded.
   ///
   /// In en, this message translates to:
@@ -9839,7 +9821,7 @@ abstract class L {
   /// No description provided for @trackingSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Times on each city\'s clock. Only the recipient\'s code marks it delivered.'**
+  /// **'Reported by your traveler, not GPS. Times on each city\'s clock. Only the recipient\'s code marks it delivered.'**
   String get trackingSubtitle;
 
   /// No description provided for @trackingTitleTraveler.
@@ -9853,12 +9835,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.'**
   String get trackingSubtitleTraveler;
-
-  /// No description provided for @trackingUpdateTrip.
-  ///
-  /// In en, this message translates to:
-  /// **'Update your trip'**
-  String get trackingUpdateTrip;
 
   /// No description provided for @notificationProgressReported.
   ///
@@ -13111,6 +13087,138 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Paused'**
   String get journeyStatusPaused;
+
+  /// No description provided for @parcelContextSender.
+  ///
+  /// In en, this message translates to:
+  /// **'Sender: {name}'**
+  String parcelContextSender(String name);
+
+  /// No description provided for @dealViewTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'View trip'**
+  String get dealViewTrip;
+
+  /// No description provided for @dealViewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get dealViewProfile;
+
+  /// No description provided for @dealDeliveryConfirmationOpensAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery confirmation opens at {time}'**
+  String dealDeliveryConfirmationOpensAt(String time);
+
+  /// No description provided for @dealAwaitingTravelerUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting an update from your traveler'**
+  String get dealAwaitingTravelerUpdate;
+
+  /// No description provided for @dealExplainPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the payment to continue this delivery.'**
+  String get dealExplainPay;
+
+  /// No description provided for @dealExplainMeetTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Show your pickup code only when you hand over the parcel.'**
+  String get dealExplainMeetTraveler;
+
+  /// No description provided for @dealExplainInTransit.
+  ///
+  /// In en, this message translates to:
+  /// **'The parcel is with the traveler.'**
+  String get dealExplainInTransit;
+
+  /// No description provided for @dealExplainLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup is confirmed. The delivery code unlocks 30 minutes after pickup.'**
+  String get dealExplainLocked;
+
+  /// No description provided for @dealExplainCarrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the parcel with you and hand it to the recipient.'**
+  String get dealExplainCarrying;
+
+  /// No description provided for @dealExplainCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This delivery is complete.'**
+  String get dealExplainCompleted;
+
+  /// No description provided for @dealExplainClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This delivery is closed.'**
+  String get dealExplainClosed;
+
+  /// No description provided for @dealExplainOpenProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'A problem has been reported on this delivery. Follow it below.'**
+  String get dealExplainOpenProblem;
+
+  /// No description provided for @dealHavingProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Having a problem?'**
+  String get dealHavingProblem;
+
+  /// No description provided for @dealParcelDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel details'**
+  String get dealParcelDetails;
+
+  /// No description provided for @recipientSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient'**
+  String get recipientSectionTitle;
+
+  /// No description provided for @requestBookedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked with {name}'**
+  String requestBookedWith(String name);
+
+  /// No description provided for @requestOpenExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel is visible to travelers who fit this route.'**
+  String get requestOpenExplain;
+
+  /// No description provided for @requestBookedExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is protected. Follow the delivery for pickup, transit and delivery updates.'**
+  String get requestBookedExplain;
+
+  /// No description provided for @requestPriceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Price'**
+  String get requestPriceSection;
+
+  /// No description provided for @requestDatesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Dates'**
+  String get requestDatesSection;
+
+  /// No description provided for @requestOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel is live'**
+  String get requestOpenTitle;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

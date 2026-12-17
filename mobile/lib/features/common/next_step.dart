@@ -73,7 +73,9 @@ DealNextStep dealNextStep(Deal deal, int viewerId) {
       ? Perspective.sending
       : Perspective.carrying;
   final sending = perspective == Perspective.sending;
-  final flags = deal.attention;
+  // A list row publishes the flags directly; a detail read carries the
+  // handover and rating blocks those flags are computed from.
+  final flags = deal.attention ?? _detailPermissions(deal);
   final status = deal.status;
 
   DealNextStep step(DeliveryStage stage, [NextAction? action]) =>
@@ -128,6 +130,19 @@ DealNextStep dealNextStep(Deal deal, int viewerId) {
   return step(
     DeliveryStage.delivered,
     (flags?.canRate ?? false) ? NextAction.rate : null,
+  );
+}
+
+DealAttentionFlags? _detailPermissions(Deal deal) {
+  final handover = deal.handover;
+  final ratings = deal.ratings;
+  if (handover == null && ratings == null) return null;
+  return DealAttentionFlags(
+    canRevealPickupCode: handover?.canRevealPickupCode ?? false,
+    canSubmitPickupCode: handover?.canSubmitPickupCode ?? false,
+    canRevealDeliveryCode: handover?.canRevealDeliveryCode ?? false,
+    canSubmitDeliveryCode: handover?.canSubmitDeliveryCode ?? false,
+    canRate: ratings?.canRate ?? false,
   );
 }
 

@@ -24,6 +24,19 @@ String trackingModeLabel(L l, TransportMode mode) => switch (mode) {
   TransportMode.unknown => l.routeTitle,
 };
 
+/// Whether a pending step's time has passed with no report, using the same
+/// server states and clock as [trackingEventNotes].
+bool trackingHasDueStep(List<TrackingLeg> tracking, DateTime now) {
+  for (final leg in tracking) {
+    for (final event in leg.events) {
+      if (event.state != ProgressEventState.pending) continue;
+      final due = event.expectedAt ?? event.scheduledAt;
+      if (due != null && !due.isAfter(now)) return true;
+    }
+  }
+  return false;
+}
+
 class TrackingCard extends StatelessWidget {
   const TrackingCard({
     required this.route,

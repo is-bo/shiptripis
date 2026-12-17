@@ -2847,15 +2847,6 @@ class LFr extends L {
   String get requestDetailTitle => 'Votre demande';
 
   @override
-  String get requestParcelSection => 'Le colis';
-
-  @override
-  String get requestTimingSection => 'Horaires';
-
-  @override
-  String get requestRouteSection => 'Trajet';
-
-  @override
   String get requestRouteNotRecorded => 'Trajet non enregistré';
 
   @override
@@ -5764,7 +5755,7 @@ class LFr extends L {
 
   @override
   String get trackingSubtitle =>
-      'Heures locales de chaque ville. Seul le code du destinataire marque la livraison.';
+      'Signalé par votre voyageur, pas par GPS. Heures locales de chaque ville. Seul le code du destinataire marque la livraison.';
 
   @override
   String get trackingTitleTraveler => 'Le colis que vous transportez';
@@ -5772,9 +5763,6 @@ class LFr extends L {
   @override
   String get trackingSubtitleTraveler =>
       'Heures locales de chaque ville. Saisissez le code du destinataire à la livraison pour marquer le colis comme livré.';
-
-  @override
-  String get trackingUpdateTrip => 'Mettre à jour votre trajet';
 
   @override
   String get notificationProgressReported => 'Nouvelle de votre voyageur';
@@ -7795,4 +7783,85 @@ class LFr extends L {
 
   @override
   String get journeyStatusPaused => 'En pause';
+
+  @override
+  String parcelContextSender(String name) {
+    return 'Expéditeur : $name';
+  }
+
+  @override
+  String get dealViewTrip => 'Voir le trajet';
+
+  @override
+  String get dealViewProfile => 'Voir le profil';
+
+  @override
+  String dealDeliveryConfirmationOpensAt(String time) {
+    return 'La confirmation de livraison ouvre à $time';
+  }
+
+  @override
+  String get dealAwaitingTravelerUpdate =>
+      'En attente d’une mise à jour de votre voyageur';
+
+  @override
+  String get dealExplainPay =>
+      'Terminez le paiement pour poursuivre cette livraison.';
+
+  @override
+  String get dealExplainMeetTraveler =>
+      'N’affichez votre code de remise qu’au moment de remettre le colis.';
+
+  @override
+  String get dealExplainInTransit =>
+      'Le colis est entre les mains du voyageur.';
+
+  @override
+  String get dealExplainLocked =>
+      'Récupération confirmée. Le code de livraison se déverrouille 30 minutes après.';
+
+  @override
+  String get dealExplainCarrying =>
+      'Gardez le colis avec vous et remettez-le au destinataire.';
+
+  @override
+  String get dealExplainCompleted => 'Cette livraison est terminée.';
+
+  @override
+  String get dealExplainClosed => 'Cette livraison est clôturée.';
+
+  @override
+  String get dealExplainOpenProblem =>
+      'Un problème a été signalé sur cette livraison. Suivez-le ci-dessous.';
+
+  @override
+  String get dealHavingProblem => 'Un problème ?';
+
+  @override
+  String get dealParcelDetails => 'Détails du colis';
+
+  @override
+  String get recipientSectionTitle => 'Destinataire';
+
+  @override
+  String requestBookedWith(String name) {
+    return 'Réservé avec $name';
+  }
+
+  @override
+  String get requestOpenExplain =>
+      'Votre colis est visible par les voyageurs qui font ce trajet.';
+
+  @override
+  String get requestBookedExplain =>
+      'Votre paiement est protégé. Suivez la livraison pour la récupération, le trajet et la livraison.';
+
+  @override
+  String get requestPriceSection => 'Prix';
+
+  @override
+  String get requestDatesSection => 'Dates';
+
+  @override
+  String get requestOpenTitle => 'Votre colis est en ligne';
 }

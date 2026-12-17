@@ -111,8 +111,10 @@ def _party_deals(user_id: int):
             "delivery_request__delivery_location",
             "sender",
             "sender__profile_photo",
+            "sender__public_profile",
             "traveler",
             "traveler__profile_photo",
+            "traveler__public_profile",
         )
         .annotate(
             applied_pickup_shift=applied_pickup_shift(),

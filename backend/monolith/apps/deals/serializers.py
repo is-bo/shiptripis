@@ -38,6 +38,65 @@ from .recipient import recipient_projection
 from .timeline import deal_timeline
 
 
+def _viewer_for(serializer_context) -> object | None:
+    request = serializer_context.get("request")
+    return getattr(request, "user", None)
+
+
+def deal_counterparty(deal: Deal, viewer) -> dict:
+    """The other party, as either projection may name them.
+
+    One helper for the list row and the detail. A visible public profile id is
+    included only when that member opted in and the profile is not hidden, so
+    the client can link to it without guessing.
+    """
+
+    viewer_id = getattr(viewer, "id", None)
+    member = deal.traveler if viewer_id == deal.sender_id else deal.sender
+    profile = getattr(member, "public_profile", None)
+    visible_profile = (
+        profile is not None
+        and profile.is_discoverable
+        and profile.hidden_at is None
+        and member.is_active
+        and not member.is_banned
+    )
+    return {
+        "id": member.pk,
+        "name": name_seen_by(viewer, member),
+        "photo": public_photo(member),
+        "public_profile_id": str(profile.public_id) if visible_profile else None,
+    }
+
+
+def deal_parcel(deal: Deal) -> dict:
+    return parcel_summary(deal.delivery_request)
+
+
+def deal_open_issue(deal: Deal) -> bool:
+    if hasattr(deal, "has_live_problem"):
+        return bool(deal.has_live_problem or deal.has_open_dispute)
+    from apps.disputes.models import Dispute
+    from apps.problems.models import ShipmentProblem
+
+    return (
+        ShipmentProblem.objects.filter(
+            deal_id=deal.pk, status__in=ShipmentProblem.LIVE_STATUSES
+        ).exists()
+        or Dispute.objects.filter(
+            deal_id=deal.pk, status__in=Dispute.ACTIVE_STATUSES
+        ).exists()
+    )
+
+
+def deal_pickup_city(deal: Deal) -> str:
+    return request_city(deal.delivery_request, "pickup_place", "pickup_location")
+
+
+def deal_delivery_city(deal: Deal) -> str:
+    return request_city(deal.delivery_request, "delivery_place", "delivery_location")
+
+
 class DealTermsSnapshotSerializer(serializers.ModelSerializer):
     business_settings_version = serializers.IntegerField(
         source="business_settings_version.version", read_only=True, allow_null=True
@@ -182,41 +241,19 @@ class DealSummarySerializer(serializers.ModelSerializer):
         return tracking.for_deal(deal)
 
     def get_pickup_city(self, deal: Deal) -> str:
-        return request_city(deal.delivery_request, "pickup_place", "pickup_location")
+        return deal_pickup_city(deal)
 
     def get_delivery_city(self, deal: Deal) -> str:
-        return request_city(
-            deal.delivery_request, "delivery_place", "delivery_location"
-        )
+        return deal_delivery_city(deal)
 
     def get_counterparty(self, deal: Deal) -> dict:
-        request = self.context.get("request")
-        viewer = getattr(request, "user", None)
-        viewer_id = getattr(viewer, "id", None)
-        member = deal.traveler if viewer_id == deal.sender_id else deal.sender
-        return {
-            "id": member.pk,
-            "name": name_seen_by(viewer, member),
-            "photo": public_photo(member),
-        }
+        return deal_counterparty(deal, _viewer_for(self.context))
 
     def get_parcel(self, deal: Deal) -> dict:
-        return parcel_summary(deal.delivery_request)
+        return deal_parcel(deal)
 
     def get_open_issue(self, deal: Deal) -> bool:
-        if hasattr(deal, "has_live_problem"):
-            return bool(deal.has_live_problem or deal.has_open_dispute)
-        from apps.disputes.models import Dispute
-        from apps.problems.models import ShipmentProblem
-
-        return (
-            ShipmentProblem.objects.filter(
-                deal_id=deal.pk, status__in=ShipmentProblem.LIVE_STATUSES
-            ).exists()
-            or Dispute.objects.filter(
-                deal_id=deal.pk, status__in=Dispute.ACTIVE_STATUSES
-            ).exists()
-        )
+        return deal_open_issue(deal)
 
     def get_attention(self, deal: Deal) -> dict:
         """The viewer's pending Deal actions, as the detail would state them.
@@ -283,9 +320,29 @@ class DealSerializer(serializers.ModelSerializer):
     tracking = serializers.SerializerMethodField()
     available_actions = serializers.SerializerMethodField()
     server_time = serializers.SerializerMethodField()
+    pickup_city = serializers.SerializerMethodField()
+    delivery_city = serializers.SerializerMethodField()
+    counterparty = serializers.SerializerMethodField()
+    parcel = serializers.SerializerMethodField()
+    open_issue = serializers.SerializerMethodField()
 
     def get_tracking_number(self, deal: Deal) -> str:
         return tracking.for_deal(deal)
+
+    def get_pickup_city(self, deal: Deal) -> str:
+        return deal_pickup_city(deal)
+
+    def get_delivery_city(self, deal: Deal) -> str:
+        return deal_delivery_city(deal)
+
+    def get_counterparty(self, deal: Deal) -> dict:
+        return deal_counterparty(deal, _viewer_for(self.context))
+
+    def get_parcel(self, deal: Deal) -> dict:
+        return deal_parcel(deal)
+
+    def get_open_issue(self, deal: Deal) -> bool:
+        return deal_open_issue(deal)
 
     def get_server_time(self, deal):
         from django.utils import timezone
@@ -304,6 +361,10 @@ class DealSerializer(serializers.ModelSerializer):
             "match_id",
             "delivery_request_id",
             "journey_id",
+            "pickup_city",
+            "delivery_city",
+            "counterparty",
+            "parcel",
             "sender_id",
             "traveler_id",
             "status",
@@ -325,6 +386,7 @@ class DealSerializer(serializers.ModelSerializer):
             "route",
             "tracking",
             "available_actions",
+            "open_issue",
             "server_time",
             "created_at",
             "updated_at",

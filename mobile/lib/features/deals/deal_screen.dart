@@ -36,7 +36,6 @@ import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
-import '../../design/components/tracking.dart';
 import '../../design/components/route.dart';
 import '../../design/components/status.dart';
 import '../../design/components/timeline.dart';
@@ -45,20 +44,55 @@ import '../problems/problem_widgets.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/money_perspective.dart';
 import '../../domain/rating.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/formatters.dart';
+import '../common/next_step.dart';
+import '../common/parcel_context.dart';
 import '../common/status_copy.dart';
+import '../requests/request_labels.dart';
 import 'tracking_card.dart';
 
-class DealScreen extends ConsumerWidget {
+class DealScreen extends ConsumerStatefulWidget {
   const DealScreen({required this.dealId, super.key});
 
   final int dealId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DealScreen> createState() => _DealScreenState();
+}
+
+class _DealScreenState extends ConsumerState<DealScreen> {
+  final _problemsKey = GlobalKey();
+  final _openIssueKey = GlobalKey();
+  bool _problemsOpen = false;
+
+  void _scrollTo(GlobalKey key) {
+    final target = key.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: AppMotion.respecting(context, AppMotion.fast),
+    );
+  }
+
+  void _showIssue(bool openIssue) {
+    if (openIssue) {
+      _scrollTo(_openIssueKey);
+      return;
+    }
+    setState(() => _problemsOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollTo(_problemsKey);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l = L.of(context);
+    final dealId = widget.dealId;
     // Only the id: a profile refresh must not rebuild the whole Deal (K5).
     final accountId = ref.watch(
       accountProvider.select((account) => account?.id),
@@ -72,19 +106,10 @@ class DealScreen extends ConsumerWidget {
 
     return AppScaffold(
       topBar: AppTopBar(
-        title: l.deliveriesTitle,
+        title: hasDealAccess
+            ? dealParcelName(l, loadedDeal)
+            : l.deliveriesTitle,
         showBack: true,
-        actions: [
-          if (hasDealAccess && loadedDeal.matchId != null)
-            AppIconButton(
-              icon: Icons.forum_outlined,
-              label: l.dealOpenChat,
-              onPressed: () => context.openChatThread(
-                loadedDeal.matchId!,
-                dealId: loadedDeal.id,
-              ),
-            ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref
@@ -109,13 +134,54 @@ class DealScreen extends ConsumerWidget {
             final perspective = data.moneyPerspectiveFor(accountId);
             if (perspective == null) return const _DealUnavailable();
             final isSender = perspective.isSender;
+            final step = dealNextStep(data, accountId);
+            final handover = data.handover;
+            final inBuffer =
+                data.pickupConfirmedAt != null &&
+                data.deliveryConfirmedAt == null &&
+                (handover?.inDeliveryCodeBuffer ?? false);
+            final route = data.route;
+            final liveTracking = route != null && data.tracking.isNotEmpty;
+            final ratings = data.ratings;
 
             return ListView(
               padding: AppScrollPadding.page(context),
               children: [
-                _StatusHeader(deal: data, perspective: perspective),
+                _DealHeader(deal: data, step: step),
                 const SizedBox(height: AppSpace.lg),
 
+                _DealStatusCard(
+                  deal: data,
+                  step: step,
+                  isSender: isSender,
+                  inBuffer: inBuffer,
+                  onViewIssue: () =>
+                      _showIssue(data.openIssue && !data.hasActiveDispute),
+                ),
+
+                if (data.hasActiveDispute) ...[
+                  const SizedBox(height: AppSpace.md),
+                  InfoNotice(
+                    title: disputeStatusCopy(
+                      context,
+                      data.dispute!.status,
+                    ).label,
+                    message: l.payoutFrozenBody,
+                    tone: StatusTone.bad,
+                    icon: Icons.gavel_rounded,
+                  ),
+                ] else if (data.openIssue) ...[
+                  const SizedBox(height: AppSpace.md),
+                  Container(
+                    key: _openIssueKey,
+                    child: ProblemsSection(
+                      dealId: data.id,
+                      trackingNumber: data.trackingNumber,
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: AppSpace.lg),
                 _Urgent(deal: data, isSender: isSender),
 
                 if (isSender) _ScheduleChangeNotice(deal: data),
@@ -126,7 +192,12 @@ class DealScreen extends ConsumerWidget {
 
                 _PostPickupWaiting(deal: data, isSender: isSender),
 
-                _RouteSection(deal: data, isSender: isSender),
+                _CounterpartyRow(deal: data),
+
+                _TripSection(deal: data, isSender: isSender),
+
+                if (liveTracking)
+                  _TrackingSection(deal: data, isSender: isSender),
 
                 SectionHeader(title: l.timelineTitle),
                 LifecycleTimeline(
@@ -134,24 +205,51 @@ class DealScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpace.lg),
 
-                _MoneySection(deal: data, perspective: perspective),
-                const SizedBox(height: AppSpace.lg),
-
-                _RecipientSection(deal: data, isSender: isSender),
-
-                _ProtectionSection(deal: data, isSender: isSender),
-
-                _DisputeSection(deal: data, isSender: isSender),
-
-                ProblemsSection(
-                  dealId: data.id,
-                  trackingNumber: data.trackingNumber,
+                ParcelCollapsibleSection(
+                  title: l.dealParcelDetails,
+                  child: _ParcelDetailsSection(deal: data),
                 ),
-
-                _RatingSection(deal: data, isSender: isSender),
-
-                const SizedBox(height: AppSpace.lg),
-                _SecondaryActions(deal: data, isSender: isSender),
+                ParcelCollapsibleSection(
+                  title: l.dealMoneySection,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _MoneySection(deal: data, perspective: perspective),
+                      const SizedBox(height: AppSpace.lg),
+                      _ProtectionSection(deal: data, isSender: isSender),
+                    ],
+                  ),
+                ),
+                if (data.isFunded)
+                  ParcelCollapsibleSection(
+                    title: l.recipientSectionTitle,
+                    child: _RecipientSection(deal: data, isSender: isSender),
+                  ),
+                ParcelCollapsibleSection(
+                  key: ValueKey('deal-problems-$_problemsOpen'),
+                  title: l.dealHavingProblem,
+                  initiallyExpanded: _problemsOpen,
+                  child: Container(
+                    key: _problemsKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _DisputeSection(deal: data, isSender: isSender),
+                        if (!data.openIssue && !data.hasActiveDispute)
+                          ProblemsSection(
+                            dealId: data.id,
+                            trackingNumber: data.trackingNumber,
+                          ),
+                        _SecondaryActions(deal: data, isSender: isSender),
+                      ],
+                    ),
+                  ),
+                ),
+                if (ratings != null && !ratings.isUnavailable)
+                  ParcelCollapsibleSection(
+                    title: _ratingTitle(l, ratings),
+                    child: _RatingSection(deal: data, isSender: isSender),
+                  ),
               ],
             );
           },
@@ -296,6 +394,22 @@ class DealScreen extends ConsumerWidget {
   }
 }
 
+String _endpointLabel(DealRouteEndpoint? endpoint) {
+  if (endpoint == null) return '';
+  if (endpoint.isAirport && (endpoint.parentName ?? '').isNotEmpty) {
+    return endpoint.parentName!;
+  }
+  return endpoint.displayLabel.isNotEmpty
+      ? endpoint.displayLabel
+      : endpoint.name;
+}
+
+String _ratingTitle(L l, RatingState ratings) => switch (ratings) {
+  _ when ratings.isActionable => l.ratingTitle,
+  _ when ratings.isExpired => l.ratingClosedTitle,
+  _ => l.ratingSubmittedTitle,
+};
+
 class _DealUnavailable extends StatelessWidget {
   const _DealUnavailable();
 
@@ -357,8 +471,238 @@ class _PostPickupWaiting extends ConsumerWidget {
   }
 }
 
-class _RouteSection extends StatelessWidget {
-  const _RouteSection({required this.deal, required this.isSender});
+class _DealHeader extends StatelessWidget {
+  const _DealHeader({required this.deal, required this.step});
+
+  final Deal deal;
+  final DealNextStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final route = deal.route;
+    String? from;
+    String? to;
+    if (route != null && route.legs.isNotEmpty) {
+      from = _endpointLabel(route.legs.first.origin);
+      to = _endpointLabel(route.legs.last.destination);
+    }
+    if ((from ?? '').trim().isEmpty) from = deal.pickupCity;
+    if ((to ?? '').trim().isEmpty) to = deal.deliveryCity;
+
+    final parcel = deal.parcel;
+    return ParcelContextHeader(
+      perspective: step.perspective,
+      title: dealParcelName(l, deal),
+      category: parcel?.category ?? ItemCategory.unknown,
+      fromLabel: from,
+      toLabel: to,
+      weightKg: parcel?.weightKg,
+      counterpartyName: deal.counterparty?.name,
+      trackingNumber: deal.trackingNumber,
+    );
+  }
+}
+
+class _DealStatusCard extends StatelessWidget {
+  const _DealStatusCard({
+    required this.deal,
+    required this.step,
+    required this.isSender,
+    required this.inBuffer,
+    required this.onViewIssue,
+  });
+
+  final Deal deal;
+  final DealNextStep step;
+  final bool isSender;
+  final bool inBuffer;
+  final VoidCallback onViewIssue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
+    final copy = dealStatusCopy(context, deal.status, viewerIsSender: isSender);
+    final availableAt =
+        deal.handover?.deliveryCodeAvailableAt ?? deal.deliveryCodeAvailableAt;
+    final title = !isSender && inBuffer && availableAt != null
+        ? l.dealDeliveryConfirmationOpensAt(
+            LocaleFormats.time(locale, availableAt),
+          )
+        : dealSituation(l, deal, step);
+    final action = step.action;
+
+    return AppCard(
+      accent: copy.tone,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StatusPill(label: copy.label, tone: copy.tone, icon: copy.icon),
+          const SizedBox(height: AppSpace.md),
+          Text(
+            title,
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            _explanation(l, deal, step, isSender: isSender, inBuffer: inBuffer),
+            style: text.bodyMedium?.copyWith(
+              color: context.colors.textSecondary,
+            ),
+          ),
+          if (action != null) ...[
+            const SizedBox(height: AppSpace.lg),
+            AppButton(
+              label: nextActionLabel(l, action),
+              icon: _actionIcon(action),
+              onPressed: () {
+                if (action == NextAction.viewIssue &&
+                    !(deal.dispute?.isActive ?? false)) {
+                  onViewIssue();
+                } else {
+                  openNextAction(context, deal, action);
+                }
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static IconData _actionIcon(NextAction action) => switch (action) {
+    NextAction.pay => Icons.account_balance_wallet_rounded,
+    NextAction.addRecipient => Icons.person_add_alt_rounded,
+    NextAction.showPickupCode => Icons.qr_code_2_rounded,
+    NextAction.confirmCollection => Icons.inventory_2_outlined,
+    NextAction.showDeliveryCode => Icons.password_rounded,
+    NextAction.confirmDelivery => Icons.how_to_reg_rounded,
+    NextAction.viewIssue => Icons.report_problem_outlined,
+    NextAction.rate => Icons.star_outline_rounded,
+  };
+
+  static String _explanation(
+    L l,
+    Deal deal,
+    DealNextStep step, {
+    required bool isSender,
+    required bool inBuffer,
+  }) => switch (step.stage) {
+    DeliveryStage.awaitingConfirmation =>
+      step.action == NextAction.pay
+          ? l.dealExplainPay
+          : step.action == NextAction.addRecipient
+          ? l.recipientRequiredBody
+          : deal.status.needsFunding
+          ? l.dealTravelerAwaitingPayment
+          : l.recipientRequiredTravelerBody,
+    DeliveryStage.toCollect =>
+      isSender ? l.dealExplainMeetTraveler : l.pickupTravelerExplainer,
+    DeliveryStage.inPossession =>
+      inBuffer
+          ? l.dealExplainLocked
+          : isSender
+          ? l.dealExplainInTransit
+          : step.action == NextAction.confirmDelivery
+          ? l.deliveryTravelerExplainer
+          : l.dealExplainCarrying,
+    DeliveryStage.delivered =>
+      deal.status == DealStatus.completed
+          ? l.dealExplainCompleted
+          : isSender
+          ? l.deliveryConfirmedSenderBody
+          : l.deliveryConfirmedTravelerBody,
+    DeliveryStage.issue =>
+      deal.hasActiveDispute ? l.payoutFrozenBody : l.dealExplainOpenProblem,
+    DeliveryStage.closed => l.dealExplainClosed,
+  };
+}
+
+class _CounterpartyRow extends StatelessWidget {
+  const _CounterpartyRow({required this.deal});
+
+  final Deal deal;
+
+  @override
+  Widget build(BuildContext context) {
+    final counterparty = deal.counterparty;
+    final matchId = deal.matchId;
+    final profileId = counterparty?.publicProfileId;
+    if (counterparty == null && matchId == null && (profileId ?? '').isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    final name = counterparty?.name.trim() ?? '';
+    final hasButtons = matchId != null || (profileId ?? '').isNotEmpty;
+    if (name.isEmpty && !hasButtons) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (name.isNotEmpty)
+              Row(
+                children: [
+                  AppAvatar(
+                    initials: initialsFor(name),
+                    name: name,
+                    photo: counterparty?.photo,
+                    size: 40,
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            if (name.isNotEmpty && hasButtons)
+              const SizedBox(height: AppSpace.md),
+            if (hasButtons)
+              Wrap(
+                spacing: AppSpace.sm,
+                runSpacing: AppSpace.sm,
+                children: [
+                  if (matchId != null)
+                    AppButton(
+                      label: l.dealOpenChat,
+                      icon: Icons.forum_outlined,
+                      variant: AppButtonVariant.secondary,
+                      expand: false,
+                      onPressed: () =>
+                          context.openChatThread(matchId, dealId: deal.id),
+                    ),
+                  if ((profileId ?? '').isNotEmpty)
+                    AppButton(
+                      label: l.dealViewProfile,
+                      icon: Icons.person_outline_rounded,
+                      variant: AppButtonVariant.tertiary,
+                      expand: false,
+                      onPressed: () => context.openPerson(profileId!),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TripSection extends StatelessWidget {
+  const _TripSection({required this.deal, required this.isSender});
 
   final Deal deal;
   final bool isSender;
@@ -390,8 +734,11 @@ class _RouteSection extends StatelessWidget {
       );
     }
 
-    final tracking = deal.tracking;
-    final live = tracking.isNotEmpty;
+    final live = deal.tracking.isNotEmpty;
+    final journeyId = route.journeyId;
+    final text = Theme.of(context).textTheme;
+    final c = context.colors;
+    String label(DealRouteEndpoint? endpoint) => _endpointLabel(endpoint);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.lg),
@@ -399,11 +746,10 @@ class _RouteSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionHeader(
-            title: live
-                ? (isSender ? l.trackingTitle : l.trackingTitleTraveler)
-                : l.routeTitle,
-            subtitle: live
-                ? (isSender ? l.trackingSubtitle : l.trackingSubtitleTraveler)
+            title: l.routeTitle,
+            actionLabel: !isSender && journeyId != null ? l.dealViewTrip : null,
+            onAction: !isSender && journeyId != null
+                ? () => context.openJourney(journeyId)
                 : null,
           ),
           AppCard(
@@ -427,30 +773,65 @@ class _RouteSection extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpace.md),
                 ],
-                if (live)
-                  TrackingCard(
-                    route: route,
-                    tracking: tracking,
-                    byYou: !isSender,
-                    serverTime: deal.serverTime,
-                  )
+                if (!live)
+                  _PlannedRouteLine(route: route)
                 else
-                  _PlannedRouteLine(route: route),
+                  RouteSummary(
+                    from: label(route.legs.first.origin),
+                    to: label(route.legs.last.destination),
+                    style: text.bodyMedium?.copyWith(color: c.textSecondary),
+                  ),
               ],
             ),
           ),
-          // The traveler's own trip, where a time or a step is changed; the
-          // sender has no journey to open.
-          if (live && !isSender && route.journeyId != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            AppButton(
-              label: l.trackingUpdateTrip,
-              icon: Icons.route_rounded,
-              variant: AppButtonVariant.tertiary,
-              onPressed: () => context.openJourney(route.journeyId!),
-            ),
-          ],
           _HandoverDetails(route: route),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrackingSection extends StatelessWidget {
+  const _TrackingSection({required this.deal, required this.isSender});
+
+  final Deal deal;
+  final bool isSender;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = deal.route;
+    if (route == null || deal.tracking.isEmpty) return const SizedBox.shrink();
+    final l = L.of(context);
+    final now = deal.serverTime ?? DateTime.now();
+    final overdue = isSender && trackingHasDueStep(deal.tracking, now);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            title: isSender ? l.trackingTitle : l.trackingTitleTraveler,
+            subtitle: isSender
+                ? l.trackingSubtitle
+                : l.trackingSubtitleTraveler,
+          ),
+          if (overdue) ...[
+            InfoNotice(
+              message: l.dealAwaitingTravelerUpdate,
+              tone: StatusTone.waiting,
+              icon: Icons.hourglass_top_rounded,
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          AppCard(
+            child: TrackingCard(
+              route: route,
+              tracking: deal.tracking,
+              byYou: !isSender,
+              serverTime: deal.serverTime,
+            ),
+          ),
         ],
       ),
     );
@@ -602,42 +983,6 @@ class _HandoverDetails extends StatelessWidget {
   }
 }
 
-class _StatusHeader extends StatelessWidget {
-  const _StatusHeader({required this.deal, required this.perspective});
-
-  final Deal deal;
-  final MoneyPerspective perspective;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final isSender = perspective.isSender;
-    final copy = dealStatusCopy(context, deal.status, viewerIsSender: isSender);
-    final amount = deal.terms?.totalFor(perspective);
-
-    return AppCard(
-      accent: copy.tone,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          StatusPill(label: copy.label, tone: copy.tone, icon: copy.icon),
-          if (deal.trackingNumber != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            TrackingNumberView(number: deal.trackingNumber),
-          ],
-          if (amount != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            MoneyHero(
-              amount: amount,
-              label: isSender ? l.moneyYouPay : l.moneyYouReceive,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// The one thing that is time-critical right now, if there is one.
 class _Urgent extends StatelessWidget {
   const _Urgent({required this.deal, required this.isSender});
@@ -663,23 +1008,6 @@ class _Urgent extends StatelessWidget {
           ),
           tone: StatusTone.action,
           icon: Icons.timer_outlined,
-          actionLabel: l.dealActionPay,
-          onAction: () => context.openDealPayment(deal.id),
-        ),
-      );
-    }
-
-    if (deal.hasActiveDispute) {
-      final dispute = deal.dispute!;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.lg),
-        child: InfoNotice(
-          title: disputeStatusCopy(context, dispute.status).label,
-          message: l.payoutFrozenBody,
-          tone: StatusTone.bad,
-          icon: Icons.gavel_rounded,
-          actionLabel: l.actionOpen,
-          onAction: () => context.openDispute(dispute.id),
         ),
       );
     }
@@ -752,6 +1080,35 @@ class _ScheduleChangeNotice extends ConsumerWidget {
   }
 }
 
+class _ParcelDetailsSection extends StatelessWidget {
+  const _ParcelDetailsSection({required this.deal});
+
+  final Deal deal;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final parcel = deal.parcel;
+    final category = parcel?.category ?? ItemCategory.unknown;
+    final weight = parcel?.weightKg;
+    return AppInsetGroup(
+      child: Column(
+        children: [
+          DetailRow(
+            label: l.requestCategory,
+            value: Text(itemCategoryLabel(l, category)),
+          ),
+          if (category != ItemCategory.documents && weight != null)
+            DetailRow(
+              label: l.requestWeight,
+              value: Text(formatWeight(context, weight)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MoneySection extends StatelessWidget {
   const _MoneySection({required this.deal, required this.perspective});
 
@@ -765,46 +1122,32 @@ class _MoneySection extends StatelessWidget {
     final terms = deal.terms;
     if (terms == null) return const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: l.dealMoneySection),
-        MoneyBreakdown(
-          // The traveller is shown what they receive and nothing about the
-          // sender's fee; the sender is shown the full build-up.
-          explainer: isSender ? l.moneyRewardNotReduced : null,
-          lines: [
-            if (terms.travelerReward != null)
-              MoneyLine(
-                label: l.moneyBaseReward,
-                amount: terms.travelerReward!,
-              ),
-            if (terms.boostTravelerBonus?.isPositive ?? false)
-              MoneyLine(
-                label: l.moneyBoostBonus,
-                amount: terms.boostTravelerBonus!,
-              ),
-            if (terms.travelerTotal != null)
-              MoneyLine.total(
-                label: isSender
-                    ? l.moneyTravelerReceives
-                    : l.moneyTotalYouReceive,
-                amount: terms.travelerTotal!,
-              ),
-            if (isSender && terms.platformFee != null)
-              MoneyLine(label: l.moneyPlatformFee, amount: terms.platformFee!),
-            if (isSender && (terms.boostPlatformFee?.isPositive ?? false))
-              MoneyLine(
-                label: l.moneyBoostFee,
-                amount: terms.boostPlatformFee!,
-              ),
-            if (isSender && terms.senderTotalWithBoost != null)
-              MoneyLine.total(
-                label: l.moneyYouPay,
-                amount: terms.senderTotalWithBoost!,
-              ),
-          ],
-        ),
+    return MoneyBreakdown(
+      // The traveller is shown what they receive and nothing about the
+      // sender's fee; the sender is shown the full build-up.
+      explainer: isSender ? l.moneyRewardNotReduced : null,
+      lines: [
+        if (terms.travelerReward != null)
+          MoneyLine(label: l.moneyBaseReward, amount: terms.travelerReward!),
+        if (terms.boostTravelerBonus?.isPositive ?? false)
+          MoneyLine(
+            label: l.moneyBoostBonus,
+            amount: terms.boostTravelerBonus!,
+          ),
+        if (terms.travelerTotal != null)
+          MoneyLine.total(
+            label: isSender ? l.moneyTravelerReceives : l.moneyTotalYouReceive,
+            amount: terms.travelerTotal!,
+          ),
+        if (isSender && terms.platformFee != null)
+          MoneyLine(label: l.moneyPlatformFee, amount: terms.platformFee!),
+        if (isSender && (terms.boostPlatformFee?.isPositive ?? false))
+          MoneyLine(label: l.moneyBoostFee, amount: terms.boostPlatformFee!),
+        if (isSender && terms.senderTotalWithBoost != null)
+          MoneyLine.total(
+            label: l.moneyYouPay,
+            amount: terms.senderTotalWithBoost!,
+          ),
       ],
     );
   }
@@ -827,15 +1170,19 @@ class _RecipientSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(
-            title: l.recipientTitle,
-            actionLabel: isSender && deal.pickupConfirmedAt == null
-                ? l.actionEdit
-                : null,
-            onAction: isSender && deal.pickupConfirmedAt == null
-                ? () => context.openRecipient(deal.id)
-                : null,
-          ),
+          if (isSender && deal.pickupConfirmedAt == null) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                label: l.actionEdit,
+                icon: Icons.edit_outlined,
+                variant: AppButtonVariant.tertiary,
+                expand: false,
+                onPressed: () => context.openRecipient(deal.id),
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm),
+          ],
           if (recipient == null || !recipient.recorded)
             InfoNotice(
               message: isSender
@@ -1080,21 +1427,9 @@ class _RatingSection extends StatelessWidget {
     };
     if (body == null) return const SizedBox.shrink();
 
-    final title = switch (ratings) {
-      _ when ratings.isActionable => l.ratingTitle,
-      _ when ratings.isExpired => l.ratingClosedTitle,
-      _ => l.ratingSubmittedTitle,
-    };
-
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(title: title),
-          body,
-        ],
-      ),
+      child: body,
     );
   }
 }

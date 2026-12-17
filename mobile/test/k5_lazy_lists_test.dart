@@ -392,11 +392,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final l = L.of(tester.element(find.byType(RequestDetailScreen)));
+      final details = find.text(l.dealParcelDetails);
+      await tester.scrollUntilVisible(
+        details,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+
       final photo = find.byWidgetPredicate(
         (w) =>
             w is Image &&
             w.image is ResizeImage &&
             (w.image as ResizeImage).imageProvider is NetworkImage,
+      );
+      await tester.scrollUntilVisible(
+        photo,
+        200,
+        scrollable: find.byType(Scrollable).first,
       );
       expect(photo, findsOneWidget);
       final resize = tester.widget<Image>(photo).image as ResizeImage;

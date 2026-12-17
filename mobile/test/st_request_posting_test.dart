@@ -745,6 +745,12 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(RequestDetailScreen)));
 
+      // The parcel details fold away until opened.
+      final details = find.text(l.dealParcelDetails);
+      await _scrollTo(tester, details);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+
       // The category row says Documents, and no weight row repeats it.
       await _scrollTo(tester, find.text(l.requestCategory));
       expect(
@@ -1781,6 +1787,10 @@ void main() {
         zone: 'Asia/Tokyo',
       );
       final phoneClock = LocaleFormats.dateTime(locale, deadline);
+      final dates = find.text(l.requestDatesSection);
+      await _scrollTo(tester, dates);
+      await tester.tap(dates);
+      await tester.pumpAndSettle();
       await _scrollTo(tester, find.text(l.requestDeadline));
       expect(find.text(cityClock), findsOneWidget);
       // The two readings differ, and it is the city's that is on screen.
