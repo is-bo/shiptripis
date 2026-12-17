@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from apps.accounts.photos import public_photo
 from apps.parcels.models import ParcelRequest
+from apps.parcels.projection import parcel_category, parcel_title, parcel_weight_kg
 from apps.parcels import tracking
 
 from .find_travelers import (
@@ -220,12 +221,15 @@ class _MatchParcelMini(serializers.Serializer):
     origin = serializers.SerializerMethodField()
     destination = serializers.SerializerMethodField()
 
+    def _delivery(self, obj):
+        return getattr(obj, "deliveryrequest", None)
+
     def _value(self, obj, field):
-        delivery = getattr(obj, "deliveryrequest", None)
+        delivery = self._delivery(obj)
         return getattr(delivery, field, None) if delivery is not None else None
 
     def get_title(self, obj) -> str:
-        return self._value(obj, "title") or ""
+        return parcel_title(self._delivery(obj))
 
     def get_fragile(self, obj) -> bool:
         return bool(self._value(obj, "fragile"))
@@ -249,8 +253,7 @@ class _MatchParcelMini(serializers.Serializer):
     def get_category(self, obj) -> str:
         """The ItemType value; the app shows it instead of a documents weight."""
 
-        delivery = getattr(obj, "deliveryrequest", None)
-        return delivery.category if delivery is not None else ""
+        return parcel_category(self._delivery(obj))
 
     def get_origin(self, obj) -> dict:
         from apps.locations.serializers import PublicLocationSerializer
@@ -289,10 +292,7 @@ class _MatchParcelMini(serializers.Serializer):
         return {}
 
     def get_actual_weight_kg(self, obj) -> str | None:
-        delivery = getattr(obj, "deliveryrequest", None)
-        if delivery is None or delivery.actual_weight_kg is None:
-            return None
-        return str(delivery.actual_weight_kg)
+        return parcel_weight_kg(self._delivery(obj))
 
 
 class MatchSerializer(serializers.ModelSerializer):

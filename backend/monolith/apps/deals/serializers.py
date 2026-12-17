@@ -3,8 +3,9 @@
 Two serializers, for two different jobs.
 
 `DealSummarySerializer` is what a list returns. It stays deliberately cheap: the
-Deal's own columns, its frozen terms and its leg allocations, all of which the
-list view already prefetches. Nothing here may add a query per row -- the V1
+Deal's own columns, its frozen terms, its leg allocations, the two parties and
+the parcel, all of which the list view joins or prefetches, and its issue flags
+annotated on the same query. Nothing here may add a query per row -- the V1
 matching regression asserts a bounded query count on `GET /api/deals`, and a
 convenience field that costs one query per Deal is exactly how a list endpoint
 degrades without anybody noticing.
@@ -23,12 +24,14 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.accounts.photos import public_photo
 from apps.core.languages import CommunicationLanguage
-from apps.locations.city_names import city_name
+from apps.locations.city_names import request_city
 from apps.locations.models import attach_served_mappings
-
+from apps.matching.find_travelers import name_seen_by
 from apps.matching.public_contract import public_terms_snapshot
 from apps.parcels import tracking
+from apps.parcels.projection import parcel_summary
 
 from .models import Deal, DealLegAllocation, DealTermsSnapshot
 from .recipient import recipient_projection
@@ -114,23 +117,6 @@ LIFECYCLE_TIMESTAMP_FIELDS = (
 )
 
 
-def _request_city(delivery_request, place_field: str, location_field: str) -> str:
-    """The public city label for one end of the parcel's route.
-
-    The catalogue place wins whenever there is one, as on every card
-    (`apps.locations.city_names.city_name`); a legacy row without a place
-    falls back to its coarse `Location` label, never the exact address.
-    """
-
-    place = getattr(delivery_request, place_field)
-    if place is not None:
-        return city_name(place)
-    location = getattr(delivery_request, location_field)
-    if location is not None:
-        return location.public_label or location.city
-    return ""
-
-
 class DealSummaryListSerializer(serializers.ListSerializer):
     """The list serializer: one mapping query for all airports on the page."""
 
@@ -156,6 +142,9 @@ class DealSummarySerializer(serializers.ModelSerializer):
     tracking_number = serializers.SerializerMethodField()
     pickup_city = serializers.SerializerMethodField()
     delivery_city = serializers.SerializerMethodField()
+    counterparty = serializers.SerializerMethodField()
+    parcel = serializers.SerializerMethodField()
+    open_issue = serializers.SerializerMethodField()
     activity_state = serializers.SerializerMethodField()
     attention = serializers.SerializerMethodField()
 
@@ -171,6 +160,8 @@ class DealSummarySerializer(serializers.ModelSerializer):
             "journey_id",
             "pickup_city",
             "delivery_city",
+            "counterparty",
+            "parcel",
             "sender_id",
             "traveler_id",
             "status",
@@ -183,6 +174,7 @@ class DealSummarySerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "attention",
+            "open_issue",
         )
         read_only_fields = fields
 
@@ -190,11 +182,40 @@ class DealSummarySerializer(serializers.ModelSerializer):
         return tracking.for_deal(deal)
 
     def get_pickup_city(self, deal: Deal) -> str:
-        return _request_city(deal.delivery_request, "pickup_place", "pickup_location")
+        return request_city(deal.delivery_request, "pickup_place", "pickup_location")
 
     def get_delivery_city(self, deal: Deal) -> str:
-        return _request_city(
+        return request_city(
             deal.delivery_request, "delivery_place", "delivery_location"
+        )
+
+    def get_counterparty(self, deal: Deal) -> dict:
+        request = self.context.get("request")
+        viewer = getattr(request, "user", None)
+        viewer_id = getattr(viewer, "id", None)
+        member = deal.traveler if viewer_id == deal.sender_id else deal.sender
+        return {
+            "id": member.pk,
+            "name": name_seen_by(viewer, member),
+            "photo": public_photo(member),
+        }
+
+    def get_parcel(self, deal: Deal) -> dict:
+        return parcel_summary(deal.delivery_request)
+
+    def get_open_issue(self, deal: Deal) -> bool:
+        if hasattr(deal, "has_live_problem"):
+            return bool(deal.has_live_problem or deal.has_open_dispute)
+        from apps.disputes.models import Dispute
+        from apps.problems.models import ShipmentProblem
+
+        return (
+            ShipmentProblem.objects.filter(
+                deal_id=deal.pk, status__in=ShipmentProblem.LIVE_STATUSES
+            ).exists()
+            or Dispute.objects.filter(
+                deal_id=deal.pk, status__in=Dispute.ACTIVE_STATUSES
+            ).exists()
         )
 
     def get_attention(self, deal: Deal) -> dict:
