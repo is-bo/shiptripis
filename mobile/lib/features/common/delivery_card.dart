@@ -46,8 +46,10 @@ class ParcelCard extends ConsumerWidget {
     this.toLabel,
     this.weightKg,
     this.travelerName,
+    this.counterpartyLabel,
     this.actionLabel,
     this.onAction,
+    this.onMessage,
     super.key,
   });
 
@@ -68,8 +70,14 @@ class ParcelCard extends ConsumerWidget {
   final double? weightKg;
   final String? travelerName;
 
+  /// A pre-labelled line naming the other party, used instead of [travelerName].
+  final String? counterpartyLabel;
+
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// Opens the conversation with the other party; null hides the icon.
+  final VoidCallback? onMessage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,8 +91,12 @@ class ParcelCard extends ConsumerWidget {
         toLabel != null &&
         toLabel!.isNotEmpty;
     final weight = formatWeight(context, weightKg);
-    final hasFacts =
-        weight.isNotEmpty || (travelerName != null && travelerName!.isNotEmpty);
+    final person =
+        counterpartyLabel ??
+        (travelerName != null && travelerName!.isNotEmpty
+            ? l.parcelCardTraveler(travelerName!)
+            : null);
+    final hasFacts = weight.isNotEmpty || (person != null && person.isNotEmpty);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -147,10 +159,9 @@ class ParcelCard extends ConsumerWidget {
                                   color: c.textSecondary,
                                 ),
                               ),
-                            if (travelerName != null &&
-                                travelerName!.isNotEmpty)
+                            if (person != null && person.isNotEmpty)
                               Text(
-                                l.parcelCardTraveler(travelerName!),
+                                person,
                                 style: text.bodySmall?.copyWith(
                                   color: c.textSecondary,
                                 ),
@@ -167,14 +178,29 @@ class ParcelCard extends ConsumerWidget {
             const DashedDivider(),
             const SizedBox(height: AppSpace.md),
             Text(situation, style: text.bodyMedium),
-            if (actionLabel != null && onAction != null) ...[
+            if ((actionLabel != null && onAction != null) ||
+                onMessage != null) ...[
               const SizedBox(height: AppSpace.md),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: AppButton(
-                  label: actionLabel!,
-                  expand: false,
-                  onPressed: onAction,
+                child: Wrap(
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (actionLabel != null && onAction != null)
+                      AppButton(
+                        label: actionLabel!,
+                        expand: false,
+                        onPressed: onAction,
+                      ),
+                    if (onMessage != null)
+                      AppIconButton(
+                        icon: Icons.forum_outlined,
+                        label: l.dealOpenChat,
+                        onPressed: onMessage,
+                      ),
+                  ],
                 ),
               ),
             ],

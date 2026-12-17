@@ -12,7 +12,6 @@ import json
 from decimal import Decimal
 
 import pytest
-
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -20,6 +19,8 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import ProfilePhoto
 from apps.core.storage import make_key, storage_for
+from apps.discovery.models import PublicProfile
+from apps.discovery.tests.support import activate_marketplace
 from apps.disputes.models import Dispute
 from apps.problems.models import ShipmentProblem
 
@@ -79,6 +80,12 @@ def rows_for(user) -> list[dict]:
 
 def row_for(user, deal_id: int) -> dict:
     return next(row for row in rows_for(user) if row["id"] == deal_id)
+
+
+def detail_for(user, deal_id: int) -> dict:
+    response = client_for(user).get(reverse("deals-detail", args=[deal_id]))
+    assert response.status_code == 200, response.data
+    return response.data
 
 
 def give_photo(user) -> ProfilePhoto:
@@ -150,6 +157,47 @@ class DealListProjectionTests(TestCase):
         self.assertEqual(traveler_row["parcel"], parcel)
         self.assertIs(traveler_row["open_issue"], False)
 
+        sender_detail = detail_for(self.sender, self.deal.pk)
+        self.assertEqual(sender_detail["counterparty"]["id"], self.traveler.pk)
+        self.assertEqual(sender_detail["counterparty"]["name"], "Yacine")
+        self.assertEqual(
+            sender_detail["counterparty"]["photo"]["version"],
+            self.traveler_photo.version,
+        )
+        self.assertEqual(sender_detail["parcel"], parcel)
+        self.assertIs(sender_detail["open_issue"], False)
+        self.assertEqual(sender_detail["pickup_city"], sender_row["pickup_city"])
+        self.assertEqual(sender_detail["delivery_city"], sender_row["delivery_city"])
+
+        traveler_detail = detail_for(self.traveler, self.deal.pk)
+        self.assertEqual(traveler_detail["counterparty"]["id"], self.sender.pk)
+        self.assertEqual(traveler_detail["counterparty"]["name"], "Samira")
+        self.assertEqual(
+            traveler_detail["counterparty"]["photo"]["version"],
+            self.sender_photo.version,
+        )
+        self.assertEqual(traveler_detail["parcel"], parcel)
+        self.assertIs(traveler_detail["open_issue"], False)
+
+    def test_public_profile_id_is_published_only_while_visible(self):
+        self.assertIsNone(detail_for(self.sender, self.deal.pk)["counterparty"]["public_profile_id"])
+        profile = PublicProfile.objects.create(
+            user=self.traveler,
+            is_discoverable=True,
+            consented_at=timezone.now(),
+            consent_version="ux2",
+        )
+        self.assertEqual(
+            detail_for(self.sender, self.deal.pk)["counterparty"]["public_profile_id"],
+            str(profile.public_id),
+        )
+        activate_marketplace({"discovery": {"profiles_enabled": False}})
+        self.assertIsNone(detail_for(self.sender, self.deal.pk)["counterparty"]["public_profile_id"])
+        activate_marketplace({"discovery": {"profiles_enabled": True}})
+        profile.is_discoverable = False
+        profile.save(update_fields=["is_discoverable"])
+        self.assertIsNone(detail_for(self.sender, self.deal.pk)["counterparty"]["public_profile_id"])
+
     def test_open_issue_follows_a_live_problem_and_back_when_closed(self):
         problem = ShipmentProblem.objects.create(
             deal=self.deal,
@@ -160,6 +208,8 @@ class DealListProjectionTests(TestCase):
         )
         self.assertIs(row_for(self.sender, self.deal.pk)["open_issue"], True)
         self.assertIs(row_for(self.traveler, self.deal.pk)["open_issue"], True)
+        self.assertIs(detail_for(self.sender, self.deal.pk)["open_issue"], True)
+        self.assertIs(detail_for(self.traveler, self.deal.pk)["open_issue"], True)
 
         ShipmentProblem.objects.filter(pk=problem.pk).update(
             status=ShipmentProblem.Status.CLOSED,
@@ -168,6 +218,7 @@ class DealListProjectionTests(TestCase):
             closed_reason="Reviewed by staff.",
         )
         self.assertIs(row_for(self.sender, self.deal.pk)["open_issue"], False)
+        self.assertIs(detail_for(self.sender, self.deal.pk)["open_issue"], False)
 
     def test_open_issue_follows_an_active_dispute_and_back_when_resolved(self):
         dispute = Dispute.objects.create(
@@ -178,11 +229,13 @@ class DealListProjectionTests(TestCase):
             reason_text="Something went wrong.",
         )
         self.assertIs(row_for(self.traveler, self.deal.pk)["open_issue"], True)
+        self.assertIs(detail_for(self.traveler, self.deal.pk)["open_issue"], True)
 
         Dispute.objects.filter(pk=dispute.pk).update(
             status=Dispute.Status.UNDER_REVIEW
         )
         self.assertIs(row_for(self.sender, self.deal.pk)["open_issue"], True)
+        self.assertIs(detail_for(self.sender, self.deal.pk)["open_issue"], True)
 
         Dispute.objects.filter(pk=dispute.pk).update(
             status=Dispute.Status.RESOLVED,
@@ -191,6 +244,7 @@ class DealListProjectionTests(TestCase):
             resolved_at=timezone.now(),
         )
         self.assertIs(row_for(self.sender, self.deal.pk)["open_issue"], False)
+        self.assertIs(detail_for(self.traveler, self.deal.pk)["open_issue"], False)
 
     def test_list_rows_carry_no_private_detail_on_either_side(self):
         record_recipient(self.scenario, **RECIPIENT)
@@ -227,18 +281,44 @@ class DealListProjectionTests(TestCase):
 
         sender_row = row_for(self.sender, self.deal.pk)
         traveler_row = row_for(self.traveler, self.deal.pk)
+        sender_detail = detail_for(self.sender, self.deal.pk)
+        traveler_detail = detail_for(self.traveler, self.deal.pk)
         self.assertEqual(sender_row["counterparty"]["id"], self.traveler.pk)
         self.assertEqual(sender_row["counterparty"]["name"], "Yacine")
         self.assertEqual(traveler_row["counterparty"]["id"], self.sender.pk)
         self.assertEqual(traveler_row["counterparty"]["name"], "Samira")
+        self.assertEqual(sender_detail["counterparty"]["id"], self.traveler.pk)
+        self.assertEqual(sender_detail["counterparty"]["name"], "Yacine")
+        self.assertEqual(traveler_detail["counterparty"]["id"], self.sender.pk)
+        self.assertEqual(traveler_detail["counterparty"]["name"], "Samira")
         self.assertIs(sender_row["open_issue"], True)
         self.assertIs(traveler_row["open_issue"], True)
+        self.assertIs(sender_detail["open_issue"], True)
+        self.assertIs(traveler_detail["open_issue"], True)
 
         rows = [sender_row, traveler_row]
         for row in rows:
             self.assertFalse(FORBIDDEN_KEYS & set(_walk_keys(row)))
 
-        text = json.dumps(rows).lower()
+        # The detail carries the recipient block on purpose; the sweep here is
+        # the detail's new list-shaped keys, which must add nothing private.
+        detail_projections = [
+            {
+                key: detail[key]
+                for key in (
+                    "pickup_city",
+                    "delivery_city",
+                    "counterparty",
+                    "parcel",
+                    "open_issue",
+                )
+            }
+            for detail in (sender_detail, traveler_detail)
+        ]
+        for projection in detail_projections:
+            self.assertFalse(FORBIDDEN_KEYS & set(_walk_keys(projection)))
+
+        text = json.dumps(rows + detail_projections).lower()
         forbidden_values = [
             self.sender.email,
             self.traveler.email,

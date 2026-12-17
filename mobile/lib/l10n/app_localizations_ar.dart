@@ -443,7 +443,7 @@ class LAr extends L {
   String get dealStatusOfferAccepted => 'تم قبول العرض';
 
   @override
-  String get dealStatusPaymentRequired => 'الدفع مطلوب';
+  String get dealStatusPaymentRequired => 'التعزيز بانتظار الدفع';
 
   @override
   String get dealStatusFunded => 'مدفوع ومحمي';
@@ -871,7 +871,7 @@ class LAr extends L {
 
   @override
   String get journeyMatchesInfoBody =>
-      'لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في التوصيلات.';
+      'لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في العروض.';
 
   @override
   String get routeStopsHelp =>
@@ -1145,9 +1145,6 @@ class LAr extends L {
 
   @override
   String get discoveryTravelersTitle => 'المسافرون المناسبون لهذا الطرد';
-
-  @override
-  String get discoveryRequestsTitle => 'الطرود على مسارك';
 
   @override
   String get discoveryEmptyTravelersBody =>
@@ -2822,15 +2819,6 @@ class LAr extends L {
   String get requestDetailTitle => 'طلبك';
 
   @override
-  String get requestParcelSection => 'الطرد';
-
-  @override
-  String get requestTimingSection => 'التوقيت';
-
-  @override
-  String get requestRouteSection => 'المسار';
-
-  @override
   String get requestRouteNotRecorded => 'لم يُسجَّل المسار';
 
   @override
@@ -3007,7 +2995,8 @@ class LAr extends L {
   }
 
   @override
-  String get dealTravelerAwaitingPayment => 'بانتظار دفع المُرسِل.';
+  String get dealTravelerAwaitingPayment =>
+      'التوصيل مدفوع. بانتظار أن يدفع المُرسِل التعزيز الذي أضافه.';
 
   @override
   String get dealTravelerPaymentFunded => 'تم تأكيد دفعة المُرسِل وهي محمية.';
@@ -5683,7 +5672,7 @@ class LAr extends L {
 
   @override
   String get trackingSubtitle =>
-      'الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.';
+      'بتقرير من مسافرك، وليس عبر GPS. الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.';
 
   @override
   String get trackingTitleTraveler => 'الطرد الذي تحمله';
@@ -5691,9 +5680,6 @@ class LAr extends L {
   @override
   String get trackingSubtitleTraveler =>
       'الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.';
-
-  @override
-  String get trackingUpdateTrip => 'تحديث رحلتك';
 
   @override
   String get notificationProgressReported => 'تحديث من المسافر';
@@ -7331,10 +7317,13 @@ class LAr extends L {
   String get situationPaymentNeeded => 'الدفع مطلوب';
 
   @override
+  String get situationBoostPaymentNeeded => 'التعزيز بانتظار الدفع';
+
+  @override
   String get situationRecipientNeeded => 'أضِف من سيستلم الطرد';
 
   @override
-  String get situationWaitingSenderPayment => 'في انتظار دفع المرسِل';
+  String get situationWaitingSenderPayment => 'بانتظار دفع المُرسِل للتعزيز';
 
   @override
   String get situationWaitingRecipient => 'في انتظار بيانات المستلِم';
@@ -7381,7 +7370,7 @@ class LAr extends L {
   String get situationClosed => 'مغلق';
 
   @override
-  String get nextActionPay => 'ادفع';
+  String get nextActionPay => 'ادفع التعزيز';
 
   @override
   String get nextActionAddRecipient => 'أضِف المستلِم';
@@ -7602,4 +7591,171 @@ class LAr extends L {
 
   @override
   String get tripsUnlinkedParcelsTitle => 'طرود تحملها دون رحلة';
+
+  @override
+  String get tripTabDeliveries => 'التسليمات';
+
+  @override
+  String get tripTabOffers => 'العروض';
+
+  @override
+  String get tripTabDetails => 'تفاصيل الرحلة';
+
+  @override
+  String get tripFigureBooked => 'المحجوزة';
+
+  @override
+  String get tripFigureCollected => 'المستلمة';
+
+  @override
+  String get tripFigureDelivered => 'المسلّمة';
+
+  @override
+  String get tripFigureExpected => 'الأرباح المتوقعة';
+
+  @override
+  String get tripGroupIssues => 'المشاكل';
+
+  @override
+  String get tripGroupToCollect => 'للاستلام';
+
+  @override
+  String get tripGroupInCare => 'في عهدتي';
+
+  @override
+  String get tripGroupAwaitingConfirmation => 'بانتظار التأكيد';
+
+  @override
+  String get tripGroupDelivered => 'المسلّمة';
+
+  @override
+  String tripGroupHeader(String label, int count) {
+    return '$label · $count';
+  }
+
+  @override
+  String get tripDeliveriesEmptyTitle => 'لا توجد تسليمات بعد';
+
+  @override
+  String get tripDeliveriesEmptyBody =>
+      'تظهر طلبات المُرسِلين على هذه الرحلة في العروض. يمكنك أيضًا البحث عن طرود لحملها.';
+
+  @override
+  String get tripDeliveriesStopEmpty => 'لا توجد تسليمات في هذه المحطة.';
+
+  @override
+  String get tripViewOffersAction => 'عرض العروض';
+
+  @override
+  String get tripStopAll => 'الكل';
+
+  @override
+  String tripDeliveryFrom(String name) {
+    return 'من $name';
+  }
+
+  @override
+  String get tripOffersSection => 'طلبات هذه الرحلة';
+
+  @override
+  String get tripOffersCompatibleTitle => 'طرود يمكنك حملها';
+
+  @override
+  String get tripDetailsTicketsTitle => 'التذاكر';
+
+  @override
+  String tripProgressInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طرد في عهدتك',
+      many: '$count طردًا في عهدتك',
+      few: '$count طرود في عهدتك',
+      two: 'طردان في عهدتك',
+      one: 'طرد واحد في عهدتك',
+      zero: 'لا طرود في عهدتك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journeyStatusPaused => 'متوقفة مؤقتًا';
+
+  @override
+  String parcelContextSender(String name) {
+    return 'المُرسِل: $name';
+  }
+
+  @override
+  String get dealViewTrip => 'عرض الرحلة';
+
+  @override
+  String get dealViewProfile => 'عرض الملف';
+
+  @override
+  String dealDeliveryConfirmationOpensAt(String time) {
+    return 'يُفتح تأكيد التسليم في $time';
+  }
+
+  @override
+  String get dealAwaitingTravelerUpdate => 'بانتظار تحديث من مسافرك';
+
+  @override
+  String get dealExplainPay =>
+      'طردك مدفوع. ادفع التعزيز الذي أضفته لتأكيد هذا التسليم.';
+
+  @override
+  String get dealExplainMeetTraveler =>
+      'اعرض رمز الاستلام فقط عند تسليم الطرد.';
+
+  @override
+  String get dealExplainInTransit => 'الطرد مع المسافر.';
+
+  @override
+  String get dealExplainLocked =>
+      'تم تأكيد الاستلام. يُفتح رمز التسليم بعد 30 دقيقة من الاستلام.';
+
+  @override
+  String get dealExplainCarrying => 'احتفظ بالطرد معك وسلِّمه إلى المستلِم.';
+
+  @override
+  String get dealExplainCompleted => 'اكتمل هذا التسليم.';
+
+  @override
+  String get dealExplainClosed => 'تم إغلاق هذا التسليم.';
+
+  @override
+  String get dealExplainOpenProblem =>
+      'تم الإبلاغ عن مشكلة في هذا التسليم. تابعها أدناه.';
+
+  @override
+  String get dealHavingProblem => 'هل تواجه مشكلة؟';
+
+  @override
+  String get dealParcelDetails => 'تفاصيل الطرد';
+
+  @override
+  String get recipientSectionTitle => 'المستلِم';
+
+  @override
+  String requestBookedWith(String name) {
+    return 'تم الحجز مع $name';
+  }
+
+  @override
+  String get requestOpenExplain =>
+      'طردك ظاهر للمسافرين الذين يناسبهم هذا المسار.';
+
+  @override
+  String get requestBookedExplain =>
+      'دفعتك محمية. تابع التسليم للاطلاع على الاستلام والطريق والتسليم.';
+
+  @override
+  String get requestPriceSection => 'السعر';
+
+  @override
+  String get requestDatesSection => 'التواريخ';
+
+  @override
+  String get requestOpenTitle => 'طردك منشور';
 }

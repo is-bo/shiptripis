@@ -29,6 +29,7 @@ import '../../domain/pricing.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/payment_result.dart';
 import 'checkout_section.dart';
+import 'request_detail_screen.dart' show requestPricingProvider;
 import 'request_labels.dart';
 
 class PostingPaymentScreen extends ConsumerStatefulWidget {
@@ -60,7 +61,17 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
   void _onSettled() {
     if (!mounted) return;
     refreshVolatileState(ref);
-    ref.invalidate(postingPaymentProvider(widget.requestId));
+    ref
+      ..invalidate(postingPaymentProvider(widget.requestId))
+      ..invalidate(requestPricingProvider(widget.requestId));
+  }
+
+  void _leaveForRequest() {
+    refreshVolatileState(ref);
+    ref
+      ..invalidate(postingPaymentProvider(widget.requestId))
+      ..invalidate(requestPricingProvider(widget.requestId));
+    context.leavePaymentForRequest(widget.requestId);
   }
 
   @override
@@ -185,7 +196,7 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
           onPhaseChanged: _onCheckoutPhase,
           exitAction: PaymentResultAction(
             label: l.paymentSuccessViewRequestAction,
-            onPressed: () => context.leavePaymentForRequest(widget.requestId),
+            onPressed: _leaveForRequest,
           ),
         ),
       ],
@@ -224,11 +235,14 @@ class _PostingPaymentScreenState extends ConsumerState<PostingPaymentScreen> {
           primary: PaymentResultAction(
             label: l.paymentSuccessViewRequestAction,
             icon: Icons.arrow_forward_rounded,
-            onPressed: () => context.leavePaymentForRequest(widget.requestId),
+            onPressed: _leaveForRequest,
           ),
           secondary: PaymentResultAction(
             label: l.payResultBackHome,
-            onPressed: () => context.goHome(),
+            onPressed: () {
+              refreshVolatileState(ref);
+              context.goHome();
+            },
           ),
         ),
       ],

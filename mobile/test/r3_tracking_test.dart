@@ -602,7 +602,7 @@ void main() {
       expect(find.text(l.trackingSubtitleTraveler), findsOneWidget);
       expect(find.text(l.trackingTitle), findsNothing);
       expect(find.text(l.trackingSubtitle), findsNothing);
-      expect(find.text(l.trackingUpdateTrip), findsOneWidget);
+      expect(find.text(l.dealViewTrip), findsOneWidget);
     });
 
     // Two legs: the first flown and landed, the second's departure overdue.
@@ -751,7 +751,7 @@ void main() {
           ],
         ),
       );
-      expect(find.text(_dealL(tester).trackingUpdateTrip), findsNothing);
+      expect(find.text(_dealL(tester).dealViewTrip), findsNothing);
     });
   });
 

@@ -65,6 +65,37 @@ def _routes_prefetch() -> Prefetch:
     )
 
 
+def is_visible(profile: PublicProfile | None, *, profiles_enabled: bool) -> bool:
+    """`visible_profiles()` for one profile already loaded with its user."""
+
+    return (
+        profiles_enabled
+        and profile is not None
+        and profile.is_discoverable
+        and profile.hidden_at is None
+        and profile.user.is_active
+        and not profile.user.is_banned
+    )
+
+
+def profiles_enabled_in(cache: dict) -> bool:
+    """The `profiles_enabled` switch, read once per response into `cache` (a
+    serializer context); closed when no readable policy is active."""
+
+    if "profiles_enabled" not in cache:
+        from apps.core.business_settings import NoActiveBusinessSettings
+        from apps.core.marketplace_policy import (
+            InvalidMarketplacePolicy,
+            marketplace_policy,
+        )
+
+        try:
+            cache["profiles_enabled"] = marketplace_policy().discovery.profiles_enabled
+        except (NoActiveBusinessSettings, InvalidMarketplacePolicy):
+            cache["profiles_enabled"] = False
+    return cache["profiles_enabled"]
+
+
 def visible_profiles() -> QuerySet:
     """Profiles anyone may see, with everything their card renders loaded."""
 

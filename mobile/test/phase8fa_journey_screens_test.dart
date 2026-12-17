@@ -173,6 +173,8 @@ void main() {
 
       final l = await _catalogue(tester);
       final button = find.widgetWithText(AppButton, l.journeyEditAction);
+      await tester.scrollUntilVisible(button, 300);
+      await tester.pumpAndSettle();
       expect(button, findsOneWidget);
       expect(tester.widget<AppButton>(button).onPressed, isNotNull);
     });
@@ -200,6 +202,13 @@ void main() {
         )
         ..on(
           'GET',
+          '/api/journeys/7/schedule-changes',
+          FakeResponse(200, {'results': <Object>[]}),
+        )
+        ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
+        ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
+        ..on(
+          'GET',
           '/api/matches/compatible-requests',
           FakeResponse(200, {'candidates': []}),
         );
@@ -213,8 +222,13 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
+      await tester.scrollUntilVisible(find.text(l.tripTabDetails), 200);
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
       // Present but inert, with the explanation beside it.
       final button = find.widgetWithText(AppButton, l.journeyEditAction);
+      await tester.scrollUntilVisible(button, 300);
+      await tester.pumpAndSettle();
       expect(button, findsOneWidget);
       expect(tester.widget<AppButton>(button).onPressed, isNull);
       expect(find.text(l.journeyEditBlockedStatus), findsOneWidget);
@@ -250,6 +264,11 @@ void main() {
       await tester.pumpAndSettle();
 
       final l = await _catalogue(tester);
+      await tester.scrollUntilVisible(
+        find.text(l.journeyEditBlockedDependent),
+        300,
+      );
+      await tester.pumpAndSettle();
       expect(find.text(l.journeyEditBlockedDependent), findsOneWidget);
     });
 
@@ -289,6 +308,17 @@ void main() {
           )
           ..on(
             'GET',
+            '/api/journeys/7/progress',
+            FakeResponse(200, {
+              'journey_id': 7,
+              'status': 'active',
+              'legs': <Object>[],
+            }),
+          )
+          ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
+          ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
+          ..on(
+            'GET',
             '/api/matches/compatible-requests',
             FakeResponse(200, {
               'count': 1,
@@ -305,6 +335,9 @@ void main() {
           container: container,
           device: const DeviceProfile(name: 'tall', size: Size(412, 5000)),
         );
+        await tester.pumpAndSettle();
+        final l = await _catalogue(tester);
+        await tester.tap(find.text(l.tripTabOffers));
         await tester.pumpAndSettle();
 
         expect(find.text('Pickup time passed'), findsOneWidget);

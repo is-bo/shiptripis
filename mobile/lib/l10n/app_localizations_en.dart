@@ -448,7 +448,7 @@ class LEn extends L {
   String get dealStatusOfferAccepted => 'Offer accepted';
 
   @override
-  String get dealStatusPaymentRequired => 'Payment needed';
+  String get dealStatusPaymentRequired => 'Boost to pay';
 
   @override
   String get dealStatusFunded => 'Paid and protected';
@@ -875,7 +875,7 @@ class LEn extends L {
 
   @override
   String get journeyMatchesInfoBody =>
-      'You can\'t offer on these. If one of these senders picks you, their offer arrives in Deliveries.';
+      'You can\'t offer on these. If one of these senders picks you, their offer arrives in Offers.';
 
   @override
   String get routeStopsHelp =>
@@ -1149,9 +1149,6 @@ class LEn extends L {
 
   @override
   String get discoveryTravelersTitle => 'Travelers for this parcel';
-
-  @override
-  String get discoveryRequestsTitle => 'Parcels along your route';
 
   @override
   String get discoveryEmptyTravelersBody =>
@@ -2821,15 +2818,6 @@ class LEn extends L {
   String get requestDetailTitle => 'Your request';
 
   @override
-  String get requestParcelSection => 'The parcel';
-
-  @override
-  String get requestTimingSection => 'Timing';
-
-  @override
-  String get requestRouteSection => 'Route';
-
-  @override
   String get requestRouteNotRecorded => 'Route not recorded';
 
   @override
@@ -3000,7 +2988,8 @@ class LEn extends L {
   }
 
   @override
-  String get dealTravelerAwaitingPayment => 'Waiting for the sender to pay.';
+  String get dealTravelerAwaitingPayment =>
+      'The delivery is paid. Waiting for the sender to pay the Boost they added.';
 
   @override
   String get dealTravelerPaymentFunded =>
@@ -5696,7 +5685,7 @@ class LEn extends L {
 
   @override
   String get trackingSubtitle =>
-      'Times on each city\'s clock. Only the recipient\'s code marks it delivered.';
+      'Reported by your traveler, not GPS. Times on each city\'s clock. Only the recipient\'s code marks it delivered.';
 
   @override
   String get trackingTitleTraveler => 'The parcel you\'re carrying';
@@ -5704,9 +5693,6 @@ class LEn extends L {
   @override
   String get trackingSubtitleTraveler =>
       'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.';
-
-  @override
-  String get trackingUpdateTrip => 'Update your trip';
 
   @override
   String get notificationProgressReported => 'Update from your traveler';
@@ -7351,11 +7337,14 @@ class LEn extends L {
   String get situationPaymentNeeded => 'Payment needed';
 
   @override
+  String get situationBoostPaymentNeeded => 'Boost still to pay';
+
+  @override
   String get situationRecipientNeeded => 'Add who receives the parcel';
 
   @override
   String get situationWaitingSenderPayment =>
-      'Waiting for the sender\'s payment';
+      'Waiting for the sender\'s Boost payment';
 
   @override
   String get situationWaitingRecipient =>
@@ -7404,7 +7393,7 @@ class LEn extends L {
   String get situationClosed => 'Closed';
 
   @override
-  String get nextActionPay => 'Pay';
+  String get nextActionPay => 'Pay for the Boost';
 
   @override
   String get nextActionAddRecipient => 'Add recipient';
@@ -7607,4 +7596,170 @@ class LEn extends L {
 
   @override
   String get tripsUnlinkedParcelsTitle => 'Parcels you carry without a trip';
+
+  @override
+  String get tripTabDeliveries => 'Deliveries';
+
+  @override
+  String get tripTabOffers => 'Offers';
+
+  @override
+  String get tripTabDetails => 'Trip details';
+
+  @override
+  String get tripFigureBooked => 'Booked';
+
+  @override
+  String get tripFigureCollected => 'Collected';
+
+  @override
+  String get tripFigureDelivered => 'Delivered';
+
+  @override
+  String get tripFigureExpected => 'Expected earnings';
+
+  @override
+  String get tripGroupIssues => 'Issues';
+
+  @override
+  String get tripGroupToCollect => 'To collect';
+
+  @override
+  String get tripGroupInCare => 'In my care';
+
+  @override
+  String get tripGroupAwaitingConfirmation => 'Awaiting confirmation';
+
+  @override
+  String get tripGroupDelivered => 'Delivered';
+
+  @override
+  String tripGroupHeader(String label, int count) {
+    return '$label · $count';
+  }
+
+  @override
+  String get tripDeliveriesEmptyTitle => 'No deliveries yet';
+
+  @override
+  String get tripDeliveriesEmptyBody =>
+      'Offers from senders on this trip appear in Offers. You can also find parcels to carry.';
+
+  @override
+  String get tripDeliveriesStopEmpty => 'No deliveries at this stop.';
+
+  @override
+  String get tripViewOffersAction => 'View offers';
+
+  @override
+  String get tripStopAll => 'All';
+
+  @override
+  String tripDeliveryFrom(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get tripOffersSection => 'Asks for this trip';
+
+  @override
+  String get tripOffersCompatibleTitle => 'Parcels you could carry';
+
+  @override
+  String get tripDetailsTicketsTitle => 'Tickets';
+
+  @override
+  String tripProgressInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels are in your care.',
+      one: '1 parcel is in your care.',
+      zero: 'No parcels are in your care.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get journeyStatusPaused => 'Paused';
+
+  @override
+  String parcelContextSender(String name) {
+    return 'Sender: $name';
+  }
+
+  @override
+  String get dealViewTrip => 'View trip';
+
+  @override
+  String get dealViewProfile => 'View profile';
+
+  @override
+  String dealDeliveryConfirmationOpensAt(String time) {
+    return 'Delivery confirmation opens at $time';
+  }
+
+  @override
+  String get dealAwaitingTravelerUpdate =>
+      'Awaiting an update from your traveler';
+
+  @override
+  String get dealExplainPay =>
+      'Your parcel is paid. Pay the Boost you added to confirm this delivery.';
+
+  @override
+  String get dealExplainMeetTraveler =>
+      'Show your pickup code only when you hand over the parcel.';
+
+  @override
+  String get dealExplainInTransit => 'The parcel is with the traveler.';
+
+  @override
+  String get dealExplainLocked =>
+      'Pickup is confirmed. The delivery code unlocks 30 minutes after pickup.';
+
+  @override
+  String get dealExplainCarrying =>
+      'Keep the parcel with you and hand it to the recipient.';
+
+  @override
+  String get dealExplainCompleted => 'This delivery is complete.';
+
+  @override
+  String get dealExplainClosed => 'This delivery is closed.';
+
+  @override
+  String get dealExplainOpenProblem =>
+      'A problem has been reported on this delivery. Follow it below.';
+
+  @override
+  String get dealHavingProblem => 'Having a problem?';
+
+  @override
+  String get dealParcelDetails => 'Parcel details';
+
+  @override
+  String get recipientSectionTitle => 'Recipient';
+
+  @override
+  String requestBookedWith(String name) {
+    return 'Booked with $name';
+  }
+
+  @override
+  String get requestOpenExplain =>
+      'Your parcel is visible to travelers who fit this route.';
+
+  @override
+  String get requestBookedExplain =>
+      'Your payment is protected. Follow the delivery for pickup, transit and delivery updates.';
+
+  @override
+  String get requestPriceSection => 'Price';
+
+  @override
+  String get requestDatesSection => 'Dates';
+
+  @override
+  String get requestOpenTitle => 'Your parcel is live';
 }

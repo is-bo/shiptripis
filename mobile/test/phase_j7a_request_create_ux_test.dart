@@ -619,6 +619,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(RequestDetailScreen)));
+      final priceHeader = find.text(l.requestPriceSection);
+      await _scrollTo(tester, priceHeader);
+      await tester.tap(priceHeader);
+      await tester.pumpAndSettle();
       await _scrollTo(tester, find.text(l.boostExplainer));
       await tester.pumpAndSettle();
       return l;

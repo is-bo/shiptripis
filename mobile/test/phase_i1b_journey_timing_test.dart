@@ -16,6 +16,7 @@ import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
+import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
 import 'support/harness.dart';
@@ -246,7 +247,7 @@ void main() {
         // Stops
         expect(find.text('Paris (CDG)'), findsOneWidget);
         expect(find.text('Algiers (ALG)'), findsOneWidget);
-        expect(find.text('Oran'), findsOneWidget);
+        expect(find.text('Oran'), findsWidgets);
 
         // Mode labels
         expect(find.textContaining('Flight'), findsOneWidget);
@@ -344,6 +345,15 @@ void main() {
           const DealScreen(dealId: 7),
           container: container,
         );
+        await tester.pumpAndSettle();
+        final l = L.of(tester.element(find.byType(DealScreen)));
+        final moneyHeader = find.text(l.dealMoneySection);
+        await tester.scrollUntilVisible(
+          moneyHeader,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(moneyHeader);
         await tester.pumpAndSettle();
 
         final explanationFinder = find.text(

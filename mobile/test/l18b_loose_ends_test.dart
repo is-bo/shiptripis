@@ -179,8 +179,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = _l(tester);
+      final problemHeader = find.text(l.dealHavingProblem);
+      await tester.scrollUntilVisible(problemHeader, 200);
+      await tester.tap(problemHeader);
+      await tester.pumpAndSettle();
       final button = find.text(l.actionContactSupport);
-      await tester.scrollUntilVisible(button, 200);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(opened.single, contains('WSL-3NZ5FHHQ'));

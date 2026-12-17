@@ -631,9 +631,14 @@ class DealAttentionFlags {
   final bool canRate;
 }
 
-/// The other party on a Deal list row, as the card names them.
+/// The other party on a Deal projection, as a list row or the detail names them.
 class DealCounterparty {
-  const DealCounterparty({required this.id, required this.name, this.photo});
+  const DealCounterparty({
+    required this.id,
+    required this.name,
+    this.photo,
+    this.publicProfileId,
+  });
 
   static DealCounterparty? maybe(Object? raw) {
     final json = readObject(raw);
@@ -642,12 +647,16 @@ class DealCounterparty {
       id: readInt(json['id']) ?? 0,
       name: readText(json['name']),
       photo: PersonPhoto.maybe(json['photo']),
+      publicProfileId: readString(json['public_profile_id']),
     );
   }
 
   final int id;
   final String name;
   final PersonPhoto? photo;
+
+  /// Present only while the other party's public profile is visible.
+  final String? publicProfileId;
 }
 
 /// The parcel a Deal list card names: title, category and weight.

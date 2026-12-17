@@ -142,21 +142,23 @@ FakeBackend _dealBackend({
   Map<String, dynamic>? problems,
   Map<String, dynamic>? change,
 }) {
+  final payload = problems ?? _problems(role: traveler ? 'traveler' : 'sender');
+  final results = (payload['results'] as List? ?? const []);
+  final hasLiveProblem = results.any(
+    (row) => row is Map && row['status'] != 'closed',
+  );
   final backend = discoveryBackend()
     ..on('GET', '/api/me', FakeResponse(200, {...meFixture(), 'id': 99}))
     ..on(
       'GET',
       '/api/deals/7',
-      FakeResponse(200, {...dealFixture(), 'match_id': 5}),
+      FakeResponse(200, {
+        ...dealFixture(),
+        'match_id': 5,
+        'open_issue': hasLiveProblem,
+      }),
     )
-    ..on(
-      'GET',
-      '/api/deals/7/problems',
-      FakeResponse(
-        200,
-        problems ?? _problems(role: traveler ? 'traveler' : 'sender'),
-      ),
-    );
+    ..on('GET', '/api/deals/7/problems', FakeResponse(200, payload));
   if (!traveler) {
     backend
       ..on('GET', '/api/me', FakeResponse(200, meFixture()))
@@ -190,6 +192,17 @@ Future<void> _pumpDeal(
 }
 
 L _l(WidgetTester tester) => L.of(tester.element(find.byType(Scaffold).first));
+
+Future<void> _openHavingProblem(WidgetTester tester, L l) async {
+  final header = find.text(l.dealHavingProblem);
+  await tester.scrollUntilVisible(
+    header,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(header);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   setUpAll(LocaleFormats.ensureInitialized);
@@ -613,6 +626,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l = _l(tester);
+      await _openHavingProblem(tester, l);
       await tester.tap(find.text(l.problemReportAction));
       await tester.pumpAndSettle();
       expect(find.text(l.problemKindParcelStolen), findsOneWidget);
@@ -716,6 +730,7 @@ void main() {
           );
       await _pumpDeal(tester, backend, locale: const Locale('ar'));
       final l = _l(tester);
+      await _openHavingProblem(tester, l);
       await tester.tap(find.text(l.problemReportAction));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.problemKindParcelLost));
@@ -815,6 +830,7 @@ void main() {
           );
       await _pumpDeal(tester, backend);
       final l = _l(tester);
+      await _openHavingProblem(tester, l);
 
       await tester.tap(find.text(l.problemReportAction));
       await tester.pumpAndSettle();
@@ -841,6 +857,7 @@ void main() {
       );
       await _pumpDeal(tester, backend);
       final l = _l(tester);
+      await _openHavingProblem(tester, l);
       await tester.tap(find.text(l.problemReportAction));
       await tester.pumpAndSettle();
       expect(find.text(l.problemKindOther), findsOneWidget);
@@ -864,6 +881,7 @@ void main() {
           );
       await _pumpDeal(tester, backend);
       final l = _l(tester);
+      await _openHavingProblem(tester, l);
       await tester.tap(find.text(l.problemReportAction));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.problemKindOther));
@@ -1166,6 +1184,10 @@ void main() {
         ],
       );
       final l = _l(tester);
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(l.scheduleChangeAction), 300);
+      await tester.pumpAndSettle();
       expect(find.text(l.scheduleChangeAction), findsOneWidget);
       expect(find.text(l.scheduleWithdrawAction), findsNothing);
     });
@@ -1189,6 +1211,10 @@ void main() {
         device: _tall,
       );
       final l = _l(tester);
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(l.scheduleWaitingPill(1)), 300);
+      await tester.pumpAndSettle();
       expect(find.text(l.scheduleWaitingPill(1)), findsOneWidget);
       expect(find.text('WSL-3NZ5FHHQ'), findsOneWidget);
       // No second change while one waits.
@@ -1219,6 +1245,13 @@ void main() {
         ],
       );
       final l = _l(tester);
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(l.scheduleWithdrawnNoLongerValid),
+        300,
+      );
+      await tester.pumpAndSettle();
       expect(find.text(l.scheduleWithdrawnNoLongerValid), findsOneWidget);
       expect(find.text(l.scheduleChangeAction), findsOneWidget);
     });

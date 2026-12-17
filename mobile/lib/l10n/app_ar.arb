@@ -134,7 +134,7 @@
   "requestStatusCancelled": "ملغى",
   "requestStatusExpired": "منتهي الصلاحية",
   "dealStatusOfferAccepted": "تم قبول العرض",
-  "dealStatusPaymentRequired": "الدفع مطلوب",
+  "dealStatusPaymentRequired": "التعزيز بانتظار الدفع",
   "dealStatusFunded": "مدفوع ومحمي",
   "dealStatusPickupReady": "جاهز للاستلام",
   "dealStatusPickedUp": "تم الاستلام",
@@ -262,7 +262,7 @@
   "journeyErrorNotCancellable": "لا يمكن إلغاء هذه الرحلة من حالتها الحالية.",
   "journeyErrorHasFundedDeal": "هناك صفقة مدفوعة تعتمد على هذه الرحلة. عالج تلك الصفقة أولًا.",
   "journeyMatchesInfoTitle": "المُرسِلون يبادرون أولاً",
-  "journeyMatchesInfoBody": "لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في التوصيلات.",
+  "journeyMatchesInfoBody": "لا يمكنك تقديم عرض على هؤلاء. إذا اختارك أحد هؤلاء المُرسِلين، سيصلك عرضه في العروض.",
   "routeStopsHelp": "أضف نقطة الانطلاق والوصول وأي محطة في الطريق. نحن نستنتج المراحل بينها.",
   "routeStopLabel": "محطة",
   "routeAddStopHere": "أضف محطة هنا",
@@ -340,7 +340,6 @@
   "kycBackImage": "الوجه الخلفي للمستند",
   "kycSelfie": "صورة شخصية",
   "discoveryTravelersTitle": "المسافرون المناسبون لهذا الطرد",
-  "discoveryRequestsTitle": "الطرود على مسارك",
   "discoveryEmptyTravelersBody": "لا أحد متجه إلى وجهتك الآن. سنُعلمك عندما يتوفر أحد.",
   "discoveryEmptyRequestsTitle": "لا توجد طرود بعد",
   "discoveryEmptyRequestsBody": "لا شيء يطابق رحلتك الآن. سنُعلمك عندما يتوفر شيء.",
@@ -811,9 +810,6 @@
   "requestDraftKept": "احتفظنا بما أدخلته في المرة السابقة.",
   "requestPostAction": "انشر هذا الطلب",
   "requestDetailTitle": "طلبك",
-  "requestParcelSection": "الطرد",
-  "requestTimingSection": "التوقيت",
-  "requestRouteSection": "المسار",
   "requestRouteNotRecorded": "لم يُسجَّل المسار",
   "requestMatchesSection": "المسافرون الذين تواصلت معهم",
   "requestNoMatchesYet": "لم تقترح على أحد بعد.",
@@ -860,7 +856,7 @@
   "dealActionCancel": "إلغاء هذا التوصيل",
   "dealActionRate": "إضافة تقييم",
   "dealFundingDeadline": "ادفع قبل {time} وإلا سيتم تحرير المساحة",
-  "dealTravelerAwaitingPayment": "بانتظار دفع المُرسِل.",
+  "dealTravelerAwaitingPayment": "التوصيل مدفوع. بانتظار أن يدفع المُرسِل التعزيز الذي أضافه.",
   "dealTravelerPaymentFunded": "تم تأكيد دفعة المُرسِل وهي محمية.",
   "ratingBlindNote": "لن يرى أي منكما تقييم الآخر حتى تتركا كلاكما تقييمًا، أو تُغلق الفترة.",
   "ratingSubmittedTitle": "تم حفظ التقييم",
@@ -1623,10 +1619,9 @@
   "progressErrorEstimateTooLate": "هذا يتجاوز 48 ساعة بعد الموعد المخطط. عدّل مواعيد الرحلة بدلًا من ذلك.",
   "progressErrorEstimateOrder": "يجب أن يكون الوصول بعد المغادرة.",
   "trackingTitle": "أين طردك",
-  "trackingSubtitle": "الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.",
+  "trackingSubtitle": "بتقرير من مسافرك، وليس عبر GPS. الأوقات بالتوقيت المحلي لكل مدينة. رمز المستلم وحده يعني التسليم.",
   "trackingTitleTraveler": "الطرد الذي تحمله",
   "trackingSubtitleTraveler": "الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.",
-  "trackingUpdateTrip": "تحديث رحلتك",
   "notificationProgressReported": "تحديث من المسافر",
   "notificationProgressEstimate": "حدّث مسافرُك الوقت المتوقع",
   "notificationLegReminder": "كيف تسير رحلتك؟",
@@ -2079,8 +2074,9 @@
   "discoveryAskToCarry": "اطلب من {name} حمله",
   "discoveryTheyReceive": "يحصل المسافر على {amount}",
   "situationPaymentNeeded": "الدفع مطلوب",
+  "situationBoostPaymentNeeded": "التعزيز بانتظار الدفع",
   "situationRecipientNeeded": "أضِف من سيستلم الطرد",
-  "situationWaitingSenderPayment": "في انتظار دفع المرسِل",
+  "situationWaitingSenderPayment": "بانتظار دفع المُرسِل للتعزيز",
   "situationWaitingRecipient": "في انتظار بيانات المستلِم",
   "situationReadyForPickup": "جاهز للتسليم إلى المسافر",
   "situationMeetTraveler": "قابِل {name} وسلِّمه طردك",
@@ -2094,7 +2090,7 @@
   "situationDeliveredPayoutPending": "تم التسليم · يُدفع بعد فترة الحماية",
   "situationProblemReported": "توجد مشكلة قيد المعالجة",
   "situationClosed": "مغلق",
-  "nextActionPay": "ادفع",
+  "nextActionPay": "ادفع التعزيز",
   "nextActionAddRecipient": "أضِف المستلِم",
   "nextActionShowPickupCode": "اعرض رمز الاستلام",
   "nextActionConfirmCollection": "أكِّد الاستلام",
@@ -2144,5 +2140,72 @@
   "tripNeedsIdentityCheck": "يلزم التحقق من الهوية",
   "tripNeedsFlightTicket": "يلزم تذكرة الطيران",
   "tripNeedsFerryTicket": "يلزم تذكرة العبّارة",
-  "tripsUnlinkedParcelsTitle": "طرود تحملها دون رحلة"
+  "tripsUnlinkedParcelsTitle": "طرود تحملها دون رحلة",
+  "tripTabDeliveries": "التسليمات",
+  "tripTabOffers": "العروض",
+  "tripTabDetails": "تفاصيل الرحلة",
+  "tripFigureBooked": "المحجوزة",
+  "tripFigureCollected": "المستلمة",
+  "tripFigureDelivered": "المسلّمة",
+  "tripFigureExpected": "الأرباح المتوقعة",
+  "tripGroupIssues": "المشاكل",
+  "tripGroupToCollect": "للاستلام",
+  "tripGroupInCare": "في عهدتي",
+  "tripGroupAwaitingConfirmation": "بانتظار التأكيد",
+  "tripGroupDelivered": "المسلّمة",
+  "tripGroupHeader": "{label} · {count}",
+  "tripDeliveriesEmptyTitle": "لا توجد تسليمات بعد",
+  "tripDeliveriesEmptyBody": "تظهر طلبات المُرسِلين على هذه الرحلة في العروض. يمكنك أيضًا البحث عن طرود لحملها.",
+  "tripDeliveriesStopEmpty": "لا توجد تسليمات في هذه المحطة.",
+  "tripViewOffersAction": "عرض العروض",
+  "tripStopAll": "الكل",
+  "tripDeliveryFrom": "من {name}",
+  "tripOffersSection": "طلبات هذه الرحلة",
+  "tripOffersCompatibleTitle": "طرود يمكنك حملها",
+  "tripDetailsTicketsTitle": "التذاكر",
+  "tripProgressInCare": "{count, plural, zero{لا طرود في عهدتك} one{طرد واحد في عهدتك} two{طردان في عهدتك} few{{count} طرود في عهدتك} many{{count} طردًا في عهدتك} other{{count} طرد في عهدتك}}",
+  "journeyStatusPaused": "متوقفة مؤقتًا",
+  "parcelContextSender": "المُرسِل: {name}",
+  "@parcelContextSender": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dealViewTrip": "عرض الرحلة",
+  "dealViewProfile": "عرض الملف",
+  "dealDeliveryConfirmationOpensAt": "يُفتح تأكيد التسليم في {time}",
+  "@dealDeliveryConfirmationOpensAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dealAwaitingTravelerUpdate": "بانتظار تحديث من مسافرك",
+  "dealExplainPay": "طردك مدفوع. ادفع التعزيز الذي أضفته لتأكيد هذا التسليم.",
+  "dealExplainMeetTraveler": "اعرض رمز الاستلام فقط عند تسليم الطرد.",
+  "dealExplainInTransit": "الطرد مع المسافر.",
+  "dealExplainLocked": "تم تأكيد الاستلام. يُفتح رمز التسليم بعد 30 دقيقة من الاستلام.",
+  "dealExplainCarrying": "احتفظ بالطرد معك وسلِّمه إلى المستلِم.",
+  "dealExplainCompleted": "اكتمل هذا التسليم.",
+  "dealExplainClosed": "تم إغلاق هذا التسليم.",
+  "dealExplainOpenProblem": "تم الإبلاغ عن مشكلة في هذا التسليم. تابعها أدناه.",
+  "dealHavingProblem": "هل تواجه مشكلة؟",
+  "dealParcelDetails": "تفاصيل الطرد",
+  "recipientSectionTitle": "المستلِم",
+  "requestBookedWith": "تم الحجز مع {name}",
+  "@requestBookedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestOpenExplain": "طردك ظاهر للمسافرين الذين يناسبهم هذا المسار.",
+  "requestBookedExplain": "دفعتك محمية. تابع التسليم للاطلاع على الاستلام والطريق والتسليم.",
+  "requestPriceSection": "السعر",
+  "requestDatesSection": "التواريخ",
+  "requestOpenTitle": "طردك منشور"
 }

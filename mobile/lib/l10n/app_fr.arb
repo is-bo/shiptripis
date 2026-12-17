@@ -134,7 +134,7 @@
   "requestStatusCancelled": "Annulé",
   "requestStatusExpired": "Expiré",
   "dealStatusOfferAccepted": "Offre acceptée",
-  "dealStatusPaymentRequired": "Paiement requis",
+  "dealStatusPaymentRequired": "Boost à payer",
   "dealStatusFunded": "Payé et protégé",
   "dealStatusPickupReady": "Prêt pour la remise",
   "dealStatusPickedUp": "Récupéré",
@@ -262,7 +262,7 @@
   "journeyErrorNotCancellable": "Ce trajet ne peut pas être annulé dans son état actuel.",
   "journeyErrorHasFundedDeal": "Une livraison payée dépend de ce trajet. Réglez d’abord cette livraison.",
   "journeyMatchesInfoTitle": "Les expéditeurs font le premier pas",
-  "journeyMatchesInfoBody": "Vous ne pouvez pas faire d’offre ici. Si l’un de ces expéditeurs vous choisit, son offre arrivera dans Livraisons.",
+  "journeyMatchesInfoBody": "Vous ne pouvez pas faire d’offre ici. Si l’un de ces expéditeurs vous choisit, son offre arrivera dans Offres.",
   "routeStopsHelp": "Indiquez votre départ, votre arrivée et vos arrêts en chemin. Nous en déduisons les tronçons.",
   "routeStopLabel": "Arrêt",
   "routeAddStopHere": "Ajouter un arrêt ici",
@@ -340,7 +340,6 @@
   "kycBackImage": "Verso du document",
   "kycSelfie": "Selfie",
   "discoveryTravelersTitle": "Voyageurs pour ce colis",
-  "discoveryRequestsTitle": "Colis sur votre trajet",
   "discoveryEmptyTravelersBody": "Personne ne va dans votre direction pour le moment. Nous vous préviendrons dès que ce sera le cas.",
   "discoveryEmptyRequestsTitle": "Aucun colis pour le moment",
   "discoveryEmptyRequestsBody": "Rien ne correspond à votre trajet pour le moment. Nous vous préviendrons dès que ce sera le cas.",
@@ -811,9 +810,6 @@
   "requestDraftKept": "Nous avons conservé ce que vous avez saisi la dernière fois.",
   "requestPostAction": "Publier cette demande",
   "requestDetailTitle": "Votre demande",
-  "requestParcelSection": "Le colis",
-  "requestTimingSection": "Horaires",
-  "requestRouteSection": "Trajet",
   "requestRouteNotRecorded": "Trajet non enregistré",
   "requestMatchesSection": "Voyageurs contactés",
   "requestNoMatchesYet": "Vous n’avez encore fait de proposition à personne.",
@@ -860,7 +856,7 @@
   "dealActionCancel": "Annuler cette livraison",
   "dealActionRate": "Laisser une évaluation",
   "dealFundingDeadline": "Payez avant {time} ou l’espace sera libéré",
-  "dealTravelerAwaitingPayment": "En attente du paiement de l’expéditeur.",
+  "dealTravelerAwaitingPayment": "La livraison est payée. En attente du paiement du Boost ajouté par l’expéditeur.",
   "dealTravelerPaymentFunded": "Le paiement de l’expéditeur est confirmé et protégé.",
   "ratingBlindNote": "Aucun de vous ne voit l’évaluation de l’autre tant que vous n’avez pas tous les deux évalué, ou que la période n’est pas terminée.",
   "ratingSubmittedTitle": "Évaluation enregistrée",
@@ -1623,10 +1619,9 @@
   "progressErrorEstimateTooLate": "Cela dépasse 48 heures après l'heure prévue. Modifiez plutôt les horaires du trajet.",
   "progressErrorEstimateOrder": "L'arrivée doit être après le départ.",
   "trackingTitle": "Où est votre colis",
-  "trackingSubtitle": "Heures locales de chaque ville. Seul le code du destinataire marque la livraison.",
+  "trackingSubtitle": "Signalé par votre voyageur, pas par GPS. Heures locales de chaque ville. Seul le code du destinataire marque la livraison.",
   "trackingTitleTraveler": "Le colis que vous transportez",
   "trackingSubtitleTraveler": "Heures locales de chaque ville. Saisissez le code du destinataire à la livraison pour marquer le colis comme livré.",
-  "trackingUpdateTrip": "Mettre à jour votre trajet",
   "notificationProgressReported": "Nouvelle de votre voyageur",
   "notificationProgressEstimate": "Votre voyageur a mis à jour l'heure prévue",
   "notificationLegReminder": "Où en est votre trajet ?",
@@ -2079,8 +2074,9 @@
   "discoveryAskToCarry": "Demander à {name} de le transporter",
   "discoveryTheyReceive": "Le voyageur reçoit {amount}",
   "situationPaymentNeeded": "Paiement requis",
+  "situationBoostPaymentNeeded": "Boost à payer",
   "situationRecipientNeeded": "Indiquez qui reçoit le colis",
-  "situationWaitingSenderPayment": "En attente du paiement de l’expéditeur",
+  "situationWaitingSenderPayment": "En attente du paiement du Boost par l’expéditeur",
   "situationWaitingRecipient": "En attente des coordonnées du destinataire",
   "situationReadyForPickup": "Prêt pour la remise",
   "situationMeetTraveler": "Retrouvez {name} et remettez-lui votre colis",
@@ -2094,7 +2090,7 @@
   "situationDeliveredPayoutPending": "Livré · versé après la période de protection",
   "situationProblemReported": "Un problème est en cours",
   "situationClosed": "Clôturé",
-  "nextActionPay": "Payer",
+  "nextActionPay": "Payer le Boost",
   "nextActionAddRecipient": "Ajouter le destinataire",
   "nextActionShowPickupCode": "Afficher le code de remise",
   "nextActionConfirmCollection": "Confirmer la récupération",
@@ -2144,5 +2140,72 @@
   "tripNeedsIdentityCheck": "Vérification d’identité requise",
   "tripNeedsFlightTicket": "Billet d’avion requis",
   "tripNeedsFerryTicket": "Billet de ferry requis",
-  "tripsUnlinkedParcelsTitle": "Colis transportés sans trajet"
+  "tripsUnlinkedParcelsTitle": "Colis transportés sans trajet",
+  "tripTabDeliveries": "Livraisons",
+  "tripTabOffers": "Offres",
+  "tripTabDetails": "Détails du trajet",
+  "tripFigureBooked": "Réservés",
+  "tripFigureCollected": "Récupérés",
+  "tripFigureDelivered": "Livrés",
+  "tripFigureExpected": "Gains prévus",
+  "tripGroupIssues": "Problèmes",
+  "tripGroupToCollect": "À récupérer",
+  "tripGroupInCare": "En ma possession",
+  "tripGroupAwaitingConfirmation": "En attente de confirmation",
+  "tripGroupDelivered": "Livrés",
+  "tripGroupHeader": "{label} · {count}",
+  "tripDeliveriesEmptyTitle": "Aucune livraison pour le moment",
+  "tripDeliveriesEmptyBody": "Les offres des expéditeurs sur ce trajet apparaissent dans Offres. Vous pouvez aussi trouver des colis à transporter.",
+  "tripDeliveriesStopEmpty": "Aucune livraison à cet arrêt.",
+  "tripViewOffersAction": "Voir les offres",
+  "tripStopAll": "Tous",
+  "tripDeliveryFrom": "De {name}",
+  "tripOffersSection": "Demandes pour ce trajet",
+  "tripOffersCompatibleTitle": "Colis que vous pourriez transporter",
+  "tripDetailsTicketsTitle": "Billets",
+  "tripProgressInCare": "{count, plural, =0{Aucun colis en votre garde.} =1{1 colis en votre garde.} other{{count} colis en votre garde.}}",
+  "journeyStatusPaused": "En pause",
+  "parcelContextSender": "Expéditeur : {name}",
+  "@parcelContextSender": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dealViewTrip": "Voir le trajet",
+  "dealViewProfile": "Voir le profil",
+  "dealDeliveryConfirmationOpensAt": "La confirmation de livraison ouvre à {time}",
+  "@dealDeliveryConfirmationOpensAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dealAwaitingTravelerUpdate": "En attente d’une mise à jour de votre voyageur",
+  "dealExplainPay": "Votre colis est payé. Payez le Boost ajouté pour confirmer cette livraison.",
+  "dealExplainMeetTraveler": "N’affichez votre code de remise qu’au moment de remettre le colis.",
+  "dealExplainInTransit": "Le colis est entre les mains du voyageur.",
+  "dealExplainLocked": "Récupération confirmée. Le code de livraison se déverrouille 30 minutes après.",
+  "dealExplainCarrying": "Gardez le colis avec vous et remettez-le au destinataire.",
+  "dealExplainCompleted": "Cette livraison est terminée.",
+  "dealExplainClosed": "Cette livraison est clôturée.",
+  "dealExplainOpenProblem": "Un problème a été signalé sur cette livraison. Suivez-le ci-dessous.",
+  "dealHavingProblem": "Un problème ?",
+  "dealParcelDetails": "Détails du colis",
+  "recipientSectionTitle": "Destinataire",
+  "requestBookedWith": "Réservé avec {name}",
+  "@requestBookedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestOpenExplain": "Votre colis est visible par les voyageurs qui font ce trajet.",
+  "requestBookedExplain": "Votre paiement est protégé. Suivez la livraison pour la récupération, le trajet et la livraison.",
+  "requestPriceSection": "Prix",
+  "requestDatesSection": "Dates",
+  "requestOpenTitle": "Votre colis est en ligne"
 }

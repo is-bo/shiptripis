@@ -163,7 +163,7 @@
   "requestStatusCancelled": "Cancelled",
   "requestStatusExpired": "Expired",
   "dealStatusOfferAccepted": "Offer accepted",
-  "dealStatusPaymentRequired": "Payment needed",
+  "dealStatusPaymentRequired": "Boost to pay",
   "dealStatusFunded": "Paid and protected",
   "dealStatusPickupReady": "Ready for pickup",
   "dealStatusPickedUp": "Picked up",
@@ -310,7 +310,7 @@
   "journeyErrorNotCancellable": "This journey can't be cancelled from where it is now.",
   "journeyErrorHasFundedDeal": "A paid delivery is riding on this journey. Sort that delivery out first.",
   "journeyMatchesInfoTitle": "Senders make the first move",
-  "journeyMatchesInfoBody": "You can't offer on these. If one of these senders picks you, their offer arrives in Deliveries.",
+  "journeyMatchesInfoBody": "You can't offer on these. If one of these senders picks you, their offer arrives in Offers.",
   "routeStopsHelp": "Add where you start, where you end, and anywhere you stop on the way. We work out the legs between them.",
   "routeStopLabel": "Stop",
   "routeAddStopHere": "Add a stop here",
@@ -444,7 +444,6 @@
   "kycBackImage": "Back of document",
   "kycSelfie": "Selfie",
   "discoveryTravelersTitle": "Travelers for this parcel",
-  "discoveryRequestsTitle": "Parcels along your route",
   "discoveryEmptyTravelersBody": "Nobody is going your way right now. We'll notify you when someone is.",
   "discoveryEmptyRequestsTitle": "No parcels yet",
   "discoveryEmptyRequestsBody": "Nothing matches your journey right now. We'll notify you when something does.",
@@ -1364,9 +1363,6 @@
   "requestDraftKept": "We kept what you entered last time.",
   "requestPostAction": "Post this request",
   "requestDetailTitle": "Your request",
-  "requestParcelSection": "The parcel",
-  "requestTimingSection": "Timing",
-  "requestRouteSection": "Route",
   "requestRouteNotRecorded": "Route not recorded",
   "requestMatchesSection": "Travelers you've approached",
   "requestNoMatchesYet": "You haven't proposed to anyone yet.",
@@ -1444,7 +1440,7 @@
       }
     }
   },
-  "dealTravelerAwaitingPayment": "Waiting for the sender to pay.",
+  "dealTravelerAwaitingPayment": "The delivery is paid. Waiting for the sender to pay the Boost they added.",
   "dealTravelerPaymentFunded": "The sender's payment is confirmed and protected.",
   "ratingBlindNote": "Neither of you sees the other's rating until you've both left one, or the window closes.",
   "ratingSubmittedTitle": "Rating saved",
@@ -3118,10 +3114,9 @@
   "progressErrorEstimateTooLate": "This is more than 48 hours after the planned time. Change the trip times instead.",
   "progressErrorEstimateOrder": "The arrival must come after the departure.",
   "trackingTitle": "Where your parcel is",
-  "trackingSubtitle": "Times on each city's clock. Only the recipient's code marks it delivered.",
+  "trackingSubtitle": "Reported by your traveler, not GPS. Times on each city's clock. Only the recipient's code marks it delivered.",
   "trackingTitleTraveler": "The parcel you're carrying",
   "trackingSubtitleTraveler": "Times on each city's clock. Enter the recipient's code at delivery to mark it delivered.",
-  "trackingUpdateTrip": "Update your trip",
   "notificationProgressReported": "Update from your traveler",
   "notificationProgressEstimate": "Your traveler updated the expected time",
   "notificationLegReminder": "How is your trip going?",
@@ -3932,8 +3927,9 @@
     }
   },
   "situationPaymentNeeded": "Payment needed",
+  "situationBoostPaymentNeeded": "Boost still to pay",
   "situationRecipientNeeded": "Add who receives the parcel",
-  "situationWaitingSenderPayment": "Waiting for the sender's payment",
+  "situationWaitingSenderPayment": "Waiting for the sender's Boost payment",
   "situationWaitingRecipient": "Waiting for the recipient's details",
   "situationReadyForPickup": "Ready for pickup",
   "situationMeetTraveler": "Meet {name} and hand over your parcel",
@@ -3961,7 +3957,7 @@
   "situationDeliveredPayoutPending": "Delivered · paid out after the protection period",
   "situationProblemReported": "A problem is open",
   "situationClosed": "Closed",
-  "nextActionPay": "Pay",
+  "nextActionPay": "Pay for the Boost",
   "nextActionAddRecipient": "Add recipient",
   "nextActionShowPickupCode": "Show pickup code",
   "nextActionConfirmCollection": "Confirm collection",
@@ -4074,5 +4070,96 @@
   "tripNeedsIdentityCheck": "Identity check needed",
   "tripNeedsFlightTicket": "Flight ticket needed",
   "tripNeedsFerryTicket": "Ferry ticket needed",
-  "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip"
+  "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip",
+  "tripTabDeliveries": "Deliveries",
+  "tripTabOffers": "Offers",
+  "tripTabDetails": "Trip details",
+  "tripFigureBooked": "Booked",
+  "tripFigureCollected": "Collected",
+  "tripFigureDelivered": "Delivered",
+  "tripFigureExpected": "Expected earnings",
+  "tripGroupIssues": "Issues",
+  "tripGroupToCollect": "To collect",
+  "tripGroupInCare": "In my care",
+  "tripGroupAwaitingConfirmation": "Awaiting confirmation",
+  "tripGroupDelivered": "Delivered",
+  "tripGroupHeader": "{label} · {count}",
+  "@tripGroupHeader": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripDeliveriesEmptyTitle": "No deliveries yet",
+  "tripDeliveriesEmptyBody": "Offers from senders on this trip appear in Offers. You can also find parcels to carry.",
+  "tripDeliveriesStopEmpty": "No deliveries at this stop.",
+  "tripViewOffersAction": "View offers",
+  "tripStopAll": "All",
+  "tripDeliveryFrom": "From {name}",
+  "@tripDeliveryFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripOffersSection": "Asks for this trip",
+  "tripOffersCompatibleTitle": "Parcels you could carry",
+  "tripDetailsTicketsTitle": "Tickets",
+  "tripProgressInCare": "{count, plural, =0{No parcels are in your care.} =1{1 parcel is in your care.} other{{count} parcels are in your care.}}",
+  "@tripProgressInCare": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journeyStatusPaused": "Paused",
+  "parcelContextSender": "Sender: {name}",
+  "@parcelContextSender": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dealViewTrip": "View trip",
+  "dealViewProfile": "View profile",
+  "dealDeliveryConfirmationOpensAt": "Delivery confirmation opens at {time}",
+  "@dealDeliveryConfirmationOpensAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dealAwaitingTravelerUpdate": "Awaiting an update from your traveler",
+  "dealExplainPay": "Your parcel is paid. Pay the Boost you added to confirm this delivery.",
+  "dealExplainMeetTraveler": "Show your pickup code only when you hand over the parcel.",
+  "dealExplainInTransit": "The parcel is with the traveler.",
+  "dealExplainLocked": "Pickup is confirmed. The delivery code unlocks 30 minutes after pickup.",
+  "dealExplainCarrying": "Keep the parcel with you and hand it to the recipient.",
+  "dealExplainCompleted": "This delivery is complete.",
+  "dealExplainClosed": "This delivery is closed.",
+  "dealExplainOpenProblem": "A problem has been reported on this delivery. Follow it below.",
+  "dealHavingProblem": "Having a problem?",
+  "dealParcelDetails": "Parcel details",
+  "recipientSectionTitle": "Recipient",
+  "requestBookedWith": "Booked with {name}",
+  "@requestBookedWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "requestOpenExplain": "Your parcel is visible to travelers who fit this route.",
+  "requestBookedExplain": "Your payment is protected. Follow the delivery for pickup, transit and delivery updates.",
+  "requestPriceSection": "Price",
+  "requestDatesSection": "Dates",
+  "requestOpenTitle": "Your parcel is live"
 }

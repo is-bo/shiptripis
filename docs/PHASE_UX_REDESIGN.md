@@ -62,3 +62,36 @@ Each phase's pull request lists what it built and the screenshots (EN and AR at 
 - `attentionProvider` also lists unpaid postings, passed deadlines, identity check needed, travel
   questions and open problems, ordered payments and handovers first, ratings last.
 - Screenshots: `docs/screenshots/ux/home-*`, `parcels-*`, `trips-*`.
+
+## Phase 2 record (operational management)
+
+- Trip dashboard (`journey_detail_screen.dart`, owner view): summary (modes, status, stops, dates,
+  booked / collected / delivered counts, expected earnings summed per currency from the server's
+  traveler totals, EUR and DZD never added: `domain/money_totals.dart`), trip progress, then three
+  tabs with badges: Deliveries (grouped by stage, issues first, stop filter on multi-stop trips,
+  next action and Message on each card), Offers (asks waiting for the traveler first, then
+  compatible parcels) and Trip details (route, tickets, edit, cancel). A draft trip shows its
+  checklist first. The public view of a trip is unchanged.
+- Parcel workspace (`request_detail_screen.dart`): `ParcelContextHeader`
+  (`features/common/parcel_context.dart`, also used by the delivery screen and later phases) with
+  "You're sending" / "You're carrying", then one status card with one action (pay, find travelers,
+  extend or refund after the deadline), "Booked with {name}", the travelers approached with their
+  answer deadline, then collapsible details, price breakdown and dates.
+- Delivery screen (`deal_screen.dart`): context header, one next-step card from `next_step.dart`,
+  the other person with Message (and their public profile when visible), route with "View trip"
+  for the traveler, timeline, collapsible details / money / recipient / rating, and "Having a
+  problem?" at the bottom for problem, dispute and cancel actions.
+- Returns: posting payment returns to the parcel; deal payment goes straight to Add recipient, which
+  returns to the delivery.
+- Server: the deal detail carries the same `counterparty`, `parcel`, `pickup_city`,
+  `delivery_city` and `open_issue` as the list row; `counterparty.public_profile_id` is published
+  only while that profile is visible (one predicate, `apps/discovery/profiles.is_visible`, beside
+  `visible_profiles()`), and is null when the `profiles_enabled` switch is off.
+- The dense tracking-number line wraps under its label on narrow cards instead of fading the number.
+- Screenshots: `docs/screenshots/ux/trip-*`, `parcel-open-*`, `delivery-sender-*`,
+  `delivery-traveler-*`.
+- Fixed price wording: a deal can still wait on a payment after acceptance only when the sender added
+  a Boost (the parcel itself is paid before posting). Those deal states now say so ("Boost still to
+  pay", "Pay for the Boost", "Waiting for the sender's Boost payment"); "Payment needed" / "Pay to
+  publish" stays for the posting payment. The Home sample scenario uses a paid parcel waiting for its
+  recipient instead of an unpaid deal.

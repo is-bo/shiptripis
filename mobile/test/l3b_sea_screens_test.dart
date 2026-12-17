@@ -661,6 +661,13 @@ void main() {
         )
         ..on(
           'GET',
+          '/api/journeys/7/schedule-changes',
+          FakeResponse(200, {'results': <Object>[]}),
+        )
+        ..on('GET', '/api/deals', FakeResponse(200, <Object>[]))
+        ..on('GET', '/api/matches', FakeResponse(200, <Object>[]))
+        ..on(
+          'GET',
           '/api/matches/compatible-requests',
           FakeResponse(200, {'candidates': []}),
         );
@@ -681,16 +688,24 @@ void main() {
     ) async {
       await pumpDetail(tester, pause: {'paused': false});
       final l = _l(tester);
+      await _scrollTo(tester, find.text(l.tripTabDetails));
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
 
+      await _scrollTo(
+        tester,
+        find.textContaining(l.journeyCapacityParcelsValue(3)),
+      );
       expect(
         find.textContaining(l.journeyCapacityParcelsValue(3)),
         findsOneWidget,
       );
       expect(find.textContaining('120 L'), findsNothing);
-      await _scrollTo(tester, find.text('Café by the terminal'));
-      expect(find.text('Café by the terminal'), findsOneWidget);
+      await _scrollTo(tester, find.text(l.journeyCarryRefuses('Electronics')));
       expect(find.text(l.journeyCarryRefuses('Electronics')), findsOneWidget);
       expect(find.text(l.journeyCarryNoFragile), findsOneWidget);
+      await _scrollTo(tester, find.text('Café by the terminal'));
+      expect(find.text('Café by the terminal'), findsOneWidget);
       // Let the rebuilt detail finish laying out.
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -719,6 +734,9 @@ void main() {
         return FakeResponse(200, _journey());
       });
 
+      await _scrollTo(tester, find.text(l.tripTabDetails));
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
       await _scrollTo(tester, find.text(l.journeyPauseAction));
       await tester.tap(find.text(l.journeyPauseAction));
       await tester.pumpAndSettle();

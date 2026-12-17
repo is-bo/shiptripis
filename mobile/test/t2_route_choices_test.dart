@@ -918,7 +918,9 @@ void main() {
           'GET',
           '/api/matches/compatible-requests',
           const FakeResponse(200, {'candidates': <Object>[]}),
-        );
+        )
+        ..on('GET', '/api/deals', const FakeResponse(200, <Object>[]))
+        ..on('GET', '/api/matches', const FakeResponse(200, <Object>[]));
       final container = containerFor(backend);
       await launchPumped(tester, container);
       await pumpApp(
@@ -945,19 +947,23 @@ void main() {
         maxParcelSize: 'medium',
       );
       final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
 
-      expect(
-        find.text(l.journeyCarriesRoutes('Jijel → Paris, Algiers → Paris')),
-        findsOneWidget,
+      final carries = find.text(
+        l.journeyCarriesRoutes('Jijel → Paris, Algiers → Paris'),
       );
-      expect(
-        find.text(
-          l.journeyBiggestParcel(
-            '${l.requestSizeMedium} (${l.requestSizeMediumHelp})',
-          ),
+      await tester.scrollUntilVisible(carries, 300);
+      await tester.pumpAndSettle();
+      expect(carries, findsOneWidget);
+      final biggest = find.text(
+        l.journeyBiggestParcel(
+          '${l.requestSizeMedium} (${l.requestSizeMediumHelp})',
         ),
-        findsOneWidget,
       );
+      await tester.scrollUntilVisible(biggest, 300);
+      await tester.pumpAndSettle();
+      expect(biggest, findsOneWidget);
     });
 
     testWidgets('when every route is on there is nothing extra to say', (
@@ -972,6 +978,10 @@ void main() {
         ],
       );
       final l = L.of(tester.element(find.byType(JourneyDetailScreen)));
+      await tester.tap(find.text(l.tripTabDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(l.journeyCarryAll), 300);
+      await tester.pumpAndSettle();
 
       expect(find.textContaining('Carries parcels'), findsNothing);
       expect(find.textContaining('Biggest parcel'), findsNothing);

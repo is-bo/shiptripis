@@ -1,5 +1,14 @@
 # Waçla V1 Implementation Status
 
+## Mobile UX redesign, phase 2: trip dashboard, parcel workspace and delivery screen (2026-12-17)
+
+A trip opens on a dashboard: what it is carrying and earning, then Deliveries, Offers and Trip
+details. A parcel opens on its identity ("You're sending") and one status card with the one thing to
+do next. A delivery opens on the parcel, the next step and the other person, with details folded
+away and problems at the bottom. The deal detail now names the parcel and the other person like the
+list rows, and links their public profile only while it is visible. See the
+[phase record](PHASE_UX_REDESIGN.md).
+
 ## Mobile UX redesign, phase 1: navigation, Home, My parcels and My trips (2026-12-17)
 
 Tabs are Home, My parcels, My trips and Messages; profile and notifications sit in every tab header

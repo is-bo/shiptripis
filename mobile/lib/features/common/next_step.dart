@@ -73,7 +73,9 @@ DealNextStep dealNextStep(Deal deal, int viewerId) {
       ? Perspective.sending
       : Perspective.carrying;
   final sending = perspective == Perspective.sending;
-  final flags = deal.attention;
+  // A list row publishes the flags directly; a detail read carries the
+  // handover and rating blocks those flags are computed from.
+  final flags = deal.attention ?? _detailPermissions(deal);
   final status = deal.status;
 
   DealNextStep step(DeliveryStage stage, [NextAction? action]) =>
@@ -131,14 +133,29 @@ DealNextStep dealNextStep(Deal deal, int viewerId) {
   );
 }
 
+DealAttentionFlags? _detailPermissions(Deal deal) {
+  final handover = deal.handover;
+  final ratings = deal.ratings;
+  if (handover == null && ratings == null) return null;
+  return DealAttentionFlags(
+    canRevealPickupCode: handover?.canRevealPickupCode ?? false,
+    canSubmitPickupCode: handover?.canSubmitPickupCode ?? false,
+    canRevealDeliveryCode: handover?.canRevealDeliveryCode ?? false,
+    canSubmitDeliveryCode: handover?.canSubmitDeliveryCode ?? false,
+    canRate: ratings?.canRate ?? false,
+  );
+}
+
 /// The short sentence for where the delivery stands, worded for the viewer.
 String dealSituation(L l, Deal deal, DealNextStep step) {
   final name = deal.counterparty?.name ?? '';
   final sending = step.isSending;
   return switch (step.stage) {
     DeliveryStage.awaitingConfirmation =>
+      // Under the fixed price the parcel is paid before posting: only a Boost
+      // added afterwards can still be due once a traveler accepts.
       step.action == NextAction.pay
-          ? l.situationPaymentNeeded
+          ? l.situationBoostPaymentNeeded
           : step.action == NextAction.addRecipient
           ? l.situationRecipientNeeded
           : deal.status.needsFunding
