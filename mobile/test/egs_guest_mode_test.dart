@@ -318,6 +318,12 @@ Future<void> _openTab(WidgetTester tester, String label) async {
   await _settle(tester);
 }
 
+/// Opens Profile from the avatar in the current tab header.
+Future<void> _openProfile(WidgetTester tester, L l) async {
+  await tester.tap(find.bySemanticsLabel(l.profileButtonLabel).first);
+  await _settle(tester);
+}
+
 Finder _field(String label) => find.descendant(
   of: find.ancestor(of: find.text(label), matching: find.byType(AppTextField)),
   matching: find.byType(TextFormField),
@@ -341,10 +347,9 @@ Future<void> _acceptTerms(WidgetTester tester) async {
   await _settle(tester, 3);
 }
 
-Finder _hero() => find.byWidgetPredicate(
-  (w) => w is AppButton && w.variant == AppButtonVariant.hero,
-  description: 'the hero button',
-);
+Finder _hero() => find.byKey(const ValueKey('home-send-action'));
+
+Finder _travelAction() => find.byKey(const ValueKey('home-travel-action'));
 
 /// The account screen, open for [reason].
 void _expectGate(AccountReason reason) {
@@ -583,7 +588,8 @@ void main() {
     test('one list says where a guest may be', () {
       for (final path in [
         '/home',
-        '/deliveries',
+        '/parcels',
+        '/trips',
         '/chat',
         '/profile',
         '/profile/language',
@@ -653,27 +659,26 @@ void main() {
       expect(find.byType(ShipTripMark), findsOneWidget);
       expect(find.text(_en.authSignIn), findsOneWidget);
       expect(find.byType(NotificationBell), findsNothing);
-      expect(find.text(_en.guestWelcomeTitle), findsOneWidget);
-      expect(find.text(_en.roleSender), findsOneWidget);
-      expect(find.text('Samira'), findsWidgets, reason: 'the listings');
       expect(find.text(_en.homeCreateRequest), findsOneWidget);
+      expect(find.text(_en.homeTravelAction), findsOneWidget);
+      expect(find.text(_en.guestHowItWorks), findsOneWidget);
+      expect(find.text('Samira'), findsWidgets, reason: 'the listings');
+      expect(find.text('Passport photos'), findsWidgets);
 
       await _shutdown(tester);
     });
 
-    testWidgets('a guest can switch to carrying, and it is kept', (
+    testWidgets('a guest sees trips and parcels, with no role switch', (
       tester,
     ) async {
-      final store = _Store();
-      final container = await _boot(tester, _Server(), store: store);
+      await _boot(tester, _Server());
 
-      await tester.tap(find.text(_en.roleTraveler));
-      await _settle(tester);
-
-      expect(container.read(roleContextProvider), RoleContext.traveler);
-      expect(await store.readRoleContext(), RoleContext.traveler.wire);
+      expect(find.text(_en.roleSender), findsNothing);
+      expect(find.text(_en.roleTraveler), findsNothing);
+      expect(find.text(_en.homeCreateRequest), findsOneWidget);
+      expect(find.text(_en.homeTravelAction), findsOneWidget);
+      expect(find.text('Samira'), findsWidgets);
       expect(find.text('Passport photos'), findsWidgets);
-      expect(find.text(_en.homeCreateJourney), findsOneWidget);
 
       await _shutdown(tester);
     });
@@ -777,24 +782,27 @@ void main() {
     final container = await _boot(tester, server);
     final router = _router(container);
 
-    // Home, both sides, and a card from each.
+    // Home shows both sides' public listings, and a card from each.
     await tester.tap(find.text('Samira').first);
     await _settle(tester);
     await _systemBack(tester);
-    await tester.tap(find.text(_en.roleTraveler));
-    await _settle(tester);
+    await tester.ensureVisible(find.text('Passport photos').first);
+    await _settle(tester, 3);
     await tester.tap(find.text('Passport photos').first);
     await _settle(tester);
     await _systemBack(tester);
 
     // The other tabs.
-    await _openTab(tester, _en.navDeliveries);
-    expect(find.text(_en.guestDeliveriesTitle), findsOneWidget);
-    await _openTab(tester, _en.navChat);
+    await _openTab(tester, _en.navParcels);
+    expect(find.text(_en.guestParcelsTitle), findsOneWidget);
+    await _openTab(tester, _en.navTrips);
+    expect(find.text(_en.guestTripsTitle), findsOneWidget);
+    await _openTab(tester, _en.chatTitle);
     expect(find.text(_en.guestChatTitle), findsOneWidget);
-    await _openTab(tester, _en.navProfile);
+    await _openProfile(tester, _en);
     expect(find.text(_en.guestProfileTitle), findsOneWidget);
     expect(find.text(_en.guestHowItWorks), findsOneWidget);
+    await _systemBack(tester);
 
     // Everything a guest can open.
     for (final path in [
@@ -827,6 +835,8 @@ void main() {
     (tester) async {
       final container = await _boot(tester, _Server(), member: true);
       final router = _router(container);
+      router.push('/discover/trips');
+      await _settle(tester);
       await tester.tap(find.text('Samira').first);
       await _settle(tester);
       await tester.tap(_button(_en.tripPostForRoute));
@@ -906,6 +916,8 @@ void main() {
       (tester) async {
         final container = await _boot(tester, _Server(), member: true);
         final router = _router(container);
+        router.push('/discover/trips');
+        await _settle(tester);
         await tester.tap(find.text('Samira').first);
         await _settle(tester);
         await tester.tap(_button(_en.tripPostForRoute));
@@ -1016,10 +1028,8 @@ void main() {
         'the trip form opens', (tester) async {
       final server = _Server();
       final container = await _boot(tester, server);
-      await tester.tap(find.text(_en.roleTraveler));
-      await _settle(tester);
 
-      await tester.tap(_hero());
+      await tester.tap(_travelAction());
       await _settle(tester);
       _expectGate(AccountReason.postTrip);
 
@@ -1054,7 +1064,6 @@ void main() {
       expect(server.posts('/api/auth/verify-email'), hasLength(1));
       expect(find.byType(JourneyCreateScreen), findsOneWidget);
       expect(_at(container).path, '/journeys/new');
-      expect(container.read(roleContextProvider), RoleContext.traveler);
       _expectFlowClosed();
 
       await _systemBack(tester);
@@ -1283,9 +1292,9 @@ void main() {
     ) async {
       final server = _Server(journeys: [3]);
       await _boot(tester, server);
-      await tester.tap(find.text(_en.roleTraveler));
-      await _settle(tester);
 
+      await tester.ensureVisible(find.text('Passport photos').first);
+      await _settle(tester, 3);
       await tester.tap(find.text('Passport photos').first);
       await _settle(tester);
       await tester.tap(_button(_en.requestCarryAction));
@@ -1318,9 +1327,9 @@ void main() {
         const FakeResponse(404, {'detail': 'unavailable'}),
       );
       await _boot(tester, server);
-      await tester.tap(find.text(_en.roleTraveler));
-      await _settle(tester);
 
+      await tester.ensureVisible(find.text('Passport photos').first);
+      await _settle(tester, 3);
       await tester.tap(find.text('Passport photos').first);
       await _settle(tester);
       await tester.tap(_button(_en.requestCarryAction));
@@ -1348,9 +1357,9 @@ void main() {
     ) async {
       final server = _Server();
       await _boot(tester, server);
-      await tester.tap(find.text(_en.roleTraveler));
-      await _settle(tester);
 
+      await tester.ensureVisible(find.text('Passport photos').first);
+      await _settle(tester, 3);
       await tester.tap(find.text('Passport photos').first);
       await _settle(tester);
       await tester.tap(_button(_en.requestCarryAction));
@@ -1387,12 +1396,11 @@ void main() {
       await _shutdown(tester);
     });
 
-    testWidgets('the alert asked for on one side stays that side when the '
-        'account turns out to work from the other', (tester) async {
+    testWidgets('an alert from a person page follows their trips', (
+      tester,
+    ) async {
       final server = _Server(role: 'sender');
       final container = await _boot(tester, server);
-      await tester.tap(find.text(_en.roleTraveler));
-      await _settle(tester);
       _router(container).push('/discover/people/$_personId');
       await _settle(tester);
 
@@ -1400,11 +1408,10 @@ void main() {
       await _settle(tester);
       await _signInFromGate(tester);
 
-      expect(container.read(roleContextProvider), RoleContext.sender);
       expect(
         server.posts('/api/discovery/alerts').single.body['watches'],
-        'requests',
-        reason: 'the guest asked while carrying',
+        'trips',
+        reason: 'trips are the default side of a person page',
       );
 
       await _shutdown(tester);
@@ -1455,26 +1462,34 @@ void main() {
       await _shutdown(tester);
     });
 
-    testWidgets('Deliveries, Chat and How Wassla works lead to the account '
-        'screen', (tester) async {
+    testWidgets('My parcels, My trips, Messages and How Wassla works lead to '
+        'the account screen', (tester) async {
       final container = await _boot(tester, _Server());
 
-      await _openTab(tester, _en.navDeliveries);
+      await _openTab(tester, _en.navParcels);
       await tester.tap(_button(_en.guestAccountAction));
       await _settle(tester);
       _expectGate(AccountReason.deliveries);
       await tester.tap(find.byType(PaperCloseButton));
       await _settle(tester);
-      expect(_at(container).path, '/deliveries');
+      expect(_at(container).path, '/parcels');
 
-      await _openTab(tester, _en.navChat);
+      await _openTab(tester, _en.navTrips);
+      await tester.tap(_button(_en.guestAccountAction));
+      await _settle(tester);
+      _expectGate(AccountReason.postTrip);
+      await tester.tap(find.byType(PaperCloseButton));
+      await _settle(tester);
+      expect(_at(container).path, '/trips');
+
+      await _openTab(tester, _en.chatTitle);
       await tester.tap(_button(_en.guestAccountAction));
       await _settle(tester);
       _expectGate(AccountReason.chat);
       await tester.tap(find.byType(PaperCloseButton));
       await _settle(tester);
 
-      await _openTab(tester, _en.navProfile);
+      await _openProfile(tester, _en);
       await tester.tap(find.text(_en.guestHowItWorks));
       await _settle(tester);
       expect(find.byType(BenefitsScreen), findsOneWidget);
@@ -1517,7 +1532,8 @@ void main() {
       expect(find.text(_en.guestSignedOutNotice), findsOneWidget);
       expect(find.byType(NotificationBell), findsNothing);
 
-      await _openTab(tester, _en.navProfile);
+      await _openTab(tester, _en.chatTitle);
+      await _openProfile(tester, _en);
       expect(find.text(_en.guestSignedOutNotice), findsOneWidget);
       await tester.tap(
         find.descendant(
@@ -1531,6 +1547,7 @@ void main() {
       final session = guest.read(sessionProvider);
       expect(session, isA<SessionSignedOut>());
       expect((session as SessionSignedOut).becauseExpired, isFalse);
+      await _systemBack(tester);
       await _openTab(tester, _en.navHome);
       expect(find.text(_en.guestSignedOutNotice), findsNothing);
 
@@ -1597,7 +1614,8 @@ void main() {
       tester,
     ) async {
       final container = await _boot(tester, _Server(), member: true);
-      await _openTab(tester, _en.navProfile);
+      await _openTab(tester, _en.chatTitle);
+      await _openProfile(tester, _en);
 
       // Awaited while fake time runs; awaiting it bare would wait on timers
       // the test clock never fires.
@@ -1631,6 +1649,43 @@ void main() {
       server.backend
         ..handle(
           'GET',
+          '/api/deals',
+          (r) => r.headers.containsKey(_bearer)
+              ? FakeResponse(200, {
+                  'count': 1,
+                  'next': null,
+                  'previous': null,
+                  'results': [
+                    {
+                      ...dealFixture(id: 7, status: 'in_transit'),
+                      'activity_state': 'active',
+                      'pickup_city': 'Algiers',
+                      'delivery_city': 'Paris',
+                      'pickup_confirmed_at': '2026-12-16T10:05:00Z',
+                      'parcel': {
+                        'title': 'Mounir',
+                        'category': 'documents',
+                        'weight_kg': '1.0',
+                      },
+                      'attention': {
+                        'can_reveal_pickup_code': false,
+                        'can_submit_pickup_code': false,
+                        'can_reveal_delivery_code': false,
+                        'can_submit_delivery_code': false,
+                        'can_rate': false,
+                      },
+                    },
+                  ],
+                })
+              : const FakeResponse(200, {
+                  'count': 0,
+                  'next': null,
+                  'previous': null,
+                  'results': <Object>[],
+                }),
+        )
+        ..handle(
+          'GET',
           '/api/discovery/trips',
           (r) => listing(
             r,
@@ -1640,13 +1695,13 @@ void main() {
         )
         ..handle(
           'GET',
-          '/api/discovery/people',
+          '/api/discovery/requests',
           (r) => listing(
             r,
-            member: discoveryPage([
-              profileCardFixture(id: 'p-9', name: 'Karim'),
+            member: discoveryPage(const []),
+            guest: discoveryPage([
+              requestCardFixture(31, title: 'Nadia parcel'),
             ]),
-            guest: discoveryPage([_personCard()]),
           ),
         );
       final storage = MemoryStorage({SessionCore.recordKey: signedInRecord()});
@@ -1668,10 +1723,8 @@ void main() {
       );
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.text('Samira', skipOffstage: false), findsWidgets);
-      expect(find.text('Nadia', skipOffstage: false), findsWidgets);
-      for (final member in ['Mounir', 'Karim']) {
-        expect(find.text(member, skipOffstage: false), findsNothing);
-      }
+      expect(find.text('Nadia parcel', skipOffstage: false), findsWidgets);
+      expect(find.text('Mounir', skipOffstage: false), findsNothing);
       expect(find.byType(InlineFailure, skipOffstage: false), findsNothing);
       expect(find.byType(StaleNote, skipOffstage: false), findsNothing);
 
@@ -1796,7 +1849,8 @@ void main() {
       );
       final storage = MemoryStorage({SessionCore.recordKey: signedInRecord()});
       final container = await _boot(tester, server, storage: storage);
-      await _openTab(tester, _en.navProfile);
+      await _openTab(tester, _en.chatTitle);
+      await _openProfile(tester, _en);
       final from = server.backend.requests.length;
 
       final out = container.read(sessionProvider.notifier).signOut();
@@ -1884,7 +1938,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expectAboveNavigation(tester, _hero());
 
-      for (final tab in ['/deliveries', '/chat']) {
+      for (final tab in ['/parcels', '/trips', '/chat']) {
         router.go(tab);
         await _settle(tester);
         expect(tester.takeException(), isNull, reason: tab);
@@ -1910,7 +1964,10 @@ void main() {
       );
       await _settle(tester, 5);
       expect(tester.takeException(), isNull);
-      expectAboveNavigation(tester, howItWorks);
+      expect(
+        tester.getBottomLeft(howItWorks).dy,
+        lessThanOrEqualTo(small.height - 34 + 0.5),
+      );
 
       for (final reason in AccountReason.values) {
         router.push('/auth/continue?reason=${reason.wire}');

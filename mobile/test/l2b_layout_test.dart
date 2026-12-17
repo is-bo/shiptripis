@@ -9,7 +9,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/design/layout/app_scaffold.dart';
 import 'package:shiptrip/features/discovery/alerts_screen.dart';
@@ -45,17 +44,17 @@ class _Shell extends StatelessWidget {
           NavDestination(
             icon: Icons.inventory_2_outlined,
             selectedIcon: Icons.inventory_2_rounded,
-            label: 'Deliveries',
+            label: 'My parcels',
+          ),
+          NavDestination(
+            icon: Icons.flight_takeoff_outlined,
+            selectedIcon: Icons.flight_takeoff_rounded,
+            label: 'My trips',
           ),
           NavDestination(
             icon: Icons.forum_outlined,
             selectedIcon: Icons.forum_rounded,
-            label: 'Chat',
-          ),
-          NavDestination(
-            icon: Icons.person_outline_rounded,
-            selectedIcon: Icons.person_rounded,
-            label: 'Profile',
+            label: 'Messages',
           ),
         ],
         currentIndex: 0,
@@ -141,7 +140,7 @@ _Screen _screen(String name, Widget Function() build, {bool shell = false}) =>
 
 final _screens = <_Screen>[
   _screen('Home', () => const HomeScreen(), shell: true),
-  _screen('Profile', () => const ProfileScreen(), shell: true),
+  _screen('Profile', () => const ProfileScreen()),
   _screen('Browse trips', () => const BrowseTripsScreen()),
   _screen('Browse requests', () => const BrowseRequestsScreen()),
   _screen('People', () => const BrowsePeopleScreen()),
@@ -205,7 +204,6 @@ void main() {
               _full(),
               locale: locale,
               device: device,
-              role: RoleContext.sender,
             );
 
             await _scrollToEnd(tester);

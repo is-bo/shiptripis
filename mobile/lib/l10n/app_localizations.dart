@@ -255,24 +255,6 @@ abstract class L {
   /// **'Home'**
   String get navHome;
 
-  /// No description provided for @navDeliveries.
-  ///
-  /// In en, this message translates to:
-  /// **'Deliveries'**
-  String get navDeliveries;
-
-  /// No description provided for @navChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Chat'**
-  String get navChat;
-
-  /// No description provided for @navProfile.
-  ///
-  /// In en, this message translates to:
-  /// **'Profile'**
-  String get navProfile;
-
   /// No description provided for @navNotifications.
   ///
   /// In en, this message translates to:
@@ -296,12 +278,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Traveling'**
   String get roleTraveler;
-
-  /// No description provided for @roleSwitchLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch role'**
-  String get roleSwitchLabel;
 
   /// No description provided for @authSignIn.
   ///
@@ -819,47 +795,17 @@ abstract class L {
   /// **'Chargily charges in Algerian dinars. The delivery price stays in euros.'**
   String get moneyChargedInDinars;
 
-  /// No description provided for @homeSenderGreeting.
-  ///
-  /// In en, this message translates to:
-  /// **'Send something home'**
-  String get homeSenderGreeting;
-
-  /// No description provided for @homeTravelerGreeting.
-  ///
-  /// In en, this message translates to:
-  /// **'Earn on a trip you\'re already taking'**
-  String get homeTravelerGreeting;
-
   /// No description provided for @homeCreateRequest.
   ///
   /// In en, this message translates to:
   /// **'Send a parcel'**
   String get homeCreateRequest;
 
-  /// No description provided for @homeCreateJourney.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a journey'**
-  String get homeCreateJourney;
-
-  /// No description provided for @homeNeedsYourAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs you'**
-  String get homeNeedsYourAction;
-
   /// No description provided for @homeInProgress.
   ///
   /// In en, this message translates to:
   /// **'In progress'**
   String get homeInProgress;
-
-  /// No description provided for @homeNothingNeedsYou.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing needs you right now'**
-  String get homeNothingNeedsYou;
 
   /// No description provided for @deliveriesTitle.
   ///
@@ -885,12 +831,6 @@ abstract class L {
   /// **'Active'**
   String get deliveriesFilterActive;
 
-  /// No description provided for @deliveriesFilterAwaitingYou.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs you'**
-  String get deliveriesFilterAwaitingYou;
-
   /// No description provided for @deliveriesFilterHistory.
   ///
   /// In en, this message translates to:
@@ -908,42 +848,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'My journeys'**
   String get deliveriesJourneysSection;
-
-  /// No description provided for @deliveriesEmptyActiveTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing active'**
-  String get deliveriesEmptyActiveTitle;
-
-  /// No description provided for @deliveriesEmptyActiveBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Deliveries you\'re sending or carrying will appear here.'**
-  String get deliveriesEmptyActiveBody;
-
-  /// No description provided for @deliveriesEmptyHistoryTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No history yet'**
-  String get deliveriesEmptyHistoryTitle;
-
-  /// No description provided for @deliveriesEmptyHistoryBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Completed and cancelled deliveries stay here.'**
-  String get deliveriesEmptyHistoryBody;
-
-  /// No description provided for @deliveriesEmptyAwaitingTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re all caught up'**
-  String get deliveriesEmptyAwaitingTitle;
-
-  /// No description provided for @deliveriesEmptyAwaitingBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing is waiting on you.'**
-  String get deliveriesEmptyAwaitingBody;
 
   /// No description provided for @requestStatusAwaitingDeposit.
   ///
@@ -3606,7 +3510,7 @@ abstract class L {
   /// No description provided for @chatTitle.
   ///
   /// In en, this message translates to:
-  /// **'Chat'**
+  /// **'Messages'**
   String get chatTitle;
 
   /// No description provided for @chatEmptyTitle.
@@ -4514,48 +4418,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'An offer is waiting for your answer'**
   String get homeAttentionOfferAwaiting;
-
-  /// No description provided for @homeAttentionFunding.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay to confirm this delivery'**
-  String get homeAttentionFunding;
-
-  /// No description provided for @homeAttentionRecipient.
-  ///
-  /// In en, this message translates to:
-  /// **'Add who receives the parcel'**
-  String get homeAttentionRecipient;
-
-  /// No description provided for @homeAttentionRevealPickup.
-  ///
-  /// In en, this message translates to:
-  /// **'Show the pickup code to your traveler'**
-  String get homeAttentionRevealPickup;
-
-  /// No description provided for @homeAttentionSubmitPickup.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the pickup code'**
-  String get homeAttentionSubmitPickup;
-
-  /// No description provided for @homeAttentionRevealDelivery.
-  ///
-  /// In en, this message translates to:
-  /// **'The delivery code is ready'**
-  String get homeAttentionRevealDelivery;
-
-  /// No description provided for @homeAttentionSubmitDelivery.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the delivery code'**
-  String get homeAttentionSubmitDelivery;
-
-  /// No description provided for @homeAttentionRating.
-  ///
-  /// In en, this message translates to:
-  /// **'Rate this delivery'**
-  String get homeAttentionRating;
 
   /// No description provided for @deliveryCardSending.
   ///
@@ -8481,12 +8343,6 @@ abstract class L {
   /// **'Travelers on Wassla'**
   String get homePeopleSenderTitle;
 
-  /// No description provided for @homePeopleTravelerTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Senders on Wassla'**
-  String get homePeopleTravelerTitle;
-
   /// No description provided for @homePeopleEmptyTitle.
   ///
   /// In en, this message translates to:
@@ -11480,18 +11336,6 @@ abstract class L {
   /// **'Dismiss'**
   String get guestNoticeDismiss;
 
-  /// No description provided for @guestWelcomeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Send it with someone already making the trip.'**
-  String get guestWelcomeTitle;
-
-  /// No description provided for @guestWelcomeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Look around: these are real trips and parcels. You need an account only to post, carry, set alerts or report a review.'**
-  String get guestWelcomeBody;
-
   /// No description provided for @guestHowItWorks.
   ///
   /// In en, this message translates to:
@@ -11503,18 +11347,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Sign in or create an account'**
   String get guestAccountAction;
-
-  /// No description provided for @guestDeliveriesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your deliveries appear here'**
-  String get guestDeliveriesTitle;
-
-  /// No description provided for @guestDeliveriesBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to follow the parcels you send and the ones you carry.'**
-  String get guestDeliveriesBody;
 
   /// No description provided for @guestChatTitle.
   ///
@@ -12011,13 +11843,13 @@ abstract class L {
   /// No description provided for @deleteAccountBlockerRequests.
   ///
   /// In en, this message translates to:
-  /// **'A parcel request that is still open. Cancel it from Deliveries.'**
+  /// **'A parcel request that is still open. Cancel it from My parcels.'**
   String get deleteAccountBlockerRequests;
 
   /// No description provided for @deleteAccountBlockerJourneys.
   ///
   /// In en, this message translates to:
-  /// **'A trip that is published or under way. Cancel or finish it from Deliveries.'**
+  /// **'A trip that is published or under way. Cancel or finish it from My trips.'**
   String get deleteAccountBlockerJourneys;
 
   /// No description provided for @deleteAccountBlockerPreservation.
@@ -12035,7 +11867,7 @@ abstract class L {
   /// No description provided for @deleteAccountOpenDeliveries.
   ///
   /// In en, this message translates to:
-  /// **'Open Deliveries'**
+  /// **'Open My parcels'**
   String get deleteAccountOpenDeliveries;
 
   /// No description provided for @deleteAccountCheckAgain.
@@ -12566,12 +12398,6 @@ abstract class L {
   /// **'Your parcel'**
   String get tripYourParcel;
 
-  /// homeNoDeliveriesYet
-  ///
-  /// In en, this message translates to:
-  /// **'No active deliveries'**
-  String get homeNoDeliveriesYet;
-
   /// No description provided for @postingPaymentTitle.
   ///
   /// In en, this message translates to:
@@ -12745,6 +12571,408 @@ abstract class L {
   /// In en, this message translates to:
   /// **'They receive {amount}'**
   String discoveryTheyReceive(String amount);
+
+  /// No description provided for @situationPaymentNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment needed'**
+  String get situationPaymentNeeded;
+
+  /// No description provided for @situationRecipientNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Add who receives the parcel'**
+  String get situationRecipientNeeded;
+
+  /// No description provided for @situationWaitingSenderPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the sender\'s payment'**
+  String get situationWaitingSenderPayment;
+
+  /// No description provided for @situationWaitingRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the recipient\'s details'**
+  String get situationWaitingRecipient;
+
+  /// No description provided for @situationReadyForPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for pickup'**
+  String get situationReadyForPickup;
+
+  /// No description provided for @situationMeetTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Meet {name} and hand over your parcel'**
+  String situationMeetTraveler(String name);
+
+  /// No description provided for @situationToCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to collect'**
+  String get situationToCollect;
+
+  /// No description provided for @situationCollectFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect {name}\'s parcel'**
+  String situationCollectFrom(String name);
+
+  /// No description provided for @situationOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected and on its way'**
+  String get situationOnTheWay;
+
+  /// No description provided for @situationHandToRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand it to the recipient, then ask for their code'**
+  String get situationHandToRecipient;
+
+  /// No description provided for @situationInYourCare.
+  ///
+  /// In en, this message translates to:
+  /// **'In your care'**
+  String get situationInYourCare;
+
+  /// No description provided for @situationCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get situationCompleted;
+
+  /// No description provided for @situationDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get situationDelivered;
+
+  /// No description provided for @situationDeliveredPayoutPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered · paid out after the protection period'**
+  String get situationDeliveredPayoutPending;
+
+  /// No description provided for @situationProblemReported.
+  ///
+  /// In en, this message translates to:
+  /// **'A problem is open'**
+  String get situationProblemReported;
+
+  /// No description provided for @situationClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get situationClosed;
+
+  /// No description provided for @nextActionPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay'**
+  String get nextActionPay;
+
+  /// No description provided for @nextActionAddRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recipient'**
+  String get nextActionAddRecipient;
+
+  /// No description provided for @nextActionShowPickupCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pickup code'**
+  String get nextActionShowPickupCode;
+
+  /// No description provided for @nextActionConfirmCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm collection'**
+  String get nextActionConfirmCollection;
+
+  /// No description provided for @nextActionShowDeliveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery code'**
+  String get nextActionShowDeliveryCode;
+
+  /// No description provided for @nextActionConfirmDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delivery'**
+  String get nextActionConfirmDelivery;
+
+  /// No description provided for @nextActionViewIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'View problem'**
+  String get nextActionViewIssue;
+
+  /// No description provided for @nextActionRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a review'**
+  String get nextActionRate;
+
+  /// No description provided for @parcelFallbackName.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel'**
+  String get parcelFallbackName;
+
+  /// No description provided for @perspectiveSending.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re sending'**
+  String get perspectiveSending;
+
+  /// No description provided for @perspectiveCarrying.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re carrying'**
+  String get perspectiveCarrying;
+
+  /// No description provided for @profileButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profileButtonLabel;
+
+  /// No description provided for @homeNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your attention'**
+  String get homeNeedsAttention;
+
+  /// No description provided for @homeViewAllAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'View all ({count})'**
+  String homeViewAllAttention(int count);
+
+  /// No description provided for @homeSendParcelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find someone to carry it'**
+  String get homeSendParcelHint;
+
+  /// No description provided for @homeTravelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m traveling'**
+  String get homeTravelAction;
+
+  /// No description provided for @homeTravelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Earn on your next trip'**
+  String get homeTravelHint;
+
+  /// No description provided for @homeExploreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore Wassla'**
+  String get homeExploreTitle;
+
+  /// No description provided for @homeFindParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'Find parcels to carry'**
+  String get homeFindParcels;
+
+  /// No description provided for @homePayToPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay to publish'**
+  String get homePayToPublish;
+
+  /// No description provided for @homeDeadlinePassedSituation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel passed its deadline'**
+  String get homeDeadlinePassedSituation;
+
+  /// No description provided for @homeDeadlinePassedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Extend or get a refund'**
+  String get homeDeadlinePassedAction;
+
+  /// No description provided for @homeCounterparty.
+  ///
+  /// In en, this message translates to:
+  /// **'With {name}'**
+  String homeCounterparty(String name);
+
+  /// No description provided for @homeTripParcelsToCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel to collect} other{{count} parcels to collect}}'**
+  String homeTripParcelsToCollect(int count);
+
+  /// No description provided for @navParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'My parcels'**
+  String get navParcels;
+
+  /// No description provided for @navTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'My trips'**
+  String get navTrips;
+
+  /// No description provided for @guestParcelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcels appear here'**
+  String get guestParcelsTitle;
+
+  /// No description provided for @guestParcelsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to follow the parcels you send.'**
+  String get guestParcelsBody;
+
+  /// No description provided for @guestTripsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trips appear here'**
+  String get guestTripsTitle;
+
+  /// No description provided for @guestTripsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to post trips and follow the parcels you carry.'**
+  String get guestTripsBody;
+
+  /// No description provided for @parcelsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send your first parcel'**
+  String get parcelsEmptyTitle;
+
+  /// No description provided for @parcelsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Post a parcel and find a traveler already going that way.'**
+  String get parcelsEmptyBody;
+
+  /// No description provided for @parcelsHistoryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed, cancelled and expired parcels stay here.'**
+  String get parcelsHistoryEmptyBody;
+
+  /// No description provided for @listHistoryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No history yet'**
+  String get listHistoryEmptyTitle;
+
+  /// No description provided for @tripsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Post your next trip'**
+  String get tripsEmptyTitle;
+
+  /// No description provided for @tripsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us where you are going and what you can carry.'**
+  String get tripsEmptyBody;
+
+  /// No description provided for @tripsHistoryEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished trips stay here.'**
+  String get tripsHistoryEmptyBody;
+
+  /// No description provided for @parcelStatusDeadlinePassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Deadline passed'**
+  String get parcelStatusDeadlinePassed;
+
+  /// No description provided for @parcelStatusLookingForTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for a traveler'**
+  String get parcelStatusLookingForTraveler;
+
+  /// No description provided for @parcelStatusWaitingForAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name} to answer'**
+  String parcelStatusWaitingForAnswer(String name);
+
+  /// No description provided for @parcelActionExtendOrRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Extend or refund'**
+  String get parcelActionExtendOrRefund;
+
+  /// No description provided for @parcelCardTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'Traveler: {name}'**
+  String parcelCardTraveler(String name);
+
+  /// No description provided for @tripCardBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel booked} other{{count} parcels booked}}'**
+  String tripCardBooked(int count);
+
+  /// No description provided for @tripCardToCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 to collect} other{{count} to collect}}'**
+  String tripCardToCollect(int count);
+
+  /// No description provided for @tripCardInCare.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 in your care} other{{count} in your care}}'**
+  String tripCardInCare(int count);
+
+  /// No description provided for @tripCardAsksWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ask waiting for you} other{{count} asks waiting for you}}'**
+  String tripCardAsksWaiting(int count);
+
+  /// No description provided for @tripManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage trip'**
+  String get tripManageAction;
+
+  /// No description provided for @tripNeedsIdentityCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity check needed'**
+  String get tripNeedsIdentityCheck;
+
+  /// No description provided for @tripNeedsFlightTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight ticket needed'**
+  String get tripNeedsFlightTicket;
+
+  /// No description provided for @tripNeedsFerryTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Ferry ticket needed'**
+  String get tripNeedsFerryTicket;
+
+  /// No description provided for @tripsUnlinkedParcelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcels you carry without a trip'**
+  String get tripsUnlinkedParcelsTitle;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

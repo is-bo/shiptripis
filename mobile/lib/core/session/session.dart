@@ -1,5 +1,4 @@
-/// Session: who is signed in, what they may do, and which side of the
-/// marketplace they are currently looking at.
+/// Session: who is signed in and what they may do.
 ///
 /// The sign-in itself lives in [SessionCore], created once in `main()`: one
 /// stored record, one writer, one way in and one way out. [SessionController]
@@ -62,23 +61,6 @@ class SessionSignedIn extends SessionState {
   /// The sign-in: a new one at each authentication, including a return to the
   /// same account.
   final String sid;
-}
-
-/// Which side of the marketplace the UI is presenting.
-///
-/// For a `sender` or `traveler` account this is fixed by the server. For a
-/// `both` account it is the user's own choice, remembered across launches.
-enum RoleContext {
-  sender,
-  traveler;
-
-  String get wire => name;
-
-  static RoleContext? tryParse(String? raw) => switch (raw) {
-    'sender' => RoleContext.sender,
-    'traveler' => RoleContext.traveler,
-    _ => null,
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -163,28 +145,10 @@ final accountSessionProvider = Provider<AccountSession?>((ref) {
       : null;
 });
 
-/// The role the UI is currently presenting.
-///
-/// Server role wins: a pure sender is always in sender context regardless of
-/// what is stored locally, so a role downgrade on the server takes effect
-/// immediately rather than after the next reinstall.
-final roleContextProvider =
-    NotifierProvider<RoleContextController, RoleContext>(
-      RoleContextController.new,
-    );
-
 /// True once the restore has settled on nobody being signed in.
 final isGuestProvider = Provider<bool>(
   (ref) => ref.watch(sessionProvider) is SessionSignedOut,
 );
-
-/// True when the viewer may switch sides at all. Drives whether the switch
-/// affordance exists — not merely whether it is enabled. A guest may: they
-/// are only looking, and the choice carries into the account they make.
-final canSwitchRoleProvider = Provider<bool>((ref) {
-  if (ref.watch(isGuestProvider)) return true;
-  return ref.watch(accountProvider)?.role.canSwitch ?? false;
-});
 
 // ---------------------------------------------------------------------------
 // Controllers
@@ -236,13 +200,11 @@ class SessionController extends Notifier<SessionState> {
     ref.read(memberSignInProvider);
     void sync() {
       // The end of this container's sign-in is not shown here: the member
-      // boundary replaces the whole container (rule S-4). It takes its side
-      // of the marketplace with it, so the next account starts from its own
-      // (or from the guest's).
+      // boundary replaces the whole container (rule S-4), so the next account
+      // starts fresh.
       final mine = ref.read(memberSignInProvider);
       if (mine != null && core.current?.sid != mine) {
         core.removeListener(sync);
-        tokens.writeRoleContext(null).ignore();
         return;
       }
       final shown = _showing(core);
@@ -378,22 +340,7 @@ class SessionController extends Notifier<SessionState> {
     }
     await core.signedIn(attempt, signIn);
     _markAccountRead();
-    _adoptRoleContext(signIn.account).ignore();
     return true;
-  }
-
-  /// Stores the side a sign-in starts on: the server's when the account has
-  /// only one, else the guest's choice, else sending. A preference only, so a
-  /// keystore that refuses it changes nothing else.
-  Future<void> _adoptRoleContext(Account account) async {
-    final tokens = ref.read(tokenStoreProvider);
-    final stored = RoleContext.tryParse(await tokens.readRoleContext());
-    final side = switch (account.role) {
-      AccountRole.sender => RoleContext.sender,
-      AccountRole.traveler => RoleContext.traveler,
-      _ => stored ?? RoleContext.sender,
-    };
-    await tokens.writeRoleContext(side.wire);
   }
 
   Future<bool> signIn({
@@ -483,65 +430,4 @@ class SessionController extends Notifier<SessionState> {
 
   /// The guest closed the "you were signed out" notice.
   void dismissSignedOutNotice() => _core.dismissNotice();
-}
-
-class RoleContextController extends Notifier<RoleContext> {
-  /// Survives `build()` re-running when the account changes, so a user who
-  /// switched to travelling does not snap back to sending the moment their
-  /// profile refreshes.
-  RoleContext? _remembered;
-
-  /// The sign-in [_remembered] belongs to. Sign-out, another account, or the
-  /// same account signing in again all start over from the choice stored on
-  /// the phone, never from the previous sign-in's own.
-  AccountSession? _rememberedFor;
-
-  @override
-  RoleContext build() {
-    final role = ref.watch(accountProvider.select((account) => account?.role));
-    final session = ref.watch(accountSessionProvider);
-    if (session != _rememberedFor) {
-      _rememberedFor = session;
-      _remembered = null;
-    }
-
-    // Server role is authority. Only `both` defers to the stored preference.
-    if (role == AccountRole.sender) return RoleContext.sender;
-    if (role == AccountRole.traveler) return RoleContext.traveler;
-
-    final known = _remembered;
-    if (known != null) return known;
-
-    // First build for a dual-role account: show sending immediately and let
-    // the keystore read land a frame or two later. Blocking the first frame
-    // on disk would be a worse trade than a brief default.
-    unawaited(_hydrate(session));
-    return RoleContext.sender;
-  }
-
-  Future<void> _hydrate(AccountSession? session) async {
-    final stored = RoleContext.tryParse(
-      await ref.read(tokenStoreProvider).readRoleContext(),
-    );
-    // A read begun for an earlier sign-in says nothing about this one.
-    if (stored == null || session != _rememberedFor) return;
-    _remembered = stored;
-    if (stored != state) state = stored;
-  }
-
-  /// Switches context. A no-op for accounts the server has restricted to one
-  /// side, so a stale UI affordance can never put the user into a context
-  /// they are not allowed to act in. A guest's choice is stored like a
-  /// member's, so the account they then make starts on the same side.
-  void set(RoleContext next) {
-    if (!ref.read(canSwitchRoleProvider)) return;
-    if (state == next) return;
-    _remembered = next;
-    state = next;
-    unawaited(ref.read(tokenStoreProvider).writeRoleContext(next.wire));
-  }
-
-  void toggle() => set(
-    state == RoleContext.sender ? RoleContext.traveler : RoleContext.sender,
-  );
 }

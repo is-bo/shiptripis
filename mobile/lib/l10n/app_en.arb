@@ -26,9 +26,6 @@
   "actionStartOver": "Start over",
   "actionContactSupport": "Contact support",
   "navHome": "Home",
-  "navDeliveries": "Deliveries",
-  "navChat": "Chat",
-  "navProfile": "Profile",
   "navNotifications": "Notifications",
   "navNotificationsWithCount": "Notifications, {count} unread",
   "@navNotificationsWithCount": {
@@ -41,7 +38,6 @@
   },
   "roleSender": "Sending",
   "roleTraveler": "Traveling",
-  "roleSwitchLabel": "Switch role",
   "authSignIn": "Sign in",
   "authSignUp": "Create account",
   "authSignOut": "Sign out",
@@ -149,27 +145,15 @@
     }
   },
   "moneyChargedInDinars": "Chargily charges in Algerian dinars. The delivery price stays in euros.",
-  "homeSenderGreeting": "Send something home",
-  "homeTravelerGreeting": "Earn on a trip you're already taking",
   "homeCreateRequest": "Send a parcel",
-  "homeCreateJourney": "Add a journey",
-  "homeNeedsYourAction": "Needs you",
   "homeInProgress": "In progress",
-  "homeNothingNeedsYou": "Nothing needs you right now",
   "deliveriesTitle": "Deliveries",
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
   "deliveriesFilterActive": "Active",
-  "deliveriesFilterAwaitingYou": "Needs you",
   "deliveriesFilterHistory": "History",
   "deliveriesSenderSection": "Sending",
   "deliveriesJourneysSection": "My journeys",
-  "deliveriesEmptyActiveTitle": "Nothing active",
-  "deliveriesEmptyActiveBody": "Deliveries you're sending or carrying will appear here.",
-  "deliveriesEmptyHistoryTitle": "No history yet",
-  "deliveriesEmptyHistoryBody": "Completed and cancelled deliveries stay here.",
-  "deliveriesEmptyAwaitingTitle": "You're all caught up",
-  "deliveriesEmptyAwaitingBody": "Nothing is waiting on you.",
   "requestStatusAwaitingDeposit": "Payment needed",
   "requestStatusOpen": "Finding a traveler",
   "requestStatusMatched": "Matched",
@@ -890,7 +874,7 @@
       }
     }
   },
-  "chatTitle": "Chat",
+  "chatTitle": "Messages",
   "chatEmptyTitle": "No conversations",
   "chatEmptyBody": "Chat opens once a delivery is paid for.",
   "chatThreadEmptyTitle": "Say hello",
@@ -1256,13 +1240,6 @@
   "homeVerifyIdentityTitle": "Verify your identity",
   "homeVerifyIdentityBody": "Travelers must be verified before a journey can go live.",
   "homeAttentionOfferAwaiting": "An offer is waiting for your answer",
-  "homeAttentionFunding": "Pay to confirm this delivery",
-  "homeAttentionRecipient": "Add who receives the parcel",
-  "homeAttentionRevealPickup": "Show the pickup code to your traveler",
-  "homeAttentionSubmitPickup": "Enter the pickup code",
-  "homeAttentionRevealDelivery": "The delivery code is ready",
-  "homeAttentionSubmitDelivery": "Enter the delivery code",
-  "homeAttentionRating": "Rate this delivery",
   "deliveryCardSending": "Sending",
   "deliveryCardCarrying": "Carrying",
   "deliveryCardWith": "with {name}",
@@ -2527,7 +2504,6 @@
   "homeListingsEmptyTitle": "Nothing listed yet",
   "homeListingsEmptyRouteTitle": "Nothing on this route yet",
   "homePeopleSenderTitle": "Travelers on Wassla",
-  "homePeopleTravelerTitle": "Senders on Wassla",
   "homePeopleEmptyTitle": "No public profiles yet",
   "homePeopleEmptyBody": "People who choose to show a public profile will appear here.",
   "optInTitle": "Be found on Wassla",
@@ -3499,12 +3475,8 @@
   "accountReasonGenericBody": "Send a parcel, or carry one on a trip you are already making.",
   "guestSignedOutNotice": "You were signed out. Sign in again.",
   "guestNoticeDismiss": "Dismiss",
-  "guestWelcomeTitle": "Send it with someone already making the trip.",
-  "guestWelcomeBody": "Look around: these are real trips and parcels. You need an account only to post, carry, set alerts or report a review.",
   "guestHowItWorks": "How Wassla works",
   "guestAccountAction": "Sign in or create an account",
-  "guestDeliveriesTitle": "Your deliveries appear here",
-  "guestDeliveriesBody": "Sign in to follow the parcels you send and the ones you carry.",
   "guestChatTitle": "Your conversations appear here",
   "guestChatBody": "Chat opens between a sender and a traveler once a delivery is paid for.",
   "guestProfileTitle": "You are looking around as a guest",
@@ -3619,11 +3591,11 @@
   "deleteAccountBlockerDisputes": "A dispute that is still open",
   "deleteAccountBlockerPayouts": "A payout that hasn’t reached you yet",
   "deleteAccountBlockerRefunds": "A refund that hasn’t reached you yet",
-  "deleteAccountBlockerRequests": "A parcel request that is still open. Cancel it from Deliveries.",
-  "deleteAccountBlockerJourneys": "A trip that is published or under way. Cancel or finish it from Deliveries.",
+  "deleteAccountBlockerRequests": "A parcel request that is still open. Cancel it from My parcels.",
+  "deleteAccountBlockerJourneys": "A trip that is published or under way. Cancel or finish it from My trips.",
   "deleteAccountBlockerPreservation": "We must keep your records for now. Contact support for help.",
   "deleteAccountBlockerOther": "Something still open on your account",
-  "deleteAccountOpenDeliveries": "Open Deliveries",
+  "deleteAccountOpenDeliveries": "Open My parcels",
   "deleteAccountCheckAgain": "Check again",
   "deleteAccountGoogleNote": "To confirm deletion, sign in again with the Google account you use for Wassla.",
   "deleteAccountAppleNote": "You use Sign in with Apple. Apple asks you to confirm, then Wassla stops using your Apple ID.",
@@ -3878,10 +3850,6 @@
   "@tripYourParcel": {
     "description": "tripYourParcel"
   },
-  "homeNoDeliveriesYet": "No active deliveries",
-  "@homeNoDeliveriesYet": {
-    "description": "homeNoDeliveriesYet"
-  },
   "postingPaymentTitle": "Payment needed",
   "postingPaymentTotal": "Your total for this delivery",
   "postingPaymentFullPriceNote": "This is the full price, paid now. It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.",
@@ -3962,5 +3930,149 @@
         "type": "String"
       }
     }
-  }
+  },
+  "situationPaymentNeeded": "Payment needed",
+  "situationRecipientNeeded": "Add who receives the parcel",
+  "situationWaitingSenderPayment": "Waiting for the sender's payment",
+  "situationWaitingRecipient": "Waiting for the recipient's details",
+  "situationReadyForPickup": "Ready for pickup",
+  "situationMeetTraveler": "Meet {name} and hand over your parcel",
+  "@situationMeetTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "situationToCollect": "Ready to collect",
+  "situationCollectFrom": "Collect {name}'s parcel",
+  "@situationCollectFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "situationOnTheWay": "Collected and on its way",
+  "situationHandToRecipient": "Hand it to the recipient, then ask for their code",
+  "situationInYourCare": "In your care",
+  "situationCompleted": "Completed",
+  "situationDelivered": "Delivered",
+  "situationDeliveredPayoutPending": "Delivered · paid out after the protection period",
+  "situationProblemReported": "A problem is open",
+  "situationClosed": "Closed",
+  "nextActionPay": "Pay",
+  "nextActionAddRecipient": "Add recipient",
+  "nextActionShowPickupCode": "Show pickup code",
+  "nextActionConfirmCollection": "Confirm collection",
+  "nextActionShowDeliveryCode": "Delivery code",
+  "nextActionConfirmDelivery": "Confirm delivery",
+  "nextActionViewIssue": "View problem",
+  "nextActionRate": "Leave a review",
+  "parcelFallbackName": "Parcel",
+  "perspectiveSending": "You're sending",
+  "perspectiveCarrying": "You're carrying",
+  "profileButtonLabel": "Profile",
+  "homeNeedsAttention": "Needs your attention",
+  "homeViewAllAttention": "View all ({count})",
+  "@homeViewAllAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSendParcelHint": "Find someone to carry it",
+  "homeTravelAction": "I'm traveling",
+  "homeTravelHint": "Earn on your next trip",
+  "homeExploreTitle": "Explore Wassla",
+  "homeFindParcels": "Find parcels to carry",
+  "homePayToPublish": "Pay to publish",
+  "homeDeadlinePassedSituation": "Your parcel passed its deadline",
+  "homeDeadlinePassedAction": "Extend or get a refund",
+  "homeCounterparty": "With {name}",
+  "@homeCounterparty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripParcelsToCollect": "{count, plural, =1{1 parcel to collect} other{{count} parcels to collect}}",
+  "@homeTripParcelsToCollect": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "navParcels": "My parcels",
+  "navTrips": "My trips",
+  "guestParcelsTitle": "Your parcels appear here",
+  "guestParcelsBody": "Sign in to follow the parcels you send.",
+  "guestTripsTitle": "Your trips appear here",
+  "guestTripsBody": "Sign in to post trips and follow the parcels you carry.",
+  "parcelsEmptyTitle": "Send your first parcel",
+  "parcelsEmptyBody": "Post a parcel and find a traveler already going that way.",
+  "parcelsHistoryEmptyBody": "Completed, cancelled and expired parcels stay here.",
+  "listHistoryEmptyTitle": "No history yet",
+  "tripsEmptyTitle": "Post your next trip",
+  "tripsEmptyBody": "Tell us where you are going and what you can carry.",
+  "tripsHistoryEmptyBody": "Finished trips stay here.",
+  "parcelStatusDeadlinePassed": "Deadline passed",
+  "parcelStatusLookingForTraveler": "Looking for a traveler",
+  "parcelStatusWaitingForAnswer": "Waiting for {name} to answer",
+  "@parcelStatusWaitingForAnswer": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "parcelActionExtendOrRefund": "Extend or refund",
+  "parcelCardTraveler": "Traveler: {name}",
+  "@parcelCardTraveler": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardBooked": "{count, plural, =1{1 parcel booked} other{{count} parcels booked}}",
+  "@tripCardBooked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripCardToCollect": "{count, plural, =1{1 to collect} other{{count} to collect}}",
+  "@tripCardToCollect": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripCardInCare": "{count, plural, =1{1 in your care} other{{count} in your care}}",
+  "@tripCardInCare": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripCardAsksWaiting": "{count, plural, =1{1 ask waiting for you} other{{count} asks waiting for you}}",
+  "@tripCardAsksWaiting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tripManageAction": "Manage trip",
+  "tripNeedsIdentityCheck": "Identity check needed",
+  "tripNeedsFlightTicket": "Flight ticket needed",
+  "tripNeedsFerryTicket": "Ferry ticket needed",
+  "tripsUnlinkedParcelsTitle": "Parcels you carry without a trip"
 }

@@ -1,0 +1,64 @@
+# Mobile UX redesign (stage 3, 2026-12-17)
+
+Source: Ismail's plan of 2026-12-16 and the ChatGPT recommendation he liked
+(`/mnt/project-files/ux-redesign/ismail-plan-and-chatgpt-ux-2026-12-16.md`). Guidance, not a spec:
+"the best, close to its mockups, not pixel-perfect". Its section 19 phases are built in order, one
+pull request each. The fixed price (PR #213) wins over the document wherever it talks about prices:
+no counter-offer, no "propose another price", no deposit, no cash (section 11.4 is dropped).
+
+Design tokens stay those of #190 (Fraunces headings, DM Sans UI, Noto Sans Arabic; navy, sand and
+sun). Nothing about money, codes, matching or permissions changes: every screen reads the server.
+
+## Decisions taken by the lead (Ismail asked for the work to continue without his go)
+
+1. **Navigation: Home · My parcels · My trips · Messages.** The global sender/traveler switch is
+   removed. Profile opens from the avatar in every tab header, beside the bell. This replaces the
+   CLAUDE.md rule "Home, Deliveries, Chat and Profile" (updated in the same pull request). A
+   traveler's trips and the parcels they carry stay together, inside My trips.
+2. **One reading of a delivery.** `lib/features/common/next_step.dart` turns a Deal into the
+   viewer's side (sending or carrying), a stage (awaiting confirmation, to collect, in possession,
+   delivered, issue, closed) and at most one next action. Home, My parcels, the trip dashboard and the
+   delivery screen all use it, so a delivery says the same thing wherever it is opened.
+3. **List rows carry what a card needs.** The deal list adds `counterparty` (first name and photo,
+   the existing `name_seen_by` rule), `parcel` (title, category, weight) and `open_issue`; the chat
+   thread list adds `viewer_role`, `parcel` and the two cities. No per-row request in the app.
+4. **My parcels** lists the sender's requests (one card per parcel from posting to completion) and
+   opens the request screen before a traveler is booked and the delivery screen after. Active and
+   History.
+5. **My trips** lists journeys with their delivery counts; a trip opens as a dashboard for its owner:
+   summary, travel progress card, then Deliveries · Offers · Trip details. Deliveries are grouped by
+   stage and found by the deal's `journey_id`, never by matching names or dates.
+6. **Handover screens return to the trip** after a collection or a delivery, so a traveler can do
+   several in a row. Success screens say what happened and what the money is doing.
+7. **Early arrival**: already removed in #207 ("I arrived early" and the sender's confirm/refuse are
+   gone; "I boarded" opens 3 h before departure, "I landed" only after departure). Nothing to add.
+8. **Find travelers keeps hiding trips that only fit after a route change** ("route fixed"), as the
+   stage 2 handoff left it; the server keys stay until the admin console stage (no money impact).
+
+## Phases
+
+| Phase | Pull request | Content |
+|---|---|---|
+| 1 | Navigation and information architecture | tabs, Home, My parcels, My trips, list projections, shared next step and cards |
+| 2 | Operational management | parcel workspace, trip dashboard, deliveries inside trips, return navigation |
+| 3 | Offers and handovers | offer (ask/accept/decline), payment, recipient, pickup, delivery, success and error states |
+| 4 | Supporting experiences | discovery, posting success, messages context, notifications wording, profile hub, problems |
+| 5 | Quality | full suites, FR/EN/AR and RTL at 360 px, text scale, section 20 scenarios |
+
+Each phase's pull request lists what it built and the screenshots (EN and AR at 360 px) under
+`docs/screenshots/ux/`.
+
+## Phase 1 record (PR #214)
+
+- Server: `DealSummarySerializer` adds `counterparty {id, name, photo}`, `parcel {title, category,
+  weight_kg}` (shared `apps/parcels/projection.py`, also used by the match payload) and `open_issue`
+  (`Exists` annotations); chat thread rows add `viewer_role`, `parcel {title, category}`,
+  `pickup_city`, `delivery_city` (`request_city` moved to `apps/locations/city_names.py`). Privacy
+  walks for both viewers; list query counts unchanged.
+- App: `next_step.dart` (one reading of a delivery), `RoleContext` and its storage removed, new
+  Home (`home_screen.dart`), `MyParcelsScreen`, `MyTripsScreen`, `ParcelCard` and `TripCard`
+  (`delivery_card.dart`), `ProfileAvatarButton`, tab badges split by side
+  (`attentionBadgesProvider`). `DeliveriesScreen`, `DeliveryCard` and `JourneyCard` removed.
+- `attentionProvider` also lists unpaid postings, passed deadlines, identity check needed, travel
+  questions and open problems, ordered payments and handovers first, ratings last.
+- Screenshots: `docs/screenshots/ux/home-*`, `parcels-*`, `trips-*`.

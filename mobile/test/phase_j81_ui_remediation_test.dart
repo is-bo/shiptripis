@@ -28,7 +28,7 @@ import 'package:shiptrip/domain/account.dart';
 import 'package:shiptrip/domain/communication_language.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
 import 'package:shiptrip/domain/rating.dart';
-import 'package:shiptrip/features/deliveries/deliveries_screen.dart';
+import 'package:shiptrip/features/parcels/my_parcels_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/profile/profile_screen.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
@@ -97,6 +97,8 @@ Map<String, dynamic> _parcelFixture({
   'pickup_place': _locality(11, pickupName, pickupCountry),
   'delivery_place': _locality(22, deliveryName, deliveryCountry),
   'created_at': '2026-09-19T08:00:00Z',
+  'deadline_at': '2026-10-04T09:00:00Z',
+  'deadline_passed': true,
 };
 
 Future<void> _pumpScreenWithRoute(
@@ -320,7 +322,7 @@ void main() {
     });
 
     testWidgets(
-      'HomeScreen request card renders RouteSummary with correct RTL progression',
+      'HomeScreen attention card renders InlineRoute with correct RTL progression',
       (tester) async {
         await _pumpScreenWithRoute(
           tester,
@@ -330,10 +332,8 @@ void main() {
           deliveryName: 'باريس',
         );
 
-        expect(find.byType(RouteSummary), findsWidgets);
-        // The corridor chips above the card also print country names, so read
-        // the route inside the card itself.
-        final route = find.byType(RouteSummary).first;
+        expect(find.byType(InlineRoute), findsWidgets);
+        final route = find.byType(InlineRoute).first;
         final originPos = tester.getTopLeft(
           find.descendant(of: route, matching: find.text('الجزائر')),
         );
@@ -350,11 +350,11 @@ void main() {
     );
 
     testWidgets(
-      'DeliveriesScreen card renders RouteSummary with correct RTL progression',
+      'MyParcelsScreen card renders RouteSummary with correct RTL progression',
       (tester) async {
         await _pumpScreenWithRoute(
           tester,
-          const DeliveriesScreen(),
+          const MyParcelsScreen(),
           locale: const Locale('ar'),
           pickupName: 'الجزائر',
           deliveryName: 'باريس',
@@ -368,7 +368,7 @@ void main() {
           originPos.dx > destPos.dx,
           isTrue,
           reason:
-              'DeliveriesScreen card: origin must be on the right in Arabic RTL',
+              'MyParcelsScreen card: origin must be on the right in Arabic RTL',
         );
       },
     );

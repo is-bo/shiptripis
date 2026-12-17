@@ -88,15 +88,6 @@ class LEn extends L {
   String get navHome => 'Home';
 
   @override
-  String get navDeliveries => 'Deliveries';
-
-  @override
-  String get navChat => 'Chat';
-
-  @override
-  String get navProfile => 'Profile';
-
-  @override
   String get navNotifications => 'Notifications';
 
   @override
@@ -109,9 +100,6 @@ class LEn extends L {
 
   @override
   String get roleTraveler => 'Traveling';
-
-  @override
-  String get roleSwitchLabel => 'Switch role';
 
   @override
   String get authSignIn => 'Sign in';
@@ -405,25 +393,10 @@ class LEn extends L {
       'Chargily charges in Algerian dinars. The delivery price stays in euros.';
 
   @override
-  String get homeSenderGreeting => 'Send something home';
-
-  @override
-  String get homeTravelerGreeting => 'Earn on a trip you\'re already taking';
-
-  @override
   String get homeCreateRequest => 'Send a parcel';
 
   @override
-  String get homeCreateJourney => 'Add a journey';
-
-  @override
-  String get homeNeedsYourAction => 'Needs you';
-
-  @override
   String get homeInProgress => 'In progress';
-
-  @override
-  String get homeNothingNeedsYou => 'Nothing needs you right now';
 
   @override
   String get deliveriesTitle => 'Deliveries';
@@ -439,9 +412,6 @@ class LEn extends L {
   String get deliveriesFilterActive => 'Active';
 
   @override
-  String get deliveriesFilterAwaitingYou => 'Needs you';
-
-  @override
   String get deliveriesFilterHistory => 'History';
 
   @override
@@ -449,26 +419,6 @@ class LEn extends L {
 
   @override
   String get deliveriesJourneysSection => 'My journeys';
-
-  @override
-  String get deliveriesEmptyActiveTitle => 'Nothing active';
-
-  @override
-  String get deliveriesEmptyActiveBody =>
-      'Deliveries you\'re sending or carrying will appear here.';
-
-  @override
-  String get deliveriesEmptyHistoryTitle => 'No history yet';
-
-  @override
-  String get deliveriesEmptyHistoryBody =>
-      'Completed and cancelled deliveries stay here.';
-
-  @override
-  String get deliveriesEmptyAwaitingTitle => 'You\'re all caught up';
-
-  @override
-  String get deliveriesEmptyAwaitingBody => 'Nothing is waiting on you.';
 
   @override
   String get requestStatusAwaitingDeposit => 'Payment needed';
@@ -2020,7 +1970,7 @@ class LEn extends L {
   }
 
   @override
-  String get chatTitle => 'Chat';
+  String get chatTitle => 'Messages';
 
   @override
   String get chatEmptyTitle => 'No conversations';
@@ -2559,28 +2509,6 @@ class LEn extends L {
   @override
   String get homeAttentionOfferAwaiting =>
       'An offer is waiting for your answer';
-
-  @override
-  String get homeAttentionFunding => 'Pay to confirm this delivery';
-
-  @override
-  String get homeAttentionRecipient => 'Add who receives the parcel';
-
-  @override
-  String get homeAttentionRevealPickup =>
-      'Show the pickup code to your traveler';
-
-  @override
-  String get homeAttentionSubmitPickup => 'Enter the pickup code';
-
-  @override
-  String get homeAttentionRevealDelivery => 'The delivery code is ready';
-
-  @override
-  String get homeAttentionSubmitDelivery => 'Enter the delivery code';
-
-  @override
-  String get homeAttentionRating => 'Rate this delivery';
 
   @override
   String get deliveryCardSending => 'Sending';
@@ -4860,9 +4788,6 @@ class LEn extends L {
   String get homePeopleSenderTitle => 'Travelers on Wassla';
 
   @override
-  String get homePeopleTravelerTitle => 'Senders on Wassla';
-
-  @override
   String get homePeopleEmptyTitle => 'No public profiles yet';
 
   @override
@@ -6671,25 +6596,10 @@ class LEn extends L {
   String get guestNoticeDismiss => 'Dismiss';
 
   @override
-  String get guestWelcomeTitle =>
-      'Send it with someone already making the trip.';
-
-  @override
-  String get guestWelcomeBody =>
-      'Look around: these are real trips and parcels. You need an account only to post, carry, set alerts or report a review.';
-
-  @override
   String get guestHowItWorks => 'How Wassla works';
 
   @override
   String get guestAccountAction => 'Sign in or create an account';
-
-  @override
-  String get guestDeliveriesTitle => 'Your deliveries appear here';
-
-  @override
-  String get guestDeliveriesBody =>
-      'Sign in to follow the parcels you send and the ones you carry.';
 
   @override
   String get guestChatTitle => 'Your conversations appear here';
@@ -6974,11 +6884,11 @@ class LEn extends L {
 
   @override
   String get deleteAccountBlockerRequests =>
-      'A parcel request that is still open. Cancel it from Deliveries.';
+      'A parcel request that is still open. Cancel it from My parcels.';
 
   @override
   String get deleteAccountBlockerJourneys =>
-      'A trip that is published or under way. Cancel or finish it from Deliveries.';
+      'A trip that is published or under way. Cancel or finish it from My trips.';
 
   @override
   String get deleteAccountBlockerPreservation =>
@@ -6989,7 +6899,7 @@ class LEn extends L {
       'Something still open on your account';
 
   @override
-  String get deleteAccountOpenDeliveries => 'Open Deliveries';
+  String get deleteAccountOpenDeliveries => 'Open My parcels';
 
   @override
   String get deleteAccountCheckAgain => 'Check again';
@@ -7325,9 +7235,6 @@ class LEn extends L {
   String get tripYourParcel => 'Your parcel';
 
   @override
-  String get homeNoDeliveriesYet => 'No active deliveries';
-
-  @override
   String get postingPaymentTitle => 'Payment needed';
 
   @override
@@ -7439,4 +7346,265 @@ class LEn extends L {
   String discoveryTheyReceive(String amount) {
     return 'They receive $amount';
   }
+
+  @override
+  String get situationPaymentNeeded => 'Payment needed';
+
+  @override
+  String get situationRecipientNeeded => 'Add who receives the parcel';
+
+  @override
+  String get situationWaitingSenderPayment =>
+      'Waiting for the sender\'s payment';
+
+  @override
+  String get situationWaitingRecipient =>
+      'Waiting for the recipient\'s details';
+
+  @override
+  String get situationReadyForPickup => 'Ready for pickup';
+
+  @override
+  String situationMeetTraveler(String name) {
+    return 'Meet $name and hand over your parcel';
+  }
+
+  @override
+  String get situationToCollect => 'Ready to collect';
+
+  @override
+  String situationCollectFrom(String name) {
+    return 'Collect $name\'s parcel';
+  }
+
+  @override
+  String get situationOnTheWay => 'Collected and on its way';
+
+  @override
+  String get situationHandToRecipient =>
+      'Hand it to the recipient, then ask for their code';
+
+  @override
+  String get situationInYourCare => 'In your care';
+
+  @override
+  String get situationCompleted => 'Completed';
+
+  @override
+  String get situationDelivered => 'Delivered';
+
+  @override
+  String get situationDeliveredPayoutPending =>
+      'Delivered · paid out after the protection period';
+
+  @override
+  String get situationProblemReported => 'A problem is open';
+
+  @override
+  String get situationClosed => 'Closed';
+
+  @override
+  String get nextActionPay => 'Pay';
+
+  @override
+  String get nextActionAddRecipient => 'Add recipient';
+
+  @override
+  String get nextActionShowPickupCode => 'Show pickup code';
+
+  @override
+  String get nextActionConfirmCollection => 'Confirm collection';
+
+  @override
+  String get nextActionShowDeliveryCode => 'Delivery code';
+
+  @override
+  String get nextActionConfirmDelivery => 'Confirm delivery';
+
+  @override
+  String get nextActionViewIssue => 'View problem';
+
+  @override
+  String get nextActionRate => 'Leave a review';
+
+  @override
+  String get parcelFallbackName => 'Parcel';
+
+  @override
+  String get perspectiveSending => 'You\'re sending';
+
+  @override
+  String get perspectiveCarrying => 'You\'re carrying';
+
+  @override
+  String get profileButtonLabel => 'Profile';
+
+  @override
+  String get homeNeedsAttention => 'Needs your attention';
+
+  @override
+  String homeViewAllAttention(int count) {
+    return 'View all ($count)';
+  }
+
+  @override
+  String get homeSendParcelHint => 'Find someone to carry it';
+
+  @override
+  String get homeTravelAction => 'I\'m traveling';
+
+  @override
+  String get homeTravelHint => 'Earn on your next trip';
+
+  @override
+  String get homeExploreTitle => 'Explore Wassla';
+
+  @override
+  String get homeFindParcels => 'Find parcels to carry';
+
+  @override
+  String get homePayToPublish => 'Pay to publish';
+
+  @override
+  String get homeDeadlinePassedSituation => 'Your parcel passed its deadline';
+
+  @override
+  String get homeDeadlinePassedAction => 'Extend or get a refund';
+
+  @override
+  String homeCounterparty(String name) {
+    return 'With $name';
+  }
+
+  @override
+  String homeTripParcelsToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels to collect',
+      one: '1 parcel to collect',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get navParcels => 'My parcels';
+
+  @override
+  String get navTrips => 'My trips';
+
+  @override
+  String get guestParcelsTitle => 'Your parcels appear here';
+
+  @override
+  String get guestParcelsBody => 'Sign in to follow the parcels you send.';
+
+  @override
+  String get guestTripsTitle => 'Your trips appear here';
+
+  @override
+  String get guestTripsBody =>
+      'Sign in to post trips and follow the parcels you carry.';
+
+  @override
+  String get parcelsEmptyTitle => 'Send your first parcel';
+
+  @override
+  String get parcelsEmptyBody =>
+      'Post a parcel and find a traveler already going that way.';
+
+  @override
+  String get parcelsHistoryEmptyBody =>
+      'Completed, cancelled and expired parcels stay here.';
+
+  @override
+  String get listHistoryEmptyTitle => 'No history yet';
+
+  @override
+  String get tripsEmptyTitle => 'Post your next trip';
+
+  @override
+  String get tripsEmptyBody =>
+      'Tell us where you are going and what you can carry.';
+
+  @override
+  String get tripsHistoryEmptyBody => 'Finished trips stay here.';
+
+  @override
+  String get parcelStatusDeadlinePassed => 'Deadline passed';
+
+  @override
+  String get parcelStatusLookingForTraveler => 'Looking for a traveler';
+
+  @override
+  String parcelStatusWaitingForAnswer(String name) {
+    return 'Waiting for $name to answer';
+  }
+
+  @override
+  String get parcelActionExtendOrRefund => 'Extend or refund';
+
+  @override
+  String parcelCardTraveler(String name) {
+    return 'Traveler: $name';
+  }
+
+  @override
+  String tripCardBooked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels booked',
+      one: '1 parcel booked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to collect',
+      one: '1 to collect',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardInCare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count in your care',
+      one: '1 in your care',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tripCardAsksWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count asks waiting for you',
+      one: '1 ask waiting for you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tripManageAction => 'Manage trip';
+
+  @override
+  String get tripNeedsIdentityCheck => 'Identity check needed';
+
+  @override
+  String get tripNeedsFlightTicket => 'Flight ticket needed';
+
+  @override
+  String get tripNeedsFerryTicket => 'Ferry ticket needed';
+
+  @override
+  String get tripsUnlinkedParcelsTitle => 'Parcels you carry without a trip';
 }

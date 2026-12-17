@@ -19,12 +19,12 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
-from apps.deals.serializers import _request_city
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.tests.factories import (
     make_location,
     ready_for_test_eur,
 )
+from apps.locations.city_names import request_city
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 from apps.matching.v1_services import accept_offer
 from apps.parcels.models import DeliveryRequest
@@ -102,8 +102,8 @@ class DealCardRouteTests(CanonicalOfferFixture, TestCase):
             delivery_location=None,
         )
 
-        assert _request_city(request, "pickup_place", "pickup_location") == "Algiers"
-        assert _request_city(request, "delivery_place", "delivery_location") == ""
+        assert request_city(request, "pickup_place", "pickup_location") == "Algiers"
+        assert request_city(request, "delivery_place", "delivery_location") == ""
 
     def test_airport_city_labels_cost_no_query_per_deal(self):
         sender = client_for(self.sender)

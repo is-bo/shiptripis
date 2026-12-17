@@ -135,6 +135,24 @@ final requestDetailProvider = Provider.autoDispose
 /// Which photo, on which request.
 typedef ParcelPhotoRef = ({int requestId, int mediaId});
 
+/// Parcel photo URLs already loaded this session, by photo.
+///
+/// A list card draws a parcel's photo only when one was loaded (opening the
+/// request); it never asks for a signed URL per row.
+class ParcelPhotoCache extends Notifier<Map<ParcelPhotoRef, String>> {
+  @override
+  Map<ParcelPhotoRef, String> build() => const {};
+
+  void put(ParcelPhotoRef photo, String url) {
+    state = {...state, photo: url};
+  }
+}
+
+final parcelPhotoCacheProvider =
+    NotifierProvider<ParcelPhotoCache, Map<ParcelPhotoRef, String>>(
+      ParcelPhotoCache.new,
+    );
+
 /// A short-lived signed URL for one parcel photo.
 ///
 /// The bucket is private and its object keys never leave the server, so this
@@ -154,6 +172,9 @@ final _parcelPhotoUrlQuery = FutureProvider.autoDispose
       );
       if (ref.read(accountSessionProvider) != key.session) {
         throw const _StaleSessionRead();
+      }
+      if (url.isNotEmpty) {
+        ref.read(parcelPhotoCacheProvider.notifier).put(key.photo, url);
       }
       return url;
     });
@@ -314,7 +335,7 @@ final _currentDealsQuery = FutureProvider.autoDispose.family<List<Deal>, int?>((
 
 /// Every live Deal, plus delivered ones whose review window may still be open.
 ///
-/// The one Deal read Home and active Deliveries share. It is bounded by
+/// The one Deal read Home and active My parcels share. It is bounded by
 /// construction — finished history is paged separately — and complete: every
 /// page is read, so an account with more Deals than one page no longer loses
 /// the older ones (K5). Each row carries the server's `attention` flags.
@@ -381,7 +402,7 @@ class DealHistory {
 class DealHistoryController extends AsyncNotifier<DealHistory> {
   DealHistoryController(this.accountId);
 
-  /// How long history outlives its last viewer (K5). Switching Deliveries'
+  /// How long history outlives its last viewer (K5). Switching My parcels'
   /// filter away and back used to start again from page one and drop every
   /// page already scrolled through. History is list presentation only: each
   /// Deal it shows opens onto a fresh detail read, and a live Deal event still
@@ -1028,22 +1049,59 @@ enum AttentionReason {
 
   /// The rating window is open and this user has not rated.
   ratingOpen,
+
+  /// A delivery has a problem or dispute open.
+  openIssue,
+
+  /// A posted request is waiting for its posting payment.
+  postingPayment,
+
+  /// An open request passed its deadline with no traveler.
+  deadlinePassed,
+
+  /// The member has a journey and has not passed identity verification.
+  kycRequired,
+
+  /// A traveler has a travel-progress question to answer.
+  progressQuestion,
 }
 
 @immutable
 class AttentionItem {
   const AttentionItem({
     required this.reason,
-    required this.dealId,
+    this.dealId,
     this.matchId,
     this.requestId,
+    this.question,
   });
 
   final AttentionReason reason;
   final int? dealId;
   final int? matchId;
   final int? requestId;
+
+  /// The travel-progress question, when [reason] is
+  /// [AttentionReason.progressQuestion].
+  final PendingProgressQuestion? question;
 }
+
+/// Payments and handovers first, ratings last.
+int _attentionUrgency(AttentionReason reason) => switch (reason) {
+  AttentionReason.deadlinePassed ||
+  AttentionReason.postingPayment ||
+  AttentionReason.fundingRequired => 0,
+  AttentionReason.recipientRequired ||
+  AttentionReason.revealPickupCode ||
+  AttentionReason.submitPickupCode ||
+  AttentionReason.revealDeliveryCode ||
+  AttentionReason.submitDeliveryCode ||
+  AttentionReason.openIssue => 1,
+  AttentionReason.offerAwaitingYou ||
+  AttentionReason.progressQuestion ||
+  AttentionReason.kycRequired => 2,
+  AttentionReason.ratingOpen => 3,
+};
 
 /// Everything currently waiting on this user, assembled from server booleans.
 ///
@@ -1053,10 +1111,15 @@ class AttentionItem {
 /// detail per Deal on every Home load (K5); nothing here decides anything the
 /// server did not state.
 final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
-  // The id is all this reads, so a profile refresh — every resume — does not
-  // rebuild the list and everything that shows it (K5).
-  final accountId = _watchAccountId(ref);
-  if (accountId == null) return const [];
+  // Only the id and verification flag: a profile refresh that changes
+  // neither left this list alone (K5).
+  final account = ref.watch(
+    accountProvider.select(
+      (account) => account == null ? null : (account.id, account.isKycVerified),
+    ),
+  );
+  if (account == null) return const [];
+  final (accountId, isKycVerified) = account;
 
   final items = <AttentionItem>[];
 
@@ -1075,6 +1138,15 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
 
   for (final deal in ref.watch(currentDealsProvider).value ?? const []) {
     final isSender = deal.isSender(accountId);
+
+    if (deal.openIssue ||
+        deal.hasActiveDispute ||
+        deal.status == DealStatus.disputed) {
+      items.add(
+        AttentionItem(reason: AttentionReason.openIssue, dealId: deal.id),
+      );
+      continue;
+    }
 
     if (deal.status.needsFunding && isSender) {
       items.add(
@@ -1123,7 +1195,97 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
     }
   }
 
-  return items;
+  for (final request in ref.watch(myRequestsProvider).value ?? const []) {
+    if (request.status == RequestStatus.awaitingDeposit) {
+      items.add(
+        AttentionItem(
+          reason: AttentionReason.postingPayment,
+          requestId: request.id,
+        ),
+      );
+      continue;
+    }
+    if (request.deadlinePassed) {
+      items.add(
+        AttentionItem(
+          reason: AttentionReason.deadlinePassed,
+          requestId: request.id,
+        ),
+      );
+    }
+  }
+
+  final journeys = ref.watch(myJourneysProvider).value ?? const [];
+  if (!isKycVerified && journeys.any((j) => !j.status.isFinished)) {
+    items.add(const AttentionItem(reason: AttentionReason.kycRequired));
+  }
+
+  for (final question in ref.watch(pendingProgressProvider)) {
+    items.add(
+      AttentionItem(
+        reason: AttentionReason.progressQuestion,
+        question: question,
+      ),
+    );
+  }
+
+  final ordered = [for (var i = 0; i < items.length; i++) (i, items[i])]
+    ..sort((a, b) {
+      final rank = _attentionUrgency(
+        a.$2.reason,
+      ).compareTo(_attentionUrgency(b.$2.reason));
+      return rank != 0 ? rank : a.$1.compareTo(b.$1);
+    });
+  return [for (final entry in ordered) entry.$2];
+});
+
+/// How many things currently need this member on each tab, split by side.
+///
+/// One row of [attentionProvider] is the sender's business when the viewer is
+/// the sender of its Deal (or Match), and the traveler's otherwise. Counted by
+/// Deal or Match, so one delivery needing two things is still one badge.
+typedef AttentionBadges = ({int parcels, int trips});
+
+final attentionBadgesProvider = Provider.autoDispose<AttentionBadges>((ref) {
+  final accountId = _watchAccountId(ref);
+  if (accountId == null) return (parcels: 0, trips: 0);
+
+  final deals = {
+    for (final deal in ref.watch(currentDealsProvider).value ?? const <Deal>[])
+      deal.id: deal,
+  };
+  final matches = {
+    for (final match in ref.watch(matchesProvider).value ?? const <Match>[])
+      match.id: match,
+  };
+  final parcels = <String>{};
+  final trips = <String>{};
+  for (final item in ref.watch(attentionProvider)) {
+    // Identity and travel questions are the traveler's; a bare request is
+    // always the member's own parcel.
+    if (item.reason == AttentionReason.kycRequired ||
+        item.reason == AttentionReason.progressQuestion) {
+      trips.add('${item.reason.name}${item.question?.legId ?? ''}');
+      continue;
+    }
+    final key = item.dealId != null
+        ? 'd${item.dealId}'
+        : item.matchId != null
+        ? 'm${item.matchId}'
+        : item.requestId != null
+        ? 'r${item.requestId}'
+        : null;
+    if (key == null) continue;
+    final deal = item.dealId == null ? null : deals[item.dealId];
+    final match = item.matchId == null ? null : matches[item.matchId];
+    final isSender =
+        deal?.isSender(accountId) ??
+        match?.isSender(accountId) ??
+        (item.requestId != null ? true : null);
+    if (isSender == null) continue;
+    (isSender ? parcels : trips).add(key);
+  }
+  return (parcels: parcels.length, trips: trips.length);
 });
 
 // ---------------------------------------------------------------------------

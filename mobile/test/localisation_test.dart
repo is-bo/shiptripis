@@ -63,7 +63,8 @@ void main() {
     testWidgets('English', (tester) async {
       final l = await _catalogue(tester, const Locale('en'));
       expect(l.localeName, 'en');
-      expect(l.navDeliveries, 'Deliveries');
+      expect(l.navParcels, 'My parcels');
+      expect(l.navTrips, 'My trips');
     });
 
     testWidgets('French is actually French', (tester) async {
@@ -73,8 +74,8 @@ void main() {
       // The failure this catches is a catalogue that silently falls back to
       // English — parity checks stay green while every user reads the wrong
       // language.
-      expect(l.navDeliveries, isNot('Deliveries'));
-      expect(l.navProfile, isNot('Profile'));
+      expect(l.navParcels, isNot('My parcels'));
+      expect(l.profileTitle, isNot('Profile'));
       expect(l.authSignIn, isNot('Sign in'));
       expect(l.deliveriesTitle, isNotEmpty);
     });
@@ -85,8 +86,8 @@ void main() {
 
       // Arabic script, not a transliteration and not a fallback.
       final arabic = RegExp(r'[؀-ۿ]');
-      expect(arabic.hasMatch(l.navDeliveries), isTrue);
-      expect(arabic.hasMatch(l.navProfile), isTrue);
+      expect(arabic.hasMatch(l.navParcels), isTrue);
+      expect(arabic.hasMatch(l.profileTitle), isTrue);
       expect(arabic.hasMatch(l.authSignIn), isTrue);
     });
   });
@@ -169,7 +170,7 @@ void main() {
       const marks = [0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E];
       bool hasMark(String s) => s.codeUnits.any(marks.contains);
       for (final sample in [
-        l.navDeliveries,
+        l.navParcels,
         l.deliveriesTitle,
         l.moneyYouPay,
         l.deliveryCodeTravelerNever,

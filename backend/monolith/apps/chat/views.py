@@ -30,6 +30,7 @@ from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from apps.accounts.blocks import block, unblock
 from apps.accounts.models import UserBlock
 from apps.core import channels, redis_bus
+from apps.locations.models import attach_served_mappings
 from apps.matching.find_travelers import first_name
 from apps.matching.models import Match
 from apps.matching.services import (
@@ -323,6 +324,12 @@ class ChatThreadsView(APIView):
                 "traveler",
                 "sender__profile_photo",
                 "traveler__profile_photo",
+                "parcel",
+                "parcel__deliveryrequest",
+                "parcel__deliveryrequest__pickup_place__parent",
+                "parcel__deliveryrequest__delivery_place__parent",
+                "parcel__deliveryrequest__pickup_location",
+                "parcel__deliveryrequest__delivery_location",
                 "deal",
             )
             .annotate(
@@ -372,10 +379,20 @@ class ChatThreadsView(APIView):
         # addressable through the envelope shape this endpoint already uses.
         paginator.page_size = 100
         page = paginator.paginate_queryset(eligible, request, view=self)
+        attach_served_mappings(
+            place
+            for m in page
+            if (delivery := self._delivery_of(m)) is not None
+            for place in (delivery.pickup_place, delivery.delivery_place)
+        )
         data = ChatThreadSerializer(
             page, many=True, context={"viewer_id": uid}
         ).data
         return paginator.get_paginated_response(data)
+
+    @staticmethod
+    def _delivery_of(match):
+        return getattr(match.parcel, "deliveryrequest", None)
 
 
 def _readable_match(request: Request, pk: int) -> Match:

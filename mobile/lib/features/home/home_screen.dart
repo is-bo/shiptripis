@@ -2,24 +2,25 @@
 ///
 /// One question, asked well: **is anything waiting on me?**
 ///
-/// Everything above the fold answers it. A user who opens this app is almost
-/// never browsing — they are checking whether their parcel moved, or whether
-/// the person carrying it needs something. So the first section is what needs
-/// them, the second is what is already moving, and the third is the standing
-/// context (their open requests, or the journeys they have posted).
+/// Top to bottom: the two things anyone can always do (send a parcel, travel
+/// with one), what needs the person now, what is moving without them, and the
+/// way into discovery. Sending and carrying are two activities of one account;
+/// each parcel, trip or delivery decides which side the viewer is on. There is
+/// no global role to switch.
 ///
-/// Role changes emphasis, not identity. The same account can send and carry;
-/// switching the role context reorders this screen and re-points the primary
-/// action, and nothing else. There is no second account, no second inbox, and
-/// no state that only exists in one role.
+/// "Needs your attention" is assembled from server booleans — `awaiting_user_id`,
+/// `can_submit_*`, `can_rate`, a deal status that needs funding, a request's
+/// `deadline_passed`. This screen does not decide that something needs you; it
+/// reports that the server said so.
 ///
-/// "Needs you" is assembled from server booleans — `awaiting_user_id`,
-/// `can_submit_*`, `can_rate`, a deal status that needs funding. This screen
-/// does not decide that something needs you; it reports that the server said
-/// so.
+/// The page is not a lazy list: every section stays mounted while Home is
+/// open, so scrolling back to one never rebuilds it and never re-reads its
+/// provider. Pull to refresh re-reads discovery. A member with an empty account
+/// gets the two actions, How Wassla works and Explore, with no empty dashboard
+/// sections.
 ///
-/// Without an account Home is the front page: the same listings and people,
-/// a short welcome, and the way in. Posting asks for an account first.
+/// Without an account Home is the front page: the same actions (which ask for
+/// an account first), the public listings and How Wassla works.
 library;
 
 import 'package:flutter/material.dart';
@@ -28,7 +29,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_state.dart';
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
-import '../../core/format/locale_formats.dart';
 import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
@@ -39,17 +39,19 @@ import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/account.dart';
 import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart';
 import '../../domain/journey.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/account_gate.dart';
 import '../auth/account_name_screen.dart';
 import '../auth/guest_states.dart';
-import '../common/delivery_card.dart';
+import '../common/next_step.dart';
 import '../common/status_copy.dart';
-import '../discovery/discovery_widgets.dart';
+import '../discovery/discovery_widgets.dart' show PageGutter;
 import '../journeys/progress_widgets.dart';
 import '../requests/request_labels.dart';
 import '../shell/app_shell.dart';
+import '../shell/profile_button.dart';
 import 'discovery_sections.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -59,24 +61,20 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
     final account = ref.watch(accountProvider);
-    final role = ref.watch(roleContextProvider);
-    final canSwitch = ref.watch(canSwitchRoleProvider);
 
     if (account == null) {
-      if (ref.watch(isGuestProvider)) return _GuestHome(role: role);
+      if (ref.watch(isGuestProvider)) return const _GuestHome();
       // Still restoring: the router holds the splash, so this is only a race,
       // and a skeleton keeps it harmless.
       return const AppScaffold(body: SkeletonDetail());
     }
 
-    final isSender = role == RoleContext.sender;
-
     return AskForNameOnce(
       child: AppScaffold(
         topBar: AppTopBar(
-          title: isSender ? l.homeSenderGreeting : l.homeTravelerGreeting,
-          subtitle: account.fullName.isEmpty ? null : account.fullName,
-          actions: const [NotificationBell()],
+          title: l.appName,
+          showMark: true,
+          actions: const [NotificationBell(), ProfileAvatarButton()],
         ),
         body: RefreshIndicator(
           onRefresh: () async {
@@ -91,374 +89,461 @@ class HomeScreen extends ConsumerWidget {
           // refresh also re-reads every discovery section.
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            // No side gutter here: a horizontal row spans the whole width (its
-            // own content still keeps the gutter), so the page can never clip
-            // it at the gutter line. Every other child is wrapped in
-            // [PageGutter].
-            padding: AppScrollPadding.pageWithFooter(
-              context,
-            ).copyWith(left: 0, right: 0),
-            child: Column(
+            // No side gutter here: a horizontal carousel spans the whole width
+            // (its own content keeps the gutter), so the page can never clip
+            // it at the gutter line. Every other child takes [PageGutter].
+            padding: AppScrollPadding.page(context).copyWith(left: 0, right: 0),
+            child: const Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (canSwitch) ...[
-                  PageGutter(child: _RoleSwitcher(role: role)),
-                  const SizedBox(height: AppSpace.lg),
-                ],
-
-                if (!isSender && !account.isKycVerified) ...[
-                  PageGutter(child: _VerifyIdentityNotice(account: account)),
-                  const SizedBox(height: AppSpace.lg),
-                ],
-
-                const PageGutter(child: _AttentionSection()),
-                const PageGutter(child: _InProgressSection()),
-
-                // Discovery first, then the member's own standing context.
-                // Section headers carry their own top gap, so the sections add
-                // no SizedBox.
-                PageGutter(child: MatchesSection(isSender: isSender)),
-                ListingsSection(isSender: isSender),
-                PageGutter(
-                  child: isSender
-                      ? const _MyRequestsSection()
-                      : const _MyJourneysSection(),
-                ),
-                const PageGutter(child: ProfileOptInCard()),
-                PeopleSection(isSender: isSender),
+                PageGutter(child: _PrimaryActions()),
+                _EmptyAccountHint(),
+                _AttentionSection(),
+                _InProgressSection(),
+                _ExploreSection(),
+                PageGutter(child: ProfileOptInCard()),
               ],
             ),
           ),
         ),
-        footer: _PostButton(isSender: isSender),
       ),
     );
   }
 }
 
-/// The sun button. Home is the one screen with a single unambiguous marquee
-/// action, which is exactly the ration the accent was reserved for. For a
-/// guest it is the account moment first, then the same form.
-class _PostButton extends StatelessWidget {
-  const _PostButton({required this.isSender});
+// ---------------------------------------------------------------------------
+// Primary actions
+// ---------------------------------------------------------------------------
 
-  final bool isSender;
+class _PrimaryActions extends StatelessWidget {
+  const _PrimaryActions();
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    return AppButton(
-      label: isSender ? l.homeCreateRequest : l.homeCreateJourney,
-      variant: AppButtonVariant.hero,
-      icon: isSender ? Icons.add_rounded : Icons.flight_takeoff_rounded,
-      onPressed: () =>
-          isSender ? context.openRequestCreate() : context.openJourneyCreate(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack =
+            constraints.maxWidth < 300 ||
+            MediaQuery.textScalerOf(context).scale(1) > 1.25;
+        final send = _ActionTile(
+          key: const ValueKey('home-send-action'),
+          icon: Icons.outbox_rounded,
+          title: l.homeCreateRequest,
+          hint: l.homeSendParcelHint,
+          accent: true,
+          onTap: () => context.openRequestCreate(),
+        );
+        final travel = _ActionTile(
+          key: const ValueKey('home-travel-action'),
+          icon: Icons.luggage_rounded,
+          title: l.homeTravelAction,
+          hint: l.homeTravelHint,
+          onTap: () => context.openJourneyCreate(),
+        );
+        if (stack) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              send,
+              const SizedBox(height: AppSpace.md),
+              travel,
+            ],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: send),
+              const SizedBox(width: AppSpace.md),
+              Expanded(child: travel),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Guest
-// ---------------------------------------------------------------------------
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.title,
+    required this.hint,
+    required this.onTap,
+    this.accent = false,
+    super.key,
+  });
 
-/// Home for someone without an account: the listings and people a member
-/// sees, for the side they choose, and the way in. Nothing here is the
-/// member's own, so nothing private is read.
-class _GuestHome extends ConsumerWidget {
-  const _GuestHome({required this.role});
+  final IconData icon;
+  final String title;
+  final String hint;
+  final VoidCallback onTap;
 
-  final RoleContext role;
+  /// The one sun accent on the page.
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return AppCard(
+      onTap: onTap,
+      semanticLabel: '$title. $hint',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: accent ? c.accent : c.brandSoft,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              icon,
+              size: AppIconSize.large,
+              color: accent ? c.onAccent : c.brandStrong,
+            ),
+          ),
+          const SizedBox(height: AppSpace.md),
+          Text(
+            title,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(hint, style: text.bodySmall?.copyWith(color: c.textSecondary)),
+        ],
+      ),
+    );
+  }
+}
+
+/// How Wassla works, shown when a member has nothing live yet.
+class _EmptyAccountHint extends ConsumerWidget {
+  const _EmptyAccountHint();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final isSender = role == RoleContext.sender;
-
-    return AppScaffold(
-      topBar: AppTopBar(
-        title: l.appName,
-        showMark: true,
-        actions: [
-          Flexible(
-            child: TextButton(
-              onPressed: () => openSignIn(context),
-              child: Text(
-                l.authSignIn,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async => refreshDiscovery(ref),
-        // As on the member's Home: every section stays mounted, so scrolling
-        // back to one never reloads it.
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          // Rows span the full width, everything else takes the page gutter.
-          padding: AppScrollPadding.pageWithFooter(
-            context,
-          ).copyWith(left: 0, right: 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const PageGutter(child: SignedOutNotice()),
-              const PageGutter(child: _GuestWelcome()),
-              const SizedBox(height: AppSpace.lg),
-              PageGutter(child: _RoleSwitcher(role: role)),
-              ListingsSection(isSender: isSender),
-              PeopleSection(isSender: isSender),
-            ],
-          ),
-        ),
-      ),
-      footer: _PostButton(isSender: isSender),
-    );
-  }
-}
-
-class _GuestWelcome extends StatelessWidget {
-  const _GuestWelcome();
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l.guestWelcomeTitle,
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            l.guestWelcomeBody,
-            style: text.bodySmall?.copyWith(color: c.textSecondary),
-          ),
-          const SizedBox(height: AppSpace.xs),
-          AppButton(
+    final deals = ref.watch(currentDealsProvider);
+    final requests = ref.watch(myRequestsProvider);
+    final journeys = ref.watch(myJourneysProvider);
+    final loaded = deals.hasValue && requests.hasValue && journeys.hasValue;
+    if (!loaded) return const SizedBox.shrink();
+    final hasActivity =
+        deals.requireValue.isNotEmpty ||
+        requests.requireValue.any((r) => !r.status.isSettled) ||
+        journeys.requireValue.any((j) => !j.status.isFinished);
+    if (hasActivity) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: PageGutter(
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton(
             label: l.guestHowItWorks,
             variant: AppButtonVariant.tertiary,
             expand: false,
             onPressed: () => context.openHowItWorks(),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 // ---------------------------------------------------------------------------
-// Role
+// Needs your attention
 // ---------------------------------------------------------------------------
 
-/// Switches which half of the product this account is looking at.
-///
-/// Presented as a two-up control rather than a hidden menu item: for an
-/// account that does both, the current role changes what the primary button
-/// does, and a control that changes the primary button should be visible next
-/// to it.
-class _RoleSwitcher extends ConsumerWidget {
-  const _RoleSwitcher({required this.role});
-
-  final RoleContext role;
+class _AttentionSection extends ConsumerStatefulWidget {
+  const _AttentionSection();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return Semantics(
-      label: l.roleSwitchLabel,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpace.xs),
-        decoration: BoxDecoration(
-          color: c.surfaceSunken,
-          borderRadius: AppRadius.rPill,
-          border: Border.all(color: c.hairline),
-        ),
-        child: Row(
-          children: [
-            for (final option in RoleContext.values)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: option == role,
-                  label: option == RoleContext.sender
-                      ? l.roleSender
-                      : l.roleTraveler,
-                  onTap: option == role
-                      ? null
-                      : () =>
-                            ref.read(roleContextProvider.notifier).set(option),
-                  child: ExcludeSemantics(
-                    child: Material(
-                      color: option == role
-                          ? c.surfaceRaised
-                          : Colors.transparent,
-                      borderRadius: AppRadius.rPill,
-                      child: InkWell(
-                        borderRadius: AppRadius.rPill,
-                        onTap: option == role
-                            ? null
-                            : () => ref
-                                  .read(roleContextProvider.notifier)
-                                  .set(option),
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minHeight: AppSpace.minTapTarget,
-                          ),
-                          alignment: Alignment.center,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                option == RoleContext.sender
-                                    ? Icons.outbox_rounded
-                                    : Icons.luggage_rounded,
-                                size: AppIconSize.small,
-                                color: option == role
-                                    ? c.brandInk
-                                    : c.textTertiary,
-                              ),
-                              const SizedBox(width: AppSpace.sm),
-                              Flexible(
-                                child: Text(
-                                  option == RoleContext.sender
-                                      ? l.roleSender
-                                      : l.roleTraveler,
-                                  style: text.labelLarge?.copyWith(
-                                    color: option == role
-                                        ? c.textPrimary
-                                        : c.textSecondary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  ConsumerState<_AttentionSection> createState() => _AttentionSectionState();
 }
 
-class _VerifyIdentityNotice extends StatelessWidget {
-  const _VerifyIdentityNotice({required this.account});
-
-  final Account account;
+class _AttentionSectionState extends ConsumerState<_AttentionSection> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    return InfoNotice(
-      title: l.homeVerifyIdentityTitle,
-      // `kyc_status` collapses "never submitted" and "expired" into one value,
-      // so the copy says what to do rather than asserting which happened.
-      message: account.kycStatus == KycStatus.pending
-          ? l.kycPendingBody
-          : l.homeVerifyIdentityBody,
-      tone: account.kycStatus == KycStatus.pending
-          ? StatusTone.waiting
-          : StatusTone.action,
-      icon: Icons.verified_user_outlined,
-      actionLabel: account.kycStatus == KycStatus.pending
-          ? null
-          : l.kycStartAction,
-      onAction: account.kycStatus == KycStatus.pending
-          ? null
-          : () => context.openKyc(),
+    final items = ref.watch(attentionProvider);
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final account = ref.watch(accountProvider);
+    final accountId = account?.id;
+    final deals = {
+      for (final deal in ref.watch(currentDealsProvider).value ?? const [])
+        deal.id: deal,
+    };
+    final requests = {
+      for (final request in ref.watch(myRequestsProvider).value ?? const [])
+        request.id: request,
+    };
+    final visible = _expanded || items.length <= 3
+        ? items
+        : items.take(3).toList(growable: false);
+
+    return PageGutter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(title: l.homeNeedsAttention),
+          for (final item in visible) ...[
+            _AttentionCard(
+              item: item,
+              account: account,
+              accountId: accountId,
+              deal: item.dealId == null ? null : deals[item.dealId],
+              request: item.requestId == null ? null : requests[item.requestId],
+            ),
+            const SizedBox(height: AppSpace.md),
+          ],
+          if (items.length > 3 && !_expanded)
+            AppButton(
+              label: l.homeViewAllAttention(items.length),
+              variant: AppButtonVariant.tertiary,
+              onPressed: () => setState(() => _expanded = true),
+            ),
+        ],
+      ),
     );
   }
 }
 
-// ---------------------------------------------------------------------------
-// Needs you
-// ---------------------------------------------------------------------------
+class _AttentionCard extends StatelessWidget {
+  const _AttentionCard({
+    required this.item,
+    required this.account,
+    required this.accountId,
+    required this.deal,
+    required this.request,
+  });
 
-class _AttentionSection extends ConsumerWidget {
-  const _AttentionSection();
+  final AttentionItem item;
+  final Account? account;
+  final int? accountId;
+  final Deal? deal;
+  final DeliveryRequest? request;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
-    final items = ref.watch(attentionProvider);
-    final questions = ref.watch(pendingProgressProvider);
-    final deals = ref.watch(currentDealsProvider);
-
-    // While the first load is in flight there is no honest answer to "does
-    // anything need you", so the section shows its own shape rather than
-    // claiming a calm inbox.
-    if (deals.isLoading && !deals.hasValue) {
-      return const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SectionHeader(title: ''),
-          SkeletonCardList(count: 1),
-        ],
+    if (item.reason == AttentionReason.progressQuestion) {
+      final question = item.question;
+      if (question == null) return const SizedBox.shrink();
+      return ProgressQuestionCard(
+        key: ValueKey('progress-${question.legId}-${question.kind.name}'),
+        question: question,
       );
     }
-
-    if (items.isEmpty && questions.isEmpty) {
-      return AppInsetGroup(
-        child: Row(
-          children: [
-            Icon(
-              Icons.check_circle_outline_rounded,
-              size: AppIconSize.medium,
-              color: context.colors.success,
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Text(
-                l.homeNothingNeedsYou,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ),
-          ],
-        ),
+    if (item.reason == AttentionReason.offerAwaitingYou) {
+      return _OfferAttentionCard(item: item);
+    }
+    if (item.reason == AttentionReason.kycRequired) {
+      final current = account;
+      if (current == null) return const SizedBox.shrink();
+      return _KycAttentionCard(account: current);
+    }
+    if (item.reason == AttentionReason.postingPayment ||
+        item.reason == AttentionReason.deadlinePassed) {
+      final parcel = request;
+      if (parcel == null) return const SizedBox.shrink();
+      return _RequestAttentionCard(
+        request: parcel,
+        situation: item.reason == AttentionReason.postingPayment
+            ? l.situationPaymentNeeded
+            : l.homeDeadlinePassedSituation,
+        actionLabel: item.reason == AttentionReason.postingPayment
+            ? l.homePayToPublish
+            : l.homeDeadlinePassedAction,
+        onOpen: () => item.reason == AttentionReason.postingPayment
+            ? context.openPostingPayment(parcel.id)
+            : context.openRequest(parcel.id),
       );
     }
+    final currentDeal = deal;
+    if (currentDeal == null || accountId == null) {
+      return const SizedBox.shrink();
+    }
+    return _DealAttentionCard(deal: currentDeal, viewerId: accountId!);
+  }
+}
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+class _PerspectiveTag extends StatelessWidget {
+  const _PerspectiveTag({required this.sending});
+
+  final bool sending;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SectionHeader(title: l.homeNeedsYourAction),
-        // The traveler's own question comes first: a funded parcel is waiting
-        // on the answer.
-        for (final question in questions) ...[
-          ProgressQuestionCard(
-            key: ValueKey('progress-${question.legId}-${question.kind.name}'),
-            question: question,
+        Icon(
+          sending ? Icons.outbox_rounded : Icons.luggage_rounded,
+          size: AppIconSize.small,
+          color: c.brandStrong,
+        ),
+        const SizedBox(width: AppSpace.xs),
+        Flexible(
+          child: Text(
+            sending ? l.perspectiveSending : l.perspectiveCarrying,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: c.brandStrong,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          const SizedBox(height: AppSpace.md),
-        ],
-        for (final item in items) ...[
-          _AttentionRow(item: item),
-          const SizedBox(height: AppSpace.md),
-        ],
+        ),
       ],
     );
   }
 }
 
-class _AttentionRow extends StatelessWidget {
-  const _AttentionRow({required this.item});
+/// The route of a deal or request, with the arrow mirroring in Arabic.
+Widget? _inlineRoute(
+  BuildContext context,
+  String from,
+  String to, {
+  TextStyle? style,
+}) {
+  final stops = [
+    if (from.trim().isNotEmpty) InlineRouteStop(label: from.trim()),
+    if (to.trim().isNotEmpty) InlineRouteStop(label: to.trim()),
+  ];
+  if (stops.length < 2) return null;
+  return InlineRoute(
+    stops: stops,
+    style:
+        style ??
+        Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: context.colors.textSecondary),
+  );
+}
+
+class _DealAttentionCard extends StatelessWidget {
+  const _DealAttentionCard({required this.deal, required this.viewerId});
+
+  final Deal deal;
+  final int viewerId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final step = dealNextStep(deal, viewerId);
+    final route = _inlineRoute(
+      context,
+      deal.pickupCity ?? '',
+      deal.deliveryCity ?? '',
+    );
+    final counterparty = deal.counterparty?.name.trim() ?? '';
+
+    return AppCard(
+      accent: StatusTone.action,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PerspectiveTag(sending: step.isSending),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            dealParcelName(l, deal),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (route != null) ...[const SizedBox(height: AppSpace.xs), route],
+          if (counterparty.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              l.homeCounterparty(counterparty),
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Text(dealSituation(l, deal, step), style: text.bodyMedium),
+          if (step.action != null) ...[
+            const SizedBox(height: AppSpace.md),
+            AppButton(
+              label: nextActionLabel(l, step.action!),
+              onPressed: () => openNextAction(context, deal, step.action!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestAttentionCard extends StatelessWidget {
+  const _RequestAttentionCard({
+    required this.request,
+    required this.situation,
+    required this.actionLabel,
+    required this.onOpen,
+  });
+
+  final DeliveryRequest request;
+  final String situation;
+  final String actionLabel;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final title = request.title.trim().isNotEmpty
+        ? request.title.trim()
+        : itemCategoryLabel(l, request.category);
+    final route = requestHasRoute(request)
+        ? _inlineRoute(
+            context,
+            requestPickupLabel(l, request),
+            requestDeliveryLabel(l, request),
+          )
+        : null;
+
+    return AppCard(
+      accent: StatusTone.action,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _PerspectiveTag(sending: true),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            title,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (route != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            route,
+          ] else ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              l.requestRouteNotRecorded,
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Text(situation, style: text.bodyMedium),
+          const SizedBox(height: AppSpace.md),
+          AppButton(label: actionLabel, onPressed: onOpen),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferAttentionCard extends StatelessWidget {
+  const _OfferAttentionCard({required this.item});
 
   final AttentionItem item;
 
@@ -466,55 +551,95 @@ class _AttentionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = L.of(context);
     final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    final label = switch (item.reason) {
-      AttentionReason.offerAwaitingYou => l.homeAttentionOfferAwaiting,
-      AttentionReason.fundingRequired => l.homeAttentionFunding,
-      AttentionReason.recipientRequired => l.homeAttentionRecipient,
-      AttentionReason.revealPickupCode => l.homeAttentionRevealPickup,
-      AttentionReason.submitPickupCode => l.homeAttentionSubmitPickup,
-      AttentionReason.revealDeliveryCode => l.homeAttentionRevealDelivery,
-      AttentionReason.submitDeliveryCode => l.homeAttentionSubmitDelivery,
-      AttentionReason.ratingOpen => l.homeAttentionRating,
-    };
-
-    final icon = switch (item.reason) {
-      AttentionReason.offerAwaitingYou => Icons.swap_horiz_rounded,
-      AttentionReason.fundingRequired => Icons.credit_card_rounded,
-      AttentionReason.recipientRequired => Icons.person_add_alt_rounded,
-      AttentionReason.revealPickupCode ||
-      AttentionReason.revealDeliveryCode => Icons.visibility_rounded,
-      AttentionReason.submitPickupCode ||
-      AttentionReason.submitDeliveryCode => Icons.dialpad_rounded,
-      AttentionReason.ratingOpen => Icons.star_outline_rounded,
-    };
-
     void open() {
       final matchId = item.matchId;
       final dealId = item.dealId;
-      if (item.reason == AttentionReason.offerAwaitingYou && matchId != null) {
+      if (matchId != null) {
         context.openNegotiation(matchId);
         return;
       }
-      if (dealId != null) context.openDeal(dealId);
+      if (dealId != null) {
+        context.openDeal(dealId);
+      }
     }
 
     return AppCard(
-      onTap: open,
       accent: StatusTone.action,
-      semanticLabel: label,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: AppIconSize.medium, color: c.attention),
-          const SizedBox(width: AppSpace.md),
-          Expanded(child: Text(label, style: text.titleSmall)),
-          const SizedBox(width: AppSpace.sm),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: AppIconSize.medium,
-            color: c.textTertiary,
+          Row(
+            children: [
+              Icon(
+                Icons.swap_horiz_rounded,
+                size: AppIconSize.medium,
+                color: c.attention,
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: Text(l.homeAttentionOfferAwaiting)),
+            ],
           ),
+          const SizedBox(height: AppSpace.md),
+          AppButton(
+            label: l.discoveryViewOffer,
+            onPressed: (item.matchId != null || item.dealId != null)
+                ? open
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KycAttentionCard extends StatelessWidget {
+  const _KycAttentionCard({required this.account});
+
+  final Account account;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final pending = account.kycStatus == KycStatus.pending;
+
+    return AppCard(
+      accent: pending ? StatusTone.waiting : StatusTone.action,
+      onTap: pending ? () => context.openKyc() : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.verified_user_outlined,
+                size: AppIconSize.medium,
+                color: pending ? c.waiting : c.attention,
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Text(
+                  l.homeVerifyIdentityTitle,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            pending ? l.kycPendingBody : l.homeVerifyIdentityBody,
+            style: text.bodyMedium,
+          ),
+          if (!pending) ...[
+            const SizedBox(height: AppSpace.md),
+            AppButton(
+              label: l.kycStartAction,
+              onPressed: () => context.openKyc(),
+            ),
+          ],
         ],
       ),
     );
@@ -535,199 +660,82 @@ class _InProgressSection extends ConsumerWidget {
     final accountId = ref.watch(
       accountProvider.select((account) => account?.id),
     );
-    final deals = ref.watch(activeDealsProvider);
-
     if (accountId == null) return const SizedBox.shrink();
 
-    return AsyncView<List<Deal>>(
-      value: deals,
-      onRetry: () => ref.invalidate(activeDealsProvider),
-      loading: () => const SkeletonCardList(count: 2),
-      error: (error) => InlineFailure(
-        error: error,
-        onRetry: () => ref.invalidate(activeDealsProvider),
-      ),
-      data: (all) {
-        final active = all
-            .where(
-              (d) =>
-                  d.activityState == ActivityState.unknown ||
-                  d.activityState == ActivityState.active,
-            )
-            .toList(growable: false);
-        if (active.isEmpty) return const SizedBox.shrink();
+    final dealsAsync = ref.watch(activeDealsProvider);
+    final journeysAsync = ref.watch(myJourneysProvider);
+    final attention = ref.watch(attentionProvider);
+    final allDeals = {
+      for (final deal in ref.watch(currentDealsProvider).value ?? const [])
+        deal.id: deal,
+    };
+    final attentionDealIds = attention
+        .map((item) => item.dealId)
+        .whereType<int>()
+        .toSet();
+    final attentionJourneyIds = {
+      for (final item in attention)
+        if (item.question != null) item.question!.journeyId,
+      for (final dealId in attentionDealIds)
+        if (allDeals[dealId]?.journeyId != null) allDeals[dealId]!.journeyId!,
+    };
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionHeader(
-              title: l.homeInProgress,
-              actionLabel: active.length > 3 ? l.actionSeeAll : null,
-              onAction: active.length > 3 ? () => context.goDeliveries() : null,
-            ),
-            for (final deal in active.take(3)) ...[
-              DeliveryCard(
-                deal: deal,
-                viewerId: accountId,
-                fromLabel: deal.pickupCity,
-                toLabel: deal.deliveryCity,
-                onTap: () => context.openDeal(deal.id),
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
+    final deals = dealsAsync.value ?? const <Deal>[];
+    final rows = <Widget>[];
+    for (final deal in deals) {
+      if (attentionDealIds.contains(deal.id)) continue;
+      final step = dealNextStep(deal, accountId);
+      if (step.action != null ||
+          step.stage == DeliveryStage.issue ||
+          step.stage == DeliveryStage.closed) {
+        continue;
+      }
+      rows.add(_InProgressDealRow(deal: deal, step: step));
+    }
+    final journeys = journeysAsync.value ?? const <Journey>[];
+    for (final journey in journeys) {
+      if (!journey.status.isLive) continue;
+      if (attentionJourneyIds.contains(journey.id)) continue;
+      final toCollect = deals
+          .where(
+            (deal) =>
+                deal.journeyId == journey.id &&
+                dealNextStep(deal, accountId).stage == DeliveryStage.toCollect,
+          )
+          .length;
+      rows.add(
+        _InProgressJourneyRow(journey: journey, parcelsToCollect: toCollect),
+      );
+    }
 
-// ---------------------------------------------------------------------------
-// Standing context, per role
-// ---------------------------------------------------------------------------
-
-class _MyRequestsSection extends ConsumerWidget {
-  const _MyRequestsSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final requests = ref.watch(myRequestsProvider);
-
-    return AsyncView(
-      value: requests,
-      onRetry: () => ref.invalidate(myRequestsProvider),
-      loading: () => const SkeletonCardList(count: 2),
-      error: (error) => InlineFailure(
-        error: error,
-        onRetry: () => ref.invalidate(myRequestsProvider),
-      ),
-      data: (all) {
-        // The server projects a request's status from its latest Deal, so
-        // "still running" is read from the request itself.
-        final live = all
-            .where((r) => !r.status.isSettled)
-            .toList(growable: false);
-
-        if (live.isEmpty) {
-          return _NothingPosted(
-            icon: Icons.outbox_rounded,
-            title: l.deliveriesSenderSection,
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionHeader(
-              title: l.deliveriesSenderSection,
-              actionLabel: l.actionSeeAll,
-              onAction: () => context.goDeliveries(),
-            ),
-            for (final request in live.take(3)) ...[
-              _RequestRow(
-                title: request.title,
-                from: requestPickupLabel(l, request),
-                to: requestDeliveryLabel(l, request),
-                status: requestStatusCopy(context, request.status),
-                onTap: () => context.openRequest(request.id),
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// The member's own section with nothing live under it: the header, then one
-/// quiet row saying so. The footer button is the way forward.
-class _NothingPosted extends StatelessWidget {
-  const _NothingPosted({required this.icon, required this.title});
-
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final c = context.colors;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: title),
-        AppInsetGroup(
-          child: Row(
-            children: [
-              Icon(icon, size: AppIconSize.medium, color: c.textTertiary),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Text(
-                  l.homeNoDeliveriesYet,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            ],
+    if (rows.isEmpty) {
+      if (dealsAsync.hasError && !dealsAsync.hasValue) {
+        return PageGutter(
+          child: InlineFailure(
+            error: dealsAsync.error!,
+            onRetry: () => ref.invalidate(activeDealsProvider),
           ),
-        ),
-      ],
-    );
-  }
-}
+        );
+      }
+      if (journeysAsync.hasError && !journeysAsync.hasValue) {
+        return PageGutter(
+          child: InlineFailure(
+            error: journeysAsync.error!,
+            onRetry: () => ref.invalidate(myJourneysProvider),
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
 
-class _RequestRow extends StatelessWidget {
-  const _RequestRow({
-    required this.title,
-    required this.from,
-    required this.to,
-    required this.status,
-    required this.onTap,
-  });
-
-  final String title;
-  final String from;
-  final String to;
-  final StatusCopy status;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final text = Theme.of(context).textTheme;
-
-    return AppCard(
-      onTap: onTap,
+    return PageGutter(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: text.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              StatusPill(
-                label: status.label,
-                tone: status.tone,
-                icon: status.icon,
-                compact: true,
-              ),
-            ],
-          ),
-          if (from.isNotEmpty && to.isNotEmpty) ...[
-            const SizedBox(height: AppSpace.sm),
-            RouteSummary(
-              from: from,
-              to: to,
-              style: text.bodySmall?.copyWith(color: c.textSecondary),
-            ),
+          SectionHeader(title: l.homeInProgress),
+          for (final row in rows.take(3)) ...[
+            row,
+            const SizedBox(height: AppSpace.md),
           ],
         ],
       ),
@@ -735,66 +743,258 @@ class _RequestRow extends StatelessWidget {
   }
 }
 
-class _MyJourneysSection extends ConsumerWidget {
-  const _MyJourneysSection();
+class _InProgressDealRow extends StatelessWidget {
+  const _InProgressDealRow({required this.deal, required this.step});
+
+  final Deal deal;
+  final DealNextStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final route = _inlineRoute(
+      context,
+      deal.pickupCity ?? '',
+      deal.deliveryCity ?? '',
+    );
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
+      onTap: () => context.openDeal(deal.id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _PerspectiveTag(sending: step.isSending),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            dealParcelName(l, deal),
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (route != null) ...[const SizedBox(height: AppSpace.xs), route],
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            dealSituation(l, deal, step),
+            style: text.bodySmall?.copyWith(color: c.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InProgressJourneyRow extends StatelessWidget {
+  const _InProgressJourneyRow({
+    required this.journey,
+    required this.parcelsToCollect,
+  });
+
+  final Journey journey;
+  final int parcelsToCollect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final fromPlace = journey.startPlace?.matchingLocalityName ?? '';
+    final from = fromPlace.isNotEmpty
+        ? fromPlace
+        : journey.startLocation?.coarseLabel ?? '';
+    final toPlace = journey.destinationPlace?.matchingLocalityName ?? '';
+    final to = toPlace.isNotEmpty
+        ? toPlace
+        : journey.destinationLocation?.coarseLabel ?? '';
+    final route = _inlineRoute(
+      context,
+      from,
+      to,
+      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+    );
+    final situation = parcelsToCollect > 0
+        ? l.homeTripParcelsToCollect(parcelsToCollect)
+        : journeyStatusCopy(context, journey.status).label;
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.md),
+      onTap: () => context.openJourney(journey.id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _PerspectiveTag(sending: false),
+          const SizedBox(height: AppSpace.xs),
+          if (route != null)
+            route
+          else
+            Text(
+              l.deliveriesJourneysSection,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            situation,
+            style: text.bodySmall?.copyWith(color: c.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Explore
+// ---------------------------------------------------------------------------
+
+class _ExploreSection extends StatelessWidget {
+  const _ExploreSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return PageGutter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(title: l.homeExploreTitle),
+          _ExploreRow(
+            icon: Icons.flight_takeoff_rounded,
+            title: l.requestFindTravelers,
+            onTap: () => context.openBrowseTrips(),
+          ),
+          const SizedBox(height: AppSpace.md),
+          _ExploreRow(
+            icon: Icons.inventory_2_outlined,
+            title: l.homeFindParcels,
+            onTap: () => context.openBrowseRequests(),
+          ),
+          const MatchesSection(),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExploreRow extends StatelessWidget {
+  const _ExploreRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(icon, size: AppIconSize.medium, color: c.brandStrong),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(
+              title,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: AppIconSize.medium,
+            color: c.textTertiary,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Guest
+// ---------------------------------------------------------------------------
+
+class _GuestHome extends ConsumerWidget {
+  const _GuestHome();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final journeys = ref.watch(myJourneysProvider);
-
-    return AsyncView(
-      value: journeys,
-      onRetry: () => ref.invalidate(myJourneysProvider),
-      loading: () => const SkeletonCardList(count: 2),
-      error: (error) => InlineFailure(
-        error: error,
-        onRetry: () => ref.invalidate(myJourneysProvider),
-      ),
-      data: (all) {
-        final live = all
-            .where((j) => !j.status.isFinished)
-            .toList(growable: false);
-
-        if (live.isEmpty) {
-          return _NothingPosted(
-            icon: Icons.luggage_rounded,
-            title: l.deliveriesJourneysSection,
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionHeader(
-              title: l.deliveriesJourneysSection,
-              actionLabel: l.actionSeeAll,
-              onAction: () => context.goDeliveries(),
+    return AppScaffold(
+      topBar: AppTopBar(
+        title: l.appName,
+        showMark: true,
+        actions: [
+          Flexible(
+            child: TextButton(
+              onPressed: () => openSignIn(context),
+              child: Text(
+                l.authSignIn,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            for (final journey in live.take(3)) ...[
-              _journeyCard(context, journey),
-              const SizedBox(height: AppSpace.md),
+          ),
+          const ProfileAvatarButton(),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => refreshDiscovery(ref),
+        // As on the member's Home: every section stays mounted, so scrolling
+        // back to one never reloads it.
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: AppScrollPadding.page(context).copyWith(left: 0, right: 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageGutter(child: SignedOutNotice()),
+              const PageGutter(child: _PrimaryActions()),
+              PageGutter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpace.sm),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AppButton(
+                      label: l.guestHowItWorks,
+                      variant: AppButtonVariant.tertiary,
+                      expand: false,
+                      onPressed: () => context.openHowItWorks(),
+                    ),
+                  ),
+                ),
+              ),
+              const _GuestExploreSection(),
             ],
-          ],
-        );
-      },
+          ),
+        ),
+      ),
     );
   }
+}
 
-  Widget _journeyCard(BuildContext context, Journey journey) {
-    final locale = Localizations.localeOf(context);
-    final departure = journey.firstDeparture;
-    return JourneyCard(
-      fromLabel: journey.startLocation?.coarseLabel ?? '',
-      toLabel: journey.destinationLocation?.coarseLabel ?? '',
-      status: journeyStatusCopy(context, journey.status),
-      legCount: journey.legs.length,
-      capacityKg: journey.narrowestCapacityKg,
-      departureLabel: departure == null
-          ? null
-          : LocaleFormats.dateTime(locale, departure),
-      legsNeedingProof: journey.legsNeedingProof.length,
-      onTap: () => context.openJourney(journey.id),
+class _GuestExploreSection extends StatelessWidget {
+  const _GuestExploreSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageGutter(child: SectionHeader(title: l.homeExploreTitle)),
+        const ListingsSection(isSender: true),
+        const ListingsSection(isSender: false),
+      ],
     );
   }
 }

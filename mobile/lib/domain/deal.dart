@@ -15,12 +15,14 @@ library;
 import '../core/money/money.dart';
 import 'cancellation.dart';
 import 'communication_language.dart';
+import 'delivery_request.dart' show ItemCategory;
 import 'dispute.dart';
 import 'handover.dart';
 import 'json.dart';
 import 'money_perspective.dart';
 import 'payment.dart';
 import 'payout.dart';
+import 'person_photo.dart';
 import 'progress.dart';
 import 'rating.dart';
 import 'transport_mode.dart';
@@ -629,6 +631,52 @@ class DealAttentionFlags {
   final bool canRate;
 }
 
+/// The other party on a Deal list row, as the card names them.
+class DealCounterparty {
+  const DealCounterparty({required this.id, required this.name, this.photo});
+
+  static DealCounterparty? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    return DealCounterparty(
+      id: readInt(json['id']) ?? 0,
+      name: readText(json['name']),
+      photo: PersonPhoto.maybe(json['photo']),
+    );
+  }
+
+  final int id;
+  final String name;
+  final PersonPhoto? photo;
+}
+
+/// The parcel a Deal list card names: title, category and weight.
+class DealParcelMini {
+  const DealParcelMini({
+    required this.title,
+    required this.category,
+    this.weightKg,
+  });
+
+  static DealParcelMini? maybe(Object? raw) {
+    final json = readObject(raw);
+    if (json == null) return null;
+    return DealParcelMini(
+      title: readText(json['title']),
+      category: readEnum(
+        json['category'],
+        ItemCategory.values,
+        fallback: ItemCategory.unknown,
+      ),
+      weightKg: readDouble(json['weight_kg']),
+    );
+  }
+
+  final String title;
+  final ItemCategory category;
+  final double? weightKg;
+}
+
 class Deal {
   const Deal({
     required this.id,
@@ -644,6 +692,9 @@ class Deal {
     this.trackingNumber,
     this.pickupCity,
     this.deliveryCity,
+    this.counterparty,
+    this.parcel,
+    this.openIssue = false,
     this.cancellationReason,
     this.fundedAt,
     this.agreedPickupAt,
@@ -684,6 +735,9 @@ class Deal {
     trackingNumber: readTrackingNumber(json['tracking_number']),
     pickupCity: readString(json['pickup_city']),
     deliveryCity: readString(json['delivery_city']),
+    counterparty: DealCounterparty.maybe(json['counterparty']),
+    parcel: DealParcelMini.maybe(json['parcel']),
+    openIssue: readBool(json['open_issue']),
     senderId: readInt(json['sender_id']) ?? 0,
     travelerId: readInt(json['traveler_id']) ?? 0,
     status: readEnum(
@@ -755,6 +809,14 @@ class Deal {
   /// them. Null on a legacy payload or a route entry that names no city.
   final String? pickupCity;
   final String? deliveryCity;
+
+  /// The other party and the parcel, on a list row only. Null on a detail
+  /// read, which names neither.
+  final DealCounterparty? counterparty;
+  final DealParcelMini? parcel;
+
+  /// A live shipment problem or an open dispute exists on this Deal.
+  final bool openIssue;
   final int? journeyId;
   final int senderId;
   final int travelerId;

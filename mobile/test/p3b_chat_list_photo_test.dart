@@ -79,7 +79,13 @@ void main() {
       _thread(2, 'Yacine'),
     ]);
 
-    expect(find.byType(AppAvatar), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(AppAvatar),
+      ),
+      findsNWidgets(2),
+    );
     expect(find.byType(CachedNetworkImage), findsOneWidget);
     expect(_pictures, findsOneWidget);
     // Both initials are in the tree: the photo covers Karim's.

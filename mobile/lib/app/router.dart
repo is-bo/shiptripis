@@ -2,9 +2,10 @@
 ///
 /// ## Shape
 ///
-/// Four tabs — Home, Deliveries, Chat, Profile — live inside a
+/// Four tabs — Home, My parcels, My trips, Messages — live inside a
 /// [StatefulShellRoute.indexedStack], so each keeps its own navigation stack
-/// and its own scroll position, and switching tabs costs no refetch.
+/// and its own scroll position, and switching tabs costs no refetch. Profile
+/// is a pushed top-level route, opened from the avatar in every tab header.
 ///
 /// **Notifications are not a tab.** They hang off the header bell, as a
 /// full-screen route pushed above the shell. A notification inbox is something
@@ -55,7 +56,6 @@ import '../features/deals/pickup_screen.dart';
 import '../features/deals/rate_screen.dart';
 import '../features/deals/recipient_screen.dart';
 import '../features/deals/schedule_change_answer_screen.dart';
-import '../features/deliveries/deliveries_screen.dart';
 import '../features/discovery/alerts_screen.dart';
 import '../features/discovery/browse_screens.dart';
 import '../features/discovery/person_screen.dart';
@@ -73,6 +73,7 @@ import '../features/kyc/kyc_screen.dart';
 import '../features/location/canonical_place_picker_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/offers/negotiation_screen.dart';
+import '../features/parcels/my_parcels_screen.dart';
 import '../features/onboarding/benefits_screen.dart';
 import '../features/profile/appearance_screen.dart';
 import '../features/profile/blocked_people_screen.dart';
@@ -93,6 +94,7 @@ import '../features/requests/posting_payment_screen.dart';
 import '../features/requests/discovery_screen.dart';
 import '../features/requests/request_create_screen.dart';
 import '../features/requests/request_detail_screen.dart';
+import '../features/trips/my_trips_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../features/splash/splash_screen.dart';
 import 'route_transition_tracker.dart';
@@ -111,7 +113,8 @@ abstract final class Routes {
   static const terms = 'terms';
 
   static const home = 'home';
-  static const deliveries = 'deliveries';
+  static const parcels = 'parcels';
+  static const trips = 'trips';
   static const chat = 'chat';
   static const profile = 'profile';
 
@@ -174,13 +177,14 @@ abstract final class Routes {
 /// The places a guest may be. An entry ending in `/` is that whole subtree;
 /// any other entry is that one location.
 ///
-/// The four tabs are here because each has a guest state (Deliveries and
-/// Chat explain themselves, Profile offers the way in). The guest payment
+/// The four tabs are here because each has a guest state (My parcels, My trips
+/// and Messages explain themselves). Profile offers the way in. The guest payment
 /// link is the other interesting one: somebody's relative in Algiers opens
 /// it from a message, has no account, and must be able to pay.
 const _publicLocations = <String>[
   '/home',
-  '/deliveries',
+  '/parcels',
+  '/trips',
   '/chat',
   '/profile',
   '/profile/language',
@@ -424,10 +428,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/deliveries',
-                name: Routes.deliveries,
+                path: '/parcels',
+                name: Routes.parcels,
                 builder: (context, state) =>
-                    const AccountScope(child: DeliveriesScreen()),
+                    const AccountScope(child: MyParcelsScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/trips',
+                name: Routes.trips,
+                builder: (context, state) =>
+                    const AccountScope(child: MyTripsScreen()),
               ),
             ],
           ),
@@ -441,20 +455,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/profile',
-                name: Routes.profile,
-                builder: (context, state) =>
-                    const AccountScope(child: ProfileScreen()),
-              ),
-            ],
-          ),
         ],
       ),
 
       // ---- Above the shell ----
+      GoRoute(
+        path: '/profile',
+        name: Routes.profile,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const AccountScope(child: ProfileScreen()),
+      ),
       GoRoute(
         path: '/notifications',
         name: Routes.notifications,
@@ -897,7 +907,8 @@ void _returnToRequestForm(GoRouter router, RequestRoutePrefill? incoming) {
 /// parameter.
 extension AppNavigation on BuildContext {
   void goHome() => goNamed(Routes.home);
-  void goDeliveries() => goNamed(Routes.deliveries);
+  void goParcels() => goNamed(Routes.parcels);
+  void goTrips() => goNamed(Routes.trips);
 
   void openHowItWorks() => pushNamed(Routes.howItWorks);
 

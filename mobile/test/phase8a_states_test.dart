@@ -29,6 +29,7 @@ ProviderContainer _chatContainer(Future<List<ChatThread>> Function() load) {
       unreadNotificationsProvider.overrideWith((ref) => const AsyncData(0)),
       // A member's chat list: a guest sees the guest tab instead.
       isGuestProvider.overrideWithValue(false),
+      accountProvider.overrideWithValue(null),
     ],
   );
 }
@@ -77,6 +78,7 @@ void main() {
           unreadNotificationsProvider.overrideWith((ref) => const AsyncData(0)),
           // A member's chat list: a guest sees the guest tab instead.
           isGuestProvider.overrideWithValue(false),
+          accountProvider.overrideWithValue(null),
         ],
       );
       await pumpApp(tester, const ChatListScreen(), container: container);
@@ -107,6 +109,7 @@ void main() {
           unreadNotificationsProvider.overrideWith((ref) => const AsyncData(0)),
           // A member's chat list: a guest sees the guest tab instead.
           isGuestProvider.overrideWithValue(false),
+          accountProvider.overrideWithValue(null),
         ],
       );
       await pumpApp(tester, const ChatListScreen(), container: container);

@@ -22,7 +22,7 @@ import 'package:shiptrip/core/api/error_codes.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
 import 'package:shiptrip/domain/delivery_request.dart';
-import 'package:shiptrip/features/deliveries/deliveries_screen.dart';
+import 'package:shiptrip/features/parcels/my_parcels_screen.dart';
 import 'package:shiptrip/features/home/home_screen.dart';
 import 'package:shiptrip/features/journeys/journey_create_screen.dart';
 import 'package:shiptrip/features/journeys/journey_route_draft.dart';
@@ -354,8 +354,8 @@ void main() {
 
   // -------------------------------------------------------------------------
   group('the request rows name the route too', () {
-    testWidgets('Deliveries', (tester) async {
-      await _pumpList(tester, const DeliveriesScreen());
+    testWidgets('My parcels', (tester) async {
+      await _pumpList(tester, const MyParcelsScreen());
       expect(find.byType(RouteSummary), findsWidgets);
       final summary = tester.widget<RouteSummary>(
         find.byType(RouteSummary).first,
@@ -364,10 +364,10 @@ void main() {
       expect(summary.to, 'Paris');
     });
 
-    testWidgets('Deliveries in Arabic reads right to left', (tester) async {
+    testWidgets('My parcels in Arabic reads right to left', (tester) async {
       await _pumpList(
         tester,
-        const DeliveriesScreen(),
+        const MyParcelsScreen(),
         locale: const Locale('ar'),
       );
       expect(find.byType(RouteSummary), findsWidgets);
@@ -385,14 +385,12 @@ void main() {
       );
     });
 
-    testWidgets('Home', (tester) async {
+    testWidgets('Home attention card names the route', (tester) async {
       await _pumpList(tester, const HomeScreen());
-      expect(find.byType(RouteSummary), findsWidgets);
-      final summary = tester.widget<RouteSummary>(
-        find.byType(RouteSummary).first,
-      );
-      expect(summary.from, 'Algiers');
-      expect(summary.to, 'Paris');
+      final route = find.byType(InlineRoute);
+      expect(route, findsWidgets);
+      final stops = tester.widget<InlineRoute>(route.first).stops;
+      expect([for (final stop in stops) stop.label], ['Algiers', 'Paris']);
     });
   });
 

@@ -96,6 +96,25 @@ def city_name(place: Place | None) -> str:
     return place.display_name
 
 
+def request_city(delivery_request, place_field: str, location_field: str) -> str:
+    """The public city label for one end of a parcel's route.
+
+    The catalogue place wins whenever there is one, as on every card
+    (`city_name`); a legacy row without a place falls back to its coarse
+    `Location` label, never the exact address.
+    """
+
+    if delivery_request is None:
+        return ""
+    place = getattr(delivery_request, place_field)
+    if place is not None:
+        return city_name(place)
+    location = getattr(delivery_request, location_field)
+    if location is not None:
+        return location.public_label or location.city
+    return ""
+
+
 def card_place(place: Place | None) -> dict | None:
     """A catalogue place as a list card or list row carries it.
 

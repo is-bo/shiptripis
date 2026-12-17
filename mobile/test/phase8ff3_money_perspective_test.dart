@@ -8,7 +8,6 @@ import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/money_perspective.dart';
 import 'package:shiptrip/domain/offer.dart';
-import 'package:shiptrip/features/common/delivery_card.dart';
 import 'package:shiptrip/features/deals/deal_screen.dart';
 import 'package:shiptrip/features/deals/payment_screen.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
@@ -312,26 +311,22 @@ void main() {
     );
   }
 
-  testWidgets('Deal cards use Boost-inclusive totals for each party', (
-    tester,
-  ) async {
+  // The list cards no longer show money (UX redesign, phase 1); the amount
+  // each party sees is still the Boost-inclusive total for their side.
+  test('each party\'s Deal total includes the Boost', () {
     final senderDeal = Deal.fromJson(_deal(viewerIsSender: true));
     final travelerDeal = Deal.fromJson(_deal(viewerIsSender: false));
-    await pumpApp(
-      tester,
-      Column(
-        children: [
-          DeliveryCard(deal: senderDeal, viewerId: _viewerId, onTap: () {}),
-          DeliveryCard(deal: travelerDeal, viewerId: _viewerId, onTap: () {}),
-        ],
-      ),
-    );
-    final l = L.of(tester.element(find.byType(DeliveryCard).first));
+    final senderSide = senderDeal.moneyPerspectiveFor(_viewerId)!;
+    final travelerSide = travelerDeal.moneyPerspectiveFor(_viewerId)!;
 
-    expect(find.text(l.moneyYouPay), findsOneWidget);
-    expect(find.text(l.moneyYouReceive), findsOneWidget);
-    expect(find.textContaining('€45.00'), findsOneWidget);
-    expect(find.textContaining('€37.50'), findsOneWidget);
+    expect(
+      senderDeal.terms!.totalFor(senderSide)!.format(const Locale('en')),
+      '€45.00',
+    );
+    expect(
+      travelerDeal.terms!.totalFor(travelerSide)!.format(const Locale('en')),
+      '€37.50',
+    );
   });
 
   testWidgets('traveler Deal shows base, Boost bonus, and total received', (

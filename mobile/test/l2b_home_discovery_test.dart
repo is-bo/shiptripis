@@ -6,6 +6,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/feedback.dart';
@@ -22,7 +23,6 @@ const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 Future<void> _pumpHome(
   WidgetTester tester,
   FakeBackend backend, {
-  RoleContext role = RoleContext.sender,
   Locale locale = const Locale('en'),
   DeviceProfile device = _tall,
 }) async {
@@ -30,11 +30,70 @@ Future<void> _pumpHome(
     tester,
     const HomeScreen(),
     backend,
-    role: role,
     locale: locale,
     device: device,
   );
 }
+
+Future<void> _pumpGuestHome(
+  WidgetTester tester,
+  FakeBackend backend, {
+  Locale locale = const Locale('en'),
+  DeviceProfile device = _tall,
+}) async {
+  final container = ProviderContainer(
+    retry: (_, _) => null,
+    overrides: [
+      tokenStoreProvider.overrideWithValue(FakeTokenStore()),
+      sessionCoreProvider.overrideWithValue(coreFor(backend, signedIn: false)),
+      fakeApiClient(backend),
+    ],
+  );
+  addTearDown(container.dispose);
+  await launchPumped(tester, container);
+  await pumpApp(
+    tester,
+    const HomeScreen(),
+    container: container,
+    locale: locale,
+    device: device,
+    routed: true,
+    extraRoutes: discoveryMarkers(),
+  );
+  await tester.pumpAndSettle();
+}
+
+FakeResponse _travelerMatches(List<Map<String, dynamic>> groups) =>
+    FakeResponse(200, {
+      'state': groups.isEmpty ? 'none' : 'results',
+      'groups': groups,
+    });
+
+/// Answers both sides of the matches read from one backend.
+FakeBackend _matchesBackend({
+  List<Map<String, dynamic>>? sender,
+  List<Map<String, dynamic>>? traveler,
+  String? senderState,
+  String? travelerState,
+}) => discoveryBackend()
+  ..handle('GET', '/api/discovery/matches', (r) {
+    if (r.query['role'] == 'traveler') {
+      if (travelerState != null) {
+        return FakeResponse(200, {
+          'state': travelerState,
+          'groups': traveler ?? const <Object>[],
+        });
+      }
+      return _travelerMatches(traveler ?? const []);
+    }
+    if (senderState != null) {
+      return FakeResponse(200, {
+        'state': senderState,
+        'groups': sender ?? const <Object>[],
+      });
+    }
+    return senderMatches(sender ?? const []);
+  });
 
 /// Drags Home down past the refresh threshold and lets the reads finish. The
 /// threshold is a quarter of the viewport, felt at half speed, so a window
@@ -48,39 +107,73 @@ Future<void> _pullToRefresh(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Finder _chip(String label, {bool? selected}) => find.byWidgetPredicate(
+  (w) =>
+      w is Semantics &&
+      w.properties.label == label &&
+      (selected == null || w.properties.selected == selected),
+  description: 'corridor chip "$label"',
+);
+
 void main() {
-  group('a sender', () {
+  group('matches for you', () {
+    testWidgets('both sides show when the member has both', (tester) async {
+      final backend = _matchesBackend(
+        sender: [
+          senderMatchGroup(5, [travelerCandidateFixture(101, name: 'Karim')]),
+        ],
+        traveler: [
+          travelerMatchGroup(3, [compatibleRequestFixture(21)]),
+        ],
+      );
+      await _pumpHome(tester, backend);
+
+      expect(find.text('Matches for you'), findsOneWidget);
+      expect(find.text('Karim'), findsOneWidget);
+      expect(find.text('I can carry this'), findsOneWidget);
+      final roles = backend
+          .to('GET', '/api/discovery/matches')
+          .map((r) => r.query['role'])
+          .toSet();
+      expect(roles, {'sender', 'traveler'});
+      expect(find.text('Find travelers'), findsOneWidget);
+      expect(find.text('Find parcels to carry'), findsOneWidget);
+      expect(
+        find.text('Trips leaving soon'),
+        findsNothing,
+        reason: 'a member explores through the two rows, not carousels',
+      );
+      expect(find.text('Travelers on Wassla'), findsNothing);
+    });
+
     testWidgets('a partial match is labeled and can open the trip', (
       tester,
     ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          senderMatches([
-            senderMatchGroup(5, [
-              {
-                ...travelerCandidateFixture(101, name: 'Karim'),
-                'differences': ['delivery_city_differs'],
-                'route_difference': {
-                  'pickup': null,
-                  'delivery': {
-                    'place': {
-                      'id': 7,
-                      'name': 'Constantine',
-                      'display_label': 'Constantine',
-                      'place_type': 'locality',
-                      'country_code': 'DZ',
-                      'iata_code': null,
-                      'matching_locality_id': 7,
-                    },
-                    'distance_km': 95,
+      final backend = _matchesBackend(
+        sender: [
+          senderMatchGroup(5, [
+            {
+              ...travelerCandidateFixture(101, name: 'Karim'),
+              'differences': ['delivery_city_differs'],
+              'route_difference': {
+                'pickup': null,
+                'delivery': {
+                  'place': {
+                    'id': 7,
+                    'name': 'Constantine',
+                    'display_label': 'Constantine',
+                    'place_type': 'locality',
+                    'country_code': 'DZ',
+                    'iata_code': null,
+                    'matching_locality_id': 7,
                   },
+                  'distance_km': 95,
                 },
               },
-            ]),
+            },
           ]),
-        );
+        ],
+      );
       await _pumpHome(tester, backend);
 
       expect(find.text('Other delivery city'), findsOneWidget);
@@ -96,63 +189,15 @@ void main() {
         findsOneWidget,
       );
     });
-    testWidgets('sees matches, trips and people, each from its own read', (
-      tester,
-    ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          senderMatches([
-            senderMatchGroup(5, [travelerCandidateFixture(101, name: 'Karim')]),
-          ]),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/trips',
-          discoveryPage([tripCardFixture(11, name: 'Nadia')]),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/people',
-          discoveryPage([
-            profileCardFixture(name: 'Leila', routes: [usualRouteFixture()]),
-          ]),
-        );
-
-      await _pumpHome(tester, backend);
-
-      expect(find.text('Matches for you'), findsOneWidget);
-      expect(find.text('Karim'), findsOneWidget);
-      expect(find.text('Trips leaving soon'), findsOneWidget);
-      expect(find.text('Nadia'), findsOneWidget);
-      expect(find.text('Travelers on Wassla'), findsOneWidget);
-      expect(find.text('Leila'), findsOneWidget);
-      expect(find.text('Parcels looking for a traveler'), findsNothing);
-
-      final trips = backend.lastTo('GET', '/api/discovery/trips')!;
-      expect(trips.query, {'limit': 5}, reason: 'a preview, no filter');
-      final people = backend.lastTo('GET', '/api/discovery/people')!;
-      expect(people.query['role'], 'sender');
-      expect(people.query['limit'], 10);
-      expect(
-        backend.to('GET', '/api/discovery/matches').single.query['role'],
-        'sender',
-        reason: 'the other role is not read',
-      );
-    });
 
     testWidgets('a tapped match opens Find Travelers with that trip in focus', (
       tester,
     ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          senderMatches([
-            senderMatchGroup(5, [travelerCandidateFixture(101, name: 'Karim')]),
-          ]),
-        );
+      final backend = _matchesBackend(
+        sender: [
+          senderMatchGroup(5, [travelerCandidateFixture(101, name: 'Karim')]),
+        ],
+      );
       await _pumpHome(tester, backend);
 
       await tester.tap(find.text('Karim'));
@@ -167,14 +212,11 @@ void main() {
     testWidgets('more matches than shown offers See all on that item', (
       tester,
     ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          senderMatches([
-            senderMatchGroup(5, [travelerCandidateFixture(101)], more: true),
-          ]),
-        );
+      final backend = _matchesBackend(
+        sender: [
+          senderMatchGroup(5, [travelerCandidateFixture(101)], more: true),
+        ],
+      );
       await _pumpHome(tester, backend);
 
       await tester.tap(find.text('See all').first);
@@ -189,11 +231,8 @@ void main() {
     testWidgets('with nothing posted, Matches is absent rather than empty', (
       tester,
     ) async {
-      final backend = discoveryBackend();
-      await _pumpHome(tester, backend);
+      await _pumpHome(tester, discoveryBackend());
 
-      // The member's own section says there is nothing posted; a second
-      // "No matches yet" over it would only repeat that.
       expect(find.text('Matches for you'), findsNothing);
       expect(find.text('No matches yet'), findsNothing);
     });
@@ -201,12 +240,7 @@ void main() {
     testWidgets(
       'while nothing fits yet, Matches says so and asks for nothing',
       (tester) async {
-        final backend = discoveryBackend()
-          ..on(
-            'GET',
-            '/api/discovery/matches',
-            const FakeResponse(200, {'state': 'none', 'groups': <Object>[]}),
-          );
+        final backend = _matchesBackend(senderState: 'none');
         await _pumpHome(tester, backend);
 
         expect(
@@ -217,97 +251,24 @@ void main() {
     );
 
     testWidgets(
-      'a trip tapped on Home opens its preview with the sender\'s actions',
-      (tester) async {
-        final backend = discoveryBackend()
-          ..on(
-            'GET',
-            '/api/discovery/trips',
-            discoveryPage([tripCardFixture(11, name: 'Nadia')]),
-          );
-        await _pumpHome(tester, backend);
-
-        await tester.tap(find.text('Nadia'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('You propose first. Nothing is booked from here.'),
-          findsOneWidget,
-        );
-        expect(find.text('Post a parcel for this route'), findsOneWidget);
-      },
-    );
-  });
-
-  group('a traveler', () {
-    testWidgets('sees parcels and senders, and the right reads are sent', (
-      tester,
-    ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          FakeResponse(200, {
-            'state': 'results',
-            'groups': [
-              travelerMatchGroup(3, [compatibleRequestFixture(21)]),
-            ],
-          }),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/requests',
-          discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/people',
-          discoveryPage([profileCardFixture(name: 'Yacine')]),
-        );
-
-      await _pumpHome(tester, backend, role: RoleContext.traveler);
-
-      expect(find.text('Parcels looking for a traveler'), findsOneWidget);
-      expect(find.text('Passport photos'), findsOneWidget);
-      expect(find.text('Senders on Wassla'), findsOneWidget);
-      expect(find.text('Yacine'), findsOneWidget);
-      expect(find.text('I can carry this'), findsOneWidget);
-      expect(find.text('Trips leaving soon'), findsNothing);
-      expect(
-        backend.to('GET', '/api/discovery/matches').single.query['role'],
-        'traveler',
-      );
-      expect(
-        backend.lastTo('GET', '/api/discovery/people')!.query['role'],
-        'traveler',
-      );
-      expect(backend.to('GET', '/api/discovery/trips'), isEmpty);
-    });
-
-    testWidgets(
       '"I can carry this" sends the signal for that pair and says so',
       (tester) async {
-        final backend = discoveryBackend()
-          ..on(
-            'GET',
-            '/api/discovery/matches',
-            FakeResponse(200, {
-              'state': 'results',
-              'groups': [
+        final backend =
+            _matchesBackend(
+              travelerState: 'results',
+              traveler: [
                 travelerMatchGroup(3, [compatibleRequestFixture(21)]),
               ],
-            }),
-          )
-          ..on(
-            'POST',
-            '/api/discovery/requests/21/interest',
-            const FakeResponse(201, {
-              'request_id': 21,
-              'journey_id': 3,
-              'created': true,
-            }),
-          );
-        await _pumpHome(tester, backend, role: RoleContext.traveler);
+            )..on(
+              'POST',
+              '/api/discovery/requests/21/interest',
+              const FakeResponse(201, {
+                'request_id': 21,
+                'journey_id': 3,
+                'created': true,
+              }),
+            );
+        await _pumpHome(tester, backend);
 
         await tester.tap(find.text('I can carry this'));
         await tester.pumpAndSettle();
@@ -329,13 +290,10 @@ void main() {
       'a partial match shows its lines and the sent signal says the parcel '
       'can change',
       (tester) async {
-        final backend = discoveryBackend()
-          ..on(
-            'GET',
-            '/api/discovery/matches',
-            FakeResponse(200, {
-              'state': 'results',
-              'groups': [
+        final backend =
+            _matchesBackend(
+              travelerState: 'results',
+              traveler: [
                 travelerMatchGroup(3, [
                   {
                     ...compatibleRequestFixture(21),
@@ -363,26 +321,23 @@ void main() {
                   },
                 ]),
               ],
-            }),
-          )
-          ..on(
-            'POST',
-            '/api/discovery/requests/21/interest',
-            const FakeResponse(201, {
-              'request_id': 21,
-              'journey_id': 3,
-              'created': true,
-              'differences': ['delivery_city_differs'],
-            }),
-          );
-        await _pumpHome(tester, backend, role: RoleContext.traveler);
+            )..on(
+              'POST',
+              '/api/discovery/requests/21/interest',
+              const FakeResponse(201, {
+                'request_id': 21,
+                'journey_id': 3,
+                'created': true,
+                'differences': ['delivery_city_differs'],
+              }),
+            );
+        await _pumpHome(tester, backend);
 
         expect(find.text('Other delivery city'), findsOneWidget);
         expect(
           find.text('Delivery would move to Constantine (95 km away)'),
           findsOneWidget,
         );
-        expect(find.text('I can carry this'), findsOneWidget);
 
         await tester.tap(find.text('I can carry this'));
         await tester.pumpAndSettle();
@@ -402,33 +357,26 @@ void main() {
     testWidgets(
       'a parcel whose pickup time passed is labelled and can still be signalled',
       (tester) async {
-        final backend = discoveryBackend()
-          ..on(
-            'GET',
-            '/api/discovery/matches',
-            FakeResponse(200, {
-              'state': 'results',
-              'groups': [
+        final backend =
+            _matchesBackend(
+              travelerState: 'results',
+              traveler: [
                 travelerMatchGroup(3, [
                   compatibleRequestFixture(21, pickupWindowPassed: true),
                 ]),
               ],
-            }),
-          )
-          ..on(
-            'POST',
-            '/api/discovery/requests/21/interest',
-            const FakeResponse(201, {
-              'request_id': 21,
-              'journey_id': 3,
-              'created': true,
-            }),
-          );
-        await _pumpHome(tester, backend, role: RoleContext.traveler);
+            )..on(
+              'POST',
+              '/api/discovery/requests/21/interest',
+              const FakeResponse(201, {
+                'request_id': 21,
+                'journey_id': 3,
+                'created': true,
+              }),
+            );
+        await _pumpHome(tester, backend);
 
         expect(find.text('Pickup time passed'), findsOneWidget);
-        expect(find.text('I can carry this'), findsOneWidget);
-
         await tester.tap(find.text('I can carry this'));
         await tester.pumpAndSettle();
 
@@ -443,30 +391,25 @@ void main() {
     testWidgets('a refusal from the server is shown as the server\'s reasons', (
       tester,
     ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          FakeResponse(200, {
-            'state': 'results',
-            'groups': [
+      final backend =
+          _matchesBackend(
+            travelerState: 'results',
+            traveler: [
               travelerMatchGroup(3, [compatibleRequestFixture(21)]),
             ],
-          }),
-        )
-        ..on(
-          'POST',
-          '/api/discovery/requests/21/interest',
-          const FakeResponse(409, {
-            'code': 'incompatible_candidate',
-            'rejection_codes': [
-              'delivery_before_deadline',
-              'pickup_within_ready_window',
-              'a_code_from_the_future',
-            ],
-          }),
-        );
-      await _pumpHome(tester, backend, role: RoleContext.traveler);
+          )..on(
+            'POST',
+            '/api/discovery/requests/21/interest',
+            const FakeResponse(409, {
+              'code': 'incompatible_candidate',
+              'rejection_codes': [
+                'delivery_before_deadline',
+                'pickup_within_ready_window',
+                'a_code_from_the_future',
+              ],
+            }),
+          );
+      await _pumpHome(tester, backend);
 
       await tester.tap(find.text('I can carry this'));
       await tester.pumpAndSettle();
@@ -499,71 +442,56 @@ void main() {
     });
   });
 
-  group('states', () {
-    testWidgets('a tier staff switched off is absent, not an error', (
-      tester,
-    ) async {
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          const FakeResponse(200, {'state': 'none', 'groups': <Object>[]}),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/trips',
-          const FakeResponse(200, {'state': 'disabled', 'results': <Object>[]}),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/people',
-          const FakeResponse(200, {'state': 'disabled', 'results': <Object>[]}),
-        );
+  group('Explore rows', () {
+    testWidgets('open Browse trips and Browse requests', (tester) async {
+      await _pumpHome(tester, discoveryBackend());
+      await tester.tap(find.text('Find travelers'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('at browse-trips'), findsOneWidget);
 
-      await _pumpHome(tester, backend);
-
-      expect(find.text('Trips leaving soon'), findsNothing);
-      expect(find.text('Travelers on Wassla'), findsNothing);
-      expect(find.text('Try again'), findsNothing);
-      expect(
-        find.text('Matches for you'),
-        findsOneWidget,
-        reason: 'the other tier carries on',
-      );
+      await _pumpHome(tester, discoveryBackend());
+      await tester.tap(find.text('Find parcels to carry'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('at browse-requests'), findsOneWidget);
     });
+  });
 
-    testWidgets('one failing section shows its own retry and leaves the rest', (
+  group('states', () {
+    testWidgets('one failing side shows its own retry and leaves the rest', (
       tester,
     ) async {
       var failing = true;
-      final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/people',
-          discoveryPage([profileCardFixture(name: 'Leila')]),
-        )
-        ..handle('GET', '/api/discovery/trips', (_) {
+      final backend = _matchesBackend()
+        ..handle('GET', '/api/discovery/matches', (r) {
+          if (r.query['role'] == 'traveler') {
+            return _travelerMatches([
+              travelerMatchGroup(3, [compatibleRequestFixture(21)]),
+            ]);
+          }
           return failing
               ? const FakeResponse(500, {'detail': 'boom'})
-              : discoveryPage([tripCardFixture(11, name: 'Nadia')]);
+              : senderMatches([
+                  senderMatchGroup(5, [
+                    travelerCandidateFixture(101, name: 'Karim'),
+                  ]),
+                ]);
         });
       await _pumpHome(tester, backend);
 
       expect(
-        find.text('Leila'),
+        find.text('I can carry this'),
         findsOneWidget,
-        reason: 'People is unaffected',
+        reason: 'the other side is unaffected',
       );
       expect(find.text('Try again'), findsOneWidget);
-      expect(find.text('Nadia'), findsNothing);
+      expect(find.text('Karim'), findsNothing);
 
       failing = false;
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nadia'), findsOneWidget);
+      expect(find.text('Karim'), findsOneWidget);
       expect(find.text('Try again'), findsNothing);
-      expect(backend.to('GET', '/api/discovery/trips'), hasLength(2));
     });
 
     testWidgets('loading is its own state, not an empty one', (tester) async {
@@ -584,31 +512,6 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets(
-      'an empty list says what to do next, and an empty route offers all routes',
-      (tester) async {
-        final backend = discoveryBackend();
-        await _pumpHome(tester, backend);
-
-        expect(find.text('Nothing listed yet'), findsOneWidget);
-        expect(
-          find.text('Trips that are about to leave will show up here.'),
-          findsOneWidget,
-        );
-        expect(find.text('No public profiles yet'), findsOneWidget);
-
-        await tester.tap(find.bySemanticsLabel('From France to Algeria'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Nothing on this route yet'), findsOneWidget);
-        expect(
-          find.text('All routes'),
-          findsNWidgets(2),
-          reason: 'the chip, and the way back out of an empty route',
-        );
-      },
-    );
-
     testWidgets('a refresh that fails keeps what was loaded and says so', (
       tester,
     ) async {
@@ -620,7 +523,7 @@ void main() {
               ? discoveryPage([tripCardFixture(11, name: 'Nadia')])
               : const FakeResponse(500, {'detail': 'boom'});
         });
-      await _pumpHome(tester, backend);
+      await _pumpGuestHome(tester, backend);
       expect(find.text('Nadia'), findsOneWidget);
 
       await _pullToRefresh(tester);
@@ -630,8 +533,36 @@ void main() {
     });
   });
 
-  group('the corridor chips', () {
-    testWidgets('narrow the section by country pair and send nothing else', (
+  group('guest Explore', () {
+    testWidgets('shows one carousel each for trips and parcels', (
+      tester,
+    ) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/trips',
+          discoveryPage([tripCardFixture(11, name: 'Nadia')]),
+        )
+        ..on(
+          'GET',
+          '/api/discovery/requests',
+          discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
+        );
+      await _pumpGuestHome(tester, backend);
+
+      expect(find.text('Explore Wassla'), findsOneWidget);
+      expect(find.text('Trips leaving soon'), findsOneWidget);
+      expect(find.text('Nadia'), findsOneWidget);
+      expect(find.text('Parcels looking for a traveler'), findsOneWidget);
+      expect(find.text('Passport photos'), findsOneWidget);
+      expect(
+        backend.to('GET', '/api/discovery/matches'),
+        isEmpty,
+        reason: 'matches are the member\'s own',
+      );
+    });
+
+    testWidgets('the corridor chips narrow the section by country pair', (
       tester,
     ) async {
       final backend = discoveryBackend()
@@ -640,10 +571,10 @@ void main() {
               ? discoveryPage([tripCardFixture(12, name: 'Lina')])
               : discoveryPage([tripCardFixture(11, name: 'Nadia')]);
         });
-      await _pumpHome(tester, backend);
+      await _pumpGuestHome(tester, backend);
       expect(find.text('Nadia'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('From France to Algeria'));
+      await tester.tap(_chip('From France to Algeria').first);
       await tester.pumpAndSettle();
 
       final sent = backend.lastTo('GET', '/api/discovery/trips')!;
@@ -654,7 +585,7 @@ void main() {
     });
 
     testWidgets('are the six launch corridors, nothing else', (tester) async {
-      await _pumpHome(tester, discoveryBackend());
+      await _pumpGuestHome(tester, discoveryBackend());
 
       for (final label in [
         'From France to Algeria',
@@ -664,9 +595,88 @@ void main() {
         'From Germany to Algeria',
         'From Algeria to Germany',
       ]) {
-        expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+        expect(find.bySemanticsLabel(label), findsWidgets, reason: label);
       }
     });
+
+    testWidgets('a tier staff switched off is absent, not an error', (
+      tester,
+    ) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/trips',
+          const FakeResponse(200, {'state': 'disabled', 'results': <Object>[]}),
+        )
+        ..on(
+          'GET',
+          '/api/discovery/requests',
+          discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
+        );
+      await _pumpGuestHome(tester, backend);
+
+      expect(find.text('Trips leaving soon'), findsNothing);
+      expect(find.text('Parcels looking for a traveler'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+    });
+
+    testWidgets('one failing listing shows its own retry and leaves the rest', (
+      tester,
+    ) async {
+      var failing = true;
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/requests',
+          discoveryPage([requestCardFixture(31, title: 'Passport photos')]),
+        )
+        ..handle('GET', '/api/discovery/trips', (_) {
+          return failing
+              ? const FakeResponse(500, {'detail': 'boom'})
+              : discoveryPage([tripCardFixture(11, name: 'Nadia')]);
+        });
+      await _pumpGuestHome(tester, backend);
+
+      expect(find.text('Passport photos'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Nadia'), findsNothing);
+
+      failing = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nadia'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      expect(backend.to('GET', '/api/discovery/trips'), hasLength(2));
+    });
+
+    testWidgets(
+      'an empty list says what to do next, and an empty route offers all routes',
+      (tester) async {
+        await _pumpGuestHome(tester, discoveryBackend());
+
+        expect(find.text('Nothing listed yet'), findsNWidgets(2));
+        expect(
+          find.text('Trips that are about to leave will show up here.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Parcels that need a traveler will show up here.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(_chip('From France to Algeria').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nothing on this route yet'), findsOneWidget);
+        final empty = find.byType(AppEmptyState).first;
+        await tester.tap(
+          find.descendant(of: empty, matching: find.text('All routes')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Nothing on this route yet'), findsNothing);
+      },
+    );
   });
 
   group('the opt-in card', () {
@@ -758,16 +768,20 @@ void main() {
 
       await _pullToRefresh(tester);
 
-      final after = backend.requests.skip(before).map((r) => r.path).toList();
-      for (final path in [
-        '/api/discovery/matches',
-        '/api/discovery/trips',
-        '/api/discovery/people',
-        '/api/discovery/profile/me',
-      ]) {
-        expect(after.where((p) => p == path), hasLength(1), reason: path);
-      }
-      expect(after.where((p) => p == '/api/discovery/alerts'), isEmpty);
+      final after = backend.requests.skip(before).toList();
+      final matches = after
+          .where((r) => r.path == '/api/discovery/matches')
+          .toList();
+      expect(matches, hasLength(2));
+      expect(matches.map((r) => r.query['role']).toSet(), {
+        'sender',
+        'traveler',
+      });
+      expect(
+        after.where((r) => r.path == '/api/discovery/profile/me'),
+        hasLength(1),
+      );
+      expect(after.where((r) => r.path == '/api/discovery/alerts'), isEmpty);
     });
   });
 
@@ -778,27 +792,37 @@ void main() {
       final backend = discoveryBackend();
       await _pumpHome(tester, backend);
 
-      final discovery =
-          backend.requests
-              .where((r) => r.path.startsWith('/api/discovery'))
-              .map((r) => r.path)
-              .toList()
-            ..sort();
-      expect(discovery, [
-        '/api/discovery/matches',
-        '/api/discovery/people',
-        '/api/discovery/profile/me',
-        '/api/discovery/trips',
-      ]);
+      final discovery = backend.requests
+          .where((r) => r.path.startsWith('/api/discovery'))
+          .toList();
+      final matches = discovery
+          .where((r) => r.path == '/api/discovery/matches')
+          .toList();
+      expect(matches, hasLength(2));
+      expect(matches.map((r) => r.query['role']).toSet(), {
+        'sender',
+        'traveler',
+      });
+      expect(
+        discovery.where((r) => r.path == '/api/discovery/profile/me'),
+        hasLength(1),
+      );
+      expect(
+        discovery
+            .where((r) => r.path != '/api/discovery/matches')
+            .map((r) => r.path)
+            .toSet(),
+        {'/api/discovery/profile/me'},
+      );
     });
 
     testWidgets('every section is read once, near the fold or far below it', (
       tester,
     ) async {
       // A phone, not a tall window: Home's own sections fill the screen, so
-      // listings and people lie a long way down. R3: they are built with the
-      // first frame all the same, and scrolling to them and back never reads
-      // them again.
+      // the matches and opt-in card lie a long way down. They are built with
+      // the first frame all the same, and scrolling to them and back never
+      // reads them again.
       final backend = discoveryBackend();
       await _pumpHome(
         tester,
@@ -806,14 +830,16 @@ void main() {
         device: const DeviceProfile(name: 'short', size: Size(360, 480)),
       );
 
-      for (final path in [
-        '/api/discovery/matches',
-        '/api/discovery/trips',
-        '/api/discovery/people',
-        '/api/discovery/profile/me',
-      ]) {
-        expect(backend.to('GET', path), hasLength(1), reason: path);
+      for (final role in ['sender', 'traveler']) {
+        expect(
+          backend
+              .to('GET', '/api/discovery/matches')
+              .where((r) => r.query['role'] == role),
+          hasLength(1),
+          reason: role,
+        );
       }
+      expect(backend.to('GET', '/api/discovery/profile/me'), hasLength(1));
 
       await tester.drag(
         find.byType(SingleChildScrollView).first,
@@ -826,14 +852,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final path in [
-        '/api/discovery/matches',
-        '/api/discovery/trips',
-        '/api/discovery/people',
-        '/api/discovery/profile/me',
-      ]) {
-        expect(backend.to('GET', path), hasLength(1), reason: path);
-      }
+      expect(backend.to('GET', '/api/discovery/matches'), hasLength(2));
+      expect(backend.to('GET', '/api/discovery/profile/me'), hasLength(1));
     });
   });
 
@@ -842,25 +862,17 @@ void main() {
       tester,
     ) async {
       final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/matches',
-          senderMatches([
+        ..handle('GET', '/api/discovery/matches', (r) {
+          if (r.query['role'] == 'traveler') {
+            return const FakeResponse(200, {
+              'state': 'no_active_items',
+              'groups': <Object>[],
+            });
+          }
+          return senderMatches([
             senderMatchGroup(5, [travelerCandidateFixture(101, name: 'كريم')]),
-          ]),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/trips',
-          discoveryPage([tripCardFixture(11, name: 'نادية')]),
-        )
-        ..on(
-          'GET',
-          '/api/discovery/people',
-          discoveryPage([
-            profileCardFixture(name: 'ليلى', routes: [usualRouteFixture()]),
-          ]),
-        )
+          ]);
+        })
         ..on(
           'GET',
           '/api/discovery/profile/me',
@@ -870,25 +882,24 @@ void main() {
       await _pumpHome(tester, backend, locale: const Locale('ar'));
 
       expect(find.text('مطابقات لك'), findsOneWidget);
-      expect(find.text('رحلات تنطلق قريبًا'), findsOneWidget);
-      expect(find.text('مسافرون على Wassla'), findsOneWidget);
+      expect(find.text('استكشف Wassla'), findsOneWidget);
       expect(find.text('كن ظاهرًا على Wassla'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      // The chips start on the reading side: "All routes" is at the right edge.
-      final all = tester.getTopRight(find.text('كل المسارات').first).dx;
-      final first = tester
-          .getTopRight(find.bySemanticsLabel('من فرنسا إلى الجزائر'))
-          .dx;
-      expect(all, greaterThan(first));
     });
 
     testWidgets('and in French at the narrowest phone width', (tester) async {
       final backend = discoveryBackend()
-        ..on(
-          'GET',
-          '/api/discovery/trips',
-          discoveryPage([tripCardFixture(11, name: 'Nadia')]),
-        );
+        ..handle('GET', '/api/discovery/matches', (r) {
+          if (r.query['role'] == 'traveler') {
+            return const FakeResponse(200, {
+              'state': 'no_active_items',
+              'groups': <Object>[],
+            });
+          }
+          return senderMatches([
+            senderMatchGroup(5, [travelerCandidateFixture(101, name: 'Karim')]),
+          ]);
+        });
 
       await _pumpHome(
         tester,
@@ -897,8 +908,37 @@ void main() {
         device: const DeviceProfile(name: 'narrowest', size: Size(320, 3000)),
       );
 
-      expect(find.text('Trajets au départ bientôt'), findsOneWidget);
+      expect(find.text('Correspondances pour vous'), findsOneWidget);
+      expect(find.text('Explorer Wassla'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Guest Explore in Arabic reads right to left', (tester) async {
+      final backend = discoveryBackend()
+        ..on(
+          'GET',
+          '/api/discovery/trips',
+          discoveryPage([tripCardFixture(11, name: 'نادية')]),
+        )
+        ..on(
+          'GET',
+          '/api/discovery/requests',
+          discoveryPage([
+            requestCardFixture(31, title: 'طرود', sender: 'ليلى'),
+          ]),
+        );
+      await _pumpGuestHome(tester, backend, locale: const Locale('ar'));
+
+      expect(find.text('رحلات تنطلق قريبًا'), findsOneWidget);
+      expect(find.text('طرود تبحث عن مسافر'), findsOneWidget);
+      expect(find.text('كيف تعمل Wassla؟'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // The chips start on the reading side: "All routes" is at the right edge.
+      final all = tester.getTopRight(find.text('كل المسارات').first).dx;
+      final first = tester
+          .getTopRight(find.bySemanticsLabel('من فرنسا إلى الجزائر').first)
+          .dx;
+      expect(all, greaterThan(first));
     });
   });
 }

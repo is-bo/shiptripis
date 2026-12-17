@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/api/api_exception.dart';
 import 'package:shiptrip/core/api/error_codes.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/design/components/status.dart';
 import 'package:shiptrip/domain/deal.dart';
@@ -161,7 +160,6 @@ Future<void> _pumpJourney(
   JourneyDetailScreen(journeyId: 9, askLegId: askLegId, askKind: askKind),
   backend,
   locale: locale,
-  role: RoleContext.traveler,
   device: device,
   keyboardInset: keyboardInset,
 );
@@ -1028,7 +1026,6 @@ void main() {
             'results': [question],
           }),
         ),
-      role: RoleContext.traveler,
       device: _tall,
     );
 

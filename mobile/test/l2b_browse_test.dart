@@ -4,7 +4,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/features/discovery/browse_screens.dart';
 import 'package:shiptrip/domain/public_discovery.dart';
 
@@ -367,12 +366,7 @@ void main() {
       tester,
     ) async {
       final backend = await carryBackend();
-      await pumpDiscovery(
-        tester,
-        const BrowseRequestsScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
       await tester.tap(find.bySemanticsLabel('Pickup on or after'));
       await tester.pumpAndSettle();
@@ -401,12 +395,7 @@ void main() {
             'differences': ['delivery_before_deadline'],
           }),
         );
-      await pumpDiscovery(
-        tester,
-        const BrowseRequestsScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
@@ -436,12 +425,7 @@ void main() {
             'created': true,
           }),
         );
-      await pumpDiscovery(
-        tester,
-        const BrowseRequestsScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
@@ -475,12 +459,7 @@ void main() {
                 'created': true,
               }),
             );
-      await pumpDiscovery(
-        tester,
-        const BrowseRequestsScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
@@ -498,12 +477,7 @@ void main() {
 
     testWidgets('with no live trip the action is to add one', (tester) async {
       final backend = await carryBackend(journeys: const []);
-      await pumpDiscovery(
-        tester,
-        const BrowseRequestsScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
@@ -526,12 +500,7 @@ void main() {
             '/api/discovery/requests/31/interest',
             const FakeResponse(429, {'code': 'interest_daily_cap_reached'}),
           );
-        await pumpDiscovery(
-          tester,
-          const BrowseRequestsScreen(),
-          backend,
-          role: RoleContext.traveler,
-        );
+        await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
         await tester.tap(find.text('Passport photos'));
         await tester.pumpAndSettle();
@@ -544,12 +513,7 @@ void main() {
 
     testWidgets('the preview says what the action is not', (tester) async {
       final backend = await carryBackend();
-      await pumpDiscovery(
-        tester,
-        const BrowseRequestsScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await pumpDiscovery(tester, const BrowseRequestsScreen(), backend);
 
       await tester.tap(find.text('Passport photos'));
       await tester.pumpAndSettle();
@@ -619,19 +583,14 @@ void main() {
       expect(find.text('Not available right now'), findsOneWidget);
     });
 
-    testWidgets('a traveler sees senders', (tester) async {
+    testWidgets('lists travelers by default', (tester) async {
       final backend = discoveryBackend();
-      await pumpDiscovery(
-        tester,
-        const BrowsePeopleScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await pumpDiscovery(tester, const BrowsePeopleScreen(), backend);
 
-      expect(find.text('Senders on Wassla'), findsOneWidget);
+      expect(find.text('Travelers on Wassla'), findsOneWidget);
       expect(
         backend.lastTo('GET', '/api/discovery/people')!.query['role'],
-        'traveler',
+        'sender',
       );
     });
   });

@@ -11,7 +11,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
@@ -344,7 +343,7 @@ class _Blockers extends StatelessWidget {
           label: l.deleteAccountOpenDeliveries,
           variant: AppButtonVariant.secondary,
           icon: Icons.inventory_2_outlined,
-          onPressed: () => context.goNamed(Routes.deliveries),
+          onPressed: () => context.goParcels(),
         ),
         const SizedBox(height: AppSpace.sm),
         AppButton(

@@ -574,7 +574,7 @@ void main() {
 
   group('sign-out and account switch', () {
     test(
-      'sign-out completes and the next account starts from its own role',
+      'sign-out completes and the next account starts from its own session',
       () async {
         final tokens = _TokenStore();
         final backend = _backend()
@@ -589,34 +589,25 @@ void main() {
             }),
           );
         final container = await _signedIn(backend, tokens: tokens);
-        container.listen(roleContextProvider, (_, _) {});
-
-        // Account A, able to do both, switches to carrying.
-        container.read(roleContextProvider.notifier).set(RoleContext.traveler);
-        expect(container.read(roleContextProvider), RoleContext.traveler);
+        container.listen(accountProvider, (_, _) {});
 
         await container.read(sessionProvider.notifier).signOut();
         // B signs in in the next member's container (S-4).
         final next = afterEnd(container);
-        next.listen(roleContextProvider, (_, _) {});
+        next.listen(accountProvider, (_, _) {});
         await next
             .read(sessionProvider.notifier)
             .signIn(email: 'b@example.com', password: 'secret');
         await pumpEventQueue();
 
         expect(next.read(accountProvider)?.id, 77);
-        expect(await tokens.readRoleContext(), RoleContext.sender.wire);
-        expect(
-          next.read(roleContextProvider),
-          RoleContext.sender,
-          reason: 'account B must not inherit account A\'s traveller choice',
-        );
+        expect(next.read(sessionProvider), isA<SessionSignedIn>());
       },
     );
 
     test('a refused session tears down without an error', () async {
       final container = await _signedIn(_backend(), tokens: _TokenStore());
-      container.listen(roleContextProvider, (_, _) {});
+      container.listen(accountProvider, (_, _) {});
 
       final core = container.read(sessionCoreProvider);
       await core.end(core.current!.sid, EndReason.refused);

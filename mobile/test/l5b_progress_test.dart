@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/sheets.dart';
 import 'package:shiptrip/domain/deal.dart';
 import 'package:shiptrip/domain/notification.dart';
@@ -121,7 +120,6 @@ Future<void> _pumpJourney(
   JourneyDetailScreen(journeyId: 9, askLegId: askLegId, askKind: askKind),
   backend,
   locale: locale,
-  role: RoleContext.traveler,
   device: _tall,
 );
 
@@ -614,7 +612,6 @@ void main() {
       tester,
       const HomeScreen(),
       backend,
-      role: RoleContext.traveler,
       locale: locale,
       device: _tall,
     );

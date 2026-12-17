@@ -339,7 +339,6 @@ class FakeTokenStore extends TokenStore {
 
   String? _locale;
   String? _themeMode;
-  String? _roleContext;
   int _pushPermissionRequests = 0;
 
   @override
@@ -364,12 +363,6 @@ class FakeTokenStore extends TokenStore {
   Future<void> raisePushBindingSequence(int sequence) async {
     if (sequence > _pushBindingSequence) _pushBindingSequence = sequence;
   }
-
-  @override
-  Future<String?> readRoleContext() async => _roleContext;
-
-  @override
-  Future<void> writeRoleContext(String? value) async => _roleContext = value;
 
   @override
   Future<String?> readLocale() async => _locale;

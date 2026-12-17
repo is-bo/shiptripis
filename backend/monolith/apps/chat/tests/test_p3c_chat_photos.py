@@ -126,7 +126,16 @@ class ChatPhotoTests(TestCase):
 
     def test_the_row_adds_only_the_photo_block_to_its_keys(self):
         give_photo(self.traveler)
-        self.assertEqual(set(self.row(self.sender)), ROW_KEYS | {"counterparty_photo"})
+        projection_keys = {
+            "viewer_role",
+            "parcel",
+            "pickup_city",
+            "delivery_city",
+        }
+        self.assertEqual(
+            set(self.row(self.sender)),
+            ROW_KEYS | {"counterparty_photo"} | projection_keys,
+        )
 
     # -- null cases ----------------------------------------------------------
 

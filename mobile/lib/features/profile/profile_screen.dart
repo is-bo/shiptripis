@@ -66,6 +66,8 @@ class ProfileScreen extends ConsumerWidget {
     return AppScaffold(
       topBar: AppTopBar(
         title: l.profileTitle,
+        showBack: true,
+        onBack: () => _closeProfile(context),
         actions: const [NotificationBell()],
       ),
       body: RefreshIndicator(
@@ -228,6 +230,16 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
+/// Leaves Profile: back to the tab it was opened from, or Home when a link
+/// opened it on its own.
+void _closeProfile(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.goHome();
+  }
+}
+
 /// Profile for someone without an account: the way in, and the settings
 /// that do not need one.
 class _GuestProfile extends ConsumerWidget {
@@ -241,7 +253,11 @@ class _GuestProfile extends ConsumerWidget {
     final supportEmail = supportEmailOf(ref);
 
     return AppScaffold(
-      topBar: AppTopBar(title: l.profileTitle),
+      topBar: AppTopBar(
+        title: l.profileTitle,
+        showBack: true,
+        onBack: () => _closeProfile(context),
+      ),
       body: ListView(
         padding: AppScrollPadding.page(context),
         children: [

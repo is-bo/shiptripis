@@ -125,16 +125,15 @@ Future<ProviderContainer> pumpDiscovery(
   FakeBackend backend, {
   Locale locale = const Locale('en'),
   DeviceProfile device = DeviceProfile.android,
-  RoleContext role = RoleContext.sender,
   bool settle = true,
   double? keyboardInset,
   List<RouteBase> extraRoutes = const [],
   DateTime Function()? now,
+  GlobalKey? captureBoundary,
 }) async {
   final container = discoveryContainer(backend, now: now);
   addTearDown(container.dispose);
   await launchPumped(tester, container);
-  container.read(roleContextProvider.notifier).set(role);
   await pumpApp(
     tester,
     screen,
@@ -144,6 +143,7 @@ Future<ProviderContainer> pumpDiscovery(
     keyboardInset: keyboardInset,
     routed: true,
     extraRoutes: [...discoveryMarkers(), ...extraRoutes],
+    captureBoundary: captureBoundary,
   );
   if (settle) await tester.pumpAndSettle();
   return container;
