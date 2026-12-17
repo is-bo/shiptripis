@@ -297,9 +297,6 @@ class LEn extends L {
       'There isn\'t enough space left on this journey.';
 
   @override
-  String get staleRewardBelowMinimum => 'The minimum reward has changed.';
-
-  @override
   String get staleRouteChanged =>
       'The route details changed. We\'ve refreshed the price.';
 
@@ -1310,7 +1307,7 @@ class LEn extends L {
 
   @override
   String get findTravelersIneligibleAwaitingDeposit =>
-      'Pay the posting deposit to publish this request.';
+      'Pay for this request to publish it.';
 
   @override
   String get findTravelersIneligibleAlreadyMatched =>
@@ -1410,48 +1407,7 @@ class LEn extends L {
   String get discoveryNoRatingsYet => 'No ratings yet';
 
   @override
-  String get offerProposeTitle => 'Make an offer';
-
-  @override
-  String get offerProposeExplainer =>
-      'You choose what the traveler earns. Wassla\'s fee is added on top of that amount. They can accept, decline or propose another price.';
-
-  @override
-  String get offerRewardLabel => 'Traveler\'s reward';
-
-  @override
-  String get offerUseRecommended => 'Use suggested';
-
-  @override
-  String get offerSend => 'Send offer';
-
-  @override
-  String get offerSendCounter => 'Send this price';
-
-  @override
-  String get offerCounter => 'Counter';
-
-  @override
-  String get offerProposeAnotherPrice => 'Propose another price';
-
-  @override
-  String get offerRaise => 'Raise offer';
-
-  @override
-  String get offerRaiseTitle => 'Raise your offer';
-
-  @override
-  String offerRaiseExplainer(String amount) {
-    return 'You offered $amount. A higher offer replaces it and the traveler is told once.';
-  }
-
-  @override
-  String get offerSendHigher => 'Send higher offer';
-
-  @override
-  String offerMoreThan(String amount) {
-    return 'Offer more than $amount';
-  }
+  String get offerProposeTitle => 'Request to carry';
 
   @override
   String offerLoweredBoost(String amount) {
@@ -1464,10 +1420,6 @@ class LEn extends L {
 
   @override
   String get notificationOfferTotalChanged => 'Review your new total';
-
-  @override
-  String get offerChooseDifferentPrice =>
-      'Enter a different price or confirm the new total.';
 
   @override
   String get offerAccept => 'Accept';
@@ -1488,14 +1440,6 @@ class LEn extends L {
   String get offerAwaitingYou => 'Your move';
 
   @override
-  String offerYouProposed(String amount) {
-    return 'You offered $amount';
-  }
-
-  @override
-  String get offerHistoryTitle => 'Offer history';
-
-  @override
   String get offerStatusPending => 'Waiting';
 
   @override
@@ -1511,30 +1455,15 @@ class LEn extends L {
   String get offerStatusExpired => 'Expired';
 
   @override
-  String get offerStatusSuperseded => 'Raised';
-
-  @override
   String get offerDeclineConfirmTitle => 'Decline this offer?';
 
   @override
   String get offerDeclineConfirmBody =>
-      'The other side will be told. You can still negotiate afterwards.';
-
-  @override
-  String get offerNoMoreOffers => 'No more offers for this parcel';
+      'The other side will be told. This parcel and this trip can\'t be matched again.';
 
   @override
   String get offerAcceptTravelerBody =>
-      'Space on your journey is reserved as soon as you accept. The sender then has to pay.';
-
-  @override
-  String get offerAcceptSenderBody =>
-      'Once you accept, you\'ll be asked to pay so the delivery can start.';
-
-  @override
-  String offerAcceptSenderConfirmTitle(String amount) {
-    return 'Pay $amount for this delivery?';
-  }
+      'Space on your journey is reserved as soon as you accept.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1542,70 +1471,17 @@ class LEn extends L {
   }
 
   @override
-  String get offerCounterTravelerExplainer =>
-      'Choose how much you receive for this delivery. Wassla\'s fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.';
-
-  @override
-  String get offerYourOfferTitle => 'Your offer';
-
-  @override
-  String get offerTravelerCounterTitle => 'Traveler\'s counter-offer';
-
-  @override
-  String get offerYourCounterTitle => 'Your counter-offer';
-
-  @override
-  String get offerSenderOfferTitle => 'Sender\'s offer';
-
-  @override
-  String offerYouWouldPay(String amount) {
-    return 'You would pay $amount';
-  }
-
-  @override
-  String offerTravelerAsks(String amount) {
-    return 'Traveler asks $amount';
-  }
-
-  @override
-  String offerYouWouldReceive(String amount) {
-    return 'You would receive $amount';
-  }
-
-  @override
-  String offerSenderOffers(String amount) {
-    return 'Sender offers $amount';
-  }
-
-  @override
-  String offerBelowMinimum(String amount) {
-    return 'Offer at least $amount';
-  }
-
-  @override
   String get offerPayoutCurrencyTitle => 'Choose how you\'ll be paid';
 
   @override
   String get offerPayoutCurrencyTraveler =>
-      'Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.';
+      'Before you accept, choose the currency you want to be paid in. Your bank details can wait until later.';
 
   @override
   String get offerChoosePayoutCurrency => 'Choose payout currency';
 
   @override
   String get offerCannotAcceptTitle => 'This offer can\'t be accepted yet';
-
-  @override
-  String get offerPayoutCurrencySender =>
-      'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.';
-
-  @override
-  String get offerFundingUnavailableSenderTitle =>
-      'Payment isn\'t possible for this traveler right now';
-
-  @override
-  String get offerFundingUnavailableSender =>
-      'Choose another traveler, or cancel your request to get your deposit back in full.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -1620,10 +1496,10 @@ class LEn extends L {
       'The parcel or the trip changed, and they no longer fit together.';
 
   @override
-  String get offerEmptyTitle => 'No offers yet';
+  String get offerEmptyTitle => 'No request yet';
 
   @override
-  String get offerEmptyBody => 'When someone makes an offer, it shows up here.';
+  String get offerEmptyBody => 'A request to carry a parcel will show up here.';
 
   @override
   String get paymentTitle => 'Payment';
@@ -3180,22 +3056,10 @@ class LEn extends L {
       'We can\'t work out which part of this journey fits your parcel. Refresh and try again.';
 
   @override
-  String get discoveryBreakdownNote =>
-      'This is how the suggested amount adds up. Offer something different and the total moves with it.';
-
-  @override
-  String get discoveryProposalSent => 'Offer sent';
+  String get discoveryProposalSent => 'Request sent';
 
   @override
   String get discoveryViewOffer => 'View offer';
-
-  @override
-  String get discoveryAnswerCounterOffer => 'Answer counter-offer';
-
-  @override
-  String discoveryDeclinedCanOfferMore(String name, String amount) {
-    return '$name declined $amount. You can offer more.';
-  }
 
   @override
   String get discoveryDeclinedChooseAnother =>
@@ -3203,11 +3067,7 @@ class LEn extends L {
 
   @override
   String get discoveryOfferAlreadyPending =>
-      'You already have an offer waiting with this traveler.';
-
-  @override
-  String get discoveryTravelerDeclined =>
-      'This traveler doesn\'t take more offers for this parcel.';
+      'You already asked this traveler to carry this parcel.';
 
   @override
   String get discoveryLegRangeMoved =>
@@ -4662,18 +4522,10 @@ class LEn extends L {
       'This request can\'t be matched right now.';
 
   @override
-  String get findTravelersPayDeposit => 'Pay deposit';
+  String get findTravelersPayDeposit => 'Pay';
 
   @override
   String get findTravelersTrustTitle => 'Checks Wassla has done';
-
-  @override
-  String get offerBaseRewardLabel => 'Base delivery reward';
-
-  @override
-  String offerBoostAddedOnTop(String amount) {
-    return 'Your Boost of $amount is added on top of this.';
-  }
 
   @override
   String get deliveriesOpenOffersSection => 'Open offers';
@@ -4699,16 +4551,6 @@ class LEn extends L {
   @override
   String offerBoostIncludedSender(String amount) {
     return 'Includes your Boost of $amount, locked in when this offer is accepted. Changing your Boost before then updates this offer.';
-  }
-
-  @override
-  String offerSenderBoostAddedOnTop(String amount) {
-    return 'The sender\'s Boost of $amount is added on top of this.';
-  }
-
-  @override
-  String offerHistoryBaseReward(String title, String amount) {
-    return '$title: base reward $amount';
   }
 
   @override
@@ -5756,123 +5598,9 @@ class LEn extends L {
   String get dealHandoverDropoff => 'Drop-off';
 
   @override
-  String get journeyPriceTitle => 'Your price';
-
-  @override
-  String get journeyPriceOptional => 'Optional';
-
-  @override
-  String get journeyPriceNote =>
-      'Senders see your price plus Wassla\'s fee. Wassla\'s minimum for each parcel still applies.';
-
-  @override
-  String get journeyPricePerKgLabel => 'Price per kg';
-
-  @override
-  String get journeyPriceMinimumLabel => 'Minimum per parcel';
-
-  @override
-  String get journeyPriceErrorBoth =>
-      'Fill in both amounts, or leave both empty.';
-
-  @override
-  String journeyPriceErrorMaximum(String amount) {
-    return 'At most $amount.';
-  }
-
-  @override
-  String get journeyPriceErrorTooHigh =>
-      'That amount is higher than Wassla allows.';
-
-  @override
-  String get journeyPriceDisabled =>
-      'Setting a price is not available right now.';
-
-  @override
-  String get journeyPriceNotEditable =>
-      'The price can no longer be changed on this journey.';
-
-  @override
-  String get journeyPriceNone =>
-      'No price set. Senders propose their own amount.';
-
-  @override
-  String get journeyPriceSet => 'Set a price';
-
-  @override
-  String get journeyPriceChange => 'Change';
-
-  @override
-  String get journeyPriceSave => 'Save price';
-
-  @override
-  String get journeyPriceRemove => 'Remove price';
-
-  @override
-  String get journeyPriceSaved => 'Price saved.';
-
-  @override
-  String get journeyPriceCleared => 'Price removed.';
-
-  @override
-  String get journeyPriceAppliesToNew =>
-      'A new price applies to offers made from now on. Offers and deals already made keep theirs.';
-
-  @override
-  String journeyPricePerKgValue(String amount) {
-    return '$amount per kg';
-  }
-
-  @override
-  String journeyPriceMinimumValue(String amount) {
-    return 'Minimum $amount per parcel';
-  }
-
-  @override
-  String tripPriceFrom(String perKg, String minimum) {
-    return 'from $perKg per kg, minimum $minimum';
-  }
-
-  @override
-  String get findTravelersSortPrice => 'Lowest price';
-
-  @override
-  String findTravelersListedPrice(String amount) {
-    return '$amount for this parcel';
-  }
-
-  @override
   String findTravelersOfferSent(String amount) {
     return 'Offer sent · $amount';
   }
-
-  @override
-  String findTravelersCounterOffer(String amount) {
-    return 'Counter-offer · $amount';
-  }
-
-  @override
-  String findTravelersDeclinedAmount(String amount) {
-    return 'Declined · $amount';
-  }
-
-  @override
-  String get offerListedLabel => 'Their price for this parcel';
-
-  @override
-  String offerSendListed(String amount) {
-    return 'Offer $amount';
-  }
-
-  @override
-  String get offerDifferentAmount => 'Offer a different amount';
-
-  @override
-  String get offerBelowListedNote =>
-      'That is below their price, so they may decline or counter.';
-
-  @override
-  String get offerUseListed => 'Use their price';
 
   @override
   String get trackingNumberLabel => 'Tracking number';
@@ -6852,14 +6580,14 @@ class LEn extends L {
 
   @override
   String get offerExpiredBodySender =>
-      'No answer came in time. Nothing was reserved or charged, and your parcel is still open for other travelers.';
+      'No answer came in time. Nothing extra was charged, and your parcel is still open for other travelers.';
 
   @override
   String get offerExpiredBodyTraveler =>
       'No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.';
 
   @override
-  String get offerExpiredActionSender => 'Propose to another traveler';
+  String get offerExpiredActionSender => 'Ask another traveler';
 
   @override
   String get offerExpiredActionTraveler => 'Browse parcels';
@@ -6904,9 +6632,6 @@ class LEn extends L {
   }
 
   @override
-  String get reviewsOpenHint => 'See reviews';
-
-  @override
   String reviewsRatingA11y(String rating, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6916,9 +6641,6 @@ class LEn extends L {
     );
     return 'Rated $rating out of 5, $_temp0. Opens the reviews.';
   }
-
-  @override
-  String get reviewsNewSummary => 'No reviews yet';
 
   @override
   String get reviewsEmptyTitle => 'No reviews yet';
@@ -7684,8 +7406,7 @@ class LEn extends L {
       'Any offer you already sent for this parcel is withdrawn.';
 
   @override
-  String get updateParcelMoneyNote =>
-      'Your price, deposit and Boost stay the same.';
+  String get updateParcelMoneyNote => 'Your payment and Boost stay the same.';
 
   @override
   String get updateParcelConfirm => 'Update parcel';
@@ -7799,4 +7520,36 @@ class LEn extends L {
 
   @override
   String get homeNoDeliveriesYet => 'No active deliveries';
+
+  @override
+  String get offerPaymentCurrencyTitle =>
+      'You can\'t be paid in this currency yet';
+
+  @override
+  String get offerPaymentCurrencyTraveler =>
+      'This parcel was paid in a currency you can\'t be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.';
+
+  @override
+  String get offerPaymentCurrencySender =>
+      'This traveler can\'t be paid in the currency you paid in. Choose another traveler.';
+
+  @override
+  String offerSenderHeading(String name) {
+    return 'Your request to $name';
+  }
+
+  @override
+  String offerTravelerHeading(String name) {
+    return '$name asks you to carry a parcel';
+  }
+
+  @override
+  String discoveryAskToCarry(String name) {
+    return 'Ask $name to carry it';
+  }
+
+  @override
+  String discoveryTheyReceive(String amount) {
+    return 'They receive $amount';
+  }
 }

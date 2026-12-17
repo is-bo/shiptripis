@@ -122,8 +122,7 @@ import 'request_quick_times.dart';
 String requestPricingFailureMessage(BuildContext context, ApiException error) {
   if (error.kind == ApiFailureKind.validation ||
       error.kind == ApiFailureKind.conflict) {
-    if (error.code != ApiErrorCode.rewardBelowMinimum &&
-        error.code != ApiErrorCode.routeInputsChanged &&
+    if (error.code != ApiErrorCode.routeInputsChanged &&
         error.code != ApiErrorCode.routePreflightMissing) {
       return L.of(context).stateUnexpectedBody;
     }

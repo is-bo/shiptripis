@@ -1,18 +1,16 @@
-/// O-01: payment and fit refusals on the negotiation screen say why, and stay
-/// on it.
+/// O-01: payment and fit refusals on the request screen say why, and stay on
+/// it.
 ///
 /// The bug this holds shut: Accept answered a 409 with the bare word "Refresh"
-/// in a snackbar that had gone before the user read it, while the offer ran
+/// in a snackbar that had gone before the user read it, while the request ran
 /// out. Every refusal now names itself on the screen and, where the user can
-/// fix it, links to the fix. A counter too low for the server's floor comes
-/// back into the sheet's own field instead of closing it.
+/// fix it, links to the fix.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shiptrip/app/router.dart';
-import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/offers/negotiation_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
@@ -30,21 +28,16 @@ const _phone = DeviceProfile(
   viewPadding: EdgeInsets.only(top: 24, bottom: 24),
 );
 
-/// A pending offer between [_me] and [_other]. The viewer is always the one
-/// who must answer it.
+/// A pending request between [_other] and [_me], waiting for the traveler.
 Map<String, dynamic> _offer({
   int id = 5,
-  required bool proposedBySender,
-  required int proposerId,
-  List<String> actions = const ['accept', 'counter', 'decline'],
+  List<String> actions = const ['accept', 'decline'],
   int reward = 2500,
-  int? parent,
 }) => {
   'id': id,
   'match': 77,
-  'parent_offer': parent,
-  'proposed_by': proposedBySender ? 'sender' : 'traveler',
-  'proposer_id': proposerId,
+  'proposed_by': 'sender',
+  'proposer_id': _other,
   'economics_version': 'v1_eur',
   'currency': 'EUR',
   'traveler_reward_minor': reward,
@@ -63,22 +56,19 @@ Map<String, dynamic> _offer({
       .add(const Duration(hours: 5))
       .toUtc()
       .toIso8601String(),
-  'awaiting_party': proposedBySender ? 'traveler' : 'sender',
+  'awaiting_party': 'traveler',
   'awaiting_user_id': _me,
   'allowed_actions': actions,
 };
 
-Map<String, dynamic> _match(
-  Map<String, dynamic> offer, {
-  required bool meIsSender,
-}) => {
+Map<String, dynamic> _match(Map<String, dynamic> offer) => {
   'id': 77,
   'parcel_id': 12,
   'journey_id': 21,
   'start_leg_id': 31,
   'end_leg_id': 32,
-  'sender_id': meIsSender ? _me : _other,
-  'traveler_id': meIsSender ? _other : _me,
+  'sender_id': _other,
+  'traveler_id': _me,
   'sender_name': 'Amina',
   'traveler_name': 'Karim',
   'status': 'pending',
@@ -95,38 +85,19 @@ Map<String, dynamic> _match(
 /// The destinations this screen navigates to by name.
 final _routes = <RouteBase>[
   marker(Routes.deal, '/deals/:id'),
-  marker(Routes.dealPayment, '/deals/:id/payment'),
   marker(Routes.profilePayoutMethods, '/profile/payout-methods'),
 ];
 
-FakeBackend _backend({
-  required bool meIsSender,
-  FakeHandler? accept,
-  FakeHandler? counter,
-}) {
-  final offer = _offer(
-    proposedBySender: !meIsSender,
-    proposerId: _other,
-    parent: meIsSender ? 4 : null,
-  );
+FakeBackend _backend({FakeHandler? accept}) {
+  final offer = _offer();
   return FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
-    ..handle(
-      'GET',
-      '/api/matches/77',
-      (_) => FakeResponse(200, _match(offer, meIsSender: meIsSender)),
-    )
-    ..handle('GET', '/api/matches/77/offers', (_) => FakeResponse(200, [offer]))
+    ..handle('GET', '/api/matches/77', (_) => FakeResponse(200, _match(offer)))
     ..handle(
       'POST',
       '/api/offers/5/accept',
       accept ??
           (_) => FakeResponse(201, dealFixture(status: 'payment_required')),
-    )
-    ..handle(
-      'POST',
-      '/api/offers/5/counter',
-      counter ?? (_) => FakeResponse(201, offer),
     )
     ..on('POST', '/api/offers/5/decline', FakeResponse(200, offer))
     // Anything the shell reads that these tests do not care about.
@@ -135,16 +106,10 @@ FakeBackend _backend({
 
 Future<FakeBackend> _pump(
   WidgetTester tester, {
-  required bool meIsSender,
   FakeHandler? accept,
-  FakeHandler? counter,
   Locale locale = const Locale('en'),
 }) async {
-  final backend = _backend(
-    meIsSender: meIsSender,
-    accept: accept,
-    counter: counter,
-  );
+  final backend = _backend(accept: accept);
   await pumpApp(
     tester,
     const NegotiationScreen(matchId: 77),
@@ -163,14 +128,9 @@ L _l(WidgetTester tester) =>
 
 /// Taps Accept on the action bar, then confirms it in the dialog.
 Future<void> _tapAccept(WidgetTester tester, L l) async {
-  await tester.tap(find.text(l.offerAccept));
+  await tester.tap(find.widgetWithText(AppButton, l.offerAccept));
   await tester.pumpAndSettle();
   await tester.tap(find.text(l.offerAccept).last);
-  await tester.pumpAndSettle();
-}
-
-Future<void> _openCounter(WidgetTester tester, L l) async {
-  await tester.tap(find.widgetWithText(AppButton, l.offerProposeAnotherPrice));
   await tester.pumpAndSettle();
 }
 
@@ -178,13 +138,25 @@ FakeResponse _refused(String code, [Map<String, dynamic> extra = const {}]) =>
     FakeResponse(409, {'code': code, 'detail': 'Refused.', ...extra});
 
 void main() {
+  testWidgets('the screen names the fixed-price request and its two actions', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final l = _l(tester);
+
+    expect(find.text(l.offerProposeTitle), findsOneWidget);
+    expect(find.text(l.offerTravelerHeading('Amina')), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+    expect(find.widgetWithText(AppButton, l.offerWithdraw), findsNothing);
+  });
+
   group('a refusal that stays on the screen', () {
     testWidgets('the traveler is sent to choose a payout currency', (
       tester,
     ) async {
       await _pump(
         tester,
-        meIsSender: false,
         accept: (_) => _refused('payout_preference_required'),
       );
       final l = _l(tester);
@@ -204,43 +176,34 @@ void main() {
       );
     });
 
-    testWidgets('the sender is told the traveler has no payout choice', (
+    testWidgets('the traveler is sent to add the parcel currency', (
       tester,
     ) async {
       await _pump(
         tester,
-        meIsSender: true,
-        accept: (_) => _refused('payout_preference_required'),
+        accept: (_) => _refused('payment_currency_not_accepted'),
       );
       final l = _l(tester);
       await _tapAccept(tester, l);
 
-      expect(find.text(l.offerCannotAcceptTitle), findsOneWidget);
-      expect(find.text(l.offerPayoutCurrencySender), findsOneWidget);
-      expect(find.text(l.offerChoosePayoutCurrency), findsNothing);
+      expect(find.text(l.offerPaymentCurrencyTitle), findsOneWidget);
+      expect(find.text(l.offerPaymentCurrencyTraveler), findsOneWidget);
+      expect(find.text(l.offerChoosePayoutCurrency), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(l.staleTryAgain), findsNothing);
+
+      await tester.tap(find.text(l.offerChoosePayoutCurrency));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('at ${Routes.profilePayoutMethods}'),
+        findsOneWidget,
+      );
     });
-
-    testWidgets(
-      'the sender is told payment is not possible for this traveler',
-      (tester) async {
-        await _pump(
-          tester,
-          meIsSender: true,
-          accept: (_) => _refused('funding_route_unavailable'),
-        );
-        final l = _l(tester);
-        await _tapAccept(tester, l);
-
-        expect(find.text(l.offerFundingUnavailableSenderTitle), findsOneWidget);
-        expect(find.text(l.offerFundingUnavailableSender), findsOneWidget);
-        expect(find.text(l.offerDepositRouteTraveler), findsNothing);
-      },
-    );
 
     testWidgets('the traveler can accept a euro offer before account setup', (
       tester,
     ) async {
-      final backend = await _pump(tester, meIsSender: false);
+      final backend = await _pump(tester);
       final l = _l(tester);
       await _tapAccept(tester, l);
       expect(backend.to('POST', '/api/offers/5/accept'), hasLength(1));
@@ -249,25 +212,10 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('the sender can pay before the traveler finishes euro setup', (
-      tester,
-    ) async {
-      final backend = await _pump(tester, meIsSender: true);
-      final l = _l(tester);
-      await _tapAccept(tester, l);
-      expect(backend.to('POST', '/api/offers/5/accept'), hasLength(1));
-      expect(find.textContaining('at ${Routes.dealPayment}'), findsOneWidget);
-      expect(find.text(l.offerChoosePayoutCurrency), findsNothing);
-    });
-
     testWidgets('the traveler is told their payout choice cannot receive it', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        meIsSender: false,
-        accept: (_) => _refused('funding_route_unavailable'),
-      );
+      await _pump(tester, accept: (_) => _refused('funding_route_unavailable'));
       final l = _l(tester);
       await _tapAccept(tester, l);
 
@@ -283,11 +231,7 @@ void main() {
     testWidgets('acceptance paused says payments are being set up', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        meIsSender: false,
-        accept: (_) => _refused('payout_profiles_disabled'),
-      );
+      await _pump(tester, accept: (_) => _refused('payout_profiles_disabled'));
       final l = _l(tester);
       await _tapAccept(tester, l);
 
@@ -301,7 +245,6 @@ void main() {
       var withReasons = true;
       await _pump(
         tester,
-        meIsSender: false,
         accept: (_) => _refused('incompatible_candidate', {
           'rejection_codes': withReasons
               ? ['capacity_available_on_every_leg']
@@ -326,11 +269,7 @@ void main() {
     testWidgets('an unknown refusal names the generic recovery', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        meIsSender: false,
-        accept: (_) => _refused('something_new'),
-      );
+      await _pump(tester, accept: (_) => _refused('something_new'));
       final l = _l(tester);
       await _tapAccept(tester, l);
 
@@ -344,7 +283,6 @@ void main() {
       var accepts = 0;
       await _pump(
         tester,
-        meIsSender: false,
         accept: (_) {
           accepts++;
           return accepts == 1
@@ -362,92 +300,22 @@ void main() {
     });
   });
 
-  group('proposing another price', () {
-    testWidgets('a payout refusal closes the sheet and shows the notice', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        meIsSender: false,
-        counter: (_) => _refused('payout_preference_required'),
-      );
-      final l = _l(tester);
-      await _openCounter(tester, l);
-      await tester.enterText(find.byType(TextFormField), '30.00');
-      await tester.tap(find.widgetWithText(AppButton, l.offerSendCounter));
-      await tester.pumpAndSettle();
-
-      expect(find.text(l.offerSendCounter), findsNothing);
-      expect(find.text(l.offerPayoutCurrencyTraveler), findsOneWidget);
-    });
-
-    testWidgets('a too-low price is corrected in the sheet, not thrown away', (
-      tester,
-    ) async {
-      var sends = 0;
-      await _pump(
-        tester,
-        meIsSender: false,
-        counter: (request) {
-          expect(request.body, {
-            'traveler_reward_eur_cents': 1000,
-            'shown_traveler_total_minor': 2500,
-          });
-          sends++;
-          return sends == 1
-              ? _refused('reward_below_minimum', {
-                  'minimum_reward_eur_cents': 1800,
-                })
-              : FakeResponse(
-                  201,
-                  _offer(
-                    id: 6,
-                    proposedBySender: false,
-                    proposerId: _me,
-                    actions: const ['withdraw'],
-                    reward: 3000,
-                    parent: 5,
-                  ),
-                );
-        },
-      );
-      final l = _l(tester);
-      await _openCounter(tester, l);
-      await tester.enterText(find.byType(TextFormField), '10.00');
-      await tester.tap(find.widgetWithText(AppButton, l.offerSendCounter));
-      await tester.pumpAndSettle();
-
-      final locale = Localizations.localeOf(
-        tester.element(find.byType(NegotiationScreen)),
-      );
-      final minimum = l.offerBelowMinimum(Money.eurCents(1800).format(locale));
-      expect(find.text(minimum), findsOneWidget);
-      expect(find.text(l.offerSendCounter), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(AppButton, l.offerSendCounter));
-      await tester.pumpAndSettle();
-
-      expect(find.text(l.offerSendCounter), findsNothing);
-      expect(find.text(minimum), findsNothing);
-    });
-  });
-
   group('Arabic', () {
-    testWidgets('the new labels and the notice render RTL at 360 px', (
+    testWidgets('the screen and the currency notice render RTL at 360 px', (
       tester,
     ) async {
       await _pump(
         tester,
-        meIsSender: false,
         locale: const Locale('ar'),
-        accept: (_) => _refused('payout_preference_required'),
+        accept: (_) => _refused('payment_currency_not_accepted'),
       );
       final l = _l(tester);
 
-      expect(find.text(l.offerProposeAnotherPrice), findsOneWidget);
+      expect(find.text(l.offerProposeTitle), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
 
       await _tapAccept(tester, l);
-      final body = find.text(l.offerPayoutCurrencyTraveler);
+      final body = find.text(l.offerPaymentCurrencyTraveler);
       expect(body, findsOneWidget);
       expect(Directionality.of(tester.element(body)), TextDirection.rtl);
       expect(tester.takeException(), isNull);

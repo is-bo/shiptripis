@@ -250,8 +250,7 @@ class PricingQuote {
   /// shows which one won, it does not compare them itself.
   final double? chargeableWeightKg;
 
-  /// The floor. An offer below this is refused server-side with
-  /// `reward_below_minimum`.
+  /// The floor. An offer below this is refused server-side.
   final Money? minimumReward;
   final Economics? minimumEconomics;
 

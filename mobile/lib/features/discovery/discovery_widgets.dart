@@ -18,7 +18,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/discovery_state.dart' show AccountScopedValue, DiscoveryFeed;
 import '../../core/format/locale_formats.dart';
-import '../../core/money/money.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/money.dart';
 import '../../design/components/place.dart';
@@ -202,13 +201,6 @@ class TripListingCard extends StatelessWidget {
     final departureZone = card.stops.isEmpty ? null : card.stops.first.timeZone;
     final capacity = spaceLeftLabel(l, card.freeWeightKg);
     final modes = card.modes;
-    final price = card.price;
-    final priceLine = price == null
-        ? ''
-        : l.tripPriceFrom(
-            Money.eurCents(price.perKgEurCents).format(locale),
-            Money.eurCents(price.minimumEurCents).format(locale),
-          );
 
     return AppCard(
       onTap: onTap,
@@ -221,7 +213,6 @@ class TripListingCard extends StatelessWidget {
             LocaleFormats.dayMonth(locale, when, zone: departureZone),
           ),
         capacity,
-        if (price != null) priceLine,
       ]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,16 +263,6 @@ class TripListingCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (price != null) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              priceLine,
-              style: text.labelLarge?.copyWith(
-                color: c.brandInk,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
           if (card.traveler.completedDeliveries > 0) ...[
             const SizedBox(height: AppSpace.sm),
             Text(

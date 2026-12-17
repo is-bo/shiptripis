@@ -111,7 +111,6 @@
   "staleOfferNotPending": "This offer has already been answered.",
   "staleMatchNotPending": "This match isn't waiting on anyone any more.",
   "staleCapacityExceeded": "There isn't enough space left on this journey.",
-  "staleRewardBelowMinimum": "The minimum reward has changed.",
   "staleRouteChanged": "The route details changed. We've refreshed the price.",
   "staleKycInvalid": "Your identity check needs attention before you can do this.",
   "staleTicketInvalid": "A ticket on this journey needs attention before it can match.",
@@ -509,7 +508,7 @@
   "findTravelersWhyThisFits": "Why this trip fits",
   "findTravelersEmptyTitle": "No travelers going your way yet",
   "findTravelersEmptyBody": "Your request stays active. We’ll tell you as soon as somebody posts a trip along your route.",
-  "findTravelersIneligibleAwaitingDeposit": "Pay the posting deposit to publish this request.",
+  "findTravelersIneligibleAwaitingDeposit": "Pay for this request to publish it.",
   "findTravelersIneligibleAlreadyMatched": "This parcel already has a traveler.",
   "findTravelersIneligibleClosed": "This request is closed.",
   "findTravelersIneligibleInProgress": "This parcel is already on its way.",
@@ -599,33 +598,7 @@
     }
   },
   "discoveryNoRatingsYet": "No ratings yet",
-  "offerProposeTitle": "Make an offer",
-  "offerProposeExplainer": "You choose what the traveler earns. Wassla's fee is added on top of that amount. They can accept, decline or propose another price.",
-  "offerRewardLabel": "Traveler's reward",
-  "offerUseRecommended": "Use suggested",
-  "offerSend": "Send offer",
-  "offerSendCounter": "Send this price",
-  "offerCounter": "Counter",
-  "offerProposeAnotherPrice": "Propose another price",
-  "offerRaise": "Raise offer",
-  "offerRaiseTitle": "Raise your offer",
-  "offerRaiseExplainer": "You offered {amount}. A higher offer replaces it and the traveler is told once.",
-  "@offerRaiseExplainer": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerSendHigher": "Send higher offer",
-  "offerMoreThan": "Offer more than {amount}",
-  "@offerMoreThan": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
+  "offerProposeTitle": "Request to carry",
   "offerLoweredBoost": "The sender lowered the Boost. New total {amount}.",
   "@offerLoweredBoost": {
     "placeholders": {
@@ -636,41 +609,20 @@
   },
   "offerTravelerMustConfirm": "The traveler must confirm the new total first.",
   "notificationOfferTotalChanged": "Review your new total",
-  "offerChooseDifferentPrice": "Enter a different price or confirm the new total.",
   "offerAccept": "Accept",
   "offerDecline": "Decline",
   "offerWithdraw": "Withdraw",
   "offerAwaitingTraveler": "Waiting for the traveler",
   "offerAwaitingSender": "Waiting for the sender",
   "offerAwaitingYou": "Your move",
-  "offerYouProposed": "You offered {amount}",
-  "@offerYouProposed": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerHistoryTitle": "Offer history",
   "offerStatusPending": "Waiting",
   "offerStatusAccepted": "Accepted",
   "offerStatusDeclined": "Declined",
   "offerStatusWithdrawn": "Withdrawn",
   "offerStatusExpired": "Expired",
-  "offerStatusSuperseded": "Raised",
   "offerDeclineConfirmTitle": "Decline this offer?",
-  "offerDeclineConfirmBody": "The other side will be told. You can still negotiate afterwards.",
-  "offerNoMoreOffers": "No more offers for this parcel",
-  "offerAcceptTravelerBody": "Space on your journey is reserved as soon as you accept. The sender then has to pay.",
-  "offerAcceptSenderBody": "Once you accept, you'll be asked to pay so the delivery can start.",
-  "offerAcceptSenderConfirmTitle": "Pay {amount} for this delivery?",
-  "@offerAcceptSenderConfirmTitle": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
+  "offerDeclineConfirmBody": "The other side will be told. This parcel and this trip can't be matched again.",
+  "offerAcceptTravelerBody": "Space on your journey is reserved as soon as you accept.",
   "offerAcceptTravelerConfirmTitle": "Receive {amount} for this delivery?",
   "@offerAcceptTravelerConfirmTitle": {
     "placeholders": {
@@ -679,63 +631,15 @@
       }
     }
   },
-  "offerCounterTravelerExplainer": "Choose how much you receive for this delivery. Wassla's fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.",
-  "offerYourOfferTitle": "Your offer",
-  "offerTravelerCounterTitle": "Traveler's counter-offer",
-  "offerYourCounterTitle": "Your counter-offer",
-  "offerSenderOfferTitle": "Sender's offer",
-  "offerYouWouldPay": "You would pay {amount}",
-  "@offerYouWouldPay": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerTravelerAsks": "Traveler asks {amount}",
-  "@offerTravelerAsks": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerYouWouldReceive": "You would receive {amount}",
-  "@offerYouWouldReceive": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerSenderOffers": "Sender offers {amount}",
-  "@offerSenderOffers": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerBelowMinimum": "Offer at least {amount}",
-  "@offerBelowMinimum": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "offerPayoutCurrencyTitle": "Choose how you'll be paid",
-  "offerPayoutCurrencyTraveler": "Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.",
+  "offerPayoutCurrencyTraveler": "Before you accept, choose the currency you want to be paid in. Your bank details can wait until later.",
   "offerChoosePayoutCurrency": "Choose payout currency",
   "offerCannotAcceptTitle": "This offer can't be accepted yet",
-  "offerPayoutCurrencySender": "The traveler hasn't chosen how to be paid yet, so this price can't be accepted. Try again a little later, or choose another traveler.",
-  "offerFundingUnavailableSenderTitle": "Payment isn't possible for this traveler right now",
-  "offerFundingUnavailableSender": "Choose another traveler, or cancel your request to get your deposit back in full.",
   "offerDepositRouteTraveler": "Wassla can't pay you for this parcel with your current payout choice, so this offer can't be accepted yet. Check your payout methods, or look at other parcels.",
   "offerPaymentsPaused": "Accepting offers is paused while payments are being set up. Please try again later.",
   "offerNoLongerFits": "The parcel or the trip changed, and they no longer fit together.",
-  "offerEmptyTitle": "No offers yet",
-  "offerEmptyBody": "When someone makes an offer, it shows up here.",
+  "offerEmptyTitle": "No request yet",
+  "offerEmptyBody": "A request to carry a parcel will show up here.",
   "paymentTitle": "Payment",
   "paymentChooseProvider": "How would you like to pay?",
   "paymentProviderStripe": "Stripe",
@@ -1552,24 +1456,10 @@
   "depositClampedMin": "This is the smallest deposit we take.",
   "depositClampedMax": "This is the largest deposit we take, whatever the parcel is worth.",
   "discoveryProposeBlocked": "We can't work out which part of this journey fits your parcel. Refresh and try again.",
-  "discoveryBreakdownNote": "This is how the suggested amount adds up. Offer something different and the total moves with it.",
-  "discoveryProposalSent": "Offer sent",
+  "discoveryProposalSent": "Request sent",
   "discoveryViewOffer": "View offer",
-  "discoveryAnswerCounterOffer": "Answer counter-offer",
-  "discoveryDeclinedCanOfferMore": "{name} declined {amount}. You can offer more.",
-  "@discoveryDeclinedCanOfferMore": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "discoveryDeclinedChooseAnother": "This traveler declined this parcel. Choose another traveler.",
-  "discoveryOfferAlreadyPending": "You already have an offer waiting with this traveler.",
-  "discoveryTravelerDeclined": "This traveler doesn't take more offers for this parcel.",
+  "discoveryOfferAlreadyPending": "You already asked this traveler to carry this parcel.",
   "discoveryLegRangeMoved": "This traveler's route changed while you were looking. We've refreshed it.",
   "discoveryIncompatibleCount": "{count, plural, =1{This traveler no longer fits your parcel, for 1 reason.} other{This traveler no longer fits your parcel, for {count} reasons.}}",
   "@discoveryIncompatibleCount": {
@@ -2415,26 +2305,13 @@
   "@findTravelersIneligibleUnknown": {
     "description": "findTravelersIneligibleUnknown"
   },
-  "findTravelersPayDeposit": "Pay deposit",
+  "findTravelersPayDeposit": "Pay",
   "@findTravelersPayDeposit": {
     "description": "findTravelersPayDeposit"
   },
   "findTravelersTrustTitle": "Checks Wassla has done",
   "@findTravelersTrustTitle": {
     "description": "findTravelersTrustTitle"
-  },
-  "offerBaseRewardLabel": "Base delivery reward",
-  "@offerBaseRewardLabel": {
-    "description": "offerBaseRewardLabel"
-  },
-  "offerBoostAddedOnTop": "Your Boost of {amount} is added on top of this.",
-  "@offerBoostAddedOnTop": {
-    "description": "offerBoostAddedOnTop",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
   },
   "deliveriesOpenOffersSection": "Open offers",
   "@deliveriesOpenOffersSection": {
@@ -2475,27 +2352,6 @@
   "@offerBoostIncludedSender": {
     "description": "offerBoostIncludedSender",
     "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerSenderBoostAddedOnTop": "The sender's Boost of {amount} is added on top of this.",
-  "@offerSenderBoostAddedOnTop": {
-    "description": "offerSenderBoostAddedOnTop",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerHistoryBaseReward": "{title}: base reward {amount}",
-  "@offerHistoryBaseReward": {
-    "description": "offerHistoryBaseReward",
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
       "amount": {
         "type": "String"
       }
@@ -3097,67 +2953,6 @@
   "dealHandoverTitle": "Where and when to meet",
   "dealHandoverPickup": "Pickup",
   "dealHandoverDropoff": "Drop-off",
-  "journeyPriceTitle": "Your price",
-  "journeyPriceOptional": "Optional",
-  "journeyPriceNote": "Senders see your price plus Wassla's fee. Wassla's minimum for each parcel still applies.",
-  "journeyPricePerKgLabel": "Price per kg",
-  "journeyPriceMinimumLabel": "Minimum per parcel",
-  "journeyPriceErrorBoth": "Fill in both amounts, or leave both empty.",
-  "journeyPriceErrorMaximum": "At most {amount}.",
-  "@journeyPriceErrorMaximum": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "journeyPriceErrorTooHigh": "That amount is higher than Wassla allows.",
-  "journeyPriceDisabled": "Setting a price is not available right now.",
-  "journeyPriceNotEditable": "The price can no longer be changed on this journey.",
-  "journeyPriceNone": "No price set. Senders propose their own amount.",
-  "journeyPriceSet": "Set a price",
-  "journeyPriceChange": "Change",
-  "journeyPriceSave": "Save price",
-  "journeyPriceRemove": "Remove price",
-  "journeyPriceSaved": "Price saved.",
-  "journeyPriceCleared": "Price removed.",
-  "journeyPriceAppliesToNew": "A new price applies to offers made from now on. Offers and deals already made keep theirs.",
-  "journeyPricePerKgValue": "{amount} per kg",
-  "@journeyPricePerKgValue": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "journeyPriceMinimumValue": "Minimum {amount} per parcel",
-  "@journeyPriceMinimumValue": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "tripPriceFrom": "from {perKg} per kg, minimum {minimum}",
-  "@tripPriceFrom": {
-    "placeholders": {
-      "perKg": {
-        "type": "String"
-      },
-      "minimum": {
-        "type": "String"
-      }
-    }
-  },
-  "findTravelersSortPrice": "Lowest price",
-  "findTravelersListedPrice": "{amount} for this parcel",
-  "@findTravelersListedPrice": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "findTravelersOfferSent": "Offer sent · {amount}",
   "@findTravelersOfferSent": {
     "placeholders": {
@@ -3166,34 +2961,6 @@
       }
     }
   },
-  "findTravelersCounterOffer": "Counter-offer · {amount}",
-  "@findTravelersCounterOffer": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "findTravelersDeclinedAmount": "Declined · {amount}",
-  "@findTravelersDeclinedAmount": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerListedLabel": "Their price for this parcel",
-  "offerSendListed": "Offer {amount}",
-  "@offerSendListed": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "offerDifferentAmount": "Offer a different amount",
-  "offerBelowListedNote": "That is below their price, so they may decline or counter.",
-  "offerUseListed": "Use their price",
   "trackingNumberLabel": "Tracking number",
   "trackingNumberCopy": "Copy tracking number",
   "trackingNumberCopied": "Tracking number copied",
@@ -3733,9 +3500,9 @@
     }
   },
   "offerExpiredTitle": "This proposal expired",
-  "offerExpiredBodySender": "No answer came in time. Nothing was reserved or charged, and your parcel is still open for other travelers.",
+  "offerExpiredBodySender": "No answer came in time. Nothing extra was charged, and your parcel is still open for other travelers.",
   "offerExpiredBodyTraveler": "No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.",
-  "offerExpiredActionSender": "Propose to another traveler",
+  "offerExpiredActionSender": "Ask another traveler",
   "offerExpiredActionTraveler": "Browse parcels",
   "notificationOfferReminder": "A proposal is about to expire",
   "notificationFitsTrip": "A parcel fits your trip",
@@ -3760,7 +3527,6 @@
       }
     }
   },
-  "reviewsOpenHint": "See reviews",
   "reviewsRatingA11y": "Rated {rating} out of 5, {count, plural, =1{1 review} other{{count} reviews}}. Opens the reviews.",
   "@reviewsRatingA11y": {
     "placeholders": {
@@ -3772,7 +3538,6 @@
       }
     }
   },
-  "reviewsNewSummary": "No reviews yet",
   "reviewsEmptyTitle": "No reviews yet",
   "reviewsEmptyBody": "A review shows here once a delivery has been rated and the review is open to both sides.",
   "reviewsOffTitle": "Reviews are not available",
@@ -4089,7 +3854,7 @@
   "@updateParcelOffersNote": {
     "description": "updateParcelOffersNote"
   },
-  "updateParcelMoneyNote": "Your price, deposit and Boost stay the same.",
+  "updateParcelMoneyNote": "Your payment and Boost stay the same.",
   "@updateParcelMoneyNote": {
     "description": "updateParcelMoneyNote"
   },
@@ -4253,5 +4018,40 @@
   "homeNoDeliveriesYet": "No active deliveries",
   "@homeNoDeliveriesYet": {
     "description": "homeNoDeliveriesYet"
+  },
+  "offerPaymentCurrencyTitle": "You can't be paid in this currency yet",
+  "offerPaymentCurrencyTraveler": "This parcel was paid in a currency you can't be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.",
+  "offerPaymentCurrencySender": "This traveler can't be paid in the currency you paid in. Choose another traveler.",
+  "offerSenderHeading": "Your request to {name}",
+  "@offerSenderHeading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offerTravelerHeading": "{name} asks you to carry a parcel",
+  "@offerTravelerHeading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "discoveryAskToCarry": "Ask {name} to carry it",
+  "@discoveryAskToCarry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "discoveryTheyReceive": "They receive {amount}",
+  "@discoveryTheyReceive": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

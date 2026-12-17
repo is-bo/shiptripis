@@ -15,7 +15,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/data/repositories.dart';
-import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/deal.dart';
@@ -48,7 +47,7 @@ Map<String, dynamic> _offer({
   String boostTermsStatus = 'provisional',
   bool viewerProposed = false,
   bool viewerIsSender = false,
-  List<String> allowedActions = const ['accept', 'counter', 'decline'],
+  List<String> allowedActions = const ['accept', 'decline'],
   int? travelerTotal,
   int? senderTotal,
 }) {
@@ -149,43 +148,39 @@ Future<L> _pump(
 }
 
 void main() {
-  for (final isSender in [false, true]) {
-    testWidgets('rapid Accept taps open one dialog and send one mutation '
-        'for ${isSender ? 'sender' : 'traveler'}', (tester) async {
-      final release = Completer<void>();
-      final backend =
-          _backend(
-            viewerIsSender: isSender,
-            latest: () => _offer(viewerIsSender: isSender),
-          )..handle('POST', '/api/offers/1/accept', (_) async {
-            await release.future;
-            return const FakeResponse(409, {'code': 'offer_economics_changed'});
-          });
-      final l = await _pump(tester, backend);
-      final accept = find.widgetWithText(AppButton, l.offerAccept);
+  testWidgets('rapid Accept taps open one dialog and send one mutation', (
+    tester,
+  ) async {
+    final release = Completer<void>();
+    final backend = _backend(viewerIsSender: false, latest: _offer)
+      ..handle('POST', '/api/offers/1/accept', (_) async {
+        await release.future;
+        return const FakeResponse(409, {'code': 'offer_economics_changed'});
+      });
+    final l = await _pump(tester, backend);
+    final accept = find.widgetWithText(AppButton, l.offerAccept);
 
-      final action = tester
-          .widget<FilledButton>(
-            find.descendant(of: accept, matching: find.byType(FilledButton)),
-          )
-          .onPressed!;
-      action();
-      action();
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
-      for (
-        var i = 0;
-        i < 20 && backend.to('POST', '/api/offers/1/accept').isEmpty;
-        i++
-      ) {
-        await tester.pump(const Duration(milliseconds: 10));
-      }
-      expect(backend.to('POST', '/api/offers/1/accept'), hasLength(1));
-      release.complete();
-      await tester.pumpAndSettle();
-    });
-  }
+    final action = tester
+        .widget<FilledButton>(
+          find.descendant(of: accept, matching: find.byType(FilledButton)),
+        )
+        .onPressed!;
+    action();
+    action();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, l.offerAccept));
+    for (
+      var i = 0;
+      i < 20 && backend.to('POST', '/api/offers/1/accept').isEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(backend.to('POST', '/api/offers/1/accept'), hasLength(1));
+    release.complete();
+    await tester.pumpAndSettle();
+  });
 
   group('the offer contract', () {
     test('reads base, Boost and both totals, and chooses only totals', () {
@@ -206,7 +201,7 @@ void main() {
 
     test('a closed offer has no total and never falls back to the base', () {
       final offer = Offer.fromJson(
-        _offer(status: 'countered', boostTermsStatus: 'unavailable'),
+        _offer(status: 'declined', boostTermsStatus: 'unavailable'),
       );
 
       expect(offer.boostTermsStatus, BoostTermsStatus.unavailable);
@@ -358,70 +353,6 @@ void main() {
       expect(find.text(l.moneyBoostBonus), findsNothing);
     });
 
-    testWidgets(
-      'countering names the field as the base, with the Boost on top',
-      (tester) async {
-        final backend = _backend(viewerIsSender: false, latest: _offer);
-        final l = await _pump(tester, backend);
-
-        await tester.tap(
-          find.widgetWithText(AppButton, l.offerProposeAnotherPrice),
-        );
-        await tester.pumpAndSettle();
-        final field = find.byType(AppAmountField);
-        expect(
-          find.descendant(
-            of: field,
-            matching: find.text(l.offerBaseRewardLabel),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: field,
-            matching: find.text(l.offerSenderBoostAddedOnTop(_eur(500))),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: field, matching: find.text(l.moneyYouReceive)),
-          findsNothing,
-        );
-      },
-    );
-
-    testWidgets('a closed offer in the history is named as a base reward', (
-      tester,
-    ) async {
-      final countered = _offer(
-        id: 1,
-        status: 'countered',
-        boostTermsStatus: 'unavailable',
-        allowedActions: const [],
-      );
-      final current = _offer(
-        id: 2,
-        viewerProposed: true,
-        allowedActions: const ['withdraw'],
-        travelerTotal: 3700,
-        senderTotal: 4625,
-      );
-      final backend = _backend(
-        viewerIsSender: false,
-        latest: () => current,
-        history: () => [current, countered],
-      );
-      final l = await _pump(tester, backend);
-
-      expect(
-        find.text(
-          l.offerHistoryBaseReward(l.offerSenderOfferTitle, _eur(3000)),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text(l.offerSenderOffers(_eur(3000))), findsNothing);
-    });
-
     for (final locale in const [Locale('fr'), Locale('ar')]) {
       testWidgets('the Boost breakdown renders in ${locale.languageCode}', (
         tester,
@@ -455,7 +386,8 @@ void main() {
     ) async {
       final backend = _backend(
         viewerIsSender: true,
-        latest: () => _offer(viewerIsSender: true),
+        latest: () =>
+            _offer(viewerIsSender: true, allowedActions: const ['withdraw']),
       );
       final l = await _pump(tester, backend);
 
@@ -472,18 +404,20 @@ void main() {
       expect(find.textContaining(_eur(125)), findsOneWidget);
       expect(find.text(l.offerBoostIncludedSender(_eur(500))), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(AppButton, l.offerAccept));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(l.offerAcceptSenderConfirmTitle(_eur(4375))),
-        findsOneWidget,
-      );
+      // The sender proposes and may only withdraw; there is no accept step.
+      expect(find.widgetWithText(AppButton, l.offerWithdraw), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
     });
 
     testWidgets('a zero Boost keeps the original three lines', (tester) async {
       final backend = _backend(
         viewerIsSender: true,
-        latest: () => _offer(viewerIsSender: true, boost: 0, boostFee: 0),
+        latest: () => _offer(
+          viewerIsSender: true,
+          boost: 0,
+          boostFee: 0,
+          allowedActions: const ['withdraw'],
+        ),
       );
       final l = await _pump(tester, backend);
 
@@ -517,26 +451,9 @@ void main() {
     });
   });
 
-  group('the propose sheet agrees with the offer it sends', () {
+  group('the propose sheet confirms the fixed amounts', () {
     Future<L> pumpSheet(WidgetTester tester) async {
-      // Server economics for the recommended €35.00 base, which price the base
-      // reward alone and so exclude the request's €5.00 Boost.
-      final page = j5.pageFixture(
-        candidates: [
-          j5.candidateFixture(
-            economics: {
-              'currency': 'EUR',
-              'minimum_reward_eur_cents': 2000,
-              'recommended_reward_eur_cents': 3500,
-              'recommended_economics': {
-                'traveler_reward_minor': 3500,
-                'platform_fee_minor': 875,
-                'sender_total_minor': 4375,
-              },
-            },
-          ),
-        ],
-      );
+      final page = j5.pageFixture();
       final repo = j5.FakeMatchingRepository(
         findTravelersHandler:
             ({required parcelId, limit, offset, sort, cancelToken}) async =>
@@ -552,38 +469,21 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('View trip').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Make an offer').first);
+      await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
       return L.of(tester.element(find.byType(DiscoveryScreen)));
     }
 
-    testWidgets('the request total shows only while it describes this offer', (
-      tester,
-    ) async {
+    testWidgets('shows the server amounts and no price field', (tester) async {
       final l = await pumpSheet(tester);
 
-      // The request posts €30.00 with a €5.00 Boost. On the chosen reward the
-      // server's total is exactly what the submitted offer will publish.
-      expect(find.text(l.moneyTravelerReceives), findsOneWidget);
-      expect(find.text(_eur(3500)), findsWidgets);
-
-      // A different base would make that total wrong, and the client does not
-      // add a Boost to a reward, so the box steps aside.
-      await tester.enterText(find.byType(TextField).first, '32.00');
-      await tester.pumpAndSettle();
-      expect(find.text(l.moneyTravelerReceives), findsNothing);
-      expect(find.text(l.offerBoostAddedOnTop(_eur(500))), findsOneWidget);
-    });
-
-    testWidgets('the base-only build-up is not called what the sender pays', (
-      tester,
-    ) async {
-      final l = await pumpSheet(tester);
-
-      expect(find.text(l.moneyTotalExcludingBoost), findsOneWidget);
-      expect(find.text(l.moneyYouPay), findsNothing);
-      // Named as the base it is, not as what the Traveler receives.
-      expect(find.text(l.moneyTravelerReceives), findsOneWidget);
+      // The request carries €30.00 and a €5.00 Boost; the server's total is
+      // €35.00. Nothing is typed and nothing is added by the client.
+      expect(find.text(l.moneyBaseReward), findsOneWidget);
+      expect(find.text(l.moneyBoostBonus), findsOneWidget);
+      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
     });
   });
 }

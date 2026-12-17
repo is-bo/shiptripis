@@ -32,7 +32,6 @@ class FakeMatchingRepository implements MatchingRepository {
     required int journeyId,
     required int startLegId,
     required int endLegId,
-    required int travelerRewardEurCents,
     String note,
   })?
   proposeHandler;
@@ -63,7 +62,6 @@ class FakeMatchingRepository implements MatchingRepository {
     required int journeyId,
     required int startLegId,
     required int endLegId,
-    required int travelerRewardEurCents,
     String note = '',
   }) async {
     if (proposeHandler != null) {
@@ -72,7 +70,6 @@ class FakeMatchingRepository implements MatchingRepository {
         journeyId: journeyId,
         startLegId: startLegId,
         endLegId: endLegId,
-        travelerRewardEurCents: travelerRewardEurCents,
         note: note,
       );
     }
@@ -232,8 +229,10 @@ Map<String, dynamic> pageFixture({
 }
 
 void main() {
-  testWidgets('a direct candidate can send an offer', (tester) async {
-    int? sentReward;
+  testWidgets('a direct candidate gets one fixed-price request to carry', (
+    tester,
+  ) async {
+    var sent = 0;
     final repo = FakeMatchingRepository(
       findTravelersHandler:
           ({required parcelId, limit, offset, sort, cancelToken}) async =>
@@ -244,10 +243,13 @@ void main() {
             required journeyId,
             required startLegId,
             required endLegId,
-            required travelerRewardEurCents,
             note = '',
           }) async {
-            sentReward = travelerRewardEurCents;
+            sent++;
+            expect(parcelId, 5);
+            expect(journeyId, 101);
+            expect(startLegId, 1);
+            expect(endLegId, 1);
             return Offer.fromJson({'id': 51, 'match': 19});
           },
     );
@@ -270,13 +272,17 @@ void main() {
     await tester.tap(find.text('Karim'));
     await tester.pumpAndSettle();
     expect(find.text('Why this trip fits'), findsOneWidget);
-    await tester.tap(find.text('Make an offer'));
+    await tester.tap(find.text('Request to carry'));
     await tester.pumpAndSettle();
-    // The sender's own posted reward opens the field, not the suggestion, and
-    // the button states the amount it will send.
-    await tester.tap(find.text('Offer €30.00'));
+    // One confirmation, at the fixed amounts the server sent: base reward,
+    // Boost and the total the traveler receives. No amount to type.
+    expect(find.text('They receive €35.00'), findsWidgets);
+    expect(find.text('Base delivery reward'), findsOneWidget);
+    expect(find.text('Boost bonus'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Ask Karim to carry it'));
     await tester.pumpAndSettle();
-    expect(sentReward, 3000);
+    expect(sent, 1);
     expect(find.text('Negotiating'), findsOneWidget);
   });
 
@@ -738,7 +744,7 @@ void main() {
       // sender was in rather than the thing they have to do, so the sender who
       // did not read the body could not tell that money was next.
       expect(find.text('Continue'), findsNothing);
-      expect(find.text('Pay deposit'), findsOneWidget);
+      expect(find.text('Pay'), findsOneWidget);
     });
 
     testWidgets('ineligible state alreadyMatched offers Back CTA', (
@@ -1047,7 +1053,7 @@ void main() {
         // On sheet, Propose button is disabled
         final proposeButtonFinder = find.widgetWithText(
           FilledButton,
-          'Make an offer',
+          'Request to carry',
         );
         expect(proposeButtonFinder, findsOneWidget);
         final button = tester.widget<FilledButton>(proposeButtonFinder);

@@ -29,7 +29,6 @@ import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart' show formatCapacity;
 import '../requests/request_labels.dart' show itemCategoryLabel;
 import 'journey_form.dart';
-import 'journey_price.dart';
 import 'journey_route_draft.dart';
 import 'journey_route_steps.dart'
     show legModeLabel, pickJourneyDateTime, routeCopyOf;
@@ -833,7 +832,6 @@ String _windowSentence(
 class JourneyReviewStep extends StatelessWidget {
   const JourneyReviewStep({
     required this.draft,
-    required this.price,
     required this.notes,
     required this.enabled,
     required this.showErrors,
@@ -843,7 +841,6 @@ class JourneyReviewStep extends StatelessWidget {
   });
 
   final JourneyRouteDraft draft;
-  final JourneyPriceDraft price;
   final TextEditingController notes;
   final bool enabled;
   final bool showErrors;
@@ -864,7 +861,7 @@ class JourneyReviewStep extends StatelessWidget {
     }
 
     return ListenableBuilder(
-      listenable: Listenable.merge([draft, price]),
+      listenable: draft,
       builder: (context, _) {
         final refused = [
           for (final category in carryableCategories)
@@ -987,16 +984,6 @@ class JourneyReviewStep extends StatelessWidget {
                     ),
                   ),
 
-            const SizedBox(height: AppSpace.lg),
-            JourneyPriceSection(
-              draft: price,
-              enabled: enabled,
-              showErrors: showErrors,
-              perKgKey: anchors.key('price-per-kg'),
-              minimumKey: anchors.key('price-minimum'),
-              perKgFocus: anchors.focusNode('price-per-kg'),
-              minimumFocus: anchors.focusNode('price-minimum'),
-            ),
             const SizedBox(height: AppSpace.lg),
             AppTextField(
               label: l.journeyNotesLabel,

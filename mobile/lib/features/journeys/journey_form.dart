@@ -36,7 +36,6 @@ import '../../design/tokens.dart';
 import '../../domain/transport_rules.dart';
 import '../../l10n/app_localizations.dart';
 import 'journey_form_steps.dart';
-import 'journey_price.dart';
 import 'journey_route_draft.dart';
 import 'journey_route_steps.dart';
 
@@ -83,7 +82,6 @@ class JourneyForm extends ConsumerStatefulWidget {
   const JourneyForm({
     required this.title,
     required this.draft,
-    required this.price,
     required this.notes,
     required this.busy,
     required this.isEditing,
@@ -98,7 +96,6 @@ class JourneyForm extends ConsumerStatefulWidget {
 
   final String title;
   final JourneyRouteDraft draft;
-  final JourneyPriceDraft price;
   final TextEditingController notes;
 
   /// True while a save is in flight; the footer cannot be pressed again.
@@ -158,8 +155,6 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
     'accepts_fragile',
     'max_parcel_size',
     'notes',
-    'price_per_kg_eur_cents',
-    'min_price_eur_cents',
   };
 
   static const _lastStep = JourneyFormStep.review;
@@ -284,18 +279,12 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
   // -------------------------------------------------------------------------
 
   bool _stepIsValid(JourneyFormStep step) {
-    final draftOk = widget.draft.stepIsValid(
+    return widget.draft.stepIsValid(
       step,
       routeCopyOf(context),
       now: widget.now?.call(),
       validateFutureDepartures: widget.validateFutureDepartures,
     );
-    if (!draftOk) return false;
-    if (step == JourneyFormStep.review) {
-      final policy = ref.read(travelerPricingPolicyProvider).value;
-      return policy?.enabled != true || widget.price.isValid(policy);
-    }
-    return true;
   }
 
   /// The highest step whose earlier steps are all valid: the edit screen's
@@ -388,18 +377,7 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       case JourneyFormStep.carry:
         break;
       case JourneyFormStep.review:
-        final policy = ref.read(travelerPricingPolicyProvider).value;
-        if (policy?.enabled == true) {
-          final local = widget.price.check(policy);
-          final perKg = widget.price.perKgRefusal ?? local.perKg;
-          final minimum = widget.price.minimumRefusal ?? local.minimum;
-          if (perKg != null) {
-            add('price-per-kg', priceIssueText(context, perKg));
-          }
-          if (minimum != null) {
-            add('price-minimum', priceIssueText(context, minimum));
-          }
-        }
+        break;
     }
     return problems;
   }
@@ -627,7 +605,6 @@ class _JourneyFormState extends ConsumerState<JourneyForm> {
       case JourneyFormStep.review:
         return JourneyReviewStep(
           draft: draft,
-          price: widget.price,
           notes: widget.notes,
           enabled: enabled,
           showErrors: showErrors,

@@ -42,11 +42,16 @@ class TravelerCandidateCard extends StatelessWidget {
   const TravelerCandidateCard({
     required this.candidate,
     required this.onTap,
+    this.travelerReceives,
     super.key,
   });
 
   final TravelerCandidate candidate;
   final VoidCallback? onTap;
+
+  /// What the traveler receives for this parcel, from the server's request
+  /// summary. Null when the screen does not know it.
+  final Money? travelerReceives;
 
   @override
   Widget build(BuildContext context) {
@@ -122,10 +127,8 @@ class TravelerCandidateCard extends StatelessWidget {
         if (routeLabel.isNotEmpty) routeLabel,
         travelMeta,
         if (negotiationStatus case final status?) status.label,
-        if (candidate.economics?.listed case final listed?)
-          l.findTravelersListedPrice(
-            Money.eurCents(listed.reward).format(locale),
-          ),
+        if (travelerReceives case final amount?)
+          l.discoveryTheyReceive(amount.format(locale)),
       ].join(' · '),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,8 +146,12 @@ class TravelerCandidateCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpace.sm),
               Expanded(
-                child: hasName
-                    ? Text(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasName)
+                      Text(
                         displayName,
                         style: text.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
@@ -152,8 +159,23 @@ class TravelerCandidateCard extends StatelessWidget {
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    // What this traveler receives for the parcel, as the
+                    // server's request summary states it.
+                    if (travelerReceives case final amount?)
+                      Text(
+                        l.discoveryTheyReceive(amount.format(locale)),
+                        style: text.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: c.brandInk,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       )
-                    : const SizedBox.shrink(),
+                    else if (!hasName)
+                      const SizedBox.shrink(),
+                  ],
+                ),
               ),
               const SizedBox(width: AppSpace.xs),
               if (traveler.rating.hasScore)
@@ -249,8 +271,8 @@ class TravelerCandidateCard extends StatelessWidget {
             ],
           ),
 
-          // Row 3a — the sender's own negotiation on this trip, when there is
-          // one: a waiting offer, a received counter, or a decline.
+          // Row 3a — the sender's own request on this trip, when there is
+          // one: a waiting request or a decline.
           if (negotiationStatus case final status?) ...[
             const SizedBox(height: AppSpace.sm),
             StatusPill(
@@ -258,21 +280,6 @@ class TravelerCandidateCard extends StatelessWidget {
               tone: status.tone,
               icon: status.icon,
               compact: true,
-            ),
-          ],
-
-          // Row 3b — what this traveller would charge for this parcel, from
-          // the server. Absent when the journey has no price.
-          if (candidate.economics?.listed case final listed?) ...[
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              l.findTravelersListedPrice(
-                Money.eurCents(listed.reward).format(locale),
-              ),
-              style: text.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: c.brandInk,
-              ),
             ),
           ],
 
@@ -354,22 +361,19 @@ class TravelerCandidateCard extends StatelessWidget {
   CandidateNegotiation negotiation,
 ) {
   final l = L.of(context);
-  final amount = negotiation.amount.format(Localizations.localeOf(context));
+  final amount = negotiation.amount;
   return switch (negotiation.state) {
     NegotiationState.offerSent => (
-      label: l.findTravelersOfferSent(amount),
+      label: amount == null
+          ? l.offerStatusPending
+          : l.findTravelersOfferSent(
+              amount.format(Localizations.localeOf(context)),
+            ),
       tone: StatusTone.waiting,
       icon: Icons.outbox_rounded,
     ),
-    NegotiationState.counterReceived => (
-      label: l.findTravelersCounterOffer(amount),
-      tone: StatusTone.progress,
-      icon: Icons.swap_horiz_rounded,
-    ),
     NegotiationState.declined => (
-      label: negotiation.canOfferAgain
-          ? l.findTravelersDeclinedAmount(amount)
-          : l.offerStatusDeclined,
+      label: l.offerStatusDeclined,
       tone: StatusTone.neutral,
       icon: Icons.do_not_disturb_on_rounded,
     ),

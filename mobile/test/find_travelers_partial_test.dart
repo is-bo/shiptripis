@@ -159,12 +159,7 @@ Map<String, dynamic> _page({
   'results': results,
 };
 
-FakeBackend _backend() => FakeBackend()
-  ..on(
-    'GET',
-    '/api/journeys/pricing-policy',
-    const FakeResponse(200, {'enabled': false}),
-  );
+FakeBackend _backend() => FakeBackend();
 
 Future<void> _open(
   WidgetTester tester,
@@ -342,7 +337,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Change delivery to Constantine'), findsOneWidget);
-    expect(find.text('Make an offer'), findsNothing);
+    expect(find.text('Request to carry'), findsNothing);
   });
 
   testWidgets('a dates-only change reads "Change my parcel\'s dates"', (
@@ -377,7 +372,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Change my parcel's dates"), findsOneWidget);
-    expect(find.text('Make an offer'), findsNothing);
+    expect(find.text('Request to carry'), findsNothing);
   });
 
   testWidgets(
@@ -436,7 +431,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('Your price, deposit and Boost stay the same.'),
+        find.textContaining('Your payment and Boost stay the same.'),
         findsOneWidget,
       );
 
@@ -448,9 +443,10 @@ void main() {
       expect(patch!.body, {'delivery_place_id': 77});
       expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
       expect(find.text('Parcel updated.'), findsOneWidget);
-      // The re-read row can propose, so the sender lands on the offer sheet,
-      // whose button states the sender's own €30.00.
-      expect(find.text('Offer €30.00'), findsOneWidget);
+      // The re-read row can propose, so the sender lands on the confirmation,
+      // which names the traveler and the fixed €30.00 they receive.
+      expect(find.text('Ask Karim to carry it'), findsOneWidget);
+      expect(find.text('They receive €30.00'), findsWidgets);
     },
   );
 

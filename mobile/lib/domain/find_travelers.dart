@@ -49,9 +49,9 @@ enum DiscoveryState {
 /// Why a request cannot be matched at all.
 ///
 /// Distinct from "nobody matches" because the sender's next action differs:
-/// pay the deposit, wait, or nothing at all.
+/// pay for the request, wait, or nothing at all.
 enum IneligibleReason {
-  /// The posting deposit has not been captured, so the request is unpublished.
+  /// The posting payment has not been captured, so the request is unpublished.
   awaitingDeposit,
 
   /// An offer was accepted; this request already has its Traveler.
@@ -131,9 +131,9 @@ enum CandidateAction {
   viewJourney,
   proposeOffer,
 
-  /// The sender already has a waiting offer or a received counter on this
-  /// trip for this parcel; [TravelerCandidate.negotiation] says which match to
-  /// open. Never inferred from local state.
+  /// The sender already has a waiting request on this trip for this parcel;
+  /// [TravelerCandidate.negotiation] says which match to open. Never inferred
+  /// from local state.
   viewOffer,
 
   /// The sender updates their own parcel to fit this trip. Offered on partial
@@ -172,10 +172,7 @@ enum NegotiationState {
   /// The sender's own offer waits for the Traveler.
   offerSent,
 
-  /// The Traveler's counter waits for the sender.
-  counterReceived,
-
-  /// A Traveler declined; the row is a history, not an open negotiation.
+  /// A Traveler declined; the row is closed, not an open request.
   declined,
 
   unknown;
@@ -187,15 +184,14 @@ enum NegotiationState {
   );
 }
 
-/// The negotiation a sender already has with one trip for this parcel, or the
+/// The request the sender already made on this trip for this parcel, or the
 /// decline that closed it. A different parcel or trip is a fresh start, which
 /// is why this is read per row and nothing is remembered here.
 class CandidateNegotiation {
   const CandidateNegotiation({
     required this.matchId,
     required this.state,
-    required this.amount,
-    required this.canOfferAgain,
+    this.amount,
   });
 
   /// Reads the row's `negotiation` block, or null when it is absent or
@@ -204,38 +200,26 @@ class CandidateNegotiation {
     final json = readObject(raw);
     if (json == null) return null;
     final state = NegotiationState.parse(json['state']);
-    final amount = Money.eurCentsOrNull(json['amount_eur_cents']);
-    if (state == NegotiationState.unknown || amount == null) return null;
+    if (state == NegotiationState.unknown) return null;
     return CandidateNegotiation(
       matchId: readInt(json['match_id']),
       state: state,
-      amount: amount,
-      canOfferAgain: readBool(json['can_offer_again']),
+      amount: Money.eurCentsOrNull(json['amount_eur_cents']),
     );
   }
 
-  /// The negotiation to open. Null on a [declined] row.
+  /// The request to open. Null on a [declined] row.
   final int? matchId;
   final NegotiationState state;
 
-  /// The waiting offer's or counter's reward; on a decline, the amount the
-  /// next offer has to beat. Never the listed price.
-  final Money amount;
+  /// The waiting request's reward. Never the trip's own price.
+  final Money? amount;
 
-  /// True while a strictly higher offer may still follow a decline. Always
-  /// false on an open negotiation.
-  final bool canOfferAgain;
+  /// A request waits; the sender may view it, not propose again.
+  bool get isOpen => state == NegotiationState.offerSent;
 
-  /// An offer or counter waits; the sender may view it, not propose again.
-  bool get isOpen =>
-      state == NegotiationState.offerSent ||
-      state == NegotiationState.counterReceived;
-
-  /// Declined for good: no offer, no button.
-  bool get isClosed => state == NegotiationState.declined && !canOfferAgain;
-
-  /// Declined, but a strictly higher offer may follow.
-  bool get isReopenable => state == NegotiationState.declined && canOfferAgain;
+  /// Declined for good: no propose action.
+  bool get isClosed => state == NegotiationState.declined;
 }
 
 /// A Traveler's rating, or the honest absence of one.
@@ -425,100 +409,6 @@ class MatchReason {
   DateTime? get deadlineAt => readDate(params['deadline_at']);
 }
 
-/// Which term of the traveller's price set the listed price.
-enum ListedBasis {
-  perKg,
-  travelerMinimum,
-  wasslaMinimum,
-  unknown;
-
-  static ListedBasis parse(Object? raw) => readEnum(
-    raw,
-    ListedBasis.values,
-    fallback: ListedBasis.unknown,
-    aliases: const {
-      'per_kg': ListedBasis.perKg,
-      'traveler_minimum': ListedBasis.travelerMinimum,
-      'wassla_minimum': ListedBasis.wasslaMinimum,
-    },
-  );
-}
-
-/// What this traveller would charge for **this** parcel, worked out by the
-/// server: the largest of price per kg times the chargeable weight, the
-/// traveller's minimum and Wassla's minimum. It is where an offer starts, not
-/// a floor: the sender may offer less, down to Wassla's minimum.
-///
-/// [economics] is the exact block an offer of [reward] would freeze (what the
-/// traveller receives, Wassla's fee, the sender's total). The client adds
-/// nothing to it.
-class ListedPrice {
-  const ListedPrice({
-    required this.reward,
-    required this.economics,
-    required this.basis,
-  });
-
-  static ListedPrice? maybe(Object? raw) {
-    final json = readObject(raw);
-    if (json == null) return null;
-    final reward = readInt(json['reward_eur_cents']);
-    final economics = readObject(json['economics']);
-    if (reward == null || economics == null) return null;
-    return ListedPrice(
-      reward: reward,
-      economics: economics,
-      basis: ListedBasis.parse(json['basis']),
-    );
-  }
-
-  final int reward;
-  final Map<String, dynamic> economics;
-  final ListedBasis basis;
-}
-
-/// The four numbers the propose sheet renders. Nothing diagnostic.
-class CandidateEconomics {
-  const CandidateEconomics({
-    required this.currency,
-    this.minimumReward,
-    this.minimumEconomics,
-    this.recommendedReward,
-    this.recommendedEconomics,
-    this.listed,
-  });
-
-  static CandidateEconomics? maybe(Object? raw) {
-    final json = readObject(raw);
-    if (json == null) return null;
-    return CandidateEconomics(
-      currency: readText(json['currency']).isEmpty
-          ? 'EUR'
-          : readText(json['currency']),
-      minimumReward: readInt(json['minimum_reward_eur_cents']),
-      minimumEconomics: readObject(json['minimum_economics']),
-      recommendedReward: readInt(json['recommended_reward_eur_cents']),
-      recommendedEconomics: readObject(json['recommended_economics']),
-      listed: ListedPrice.maybe(json['listed']),
-    );
-  }
-
-  final String currency;
-
-  /// The floor. An offer below it is refused with `reward_below_minimum`.
-  final int? minimumReward;
-  final Map<String, dynamic>? minimumEconomics;
-
-  /// What the sender should offer. Present because the sender owns this
-  /// request; a Traveler browsing requests never receives it.
-  final int? recommendedReward;
-  final Map<String, dynamic>? recommendedEconomics;
-
-  /// The traveller's own price for this parcel, or null when the journey has
-  /// no price (or pricing is switched off).
-  final ListedPrice? listed;
-}
-
 /// Everything `POST /api/matches/propose` needs, echoed back unchanged.
 ///
 /// The server recomputes the sub-route and refuses a mismatch with
@@ -614,7 +504,6 @@ class TravelerCandidate {
     this.departsAt,
     this.arrivesAt,
     this.primaryMode = TransportMode.unknown,
-    this.economics,
     this.proposal,
     this.negotiation,
   });
@@ -637,7 +526,6 @@ class TravelerCandidate {
           json['match_reasons'],
         ).map(MatchReason.fromJson).toList(growable: false),
         caveats: readStringList(json['caveats']),
-        economics: CandidateEconomics.maybe(json['economics']),
         proposal: ProposalTarget.maybe(json['proposal']),
         negotiation: CandidateNegotiation.maybe(json['negotiation']),
         actions: readObjectList(
@@ -677,7 +565,6 @@ class TravelerCandidate {
   /// canonical candidate.
   final List<String> caveats;
 
-  final CandidateEconomics? economics;
   final ProposalTarget? proposal;
 
   /// What the sender already did with this trip for this parcel. Null on a
@@ -700,7 +587,7 @@ class TravelerCandidate {
 class DiscoveryRequestSummary {
   const DiscoveryRequestSummary({
     required this.id,
-    required this.chosenRewardEurCents,
+    required this.fixedRewardEurCents,
     required this.boostEurCents,
     required this.totalOfferedRewardEurCents,
     this.pickupPlace,
@@ -726,7 +613,7 @@ class DiscoveryRequestSummary {
       readyWindowStart: readDate(json['ready_window_start']),
       readyWindowEnd: readDate(json['ready_window_end']),
       deadlineAt: readDate(json['deadline_at']),
-      chosenRewardEurCents: readInt(json['chosen_reward_eur_cents']) ?? 0,
+      fixedRewardEurCents: readInt(json['chosen_reward_eur_cents']) ?? 0,
       boostEurCents: readInt(json['boost_eur_cents']) ?? 0,
       totalOfferedRewardEurCents:
           readInt(json['total_offered_reward_eur_cents']) ?? 0,
@@ -747,8 +634,9 @@ class DiscoveryRequestSummary {
   final DateTime? deadlineAt;
 
   /// The sender's own posted economics. Belongs in the propose sheet, not on a
-  /// browse row: a sender already knows what they offered.
-  final int chosenRewardEurCents;
+  /// browse row: a sender already knows what they paid. The base reward is
+  /// null when the payload carries none; the total is always what is shown.
+  final int? fixedRewardEurCents;
   final int boostEurCents;
   final int totalOfferedRewardEurCents;
 }

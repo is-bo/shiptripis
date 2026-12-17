@@ -538,11 +538,6 @@ void main() {
           '/api/geography/sea-crossings',
           const FakeResponse(200, {'enabled': true, 'crossings': <Object>[]}),
         )
-        ..on(
-          'GET',
-          '/api/journeys/pricing-policy',
-          const FakeResponse(200, {'enabled': false}),
-        )
         ..handle(
           'POST',
           '/api/journeys',
@@ -897,11 +892,6 @@ void main() {
     }) async {
       final backend = FakeBackend()
         ..on('GET', '/api/me', FakeResponse(200, meFixture()))
-        ..on(
-          'GET',
-          '/api/journeys/pricing-policy',
-          const FakeResponse(200, {'enabled': false}),
-        )
         ..on(
           'GET',
           '/api/journeys/7',

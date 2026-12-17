@@ -283,7 +283,7 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
   }
 }
 
-/// Matches still in negotiation — proposed, countered, waiting.
+/// Matches still open — a request waiting for an answer.
 class _OpenNegotiations extends ConsumerWidget {
   const _OpenNegotiations();
 

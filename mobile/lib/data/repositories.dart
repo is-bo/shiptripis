@@ -248,12 +248,10 @@ class JourneyRepository {
     bool acceptsFragile = true,
     ParcelSizeLimit maxParcelSize = ParcelSizeLimit.any,
     String notes = '',
-    JourneyPrice? price,
   }) async => Journey.fromJson(
     await _api.postObject(
       '/api/journeys',
       body: {
-        ..._priceBody(price, always: false),
         'start_place_id': ?startPlaceId,
         'destination_place_id': ?destinationPlaceId,
         'start_location': ?startLocationId,
@@ -292,14 +290,10 @@ class JourneyRepository {
     String notes = '',
     int? startLocationId,
     int? destinationLocationId,
-    JourneyPrice? price,
   }) async {
     final body = await _api.patchObject(
       '/api/journeys/$id',
       body: {
-        // A whole-route edit that leaves the price out CLEARS it, exactly as a
-        // left-out stop does. So the price always goes, null included.
-        ..._priceBody(price, always: true),
         'start_place_id': startPlaceId,
         'destination_place_id': destinationPlaceId,
         'start_location': ?startLocationId,
@@ -322,37 +316,6 @@ class JourneyRepository {
       ),
     );
   }
-
-  static Map<String, int?> _priceBody(
-    JourneyPrice? price, {
-    required bool always,
-  }) => {
-    if (price != null || always) ...{
-      'price_per_kg_eur_cents': price?.perKgEurCents,
-      'min_price_eur_cents': price?.minimumEurCents,
-    },
-  };
-
-  /// Sets or clears the price on its own, so it can change while the route is
-  /// locked by a pending offer or a deal. A null [price] clears it. It only
-  /// affects offers created afterwards.
-  Future<Journey> setPrice(int id, JourneyPrice? price) async =>
-      Journey.fromJson(
-        await _api.patchObject(
-          '/api/journeys/$id/pricing',
-          body: _priceBody(price, always: true),
-        ),
-      );
-
-  /// Whether travellers may set a price, and the ceilings.
-  Future<TravelerPricingPolicy> pricingPolicy({
-    CancelToken? cancelToken,
-  }) async => TravelerPricingPolicy.fromJson(
-    await _api.getObject(
-      '/api/journeys/pricing-policy',
-      cancelToken: cancelToken,
-    ),
-  );
 
   /// The owner takes the journey out of discovery. Idempotent. Funded deals
   /// are untouched, and a pending offer stays pending but cannot be accepted
@@ -898,17 +861,16 @@ class MatchingRepository {
     ),
   );
 
-  /// The sender proposes. Always the first move in V1.
+  /// The sender proposes at the fixed price. Always the first move in V1.
   ///
   /// The leg range must be exactly what discovery returned — the server
   /// recomputes it and refuses a mismatch with `invalid_leg_range` rather than
-  /// silently accepting a different sub-route.
+  /// silently accepting a different sub-route. The server sets the reward.
   Future<Offer> propose({
     required int parcelId,
     required int journeyId,
     required int startLegId,
     required int endLegId,
-    required int travelerRewardEurCents,
     String note = '',
   }) async => Offer.fromJson(
     await _api.postObject(
@@ -918,25 +880,7 @@ class MatchingRepository {
         'journey_id': journeyId,
         'start_leg_id': startLegId,
         'end_leg_id': endLegId,
-        'traveler_reward_eur_cents': travelerRewardEurCents,
         'note': note,
-      },
-    ),
-  );
-
-  /// Counter with a different reward. Creates a **new** offer; the parent
-  /// becomes `countered`.
-  Future<Offer> counter({
-    required int offerId,
-    required int travelerRewardEurCents,
-    Money? shownTravelerTotal,
-  }) async => Offer.fromJson(
-    await _api.postObject(
-      '/api/offers/$offerId/counter',
-      body: {
-        'traveler_reward_eur_cents': travelerRewardEurCents,
-        if (shownTravelerTotal != null)
-          'shown_traveler_total_minor': shownTravelerTotal.minorUnits,
       },
     ),
   );
@@ -948,18 +892,6 @@ class MatchingRepository {
       body: {'traveler_total_minor': shownTotal.minorUnits},
     );
   }
-
-  /// The sender replaces their own waiting offer with a strictly higher one.
-  /// The old offer becomes `superseded` and the traveler is told once.
-  Future<Offer> raise({
-    required int offerId,
-    required int travelerRewardEurCents,
-  }) async => Offer.fromJson(
-    await _api.postObject(
-      '/api/offers/$offerId/raise',
-      body: {'traveler_reward_eur_cents': travelerRewardEurCents},
-    ),
-  );
 
   /// Accepting creates the Deal, which arrives in `payment_required`.
   ///
@@ -984,16 +916,9 @@ class MatchingRepository {
     ),
   );
 
-  /// Declines a waiting offer. [noMoreOffers] is the traveler's answer to
-  /// "no more offers for this parcel"; the server records it only when the
-  /// traveler declines the sender's offer. Sent only when true.
-  Future<Offer> decline(int offerId, {bool noMoreOffers = false}) async =>
-      Offer.fromJson(
-        await _api.postObject(
-          '/api/offers/$offerId/decline',
-          body: noMoreOffers ? const {'no_more_offers': true} : null,
-        ),
-      );
+  /// Declines a waiting offer. A decline closes this parcel and trip.
+  Future<Offer> decline(int offerId) async =>
+      Offer.fromJson(await _api.postObject('/api/offers/$offerId/decline'));
 
   Future<Offer> withdraw(int offerId) async =>
       Offer.fromJson(await _api.postObject('/api/offers/$offerId/withdraw'));
@@ -1021,19 +946,6 @@ class MatchingRepository {
       Match.fromJson(
         await _api.getObject('/api/matches/$id', cancelToken: cancelToken),
       );
-
-  /// The full offer chain on a match, newest first, including declined and
-  /// withdrawn history.
-  Future<List<Offer>> offers(int matchId, {CancelToken? cancelToken}) async {
-    final rows = await _api.getList(
-      '/api/matches/$matchId/offers',
-      cancelToken: cancelToken,
-    );
-    return rows
-        .whereType<Map>()
-        .map((r) => Offer.fromJson(Map<String, dynamic>.from(r)))
-        .toList(growable: false);
-  }
 
   static String _matchStatusWire(MatchStatus status) => switch (status) {
     MatchStatus.inTransit => 'in_transit',

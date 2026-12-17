@@ -6,27 +6,19 @@
 /// clear the band and the recommendation note and shift the screen. These
 /// tests hold the app to the narrower rule: the band and the note stay put
 /// while a reward is priced, the totals card keeps its place, a press is one
-/// euro, a held press repeats it, and the propose sheet's button says the
-/// amount it will send.
+/// euro, and a held press repeats it.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/data/repositories.dart';
 import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/money.dart';
 import 'package:shiptrip/domain/canonical_place.dart';
-import 'package:shiptrip/domain/find_travelers.dart';
-import 'package:shiptrip/domain/offer.dart';
-import 'package:shiptrip/features/requests/discovery_screen.dart';
 import 'package:shiptrip/features/requests/request_create_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
-import 'phase_j5_find_travelers_test.dart'
-    show FakeMatchingRepository, pageFixture;
 import 'support/fake_api.dart';
 import 'support/harness.dart';
 
@@ -406,61 +398,5 @@ void main() {
 
     await _tick(tester);
     expect(tester.getTopLeft(card), before);
-  });
-
-  testWidgets('the propose button states the amount it will offer', (
-    tester,
-  ) async {
-    final repo = FakeMatchingRepository(
-      findTravelersHandler:
-          ({required parcelId, limit, offset, sort, cancelToken}) async =>
-              FindTravelersPage.fromJson(pageFixture()),
-      proposeHandler:
-          ({
-            required parcelId,
-            required journeyId,
-            required startLegId,
-            required endLegId,
-            required travelerRewardEurCents,
-            note = '',
-          }) async => Offer.fromJson({'id': 51, 'match': 19}),
-    );
-    await pumpApp(
-      tester,
-      const DiscoveryScreen(requestId: 5),
-      container: ProviderContainer(
-        overrides: [matchingRepositoryProvider.overrideWithValue(repo)],
-      ),
-      routed: true,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Karim'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Make an offer'));
-    await tester.pumpAndSettle();
-
-    final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-    final sheetField = find.byType(TextField).first;
-
-    // The sheet opens on the sender's own €30.00.
-    expect(
-      find.widgetWithText(FilledButton, l.offerSendListed('€30.00')),
-      findsOneWidget,
-    );
-
-    await tester.enterText(sheetField, '30');
-    await tester.pump();
-    expect(
-      find.widgetWithText(FilledButton, l.offerSendListed('€30.00')),
-      findsOneWidget,
-    );
-
-    // An unusable or empty field can only fall back to the plain action.
-    for (final unusable in ['..,,', '']) {
-      await tester.enterText(sheetField, unusable);
-      await tester.pump();
-      expect(find.text(l.offerSend), findsOneWidget);
-      expect(find.text(l.offerSendListed('€30.00')), findsNothing);
-    }
   });
 }

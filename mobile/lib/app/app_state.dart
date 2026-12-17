@@ -232,16 +232,6 @@ final seaCrossingsProvider = FutureProvider.autoDispose<SeaCrossings>(
   retry: (_, _) => null,
 );
 
-/// Whether travellers may set a price, and the ceilings. Its own provider: a
-/// failure leaves the route editable and hides only the price.
-final travelerPricingPolicyProvider =
-    FutureProvider.autoDispose<TravelerPricingPolicy>(
-      (ref) => ref
-          .watch(journeyRepositoryProvider)
-          .pricingPolicy(cancelToken: cancelOnDispose(ref)),
-      retry: (_, _) => null,
-    );
-
 final journeyDetailProvider = Provider.autoDispose
     .family<AsyncValue<Journey>, int>((ref, id) {
       return _projectLiveQuery(
@@ -673,24 +663,6 @@ final matchDetailProvider = Provider.autoDispose.family<AsyncValue<Match>, int>(
     );
   },
 );
-
-final _matchOffersQuery = FutureProvider.autoDispose
-    .family<List<Offer>, _AccountArgument<int>>((ref, key) async {
-      final repo = ref.watch(matchingRepositoryProvider);
-      return _liveRead(
-        ref,
-        key.accountId,
-        LiveResource.offers(key.argument),
-        (cancel) => repo.offers(key.argument, cancelToken: cancel),
-      );
-    });
-final matchOffersProvider = Provider.autoDispose
-    .family<AsyncValue<List<Offer>>, int>((ref, matchId) {
-      return _projectLiveQuery(
-        ref,
-        _matchOffersQuery((accountId: _watchAccountId(ref), argument: matchId)),
-      );
-    });
 
 final _chatThreadsQuery = FutureProvider.autoDispose
     .family<List<ChatThread>, int?>((ref, accountId) async {
@@ -1277,7 +1249,6 @@ void refreshVolatileState(WidgetRef ref) {
     ..invalidate(journeyScheduleChangesProvider)
     ..invalidate(matchesProvider)
     ..invalidate(matchDetailProvider)
-    ..invalidate(matchOffersProvider)
     ..invalidate(myRequestsProvider)
     ..invalidate(requestDetailProvider)
     ..invalidate(myJourneysProvider)

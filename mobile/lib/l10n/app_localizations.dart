@@ -633,12 +633,6 @@ abstract class L {
   /// **'There isn\'t enough space left on this journey.'**
   String get staleCapacityExceeded;
 
-  /// No description provided for @staleRewardBelowMinimum.
-  ///
-  /// In en, this message translates to:
-  /// **'The minimum reward has changed.'**
-  String get staleRewardBelowMinimum;
-
   /// No description provided for @staleRouteChanged.
   ///
   /// In en, this message translates to:
@@ -2430,7 +2424,7 @@ abstract class L {
   /// No description provided for @findTravelersIneligibleAwaitingDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Pay the posting deposit to publish this request.'**
+  /// **'Pay for this request to publish it.'**
   String get findTravelersIneligibleAwaitingDeposit;
 
   /// No description provided for @findTravelersIneligibleAlreadyMatched.
@@ -2568,80 +2562,8 @@ abstract class L {
   /// No description provided for @offerProposeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Make an offer'**
+  /// **'Request to carry'**
   String get offerProposeTitle;
-
-  /// No description provided for @offerProposeExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'You choose what the traveler earns. Wassla\'s fee is added on top of that amount. They can accept, decline or propose another price.'**
-  String get offerProposeExplainer;
-
-  /// No description provided for @offerRewardLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler\'s reward'**
-  String get offerRewardLabel;
-
-  /// No description provided for @offerUseRecommended.
-  ///
-  /// In en, this message translates to:
-  /// **'Use suggested'**
-  String get offerUseRecommended;
-
-  /// No description provided for @offerSend.
-  ///
-  /// In en, this message translates to:
-  /// **'Send offer'**
-  String get offerSend;
-
-  /// No description provided for @offerSendCounter.
-  ///
-  /// In en, this message translates to:
-  /// **'Send this price'**
-  String get offerSendCounter;
-
-  /// No description provided for @offerCounter.
-  ///
-  /// In en, this message translates to:
-  /// **'Counter'**
-  String get offerCounter;
-
-  /// No description provided for @offerProposeAnotherPrice.
-  ///
-  /// In en, this message translates to:
-  /// **'Propose another price'**
-  String get offerProposeAnotherPrice;
-
-  /// No description provided for @offerRaise.
-  ///
-  /// In en, this message translates to:
-  /// **'Raise offer'**
-  String get offerRaise;
-
-  /// No description provided for @offerRaiseTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Raise your offer'**
-  String get offerRaiseTitle;
-
-  /// No description provided for @offerRaiseExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'You offered {amount}. A higher offer replaces it and the traveler is told once.'**
-  String offerRaiseExplainer(String amount);
-
-  /// No description provided for @offerSendHigher.
-  ///
-  /// In en, this message translates to:
-  /// **'Send higher offer'**
-  String get offerSendHigher;
-
-  /// No description provided for @offerMoreThan.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer more than {amount}'**
-  String offerMoreThan(String amount);
 
   /// No description provided for @offerLoweredBoost.
   ///
@@ -2660,12 +2582,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Review your new total'**
   String get notificationOfferTotalChanged;
-
-  /// No description provided for @offerChooseDifferentPrice.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a different price or confirm the new total.'**
-  String get offerChooseDifferentPrice;
 
   /// No description provided for @offerAccept.
   ///
@@ -2703,18 +2619,6 @@ abstract class L {
   /// **'Your move'**
   String get offerAwaitingYou;
 
-  /// No description provided for @offerYouProposed.
-  ///
-  /// In en, this message translates to:
-  /// **'You offered {amount}'**
-  String offerYouProposed(String amount);
-
-  /// No description provided for @offerHistoryTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer history'**
-  String get offerHistoryTitle;
-
   /// No description provided for @offerStatusPending.
   ///
   /// In en, this message translates to:
@@ -2745,12 +2649,6 @@ abstract class L {
   /// **'Expired'**
   String get offerStatusExpired;
 
-  /// No description provided for @offerStatusSuperseded.
-  ///
-  /// In en, this message translates to:
-  /// **'Raised'**
-  String get offerStatusSuperseded;
-
   /// No description provided for @offerDeclineConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -2760,98 +2658,20 @@ abstract class L {
   /// No description provided for @offerDeclineConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'The other side will be told. You can still negotiate afterwards.'**
+  /// **'The other side will be told. This parcel and this trip can\'t be matched again.'**
   String get offerDeclineConfirmBody;
-
-  /// No description provided for @offerNoMoreOffers.
-  ///
-  /// In en, this message translates to:
-  /// **'No more offers for this parcel'**
-  String get offerNoMoreOffers;
 
   /// No description provided for @offerAcceptTravelerBody.
   ///
   /// In en, this message translates to:
-  /// **'Space on your journey is reserved as soon as you accept. The sender then has to pay.'**
+  /// **'Space on your journey is reserved as soon as you accept.'**
   String get offerAcceptTravelerBody;
-
-  /// No description provided for @offerAcceptSenderBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Once you accept, you\'ll be asked to pay so the delivery can start.'**
-  String get offerAcceptSenderBody;
-
-  /// No description provided for @offerAcceptSenderConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay {amount} for this delivery?'**
-  String offerAcceptSenderConfirmTitle(String amount);
 
   /// No description provided for @offerAcceptTravelerConfirmTitle.
   ///
   /// In en, this message translates to:
   /// **'Receive {amount} for this delivery?'**
   String offerAcceptTravelerConfirmTitle(String amount);
-
-  /// No description provided for @offerCounterTravelerExplainer.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose how much you receive for this delivery. Wassla\'s fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.'**
-  String get offerCounterTravelerExplainer;
-
-  /// No description provided for @offerYourOfferTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your offer'**
-  String get offerYourOfferTitle;
-
-  /// No description provided for @offerTravelerCounterTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler\'s counter-offer'**
-  String get offerTravelerCounterTitle;
-
-  /// No description provided for @offerYourCounterTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your counter-offer'**
-  String get offerYourCounterTitle;
-
-  /// No description provided for @offerSenderOfferTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Sender\'s offer'**
-  String get offerSenderOfferTitle;
-
-  /// No description provided for @offerYouWouldPay.
-  ///
-  /// In en, this message translates to:
-  /// **'You would pay {amount}'**
-  String offerYouWouldPay(String amount);
-
-  /// No description provided for @offerTravelerAsks.
-  ///
-  /// In en, this message translates to:
-  /// **'Traveler asks {amount}'**
-  String offerTravelerAsks(String amount);
-
-  /// No description provided for @offerYouWouldReceive.
-  ///
-  /// In en, this message translates to:
-  /// **'You would receive {amount}'**
-  String offerYouWouldReceive(String amount);
-
-  /// No description provided for @offerSenderOffers.
-  ///
-  /// In en, this message translates to:
-  /// **'Sender offers {amount}'**
-  String offerSenderOffers(String amount);
-
-  /// No description provided for @offerBelowMinimum.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer at least {amount}'**
-  String offerBelowMinimum(String amount);
 
   /// No description provided for @offerPayoutCurrencyTitle.
   ///
@@ -2862,7 +2682,7 @@ abstract class L {
   /// No description provided for @offerPayoutCurrencyTraveler.
   ///
   /// In en, this message translates to:
-  /// **'Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.'**
+  /// **'Before you accept, choose the currency you want to be paid in. Your bank details can wait until later.'**
   String get offerPayoutCurrencyTraveler;
 
   /// No description provided for @offerChoosePayoutCurrency.
@@ -2876,24 +2696,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'This offer can\'t be accepted yet'**
   String get offerCannotAcceptTitle;
-
-  /// No description provided for @offerPayoutCurrencySender.
-  ///
-  /// In en, this message translates to:
-  /// **'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.'**
-  String get offerPayoutCurrencySender;
-
-  /// No description provided for @offerFundingUnavailableSenderTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment isn\'t possible for this traveler right now'**
-  String get offerFundingUnavailableSenderTitle;
-
-  /// No description provided for @offerFundingUnavailableSender.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose another traveler, or cancel your request to get your deposit back in full.'**
-  String get offerFundingUnavailableSender;
 
   /// No description provided for @offerDepositRouteTraveler.
   ///
@@ -2916,13 +2718,13 @@ abstract class L {
   /// No description provided for @offerEmptyTitle.
   ///
   /// In en, this message translates to:
-  /// **'No offers yet'**
+  /// **'No request yet'**
   String get offerEmptyTitle;
 
   /// No description provided for @offerEmptyBody.
   ///
   /// In en, this message translates to:
-  /// **'When someone makes an offer, it shows up here.'**
+  /// **'A request to carry a parcel will show up here.'**
   String get offerEmptyBody;
 
   /// No description provided for @paymentTitle.
@@ -5571,16 +5373,10 @@ abstract class L {
   /// **'We can\'t work out which part of this journey fits your parcel. Refresh and try again.'**
   String get discoveryProposeBlocked;
 
-  /// No description provided for @discoveryBreakdownNote.
-  ///
-  /// In en, this message translates to:
-  /// **'This is how the suggested amount adds up. Offer something different and the total moves with it.'**
-  String get discoveryBreakdownNote;
-
   /// No description provided for @discoveryProposalSent.
   ///
   /// In en, this message translates to:
-  /// **'Offer sent'**
+  /// **'Request sent'**
   String get discoveryProposalSent;
 
   /// No description provided for @discoveryViewOffer.
@@ -5588,18 +5384,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'View offer'**
   String get discoveryViewOffer;
-
-  /// No description provided for @discoveryAnswerCounterOffer.
-  ///
-  /// In en, this message translates to:
-  /// **'Answer counter-offer'**
-  String get discoveryAnswerCounterOffer;
-
-  /// No description provided for @discoveryDeclinedCanOfferMore.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} declined {amount}. You can offer more.'**
-  String discoveryDeclinedCanOfferMore(String name, String amount);
 
   /// No description provided for @discoveryDeclinedChooseAnother.
   ///
@@ -5610,14 +5394,8 @@ abstract class L {
   /// No description provided for @discoveryOfferAlreadyPending.
   ///
   /// In en, this message translates to:
-  /// **'You already have an offer waiting with this traveler.'**
+  /// **'You already asked this traveler to carry this parcel.'**
   String get discoveryOfferAlreadyPending;
-
-  /// No description provided for @discoveryTravelerDeclined.
-  ///
-  /// In en, this message translates to:
-  /// **'This traveler doesn\'t take more offers for this parcel.'**
-  String get discoveryTravelerDeclined;
 
   /// No description provided for @discoveryLegRangeMoved.
   ///
@@ -8130,7 +7908,7 @@ abstract class L {
   /// findTravelersPayDeposit
   ///
   /// In en, this message translates to:
-  /// **'Pay deposit'**
+  /// **'Pay'**
   String get findTravelersPayDeposit;
 
   /// findTravelersTrustTitle
@@ -8138,18 +7916,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Checks Wassla has done'**
   String get findTravelersTrustTitle;
-
-  /// offerBaseRewardLabel
-  ///
-  /// In en, this message translates to:
-  /// **'Base delivery reward'**
-  String get offerBaseRewardLabel;
-
-  /// offerBoostAddedOnTop
-  ///
-  /// In en, this message translates to:
-  /// **'Your Boost of {amount} is added on top of this.'**
-  String offerBoostAddedOnTop(String amount);
 
   /// deliveriesOpenOffersSection
   ///
@@ -8186,18 +7952,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Includes your Boost of {amount}, locked in when this offer is accepted. Changing your Boost before then updates this offer.'**
   String offerBoostIncludedSender(String amount);
-
-  /// offerSenderBoostAddedOnTop
-  ///
-  /// In en, this message translates to:
-  /// **'The sender\'s Boost of {amount} is added on top of this.'**
-  String offerSenderBoostAddedOnTop(String amount);
-
-  /// offerHistoryBaseReward
-  ///
-  /// In en, this message translates to:
-  /// **'{title}: base reward {amount}'**
-  String offerHistoryBaseReward(String title, String amount);
 
   /// moneyTotalExcludingBoost
   ///
@@ -9950,191 +9704,11 @@ abstract class L {
   /// **'Drop-off'**
   String get dealHandoverDropoff;
 
-  /// No description provided for @journeyPriceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Your price'**
-  String get journeyPriceTitle;
-
-  /// No description provided for @journeyPriceOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Optional'**
-  String get journeyPriceOptional;
-
-  /// No description provided for @journeyPriceNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Senders see your price plus Wassla\'s fee. Wassla\'s minimum for each parcel still applies.'**
-  String get journeyPriceNote;
-
-  /// No description provided for @journeyPricePerKgLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Price per kg'**
-  String get journeyPricePerKgLabel;
-
-  /// No description provided for @journeyPriceMinimumLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Minimum per parcel'**
-  String get journeyPriceMinimumLabel;
-
-  /// No description provided for @journeyPriceErrorBoth.
-  ///
-  /// In en, this message translates to:
-  /// **'Fill in both amounts, or leave both empty.'**
-  String get journeyPriceErrorBoth;
-
-  /// No description provided for @journeyPriceErrorMaximum.
-  ///
-  /// In en, this message translates to:
-  /// **'At most {amount}.'**
-  String journeyPriceErrorMaximum(String amount);
-
-  /// No description provided for @journeyPriceErrorTooHigh.
-  ///
-  /// In en, this message translates to:
-  /// **'That amount is higher than Wassla allows.'**
-  String get journeyPriceErrorTooHigh;
-
-  /// No description provided for @journeyPriceDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Setting a price is not available right now.'**
-  String get journeyPriceDisabled;
-
-  /// No description provided for @journeyPriceNotEditable.
-  ///
-  /// In en, this message translates to:
-  /// **'The price can no longer be changed on this journey.'**
-  String get journeyPriceNotEditable;
-
-  /// No description provided for @journeyPriceNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No price set. Senders propose their own amount.'**
-  String get journeyPriceNone;
-
-  /// No description provided for @journeyPriceSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Set a price'**
-  String get journeyPriceSet;
-
-  /// No description provided for @journeyPriceChange.
-  ///
-  /// In en, this message translates to:
-  /// **'Change'**
-  String get journeyPriceChange;
-
-  /// No description provided for @journeyPriceSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save price'**
-  String get journeyPriceSave;
-
-  /// No description provided for @journeyPriceRemove.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove price'**
-  String get journeyPriceRemove;
-
-  /// No description provided for @journeyPriceSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Price saved.'**
-  String get journeyPriceSaved;
-
-  /// No description provided for @journeyPriceCleared.
-  ///
-  /// In en, this message translates to:
-  /// **'Price removed.'**
-  String get journeyPriceCleared;
-
-  /// No description provided for @journeyPriceAppliesToNew.
-  ///
-  /// In en, this message translates to:
-  /// **'A new price applies to offers made from now on. Offers and deals already made keep theirs.'**
-  String get journeyPriceAppliesToNew;
-
-  /// No description provided for @journeyPricePerKgValue.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} per kg'**
-  String journeyPricePerKgValue(String amount);
-
-  /// No description provided for @journeyPriceMinimumValue.
-  ///
-  /// In en, this message translates to:
-  /// **'Minimum {amount} per parcel'**
-  String journeyPriceMinimumValue(String amount);
-
-  /// No description provided for @tripPriceFrom.
-  ///
-  /// In en, this message translates to:
-  /// **'from {perKg} per kg, minimum {minimum}'**
-  String tripPriceFrom(String perKg, String minimum);
-
-  /// No description provided for @findTravelersSortPrice.
-  ///
-  /// In en, this message translates to:
-  /// **'Lowest price'**
-  String get findTravelersSortPrice;
-
-  /// No description provided for @findTravelersListedPrice.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} for this parcel'**
-  String findTravelersListedPrice(String amount);
-
   /// No description provided for @findTravelersOfferSent.
   ///
   /// In en, this message translates to:
   /// **'Offer sent · {amount}'**
   String findTravelersOfferSent(String amount);
-
-  /// No description provided for @findTravelersCounterOffer.
-  ///
-  /// In en, this message translates to:
-  /// **'Counter-offer · {amount}'**
-  String findTravelersCounterOffer(String amount);
-
-  /// No description provided for @findTravelersDeclinedAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Declined · {amount}'**
-  String findTravelersDeclinedAmount(String amount);
-
-  /// No description provided for @offerListedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Their price for this parcel'**
-  String get offerListedLabel;
-
-  /// No description provided for @offerSendListed.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer {amount}'**
-  String offerSendListed(String amount);
-
-  /// No description provided for @offerDifferentAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer a different amount'**
-  String get offerDifferentAmount;
-
-  /// No description provided for @offerBelowListedNote.
-  ///
-  /// In en, this message translates to:
-  /// **'That is below their price, so they may decline or counter.'**
-  String get offerBelowListedNote;
-
-  /// No description provided for @offerUseListed.
-  ///
-  /// In en, this message translates to:
-  /// **'Use their price'**
-  String get offerUseListed;
 
   /// No description provided for @trackingNumberLabel.
   ///
@@ -11759,7 +11333,7 @@ abstract class L {
   /// No description provided for @offerExpiredBodySender.
   ///
   /// In en, this message translates to:
-  /// **'No answer came in time. Nothing was reserved or charged, and your parcel is still open for other travelers.'**
+  /// **'No answer came in time. Nothing extra was charged, and your parcel is still open for other travelers.'**
   String get offerExpiredBodySender;
 
   /// No description provided for @offerExpiredBodyTraveler.
@@ -11771,7 +11345,7 @@ abstract class L {
   /// No description provided for @offerExpiredActionSender.
   ///
   /// In en, this message translates to:
-  /// **'Propose to another traveler'**
+  /// **'Ask another traveler'**
   String get offerExpiredActionSender;
 
   /// No description provided for @offerExpiredActionTraveler.
@@ -11834,23 +11408,11 @@ abstract class L {
   /// **'{count, plural, =1{1 review} other{{count} reviews}}'**
   String reviewsCount(int count);
 
-  /// No description provided for @reviewsOpenHint.
-  ///
-  /// In en, this message translates to:
-  /// **'See reviews'**
-  String get reviewsOpenHint;
-
   /// No description provided for @reviewsRatingA11y.
   ///
   /// In en, this message translates to:
   /// **'Rated {rating} out of 5, {count, plural, =1{1 review} other{{count} reviews}}. Opens the reviews.'**
   String reviewsRatingA11y(String rating, int count);
-
-  /// No description provided for @reviewsNewSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'No reviews yet'**
-  String get reviewsNewSummary;
 
   /// No description provided for @reviewsEmptyTitle.
   ///
@@ -13151,7 +12713,7 @@ abstract class L {
   /// updateParcelMoneyNote
   ///
   /// In en, this message translates to:
-  /// **'Your price, deposit and Boost stay the same.'**
+  /// **'Your payment and Boost stay the same.'**
   String get updateParcelMoneyNote;
 
   /// updateParcelConfirm
@@ -13327,6 +12889,48 @@ abstract class L {
   /// In en, this message translates to:
   /// **'No active deliveries'**
   String get homeNoDeliveriesYet;
+
+  /// No description provided for @offerPaymentCurrencyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t be paid in this currency yet'**
+  String get offerPaymentCurrencyTitle;
+
+  /// No description provided for @offerPaymentCurrencyTraveler.
+  ///
+  /// In en, this message translates to:
+  /// **'This parcel was paid in a currency you can\'t be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.'**
+  String get offerPaymentCurrencyTraveler;
+
+  /// No description provided for @offerPaymentCurrencySender.
+  ///
+  /// In en, this message translates to:
+  /// **'This traveler can\'t be paid in the currency you paid in. Choose another traveler.'**
+  String get offerPaymentCurrencySender;
+
+  /// No description provided for @offerSenderHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request to {name}'**
+  String offerSenderHeading(String name);
+
+  /// No description provided for @offerTravelerHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} asks you to carry a parcel'**
+  String offerTravelerHeading(String name);
+
+  /// No description provided for @discoveryAskToCarry.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name} to carry it'**
+  String discoveryAskToCarry(String name);
+
+  /// No description provided for @discoveryTheyReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'They receive {amount}'**
+  String discoveryTheyReceive(String amount);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

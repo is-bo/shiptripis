@@ -409,7 +409,7 @@ void main() {
       await _pump(tester, const NegotiationScreen(matchId: 77), backend);
 
       expect(find.text('This proposal expired'), findsOneWidget);
-      expect(find.textContaining('Nothing was reserved or charged'), findsOne);
+      expect(find.textContaining('Nothing extra was charged'), findsOne);
       expect(
         find.textContaining('Expired '),
         findsNothing,
@@ -418,7 +418,7 @@ void main() {
       expect(find.text('Accept'), findsNothing);
       expect(find.text('Decline'), findsNothing);
 
-      await tester.tap(find.text('Propose to another traveler'));
+      await tester.tap(find.text('Ask another traveler'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at request-discovery {id: 12}'), findsOne);
     });

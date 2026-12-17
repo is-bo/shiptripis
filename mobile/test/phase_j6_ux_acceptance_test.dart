@@ -423,34 +423,34 @@ void main() {
       await pumpDiscovery(tester);
       await tester.tap(find.text('View trip').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Make an offer').first);
+      await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      // The button states the amount it will send: the request's own €30.00.
-      expect(find.text(l.offerSendListed('€30.00')), findsOneWidget);
+      // The confirmation names the traveler and the fixed amount the server
+      // sent: base reward €30.00 plus Boost €5.00.
+      expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
+      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
       // The trip sheet used to stay mounted underneath, so returning from the
-      // negotiation screen landed on a live "Make an offer" for a Traveler the
-      // sender had already proposed to.
+      // request screen landed on a live "Request to carry" for a Traveler the
+      // sender had already asked.
       expect(find.text(l.findTravelersWhyThisFits), findsNothing);
     });
 
-    testWidgets('the offer opens on the sender\'s own reward, not a raise', (
+    testWidgets('the confirmation shows the fixed amounts, no price field', (
       tester,
     ) async {
       await pumpDiscovery(tester);
       await tester.tap(find.text('View trip').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Make an offer').first);
+      await tester.tap(find.text('Request to carry').first);
       await tester.pumpAndSettle();
 
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
-      // The request offers EUR 30.00 and the recommendation is EUR 35.00. The
-      // sheet used to open on the recommendation, so a sender who tapped Send
-      // offer raised their own reward by five euro without being told.
-      expect(find.widgetWithText(TextField, '30.00'), findsOneWidget);
-      expect(find.text(l.offerBaseRewardLabel), findsWidgets);
-      expect(find.text(l.offerRewardLabel), findsNothing);
+      expect(find.text(l.discoveryTheyReceive('€35.00')), findsWidgets);
+      expect(find.text(l.moneyBaseReward), findsOneWidget);
+      expect(find.text(l.moneyBoostBonus), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
     });
   });
 

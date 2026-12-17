@@ -41,7 +41,6 @@ import '../../l10n/app_localizations.dart';
 import 'journey_create_screen.dart'
     show journeyRouteFailure, showRouteRefusalOnLeg;
 import 'journey_form.dart';
-import 'journey_price.dart';
 import 'journey_route_draft.dart';
 
 class JourneyEditScreen extends ConsumerStatefulWidget {
@@ -59,7 +58,6 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
   /// Built once from the loaded journey. Rebuilding it on every provider
   /// rebuild would throw away half-typed input and reset the picker.
   JourneyRouteDraft? _draft;
-  JourneyPriceDraft? _price;
   int? _seededFrom;
 
   bool _busy = false;
@@ -69,16 +67,13 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
   void dispose() {
     _notes.dispose();
     _draft?.dispose();
-    _price?.dispose();
     super.dispose();
   }
 
   void _seed(Journey journey) {
     if (_seededFrom == journey.id) return;
     _draft?.dispose();
-    _price?.dispose();
     _draft = JourneyRouteDraft.fromJourney(journey);
-    _price = JourneyPriceDraft(journey.price);
     _notes.text = journey.notes;
     _seededFrom = journey.id;
   }
@@ -87,9 +82,8 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
   /// refusal goes back to it so it can open the step that owns it.
   Future<ApiException?> _save(Journey journey) async {
     final draft = _draft;
-    final price = _price;
     final l = L.of(context);
-    if (draft == null || price == null) return null;
+    if (draft == null) return null;
 
     // Warn before the write, not after it. A traveller who is about to send
     // an approved boarding pass back to the review queue should decide that
@@ -123,7 +117,6 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
             acceptsFragile: draft.acceptsFragile,
             maxParcelSize: draft.maxParcelSize,
             notes: _notes.text.trim(),
-            price: price.price,
           );
 
       if (!mounted) return null;
@@ -142,13 +135,11 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
       if (mounted) {
         setState(() => _fieldErrors = FieldErrorMap.from(error));
         showRouteRefusalOnLeg(draft, error);
-        if (!price.showRefusal(error)) {
-          AppSnack.failure(
-            context,
-            error,
-            fallback: journeyRouteFailure(context, error),
-          );
-        }
+        AppSnack.failure(
+          context,
+          error,
+          fallback: journeyRouteFailure(context, error),
+        );
         // The world moved under the form: the journey went live, or a sender
         // proposed. Re-reading is the only honest recovery.
         if (error.isStale) ref.invalidate(journeyDetailProvider(journey.id));
@@ -233,7 +224,6 @@ class _JourneyEditScreenState extends ConsumerState<JourneyEditScreen> {
         return JourneyForm(
           title: l.journeyEditTitle,
           draft: _draft!,
-          price: _price!,
           notes: _notes,
           busy: _busy,
           isEditing: true,
