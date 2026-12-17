@@ -54,7 +54,7 @@ from apps.finance.providers.stripe_connect import (
     payout_currency,
 )
 
-from .factories import build_scenario
+from .factories import build_scenario, posting_order_for
 
 PLATFORM = "acct_1TESTplatform"
 CONNECTED = "acct_1TESTconnected"
@@ -407,13 +407,17 @@ def build_stripe_payout(
     by hand would test H3 against a world no service ever produces — and the
     traveler payable it discharges would not exist.
 
-    `captures` splits the balance order across several succeeded captures, one
-    per amount, so a payout is funded by more than one Transfer. Today's default
-    is one capture for the whole outstanding balance.
+    The sender pays the fixed price before posting (FP) and acceptance funds
+    the Deal from that payment, so the captures are on the posting order.
+    `captures` splits it across several succeeded captures, one per amount, so a
+    payout is funded by more than one Transfer. Today's default is one capture
+    for the whole price.
     """
 
     with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix=prefix)
+        scenario = build_scenario(
+            prefix=prefix, reward_eur_cents=reward_eur_cents, open_request=False
+        )
     # The traveler chooses a payout currency before any acceptance (O-01).
     method = set_preference(
         actor=scenario.traveler,
@@ -454,9 +458,7 @@ def build_stripe_payout(
     )
     method.current_version, method.status = version, "ready"
     method.save(update_fields=["current_version", "status"])
-    scenario.accept(reward_eur_cents=reward_eur_cents)
-
-    order = scenario.balance_order()
+    order = posting_order_for(scenario.delivery_request)
     outstanding = order.outstanding_eur_cents
     parts = (
         [(outstanding, "", "")]
@@ -485,6 +487,8 @@ def build_stripe_payout(
             provider_currency="EUR",
         )
         capture.refresh_from_db()
+    scenario.delivery_request.refresh_from_db()
+    scenario.accept()
     payout = Payout.objects.get(deal_id=scenario.deal.pk)
     now = timezone.now()
     # A delivered Deal, with the handover timestamps the lifecycle constraints

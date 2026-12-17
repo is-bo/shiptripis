@@ -38,7 +38,7 @@ renders an Offer and the Deal it becomes with one vocabulary:
 
 ``unavailable``
     Nothing was ever committed for this offer and it can no longer be: it was
-    countered, declined, withdrawn or expired, or it is a legacy DZD offer. The
+    declined, withdrawn or expired, or it is a legacy DZD offer. The
     Boost at the time was never recorded on it, so no figure is invented. Every
     projected field is null; the base fields remain.
 """

@@ -193,7 +193,7 @@ class StoredImagesWithoutMetadataTests(AcceptanceWorld, TestCase):
             leg = journey.legs.get()
             parcel = self.parcel()
             self.pay_deposit(parcel)
-            deal = self.accept(self.propose(parcel, journey, leg, leg, 3_000))
+            deal = self.accept(self.propose(parcel, journey, leg, leg))
             self.pay_balance(deal)
             self.set_recipient(deal)
             self.pick_up(deal)

@@ -144,7 +144,6 @@ class ApiErrorCode {
   // ---------------------------------------------------------------------------
   static const requestNotOpen = ApiErrorCode('request_not_open');
   static const requestAlreadyMatched = ApiErrorCode('request_already_matched');
-  static const requestNotDepositable = ApiErrorCode('request_not_depositable');
   static const requestWeightInvalid = ApiErrorCode('request_weight_invalid');
   static const parcelNotCancellable = ApiErrorCode('parcel_not_cancellable');
 
@@ -214,16 +213,11 @@ class ApiErrorCode {
   static const matchLegRangeMissing = ApiErrorCode('match_leg_range_missing');
   static const offerNotPending = ApiErrorCode('offer_not_pending');
 
-  /// O2. A second proposal to the same trip while one already waits. The body
-  /// carries `match_id`; the sender opens that negotiation instead.
+  /// A second proposal to the same trip while one already waits. The body
+  /// carries `match_id`; the sender opens that request instead.
   static const offerAlreadyPending = ApiErrorCode('offer_already_pending');
 
-  /// O2. A raise, or an offer after a decline, that does not beat the amount
-  /// it follows. Not stale state: the sheet stays open and the amount is
-  /// corrected in its own field.
-  static const offerNotHigher = ApiErrorCode('offer_not_higher');
-
-  /// O2. The traveler takes no further offers from this parcel on this trip.
+  /// The traveler declined this parcel on this trip. A decline closes the pair.
   static const travelerDeclined = ApiErrorCode('traveler_declined');
 
   /// L12A. The proposal's deadline has passed. Not a failure to report: the
@@ -240,12 +234,17 @@ class ApiErrorCode {
   static const offerEconomicsConfirmationRequired = ApiErrorCode(
     'offer_economics_confirmation_required',
   );
-  static const rewardBelowMinimum = ApiErrorCode('reward_below_minimum');
 
-  /// The traveler has not chosen a payout currency yet. Refused on their
-  /// counter and on any acceptance until they have.
+  /// The traveler has not chosen a payout currency yet. Refused on any
+  /// acceptance until they have.
   static const payoutPreferenceRequired = ApiErrorCode(
     'payout_preference_required',
+  );
+
+  /// The traveler cannot be paid in the currency the parcel was paid in.
+  /// Refused on propose and on accept.
+  static const paymentCurrencyNotAccepted = ApiErrorCode(
+    'payment_currency_not_accepted',
   );
 
   /// The sender's posting deposit cannot pay this traveler — a currency or
@@ -377,7 +376,6 @@ class ApiErrorCode {
   static const dealBalanceOrderMissing = ApiErrorCode(
     'deal_balance_order_missing',
   );
-  static const depositNotRequired = ApiErrorCode('deposit_not_required');
   static const guestLinkInvalid = ApiErrorCode('guest_link_invalid');
 
   /// Someone is paying with the sender's live guest link right now, so it can
@@ -516,7 +514,6 @@ class ApiErrorCode {
     'flight_proof_not_approved',
     'sea_proof_not_approved',
     'journey_paused',
-    'reward_below_minimum',
     'route_inputs_changed',
     'route_preflight_missing',
     'incompatible_candidate',

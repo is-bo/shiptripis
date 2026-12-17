@@ -13,14 +13,17 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import patch
 
+import pytest
+
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.boosts.services import set_boost_intent
 from apps.core import channels
 from apps.deals.services import release_pending_deal_reservation
-from apps.finance.tests.factories import place_for
+from apps.finance.tests.factories import place_for, ready_for_test_eur
 from apps.locations.models import Place
 from apps.matching.models import Match, MatchEvent, Offer
 from apps.matching.tests.test_phase_j7b_route_matching import client_for
@@ -36,6 +39,8 @@ from apps.parcels.tests.test_parcels import (
 
 FIND = "matches-find-travelers-v1"
 PUBLISH = "apps.core.redis_bus.publish_after_commit"
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _place(owner, *, city: str, country_code: str = "DZ") -> Place:
@@ -60,20 +65,16 @@ class ParcelUpdateApiTests(TestCase):
     def patch(self, body: dict, *, client=None):
         return (client or self.client).patch(_url(self.parcel), body, format="json")
 
-    def test_changing_the_delivery_city_moves_only_that_end(self):
-        pickup_location_id = self.parcel.pickup_location_id
+    def test_changing_the_delivery_city_is_refused(self):
+        before = DeliveryRequest.objects.filter(pk=self.parcel.pk).values().get()
 
         response = self.patch({"delivery_place_id": self.constantine.pk})
 
-        self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["delivery_place"]["id"], self.constantine.pk)
-        self.assertIsNone(response.data["delivery_location"])
-        self.assertIsNotNone(response.data["pickup_location"])
-        self.assertEqual(response.data["withdrawn_proposals"], 0)
-        self.parcel.refresh_from_db()
-        self.assertEqual(self.parcel.delivery_place, self.constantine)
-        self.assertIsNone(self.parcel.delivery_location_id)
-        self.assertEqual(self.parcel.pickup_location_id, pickup_location_id)
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("delivery_place_id", response.data)
+        self.assertEqual(
+            DeliveryRequest.objects.filter(pk=self.parcel.pk).values().get(), before
+        )
 
     def test_the_window_and_deadline_are_stored(self):
         now = timezone.now()
@@ -229,6 +230,7 @@ class ParcelUpdateConflictTests(RouteAlternativeFixture, TestCase):
         super().setUp()
         self.sender.is_email_verified = True
         self.sender.save(update_fields=["is_email_verified"])
+        ready_for_test_eur(self.traveler)
         self.client = client_for(self.sender)
 
     def body(self) -> dict:
@@ -262,6 +264,11 @@ class ParcelUpdateConflictTests(RouteAlternativeFixture, TestCase):
         self.assertEqual(response.data["code"], "parcel_has_deal")
 
     def test_a_reopened_parcel_can_be_updated(self):
+        set_boost_intent(
+            delivery_request_id=self.request.pk,
+            actor_id=self.sender.pk,
+            amount_eur_cents=500,
+        )
         offer = self.propose()
         accepted = accept_offer(pending_offer=offer, actor=self.traveler)
         release_pending_deal_reservation(
@@ -369,19 +376,26 @@ class ParcelUpdateFindTravelersTests(RouteAlternativeFixture, TestCase):
         actions = {action["code"]: action["available"] for action in row["actions"]}
         self.assertTrue(actions["propose_offer"])
 
-    def test_a_nearby_drop_off_city_becomes_a_direct_fit(self):
+    def test_a_nearby_drop_off_city_stays_a_route_difference(self):
         journey, _ = self.trip(self.paris, self.constantine)
 
         row = self.row_for(self.rows(self.request), journey)
         self.assertIn("delivery_city_differs", row["differences"])
-        self.assertEqual(
-            row["parcel_update"], {"delivery_place_id": self.constantine.pk}
-        )
         self.assertIsNone(row["proposal"])
 
-        self.apply_update(self.request, row["parcel_update"])
+        # The route priced the fixed amount paid at posting (FP): it cannot
+        # be changed to turn this trip into a direct fit.
+        response = self.client.patch(
+            _url(self.request),
+            {"delivery_place_id": self.constantine.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("delivery_place_id", response.data)
 
-        self.assert_direct_fit(self.row_for(self.rows(self.request), journey))
+        still = self.row_for(self.rows(self.request), journey)
+        self.assertIn("delivery_city_differs", still["differences"])
+        self.assertIsNone(still["proposal"])
 
     def test_pickup_dates_that_miss_the_trip_become_a_direct_fit(self):
         self.request.ready_window_start = self.depart + timedelta(hours=1)

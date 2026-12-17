@@ -192,6 +192,13 @@ class _BoostScreenState extends ConsumerState<BoostScreen> {
                           color: context.colors.textSecondary,
                         ),
                       ),
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        l.boostPaidWhenAccepted,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.colors.textTertiary,
+                        ),
+                      ),
                       const SizedBox(height: AppSpace.sm),
                       Row(
                         children: [

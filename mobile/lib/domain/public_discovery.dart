@@ -22,7 +22,6 @@ import 'canonical_place.dart';
 import 'delivery_request.dart' show ItemCategory;
 import 'discovery.dart';
 import 'find_travelers.dart';
-import 'journey.dart' show JourneyPrice;
 import 'json.dart';
 import 'person_photo.dart';
 import 'transport_mode.dart';
@@ -263,7 +262,6 @@ class TripCard {
     this.departsAt,
     this.nextDepartureAt,
     this.arrivesAt,
-    this.price,
   });
 
   factory TripCard.fromJson(Map<String, dynamic> json) => TripCard(
@@ -279,7 +277,6 @@ class TripCard {
     nextDepartureAt: readDate(json['next_departure_at']),
     arrivesAt: readDate(json['arrives_at']),
     freeWeightKg: readInt(json['free_weight_kg']),
-    price: JourneyPrice.maybe(json['price']),
   );
 
   final int journeyId;
@@ -297,10 +294,6 @@ class TripCard {
   /// The smallest free weight on the legs still ahead, in whole kilos rounded
   /// down: 0 means under one kilo. Null when the server sent none.
   final int? freeWeightKg;
-
-  /// What the traveller charges, or null. A card is about no parcel in
-  /// particular, so this is the price itself and never a total for a parcel.
-  final JourneyPrice? price;
 
   /// The distinct leg modes in travel order, unknown ones dropped.
   List<TransportMode> get modes => legs

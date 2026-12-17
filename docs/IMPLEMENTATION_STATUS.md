@@ -1,5 +1,15 @@
 # Waçla V1 Implementation Status
 
+## Fixed price: the sender pays in full before posting, no negotiation (2026-12-17)
+
+The traveler's reward is the formula's suggested price for the parcel's route, weight, size and
+dates, Wassla's fee on top; the sender pays the whole amount before the request is published and
+the deal is funded from it at acceptance (only a Boost can remain to pay). No deposit, no chosen
+reward, no counter-offers or raises, no traveler price; a decline closes that parcel and trip. A
+traveler carries a paid parcel only if paid in its currency. Nobody by the deadline: the sender
+extends it or gets a full refund, automatic after 7 days. Route and weight cannot change after
+posting. See the [phase record](PHASE_FP_FIXED_PRICE.md) and spec addendum section 30.
+
 ## Manual euro payouts for travelers outside Stripe Connect countries (2026-12-16)
 
 Travelers banking in AE, TR, CN, QA, SA, MA and TN can receive their EUR

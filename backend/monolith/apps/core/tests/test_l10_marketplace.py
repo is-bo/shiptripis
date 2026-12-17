@@ -49,7 +49,6 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         )
         self.approve_ticket(self.upload_ticket(journey.legs.get()))
         self.publish(journey)
-        self.set_price(journey, 600, 1_200)
         journey.refresh_from_db()
         return journey
 
@@ -76,7 +75,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         parcel = self.open_parcel(depart)
         sent = self.now
         with freeze_at(sent):
-            offer = self.propose(parcel, journey, leg, leg, 3_000)
+            offer = self.propose(parcel, journey, leg, leg)
         expires_at = datetime.fromisoformat(offer["expires_at"].replace("Z", "+00:00"))
         assert expires_at == sent + timedelta(hours=6)
 
@@ -102,7 +101,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         assert not Deal.objects.exists()
         # Expiry leaves no mark: the sender may propose to the same trip again.
         with freeze_at(expires_at + timedelta(minutes=5)):
-            again = self.propose(parcel, journey, leg, leg, 3_000)
+            again = self.propose(parcel, journey, leg, leg)
         assert again["status"] == Offer.Status.PENDING
 
     def test_a_proposal_expires_at_the_pickup_time_when_that_comes_first(self):
@@ -110,7 +109,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         journey = self.flight(depart)
         leg = journey.legs.get()
         parcel = self.open_parcel(depart)
-        offer = self.propose(parcel, journey, leg, leg, 3_000)
+        offer = self.propose(parcel, journey, leg, leg)
         expires_at = datetime.fromisoformat(offer["expires_at"].replace("Z", "+00:00"))
         assert expires_at == leg.depart_at, (expires_at, leg.depart_at)
 
@@ -162,10 +161,10 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
             not Offer.objects.exists()
         ), "interest is not an offer: the sender proposes first"
 
-        offer = self.propose(parcel, journey, leg, leg, 3_000)
+        offer = self.propose(parcel, journey, leg, leg)
         assert offer["status"] == Offer.Status.PENDING
         deal = self.accept(offer)
-        assert deal.status == Deal.Status.PAYMENT_REQUIRED
+        assert deal.status == Deal.Status.FUNDED
 
     # -- a no-show recorded by staff ----------------------------------------
 
@@ -177,7 +176,7 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         self.publish(journey)
         leg = journey.legs.get()
         parcel = self.open_parcel(depart, destination=self.setif)
-        deal = self.accept(self.propose(parcel, journey, leg, leg, 3_000))
+        deal = self.accept(self.propose(parcel, journey, leg, leg))
         self.pay_balance(deal)
         self.set_recipient(deal)
         deal.refresh_from_db()
@@ -213,17 +212,13 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
             problem.status == ShipmentProblem.Status.CLOSED
             and problem.closed_by_audit_id == audit.pk
         )
-        # A traveler no-show gives the sender everything back: the cash paid
-        # on the deal and the posting deposit that was credited to it.
-        on_deal = PaymentRefund.objects.filter(order__deal=deal).aggregate(
-            n=Sum("amount_eur_cents")
-        )["n"]
-        everything = PaymentRefund.objects.filter(order__owner=self.sender).aggregate(
-            n=Sum("amount_eur_cents")
-        )["n"]
-        assert on_deal and everything == deal.terms.sender_total_minor, (
-            on_deal,
-            everything,
+        # A traveler no-show gives the sender everything back: the posting
+        # payment that funded the deal is refunded in full, fee included.
+        refunded = PaymentRefund.objects.filter(
+            order__delivery_request_id=parcel.pk
+        ).aggregate(n=Sum("amount_eur_cents"))["n"]
+        assert refunded == deal.terms.sender_total_minor, (
+            refunded,
             deal.terms.sender_total_minor,
         )
 
@@ -258,7 +253,6 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
             ]
         )
         self.publish(journey)
-        self.set_price(journey, 400, 1_000)
         journey.refresh_from_db()
         first, second = journey.legs.order_by("position")
         deals = []

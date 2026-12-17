@@ -56,7 +56,6 @@ class SwitchMatrixTests(AcceptanceWorld, TestCase):
         self.leg = self.journey.legs.get()
         self.approve_ticket(self.upload_ticket(self.leg))
         self.publish(self.journey)
-        self.set_price(self.journey, 600, 1_200)
 
     def open_parcel(self):
         parcel = self.post_parcel(
@@ -139,23 +138,6 @@ class SwitchMatrixTests(AcceptanceWorld, TestCase):
             "sea_legs_disabled"
         ], response.data
 
-    def test_traveler_pricing_off_refuses_a_price_and_lists_none(self):
-        parcel = self.open_parcel()
-        self.off(traveler_pricing={"enabled": False})
-        refused = api(self.traveler).patch(
-            reverse("journeys-pricing", args=(self.journey.pk,)),
-            {"price_per_kg_eur_cents": 700, "min_price_eur_cents": 1_200},
-            format="json",
-        )
-        assert code_of(refused) == "traveler_pricing_disabled", refused.data
-        found = api(self.sender).get(
-            reverse("matches-find-travelers-v1"), {"parcel_id": parcel.pk}
-        )
-        row = next(
-            r for r in found.data["results"] if r["journey_id"] == self.journey.pk
-        )
-        assert row["economics"]["listed"] is None
-
     # -- proposals and progress ---------------------------------------------
 
     def test_the_response_deadline_off_gives_a_proposal_no_deadline(self):
@@ -167,13 +149,13 @@ class SwitchMatrixTests(AcceptanceWorld, TestCase):
                 "reminder_before_hours": 1,
             }
         )
-        offer = self.propose(parcel, self.journey, self.leg, self.leg, 3_000)
+        offer = self.propose(parcel, self.journey, self.leg, self.leg)
         assert offer["expires_at"] is None, offer
 
     def funded_and_past_departure(self, *, reminders: bool) -> None:
         parcel = self.open_parcel()
         deal = self.accept(
-            self.propose(parcel, self.journey, self.leg, self.leg, 3_000)
+            self.propose(parcel, self.journey, self.leg, self.leg)
         )
         self.pay_balance(deal)
         self.off(reminders={"enabled": reminders})

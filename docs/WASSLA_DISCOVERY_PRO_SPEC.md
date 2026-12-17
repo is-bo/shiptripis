@@ -820,3 +820,30 @@ compatible", and replaces package M3 of the phone test 2 plan (browse-only other
   "Counts as 5 kg because of its size (actual weight 2 kg)". Before accepting, the traveler sees what is
   inside, the weight, the size, the fragile flag and the sender's note on the offer. Public cards are
   unchanged (section 4.2).
+
+## 30. Fixed price, paid in full before posting (Ismail, 2026-12-16)
+
+Overrides sections 8, 23, 24 (first two bullets), 27 (deposit wording) and 28 wherever they speak of
+a negotiated price, a counter-offer, a raise, a traveler's listed price or a deposit.
+
+- **One fixed price.** The traveler's reward is the formula's suggested price (section 8's
+  recommended price, without a detour, since no trip is known at posting) for the parcel's own route,
+  weight, size and dates. Wassla's fee goes on top. The sender sees the price, the fee and the total
+  before posting and cannot change them. The price is frozen on the posting payment: a later change
+  to the commission or the formula never restates it.
+- **Paid in full before posting, no deposit.** The request is published only once the whole amount is
+  paid (card in euros, or dinars at the console rate, frozen per payment). When a traveler accepts,
+  the deal is funded at once from that payment. A Boost is still added only after publishing and
+  paid with the deal at acceptance (section 24's boost rule stands).
+- **No negotiation.** The sender asks a traveler to carry the parcel at the fixed price; the traveler
+  accepts or declines. Declining closes that parcel for that trip. There are no counter-offers, no
+  raises and no traveler-listed prices; "I can carry this" stays a signal of interest.
+- **The route is fixed by the price.** After posting, the sender may change dates and the deadline,
+  never the route, the weight or the size (cancel and post again for that).
+- **A traveler is paid in the currency the sender paid.** A traveler can carry a paid parcel only if
+  they accept that payout currency (`payment_currency_not_accepted` otherwise, shown before the
+  sender asks). Section 24's fee-only credit for another currency is gone with the deposit.
+- **Nobody by the deadline.** The sender is told and chooses: a new deadline (the request stays
+  published, the payment stays) or cancel for a full refund, Wassla's fee included. With no choice
+  after 7 days, the full refund happens by itself.
+- **No cash option** (Ismail, 2026-12-16 19:17).

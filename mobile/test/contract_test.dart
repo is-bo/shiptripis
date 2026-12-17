@@ -214,16 +214,16 @@ void main() {
         });
 
     test('permissions come only from allowed_actions', () {
-      final counterparty = offerWith(['accept', 'counter', 'decline']);
+      final counterparty = offerWith(['accept', 'confirm_total', 'decline']);
       expect(counterparty.canAccept, isTrue);
-      expect(counterparty.canCounter, isTrue);
+      expect(counterparty.canConfirmTotal, isTrue);
       expect(counterparty.canDecline, isTrue);
       expect(counterparty.canWithdraw, isFalse);
 
       final proposer = offerWith(['withdraw']);
       expect(proposer.canWithdraw, isTrue);
       expect(proposer.canAccept, isFalse);
-      expect(proposer.canCounter, isFalse);
+      expect(proposer.canConfirmTotal, isFalse);
     });
 
     test('a closed offer offers nothing', () {
@@ -479,15 +479,15 @@ void main() {
       final error = _failure(
         statusCode: 409,
         data: const {
-          'code': 'reward_below_minimum',
-          'detail': 'Offer at least 8 EUR.',
-          'minimum_reward_eur_cents': 800,
+          'code': 'offer_already_pending',
+          'detail': 'A request already waits.',
+          'match_id': 44,
         },
         path: '/api/matches/propose',
       );
 
-      expect(error.code.raw, 'reward_below_minimum');
-      expect(error.intExtra('minimum_reward_eur_cents'), 800);
+      expect(error.code.raw, 'offer_already_pending');
+      expect(error.intExtra('match_id'), 44);
       expect(error.kind, ApiFailureKind.conflict);
     });
 
@@ -616,19 +616,19 @@ void main() {
   });
 
   group('delivery requests', () {
-    test('the proposed reward is intent, kept separate from a price', () {
+    test('the fixed traveler reward is read from the parcel payload', () {
       final request = DeliveryRequest.fromJson(const {
         'id': 55,
         'sender_id': 20,
         'status': 'open',
         'schema_version': 2,
-        'sender_proposed_reward_eur_cents': 3000,
+        'traveler_reward_eur_cents': 3000,
         'title': 'Laptop',
         'description': 'Boxed',
         'category': 'electronics',
       });
 
-      expect(request.senderProposedReward!.minorUnits, 3000);
+      expect(request.travelerReward!.minorUnits, 3000);
       expect(request.isV1, isTrue);
       expect(request.category, ItemCategory.electronics);
     });

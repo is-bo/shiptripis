@@ -232,7 +232,12 @@ def build_world(prefix: str = "l15") -> World:
     type(journey).objects.filter(pk=journey.pk).update(notes=instructions["journey.notes"])
     journey.refresh_from_db()
 
-    payment = PaymentAttempt.objects.filter(order__deal=deal).order_by("pk").first()
+    # FP: the posting payment funds the deal, so its capture is the deal's payment.
+    payment = (
+        PaymentAttempt.objects.filter(order__delivery_request_id=deal.delivery_request_id)
+        .order_by("pk")
+        .first()
+    )
     PaymentAttempt.objects.filter(pk=payment.pk).update(guest_email=GUEST_EMAIL)
     payment.refresh_from_db()
 

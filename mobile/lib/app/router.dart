@@ -89,7 +89,7 @@ import '../features/profile/profile_screen.dart';
 import '../features/profile/ratings_screen.dart';
 import '../features/reviews/reviews_screen.dart';
 import '../features/requests/boost_screen.dart';
-import '../features/requests/deposit_screen.dart';
+import '../features/requests/posting_payment_screen.dart';
 import '../features/requests/discovery_screen.dart';
 import '../features/requests/request_create_screen.dart';
 import '../features/requests/request_detail_screen.dart';
@@ -126,7 +126,7 @@ abstract final class Routes {
 
   static const requestCreate = 'request-create';
   static const requestDetail = 'request-detail';
-  static const requestDeposit = 'request-deposit';
+  static const requestPayment = 'request-payment';
   static const requestDiscovery = 'request-discovery';
   static const requestBoost = 'request-boost';
 
@@ -576,11 +576,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             RequestDetailScreen(requestId: _id(state, 'id')),
         routes: [
           GoRoute(
-            path: 'deposit',
-            name: Routes.requestDeposit,
+            path: 'payment',
+            name: Routes.requestPayment,
             parentNavigatorKey: rootNavigatorKey,
             builder: (context, state) =>
-                DepositScreen(requestId: _id(state, 'id')),
+                PostingPaymentScreen(requestId: _id(state, 'id')),
           ),
           GoRoute(
             path: 'discovery',
@@ -931,8 +931,8 @@ extension AppNavigation on BuildContext {
   void openRequest(int id) =>
       pushNamed(Routes.requestDetail, pathParameters: {'id': '$id'});
 
-  void openDeposit(int requestId) =>
-      pushNamed(Routes.requestDeposit, pathParameters: {'id': '$requestId'});
+  void openPostingPayment(int requestId) =>
+      pushNamed(Routes.requestPayment, pathParameters: {'id': '$requestId'});
 
   /// Find Travelers for one request. [focusJourneyId] puts one trip in focus:
   /// its card opens as soon as the list has it, or the server's reason for

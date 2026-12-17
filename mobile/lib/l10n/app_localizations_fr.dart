@@ -301,9 +301,6 @@ class LFr extends L {
       'Il ne reste plus assez de place sur ce trajet.';
 
   @override
-  String get staleRewardBelowMinimum => 'La rémunération minimale a changé.';
-
-  @override
   String get staleRouteChanged =>
       'Les détails du trajet ont changé. Nous avons actualisé le prix.';
 
@@ -377,31 +374,7 @@ class LFr extends L {
   String get moneyTotal => 'Total';
 
   @override
-  String get moneyDepositPaid => 'Acompte déjà payé';
-
-  @override
-  String get moneyDepositPaidFee =>
-      'Votre acompte (imputé sur les frais Wassla)';
-
-  @override
-  String moneyDepositFeeNotice(String currency) {
-    return 'Votre acompte a été payé en $currency, il est donc imputé sur les frais de service Wassla. Votre voyageur reçoit toujours son prix entier.';
-  }
-
-  @override
-  String moneyDepositRefundNotice(String amount, String currency) {
-    return '$amount de votre acompte ne sont pas utilisés. Ils vous sont remboursés en $currency une fois cette livraison entièrement payée.';
-  }
-
-  @override
-  String get moneyDepositRefundDzdNote =>
-      'Les remboursements en dinars sont envoyés par l’équipe Wassla.';
-
-  @override
-  String get moneyCurrencyEuros => 'euros';
-
-  @override
-  String get moneyCurrencyDinars => 'dinars';
+  String get moneyDepositPaid => 'Paiement de publication déjà payé';
 
   @override
   String get moneyRemainingToPay => 'Reste à payer';
@@ -421,7 +394,7 @@ class LFr extends L {
 
   @override
   String get moneyDepositNotExtra =>
-      'Ce montant est crédité sur votre paiement final. Ce n’est pas un frais supplémentaire.';
+      'Ce montant est déduit de votre paiement final. Ce n’est pas un frais supplémentaire.';
 
   @override
   String get moneyAmountCharged => 'Vous serez débité de';
@@ -504,7 +477,7 @@ class LFr extends L {
   String get deliveriesEmptyAwaitingBody => 'Rien n’attend votre action.';
 
   @override
-  String get requestStatusAwaitingDeposit => 'Acompte non payé';
+  String get requestStatusAwaitingDeposit => 'Paiement requis';
 
   @override
   String get requestStatusOpen => 'Recherche d’un voyageur';
@@ -748,47 +721,11 @@ class LFr extends L {
       'Votre première demande a été enregistrée. Ces modifications n’ont pas été appliquées. Consultez la demande initiale avant d’en publier une autre.';
 
   @override
-  String get depositTitle => 'Publiez votre demande';
-
-  @override
-  String get depositExplainer =>
-      'Payé maintenant pour publier votre demande. Crédité à 100 % sur votre paiement final.';
-
-  @override
-  String get depositAmount => 'Acompte';
-
-  @override
-  String get depositCreditedNote =>
-      'Il est crédité sur votre paiement final lorsqu’un voyageur accepte.';
-
-  @override
   String get depositRefundNote =>
-      'Si personne ne l’accepte, ou si vous annulez avant d’accepter une offre, il vous est intégralement remboursé.';
-
-  @override
-  String get depositGuidanceTitle => 'Repères pour l’acompte';
-
-  @override
-  String get depositSuggestedTotal => 'Total suggéré par Wassla';
-
-  @override
-  String get depositWholeAmount => 'Votre total pour cette livraison';
+      'Il est intégralement remboursé si personne ne prend votre colis ou si vous annulez avant qu’un voyageur accepte.';
 
   @override
   String get pricingUpdating => 'Mise à jour du prix';
-
-  @override
-  String get depositRecommended => 'Acompte recommandé';
-
-  @override
-  String get depositMinimumAllowed => 'Acompte minimum';
-
-  @override
-  String get depositGuidanceNote =>
-      'Wassla calcule l’acompte à partir du total suggéré et applique le minimum et le maximum en vigueur. Il sera déduit du paiement final : ce n’est pas un supplément.';
-
-  @override
-  String get depositPayAction => 'Payer l’acompte et publier';
 
   @override
   String get journeyTitle => 'Trajet';
@@ -1328,7 +1265,7 @@ class LFr extends L {
 
   @override
   String get findTravelersIneligibleAwaitingDeposit =>
-      'Payez le dépôt de publication pour publier cette demande.';
+      'Payez pour publier cette demande. Les voyageurs ne peuvent pas encore la voir.';
 
   @override
   String get findTravelersIneligibleAlreadyMatched =>
@@ -1428,48 +1365,7 @@ class LFr extends L {
   String get discoveryNoRatingsYet => 'Aucune évaluation pour le moment';
 
   @override
-  String get offerProposeTitle => 'Faire une offre';
-
-  @override
-  String get offerProposeExplainer =>
-      'Vous choisissez ce que le voyageur gagne. Les frais Wassla s’ajoutent à ce montant. Il peut accepter, refuser ou proposer un autre prix.';
-
-  @override
-  String get offerRewardLabel => 'Rémunération du voyageur';
-
-  @override
-  String get offerUseRecommended => 'Utiliser le montant suggéré';
-
-  @override
-  String get offerSend => 'Envoyer l’offre';
-
-  @override
-  String get offerSendCounter => 'Envoyer ce prix';
-
-  @override
-  String get offerCounter => 'Contre-offre';
-
-  @override
-  String get offerProposeAnotherPrice => 'Proposer un autre prix';
-
-  @override
-  String get offerRaise => 'Augmenter l’offre';
-
-  @override
-  String get offerRaiseTitle => 'Augmentez votre offre';
-
-  @override
-  String offerRaiseExplainer(String amount) {
-    return 'Vous avez proposé $amount. Une offre plus élevée la remplace et le voyageur est prévenu une seule fois.';
-  }
-
-  @override
-  String get offerSendHigher => 'Envoyer l’offre plus élevée';
-
-  @override
-  String offerMoreThan(String amount) {
-    return 'Proposez plus de $amount';
-  }
+  String get offerProposeTitle => 'Demande de transport';
 
   @override
   String offerLoweredBoost(String amount) {
@@ -1482,10 +1378,6 @@ class LFr extends L {
 
   @override
   String get notificationOfferTotalChanged => 'Vérifiez votre nouveau total';
-
-  @override
-  String get offerChooseDifferentPrice =>
-      'Saisissez un autre prix ou confirmez le nouveau total.';
 
   @override
   String get offerAccept => 'Accepter';
@@ -1506,14 +1398,6 @@ class LFr extends L {
   String get offerAwaitingYou => 'À vous de jouer';
 
   @override
-  String offerYouProposed(String amount) {
-    return 'Vous avez offert $amount';
-  }
-
-  @override
-  String get offerHistoryTitle => 'Historique des offres';
-
-  @override
   String get offerStatusPending => 'En attente';
 
   @override
@@ -1529,30 +1413,15 @@ class LFr extends L {
   String get offerStatusExpired => 'Expirée';
 
   @override
-  String get offerStatusSuperseded => 'Augmentée';
-
-  @override
   String get offerDeclineConfirmTitle => 'Refuser cette offre ?';
 
   @override
   String get offerDeclineConfirmBody =>
-      'L’autre partie sera informée. Vous pourrez encore négocier ensuite.';
-
-  @override
-  String get offerNoMoreOffers => 'Ne plus recevoir d’offres pour ce colis';
+      'L\'autre partie sera prévenue. Ce colis et ce trajet ne pourront plus être associés.';
 
   @override
   String get offerAcceptTravelerBody =>
-      'L’espace sur votre trajet est réservé dès que vous acceptez. L’expéditeur doit ensuite payer.';
-
-  @override
-  String get offerAcceptSenderBody =>
-      'Une fois que vous acceptez, il vous sera demandé de payer pour que la livraison démarre.';
-
-  @override
-  String offerAcceptSenderConfirmTitle(String amount) {
-    return 'Payer $amount pour cette livraison ?';
-  }
+      'La place sur votre trajet est réservée dès que vous acceptez.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1560,52 +1429,11 @@ class LFr extends L {
   }
 
   @override
-  String get offerCounterTravelerExplainer =>
-      'Choisissez le montant que vous recevrez pour cette livraison. Les frais Wassla s’ajoutent pour l’expéditeur : ils ne sont jamais retirés de votre montant. L’expéditeur peut accepter, refuser ou proposer un autre prix.';
-
-  @override
-  String get offerYourOfferTitle => 'Votre offre';
-
-  @override
-  String get offerTravelerCounterTitle => 'Contre-offre du voyageur';
-
-  @override
-  String get offerYourCounterTitle => 'Votre contre-offre';
-
-  @override
-  String get offerSenderOfferTitle => 'Offre de l’expéditeur';
-
-  @override
-  String offerYouWouldPay(String amount) {
-    return 'Vous paieriez $amount';
-  }
-
-  @override
-  String offerTravelerAsks(String amount) {
-    return 'Le voyageur demande $amount';
-  }
-
-  @override
-  String offerYouWouldReceive(String amount) {
-    return 'Vous recevriez $amount';
-  }
-
-  @override
-  String offerSenderOffers(String amount) {
-    return 'L’expéditeur propose $amount';
-  }
-
-  @override
-  String offerBelowMinimum(String amount) {
-    return 'Offrez au moins $amount';
-  }
-
-  @override
   String get offerPayoutCurrencyTitle => 'Choisissez comment être payé';
 
   @override
   String get offerPayoutCurrencyTraveler =>
-      'Avant d’accepter ou de proposer un prix, choisissez la devise dans laquelle vous voulez être payé. Vos coordonnées bancaires peuvent attendre.';
+      'Avant d’accepter, choisissez la devise dans laquelle vous voulez être payé. Vos coordonnées bancaires peuvent attendre.';
 
   @override
   String get offerChoosePayoutCurrency => 'Choisir la devise de versement';
@@ -1613,18 +1441,6 @@ class LFr extends L {
   @override
   String get offerCannotAcceptTitle =>
       'Cette offre ne peut pas encore être acceptée';
-
-  @override
-  String get offerPayoutCurrencySender =>
-      'Le voyageur n’a pas encore choisi comment être payé : ce prix ne peut donc pas être accepté. Réessayez un peu plus tard ou choisissez un autre voyageur.';
-
-  @override
-  String get offerFundingUnavailableSenderTitle =>
-      'Le paiement n’est pas possible pour ce voyageur pour le moment';
-
-  @override
-  String get offerFundingUnavailableSender =>
-      'Choisissez un autre voyageur, ou annulez votre demande pour récupérer votre acompte en entier.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -1639,10 +1455,10 @@ class LFr extends L {
       'Le colis ou le trajet a changé, et ils ne correspondent plus.';
 
   @override
-  String get offerEmptyTitle => 'Aucune offre pour le moment';
+  String get offerEmptyTitle => 'Aucune demande pour le moment';
 
   @override
-  String get offerEmptyBody => 'Lorsqu’une offre est faite, elle apparaît ici.';
+  String get offerEmptyBody => 'Une demande de transport s\'affichera ici.';
 
   @override
   String get paymentTitle => 'Paiement';
@@ -3091,17 +2907,6 @@ class LFr extends L {
   String get requestCategoryOther => 'Autre chose';
 
   @override
-  String get requestProposedReward => 'Ce que vous proposez de payer';
-
-  @override
-  String get requestProposedRewardHelp =>
-      'Un point de départ, pas un prix fixe. Les voyageurs peuvent l’accepter ou revenir avec un montant différent.';
-
-  @override
-  String get requestRewardIsIntent =>
-      'Voici ce que vous avez proposé. Le prix est fixé lorsqu’un voyageur accepte une offre.';
-
-  @override
   String get requestReviewTitle => 'Vérifiez tout cela';
 
   @override
@@ -3138,17 +2943,15 @@ class LFr extends L {
       'Vous n’avez encore fait de proposition à personne.';
 
   @override
-  String get requestNotPublishedTitle => 'Pas encore en ligne';
+  String get requestNotPublishedTitle =>
+      'Pas encore publié : payez pour publier';
 
   @override
   String get requestAwaitingDepositNotice =>
-      'Les voyageurs ne peuvent pas encore voir ceci. Payez l’acompte pour le publier.';
+      'Les voyageurs ne peuvent pas voir cette demande tant que le paiement complet n’est pas effectué.';
 
   @override
   String get requestFindTravelers => 'Trouver des voyageurs';
-
-  @override
-  String get requestPayDepositAction => 'Payer l’acompte';
 
   @override
   String get requestCancelAction => 'Annuler la demande';
@@ -3158,7 +2961,7 @@ class LFr extends L {
 
   @override
   String get requestCancelConfirmBody =>
-      'Elle ne sera plus visible pour les voyageurs. Tout acompte payé vous est remboursé.';
+      'Elle ne sera plus visible pour les voyageurs. Votre paiement complet, frais Wassla inclus, vous est remboursé.';
 
   @override
   String get requestCancelled => 'Demande annulée';
@@ -3194,41 +2997,14 @@ class LFr extends L {
       'Vous avez adressé cette demande à un seul voyageur. Personne d’autre ne peut la voir.';
 
   @override
-  String get depositNotRequiredTitle => 'Aucun acompte requis';
-
-  @override
-  String get depositNotRequiredBody =>
-      'Cette demande se publie sans acompte. Il n’y a rien à payer ici.';
-
-  @override
-  String get depositClampedMin =>
-      'C’est le plus petit acompte que nous acceptons.';
-
-  @override
-  String get depositClampedMax =>
-      'C’est le plus grand acompte que nous acceptons, quelle que soit la valeur du colis.';
-
-  @override
   String get discoveryProposeBlocked =>
       'Nous n’arrivons pas à déterminer quelle partie de ce trajet correspond à votre colis. Actualisez et réessayez.';
 
   @override
-  String get discoveryBreakdownNote =>
-      'Voici comment le montant suggéré est calculé. Proposez un montant différent et le total évoluera en conséquence.';
-
-  @override
-  String get discoveryProposalSent => 'Offre envoyée';
+  String get discoveryProposalSent => 'Demande envoyée';
 
   @override
   String get discoveryViewOffer => 'Voir l’offre';
-
-  @override
-  String get discoveryAnswerCounterOffer => 'Répondre à la contre-offre';
-
-  @override
-  String discoveryDeclinedCanOfferMore(String name, String amount) {
-    return '$name a refusé $amount. Vous pouvez proposer plus.';
-  }
 
   @override
   String get discoveryDeclinedChooseAnother =>
@@ -3236,11 +3012,7 @@ class LFr extends L {
 
   @override
   String get discoveryOfferAlreadyPending =>
-      'Vous avez déjà une offre en attente avec ce voyageur.';
-
-  @override
-  String get discoveryTravelerDeclined =>
-      'Ce voyageur n’accepte plus d’offres pour ce colis.';
+      'Vous avez déjà demandé à ce voyageur de transporter ce colis.';
 
   @override
   String get discoveryLegRangeMoved =>
@@ -4344,74 +4116,6 @@ class LFr extends L {
   String get routeBasisLive => 'Trajet en direct';
 
   @override
-  String get pricingMinimumLabel => 'Prix minimum';
-
-  @override
-  String get pricingRecommendedLabel => 'Prix recommandé';
-
-  @override
-  String get pricingYourOfferLabel => 'Votre offre';
-
-  @override
-  String get pricingBelowRecommended =>
-      'En dessous du montant recommandé — les voyageurs peuvent mettre plus de temps à accepter.';
-
-  @override
-  String get pricingCompetitive =>
-      'Offre compétitive — correspond plus rapidement avec les voyageurs.';
-
-  @override
-  String pricingBelowMinimumError(String amount) {
-    return 'L\'offre doit être d\'au moins $amount';
-  }
-
-  @override
-  String get pricingTravelerReceives => 'Le voyageur reçoit';
-
-  @override
-  String get pricingPlatformFee => 'Frais Wassla';
-
-  @override
-  String get pricingTotalSenderCost => 'Coût total expéditeur';
-
-  @override
-  String get pricingIncrementStep => 'Augmenter de 1 €';
-
-  @override
-  String get pricingDecrementStep => 'Diminuer de 1 €';
-
-  @override
-  String get depositSectionTitle => 'Acompte de publication';
-
-  @override
-  String depositPresetMin(String amount) {
-    return 'Minimum ($amount)';
-  }
-
-  @override
-  String depositPresetRecommended(String amount) {
-    return 'Recommandé ($amount)';
-  }
-
-  @override
-  String depositPresetFull(String amount) {
-    return 'Payer en totalité ($amount)';
-  }
-
-  @override
-  String get depositPresetCustom => 'Personnalisé';
-
-  @override
-  String get depositFullDepositNotice =>
-      'Votre montant actuel est intégralement réglé. Si vous augmentez la récompense ou le Boost plus tard, un solde supplémentaire pourra être dû.';
-
-  @override
-  String get depositRemainingBalance => 'Solde restant à la livraison';
-
-  @override
-  String get depositCustomAmountLabel => 'Montant d\'acompte personnalisé';
-
-  @override
   String get boostSectionTitle => 'Booster cette demande';
 
   @override
@@ -4576,7 +4280,7 @@ class LFr extends L {
       'Le partage n’est pas disponible pour le moment. Copiez plutôt le lien.';
 
   @override
-  String get guestPurposeDeposit => 'Acompte pour votre demande';
+  String get guestPurposeDeposit => 'Paiement pour votre demande';
 
   @override
   String get guestPurposeRemaining => 'Reste à payer pour la livraison';
@@ -4617,7 +4321,7 @@ class LFr extends L {
       'Le statut du paiement n’a pas pu être actualisé. Le dernier statut confirmé reste affiché.';
 
   @override
-  String get guestPayPurposeDeposit => 'Acompte pour une demande de livraison';
+  String get guestPayPurposeDeposit => 'Paiement pour une demande de livraison';
 
   @override
   String get guestPayPurposeDelivery => 'Paiement d’une livraison';
@@ -4627,7 +4331,7 @@ class LFr extends L {
 
   @override
   String get guestPayHandoff =>
-      'Vous finaliserez sur la page sécurisée de notre partenaire de paiement. Wassla ne voit jamais vos données de carte.';
+      'Vous finaliserez sur la page sécurisée de notre prestataire de paiement. Wassla ne voit jamais vos données de carte.';
 
   @override
   String get paymentSuccessAmountPaid => 'Montant payé';
@@ -4649,7 +4353,7 @@ class LFr extends L {
 
   @override
   String get boostAddsOnTop =>
-      'Le Boost s\'ajoute à la récompense de livraison que vous avez déjà proposée. Récompense de base + Boost, c\'est ce que le voyageur reçoit.';
+      'Le Boost s’ajoute au prix de livraison fixe. Le voyageur reçoit la récompense plus le Boost.';
 
   @override
   String get boostEstimateNotice =>
@@ -4710,34 +4414,16 @@ class LFr extends L {
       'Cette demande ne peut pas être mise en relation pour le moment.';
 
   @override
-  String get findTravelersPayDeposit => 'Payer l\'acompte';
+  String get findTravelersPayDeposit => 'Payer pour publier';
 
   @override
   String get findTravelersTrustTitle => 'Vérifications faites par Wassla';
-
-  @override
-  String get offerBaseRewardLabel => 'Récompense de base';
-
-  @override
-  String offerBoostAddedOnTop(String amount) {
-    return 'Votre Boost de $amount vient s’ajouter à ce montant.';
-  }
 
   @override
   String get deliveriesOpenOffersSection => 'Offres en cours';
 
   @override
   String get journeyPostNew => 'Publier un trajet';
-
-  @override
-  String depositBelowMinimum(String amount) {
-    return 'L\'acompte minimum est de $amount';
-  }
-
-  @override
-  String depositAboveMaximum(String amount) {
-    return 'C\'est plus que le montant total de $amount';
-  }
 
   @override
   String offerBoostIncludedTraveler(String amount) {
@@ -4747,16 +4433,6 @@ class LFr extends L {
   @override
   String offerBoostIncludedSender(String amount) {
     return 'Inclut votre Boost de $amount, fixé lorsque cette offre est acceptée. Modifier votre Boost avant cela met à jour cette offre.';
-  }
-
-  @override
-  String offerSenderBoostAddedOnTop(String amount) {
-    return 'Le Boost de l’expéditeur de $amount vient s’ajouter à ce montant.';
-  }
-
-  @override
-  String offerHistoryBaseReward(String title, String amount) {
-    return '$title : rémunération de base $amount';
   }
 
   @override
@@ -4807,15 +4483,7 @@ class LFr extends L {
   String get payResultRequestPublished => 'Votre demande est publiée';
 
   @override
-  String get payResultDepositNext =>
-      'Trouvez un voyageur qui va dans votre direction et envoyez-lui une offre.';
-
-  @override
   String get payResultPaidInFull => 'Payé intégralement';
-
-  @override
-  String get payResultDepositCoversTotal =>
-      'Cela couvre le total actuel de votre livraison. Si vous ajoutez un Boost ou augmentez la récompense plus tard, seule la différence serait à payer.';
 
   @override
   String get payResultPaidNow => 'Payé maintenant';
@@ -4856,11 +4524,7 @@ class LFr extends L {
 
   @override
   String get guestPayHandoffBody =>
-      'Finalisez le paiement sur la page sécurisée de notre partenaire. Elle vous indiquera le résultat, et la personne qui vous l’a demandé le verra dans Wassla.';
-
-  @override
-  String get payResultDepositCredited =>
-      'Cet acompte sera déduit du total de votre livraison lorsqu’un voyageur acceptera.';
+      'Finalisez le paiement sur la page sécurisée de notre prestataire de paiement. Elle vous indiquera le résultat, et la personne qui vous l’a demandé le verra dans Wassla.';
 
   @override
   String get alertsTitle => 'Alertes d\'itinéraire';
@@ -5821,123 +5485,9 @@ class LFr extends L {
   String get dealHandoverDropoff => 'Remise';
 
   @override
-  String get journeyPriceTitle => 'Votre prix';
-
-  @override
-  String get journeyPriceOptional => 'Facultatif';
-
-  @override
-  String get journeyPriceNote =>
-      'Les expéditeurs voient votre prix plus les frais de Wassla. Le minimum de Wassla pour chaque colis s\'applique toujours.';
-
-  @override
-  String get journeyPricePerKgLabel => 'Prix par kg';
-
-  @override
-  String get journeyPriceMinimumLabel => 'Minimum par colis';
-
-  @override
-  String get journeyPriceErrorBoth =>
-      'Remplissez les deux montants, ou laissez les deux vides.';
-
-  @override
-  String journeyPriceErrorMaximum(String amount) {
-    return '$amount au maximum.';
-  }
-
-  @override
-  String get journeyPriceErrorTooHigh =>
-      'Ce montant dépasse ce que Wassla autorise.';
-
-  @override
-  String get journeyPriceDisabled =>
-      'Fixer un prix n\'est pas disponible pour le moment.';
-
-  @override
-  String get journeyPriceNotEditable =>
-      'Le prix ne peut plus être modifié sur ce trajet.';
-
-  @override
-  String get journeyPriceNone =>
-      'Aucun prix défini. Les expéditeurs proposent leur propre montant.';
-
-  @override
-  String get journeyPriceSet => 'Fixer un prix';
-
-  @override
-  String get journeyPriceChange => 'Modifier';
-
-  @override
-  String get journeyPriceSave => 'Enregistrer le prix';
-
-  @override
-  String get journeyPriceRemove => 'Retirer le prix';
-
-  @override
-  String get journeyPriceSaved => 'Prix enregistré.';
-
-  @override
-  String get journeyPriceCleared => 'Prix retiré.';
-
-  @override
-  String get journeyPriceAppliesToNew =>
-      'Un nouveau prix s\'applique aux offres faites à partir de maintenant. Les offres et accords existants gardent le leur.';
-
-  @override
-  String journeyPricePerKgValue(String amount) {
-    return '$amount par kg';
-  }
-
-  @override
-  String journeyPriceMinimumValue(String amount) {
-    return 'Minimum $amount par colis';
-  }
-
-  @override
-  String tripPriceFrom(String perKg, String minimum) {
-    return 'à partir de $perKg par kg, minimum $minimum';
-  }
-
-  @override
-  String get findTravelersSortPrice => 'Prix le plus bas';
-
-  @override
-  String findTravelersListedPrice(String amount) {
-    return '$amount pour ce colis';
-  }
-
-  @override
   String findTravelersOfferSent(String amount) {
     return 'Offre envoyée · $amount';
   }
-
-  @override
-  String findTravelersCounterOffer(String amount) {
-    return 'Contre-offre · $amount';
-  }
-
-  @override
-  String findTravelersDeclinedAmount(String amount) {
-    return 'Refusée · $amount';
-  }
-
-  @override
-  String get offerListedLabel => 'Son prix pour ce colis';
-
-  @override
-  String offerSendListed(String amount) {
-    return 'Proposer $amount';
-  }
-
-  @override
-  String get offerDifferentAmount => 'Proposer un autre montant';
-
-  @override
-  String get offerBelowListedNote =>
-      'C\'est en dessous de son prix : le voyageur peut refuser ou contre-proposer.';
-
-  @override
-  String get offerUseListed => 'Utiliser son prix';
 
   @override
   String get trackingNumberLabel => 'Numéro de suivi';
@@ -6940,14 +6490,14 @@ class LFr extends L {
 
   @override
   String get offerExpiredBodySender =>
-      'Aucune réponse n’est arrivée à temps. Rien n’a été réservé ni débité, et votre colis reste ouvert aux autres voyageurs.';
+      'Aucune réponse n\'est arrivée à temps. Rien de plus n\'a été facturé et votre colis reste ouvert aux autres voyageurs.';
 
   @override
   String get offerExpiredBodyTraveler =>
       'Aucune réponse n’est arrivée à temps. Rien n’a été réservé ni débité. D’autres colis peuvent convenir à votre trajet.';
 
   @override
-  String get offerExpiredActionSender => 'Proposer à un autre voyageur';
+  String get offerExpiredActionSender => 'Demander à un autre voyageur';
 
   @override
   String get offerExpiredActionTraveler => 'Parcourir les colis';
@@ -6993,9 +6543,6 @@ class LFr extends L {
   }
 
   @override
-  String get reviewsOpenHint => 'Voir les avis';
-
-  @override
   String reviewsRatingA11y(String rating, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7005,9 +6552,6 @@ class LFr extends L {
     );
     return 'Noté $rating sur 5, $_temp0. Ouvre les avis.';
   }
-
-  @override
-  String get reviewsNewSummary => 'Pas encore d\'avis';
 
   @override
   String get reviewsEmptyTitle => 'Pas encore d\'avis';
@@ -7766,24 +7310,7 @@ class LFr extends L {
   }
 
   @override
-  String get updateParcelTitle => 'Mettre à jour votre colis pour ce trajet';
-
-  @override
-  String updateParcelDeliveryTo(String city) {
-    return 'Changer la livraison pour $city';
-  }
-
-  @override
-  String updateParcelPickupTo(String city) {
-    return 'Changer la remise pour $city';
-  }
-
-  @override
   String get updateParcelDates => 'Changer les dates de mon colis';
-
-  @override
-  String get updateParcelToFit =>
-      'Mettre à jour mon colis pour qu’il corresponde';
 
   @override
   String get updateParcelOffersNote =>
@@ -7791,7 +7318,7 @@ class LFr extends L {
 
   @override
   String get updateParcelMoneyNote =>
-      'Votre prix, votre acompte et votre Boost restent inchangés.';
+      'Votre prix et votre Boost restent inchangés.';
 
   @override
   String get updateParcelConfirm => 'Mettre à jour le colis';
@@ -7904,4 +7431,117 @@ class LFr extends L {
 
   @override
   String get homeNoDeliveriesYet => 'Aucune livraison en cours';
+
+  @override
+  String get postingPaymentTitle => 'Paiement requis';
+
+  @override
+  String get postingPaymentTotal => 'Votre total pour cette livraison';
+
+  @override
+  String get postingPaymentFullPriceNote =>
+      'C’est le prix complet, payé maintenant. Il est intégralement remboursé si personne ne prend votre colis ou si vous annulez avant qu’un voyageur accepte.';
+
+  @override
+  String get postingPaymentNoneTitle => 'Rien à payer';
+
+  @override
+  String get postingPaymentNoneBody =>
+      'Il n’y a aucun paiement à effectuer pour cette demande.';
+
+  @override
+  String postingPaymentPayAction(String amount) {
+    return 'Payer $amount pour publier';
+  }
+
+  @override
+  String get postingPaymentPayActionGeneric => 'Payer pour publier';
+
+  @override
+  String get pricingFixedPriceTitle => 'Votre prix fixe';
+
+  @override
+  String get pricingFixedPriceHelp =>
+      'Wassla calcule ce prix à partir de votre trajet et de votre colis. Il est fixé au moment du paiement.';
+
+  @override
+  String get requestTravelerReward => 'Récompense du voyageur';
+
+  @override
+  String get requestFixedPriceCaption =>
+      'C’est le prix fixe que vous avez payé lors de la publication. Votre voyageur le reçoit en entier.';
+
+  @override
+  String get requestDeadlinePassedTitle =>
+      'Aucun voyageur n’a pris votre colis avant la date limite';
+
+  @override
+  String requestDeadlineAutoRefund(String date) {
+    return 'Si vous ne choisissez pas, nous vous remboursons intégralement le $date';
+  }
+
+  @override
+  String get requestExtendDeadlineAction => 'Prolonger la date limite';
+
+  @override
+  String get requestFullRefundAction => 'Obtenir un remboursement intégral';
+
+  @override
+  String get requestRefundConfirmTitle => 'Obtenir un remboursement intégral ?';
+
+  @override
+  String requestRefundConfirmBody(String amount) {
+    return 'Le montant total, $amount frais Wassla inclus, vous est remboursé. Les remboursements par carte sont automatiques ; les remboursements en dinars sont envoyés par l’équipe Wassla.';
+  }
+
+  @override
+  String get payResultPaymentCoversTotal =>
+      'Cela couvre intégralement le prix de votre livraison. Un Boost ajouté plus tard est payé lorsqu’un voyageur accepte.';
+
+  @override
+  String get payResultPaymentNext =>
+      'Trouvez un voyageur qui va dans votre direction et demandez-lui de le transporter.';
+
+  @override
+  String get notificationParcelDeadlinePassed =>
+      'Aucun voyageur avant votre date limite. Prolongez-la ou obtenez un remboursement intégral.';
+
+  @override
+  String get boostPaidWhenAccepted => 'Payé lorsqu’un voyageur accepte';
+
+  @override
+  String get partialRouteFixedNotice =>
+      'Votre trajet est fixé par le prix que vous avez payé. Pour changer de ville, annulez pour un remboursement intégral et publiez une nouvelle demande.';
+
+  @override
+  String get offerPaymentCurrencyTitle =>
+      'Vous ne pouvez pas encore être payé dans cette devise';
+
+  @override
+  String get offerPaymentCurrencyTraveler =>
+      'Ce colis a été payé dans une devise dans laquelle vous ne pouvez pas encore être payé. Vous pourrez le transporter dès que vous pourrez être payé dans cette devise : ajoutez-la dans vos méthodes de versement.';
+
+  @override
+  String get offerPaymentCurrencySender =>
+      'Ce voyageur ne peut pas être payé dans la devise que vous avez utilisée. Choisissez un autre voyageur.';
+
+  @override
+  String offerSenderHeading(String name) {
+    return 'Votre demande à $name';
+  }
+
+  @override
+  String offerTravelerHeading(String name) {
+    return '$name vous demande de transporter un colis';
+  }
+
+  @override
+  String discoveryAskToCarry(String name) {
+    return 'Demander à $name de le transporter';
+  }
+
+  @override
+  String discoveryTheyReceive(String amount) {
+    return 'Le voyageur reçoit $amount';
+  }
 }

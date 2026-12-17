@@ -90,6 +90,25 @@ _PUSH_SPECS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
             "ar": ("تم إلغاء الطلب", "أُلغي طلب التوصيل."),
         },
     ),
+    "parcel.deadline_passed": (
+        "essential",
+        "deliveries",
+        "",
+        {
+            "en": (
+                "No traveler by your deadline",
+                "Extend your deadline or get a full refund.",
+            ),
+            "fr": (
+                "Aucun voyageur avant votre date limite",
+                "Prolongez votre date limite ou obtenez un remboursement complet.",
+            ),
+            "ar": (
+                "لم يتقدّم أي مسافر قبل موعدك النهائي",
+                "مدّد الموعد النهائي أو استرجع المبلغ كاملًا.",
+            ),
+        },
+    ),
     "offer.created": (
         "marketplace",
         "deliveries",
@@ -479,16 +498,6 @@ _STATUS_PUSH_COPY: dict[
         "en": ("Review your total", "The sender lowered the Boost. Open Wassla to review your new total."),
         "fr": ("Vérifiez votre total", "L’expéditeur a réduit le Boost. Ouvrez Wassla pour vérifier votre nouveau total."),
         "ar": ("راجع المبلغ الإجمالي", "خفّض المرسل قيمة التعزيز. افتح Wassla لمراجعة المبلغ الإجمالي الجديد."),
-    },
-    # O2: the sender raised their waiting offer. No amount and no place on the
-    # lock screen; the app reads them from the negotiation.
-    ("offer.updated", "raised"): {
-        "en": ("Offer raised", "The sender raised their offer. Open Wassla to review it."),
-        "fr": (
-            "Offre augmentée",
-            "L'expéditeur a augmenté son offre. Ouvrez Wassla pour la consulter.",
-        ),
-        "ar": ("تمت زيادة العرض", "رفع المُرسِل قيمة عرضه. افتح Wassla لمراجعته."),
     },
     ("kyc.status_changed", "approved"): {
         "en": ("Your KYC was approved", "You can now publish journeys."),

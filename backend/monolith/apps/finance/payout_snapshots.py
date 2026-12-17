@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import (
+    CREDITABLE_POSTING_STATUSES,
     PaymentAttempt,
     PaymentOrder,
     Payout,
@@ -60,9 +61,27 @@ def funding_attempt(order):
 
 
 SETTLEMENT_CURRENCY = {"stripe": "EUR", "chargily": "DZD"}
-PROVIDER_FOR_SETTLEMENT = {
-    currency: provider for provider, currency in SETTLEMENT_CURRENCY.items()
-}
+
+
+def posting_payment_currency(delivery_request_id: int) -> str | None:
+    """The currency the request's paid posting payment settled in.
+
+    Reads the same posting orders acceptance can credit, so a staff refund of
+    part of the payment never makes propose and acceptance disagree.
+    """
+    attempt = (
+        PaymentAttempt.objects.filter(
+            order__delivery_request_id=delivery_request_id,
+            order__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+            order__status__in=CREDITABLE_POSTING_STATUSES,
+            status=PaymentAttempt.Status.SUCCEEDED,
+            is_unapplied=False,
+            succeeded_at__isnull=False,
+        )
+        .order_by("-succeeded_at", "-pk")
+        .first()
+    )
+    return SETTLEMENT_CURRENCY.get(attempt.provider) if attempt else None
 
 
 def choose_method(methods, provider):
@@ -136,7 +155,12 @@ def order_methods(order, *, lock=False):
 
 
 def preflight(*, order, provider, mode, methods, sources, incoming=None):
-    """One decision for a new checkout, a prospective capture, or deposit credit."""
+    """One decision for a new checkout, a prospective capture, or posting-payment credit.
+
+    Every source must settle in the traveler's payout currency: a posting
+    payment in another currency is refused at acceptance (FP), and a later
+    checkout on the deal (a Boost) is only offered in that same currency.
+    """
     from .mode_safety import enforced, require_object_mode
     from .services import FundingRefused
 
@@ -159,29 +183,8 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None):
     credit_sources = [attempt for attempt in sources if attempt.order_id == order.credit_source_id]
     balance_sources = [attempt for attempt in sources if attempt.order_id == order.pk]
 
-    # P-1: a posting deposit captured in a currency this route does not settle
-    # may pay Wassla's fee and nothing more. Its capture still backs that
-    # credit in canonical cents, but it is not this route's funding: it is
-    # never checked against the route and never chosen as its FX source (a
-    # DZD route must not inherit a EUR deposit's rate). Credit past the fee --
-    # a same-currency full credit after the traveler switched currency -- is a
-    # route this balance cannot fund.
-    fee_ids = {
-        attempt.pk
-        for attempt in credit_sources
-        if SETTLEMENT_CURRENCY.get(attempt.provider) != method.currency
-    }
-    if fee_ids:
-        deal = getattr(order, "deal", None)
-        terms = getattr(deal, "terms", None) if deal is not None else None
-        if credit > (int(terms.platform_total_minor) if terms else 0):
-            raise FundingRefused(
-                "funding_route_unavailable",
-                "The existing payment cannot fund this route. Choose a compatible traveler or cancel and request a refund.",
-            )
-    matching_credit = [attempt for attempt in credit_sources if attempt.pk not in fee_ids]
     fx_source = (
-        (matching_credit or balance_sources or [incoming])[0]
+        (credit_sources or balance_sources or [incoming])[0]
         if method.currency == "DZD"
         else None
     )
@@ -193,7 +196,6 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None):
             not attempt.succeeded_at
             or not source_matches(attempt, currency=method.currency, mode=mode, rate=rate)
             for attempt in sources
-            if attempt.pk not in fee_ids
         )
         or incoming is not None and not source_matches(incoming, currency=method.currency, mode=mode, rate=rate)
     ):
@@ -208,7 +210,7 @@ def preflight(*, order, provider, mode, methods, sources, incoming=None):
             require_object_mode(version.stripe_account.provider_mode)
     if mode == "live" and method.currency == "DZD" and not settings.PAYOUT_DZD_EXECUTION_ENABLED:
         raise FundingRefused("funding_route_unavailable", "Manual DZD settlement is disabled for live funding.")
-    funding_source = incoming or (balance_sources or matching_credit or [None])[-1]
+    funding_source = incoming or (balance_sources or credit_sources or [None])[-1]
     return FundingRoute(method, funding_source, fx_source)
 
 

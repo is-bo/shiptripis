@@ -99,20 +99,22 @@ class ConfirmTests(TestCase):
         assert locks[attempt_lock].endswith("FOR NO KEY UPDATE")
 
     def test_a_deposit_credited_since_preview_is_refused_at_confirmation(self):
-        from apps.finance.services import ensure_posting_deposit_order
-        from apps.finance.tests.factories import build_scenario, pending_test_capture, reconcile_test_capture
+        from apps.finance.tests.factories import (
+            build_scenario,
+            pending_test_capture,
+            posting_order_for,
+            reconcile_test_capture,
+        )
 
         delivery = build_scenario(prefix="l16-stale", open_request=False)
-        deposit = ensure_posting_deposit_order(
-            delivery_request=delivery.delivery_request, chosen_amount_eur_cents=500
-        )
-        capture = pending_test_capture(deposit, provider="stripe")
+        posting = posting_order_for(delivery.delivery_request)
+        capture = pending_test_capture(posting, provider="stripe")
         assert reconcile_test_capture(capture) == "applied"
         change = self.prepare("refund.request", "payment", capture.pk,
                               {"amount_eur_cents": 250, "refund_reason": "admin"})
         delivery.delivery_request.refresh_from_db()
-        delivery.accept(reward_eur_cents=3200)
-        assert delivery.balance_order().credited_eur_cents == 500
+        delivery.accept()
+        assert delivery.balance_order().credited_eur_cents == posting.amount_eur_cents
         confirm(self.console, change)
         change.refresh_from_db()
         assert change.status == PreparedAction.Status.FAILED

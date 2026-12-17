@@ -19,7 +19,7 @@ from __future__ import annotations
 import pytest
 
 from django.db import connection
-from django.test import Client, TestCase
+from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -29,8 +29,9 @@ from apps.deals.route import funded_route
 from apps.matching.v1_services import accept_offer
 from apps.matching.tests.test_phase8dr_offer_locks import CanonicalOfferFixture
 
-from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
+from apps.finance.tests.factories import ready_for_test_eur
 from apps.deals.tests.phase4_factories import enable_mock_rail
+from apps.parcels.models import DeliveryRequest
 
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -53,12 +54,6 @@ class CanonicalFundedRouteTests(CanonicalOfferFixture, TestCase):
         ready_for_test_eur(self.traveler)
         offer = self.propose()
         self.deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
-        from apps.finance.models import PaymentOrder
-
-        order = PaymentOrder.objects.get(
-            deal=self.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
-        )
-        pay_order_with_mock(Client(), order)
         self.deal.refresh_from_db()
         assert self.deal.status == Deal.Status.FUNDED, self.deal.status
 
@@ -184,14 +179,6 @@ class ReadCostTests(CanonicalOfferFixture, TestCase):
         ready_for_test_eur(self.traveler)
         offer = self.propose()
         self.deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
-        from apps.finance.models import PaymentOrder
-
-        pay_order_with_mock(
-            Client(),
-            PaymentOrder.objects.get(
-                deal=self.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
-            ),
-        )
         self.deal.refresh_from_db()
 
     def measure(self, client, path):
@@ -255,6 +242,9 @@ class ReadCostTests(CanonicalOfferFixture, TestCase):
             )
         )
         fresh = self._request(self.paris, self.jijel, title="Discovery")
+        fresh = DeliveryRequest.objects.select_related(
+            "pickup_place", "delivery_place", "sender"
+        ).get(pk=fresh.pk)
 
         def scan():
             with CaptureQueriesContext(connection) as captured:

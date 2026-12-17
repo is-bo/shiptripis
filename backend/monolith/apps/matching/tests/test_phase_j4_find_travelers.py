@@ -12,6 +12,8 @@ that is the shape every journey has: legs described by
 
 from __future__ import annotations
 
+import pytest
+
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
@@ -31,7 +33,6 @@ from apps.matching.find_travelers import (
     ROUTE_FIT_EXCELLENT,
     ROUTE_FIT_GOOD,
     SORT_BEST_MATCH,
-    SORT_LISTED_PRICE,
     SORT_SOONEST_DEPARTURE,
     STATE_NO_CANDIDATES,
     STATE_REQUEST_INELIGIBLE,
@@ -58,6 +59,9 @@ def client_for(user) -> APIClient:
     client = APIClient()
     client.force_authenticate(user=user)
     return client
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class FindTravelersFixture(CanonicalOfferFixture):
@@ -746,9 +750,6 @@ class LifecycleTests(FindTravelersFixture, TestCase):
                 "journey_id": target["journey_id"],
                 "start_leg_id": target["start_leg_id"],
                 "end_leg_id": target["end_leg_id"],
-                "traveler_reward_eur_cents": row["economics"][
-                    "recommended_reward_eur_cents"
-                ],
             },
             format="json",
         )
@@ -873,7 +874,7 @@ class PageTests(FindTravelersFixture, TestCase):
             leg.depart_at -= timedelta(hours=6)
             leg.arrive_at -= timedelta(hours=6)
             leg.save(update_fields=["depart_at", "arrive_at"])
-        for sort in (SORT_BEST_MATCH, SORT_SOONEST_DEPARTURE, SORT_LISTED_PRICE):
+        for sort in (SORT_BEST_MATCH, SORT_SOONEST_DEPARTURE):
             with self.subTest(sort=sort):
                 payload = self.page(sort=sort, limit=1)
                 self.assertEqual(payload["page"]["total"], 2)
@@ -908,7 +909,9 @@ class PageTests(FindTravelersFixture, TestCase):
         self.assertEqual([row.journey.pk for row in self.candidates()], [self.journey.pk])
 
     def test_an_unknown_sort_is_refused_rather_than_guessed(self):
-        self.assertEqual(self.get(sort="cheapest").status_code, 400)
+        for sort in ("cheapest", "listed_price"):
+            with self.subTest(sort=sort):
+                self.assertEqual(self.get(sort=sort).status_code, 400)
 
     def test_the_request_block_is_sent_once_not_once_per_row(self):
         self._extra(3)
@@ -942,24 +945,13 @@ class PageTests(FindTravelersFixture, TestCase):
             },
         )
 
-    def test_a_row_carries_the_four_numbers_the_propose_sheet_renders(self):
-        economics = self.page()["results"][0]["economics"]
-        self.assertEqual(economics["currency"], "EUR")
-        self.assertIsNotNone(economics["minimum_reward_eur_cents"])
-        self.assertIsNotNone(economics["recommended_reward_eur_cents"])
-        # L4A added `listed`, the traveler's price for this parcel; this
-        # journey has none, so it is null (apps/matching/tests/test_l4a_pricing.py).
-        self.assertIsNone(economics["listed"])
+    def test_a_row_carries_no_price_to_choose(self):
+        page = self.page()
+        self.assertNotIn("economics", page["results"][0])
+        # The sender's own fixed reward and boost travel on the request block.
         self.assertEqual(
-            set(economics),
-            {
-                "currency",
-                "minimum_reward_eur_cents",
-                "minimum_economics",
-                "recommended_reward_eur_cents",
-                "recommended_economics",
-                "listed",
-            },
+            page["request"]["chosen_reward_eur_cents"],
+            self.request.traveler_reward_eur_cents,
         )
 
 
@@ -1162,7 +1154,6 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
                 "primary_mode",
                 "match_reasons",
                 "caveats",
-                "economics",
                 "parcel_update",
                 "proposal",
                 "negotiation",

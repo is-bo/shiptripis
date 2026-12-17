@@ -49,21 +49,21 @@ from django.utils import timezone
 from apps.core import channels, redis_bus
 from apps.core.event_resources import payment_resources
 from apps.core.business_settings import NoActiveBusinessSettings, calculate_offer_economics
-from apps.core.financial_locks import lock_payment_order_aggregate, lock_request_graph
+from apps.core.models import BusinessSettingsVersion
+from apps.core.financial_locks import lock_payment_order_aggregate
 from apps.deals.models import Deal
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 from . import ledger
 from .money import (
     CURRENCY_EXPONENTS,
-    clamp,
     convert_eur_cents,
     format_minor,
     format_rate,
-    percentage_of,
     require_positive_cents,
 )
 from .models import (
+    CREDITABLE_POSTING_STATUSES,
     HELD_PAYMENT,
     LIVE_CHECKOUT,
     OUTSTANDING,
@@ -80,10 +80,8 @@ from .models import (
 )
 from .policy import InvalidPaymentPolicy, Phase3Policy, phase3_policy
 from .payout_snapshots import (
-    PROVIDER_FOR_SETTLEMENT,
     FundingRoute,
     applied_sources,
-    choose_method,
     create_snapshot,
     order_methods,
     preflight,
@@ -212,12 +210,10 @@ class NothingOutstanding(FinanceError):
     code = "nothing_outstanding"
 
 
-class DepositNotRequired(FinanceError):
-    code = "deposit_not_required"
+class PostingPaymentMissing(FinanceError):
+    """The request has no paid posting payment whose price can be offered."""
 
-
-class RequestNotDepositable(FinanceError):
-    code = "request_not_depositable"
+    code = "posting_payment_missing"
 
 
 class GuestLinkInvalid(FinanceError):
@@ -303,67 +299,6 @@ class PayoutNotReleasable(FinanceError):
 
 
 # --- results -----------------------------------------------------------------
-
-
-@dataclass(frozen=True, slots=True)
-class DepositQuote:
-    """The recommended posting deposit and the band a sender may choose in.
-
-    Three numbers, and they are not the same number:
-
-    ``amount_eur_cents``
-        What Waçla recommends: a tenth of the recommended sender total,
-        clamped into the recommendation band. It is the default, never a limit.
-    ``min_eur_cents``
-        The floor under a deposit the sender chooses. Enforced.
-    ``max_eur_cents``
-        The upper clamp on the *recommendation*, not on a chosen deposit. A
-        sender may deliberately pre-pay more than this.
-
-    ``maximum_chosen_eur_cents`` is the only real ceiling -- the obligation the
-    deposit is being paid against -- and it is filled in where the request's own
-    chosen reward and Boost are known.
-    """
-
-    amount_eur_cents: int
-    percent_bps: int
-    min_eur_cents: int
-    max_eur_cents: int
-    estimated_sender_total_eur_cents: int
-    clamped: str  # "" | "min" | "max"
-    inputs: dict
-    chosen_eur_cents: int | None = None
-    maximum_chosen_eur_cents: int | None = None
-
-    def as_dict(self) -> dict:
-        recommended = int(
-            self.inputs.get("recommended_deposit_eur_cents", self.amount_eur_cents)
-        )
-        return {
-            "amount_eur_cents": self.amount_eur_cents,
-            "currency": "EUR",
-            "percent_bps": self.percent_bps,
-            "min_eur_cents": self.min_eur_cents,
-            "max_eur_cents": self.max_eur_cents,
-            "estimated_sender_total_eur_cents": self.estimated_sender_total_eur_cents,
-            "clamped": self.clamped,
-            # J2 names the three values apart, so no client has to infer which
-            # of the numbers above is the default and which is the limit.
-            "recommended_eur_cents": recommended,
-            "minimum_eur_cents": self.min_eur_cents,
-            "maximum_eur_cents": self.maximum_chosen_eur_cents,
-            "chosen_eur_cents": self.chosen_eur_cents,
-            "is_flexible": True,
-        }
-
-    def with_bounds(
-        self, *, chosen_eur_cents: int | None, maximum_chosen_eur_cents: int | None
-    ) -> "DepositQuote":
-        return replace(
-            self,
-            chosen_eur_cents=chosen_eur_cents,
-            maximum_chosen_eur_cents=maximum_chosen_eur_cents,
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -632,294 +567,24 @@ def _checkout_urls(order: PaymentOrder, provider: str) -> tuple[str, str, str]:
 # --- posting deposit ---------------------------------------------------------
 
 
-def quote_posting_deposit(
-    *,
-    delivery_request: DeliveryRequest,
-    policy: Phase3Policy | None = None,
-) -> DepositQuote:
-    """Compute the recommended posting deposit, and the band around it.
-
-    `recommended = clamp(percent_bps of the recommended sender total, min, max)`.
-
-    At posting time no journey is chosen, so there is no matched sub-route to
-    price against. `apps.matching.posting_pricing` supplies the route-free lower
-    bound -- the request's own straight-line pickup to delivery distance with no
-    detour and no urgency premium -- which is the conservative reading: a real
-    matched route is at least this long, so the recommendation never exceeds a
-    tenth of what the sender will actually owe.
-
-    The recommendation is built on the *recommended* sender total, not on the
-    sender's own chosen reward and deliberately not on their Boost. Boost is
-    optional extra reward; letting it move the default deposit would make a
-    suggestion the sender has not touched jump every time they nudge a slider.
-
-    ``minimum_eur_cents`` in the returned quote is the floor under a deposit the
-    sender chooses for themselves, which is a different number from the
-    recommendation's own lower clamp and is allowed to be smaller than it. There
-    is no corresponding ceiling: the only cap on a chosen deposit is the
-    obligation it is pre-paying, and that is checked where the order is created.
-
-    The whole computation is server-side and its inputs are snapshotted onto the
-    order, so a later settings change cannot alter what was charged.
-    """
-
-    from apps.matching.posting_pricing import quote_posting_price
-    from apps.matching.pricing import PricingError
-
-    policy = policy or phase3_policy()
-
-    try:
-        price = quote_posting_price(
-            delivery_request=delivery_request,
-            chosen_reward_eur_cents=delivery_request.traveler_reward_eur_cents,
-            settings_version=policy.settings_version,
-        )
-    except PricingError as exc:
-        raise RequestNotDepositable(str(exc)) from exc
-
-    sender_total = int(price.recommended_economics["sender_total_minor"])
-
-    deposit_policy = policy.posting_deposit
-    raw = percentage_of(sender_total, bps=deposit_policy.percent_bps)
-    amount = clamp(
-        raw,
-        minimum=deposit_policy.min_eur_cents,
-        maximum=deposit_policy.max_eur_cents,
-    )
-    clamped = ""
-    if raw < deposit_policy.min_eur_cents:
-        clamped = "min"
-    elif raw > deposit_policy.max_eur_cents:
-        clamped = "max"
-
-    return DepositQuote(
-        amount_eur_cents=amount,
-        percent_bps=deposit_policy.percent_bps,
-        min_eur_cents=deposit_policy.chosen_min_eur_cents,
-        max_eur_cents=deposit_policy.max_eur_cents,
-        estimated_sender_total_eur_cents=sender_total,
-        clamped=clamped,
-        inputs={
-            "estimate_method": price.estimate.method,
-            "estimate_distance_meters": price.estimate.distance_meters,
-            "recommended_reward_eur_cents": price.recommended_reward_eur_cents,
-            "recommended_sender_total_eur_cents": sender_total,
-            "raw_percentage_eur_cents": raw,
-            "clamped": clamped,
-            # J2. The recommendation is `amount_eur_cents`; these two describe
-            # what the sender may choose instead of it.
-            "recommended_deposit_eur_cents": amount,
-            "recommendation_min_eur_cents": deposit_policy.min_eur_cents,
-            "recommendation_max_eur_cents": deposit_policy.max_eur_cents,
-            "chosen_min_eur_cents": deposit_policy.chosen_min_eur_cents,
-            "minimum_reward_eur_cents": price.minimum_reward_eur_cents,
-        },
-    )
-
-
-def deposit_quote_payload(
-    *,
-    delivery_request: DeliveryRequest,
-    order: PaymentOrder | None,
-    policy: Phase3Policy | None = None,
-) -> dict:
-    """The deposit quote a sender sees: recommendation, floor and real ceiling.
-
-    An existing order is answered from its own frozen snapshot, so what somebody
-    was charged is never restated by a later settings revision. The obligation
-    ceiling is recomputed live, because it moves with the sender's chosen reward
-    and their Boost, and it is a limit on what they may *still* do rather than a
-    record of what they did.
-    """
-
-    policy = policy or phase3_policy()
-    if order is not None:
-        quote = posting_deposit_quote_from_order(order)
-    else:
-        quote = quote_posting_deposit(delivery_request=delivery_request, policy=policy)
-    try:
-        maximum = maximum_chosen_deposit(
-            delivery_request=delivery_request, policy=policy
-        )
-    except FinanceError:
-        maximum = None
-    return quote.with_bounds(
-        chosen_eur_cents=int(order.amount_eur_cents) if order is not None else None,
-        maximum_chosen_eur_cents=maximum,
-    ).as_dict()
-
-
-def maximum_chosen_deposit(
-    *,
-    delivery_request: DeliveryRequest,
-    policy: Phase3Policy,
-) -> int:
-    """The largest deposit this request's sender may pre-pay.
-
-    A deposit is money paid early against an obligation, so it can never exceed
-    that obligation: the sender's own chosen reward, its commission, and -- when
-    they have set one -- their Boost with its own commission. Pre-paying more
-    than the total would leave a credit with nothing to discharge, which is a
-    refund pretending to be a deposit.
-
-    The sender's chosen reward is the right basis here rather than the
-    recommendation, because the obligation they will actually owe is built from
-    what they chose.
-    """
-
-    from apps.matching.request_economics import project_request_terms
-
-    chosen = int(delivery_request.traveler_reward_eur_cents or 0)
-    if chosen <= 0:
-        raise RequestNotDepositable("The request has no chosen reward.")
-    economics = calculate_offer_economics(chosen, policy.settings_version)
-    boost = int(getattr(delivery_request, "boost_eur_cents", 0) or 0)
-    try:
-        # J6.3: the same terms row the pricing quote, the Offer projection and
-        # acceptance build, so the ceiling is the total the sender is shown.
-        terms = project_request_terms(
-            economics=economics, boost_intent_eur_cents=boost
-        )
-    except Exception:  # noqa: BLE001 - a bad revision must not raise the cap
-        return int(economics["sender_total_minor"]) + boost
-    return terms.sender_total_with_boost_minor
-
-
-def posting_deposit_quote_from_order(order: PaymentOrder) -> DepositQuote:
-    """Rebuild the guidance from the immutable order snapshot, not live policy.
-
-    This is what makes a historical deposit explain itself: the recommendation,
-    the band and the sender's own choice are read back from what was frozen when
-    the obligation was created, so a later settings revision cannot restate what
-    somebody was charged.
-    """
-
-    snapshot = dict(order.terms_snapshot or {})
-    deposit = snapshot.get("payments", {}).get("posting_deposit", {})
-    inputs = snapshot.get("posting_deposit_inputs", {})
-    try:
-        sender_total = int(inputs["recommended_sender_total_eur_cents"])
-        percent_bps = int(deposit["percent_bps"])
-        recommendation_min = int(deposit["min_eur_cents"])
-        maximum = int(deposit["max_eur_cents"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise RequestNotDepositable(
-            "This deposit order has no reproducible guidance snapshot."
-        ) from exc
-    # Orders created before J2 carry no chosen floor; theirs was the
-    # recommendation floor, which is what they were actually held to.
-    minimum = int(inputs.get("chosen_min_eur_cents", recommendation_min))
-    chosen = int(order.amount_eur_cents)
-    recommended = int(inputs.get("recommended_deposit_eur_cents", chosen))
-    obligation = inputs.get("remaining_after_deposit_eur_cents")
-    return DepositQuote(
-        amount_eur_cents=recommended,
-        percent_bps=percent_bps,
-        min_eur_cents=minimum,
-        max_eur_cents=maximum,
-        estimated_sender_total_eur_cents=sender_total,
-        clamped=str(inputs.get("clamped", "")),
-        inputs=dict(inputs),
-        chosen_eur_cents=chosen,
-        maximum_chosen_eur_cents=(
-            chosen + int(obligation) if isinstance(obligation, int) else None
-        ),
-    )
-
-
-class DepositAmountInvalid(FinanceError):
-    """The sender chose a deposit outside what this request permits."""
-
-    code = "deposit_amount_invalid"
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        minimum_eur_cents: int,
-        maximum_eur_cents: int,
-        code: str | None = None,
-    ):
-        super().__init__(message)
-        if code:
-            self.code = code
-        self.minimum_eur_cents = int(minimum_eur_cents)
-        self.maximum_eur_cents = int(maximum_eur_cents)
-
-    def details(self) -> dict:
-        return {
-            "minimum_eur_cents": self.minimum_eur_cents,
-            "maximum_eur_cents": self.maximum_eur_cents,
-        }
-
-
-class DepositCheckoutInProgress(FinanceError):
-    """A checkout is open for the current amount, so it cannot be repriced."""
-
-    code = "deposit_checkout_in_progress"
-
-
 @transaction.atomic
-def ensure_posting_deposit_order(
-    *,
-    delivery_request: DeliveryRequest,
-    policy: Phase3Policy | None = None,
-    chosen_amount_eur_cents: int | None = None,
-) -> PaymentOrder:
-    """Create, return, or reprice the posting-deposit obligation for a request.
+def ensure_posting_deposit_order(*, delivery_request: DeliveryRequest, price) -> PaymentOrder:
+    """Create, or return, the request's posting payment order. Idempotent.
 
-    Idempotent: the partial unique index guarantees at most one live deposit
-    order per request, so a retried creation returns the existing row rather
-    than pricing a second deposit.
+    Since the fixed price (FP, 2026-12-17) the "posting deposit" is the full
+    amount: the traveler's fixed reward plus Wassla's fee, paid before the
+    request is published. `price` is the `PostingPriceQuote` the request was
+    created with, so the amount charged and the price shown are one computation;
+    it is frozen on the order and every later offer is checked against it.
 
-    `chosen_amount_eur_cents` is the sender's own figure (J2). It is bounded
-    below by `posting_deposit.chosen_min_eur_cents` and above by the obligation
-    it is pre-paying -- nothing else. The EUR 7 recommendation clamp is not a
-    limit on it: a sender who wants to pre-pay half the delivery may.
-
-    Repricing an existing order is allowed only while it is untouched: pending,
-    nothing captured, nothing credited, and no checkout attempt open. The open
-    attempt is the important one -- the provider was asked for a specific
-    amount, and changing the obligation underneath it would either collect the
-    wrong number or strand a session the sender is looking at.
+    The partial unique index guarantees at most one live posting order per
+    request, so a retried creation returns the existing row.
     """
 
-    policy = policy or phase3_policy()
-    if not policy.deposit_required:
-        raise DepositNotRequired(
-            "The platform is in after-acceptance payment timing mode."
-        )
-    # A request that left `awaiting_deposit` was published, cancelled or
-    # expired; none of those takes a new deposit.
-    request_row = lock_request_graph(
-        delivery_request.pk, include_negotiation=False
-    ).request
-    if request_row.status != ParcelRequest.Status.AWAITING_DEPOSIT:
-        raise OrderNotCollectable("This parcel no longer takes a deposit.")
-
-    quote = quote_posting_deposit(delivery_request=delivery_request, policy=policy)
-    amount = quote.amount_eur_cents
-    if chosen_amount_eur_cents is not None:
-        minimum = int(policy.posting_deposit.chosen_min_eur_cents)
-        maximum = maximum_chosen_deposit(
-            delivery_request=delivery_request, policy=policy
-        )
-        amount = int(chosen_amount_eur_cents)
-        if amount < minimum:
-            raise DepositAmountInvalid(
-                "That deposit is below the minimum.",
-                minimum_eur_cents=minimum,
-                maximum_eur_cents=maximum,
-                code="deposit_below_minimum",
-            )
-        if amount > maximum:
-            raise DepositAmountInvalid(
-                "A deposit cannot exceed the amount it is paid against.",
-                minimum_eur_cents=minimum,
-                maximum_eur_cents=maximum,
-                code="deposit_above_obligation",
-            )
-
+    if int(price.traveler_reward_eur_cents) != int(
+        delivery_request.traveler_reward_eur_cents or 0
+    ):
+        raise PostingPaymentMissing("The request's price does not match its quote.")
     existing = (
         PaymentOrder.objects.select_for_update(no_key=True)
         .filter(
@@ -929,72 +594,66 @@ def ensure_posting_deposit_order(
         .exclude(status=PaymentOrder.Status.CANCELLED)
         .first()
     )
-    snapshot = policy.snapshot()
-    snapshot["posting_deposit_inputs"] = {
-        **quote.inputs,
-        "chosen_deposit_eur_cents": amount,
-        "chosen_by_sender": chosen_amount_eur_cents is not None,
-        "chosen_reward_eur_cents": int(
-            delivery_request.traveler_reward_eur_cents or 0
-        ),
-        "boost_eur_cents": int(getattr(delivery_request, "boost_eur_cents", 0) or 0),
-        "remaining_after_deposit_eur_cents": max(
-            0,
-            maximum_chosen_deposit(delivery_request=delivery_request, policy=policy)
-            - amount,
-        ),
-    }
     if existing is not None:
-        if int(existing.amount_eur_cents) == amount:
-            return existing
-        if chosen_amount_eur_cents is None:
-            # A recomputed recommendation never silently reprices an obligation
-            # the sender already has in front of them.
-            return existing
-        if (
-            existing.status != PaymentOrder.Status.PENDING
-            or int(existing.paid_eur_cents) > 0
-            or int(existing.credited_eur_cents) > 0
-        ):
-            raise OrderNotCollectable(
-                "This deposit can no longer be changed.",
-                order_status=existing.status,
-            )
-        if PaymentAttempt.objects.filter(
-            order_id=existing.pk, status__in=PaymentAttempt.OPEN_STATUSES
-        ).exists():
-            raise DepositCheckoutInProgress(
-                "Finish or abandon the open checkout before changing the deposit."
-            )
-        existing.amount_eur_cents = amount
-        existing.business_settings_version = policy.settings_version
-        existing.terms_snapshot = snapshot
-        existing.save(
-            update_fields=[
-                "amount_eur_cents",
-                "business_settings_version",
-                "terms_snapshot",
-                "updated_at",
-            ]
-        )
         return existing
-
+    settings_version = BusinessSettingsVersion.objects.get(
+        version=price.business_settings_version
+    )
+    policy = Phase3Policy.from_settings(settings_version)
+    snapshot = policy.snapshot()
+    snapshot["posting_price"] = price.as_dict()
     return PaymentOrder.objects.create(
         owner_id=delivery_request.sender_id,
         purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-        amount_eur_cents=amount,
+        amount_eur_cents=price.sender_total_eur_cents,
         delivery_request_id=delivery_request.pk,
-        business_settings_version=policy.settings_version,
+        business_settings_version=settings_version,
         terms_snapshot=snapshot,
     )
 
 
-def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None:
-    """Move a deposited request from awaiting_deposit to open, once.
+def posting_price_payload(order: PaymentOrder) -> dict:
+    """The fixed price frozen on a posting order, as the sender was shown it."""
 
-    Publication is the *effect* of a paid deposit, never a client assertion.
-    The scheduled expiry refund is armed in the same transaction, so a request
-    can never become publicly discoverable without its refund obligation also
+    return dict((order.terms_snapshot or {}).get("posting_price") or {})
+
+
+def posting_payment_economics(delivery_request: DeliveryRequest) -> dict:
+    """The offer economics of a request: exactly what its sender paid for.
+
+    Recomputed from the posting order's own settings revision, never the active
+    one, and checked against the amount the order charged. A later commission
+    change therefore cannot make an offer, or the deal it becomes, differ by a
+    cent from the payment that funds it.
+    """
+
+    order = (
+        PaymentOrder.objects.filter(
+            delivery_request_id=delivery_request.pk,
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+            status__in=CREDITABLE_POSTING_STATUSES,
+        )
+        .select_related("business_settings_version")
+        .first()
+    )
+    reward = int(delivery_request.traveler_reward_eur_cents or 0)
+    if order is None or reward <= 0:
+        raise PostingPaymentMissing("This parcel has no paid posting payment.")
+    economics = calculate_offer_economics(reward, order.business_settings_version)
+    if int(economics["sender_total_minor"]) != int(order.amount_eur_cents):
+        raise PostingPaymentMissing(
+            "The posting payment does not match the parcel's price."
+        )
+    return economics
+
+
+def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None:
+    """Move a paid request from awaiting_deposit to open, once.
+
+    Publication is the *effect* of a paid posting payment, never a client
+    assertion. The deadline job is armed in the same transaction, so a request
+    can never become publicly discoverable without its expiry obligation (the
+    sender's extend-or-refund choice, then the automatic full refund) also
     existing in the database.
     """
 
@@ -1016,15 +675,10 @@ def _publish_request_after_deposit(order: PaymentOrder, *, at: datetime) -> None
     delivery = DeliveryRequest.objects.filter(pk=order.delivery_request_id).first()
     deadline = getattr(delivery, "deadline_at", None)
     if deadline is not None:
-        policy_grace = 0
-        snapshot = order.terms_snapshot.get("payments", {})
-        deposit_policy = snapshot.get("posting_deposit", {})
-        if isinstance(deposit_policy.get("expiry_grace_seconds"), int):
-            policy_grace = int(deposit_policy["expiry_grace_seconds"])
         schedule_job(
             kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND,
             key=f"deposit_expiry_refund:request:{order.delivery_request_id}",
-            run_at=deadline + timedelta(seconds=policy_grace),
+            run_at=deadline,
             payload={"delivery_request_id": order.delivery_request_id},
         )
 
@@ -1109,11 +763,7 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
             owner_id=order.owner_id,
             delivery_request_id=order.delivery_request_id,
             purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            status__in=(
-                PaymentOrder.Status.PAID,
-                PaymentOrder.Status.REFUND_PENDING,
-                PaymentOrder.Status.PARTIALLY_REFUNDED,
-            ),
+            status__in=CREDITABLE_POSTING_STATUSES,
         )
         .exclude(pk__in=already_credited)
         .first()
@@ -1129,27 +779,21 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         (attempt for attempt in sources if attempt.order_id == deposit.pk), None
     )
     if deposit_attempt is None:
-        raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
+        raise FundingRefused("funding_route_unavailable", "The posting payment has no verified payment source.")
 
     methods = order_methods(order, lock=True)
-    provider = deposit_attempt.provider
-    limit = order.amount_eur_cents
-    if choose_method(methods, provider) is None:
-        # A different currency can only cover fees. Validate the traveler's rail.
-        enabled = next((method for method in methods if method.enabled), None)
-        provider = PROVIDER_FOR_SETTLEMENT.get(enabled.currency, "") if enabled else ""
-        limit = deal.terms.platform_total_minor
-
-    credit = min(available, int(limit))
+    credit = min(available, int(order.amount_eur_cents))
     order.credit_source = deposit
     order.credited_eur_cents = credit
     try:
+        # FP: the posting payment pays the traveler, so the traveler must be
+        # paid in its currency (`payment_currency_not_accepted` otherwise).
         route = preflight(
-            order=order, provider=provider, mode=deposit_attempt.provider_mode,
-            methods=methods, sources=sources,
+            order=order, provider=deposit_attempt.provider,
+            mode=deposit_attempt.provider_mode, methods=methods, sources=sources,
         )
     except ProviderConfigurationInvalid as exc:
-        raise FundingRefused("funding_route_unavailable", "The deposit is from another payment environment.") from exc
+        raise FundingRefused("funding_route_unavailable", "The posting payment is from another payment environment.") from exc
 
     try:
         with transaction.atomic():
@@ -1225,12 +869,12 @@ def _fund_deal_if_covered(order: PaymentOrder, *, route: FundingRoute | None = N
 
 
 def _refund_unused_deposit(order: PaymentOrder) -> None:
-    """Return the part of the credited deposit this Deal did not need.
+    """Return the part of the credited posting payment this Deal did not need.
 
-    A cross-currency deposit pays only the platform's fee, and even a
-    same-currency one can exceed the total that was finally agreed. What is
-    left over is the sender's money held against nothing, so it goes back on
-    the deposit's own capture at its frozen rate. The refund key makes a
+    The deal's terms carry the posting price exactly (FP), so nothing is left
+    over today; this stays as the guard that money is never held against
+    nothing. Anything left goes back on the posting payment's own capture at
+    its frozen rate. The refund key makes a
     replayed funding event answer the refund that exists instead of raising a
     second one; Chargily has no refund API, so its refund waits in the manual
     queue as any Chargily refund does.

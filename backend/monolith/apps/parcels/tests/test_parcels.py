@@ -84,7 +84,6 @@ def _delivery_v1_payload(pickup: Location, delivery: Location, **overrides) -> d
         "width_cm": "10.00",
         "height_cm": "5.00",
         "declared_value_eur_cents": 12_500,
-        "sender_proposed_reward_eur_cents": 3_000,
         "title": "Documents for Algiers",
         "description": "A sealed folder of personal documents.",
         "category": "small_box",
@@ -268,14 +267,11 @@ class DeliveryV1CreateTests(APITestCase):
         publish.assert_called_once()
 
     @patch("apps.parcels.views.redis_bus.publish_after_commit")
-    def test_route_alerts_are_recorded_only_when_a_request_opens_at_creation(
+    def test_route_alerts_are_recorded_only_once_the_posting_payment_publishes(
         self, publish
     ):
-        from copy import deepcopy
-
-        from apps.core.business_settings import activate_business_settings
-        from apps.core.models import BusinessSettingsVersion
-        from apps.finance.models import ScheduledJob
+        from apps.finance.models import PaymentOrder, ScheduledJob
+        from apps.finance.services import _publish_request_after_deposit
 
         alert_jobs = ScheduledJob.objects.filter(
             kind=ScheduledJob.Kind.DISCOVERY_ROUTE_ALERTS
@@ -286,30 +282,19 @@ class DeliveryV1CreateTests(APITestCase):
             format="json",
         )
         assert response.status_code == 201, response.data
-        # Deposit mode: the request waits for its deposit, so nothing fans out.
+        # Fixed price: the request waits for its full payment, so nothing fans out.
         assert response.data["status"] == ParcelRequest.Status.AWAITING_DEPOSIT
         assert not alert_jobs.exists()
 
-        active = BusinessSettingsVersion.objects.get(
-            status=BusinessSettingsVersion.Status.ACTIVE
+        order = PaymentOrder.objects.get(
+            delivery_request_id=response.data["id"],
+            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
         )
-        policy = deepcopy(active.policy)
-        policy["payments"]["timing_mode"] = "after_acceptance"
-        activate_business_settings(
-            BusinessSettingsVersion.objects.create(
-                version=active.version + 1,
-                commission_rate_bps=active.commission_rate_bps,
-                pricing_version=active.pricing_version,
-                policy=policy,
-            )
+        with transaction.atomic():
+            _publish_request_after_deposit(order, at=timezone.now())
+        assert ParcelRequest.objects.get(pk=response.data["id"]).status == (
+            ParcelRequest.Status.OPEN
         )
-        response = self.client.post(
-            reverse("parcels-delivery-v1-create"),
-            self._canonical_payload(),
-            format="json",
-        )
-        assert response.status_code == 201, response.data
-        assert response.data["status"] == ParcelRequest.Status.OPEN
         assert list(alert_jobs.values_list("key", flat=True)) == [
             f"discovery_route_alerts:request:{response.data['id']}"
         ]

@@ -24,6 +24,7 @@ library;
 import '../core/money/money.dart';
 import 'communication_language.dart';
 import 'json.dart';
+import 'pricing.dart';
 
 enum PaymentProviderId {
   stripe,
@@ -198,7 +199,6 @@ class ProviderOption {
 /// `GET /api/payments/providers`.
 class ProvidersView {
   const ProvidersView({
-    required this.timingMode,
     required this.canonicalCurrency,
     required this.providers,
     this.chargilyRate,
@@ -208,7 +208,6 @@ class ProvidersView {
   factory ProvidersView.fromJson(Map<String, dynamic> json) {
     final rate = readObject(json['chargily_rate']);
     return ProvidersView(
-      timingMode: readText(json['timing_mode']),
       canonicalCurrency: readText(json['canonical_currency']).isEmpty
           ? 'EUR'
           : readText(json['canonical_currency']),
@@ -222,9 +221,6 @@ class ProvidersView {
       chargilyRateSettingsVersion: readInt(rate?['rate_settings_version']),
     );
   }
-
-  /// `posting_deposit` or `after_acceptance` — when the platform charges.
-  final String timingMode;
 
   final String canonicalCurrency;
   final List<ProviderOption> providers;
@@ -516,9 +512,6 @@ class PaymentOrder {
     required this.providers,
     this.amount,
     this.depositCredit,
-    this.depositCreditKind = '',
-    this.depositCurrency = '',
-    this.depositUnused = Money.zeroEur,
     this.paid,
     this.refunded,
     this.outstanding,
@@ -555,11 +548,6 @@ class PaymentOrder {
         : readText(json['currency']),
     amount: Money.eurCentsOrNull(json['amount_eur_cents']),
     depositCredit: Money.eurCentsOrNull(json['deposit_credit_eur_cents']),
-    depositCreditKind: readText(json['deposit_credit_kind']),
-    depositCurrency: readText(json['deposit_currency']),
-    depositUnused: Money.eurCents(
-      readInt(json['deposit_unused_eur_cents']) ?? 0,
-    ),
     paid: Money.eurCentsOrNull(json['paid_eur_cents']),
     refunded: Money.eurCentsOrNull(json['refunded_eur_cents']),
     outstanding: Money.eurCentsOrNull(json['outstanding_eur_cents']),
@@ -604,17 +592,6 @@ class PaymentOrder {
   /// A posting deposit already paid and applied to this order. Rendered as a
   /// subtraction and labelled as already paid — never as another charge.
   final Money? depositCredit;
-
-  /// What [depositCredit] pays for: `price`, `fee`, or empty when the server
-  /// did not say. A deposit paid in a foreign currency cannot go to the
-  /// traveler's euro price, so it counts toward Wassla's fee instead.
-  final String depositCreditKind;
-
-  /// The currency the deposit was paid in: `EUR`, `DZD`, or empty.
-  final String depositCurrency;
-
-  /// The part of the deposit that is not needed and is refunded to the sender.
-  final Money depositUnused;
 
   final Money? paid;
   final Money? refunded;
@@ -675,104 +652,30 @@ class PaymentOrder {
 }
 
 /// `GET /api/parcels/<id>/posting-deposit`.
-class PostingDepositState {
-  const PostingDepositState({
-    required this.timingMode,
-    required this.depositRequired,
+class PostingPaymentState {
+  const PostingPaymentState({
     required this.requestStatusRaw,
-    this.quote,
     this.order,
+    this.price,
   });
 
-  factory PostingDepositState.fromJson(Map<String, dynamic> json) =>
-      PostingDepositState(
-        timingMode: readText(json['timing_mode']),
-        depositRequired: readBool(json['deposit_required']),
-        requestStatusRaw: readText(json['request_status']),
-        quote: DepositQuote.maybe(json['quote']),
-        order: readObject(json['order']) == null
-            ? null
-            : PaymentOrder.fromJson(readObject(json['order'])!),
-      );
-
-  final String timingMode;
-  final bool depositRequired;
-  final String requestStatusRaw;
-
-  /// Present only before an order exists.
-  final DepositQuote? quote;
-
-  /// Present once an order exists.
-  final PaymentOrder? order;
-}
-
-class DepositQuote {
-  const DepositQuote({
-    required this.clamped,
-    this.amount,
-    this.recommended,
-    this.chosen,
-    this.percentBps,
-    this.minimum,
-    this.maximum,
-    this.estimatedSenderTotal,
-    this.isFlexible = true,
-  });
-
-  static DepositQuote? maybe(Object? raw) {
-    final json = readObject(raw);
-    if (json == null) return null;
-    final fallbackAmount = Money.eurCentsOrNull(json['amount_eur_cents']);
-    final recommendedAmount =
-        Money.eurCentsOrNull(json['recommended_eur_cents']) ?? fallbackAmount;
-    final minAmount = Money.eurCentsOrNull(
-      json['minimum_eur_cents'] ?? json['min_eur_cents'],
-    );
-    // The obligation ceiling only. `max_eur_cents` clamps the recommendation
-    // and is not a limit on what a sender may pre-pay (J6.3).
-    final maxAmount = Money.eurCentsOrNull(json['maximum_eur_cents']);
-    return DepositQuote(
-      amount: fallbackAmount,
-      recommended: recommendedAmount,
-      chosen: Money.eurCentsOrNull(json['chosen_eur_cents']),
-      percentBps: readInt(json['percent_bps']),
-      minimum: minAmount,
-      maximum: maxAmount,
-      estimatedSenderTotal: Money.eurCentsOrNull(
-        json['estimated_sender_total_eur_cents'],
-      ),
-      clamped: readText(json['clamped']),
-      isFlexible: json['is_flexible'] == null
-          ? true
-          : readBool(json['is_flexible']),
+  factory PostingPaymentState.fromJson(Map<String, dynamic> json) {
+    final order = readObject(json['order']);
+    final price = readObject(json['price']);
+    return PostingPaymentState(
+      requestStatusRaw: readText(json['request_status']),
+      order: order == null ? null : PaymentOrder.fromJson(order),
+      price: price == null ? null : PostingPrice.fromJson(price),
     );
   }
 
-  /// What to charge. Rendered as-is; the percentage is never applied locally.
-  final Money? amount;
+  final String requestStatusRaw;
 
-  /// J2 authoritative recommended deposit.
-  final Money? recommended;
+  /// The posting payment order, when the request has one.
+  final PaymentOrder? order;
 
-  /// J2 sender chosen deposit if already set on an order.
-  final Money? chosen;
-
-  final int? percentBps;
-  final Money? minimum;
-
-  /// The whole obligation the deposit pre-pays: chosen reward, its fee, the
-  /// Boost and the Boost fee. The only ceiling. Null when the server cannot
-  /// state one.
-  final Money? maximum;
-
-  /// The *recommended* base sender total the recommendation is built on. Not
-  /// the obligation: it ignores the chosen reward and the Boost.
-  final Money? estimatedSenderTotal;
-
-  /// `""`, `"min"` or `"max"` — whether the amount hit a policy floor or cap.
-  final String clamped;
-
-  final bool isFlexible;
+  /// The frozen posting price.
+  final PostingPrice? price;
 }
 
 /// `GET /api/deals/<id>/payment`.

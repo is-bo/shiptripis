@@ -31,9 +31,6 @@ class DefaultsTests(SimpleTestCase):
         self.assertEqual(policy.discovery.interest_daily_cap, 10)
         # Sea legs ship off; everything else ships on.
         self.assertFalse(policy.sea_legs_enabled)
-        self.assertTrue(policy.traveler_pricing.enabled)
-        self.assertEqual(policy.traveler_pricing.max_price_per_kg_eur_cents, 10_000)
-        self.assertEqual(policy.traveler_pricing.max_min_price_eur_cents, 50_000)
         self.assertTrue(policy.reminders.enabled)
         self.assertEqual(
             (
@@ -59,6 +56,18 @@ class DefaultsTests(SimpleTestCase):
 
         self.assertFalse(policy.discovery.profiles_enabled)
         self.assertTrue(policy.discovery.listings_enabled)
+
+    def test_a_retired_traveler_pricing_section_is_ignored(self):
+        policy = MarketplacePolicy.from_section(
+            {
+                "traveler_pricing": {
+                    "enabled": False,
+                    "max_price_per_kg_eur_cents": 500,
+                    "max_min_price_eur_cents": 1_000,
+                }
+            }
+        )
+        self.assertEqual(policy, MarketplacePolicy.from_section(None))
 
     def test_the_policy_is_frozen(self):
         policy = MarketplacePolicy.from_section(None)
@@ -92,8 +101,6 @@ class RefusalTests(SimpleTestCase):
     def test_every_integer_field_enforces_its_bounds(self):
         bounds = {
             ("discovery", "interest_daily_cap"): (1, 100),
-            ("traveler_pricing", "max_price_per_kg_eur_cents"): (100, 100_000),
-            ("traveler_pricing", "max_min_price_eur_cents"): (100, 1_000_000),
             ("reminders", "depart_after_minutes"): (5, 1_440),
             ("reminders", "arrive_after_minutes"): (5, 1_440),
             ("reminders", "repeat_after_minutes"): (15, 1_440),
@@ -146,6 +153,18 @@ class SaveTimeValidationTests(TestCase):
                     serializer.errors["policy"]["code"], InvalidMarketplacePolicy.code
                 )
 
+    def test_a_revision_still_carrying_the_retired_traveler_pricing_validates(self):
+        serializer = self._candidate(
+            {
+                "traveler_pricing": {
+                    "enabled": True,
+                    "max_price_per_kg_eur_cents": 10_000,
+                    "max_min_price_eur_cents": 50_000,
+                }
+            }
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
     def test_a_valid_marketplace_section_saves(self):
         self.assertTrue(self._candidate({"discovery": {"listings_enabled": False}}).is_valid())
 
@@ -176,9 +195,6 @@ class MarketplaceFormTests(TestCase):
             "action": "marketplace",
             "listings_enabled": "on",
             "interest_daily_cap": "4",
-            "traveler_pricing_enabled": "on",
-            "max_price_per_kg_eur": "100.00",
-            "max_min_price_eur": "500.00",
             # L12A put trip-fit alerts and the proposal deadline in the same form.
             "trip_fit_alerts_enabled": "on",
             "trip_fit_max_travelers": "30",
@@ -217,12 +233,6 @@ class MarketplaceFormTests(TestCase):
                     "trip_fit_daily_cap": 5,
                 },
                 "sea_legs_enabled": False,
-                # L4A put traveler pricing in the same form.
-                "traveler_pricing": {
-                    "enabled": True,
-                    "max_price_per_kg_eur_cents": 10_000,
-                    "max_min_price_eur_cents": 50_000,
-                },
                 "offers": {
                     "response_deadline_enabled": True,
                     "response_hours": 6,

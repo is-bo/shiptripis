@@ -13,7 +13,6 @@ RequestQuoteInputs _inputs({
   double? weight = 2,
   double? length,
   DateTime? deadline,
-  int? reward = 3000,
 }) => (
   pickupPlaceId: origin,
   deliveryPlaceId: destination,
@@ -24,7 +23,6 @@ RequestQuoteInputs _inputs({
   heightCm: null,
   readyWindowEnd: DateTime.utc(2026, 10, 1),
   deadlineAt: deadline ?? DateTime.utc(2026, 10, 2),
-  rewardCents: reward,
 );
 
 void main() {
@@ -55,7 +53,6 @@ void main() {
       ),
       isFalse,
     );
-    expect(requestQuoteIsCurrent(quoted, _inputs(reward: 3500)), isFalse);
     expect(requestQuoteIsCurrent(quoted, null), isFalse);
   });
 

@@ -11,12 +11,15 @@ from __future__ import annotations
 # parcels
 PARCEL_CREATED = "parcel.created"
 PARCEL_CANCELLED = "parcel.cancelled"
+#: FP. Nobody took the sender's open request by its deadline: they choose a new
+#: deadline or a full refund before `auto_refund_at`. Identifiers and that time.
+PARCEL_DEADLINE_PASSED = "parcel.deadline_passed"
 
 # matching
 MATCH_IN_TRANSIT = "match.in_transit"
 MATCH_COMPLETED = "match.completed"
 OFFER_CREATED = "offer.created"
-OFFER_UPDATED = "offer.updated"  # countered / accepted / declined
+OFFER_UPDATED = "offer.updated"  # accepted / declined / withdrawn
 OFFER_ACCEPTED = "offer.accepted"
 #: J6.2. The sender changed their Boost under a pending offer, so the offer's
 #: provisional totals moved. A neutral refresh hint carrying identifiers only --

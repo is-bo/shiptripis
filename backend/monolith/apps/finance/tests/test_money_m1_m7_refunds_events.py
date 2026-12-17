@@ -22,8 +22,6 @@ import requests
 from django.test import TransactionTestCase
 from django.utils import timezone
 
-from importlib import import_module
-
 from apps.core.models import BusinessSettingsVersion
 from apps.finance import jobs
 from apps.finance.models import (
@@ -175,26 +173,11 @@ def _gateway(fake: FakeStripe) -> StripeGateway:
 
 
 def _seed_and_enable_stripe() -> None:
-    """Like `test_recovery`: keep whatever active revision exists, enable Stripe.
+    """Restore the seed chain after a flush, then enable Stripe in its policy."""
 
-    Rebuilding the whole seed chain here collides with the revisions the local
-    PostgreSQL settings re-seed after every transactional test.
-    """
+    from apps.core.tests.business_settings_seed import seed_business_settings
 
-    active = BusinessSettingsVersion.objects.filter(status="active").first()
-    if active is None:
-        document = import_module(
-            "apps.core.migrations.0005_seed_phase3_payment_settings"
-        ).PHASE3_POLICY
-        active = BusinessSettingsVersion.objects.create(
-            version=3,
-            status=BusinessSettingsVersion.Status.ACTIVE,
-            canonical_currency="EUR",
-            commission_rate_bps=2_500,
-            pricing_version="v1-payments-1",
-            policy=deepcopy(document),
-            activated_at=timezone.now(),
-        )
+    active = seed_business_settings()
     policy = deepcopy(active.policy)
     policy["payments"]["providers"]["stripe_enabled"] = True
     BusinessSettingsVersion.objects.filter(pk=active.pk).update(policy=policy)
@@ -223,8 +206,8 @@ class MoneyTestCase(TransactionTestCase):
     def setUp(self):
         MockGateway.reset()
         _seed_and_enable_stripe()
-        self.scenario = build_scenario(prefix="money-m1")
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(prefix="money-m1", reward_eur_cents=3_200)
+        self.scenario.accept_with_balance_due(boost_eur_cents=2_000)
         self.order = self.scenario.balance_order()
         self.attempt = pending_test_capture(self.order, provider="stripe")
         assert reconcile_test_capture(self.attempt) == "applied"
@@ -762,38 +745,16 @@ class HoldScopeTests(MoneyTestCase):
 
     def test_a_hold_on_the_credited_deposit_capture_blocks_the_payout(self):
         payout = Payout.objects.get(deal_id=self.scenario.deal.pk)
-        deposit = PaymentOrder.objects.create(
-            owner_id=self.scenario.sender.pk,
-            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-            amount_eur_cents=500,
-            paid_eur_cents=500,
-            status=PaymentOrder.Status.PAID,
-            delivery_request_id=self.scenario.delivery_request.pk,
-            paid_at=timezone.now(),
-        )
-        deposit_attempt = PaymentAttempt.objects.create(
-            order=deposit,
-            provider="stripe",
-            provider_mode="test",
-            amount_eur_cents=500,
-            payment_currency="EUR",
-            provider_amount_minor=500,
-            provider_payment_id="pi_deposit_hold",
-            idempotency_key="deposit-hold-capture",
-            status=PaymentAttempt.Status.SUCCEEDED,
-            succeeded_at=timezone.now(),
-        )
-        PaymentOrder.objects.filter(pk=self.order.pk).update(
-            credit_source=deposit,
-            credited_eur_cents=500,
-            amount_eur_cents=int(self.order.amount_eur_cents) + 500,
+        deposit = self.scenario.deposit_order()
+        deposit_attempt = deposit.attempts.get(
+            status=PaymentAttempt.Status.SUCCEEDED
         )
         hold = FinanceHold.objects.create(
             source_attempt=deposit_attempt,
             kind="refund",
             reason_code="external_provider_refund",
             source_reference="stripe_refund:re_deposit",
-            amount_exposure_eur_cents=500,
+            amount_exposure_eur_cents=int(deposit_attempt.amount_eur_cents),
         )
         assert active_holds(payout).filter(pk=hold.pk).exists()
 

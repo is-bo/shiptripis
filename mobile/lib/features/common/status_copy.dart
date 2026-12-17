@@ -246,11 +246,6 @@ StatusCopy offerStatusCopy(BuildContext context, OfferStatus status) {
       tone: StatusTone.waiting,
       icon: Icons.schedule_rounded,
     ),
-    OfferStatus.countered => StatusCopy(
-      label: l.offerCounter,
-      tone: StatusTone.progress,
-      icon: Icons.swap_horiz_rounded,
-    ),
     OfferStatus.accepted => StatusCopy(
       label: l.offerStatusAccepted,
       tone: StatusTone.good,
@@ -270,13 +265,6 @@ StatusCopy offerStatusCopy(BuildContext context, OfferStatus status) {
       label: l.offerStatusExpired,
       tone: StatusTone.neutral,
       icon: Icons.timer_off_rounded,
-    ),
-    // Replaced by a higher offer from the same side. The newer offer is the
-    // live one; this row is history.
-    OfferStatus.superseded => StatusCopy(
-      label: l.offerStatusSuperseded,
-      tone: StatusTone.neutral,
-      icon: Icons.trending_up_rounded,
     ),
     OfferStatus.unknown => StatusCopy(
       label: l.stateUnexpectedTitle,

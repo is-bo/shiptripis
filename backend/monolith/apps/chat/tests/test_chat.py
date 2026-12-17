@@ -20,6 +20,7 @@ from rest_framework.test import APIClient, APITestCase
 
 from apps.accounts.models import User
 from apps.chat.models import ChatMessage
+from apps.boosts.services import set_boost_intent
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.finance.models import PaymentOrder
@@ -49,7 +50,10 @@ def _client(user: User) -> APIClient:
 
 
 def _fund(client, deal: Deal) -> Match:
-    """Pay the Deal's balance through the real test rail."""
+    """Pay a Deal's remaining balance through the real test rail."""
+    deal.refresh_from_db()
+    if deal.status == Deal.Status.FUNDED:
+        return deal.match
     enable_mock_rail()
     order = PaymentOrder.objects.get(deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE)
     pay_order_with_mock(client, order)
@@ -67,6 +71,13 @@ class ChatSendTests(APITestCase):
         self.scenario = build_scenario(prefix="chat-send")
         self.sender = self.scenario.sender
         self.traveler = self.scenario.traveler
+        # A Boost leaves a balance outstanding, so acceptance alone does not
+        # fund this Deal: the chat gate has something to block.
+        set_boost_intent(
+            delivery_request_id=self.scenario.delivery_request.pk,
+            actor_id=self.sender.pk,
+            amount_eur_cents=500,
+        )
         self.deal = self.scenario.accept()
         self.match = self.deal.match
 
@@ -188,7 +199,12 @@ class ChatThreadsTests(APITestCase):
         # Paid match — should appear.
         paid = _fund(self.client, self.scenario.accept())
         # Accepted-but-unpaid match — should NOT appear.
-        _second_deal(self.scenario)
+        unpaid = _second_deal(self.scenario)
+        Deal.objects.filter(pk=unpaid.pk).update(
+            status=Deal.Status.PAYMENT_REQUIRED,
+            funded_at=None,
+            funded_scheduled_arrival_floor_at=None,
+        )
 
         r = _client(self.sender).get(self._url())
         assert r.status_code == 200, r.data

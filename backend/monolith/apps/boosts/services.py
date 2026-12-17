@@ -57,7 +57,6 @@ from django.utils import timezone
 from apps.core import channels, redis_bus
 from apps.core.financial_locks import lock_request_graph
 from apps.core.phase4_policy import Phase4Policy, phase4_policy
-from apps.finance.models import PaymentOrder
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 
 from .models import BoostIntentEvent
@@ -80,12 +79,6 @@ class BoostError(RuntimeError):
 
 class NotAuthorized(BoostError):
     code = "not_authorized"
-
-
-class BoostBelowPrepaidDeposit(BoostError):
-    """Lowering the Boost would leave a deposit pre-paying more than is owed."""
-
-    code = "boost_below_prepaid_deposit"
 
 
 #: The only columns a boost may ever write on a `DeliveryRequest`. Anything a
@@ -245,61 +238,6 @@ def _assert_editable(request, *, actor_id: int) -> None:
         )
 
 
-def _assert_deposit_still_covered(request, *, amount_eur_cents: int) -> None:
-    """Refuse a Boost cut that would strand money already committed to a deposit.
-
-    A posting deposit is paid *against* a total: the sender's chosen reward, its
-    commission, and their Boost with its own. Lowering the Boost lowers that
-    total, and `apply_posting_deposit_credit` only ever credits
-    `min(deposit paid, balance owed)` -- so a deposit larger than the new total
-    would leave the difference discharging nothing, neither credited nor
-    refunded. That is real money quietly stuck, so the reduction is refused
-    instead.
-
-    The order is locked, and it is acquired after the request and its boost rows,
-    which is the canonical financial lock order.
-    """
-
-    from apps.finance.services import maximum_chosen_deposit
-    from apps.finance.policy import phase3_policy
-
-    deposit = (
-        PaymentOrder.objects.select_for_update(no_key=True)
-        .filter(
-            delivery_request_id=request.pk,
-            purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
-        )
-        .exclude(status=PaymentOrder.Status.CANCELLED)
-        .order_by("pk")
-        .first()
-    )
-    if deposit is None:
-        return
-    committed = int(deposit.amount_eur_cents)
-    if committed <= 0:
-        return
-
-    # Evaluate the ceiling as it would be *after* the change.
-    previous = int(request.boost_eur_cents)
-    request.boost_eur_cents = amount_eur_cents
-    try:
-        ceiling = maximum_chosen_deposit(
-            delivery_request=request, policy=phase3_policy()
-        )
-    except Exception:  # noqa: BLE001 - a finance failure is not a boost refusal
-        return
-    finally:
-        request.boost_eur_cents = previous
-
-    if committed > ceiling:
-        raise BoostBelowPrepaidDeposit(
-            "Your posting deposit already covers more than that. Lower the "
-            "deposit first, or keep the boost at or above this amount.",
-            deposit_eur_cents=committed,
-            minimum_boost_eur_cents=int(amount_eur_cents) + (committed - ceiling),
-        )
-
-
 def _intent_reason(previous: int, amount: int) -> str:
     if amount == 0:
         return BoostIntentEvent.Reason.SENDER_REMOVED
@@ -351,8 +289,6 @@ def set_boost_intent(
         previous = int(request.boost_eur_cents)
         if previous == amount:
             return boost_state(delivery_request=request, viewer_id=actor_id)
-        if amount < previous:
-            _assert_deposit_still_covered(request, amount_eur_cents=amount)
 
         reward = calculate_boost_reward(amount_eur_cents=amount, policy=policy)
         # `QuerySet.update`, not `save`: `DeliveryRequest.save` runs

@@ -34,7 +34,7 @@ class PaymentFailureEmailTests(TestCase):
         self.scenario = build_scenario(prefix="p6c-pay-failed")
         self.scenario.sender.preferred_language = "fr"
         self.scenario.sender.save(update_fields=("preferred_language",))
-        self.scenario.accept()
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
 
     def test_only_authoritative_failed_state_queues_email_and_replay_is_safe(self):
@@ -114,7 +114,7 @@ class RefundStatusEmailTests(TestCase):
         self.scenario = build_scenario(prefix="p6c-refund")
         self.scenario.sender.preferred_language = "ar"
         self.scenario.sender.save(update_fields=("preferred_language",))
-        self.scenario.accept()
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.attempt = pay_order_with_mock(self.client, self.order)
 
@@ -162,7 +162,7 @@ class GuestPaymentEmailTests(TestCase):
     def setUp(self):
         enable_mock_rail()
         self.scenario = build_scenario(prefix="p6c-guest-email")
-        self.scenario.accept()
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.issued = create_guest_link(
             order_id=self.order.pk,

@@ -1,4 +1,4 @@
-/// Negotiation: the Match and the chain of Offers on it.
+/// A fixed-price request to carry: the Match and the Offer on it.
 ///
 /// **The client never derives whose turn it is.** The server publishes
 /// `awaiting_party`, `awaiting_user_id` and a per-viewer `allowed_actions`
@@ -6,11 +6,6 @@
 /// client ends up offering "Accept" on an offer the user themselves proposed,
 /// or after a race has already closed it. [Offer.allowedActions] is the only
 /// thing a screen may gate a button on.
-///
-/// Legacy DZD offers still exist in history. Their money fields are stripped
-/// from the wire for V1 offers, and no live endpoint can accept or counter
-/// one, so the client renders them read-only and never as an actionable
-/// negotiation.
 ///
 /// **An offer's reward is its base reward.** A sender's Boost is added on top,
 /// and the server publishes the totals that include it (J6.1) -- the same
@@ -28,40 +23,22 @@ import 'person_photo.dart';
 
 enum OfferStatus {
   pending,
-  countered,
   accepted,
   declined,
   withdrawn,
   expired,
-
-  /// The proposer replaced this waiting offer with a strictly higher one from
-  /// the same side. History only; the newer offer is the live one.
-  superseded,
   unknown;
 
   bool get isOpen => this == pending;
   bool get isFinished =>
-      this == declined ||
-      this == withdrawn ||
-      this == expired ||
-      this == superseded;
+      this == declined || this == withdrawn || this == expired;
 }
-
-enum ProposedBy { traveler, sender, unknown }
 
 /// Which side the ball is with.
 enum OfferParty { sender, traveler, unknown }
 
 /// The actions the server says this viewer may take right now.
-enum OfferAction {
-  accept,
-  counter,
-  decline,
-  withdraw,
-  raise,
-  confirmTotal,
-  unknown,
-}
+enum OfferAction { accept, decline, withdraw, confirmTotal, unknown }
 
 /// Where an offer's Boost-inclusive totals come from.
 ///
@@ -84,36 +61,15 @@ enum BoostTermsStatus {
   );
 }
 
-/// Which economics contract an offer was written under.
-enum EconomicsVersion {
-  v1Eur,
-  legacyDzd,
-  unknown;
-
-  static EconomicsVersion parse(Object? raw) => readEnum(
-    raw,
-    EconomicsVersion.values,
-    fallback: EconomicsVersion.unknown,
-    aliases: const {
-      'v1_eur': EconomicsVersion.v1Eur,
-      'legacy_dzd': EconomicsVersion.legacyDzd,
-    },
-  );
-}
-
 class Offer {
   const Offer({
     required this.id,
     required this.matchId,
-    required this.proposedBy,
-    required this.proposerId,
-    required this.economicsVersion,
     required this.currency,
     required this.status,
     required this.note,
     required this.allowedActions,
     required this.awaitingParty,
-    this.parentOfferId,
     this.trackingNumber,
     this.travelerReward,
     this.commissionRateBps,
@@ -147,15 +103,7 @@ class Offer {
     return Offer(
       id: readInt(json['id']) ?? 0,
       matchId: readInt(json['match']) ?? 0,
-      parentOfferId: readInt(json['parent_offer']),
       trackingNumber: readTrackingNumber(json['tracking_number']),
-      proposedBy: readEnum(
-        json['proposed_by'],
-        ProposedBy.values,
-        fallback: ProposedBy.unknown,
-      ),
-      proposerId: readInt(json['proposer_id']) ?? 0,
-      economicsVersion: EconomicsVersion.parse(json['economics_version']),
       currency: readText(json['currency']).isEmpty
           ? 'EUR'
           : readText(json['currency']),
@@ -212,17 +160,13 @@ class Offer {
 
   final int id;
   final int matchId;
-  final int? parentOfferId;
 
   /// The parcel's number, shown to the two people of this proposal.
   final String? trackingNumber;
-  final ProposedBy proposedBy;
-  final int proposerId;
-  final EconomicsVersion economicsVersion;
   final String currency;
 
-  /// The **base** reward negotiated on this offer, before any Boost. Absent on
-  /// a legacy DZD offer, whose money fields the server does not serialise into
+  /// The **base** reward fixed by the server, before any Boost. Absent on a
+  /// legacy DZD offer, whose money fields the server does not serialise into
   /// the V1 shape.
   final Money? travelerReward;
 
@@ -247,7 +191,7 @@ class Offer {
   /// What the Traveler is paid, Boost included. Server-computed.
   final Money? travelerTotal;
 
-  /// What the traveler last agreed to for their own counteroffer.
+  /// What the traveler last agreed to for their projected payout.
   final Money? travelerSeenTotal;
 
   /// What the sender owes, Boost and its commission included. Server-computed.
@@ -281,8 +225,6 @@ class Offer {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
-  bool get isV1 => economicsVersion == EconomicsVersion.v1Eur;
-
   /// True when this offer's totals include a Boost the Traveler receives.
   bool get hasBoost => boostTravelerBonus?.isPositive ?? false;
 
@@ -291,19 +233,13 @@ class Offer {
 
   bool get canAccept => allowedActions.contains(OfferAction.accept);
   bool get canConfirmTotal => allowedActions.contains(OfferAction.confirmTotal);
-  bool get canCounter => allowedActions.contains(OfferAction.counter);
   bool get canDecline => allowedActions.contains(OfferAction.decline);
   bool get canWithdraw => allowedActions.contains(OfferAction.withdraw);
-
-  /// The sender may replace this waiting offer with a strictly higher one.
-  bool get canRaise => allowedActions.contains(OfferAction.raise);
 
   bool get hasAnyAction => allowedActions.isNotEmpty;
 
   bool isAwaiting(int userId) =>
       status.isOpen && awaitingUserId != null && awaitingUserId == userId;
-
-  bool wasProposedBy(int userId) => proposerId == userId;
 
   /// The primary amount for one party, selected from two server totals.
   ///

@@ -7,12 +7,15 @@ each row is one the app can produce.
 
 from __future__ import annotations
 
+import pytest
 from django.test import TestCase
 from django.utils import timezone
 
 from apps.deals.models import Deal
 from apps.finance.tests.factories import build_scenario
 from apps.matching.services import chat_eligibility, chat_history_visible
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 #: Deal states that close a funded conversation to new messages.
 CLOSED = {"completed", "cancelled", "expired", "refunded", "partially_refunded"}
@@ -42,10 +45,18 @@ class ChatRuleForEveryDealStateTests(TestCase):
 
     def test_every_deal_state_funded_and_not(self):
         deal = self.scenario.accept()
+        deal.refresh_from_db()
+        floor = deal.funded_scheduled_arrival_floor_at
         for status in Deal.Status.values:
             for funded_at in (None, timezone.now()):
                 with self.subTest(status=status, funded=funded_at is not None):
-                    Deal.objects.filter(pk=deal.pk).update(status=status, funded_at=funded_at)
+                    Deal.objects.filter(pk=deal.pk).update(
+                        status=status,
+                        funded_at=funded_at,
+                        funded_scheduled_arrival_floor_at=(
+                            None if funded_at is None else floor
+                        ),
+                    )
                     match = Deal.objects.select_related("match").get(pk=deal.pk).match
                     if funded_at is None:
                         expected_send = (False, "payment_pending")

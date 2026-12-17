@@ -184,7 +184,7 @@ void main() {
                 context,
                 ApiException(
                   kind: ApiFailureKind.validation,
-                  code: ApiErrorCode.rewardBelowMinimum,
+                  code: ApiErrorCode.routeInputsChanged,
                   serverDetail: 'RAW INTERNAL ENGLISH',
                 ),
               );
@@ -205,7 +205,7 @@ void main() {
                 ),
               );
               final l = L.of(context);
-              expect(known, l.staleRewardBelowMinimum);
+              expect(known, l.staleRouteChanged);
               expect(unknown, l.stateServerErrorBody);
               expect(unknownValidation, l.stateUnexpectedBody);
               return Text('$known $unknown $unknownValidation');

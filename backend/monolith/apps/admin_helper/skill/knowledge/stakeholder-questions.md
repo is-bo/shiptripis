@@ -6,10 +6,10 @@ Related files: pricing.md, money.md, problems-and-disputes.md, deliveries.md, ac
 Rule for the assistant: every answer here is what the CODE and shipped defaults say. Live values (current settings, which providers are switched on, user numbers) must be read on the console. When a stakeholder asks for something in the last section, say it is not in the app.
 
 ## How does Wassla make money?
-- One source in the code: a commission added ON TOP of the traveler's reward. Shipped rate 25%, rounded up to the next cent. The Super Admin can change it (Settings, form "Commission, deposit and floors", 0 to 100%).
+- One source in the code: a commission added ON TOP of the traveler's reward. Shipped rate 25%, rounded up to the next cent. The Super Admin can change it (Settings, form "Commission and the fixed price", 0 to 100%).
 - Example: traveler reward 20.00 EUR, commission 5.00 EUR, the sender pays 25.00 EUR, the traveler receives 20.00 EUR, Wassla keeps 5.00 EUR.
-- A Boost (extra reward the sender adds) carries its own commission, shipped at 25% (Settings, form "Boost commission"). Boost 10.00 EUR: sender pays 12.50 EUR extra, traveler gets 10.00 EUR extra, Wassla keeps 2.50 EUR.
-- The commission is frozen on each deal when the offer is accepted. Later changes only affect future deals.
+- A Boost (extra reward the sender adds after publishing) carries its own commission, shipped at 25% (Settings, form "Boost commission"). Boost 10.00 EUR: sender pays 12.50 EUR extra, traveler gets 10.00 EUR extra, Wassla keeps 2.50 EUR.
+- The commission is frozen on each posting payment when the request is posted, and the same numbers carry into the deal. Later changes only affect requests posted from then on.
 - Wassla keeps the commission only if the delivery completes. If a deal is refunded in full, Wassla keeps nothing. Late cancellation by the sender: the platform fee on it is 0% by default (the traveler gets compensation, the rest returns to the sender). In a disputed partial split the platform can keep a remainder (see problems-and-disputes.md).
 - No subscription, listing fee, advertising, data sale or visibility package exists in the code. The old paid visibility packages are retired.
 - Provider charges (Stripe, Chargily) and any VAT or tax treatment are NOT in the code. See the last section.
@@ -19,16 +19,16 @@ See pricing.md and money.md for the full formulas.
 ## Who pays what, and what does the traveler earn?
 | Item | Who pays | Amount |
 |---|---|---|
-| Traveler reward | Sender | Agreed on the offer (sender proposes first). Never below Wassla's minimum for the route and weight |
+| Traveler reward | Sender | Fixed by the server at posting from the parcel's route, weight, size and dates. Never below Wassla's minimum |
 | Commission | Sender | 25% of the reward, on top (shipped default) |
-| Boost plus its commission | Sender | Optional, 1.00 EUR minimum when used, commission 25% on top |
-| Posting deposit | Sender, at posting | Recommended 10% of the recommended total, between 3.00 and 7.00 EUR. It is credited to the deal later and refunded in full if nobody takes the request or the sender cancels before accepting. It is not an extra fee |
+| Boost plus its commission | Sender | Optional, added after publishing and paid when a traveler accepts; 1.00 EUR minimum when used, commission 25% on top |
+| Posting payment | Sender, before publishing | The whole fixed price (reward + commission). It is credited to the deal when a traveler accepts, and refunded in full (fee included) if the sender cancels before accepting or nobody takes the request and it expires. It is not an extra fee |
 | Cost to the traveler | Nobody | The traveler pays no fee in the code |
 - The traveler earns the whole reward plus the whole Boost. Nothing is deducted for Wassla.
-- A traveler may list a price per kg and a minimum per parcel (on by default). The listed price is the largest of per-kg price x chargeable weight, the traveler's minimum, and Wassla's minimum. The commission is added on top.
+- A traveler cannot set a price; the request has one fixed price computed by the server.
 - Wassla's minimum reward: a 3 kg parcel, 200 km, with the shipped numbers = 13.50 EUR (6.00 distance band + 3 x 2.50). Never under the 7.00 EUR global floor.
-- Payouts: after delivery plus 48 hours with no dispute. EUR by Stripe, or DZD by a Finance person paying by hand to the traveler's CCP account.
-<!-- src: apps/core/business_settings.py, apps/matching/listed_price.py, apps/finance/policy.py, apps/finance/payout_release.py -->
+- Payouts: after delivery plus 48 hours with no dispute. EUR by Stripe or manual euro transfer, or DZD by a Finance person paying by hand to the traveler's CCP account.
+<!-- src: apps/core/business_settings.py, apps/matching/posting_pricing.py, apps/finance/services.py, apps/finance/payout_release.py -->
 
 ## Which markets, countries, languages and currencies are live?
 - Countries in the app's place picker: Algeria, France, Spain, Germany, United Kingdom, Portugal, Türkiye, United Arab Emirates, China, Qatar, Saudi Arabia, Canada, United States, Morocco and Tunisia (fifteen). Stripe Connect payouts: France, Germany, Spain, Portugal, United Kingdom, United States, Canada; manual euro payouts by staff: UAE, Türkiye, China, Qatar, Saudi Arabia, Morocco, Tunisia; dinar payouts: Algeria. The website says the launch scope is Europe to Algeria.
@@ -45,13 +45,12 @@ See pricing.md and money.md for the full formulas.
 | Stripe (EUR cards) | OFF in the pre-launch settings | Settings, "Provider availability" |
 | Chargily (Algerian cards) | OFF | Settings, "Provider availability" (two switches: allow, and accept new checkouts) |
 | Automatic Stripe payouts | OFF (payouts wait) | Setting `auto_stripe_enabled`; full settings version only, no console form |
-| Sea legs | OFF | Settings, "Discovery, routes, prices and proposals" |
+| Sea legs | OFF | Settings, "Discovery, routes and proposals" |
 | Home discovery (trips and requests) and public profiles | ON (each member's own profile stays off until they opt in) | same form |
-| Traveler pricing | ON | same form |
 | Proposal answer deadline | ON, 6 hours | same form |
 | Trip-fit alerts | ON | same form |
 | AI helper for admins | ON | Settings, "Admins' own AI assistants" |
-| Payment timing | `posting_deposit` (deposit when posting) | No console form; full settings version only |
+| Fixed price paid in full before publishing | Always on | No setting; no deposit, no payment timing mode |
 | Finance dashboard pages, payout method reviews, manual DZD payout, Stripe Connect payouts | OFF by default in code | Server environment flags (`FINANCE_DASHBOARD_ENABLED`, `PAYOUT_PROFILES_ENABLED`, `PAYOUT_DZD_EXECUTION_ENABLED`, `STRIPE_CONNECT_*`), set by whoever runs the server, not on the console |
 | Transactional email | OFF by default (`EMAIL_ENABLED`) | Server environment |
 | Phone push notices (Firebase) | OFF by default (`FCM_ENABLED`) | Server environment |
@@ -124,7 +123,7 @@ See admin-console.md for the role table.
 - Tickets: every flight leg (and ferry leg if enabled) needs an approved ticket proof; if the ticket details change it goes back to review. Drive legs need no proof.
 - Location hiding: exact addresses stay hidden until the deal is funded.
 - Delivery code: belongs to the recipient; the traveler cannot get it; locked 30 minutes after pickup.
-- Money held: the sender pays before pickup; payout waits 48 hours after delivery; a dispute freezes payout.
+- Money held: the sender pays the whole fixed price before the request is published; payout waits 48 hours after delivery; a dispute freezes payout.
 - Blind two-way reviews (1 to 5, 14-day window, hidden until both rate or the window ends) plus staff moderation of reported reviews.
 - Reports: problem reports, no-show reports (staff decide), disputes with notes and photos.
 - Sender declarations: five ticks (description accurate, item legal, no prohibited goods, value accurate, customs understood).
@@ -135,11 +134,12 @@ See admin-console.md for the role table.
 ## What happens when things go wrong? (one table)
 | Situation | What happens | Money |
 |---|---|---|
-| Sender does not pay in time | Deal expires after 1 hour grace; the traveler's space is released; request reopens | Nothing charged |
-| Payment fails | Attempt marked failed; the deal stays `payment_required`. The payer is emailed ("Your Wassla payment needs attention") and the app shows "Payment didn't go through"; sender can retry or switch method until the 1-hour grace ends | Nothing charged |
+| Sender does not pay the posting payment | Request stays unpublished (Payment needed), not visible to travelers | Nothing charged |
+| Sender does not pay a Boost balance in time | Deal expires after 1 hour grace; the traveler's space is released; request reopens | Boost not charged; posting payment stays |
+| Payment fails | Attempt marked failed. The request stays unpublished (posting payment) or the deal stays `payment_required` (Boost balance). The payer is emailed ("Your Wassla payment needs attention") and the app shows "Payment didn't go through"; sender can retry or switch method | Nothing charged |
 | Money captured but not usable | Refunded in full automatically (reason "Payment could not be applied"); shown to Finance | Full refund |
-| Nobody takes the request | At the deadline the posting deposit is refunded | Deposit back |
-| Sender cancels before paying | Free | None |
+| Nobody takes the request | At the deadline the sender chooses a new deadline or a full refund; with no choice after 7 days the request expires and the whole posting payment is refunded automatically | Full refund, fee included |
+| Sender cancels before accepting a traveler | Free | Nothing charged, or the posting payment refunded in full |
 | Sender cancels after funding, more than 24 h before pickup | Deal ends `refunded` | Full refund |
 | Sender cancels within 24 h of pickup | Deal ends `partially_refunded`: traveler gets 25% of the base reward (cap 15.00 EUR); Wassla keeps its base fee; rest to sender | Partial refund |
 | Traveler cancels before pickup | Deal ends `refunded` | Full refund, no compensation |
@@ -162,11 +162,9 @@ See problems-and-disputes.md and money.md.
 | Parcel weight | 0.01 to 100 kg | Fixed |
 | Parcel side length | 0.01 to 500 cm | Fixed |
 | Declared value | 0 to 1,000,000.00 EUR (100,000,000 cents) | Fixed |
-| Reward the sender proposes | 1 cent to 1,000,000.00 EUR; never below Wassla's minimum (global floor 7.00 EUR) | Floor: Settings |
+| Fixed price | Set by the server: Wassla minimum (global floor 7.00 EUR) x fixed price multiplier + urgency, plus commission; paid in full before publishing | Floor and multiplier: Settings |
 | Boost | 1.00 EUR minimum when used; ceiling 1,000,000.00 EUR | Settings (minimum) |
-| Traveler per-kg price | at most 100.00 EUR (guard) | Settings |
-| Traveler minimum per parcel | at most 500.00 EUR (guard) | Settings |
-| Posting deposit (recommended) | 3.00 to 7.00 EUR; chosen deposit from 3.00 EUR up to the full amount owed | Settings |
+| Choice after a missed deadline | 7 days to extend the deadline or cancel for a full refund | Fixed |
 | Legs per journey | 20 | Fixed |
 | Leg capacity | 0.01 to 20,000 kg (typo guard, not a business cap) | Fixed |
 | Proposal answer time | 6 hours, or until pickup if sooner | Settings (1 to 168 h) |
@@ -195,7 +193,7 @@ See problems-and-disputes.md and money.md.
 - No customs service: the sender declares and is responsible for legality, duties, import rules and the accuracy of the declared value. A match is not customs clearance.
 - No wallet, no stored balance, no card storage.
 - No payout in dinars by Stripe (Algerian travelers are paid in DZD by hand).
-- No dynamic surge pricing; only a fixed urgency add-on for tight deadlines (3.00 EUR within 24 hours of slack, 1.50 EUR within 72 hours, in the suggested price).
+- No dynamic surge pricing; only a fixed urgency add-on for tight deadlines (3.00 EUR within 24 hours of slack, 1.50 EUR within 72 hours, in the fixed price).
 - No chat moderation or message reading by staff; no vehicle proof for drive legs.
 - Not an emergency service (support page).
 <!-- src: apps/parcels/serializers.py, apps/matching/policy.py, web/prohibited-items.html, web/support.html, web/en/index.html -->
@@ -228,7 +226,7 @@ See problems-and-disputes.md and money.md.
 
 ## How do I measure the business? Which pages and exports give numbers?
 - Finance Exports (Finance, Super Admin): three CSV files. Pick kind, money mode (Live, Test or Unknown, never mixed), a date range up to 366 days, end not in the future. Each download is audited with its kind, range and line count.
-  - Transactions: date, type, tracking number, payment and provider references, provider, purpose (deposit, delivery, boost), paid by, amount, currency, dinar amount, status, sender id and name.
+  - Transactions: date, type, tracking number, payment and provider references, provider, purpose (posting payment, deal balance, boost), paid by, amount, currency, dinar amount, status, sender id and name.
   - Commissions: funded date, tracking number, traveler reward, Wassla fee, sender total, refunded to sender, fee kept, currency, deal status, sender and traveler ids and names. This is the revenue file.
   - Payouts: created date, tracking number, payout reference, method, status, amount, currency, dinar amount, eligible date, paid date, failure reason, traveler id and name.
   - Amounts are recorded values in EUR. No emails, phones, addresses, bank or card details.
@@ -256,7 +254,7 @@ Business facts that are not in the code. Do not guess; say "that is not in the a
 - Licences: payment institution or e-money licence, money transmitter status, courier or transport licence, customs authority approval. The terms only say funds are held pending delivery and this is not a regulatory or custody guarantee.
 - Insurance: any cover of parcels, liability or cyber (the app states it is not insurance).
 - Legal review outcome, final terms and privacy text, effective dates, live retention settings, data protection officer, GDPR registration or Algerian data-law filings.
-- Pricing outside the app: partner deals, discounts, promotions.
+- Pricing outside the app: special deals, discounts, promotions.
 - Security audits, penetration tests, certifications.
 - Support staffing, response times (the app promises none; "less than a day" for ID review is only app text), verified support mailboxes.
 - Backup retention counts, recovery time and recovery point targets, uptime figures, and whether the server is live.

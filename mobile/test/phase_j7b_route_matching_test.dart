@@ -104,7 +104,7 @@ Map<String, dynamic> _published({
   'handling_notes': '',
   'actual_weight_kg': '2.50',
   'declared_value_eur_cents': 5000,
-  'sender_proposed_reward_eur_cents': 4000,
+  'traveler_reward_eur_cents': 4000,
   'boost_eur_cents': 0,
   'total_offered_reward_eur_cents': 4000,
   'ready_window_start': '2026-10-01T09:00:00Z',

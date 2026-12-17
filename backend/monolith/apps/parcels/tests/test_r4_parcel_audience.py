@@ -35,7 +35,7 @@ class ParcelAudienceTests(TestCase):
         self.detail = reverse("parcels-detail", args=[self.parcel.pk])
         self.photo = reverse("parcels-media-url", args=[self.parcel.pk, photo.pk])
 
-    def check_access(self, user, expected):
+    def check_access(self, user, expected, *, exact=False):
         client = client_for(user)
         with self.subTest(viewer=user, expected=expected), patch("apps.parcels.views.s3_client") as store:
             store.return_value.generate_presigned_url.return_value = "https://storage.invalid/signed"
@@ -50,8 +50,11 @@ class ParcelAudienceTests(TestCase):
                     assert photo.data["code"] == "not_authorized"
             elif user != self.world.sender:
                 assert "tracking_number" not in detail.data
-                assert "private_label" not in detail.data["pickup_location"]
-                assert "latitude" not in detail.data["delivery_location"]
+                if exact:
+                    assert "private_label" in detail.data["pickup_location"]
+                else:
+                    assert "private_label" not in detail.data["pickup_location"]
+                    assert "latitude" not in detail.data["delivery_location"]
 
     def test_strangers_need_a_current_listing_and_targets_are_private(self):
         for status in Status.values:
@@ -77,14 +80,17 @@ class ParcelAudienceTests(TestCase):
 
     def test_active_deal_overrides_a_stale_open_status_and_keeps_history(self):
         deal = self.world.accept()
+        # FP: acceptance funds the deal from the posting payment, so its
+        # traveler now sees the exact addresses; nobody else does.
+        assert deal.funded_at is not None
         ParcelRequest.objects.filter(pk=self.parcel.pk).update(status=Status.OPEN)
         self.check_access(self.world.outsider, 403)
         block(blocker=self.world.traveler, blocked_id=self.world.sender.pk)
-        self.check_access(self.world.traveler, 200)
+        self.check_access(self.world.traveler, 200, exact=True)
         Deal.objects.filter(pk=deal.pk).update(status=Deal.Status.CANCELLED)
         for status in Status.values:
             ParcelRequest.objects.filter(pk=self.parcel.pk).update(status=status)
-            self.check_access(self.world.traveler, 200)
+            self.check_access(self.world.traveler, 200, exact=True)
 
     def test_blocks_in_either_direction_suppress_new_access(self):
         block(blocker=self.world.sender, blocked_id=self.world.traveler.pk)

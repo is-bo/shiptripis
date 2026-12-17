@@ -8,12 +8,10 @@ for the sender and an unmatched request refund in full, fee included. The
 tests assert the ledger, not just the response, because a plausible number with
 stranded cents would otherwise pass.
 
-**Part 2 (M4).** A posting deposit captured in another currency than the
-payout's may pay only Wassla's fee. When a split lowers the fee below that
-credit, the sender's refund must take the excess out of the deposit first, in
-the deposit's own currency, so the balance still covers the traveler's award
-in a currency its payout planner accepts. Both directions are exercised, with
-the real planners proving the award stays payable.
+**Part 2 (fixed price).** The posting payment funds the whole deal at
+acceptance, in the currency the traveler is paid in. A dispute split refunds
+the sender from the balance (a Boost) first, then the posting payment, and the
+real payout planners prove the award stays payable from what is left.
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ from datetime import timedelta
 
 import pytest
 
-from django.db import transaction
+from django.db.models import Q
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -48,36 +46,33 @@ from apps.disputes.services import open_dispute, resolve_dispute
 from apps.finance import jobs
 from apps.finance.models import (
     LedgerAccount,
-    LedgerEntry,
     PaymentAttempt,
+    PaymentOrder,
     PaymentRefund,
     Payout,
     PayoutFundingAllocation,
 )
 from apps.finance.payout_execution import plan_source_slices
 from apps.finance.policy import Phase3Policy
-from apps.finance.services import ensure_posting_deposit_order
 from apps.finance.settlement import (
     DealMoney,
-    SettlementError,
-    apply_settlement,
     assert_deal_reconciles,
     plan_settlement,
     read_deal_money,
 )
-from apps.finance.tests import test_p_series_cross_currency_deposit as p_series
-from apps.finance.tests import test_posting_deposit as posting_deposits
 from apps.finance.tests.factories import (
     build_scenario,
     enable_test_chargily,
     pay_order_with_mock,
     pending_test_capture,
+    posting_order_for,
     reconcile_test_capture,
 )
-from apps.finance.tests.test_p_series_cross_currency_deposit import (  # noqa: F401
+from apps.finance.tests.test_fp_payout_paths import (  # noqa: F401
     _reviewed_dzd_traveler,
     manual_dzd_setup,
 )
+from apps.finance.tests.test_fp_posting_payment import PostingPaymentTestCase
 from apps.parcels.models import DeliveryRequest
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
@@ -114,9 +109,18 @@ def _money(
 
 
 def _refunds(deal_id: int) -> int:
+    """Refunds of the deal's balance order and of its parcel's posting payment."""
+
+    request_id = Deal.objects.values_list("delivery_request_id", flat=True).get(pk=deal_id)
     return int(
         sum(
-            PaymentRefund.objects.filter(order__deal_id=deal_id)
+            PaymentRefund.objects.filter(
+                Q(order__deal_id=deal_id)
+                | Q(
+                    order__purpose=PaymentOrder.Purpose.POSTING_DEPOSIT,
+                    order__delivery_request_id=request_id,
+                )
+            )
             .exclude(status=PaymentRefund.Status.FAILED)
             .values_list("amount_eur_cents", flat=True)
         )
@@ -259,13 +263,13 @@ class LateCancellationServiceTests(TestCase):
 class BoostedLateCancellationTests(TestCase):
     def test_the_boost_and_its_commission_go_back_to_the_sender(self):
         enable_mock_rail()
-        scenario = build_scenario(prefix="m4-boost")
+        scenario = build_scenario(prefix="m4-boost", reward_eur_cents=2_000)
         set_boost_intent(
             delivery_request_id=scenario.delivery_request.pk,
             actor_id=scenario.sender.pk,
             amount_eur_cents=1_000,
         )
-        deal = scenario.accept(reward_eur_cents=2_000)
+        deal = scenario.accept()
         pay_order_with_mock(self.client, scenario.balance_order())
         wrapped = Phase4Scenario(base=scenario)
         record_recipient(wrapped)
@@ -409,20 +413,18 @@ class DisputeFullSenderRefundTests(TestCase):
         assert assert_deal_reconciles(scenario.deal.pk)["net"] == 0
 
 
-class UnmatchedDepositRefundTests(posting_deposits.DepositTestCase):
+class UnmatchedRequestRefundTests(PostingPaymentTestCase):
     prefix = "m4-deposit"
 
-    def test_an_expired_unmatched_request_returns_the_deposit_in_full(self):
-        order = ensure_posting_deposit_order(
-            delivery_request=self.scenario.delivery_request,
-            policy=self.scenario.policy,
-        )
-        pay_order_with_mock(self.client, order)
-        order.refresh_from_db()
-        self.scenario.delivery_request.refresh_from_db()
+    def test_an_unmatched_request_past_its_choice_window_is_refunded_in_full(self):
+        order = self._paid()
         DeliveryRequest.objects.filter(
             pk=self.scenario.delivery_request.pk
-        ).update(deadline_at=timezone.now() - timedelta(minutes=1))
+        ).update(
+            deadline_at=timezone.now()
+            - jobs.EXPIRED_REQUEST_CHOICE_WINDOW
+            - timedelta(minutes=1)
+        )
 
         with self.captureOnCommitCallbacks(execute=True):
             jobs.run_due_jobs(limit=10, at=timezone.now() + timedelta(hours=48))
@@ -437,197 +439,10 @@ class UnmatchedDepositRefundTests(posting_deposits.DepositTestCase):
         assert order.refunded_eur_cents == order.paid_eur_cents
 
 
-# --- Part 2 (M4): the two-currency dispute split --------------------------------
+# --- Part 2 (fixed price): a split on a deal its posting payment funded ---------
 
 
-class M4DzdDepositEurPayoutTests(p_series.CrossCurrencyCase):
-    """Deposit captured in DZD, award paid by Stripe in EUR."""
-
-    prefix = "m4a"
-
-    def setUp(self):
-        super().setUp()
-        enable_test_chargily()
-
-    def _funded(self, *, deposit_amount: int = 500):
-        deposit, capture = self.pay_chargily_deposit(amount=deposit_amount)
-        deal = self.scenario.accept(reward_eur_cents=3_200)
-        balance = self.scenario.balance_order()
-        with self.captureOnCommitCallbacks(execute=True):
-            attempt = pay_order_with_mock(self.client, balance)
-        deal.refresh_from_db()
-        assert deal.status == Deal.Status.FUNDED
-        payout = Payout.objects.get(deal=deal)
-        assert payout.payout_currency == "EUR"
-        return deposit, capture, deal, balance, attempt, payout
-
-    def _split(self, deal, *, sender_refund: int, traveler_payout: int) -> Dispute:
-        wrapped = Phase4Scenario(base=self.scenario)
-        record_recipient(wrapped)
-        confirm_pickup(wrapped)
-        dispute = open_dispute(
-            deal_id=deal.pk,
-            actor_id=self.scenario.sender.pk,
-            category=Dispute.Category.NOT_DELIVERED,
-            reason_text="The parcel never arrived.",
-        )
-        resolved = resolve_dispute(
-            dispute_id=dispute.pk,
-            admin_actor_id=self.scenario.admin.pk,
-            resolution=Dispute.Resolution.PARTIAL_SPLIT,
-            sender_refund_eur_cents=sender_refund,
-            traveler_payout_eur_cents=traveler_payout,
-        )
-        deal.refresh_from_db()
-        return resolved
-
-    def _slices(self, payout, balance, deposit):
-        return plan_source_slices(
-            payout,
-            balance_order=balance,
-            locked_sources=list(
-                PaymentAttempt.objects.filter(order_id__in=[balance.pk, deposit.pk])
-            ),
-        )
-
-    def test_a_fee_below_the_foreign_credit_refunds_the_deposit_first(self):
-        deposit, capture, deal, balance, attempt, payout = self._funded()
-        assert balance.credited_eur_cents == 500
-        assert read_deal_money(deal).collected_eur_cents == 4_000
-
-        # Fee 300 < credit 500: 200 must leave the deposit, the rest the balance.
-        resolved = self._split(deal, sender_refund=2_500, traveler_payout=1_200)
-        assert resolved.platform_fee_eur_cents == 300
-
-        [foreign] = PaymentRefund.objects.filter(attempt_id=capture.pk)
-        assert foreign.amount_eur_cents == 200
-        assert foreign.provider == "chargily"
-        [local] = PaymentRefund.objects.filter(attempt_id=attempt.pk)
-        assert local.amount_eur_cents == 2_300
-
-        balance.refresh_from_db()
-        payout.refresh_from_db()
-        assert balance.credited_eur_cents == 300
-        assert payout.amount_eur_cents == 1_200
-
-        slices = self._slices(payout, balance, deposit)
-        assert sum(slice.amount_eur_cents for slice in slices) == 1_200
-        assert {slice.source_attempt.pk for slice in slices} == {attempt.pk}
-        assert assert_deal_reconciles(deal.pk)["net"] == 0
-
-    def test_a_fee_equal_to_the_credit_refunds_the_balance_only(self):
-        deposit, capture, deal, balance, attempt, payout = self._funded()
-
-        resolved = self._split(deal, sender_refund=2_500, traveler_payout=1_000)
-        assert resolved.platform_fee_eur_cents == 500
-
-        assert not PaymentRefund.objects.filter(attempt_id=capture.pk).exists()
-        [local] = PaymentRefund.objects.filter(attempt_id=attempt.pk)
-        assert local.amount_eur_cents == 2_500
-        balance.refresh_from_db()
-        payout.refresh_from_db()
-        assert balance.credited_eur_cents == 500
-        assert payout.amount_eur_cents == 1_000
-        slices = self._slices(payout, balance, deposit)
-        assert sum(slice.amount_eur_cents for slice in slices) == 1_000
-
-    def test_an_unused_deposit_refund_already_in_flight_is_left_alone(self):
-        deposit, capture, deal, balance, attempt, payout = self._funded(
-            deposit_amount=1_000
-        )
-        [unused] = PaymentRefund.objects.filter(attempt_id=capture.pk)
-        assert (unused.reason, unused.amount_eur_cents) == (
-            PaymentRefund.Reason.DEPOSIT_UNUSED,
-            200,
-        )
-        await_unused = unused.pk
-
-        # Fee 300 < credit 800: 500 leaves the deposit on top of the unused 200.
-        self._split(deal, sender_refund=2_500, traveler_payout=1_200)
-
-        refunds = PaymentRefund.objects.filter(attempt_id=capture.pk).order_by("pk")
-        assert [row.amount_eur_cents for row in refunds] == [200, 500]
-        assert refunds.get(pk=await_unused).amount_eur_cents == 200
-        balance.refresh_from_db()
-        payout.refresh_from_db()
-        assert balance.credited_eur_cents == 300
-        [local] = PaymentRefund.objects.filter(attempt_id=attempt.pk)
-        assert local.amount_eur_cents == 2_000
-        assert payout.amount_eur_cents == 1_200
-        slices = self._slices(payout, balance, deposit)
-        assert sum(slice.amount_eur_cents for slice in slices) == 1_200
-        assert {slice.source_attempt.pk for slice in slices} == {attempt.pk}
-
-    def test_a_plan_that_cannot_hold_is_refused_before_any_write(self):
-        _deposit, _capture, deal, balance, _attempt, _payout = self._funded()
-        money = read_deal_money(deal)
-        before_refunds = PaymentRefund.objects.filter(order__deal_id=deal.pk).count()
-        before_ledger = LedgerEntry.objects.filter(deal_id=deal.pk).count()
-
-        with self.assertRaises(SettlementError) as caught:
-            with transaction.atomic():
-                plan = plan_settlement(
-                    money=money,
-                    sender_refund_eur_cents=100,
-                    traveler_payout_eur_cents=3_600,
-                )
-                apply_settlement(
-                    plan=plan,
-                    settlement_key="m4_unfundable",
-                    refund_reason=PaymentRefund.Reason.DISPUTE_RESOLUTION,
-                    note="M4 check",
-                    actor_id=None,
-                )
-
-        assert caught.exception.code == "settlement_split_not_fundable"
-        assert PaymentRefund.objects.filter(order__deal_id=deal.pk).count() == (
-            before_refunds
-        )
-        assert LedgerEntry.objects.filter(deal_id=deal.pk).count() == before_ledger
-        balance.refresh_from_db()
-        assert balance.credited_eur_cents == 500
-
-
-@pytest.mark.django_db
-def test_the_dzd_award_stays_fundable_after_a_foreign_credit_split(
-    manual_dzd_setup, client  # noqa: F811
-):
-    """The reverse direction: a EUR deposit, a DZD payout.
-
-    The manual DZD planner must be able to prepare the award from the balance
-    capture alone after the EUR credit above the revised fee went back on the
-    EUR deposit.
-    """
-
-    with override_settings(PAYOUT_PROFILES_ENABLED=False):
-        scenario = build_scenario(prefix="m4-dzd", open_request=False)
-    version = get_active_business_settings()
-    policy = deepcopy(version.policy)
-    policy["payments"]["providers"]["stripe_enabled"] = True
-    BusinessSettingsVersion.objects.filter(pk=version.pk).update(policy=policy)
-    scenario.policy = Phase3Policy.from_settings(get_active_business_settings())
-
-    deposit = posting_deposits.ensure_posting_deposit_order(
-        delivery_request=scenario.delivery_request,
-        chosen_amount_eur_cents=1_000,
-    )
-    deposit_capture = pay_order_with_mock(client, deposit)
-    scenario.delivery_request.refresh_from_db()
-    deposit.refresh_from_db()
-
-    _reviewed_dzd_traveler(scenario)
-    deal = scenario.accept(reward_eur_cents=3_200)
-    balance = scenario.balance_order()
-    assert balance.credited_eur_cents == 800
-
-    rate = 300_000_000
-    balance_capture = pending_test_capture(balance, provider="chargily", rate=rate)
-    assert reconcile_test_capture(balance_capture) == "applied"
-    deal.refresh_from_db()
-    assert deal.status == Deal.Status.FUNDED
-    payout = Payout.objects.get(deal=deal)
-    assert payout.payout_currency == "DZD"
-
+def _split(scenario, deal, *, sender_refund: int, traveler_payout: int) -> Dispute:
     wrapped = Phase4Scenario(base=scenario)
     record_recipient(wrapped)
     confirm_pickup(wrapped)
@@ -637,27 +452,139 @@ def test_the_dzd_award_stays_fundable_after_a_foreign_credit_split(
         category=Dispute.Category.NOT_DELIVERED,
         reason_text="The parcel never arrived.",
     )
-    resolve_dispute(
+    resolved = resolve_dispute(
         dispute_id=dispute.pk,
         admin_actor_id=scenario.admin.pk,
         resolution=Dispute.Resolution.PARTIAL_SPLIT,
-        sender_refund_eur_cents=2_500,
-        traveler_payout_eur_cents=1_200,
+        sender_refund_eur_cents=sender_refund,
+        traveler_payout_eur_cents=traveler_payout,
     )
-    balance.refresh_from_db()
-    payout.refresh_from_db()
-    assert balance.credited_eur_cents == 300
-    assert payout.amount_eur_cents == 1_200
+    deal.refresh_from_db()
+    return resolved
 
-    [foreign] = PaymentRefund.objects.filter(
-        attempt_id=deposit_capture.pk,
+
+def _award_slices(payout, balance, posting):
+    return plan_source_slices(
+        payout,
+        balance_order=balance,
+        locked_sources=list(
+            PaymentAttempt.objects.filter(order_id__in=[balance.pk, posting.pk])
+        ),
+    )
+
+
+class PostingFundedSplitTests(PostingPaymentTestCase):
+    prefix = "fp-split"
+
+    def test_a_split_refunds_the_sender_out_of_the_posting_payment(self):
+        posting = self._paid()
+        capture = posting.attempts.get(status=PaymentAttempt.Status.SUCCEEDED)
+        deal = self.scenario.accept()
+        balance = self.scenario.balance_order()
+        assert deal.status == Deal.Status.FUNDED
+        money = read_deal_money(deal)
+        assert money.balance_cash_eur_cents == 0
+        assert money.collected_eur_cents == posting.paid_eur_cents
+
+        award = int(deal.terms.traveler_reward_minor) // 2
+        fee = int(deal.terms.platform_fee_minor)
+        refund = posting.paid_eur_cents - award - fee
+        resolved = _split(
+            self.scenario, deal, sender_refund=refund, traveler_payout=award
+        )
+
+        assert resolved.platform_fee_eur_cents == fee
+        assert not PaymentRefund.objects.filter(order=balance).exists()
+        [returned] = PaymentRefund.objects.filter(order=posting)
+        assert returned.attempt_id == capture.pk
+        assert returned.amount_eur_cents == refund
+        balance.refresh_from_db()
+        payout = Payout.objects.get(deal=deal)
+        # Exactly the refunded part of the credit is released, no more.
+        assert balance.credited_eur_cents == posting.paid_eur_cents - refund
+        assert payout.amount_eur_cents == award
+        slices = _award_slices(payout, balance, posting)
+        assert sum(slice.amount_eur_cents for slice in slices) == award
+        assert {slice.source_attempt.pk for slice in slices} == {capture.pk}
+        assert assert_deal_reconciles(deal.pk)["net"] == 0
+
+    def test_a_boosted_split_refunds_the_boost_payment_first(self):
+        posting = self._paid()
+        posting_capture = posting.attempts.get(status=PaymentAttempt.Status.SUCCEEDED)
+        self._boost()
+        deal = self.scenario.accept()
+        balance = self.scenario.balance_order()
+        with self.captureOnCommitCallbacks(execute=True):
+            boost_capture = pay_order_with_mock(self.client, balance)
+        deal.refresh_from_db()
+        assert deal.status == Deal.Status.FUNDED
+        boost_cash = int(boost_capture.amount_eur_cents)
+        collected = read_deal_money(deal).collected_eur_cents
+        assert collected == posting.paid_eur_cents + boost_cash
+
+        award = int(deal.terms.traveler_reward_minor) // 2
+        refund = collected - award
+        resolved = _split(
+            self.scenario, deal, sender_refund=refund, traveler_payout=award
+        )
+
+        assert resolved.platform_fee_eur_cents == 0
+        [from_balance] = PaymentRefund.objects.filter(attempt_id=boost_capture.pk)
+        [from_posting] = PaymentRefund.objects.filter(attempt_id=posting_capture.pk)
+        assert from_balance.amount_eur_cents == boost_cash
+        assert from_posting.amount_eur_cents == refund - boost_cash
+        balance.refresh_from_db()
+        payout = Payout.objects.get(deal=deal)
+        assert payout.amount_eur_cents == award
+        slices = _award_slices(payout, balance, posting)
+        assert sum(slice.amount_eur_cents for slice in slices) == award
+        assert assert_deal_reconciles(deal.pk)["net"] == 0
+
+
+@pytest.mark.django_db
+def test_the_dzd_award_stays_fundable_after_a_split(
+    manual_dzd_setup, client  # noqa: F811
+):
+    """A dinar posting payment, a manual DZD payout, a split in between.
+
+    The sender's share goes back on the dinar capture itself, and the manual
+    DZD planner prepares the award from what is left of that same capture.
+    """
+
+    with override_settings(PAYOUT_PROFILES_ENABLED=False):
+        scenario = build_scenario(prefix="m4-dzd", open_request=False)
+    version = get_active_business_settings()
+    policy = deepcopy(version.policy)
+    policy["payments"]["providers"]["stripe_enabled"] = True
+    BusinessSettingsVersion.objects.filter(pk=version.pk).update(policy=policy)
+    scenario.policy = Phase3Policy.from_settings(get_active_business_settings())
+    enable_test_chargily()
+
+    posting = posting_order_for(scenario.delivery_request)
+    capture = pending_test_capture(posting, provider="chargily", rate=300_000_000)
+    assert reconcile_test_capture(capture) == "applied"
+    scenario.delivery_request.refresh_from_db()
+    posting.refresh_from_db()
+
+    _reviewed_dzd_traveler(scenario)
+    deal = scenario.accept()
+    deal.refresh_from_db()
+    assert deal.status == Deal.Status.FUNDED
+    payout = Payout.objects.get(deal=deal)
+    assert payout.payout_currency == "DZD"
+
+    award = int(deal.terms.traveler_reward_minor) // 2
+    refund = posting.paid_eur_cents - award
+    _split(scenario, deal, sender_refund=refund, traveler_payout=award)
+    payout.refresh_from_db()
+    assert payout.amount_eur_cents == award
+
+    [returned] = PaymentRefund.objects.filter(
+        attempt_id=capture.pk,
         reason=PaymentRefund.Reason.DISPUTE_RESOLUTION,
     )
-    assert foreign.amount_eur_cents == 500
-    assert foreign.provider == "stripe"
-    [local] = PaymentRefund.objects.filter(attempt_id=balance_capture.pk)
-    assert local.amount_eur_cents == 2_000
-    assert local.provider == "chargily"
+    assert returned.amount_eur_cents == refund
+    assert returned.provider == "chargily"
 
     from apps.finance.payout_manual import prepare
 
@@ -670,5 +597,5 @@ def test_the_dzd_award_stays_fundable_after_a_foreign_credit_split(
     [allocation] = PayoutFundingAllocation.objects.filter(
         payout=payout, release__isnull=True
     )
-    assert allocation.source_attempt_id == balance_capture.pk
-    assert allocation.amount_eur_cents == 1_200
+    assert allocation.source_attempt_id == capture.pk
+    assert allocation.amount_eur_cents == award

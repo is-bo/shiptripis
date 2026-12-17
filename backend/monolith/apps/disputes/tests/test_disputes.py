@@ -47,7 +47,7 @@ from apps.disputes.services import (
     resolve_dispute,
     set_dispute_status,
 )
-from apps.finance.models import PaymentRefund, Payout
+from apps.finance.models import LedgerEntry, PaymentOrder, PaymentRefund, Payout
 from apps.finance.payout_release import evaluate_payout_release
 from apps.finance.settlement import assert_deal_reconciles, read_deal_money
 
@@ -79,8 +79,16 @@ def staff_client_for(user) -> APIClient:
 
 
 def refunded_cents(deal_id: int) -> int:
+    # The deal's posting payment is refunded through its own order (no deal
+    # column), found via the deposit-credit ledger row.
+    order_ids = set(
+        PaymentOrder.objects.filter(deal_id=deal_id).values_list("pk", flat=True)
+    ) | set(
+        LedgerEntry.objects.filter(deal_id=deal_id, order_id__isnull=False)
+        .values_list("order_id", flat=True)
+    )
     return int(
-        PaymentRefund.objects.filter(order__deal_id=deal_id)
+        PaymentRefund.objects.filter(order_id__in=order_ids)
         .exclude(status=PaymentRefund.Status.FAILED)
         .aggregate(total=Sum("amount_eur_cents"))["total"]
         or 0

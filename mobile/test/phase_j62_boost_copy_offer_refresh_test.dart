@@ -52,7 +52,7 @@ Map<String, dynamic> _offer({
   String status = 'pending',
   String boostTermsStatus = 'provisional',
   bool viewerIsSender = false,
-  List<String> allowedActions = const ['accept', 'counter', 'decline'],
+  List<String> allowedActions = const ['accept', 'decline'],
 }) {
   final fee = (boost * 2500 + 9999) ~/ 10000;
   final available = boostTermsStatus != 'unavailable';
@@ -119,16 +119,20 @@ class _Negotiation {
   String status = 'pending';
   String boostTermsStatus = 'provisional';
   String matchStatus = 'pending';
+  int? seenTotal;
 
-  Map<String, dynamic> offer() => _offer(
-    boost: boost,
-    status: status,
-    boostTermsStatus: boostTermsStatus,
-    viewerIsSender: viewerIsSender,
-    allowedActions: status == 'pending'
-        ? const ['accept', 'counter', 'decline']
-        : const [],
-  );
+  Map<String, dynamic> offer() => {
+    ..._offer(
+      boost: boost,
+      status: status,
+      boostTermsStatus: boostTermsStatus,
+      viewerIsSender: viewerIsSender,
+      allowedActions: status == 'pending'
+          ? (viewerIsSender ? const ['withdraw'] : const ['accept', 'decline'])
+          : const [],
+    ),
+    'traveler_seen_total_minor': seenTotal,
+  };
 
   FakeBackend backend() => FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture()))
@@ -148,27 +152,20 @@ class _Negotiation {
 }
 
 class _LoweredBoost extends _Negotiation {
-  _LoweredBoost({super.viewerIsSender});
-
-  int seenTotal = 3800;
+  _LoweredBoost() {
+    seenTotal = 3800;
+  }
 
   @override
   Map<String, dynamic> offer() {
     final current = super.offer();
-    final lowered = seenTotal > (current['traveler_total_minor'] as int);
+    final agreed = seenTotal ?? 3800;
+    final lowered = agreed > (current['traveler_total_minor'] as int);
     return current..addAll({
-      'parent_offer': 9,
-      'proposed_by': 'traveler',
-      'proposer_id': viewerIsSender ? _otherPartyId : _viewerId,
-      'traveler_seen_total_minor': seenTotal,
-      'awaiting_party': lowered ? 'traveler' : 'sender',
-      'awaiting_user_id': viewerIsSender == lowered ? _otherPartyId : _viewerId,
-      'allowed_actions': viewerIsSender
-          ? ['accept', 'counter', 'decline']
-          : [
-              if (lowered) ...['confirm_total', 'counter'],
-              'withdraw',
-            ],
+      'traveler_seen_total_minor': agreed,
+      'allowed_actions': lowered
+          ? const ['confirm_total', 'decline']
+          : const ['accept', 'decline'],
     });
   }
 }
@@ -295,7 +292,6 @@ void main() {
         final l = screen.l;
         final shown = Money.eurCents(3500).format(locale);
         expect(find.text(l.offerLoweredBoost(shown)), findsOneWidget);
-        expect(find.text(l.offerProposeAnotherPrice), findsOneWidget);
         expect(find.text(l.offerAccept), findsNothing);
         const path = '/api/offers/1/confirm-total';
         screen.backend.handle('POST', path, (request) {
@@ -307,8 +303,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(screen.backend.to('POST', path), hasLength(1));
         expect(find.text(l.actionConfirm), findsNothing);
-        expect(find.text(l.offerProposeAnotherPrice), findsNothing);
-        expect(find.text(l.offerWithdraw), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+        expect(find.text(l.offerWithdraw), findsNothing);
       });
     }
 
@@ -330,40 +327,10 @@ void main() {
       expect(find.text(screen.l.staleOfferEconomicsChanged), findsOneWidget);
     });
 
-    testWidgets(
-      'a replacement needs a different base and echoes the last offer',
-      (tester) async {
-        final negotiation = _LoweredBoost();
-        final screen = await _open(tester, negotiation, device: phone);
-        final l = screen.l;
-        const path = '/api/offers/1/counter';
-        screen.backend.handle('POST', path, (request) {
-          expect(request.body, {
-            'traveler_reward_eur_cents': 3300,
-            'shown_traveler_total_minor': 3500,
-          });
-          negotiation.boost = 0;
-          return const FakeResponse(409, {'code': 'offer_economics_changed'});
-        });
-        await tester.tap(find.text(l.offerProposeAnotherPrice));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l.offerSendCounter));
-        await tester.pumpAndSettle();
-        expect(find.text(l.offerChooseDifferentPrice), findsOneWidget);
-        expect(screen.backend.to('POST', path), isEmpty);
-        await tester.enterText(find.byType(EditableText), '33');
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l.offerSendCounter));
-        await tester.pumpAndSettle();
-        expect(screen.backend.to('POST', path), hasLength(1));
-        expect(find.text(l.offerLoweredBoost(_eur(3000))), findsOneWidget);
-      },
-    );
-
-    testWidgets('the sender sees the refusal until the confirmation hint', (
+    testWidgets('the refusal clears when the confirmation hint arrives', (
       tester,
     ) async {
-      final negotiation = _LoweredBoost(viewerIsSender: true);
+      final negotiation = _Negotiation();
       final screen = await _open(tester, negotiation, device: phone);
       final l = screen.l;
       const path = '/api/offers/1/accept';
@@ -535,7 +502,7 @@ void main() {
       // A card titled "What the Boost costs" used to list "Wassla fee", the
       // same words the delivery's own commission goes by everywhere else.
       expect(find.text(l.moneyBoostFee), findsOneWidget);
-      expect(find.text(l.pricingPlatformFee), findsNothing);
+      expect(find.text(l.moneyPlatformFee), findsNothing);
       expect(find.text('€1.25'), findsOneWidget);
     });
 
@@ -914,6 +881,9 @@ void main() {
         // The signal lands late. Harmless: the screen already re-read.
         await _deliver(tester, screen.container, [_signal('late')]);
         expect(_hero(tester), Money.eurCents(3800));
+        // Let the failure snackbar go so the footer button is reachable.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
 
         // Accepting now is an explicit choice of the new figures.
         await tester.tap(find.widgetWithText(AppButton, l.offerAccept));

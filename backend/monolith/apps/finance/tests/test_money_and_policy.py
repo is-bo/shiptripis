@@ -10,6 +10,8 @@ from __future__ import annotations
 from copy import deepcopy
 from decimal import Decimal
 
+import pytest
+
 from django.test import TestCase
 
 from apps.core.business_settings import (
@@ -22,20 +24,19 @@ from apps.finance.money import (
     CANONICAL_CURRENCY,
     FX_RATE_SCALE,
     MoneyError,
-    clamp,
     convert_eur_cents,
     currency_exponent,
     format_minor,
     format_rate,
-    percentage_of,
     require_positive_cents,
 )
 from apps.finance.policy import (
     InvalidPaymentPolicy,
-    PaymentTimingMode,
     Phase3Policy,
     phase3_policy,
 )
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class MoneyArithmeticTests(TestCase):
@@ -82,18 +83,6 @@ class MoneyArithmeticTests(TestCase):
             with self.assertRaises(MoneyError):
                 convert_eur_cents(1_000, to_currency="DZD", rate_micros=bad)
 
-    def test_percentage_uses_basis_points_and_exact_decimals(self):
-        assert percentage_of(4_000, bps=1_000) == 400  # 10% of EUR 40.00
-        assert percentage_of(3_333, bps=1_000) == 333  # 333.3 -> 333
-        assert percentage_of(3_335, bps=1_000) == 334  # 333.5 -> 334 (half up)
-
-    def test_clamp_bounds_and_validates_its_range(self):
-        assert clamp(150, minimum=300, maximum=700) == 300
-        assert clamp(1_500, minimum=300, maximum=700) == 700
-        assert clamp(450, minimum=300, maximum=700) == 450
-        with self.assertRaises(MoneyError):
-            clamp(1, minimum=700, maximum=300)
-
     def test_positive_cents_rejects_booleans_and_zero(self):
         assert require_positive_cents(1) == 1
         for bad in (0, -5, True, 1.5, "100", None):
@@ -120,14 +109,9 @@ class PaymentPolicyTests(TestCase):
             policy=policy,
         )
 
-    def test_the_seeded_revision_parses_and_defaults_to_posting_deposit(self):
+    def test_the_seeded_revision_parses(self):
         policy = phase3_policy()
 
-        assert policy.timing_mode == PaymentTimingMode.POSTING_DEPOSIT
-        assert policy.deposit_required is True
-        assert policy.posting_deposit.percent_bps == 1_000
-        assert policy.posting_deposit.min_eur_cents == 300
-        assert policy.posting_deposit.max_eur_cents == 700
         assert policy.providers.stripe_enabled is False
         assert policy.providers.chargily_enabled is False
         assert policy.providers.mock_enabled is False
@@ -165,21 +149,17 @@ class PaymentPolicyTests(TestCase):
         with self.assertRaises(InvalidPaymentPolicy):
             Phase3Policy.from_settings(draft)
 
-    def test_an_unknown_timing_mode_is_refused(self):
-        draft = self._draft(
-            lambda policy: policy["payments"].__setitem__("timing_mode", "whenever")
-        )
+    def test_retired_deposit_keys_are_accepted_and_ignored(self):
+        """FP: revisions written before the fixed price still parse."""
 
-        with self.assertRaises(InvalidPaymentPolicy):
-            Phase3Policy.from_settings(draft)
-
-    def test_a_deposit_minimum_above_its_maximum_is_refused(self):
         def mutate(policy):
-            policy["payments"]["posting_deposit"]["min_eur_cents"] = 900
-            policy["payments"]["posting_deposit"]["max_eur_cents"] = 700
+            policy["payments"]["timing_mode"] = "whenever"
+            policy["payments"]["posting_deposit"] = {"min_eur_cents": 900}
 
-        with self.assertRaises(InvalidPaymentPolicy):
-            Phase3Policy.from_settings(self._draft(mutate))
+        parsed = Phase3Policy.from_settings(self._draft(mutate))
+
+        assert not hasattr(parsed, "timing_mode")
+        assert not hasattr(parsed, "posting_deposit")
 
     def test_an_absurd_fx_rate_is_refused_rather_than_charged(self):
         def mutate(policy):
@@ -201,18 +181,9 @@ class PaymentPolicyTests(TestCase):
         snapshot = phase3_policy().snapshot()
 
         assert snapshot["canonical_currency"] == "EUR"
-        assert snapshot["payments"]["timing_mode"] == "posting_deposit"
         assert snapshot["business_settings_version"] == (
             get_active_business_settings().version
         )
-
-    def test_after_acceptance_mode_disables_the_deposit_requirement(self):
-        def mutate(policy):
-            policy["payments"]["timing_mode"] = "after_acceptance"
-
-        parsed = Phase3Policy.from_settings(self._draft(mutate))
-
-        assert parsed.deposit_required is False
 
     def test_activating_a_payment_revision_keeps_one_active_row(self):
         candidate = BusinessSettingsVersion.objects.create(
@@ -234,7 +205,7 @@ class LegacyRevisionCompatibilityTests(TestCase):
 
     The offer's settings revision freezes the *agreed economics*: reward,
     commission rate, fee, sender total. Which payment rails exist, how the
-    posting deposit is priced and what the FX rate is are properties of the
+    posting is paid and what the FX rate is are properties of the
     moment the payment happens, so they come from the active revision instead.
     Reading the payment policy off the offer's own revision would break every
     offer negotiated before Phase 3 shipped.
@@ -247,7 +218,7 @@ class LegacyRevisionCompatibilityTests(TestCase):
         from apps.finance.tests.factories import build_scenario
 
         scenario = build_scenario(prefix="legacy-rev")
-        offer = scenario.propose(reward_eur_cents=2_000)
+        offer = scenario.propose()
 
         # Re-point the offer at the Phase 2 revision, which has no `payments`
         # object at all — exactly the shape a production row written before
@@ -259,7 +230,8 @@ class LegacyRevisionCompatibilityTests(TestCase):
 
         deal = scenario.accept()
 
-        assert deal.status == Deal.Status.PAYMENT_REQUIRED
+        # FP: the posting payment covers the whole deal, so it is funded.
+        assert deal.status == Deal.Status.FUNDED
         order = PaymentOrder.objects.get(
             deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
         )
@@ -268,7 +240,7 @@ class LegacyRevisionCompatibilityTests(TestCase):
         # against a number, so a later phase adding a revision does not look
         # like a regression here.
         assert order.amount_eur_cents == int(deal.terms.sender_total_minor)
-        assert order.terms_snapshot["payments"]["timing_mode"] == "posting_deposit"
+        assert order.terms_snapshot["payments"]["providers"]
         assert (
             order.business_settings_version.version
             == BusinessSettingsVersion.objects.get(status="active").version

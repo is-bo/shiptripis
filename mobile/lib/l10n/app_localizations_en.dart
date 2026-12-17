@@ -297,9 +297,6 @@ class LEn extends L {
       'There isn\'t enough space left on this journey.';
 
   @override
-  String get staleRewardBelowMinimum => 'The minimum reward has changed.';
-
-  @override
   String get staleRouteChanged =>
       'The route details changed. We\'ve refreshed the price.';
 
@@ -373,31 +370,7 @@ class LEn extends L {
   String get moneyTotal => 'Total';
 
   @override
-  String get moneyDepositPaid => 'Deposit already paid';
-
-  @override
-  String get moneyDepositPaidFee =>
-      'Your deposit (counts toward Wassla\'s fee)';
-
-  @override
-  String moneyDepositFeeNotice(String currency) {
-    return 'Your deposit was paid in $currency, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.';
-  }
-
-  @override
-  String moneyDepositRefundNotice(String amount, String currency) {
-    return '$amount of your deposit isn\'t needed. It is refunded to you in $currency once this delivery is paid in full.';
-  }
-
-  @override
-  String get moneyDepositRefundDzdNote =>
-      'Dinar refunds are sent by Wassla\'s team.';
-
-  @override
-  String get moneyCurrencyEuros => 'euros';
-
-  @override
-  String get moneyCurrencyDinars => 'dinars';
+  String get moneyDepositPaid => 'Posting payment already paid';
 
   @override
   String get moneyRemainingToPay => 'Remaining to pay';
@@ -498,7 +471,7 @@ class LEn extends L {
   String get deliveriesEmptyAwaitingBody => 'Nothing is waiting on you.';
 
   @override
-  String get requestStatusAwaitingDeposit => 'Deposit unpaid';
+  String get requestStatusAwaitingDeposit => 'Payment needed';
 
   @override
   String get requestStatusOpen => 'Finding a traveler';
@@ -737,47 +710,11 @@ class LEn extends L {
       'Your earlier request was saved. These changes weren’t applied. Review the original request before posting another.';
 
   @override
-  String get depositTitle => 'Publish your request';
-
-  @override
-  String get depositExplainer =>
-      'Paid now to list your request. 100% credited toward your final delivery payment.';
-
-  @override
-  String get depositAmount => 'Deposit';
-
-  @override
-  String get depositCreditedNote =>
-      'It\'s credited towards your final payment when a traveler accepts.';
-
-  @override
   String get depositRefundNote =>
-      'If nobody takes it, or you cancel before accepting an offer, you get it back in full.';
-
-  @override
-  String get depositGuidanceTitle => 'Deposit guidance';
-
-  @override
-  String get depositSuggestedTotal => 'Wassla suggested total';
-
-  @override
-  String get depositWholeAmount => 'Your total for this delivery';
+      'It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.';
 
   @override
   String get pricingUpdating => 'Updating the price';
-
-  @override
-  String get depositRecommended => 'Recommended deposit';
-
-  @override
-  String get depositMinimumAllowed => 'Minimum deposit';
-
-  @override
-  String get depositGuidanceNote =>
-      'Wassla calculates the deposit from the suggested total and applies the current minimum and maximum. This is credit toward the final payment, not an extra fee.';
-
-  @override
-  String get depositPayAction => 'Pay deposit and publish';
 
   @override
   String get journeyTitle => 'Journey';
@@ -1310,7 +1247,7 @@ class LEn extends L {
 
   @override
   String get findTravelersIneligibleAwaitingDeposit =>
-      'Pay the posting deposit to publish this request.';
+      'Pay to publish this request. Travelers can\'t see it yet.';
 
   @override
   String get findTravelersIneligibleAlreadyMatched =>
@@ -1410,48 +1347,7 @@ class LEn extends L {
   String get discoveryNoRatingsYet => 'No ratings yet';
 
   @override
-  String get offerProposeTitle => 'Make an offer';
-
-  @override
-  String get offerProposeExplainer =>
-      'You choose what the traveler earns. Wassla\'s fee is added on top of that amount. They can accept, decline or propose another price.';
-
-  @override
-  String get offerRewardLabel => 'Traveler\'s reward';
-
-  @override
-  String get offerUseRecommended => 'Use suggested';
-
-  @override
-  String get offerSend => 'Send offer';
-
-  @override
-  String get offerSendCounter => 'Send this price';
-
-  @override
-  String get offerCounter => 'Counter';
-
-  @override
-  String get offerProposeAnotherPrice => 'Propose another price';
-
-  @override
-  String get offerRaise => 'Raise offer';
-
-  @override
-  String get offerRaiseTitle => 'Raise your offer';
-
-  @override
-  String offerRaiseExplainer(String amount) {
-    return 'You offered $amount. A higher offer replaces it and the traveler is told once.';
-  }
-
-  @override
-  String get offerSendHigher => 'Send higher offer';
-
-  @override
-  String offerMoreThan(String amount) {
-    return 'Offer more than $amount';
-  }
+  String get offerProposeTitle => 'Request to carry';
 
   @override
   String offerLoweredBoost(String amount) {
@@ -1464,10 +1360,6 @@ class LEn extends L {
 
   @override
   String get notificationOfferTotalChanged => 'Review your new total';
-
-  @override
-  String get offerChooseDifferentPrice =>
-      'Enter a different price or confirm the new total.';
 
   @override
   String get offerAccept => 'Accept';
@@ -1488,14 +1380,6 @@ class LEn extends L {
   String get offerAwaitingYou => 'Your move';
 
   @override
-  String offerYouProposed(String amount) {
-    return 'You offered $amount';
-  }
-
-  @override
-  String get offerHistoryTitle => 'Offer history';
-
-  @override
   String get offerStatusPending => 'Waiting';
 
   @override
@@ -1511,30 +1395,15 @@ class LEn extends L {
   String get offerStatusExpired => 'Expired';
 
   @override
-  String get offerStatusSuperseded => 'Raised';
-
-  @override
   String get offerDeclineConfirmTitle => 'Decline this offer?';
 
   @override
   String get offerDeclineConfirmBody =>
-      'The other side will be told. You can still negotiate afterwards.';
-
-  @override
-  String get offerNoMoreOffers => 'No more offers for this parcel';
+      'The other side will be told. This parcel and this trip can\'t be matched again.';
 
   @override
   String get offerAcceptTravelerBody =>
-      'Space on your journey is reserved as soon as you accept. The sender then has to pay.';
-
-  @override
-  String get offerAcceptSenderBody =>
-      'Once you accept, you\'ll be asked to pay so the delivery can start.';
-
-  @override
-  String offerAcceptSenderConfirmTitle(String amount) {
-    return 'Pay $amount for this delivery?';
-  }
+      'Space on your journey is reserved as soon as you accept.';
 
   @override
   String offerAcceptTravelerConfirmTitle(String amount) {
@@ -1542,70 +1411,17 @@ class LEn extends L {
   }
 
   @override
-  String get offerCounterTravelerExplainer =>
-      'Choose how much you receive for this delivery. Wassla\'s fee is added on top for the sender, so it never comes out of your amount. The sender can accept, decline or propose another price.';
-
-  @override
-  String get offerYourOfferTitle => 'Your offer';
-
-  @override
-  String get offerTravelerCounterTitle => 'Traveler\'s counter-offer';
-
-  @override
-  String get offerYourCounterTitle => 'Your counter-offer';
-
-  @override
-  String get offerSenderOfferTitle => 'Sender\'s offer';
-
-  @override
-  String offerYouWouldPay(String amount) {
-    return 'You would pay $amount';
-  }
-
-  @override
-  String offerTravelerAsks(String amount) {
-    return 'Traveler asks $amount';
-  }
-
-  @override
-  String offerYouWouldReceive(String amount) {
-    return 'You would receive $amount';
-  }
-
-  @override
-  String offerSenderOffers(String amount) {
-    return 'Sender offers $amount';
-  }
-
-  @override
-  String offerBelowMinimum(String amount) {
-    return 'Offer at least $amount';
-  }
-
-  @override
   String get offerPayoutCurrencyTitle => 'Choose how you\'ll be paid';
 
   @override
   String get offerPayoutCurrencyTraveler =>
-      'Before you accept or propose a price, choose the currency you want to be paid in. Your bank details can wait until later.';
+      'Before you accept, choose the currency you want to be paid in. Your bank details can wait until later.';
 
   @override
   String get offerChoosePayoutCurrency => 'Choose payout currency';
 
   @override
   String get offerCannotAcceptTitle => 'This offer can\'t be accepted yet';
-
-  @override
-  String get offerPayoutCurrencySender =>
-      'The traveler hasn\'t chosen how to be paid yet, so this price can\'t be accepted. Try again a little later, or choose another traveler.';
-
-  @override
-  String get offerFundingUnavailableSenderTitle =>
-      'Payment isn\'t possible for this traveler right now';
-
-  @override
-  String get offerFundingUnavailableSender =>
-      'Choose another traveler, or cancel your request to get your deposit back in full.';
 
   @override
   String get offerDepositRouteTraveler =>
@@ -1620,10 +1436,10 @@ class LEn extends L {
       'The parcel or the trip changed, and they no longer fit together.';
 
   @override
-  String get offerEmptyTitle => 'No offers yet';
+  String get offerEmptyTitle => 'No request yet';
 
   @override
-  String get offerEmptyBody => 'When someone makes an offer, it shows up here.';
+  String get offerEmptyBody => 'A request to carry a parcel will show up here.';
 
   @override
   String get paymentTitle => 'Payment';
@@ -3062,17 +2878,6 @@ class LEn extends L {
   String get requestCategoryOther => 'Something else';
 
   @override
-  String get requestProposedReward => 'What you propose to pay';
-
-  @override
-  String get requestProposedRewardHelp =>
-      'A starting point, not a price. Travelers can accept it or come back with a different amount.';
-
-  @override
-  String get requestRewardIsIntent =>
-      'This is what you proposed. The price is settled when a traveler accepts an offer.';
-
-  @override
   String get requestReviewTitle => 'Check this over';
 
   @override
@@ -3106,17 +2911,14 @@ class LEn extends L {
   String get requestNoMatchesYet => 'You haven\'t proposed to anyone yet.';
 
   @override
-  String get requestNotPublishedTitle => 'Not published yet';
+  String get requestNotPublishedTitle => 'Not published yet: pay to publish';
 
   @override
   String get requestAwaitingDepositNotice =>
-      'Travelers can\'t see this yet. Pay the deposit to publish it.';
+      'Travelers can\'t see this request until the full payment is made.';
 
   @override
   String get requestFindTravelers => 'Find travelers';
-
-  @override
-  String get requestPayDepositAction => 'Pay deposit';
 
   @override
   String get requestCancelAction => 'Cancel request';
@@ -3126,7 +2928,7 @@ class LEn extends L {
 
   @override
   String get requestCancelConfirmBody =>
-      'It stops being visible to travelers. Any deposit you paid comes back to you.';
+      'It stops being visible to travelers. Your full payment, Wassla\'s fee included, comes back to you.';
 
   @override
   String get requestCancelled => 'Request cancelled';
@@ -3162,40 +2964,14 @@ class LEn extends L {
       'You addressed this request to one traveler. Nobody else can see it.';
 
   @override
-  String get depositNotRequiredTitle => 'No deposit needed';
-
-  @override
-  String get depositNotRequiredBody =>
-      'This request publishes without one. There is nothing to pay here.';
-
-  @override
-  String get depositClampedMin => 'This is the smallest deposit we take.';
-
-  @override
-  String get depositClampedMax =>
-      'This is the largest deposit we take, whatever the parcel is worth.';
-
-  @override
   String get discoveryProposeBlocked =>
       'We can\'t work out which part of this journey fits your parcel. Refresh and try again.';
 
   @override
-  String get discoveryBreakdownNote =>
-      'This is how the suggested amount adds up. Offer something different and the total moves with it.';
-
-  @override
-  String get discoveryProposalSent => 'Offer sent';
+  String get discoveryProposalSent => 'Request sent';
 
   @override
   String get discoveryViewOffer => 'View offer';
-
-  @override
-  String get discoveryAnswerCounterOffer => 'Answer counter-offer';
-
-  @override
-  String discoveryDeclinedCanOfferMore(String name, String amount) {
-    return '$name declined $amount. You can offer more.';
-  }
 
   @override
   String get discoveryDeclinedChooseAnother =>
@@ -3203,11 +2979,7 @@ class LEn extends L {
 
   @override
   String get discoveryOfferAlreadyPending =>
-      'You already have an offer waiting with this traveler.';
-
-  @override
-  String get discoveryTravelerDeclined =>
-      'This traveler doesn\'t take more offers for this parcel.';
+      'You already asked this traveler to carry this parcel.';
 
   @override
   String get discoveryLegRangeMoved =>
@@ -4299,74 +4071,6 @@ class LEn extends L {
   String get routeBasisLive => 'Live journey';
 
   @override
-  String get pricingMinimumLabel => 'Minimum price';
-
-  @override
-  String get pricingRecommendedLabel => 'Recommended price';
-
-  @override
-  String get pricingYourOfferLabel => 'Your offer';
-
-  @override
-  String get pricingBelowRecommended =>
-      'Below recommendation — travelers may take longer to accept.';
-
-  @override
-  String get pricingCompetitive =>
-      'Competitive offer — matches more quickly with travelers.';
-
-  @override
-  String pricingBelowMinimumError(String amount) {
-    return 'Offer must be at least $amount';
-  }
-
-  @override
-  String get pricingTravelerReceives => 'Traveler receives';
-
-  @override
-  String get pricingPlatformFee => 'Wassla fee';
-
-  @override
-  String get pricingTotalSenderCost => 'Total sender cost';
-
-  @override
-  String get pricingIncrementStep => 'Increase by €1';
-
-  @override
-  String get pricingDecrementStep => 'Decrease by €1';
-
-  @override
-  String get depositSectionTitle => 'Posting deposit';
-
-  @override
-  String depositPresetMin(String amount) {
-    return 'Minimum ($amount)';
-  }
-
-  @override
-  String depositPresetRecommended(String amount) {
-    return 'Recommended ($amount)';
-  }
-
-  @override
-  String depositPresetFull(String amount) {
-    return 'Pay in full ($amount)';
-  }
-
-  @override
-  String get depositPresetCustom => 'Custom';
-
-  @override
-  String get depositFullDepositNotice =>
-      'Your current amount is paid in full. If you increase the reward or Boost later, an additional balance may be due.';
-
-  @override
-  String get depositRemainingBalance => 'Remaining balance at delivery';
-
-  @override
-  String get depositCustomAmountLabel => 'Custom deposit amount';
-
-  @override
   String get boostSectionTitle => 'Boost this request';
 
   @override
@@ -4530,7 +4234,7 @@ class LEn extends L {
       'Sharing isn’t available right now. Copy the link instead.';
 
   @override
-  String get guestPurposeDeposit => 'Deposit for your request';
+  String get guestPurposeDeposit => 'Payment for your request';
 
   @override
   String get guestPurposeRemaining => 'Remaining delivery payment';
@@ -4570,7 +4274,7 @@ class LEn extends L {
       'We couldn’t refresh the payment status. You’re seeing the last confirmed status.';
 
   @override
-  String get guestPayPurposeDeposit => 'Deposit for a delivery request';
+  String get guestPayPurposeDeposit => 'Payment for a delivery request';
 
   @override
   String get guestPayPurposeDelivery => 'Payment for a delivery';
@@ -4580,7 +4284,7 @@ class LEn extends L {
 
   @override
   String get guestPayHandoff =>
-      'You’ll finish on our payment partner’s secure page. Wassla never sees your card details.';
+      'You’ll finish on our payment provider’s secure page. Wassla never sees your card details.';
 
   @override
   String get paymentSuccessAmountPaid => 'Amount paid';
@@ -4602,7 +4306,7 @@ class LEn extends L {
 
   @override
   String get boostAddsOnTop =>
-      'The Boost is added on top of the delivery reward you already offered. Base reward + Boost is what the Traveler receives.';
+      'The Boost is added on top of the fixed delivery price. The traveler receives the reward plus the Boost.';
 
   @override
   String get boostEstimateNotice =>
@@ -4662,34 +4366,16 @@ class LEn extends L {
       'This request can\'t be matched right now.';
 
   @override
-  String get findTravelersPayDeposit => 'Pay deposit';
+  String get findTravelersPayDeposit => 'Pay to publish';
 
   @override
   String get findTravelersTrustTitle => 'Checks Wassla has done';
-
-  @override
-  String get offerBaseRewardLabel => 'Base delivery reward';
-
-  @override
-  String offerBoostAddedOnTop(String amount) {
-    return 'Your Boost of $amount is added on top of this.';
-  }
 
   @override
   String get deliveriesOpenOffersSection => 'Open offers';
 
   @override
   String get journeyPostNew => 'Post a trip';
-
-  @override
-  String depositBelowMinimum(String amount) {
-    return 'The smallest deposit is $amount';
-  }
-
-  @override
-  String depositAboveMaximum(String amount) {
-    return 'That\'s more than the whole amount of $amount';
-  }
 
   @override
   String offerBoostIncludedTraveler(String amount) {
@@ -4699,16 +4385,6 @@ class LEn extends L {
   @override
   String offerBoostIncludedSender(String amount) {
     return 'Includes your Boost of $amount, locked in when this offer is accepted. Changing your Boost before then updates this offer.';
-  }
-
-  @override
-  String offerSenderBoostAddedOnTop(String amount) {
-    return 'The sender\'s Boost of $amount is added on top of this.';
-  }
-
-  @override
-  String offerHistoryBaseReward(String title, String amount) {
-    return '$title: base reward $amount';
   }
 
   @override
@@ -4760,15 +4436,7 @@ class LEn extends L {
   String get payResultRequestPublished => 'Your request is now published';
 
   @override
-  String get payResultDepositNext =>
-      'Find a traveler going your way and send them an offer.';
-
-  @override
   String get payResultPaidInFull => 'Paid in full';
-
-  @override
-  String get payResultDepositCoversTotal =>
-      'This covers your delivery total as it stands. If you later add a Boost or raise the reward, only the difference would be due.';
 
   @override
   String get payResultPaidNow => 'Paid now';
@@ -4809,11 +4477,7 @@ class LEn extends L {
 
   @override
   String get guestPayHandoffBody =>
-      'Complete the payment on our payment partner\'s secure page. That page will show you the result, and the person who asked you will see it in Wassla.';
-
-  @override
-  String get payResultDepositCredited =>
-      'This deposit counts toward your delivery total when a traveler accepts.';
+      'Complete the payment on our payment provider\'s secure page. That page will show you the result, and the person who asked you will see it in Wassla.';
 
   @override
   String get alertsTitle => 'Route alerts';
@@ -5756,123 +5420,9 @@ class LEn extends L {
   String get dealHandoverDropoff => 'Drop-off';
 
   @override
-  String get journeyPriceTitle => 'Your price';
-
-  @override
-  String get journeyPriceOptional => 'Optional';
-
-  @override
-  String get journeyPriceNote =>
-      'Senders see your price plus Wassla\'s fee. Wassla\'s minimum for each parcel still applies.';
-
-  @override
-  String get journeyPricePerKgLabel => 'Price per kg';
-
-  @override
-  String get journeyPriceMinimumLabel => 'Minimum per parcel';
-
-  @override
-  String get journeyPriceErrorBoth =>
-      'Fill in both amounts, or leave both empty.';
-
-  @override
-  String journeyPriceErrorMaximum(String amount) {
-    return 'At most $amount.';
-  }
-
-  @override
-  String get journeyPriceErrorTooHigh =>
-      'That amount is higher than Wassla allows.';
-
-  @override
-  String get journeyPriceDisabled =>
-      'Setting a price is not available right now.';
-
-  @override
-  String get journeyPriceNotEditable =>
-      'The price can no longer be changed on this journey.';
-
-  @override
-  String get journeyPriceNone =>
-      'No price set. Senders propose their own amount.';
-
-  @override
-  String get journeyPriceSet => 'Set a price';
-
-  @override
-  String get journeyPriceChange => 'Change';
-
-  @override
-  String get journeyPriceSave => 'Save price';
-
-  @override
-  String get journeyPriceRemove => 'Remove price';
-
-  @override
-  String get journeyPriceSaved => 'Price saved.';
-
-  @override
-  String get journeyPriceCleared => 'Price removed.';
-
-  @override
-  String get journeyPriceAppliesToNew =>
-      'A new price applies to offers made from now on. Offers and deals already made keep theirs.';
-
-  @override
-  String journeyPricePerKgValue(String amount) {
-    return '$amount per kg';
-  }
-
-  @override
-  String journeyPriceMinimumValue(String amount) {
-    return 'Minimum $amount per parcel';
-  }
-
-  @override
-  String tripPriceFrom(String perKg, String minimum) {
-    return 'from $perKg per kg, minimum $minimum';
-  }
-
-  @override
-  String get findTravelersSortPrice => 'Lowest price';
-
-  @override
-  String findTravelersListedPrice(String amount) {
-    return '$amount for this parcel';
-  }
-
-  @override
   String findTravelersOfferSent(String amount) {
     return 'Offer sent · $amount';
   }
-
-  @override
-  String findTravelersCounterOffer(String amount) {
-    return 'Counter-offer · $amount';
-  }
-
-  @override
-  String findTravelersDeclinedAmount(String amount) {
-    return 'Declined · $amount';
-  }
-
-  @override
-  String get offerListedLabel => 'Their price for this parcel';
-
-  @override
-  String offerSendListed(String amount) {
-    return 'Offer $amount';
-  }
-
-  @override
-  String get offerDifferentAmount => 'Offer a different amount';
-
-  @override
-  String get offerBelowListedNote =>
-      'That is below their price, so they may decline or counter.';
-
-  @override
-  String get offerUseListed => 'Use their price';
 
   @override
   String get trackingNumberLabel => 'Tracking number';
@@ -6852,14 +6402,14 @@ class LEn extends L {
 
   @override
   String get offerExpiredBodySender =>
-      'No answer came in time. Nothing was reserved or charged, and your parcel is still open for other travelers.';
+      'No answer came in time. Nothing extra was charged, and your parcel is still open for other travelers.';
 
   @override
   String get offerExpiredBodyTraveler =>
       'No answer came in time. Nothing was reserved or charged. Other parcels may fit your trip.';
 
   @override
-  String get offerExpiredActionSender => 'Propose to another traveler';
+  String get offerExpiredActionSender => 'Ask another traveler';
 
   @override
   String get offerExpiredActionTraveler => 'Browse parcels';
@@ -6904,9 +6454,6 @@ class LEn extends L {
   }
 
   @override
-  String get reviewsOpenHint => 'See reviews';
-
-  @override
   String reviewsRatingA11y(String rating, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -6916,9 +6463,6 @@ class LEn extends L {
     );
     return 'Rated $rating out of 5, $_temp0. Opens the reviews.';
   }
-
-  @override
-  String get reviewsNewSummary => 'No reviews yet';
 
   @override
   String get reviewsEmptyTitle => 'No reviews yet';
@@ -7661,31 +7205,14 @@ class LEn extends L {
   }
 
   @override
-  String get updateParcelTitle => 'Update your parcel for this trip';
-
-  @override
-  String updateParcelDeliveryTo(String city) {
-    return 'Change delivery to $city';
-  }
-
-  @override
-  String updateParcelPickupTo(String city) {
-    return 'Change pickup to $city';
-  }
-
-  @override
   String get updateParcelDates => 'Change my parcel\'s dates';
-
-  @override
-  String get updateParcelToFit => 'Update my parcel to fit';
 
   @override
   String get updateParcelOffersNote =>
       'Any offer you already sent for this parcel is withdrawn.';
 
   @override
-  String get updateParcelMoneyNote =>
-      'Your price, deposit and Boost stay the same.';
+  String get updateParcelMoneyNote => 'Your price and Boost stay the same.';
 
   @override
   String get updateParcelConfirm => 'Update parcel';
@@ -7799,4 +7326,117 @@ class LEn extends L {
 
   @override
   String get homeNoDeliveriesYet => 'No active deliveries';
+
+  @override
+  String get postingPaymentTitle => 'Payment needed';
+
+  @override
+  String get postingPaymentTotal => 'Your total for this delivery';
+
+  @override
+  String get postingPaymentFullPriceNote =>
+      'This is the full price, paid now. It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.';
+
+  @override
+  String get postingPaymentNoneTitle => 'Nothing to pay';
+
+  @override
+  String get postingPaymentNoneBody =>
+      'There is no payment to make for this request.';
+
+  @override
+  String postingPaymentPayAction(String amount) {
+    return 'Pay $amount to post';
+  }
+
+  @override
+  String get postingPaymentPayActionGeneric => 'Pay to post';
+
+  @override
+  String get pricingFixedPriceTitle => 'Your fixed price';
+
+  @override
+  String get pricingFixedPriceHelp =>
+      'Wassla calculates this price from your route and parcel. It is fixed when you pay.';
+
+  @override
+  String get requestTravelerReward => 'Traveler\'s reward';
+
+  @override
+  String get requestFixedPriceCaption =>
+      'This is the fixed price you paid when you posted. Your traveler receives it in full.';
+
+  @override
+  String get requestDeadlinePassedTitle =>
+      'No traveler took your parcel by its deadline';
+
+  @override
+  String requestDeadlineAutoRefund(String date) {
+    return 'If you don\'t choose, we refund you in full on $date';
+  }
+
+  @override
+  String get requestExtendDeadlineAction => 'Extend the deadline';
+
+  @override
+  String get requestFullRefundAction => 'Get a full refund';
+
+  @override
+  String get requestRefundConfirmTitle => 'Get a full refund?';
+
+  @override
+  String requestRefundConfirmBody(String amount) {
+    return 'The whole amount, $amount including Wassla\'s fee, comes back to you. Card refunds are automatic; dinar refunds are sent by the Wassla team.';
+  }
+
+  @override
+  String get payResultPaymentCoversTotal =>
+      'This covers your delivery price in full. A Boost added later is paid when a traveler accepts.';
+
+  @override
+  String get payResultPaymentNext =>
+      'Find a traveler going your way and ask them to carry it.';
+
+  @override
+  String get notificationParcelDeadlinePassed =>
+      'No traveler by your deadline. Extend it or get a full refund.';
+
+  @override
+  String get boostPaidWhenAccepted => 'Paid when a traveler accepts';
+
+  @override
+  String get partialRouteFixedNotice =>
+      'Your route is fixed by the price you paid. To change cities, cancel for a full refund and post a new request.';
+
+  @override
+  String get offerPaymentCurrencyTitle =>
+      'You can\'t be paid in this currency yet';
+
+  @override
+  String get offerPaymentCurrencyTraveler =>
+      'This parcel was paid in a currency you can\'t be paid in yet. You can carry it once you can be paid in that currency: add it in your payout methods.';
+
+  @override
+  String get offerPaymentCurrencySender =>
+      'This traveler can\'t be paid in the currency you paid in. Choose another traveler.';
+
+  @override
+  String offerSenderHeading(String name) {
+    return 'Your request to $name';
+  }
+
+  @override
+  String offerTravelerHeading(String name) {
+    return '$name asks you to carry a parcel';
+  }
+
+  @override
+  String discoveryAskToCarry(String name) {
+    return 'Ask $name to carry it';
+  }
+
+  @override
+  String discoveryTheyReceive(String amount) {
+    return 'They receive $amount';
+  }
 }

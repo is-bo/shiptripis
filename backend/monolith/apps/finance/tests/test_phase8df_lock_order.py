@@ -92,11 +92,6 @@ CANONICAL_LOCK_MODULES = (
     "apps/finance/payout_manual_profiles.py",
     "apps/finance/payout_reconciliation.py",
     "apps/parcels/services.py",
-    # J2. `apps.boosts` reaches a PaymentOrder from the request graph in three
-    # places -- binding a historical purchase, unwinding one, and checking that
-    # a Boost cut does not strand a committed deposit -- so it is a canonical
-    # lock site and is held to the same mode as the rest of the graph.
-    "apps/boosts/services.py",
     "apps/deals/services.py",
     "apps/disputes/services.py",
     "apps/trips/services.py",
@@ -272,7 +267,14 @@ class RefundReconciliationRaceTests(FinanceConcurrencyTestCase):
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == captured
         assert self.order.refunded_eur_cents <= self.order.paid_eur_cents
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert PaymentProviderEvent.objects.count() >= 2
         self._assert_books_balance()
 
@@ -296,7 +298,14 @@ class RefundReconciliationRaceTests(FinanceConcurrencyTestCase):
         assert self.order.paid_eur_cents == captured
         assert self.order.refunded_eur_cents <= self.order.paid_eur_cents
         assert self.order.refunded_eur_cents == rounds * slice_eur_cents
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert (
             PaymentRefund.objects.filter(
                 attempt=attempt, status=PaymentRefund.Status.SUCCEEDED
@@ -518,7 +527,14 @@ class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == int(attempt.amount_eur_cents)
         assert self.order.outstanding_eur_cents == 0
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert LedgerTransaction.objects.filter(kind="deal_funding").count() == 1
 
     def test_reconciliation_after_a_webhook_moves_no_further_money(self):
@@ -537,7 +553,14 @@ class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
         assert result == "already_succeeded", result
         self.order.refresh_from_db()
         assert int(self.order.paid_eur_cents) == before
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
     def test_a_webhook_after_a_reconciliation_moves_no_further_money(self):
         """Item 7: the same pair in the other order."""
@@ -558,7 +581,14 @@ class ReconciliationConcurrencyTests(FinanceConcurrencyTestCase):
         assert response.status_code == 200, response.content
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == int(attempt.amount_eur_cents)
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order_id=self.order.pk
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
 
 @POSTGRES_ONLY

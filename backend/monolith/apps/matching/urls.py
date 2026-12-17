@@ -15,11 +15,9 @@ from .views import (
 )
 from .v1_views import (
     CompatibleRequestsV1View,
-    CounterOfferV1View,
     FindTravelersV1View,
     OfferAcceptV1View,
     OfferConfirmTotalView,
-    RaiseOfferV1View,
     SenderProposeV1View,
     PricingQuoteV1View,
 )
@@ -46,12 +44,6 @@ urlpatterns = [
         name="matches-chat-eligibility",
     ),
     path("matches/<int:pk>/offers", OfferListView.as_view(), name="matches-offers"),
-    path(
-        "offers/<int:pk>/counter",
-        CounterOfferV1View.as_view(),
-        name="offers-counter-v1",
-    ),
-    path("offers/<int:pk>/raise", RaiseOfferV1View.as_view(), name="offers-raise-v1"),
     path(
         "offers/<int:pk>/confirm-total",
         OfferConfirmTotalView.as_view(),

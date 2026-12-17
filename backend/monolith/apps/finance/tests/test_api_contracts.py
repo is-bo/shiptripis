@@ -31,7 +31,12 @@ from apps.finance.providers import (
 )
 from apps.finance.policy import Phase3Policy, phase3_policy
 
-from .factories import build_scenario, pay_order_with_mock
+from .factories import (
+    build_scenario,
+    pay_order_with_mock,
+    posting_order_for,
+    simulated_stripe_rail,
+)
 
 
 def _enable_mock():
@@ -48,8 +53,12 @@ def _enable_mock():
 class FinanceApiTestCase(TestCase):
     def setUp(self):
         _enable_mock()
-        self.scenario = build_scenario(prefix="api")
-        self.scenario.accept(reward_eur_cents=3_200)
+        # A Boost leaves a balance to pay; without one the deal is funded at
+        # acceptance. Acceptance credits the posting payment, so it needs a
+        # payout rail; the provider tests below then see Stripe unconfigured.
+        with simulated_stripe_rail():
+            self.scenario = build_scenario(prefix="api", reward_eur_cents=3_200)
+            self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
         self.reference = str(self.order.public_reference)
 
@@ -244,7 +253,7 @@ class ProviderAvailabilityTests(FinanceApiTestCase):
         assert response.status_code == 200
         rows = {row["provider"]: row for row in response.data["providers"]}
         assert set(rows) == {"stripe", "chargily", "mock"}
-        assert response.data["timing_mode"] == "posting_deposit"
+        assert "timing_mode" not in response.data
         assert response.data["canonical_currency"] == "EUR"
 
     @override_settings(STRIPE_SECRET_KEY="", STRIPE_WEBHOOK_SECRET="")
@@ -444,15 +453,21 @@ class PostingDepositApiTests(TestCase):
         client.force_authenticate(user=user)
         return client
 
-    def test_the_sender_sees_a_server_calculated_quote(self):
+    def test_the_sender_sees_the_server_fixed_price(self):
+        order = posting_order_for(self.scenario.delivery_request)
         response = self.client_for(self.scenario.sender).get(
             reverse("finance-posting-deposit", args=[self.scenario.delivery_request.pk])
         )
 
         assert response.status_code == 200, response.data
-        assert response.data["deposit_required"] is True
-        assert response.data["quote"]["currency"] == "EUR"
-        assert 300 <= response.data["quote"]["amount_eur_cents"] <= 700
+        assert "deposit_required" not in response.data
+        price = response.data["price"]
+        assert response.data["order"]["amount_eur_cents"] == order.amount_eur_cents
+        assert price["economics"]["sender_total_minor"] == order.amount_eur_cents
+        assert (
+            price["traveler_reward_eur_cents"]
+            == self.scenario.delivery_request.traveler_reward_eur_cents
+        )
 
     def test_a_stranger_cannot_see_another_senders_deposit(self):
         response = self.client_for(self.scenario.outsider).get(
@@ -461,21 +476,22 @@ class PostingDepositApiTests(TestCase):
 
         assert response.status_code == 403
 
-    def test_creating_the_deposit_order_is_idempotent_over_http(self):
+    def test_the_client_cannot_create_or_reprice_the_payment(self):
         url = reverse(
             "finance-posting-deposit", args=[self.scenario.delivery_request.pk]
         )
         client = self.client_for(self.scenario.sender)
 
-        first = client.post(url)
-        second = client.post(url)
-
-        assert first.status_code == 201
-        assert second.status_code == 201
-        assert first.data["public_reference"] == second.data["public_reference"]
-        assert (
-            PaymentOrder.objects.filter(
-                delivery_request=self.scenario.delivery_request
-            ).count()
-            == 1
-        )
+        # Posting creates the order at the server's price; this route only reads it.
+        assert client.post(url, {"amount_eur_cents": 1}, format="json").status_code == 405
+        assert not PaymentOrder.objects.filter(
+            delivery_request=self.scenario.delivery_request
+        ).exists()
+        order = posting_order_for(self.scenario.delivery_request)
+        first = client.get(url)
+        second = client.get(url)
+        assert first.data["order"]["public_reference"] == str(order.public_reference)
+        assert second.data["order"]["public_reference"] == str(order.public_reference)
+        assert PaymentOrder.objects.filter(
+            delivery_request=self.scenario.delivery_request
+        ).count() == 1

@@ -1128,7 +1128,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l.requestPickupLocation), findsOneWidget);
-      expect(find.text(l.requestProposedReward), findsNothing);
+      expect(find.text(l.pricingFixedPriceTitle), findsNothing);
     });
 
     testWidgets('going back preserves what was typed', (tester) async {
@@ -1317,7 +1317,6 @@ void main() {
         deadlineAt: DateTime.utc(2026, 9, 8),
         actualWeightKg: 2.5,
         declaredValueEurCents: 12500,
-        senderProposedRewardEurCents: 3000,
         title: 'Small box',
         // A small box: documents carry no weight at all now.
         category: ItemCategory.smallBox,
@@ -1355,7 +1354,6 @@ void main() {
         widthCm: 20,
         heightCm: 10,
         declaredValueEurCents: 12500,
-        senderProposedRewardEurCents: 3000,
         title: 'Small box',
         // A small box: documents carry no dimensions at all now.
         category: ItemCategory.smallBox,

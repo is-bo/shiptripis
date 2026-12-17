@@ -37,7 +37,6 @@ from apps.locations.serializers import PublicLocationSerializer
 from apps.parcels.models import DeliveryRequest, ParcelRequest
 from apps.routing.providers import RouteProvider, get_route_provider
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProof, JourneyStopDetail
-from apps.trips.pricing import traveler_pricing_policy
 from apps.trips.transport_rules import sea_crossing_active_exists, sea_legs_enabled
 
 from .compatibility import (
@@ -49,7 +48,6 @@ from .compatibility import (
     evaluate_route_alternative,
     _matching_locality_id,
 )
-from .listed_price import ListedPrice, listed_reward
 from .policy import Phase2Policy
 from .pricing import PricingQuote, calculate_pricing_quote
 from .public_contract import public_compatibility_payload, public_pricing_payload
@@ -63,8 +61,6 @@ class CandidateEvaluation:
     compatibility: CompatibilityResult
     pricing: PricingQuote | None
     ranking: dict | None
-    #: The traveler's listed price for this parcel (L4A), or `None`.
-    listed: ListedPrice | None = None
     #: Server-side clock verdict for the card label; the client never compares
     #: `ready_window_end` with its own clock.
     pickup_window_passed: bool = False
@@ -91,7 +87,7 @@ class CandidateEvaluation:
             "ready_window_end": self.delivery_request.ready_window_end,
             "pickup_window_passed": self.pickup_window_passed,
             "deadline_at": self.delivery_request.deadline_at,
-            "sender_proposed_reward_eur_cents": (
+            "traveler_reward_eur_cents": (
                 self.delivery_request.traveler_reward_eur_cents
             ),
             # J2. A Boost is extra reward the sender has attached to this
@@ -539,7 +535,6 @@ def evaluate_candidate(
             compatibility = alternative
     pricing = None
     ranking = None
-    listed = None
     if compatibility.discoverable:
         assert compatibility.matched_distance_meters is not None
         assert compatibility.delivery_at is not None
@@ -558,21 +553,12 @@ def evaluate_candidate(
                 policy=policy,
                 at=at,
             )
-        if journey.has_price:
-            # The switch comes from the revision that priced this match, so a
-            # listed price never mixes two revisions. Parsed, not queried.
-            listed = listed_reward(
-                journey,
-                pricing,
-                enabled=traveler_pricing_policy(policy.settings_version) is not None,
-            )
     return CandidateEvaluation(
         delivery_request=delivery_request,
         journey=journey,
         compatibility=compatibility,
         pricing=pricing,
         ranking=ranking,
-        listed=listed,
         pickup_window_passed=(
             delivery_request.ready_window_end is not None
             and delivery_request.ready_window_end <= at

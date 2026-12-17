@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 
+import pytest
+
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -45,6 +47,8 @@ from apps.ratings.moderation import (
 )
 from apps.ratings.public import SIDE_TRAVELER, countable
 from apps.admin_panel.tests.two_step_helpers import staff_login
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 class ReviewsWorld(DiscoveryWorld):

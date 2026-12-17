@@ -5,7 +5,7 @@
 /// hold the two halves of the repair: opening falls back from the external
 /// browser to an in-app browser tab and remembers a failure it can retry or
 /// copy, and an unpaid request looks unpaid — no Boost, no approached
-/// travellers, a status that says the deposit is not paid.
+/// travellers, a status that says the payment is needed.
 library;
 
 import 'dart:io';
@@ -15,8 +15,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/core/money/money.dart';
 import 'package:shiptrip/design/components/primitives.dart';
-import 'package:shiptrip/features/requests/deposit_screen.dart';
+import 'package:shiptrip/features/requests/posting_payment_screen.dart';
 import 'package:shiptrip/features/requests/request_detail_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
@@ -62,6 +63,22 @@ Map<String, dynamic> _order({required String state}) => {
   ],
 };
 
+Map<String, dynamic> _price() => {
+  'currency': 'EUR',
+  'traveler_reward_eur_cents': 3360,
+  'economics': {
+    'traveler_reward_minor': 3360,
+    'commission_rate_bps': 2500,
+    'platform_fee_minor': 840,
+    'sender_total_minor': 4200,
+  },
+  'commission_rate_bps': 2500,
+  'pricing_version': 'v1',
+  'actual_weight_kg': '2.00',
+  'volumetric_weight_kg': '1.00',
+  'chargeable_weight_kg': '2.0',
+};
+
 Map<String, dynamic> _attempt(String checkoutUrl) => {
   'id': 5,
   'provider': 'stripe',
@@ -83,9 +100,9 @@ FakeBackend _backend({String state = 'resumable', String? checkoutUrl}) {
       'GET',
       '/api/parcels/77/posting-deposit',
       FakeResponse(200, {
-        'deposit_required': true,
         'request_status': 'awaiting_deposit',
         'order': order,
+        'price': _price(),
       }),
     )
     ..on(
@@ -147,10 +164,10 @@ Future<void> _flush(WidgetTester tester) async {
   }
 }
 
-Future<void> _openDeposit(WidgetTester tester, FakeBackend backend) async {
+Future<void> _openPayment(WidgetTester tester, FakeBackend backend) async {
   await pumpApp(
     tester,
-    const DepositScreen(requestId: 77),
+    const PostingPaymentScreen(requestId: 77),
     container: containerFor(backend),
     device: _phone,
   );
@@ -195,7 +212,7 @@ Map<String, dynamic> _request({String status = 'awaiting_deposit'}) => {
   'fragile': false,
   'handling_notes': '',
   'declared_value_eur_cents': 0,
-  'sender_proposed_reward_eur_cents': 3000,
+  'traveler_reward_eur_cents': 3000,
   'total_offered_reward_eur_cents': 3000,
   'ready_window_start': '2026-10-01T09:00:00Z',
   'ready_window_end': '2026-10-01T11:00:00Z',
@@ -203,21 +220,32 @@ Map<String, dynamic> _request({String status = 'awaiting_deposit'}) => {
   'media': <Object>[],
 };
 
-/// Pricing says the Boost *can* be edited: on an unpaid request the card must
-/// still not appear, and the quote must not even be asked for.
-Map<String, dynamic> _pricing() => {
-  'delivery_request_id': 42,
-  'request_status': 'open',
-  'currency': 'EUR',
-  'minimum_reward_eur_cents': 2000,
-  'recommended_reward_eur_cents': 3000,
-  'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
-  'actions': {
-    'can_edit_boost': true,
-    'can_choose_deposit': false,
-    'can_cancel': true,
-  },
-};
+/// Pricing says the Boost *can* be edited: on an unpaid request the Boost
+/// card must still not appear.
+Map<String, dynamic> _pricing({String status = 'open', bool canPay = false}) =>
+    {
+      'delivery_request_id': 42,
+      'request_status': status,
+      'currency': 'EUR',
+      'price': _price(),
+      'boost': {'currency': 'EUR', 'boost_eur_cents': 0},
+      'chosen_terms': {'terms_status': 'unavailable', 'currency': 'EUR'},
+      'payment': {
+        'reference': _reference,
+        'amount_eur_cents': 4200,
+        'paid_eur_cents': canPay ? 0 : 4200,
+        'outstanding_eur_cents': canPay ? 4200 : 0,
+        'order_status': canPay ? 'pending' : 'paid',
+      },
+      'deadline_passed': false,
+      'auto_refund_at': null,
+      'actions': {
+        'can_pay': canPay,
+        'can_edit_boost': true,
+        'can_extend_deadline': false,
+        'can_cancel': true,
+      },
+    };
 
 FakeBackend _detailBackend({required String status, String? checkoutState}) {
   return FakeBackend()
@@ -227,12 +255,19 @@ FakeBackend _detailBackend({required String status, String? checkoutState}) {
       'GET',
       '/api/parcels/42/posting-deposit',
       FakeResponse(200, {
-        'deposit_required': true,
         'request_status': status,
         'order': checkoutState == null ? null : _order(state: checkoutState),
+        'price': _price(),
       }),
     )
-    ..on('GET', '/api/parcels/42/pricing', FakeResponse(200, _pricing()))
+    ..on(
+      'GET',
+      '/api/parcels/42/pricing',
+      FakeResponse(
+        200,
+        _pricing(status: status, canPay: status == 'awaiting_deposit'),
+      ),
+    )
     ..on('GET', '/api/matches', FakeResponse(200, <Object>[]));
 }
 
@@ -268,7 +303,7 @@ void main() {
       _stubBrowser(tester, launched, opens: (_) => false);
       _stubClipboard(tester, copied);
       final backend = _backend(checkoutUrl: 'https://pay.test/c/1');
-      await _openDeposit(tester, backend);
+      await _openPayment(tester, backend);
       final l = lookupL(const Locale('en'));
 
       await _tap(tester, find.text(l.paymentContinueAction));
@@ -295,7 +330,7 @@ void main() {
         launched,
         opens: (call) => call['useWebView'] == true,
       );
-      await _openDeposit(tester, _backend());
+      await _openPayment(tester, _backend());
       final l = lookupL(const Locale('en'));
 
       await _tap(tester, find.text(l.paymentContinueAction));
@@ -314,7 +349,7 @@ void main() {
         final launched = <Map<String, dynamic>>[];
         _stubBrowser(tester, launched);
         final backend = _backend(checkoutUrl: 'https://pay.test/c/2');
-        await _openDeposit(tester, backend);
+        await _openPayment(tester, backend);
         final l = lookupL(const Locale('en'));
 
         await _tap(tester, find.text(l.paymentStartOver));
@@ -343,7 +378,7 @@ void main() {
             'detail': 'A payment for this order is already under way.',
           }),
         );
-      await _openDeposit(tester, backend);
+      await _openPayment(tester, backend);
       final l = lookupL(const Locale('en'));
 
       await _tap(tester, find.text(l.paymentStartOver));
@@ -360,7 +395,7 @@ void main() {
         'copy', (tester) async {
       final launched = <Map<String, dynamic>>[];
       _stubBrowser(tester, launched);
-      await _openDeposit(
+      await _openPayment(
         tester,
         _backend(checkoutUrl: 'http://pay.test/insecure'),
       );
@@ -382,7 +417,7 @@ void main() {
       final launched = <Map<String, dynamic>>[];
       _stubBrowser(tester, launched);
       final backend = _backend();
-      await _openDeposit(tester, backend);
+      await _openPayment(tester, backend);
       final l = lookupL(const Locale('en'));
       await tester.ensureVisible(find.text(l.paymentStartOver));
       await tester.pumpAndSettle();
@@ -407,9 +442,15 @@ void main() {
       expect(find.text(l.requestNotPublishedTitle), findsOneWidget);
       expect(find.text(l.requestAwaitingDepositNotice), findsOneWidget);
       expect(find.text(l.requestStatusAwaitingDeposit), findsOneWidget);
-      // The quote behind the Boost card is not even fetched.
-      expect(backend.to('GET', '/api/parcels/42/pricing'), isEmpty);
-      expect(find.text(l.requestPayDepositAction), findsOneWidget);
+      expect(backend.to('GET', '/api/parcels/42/pricing'), isNotEmpty);
+      expect(
+        find.text(
+          l.postingPaymentPayAction(
+            Money.eurCents(4200).format(const Locale('en')),
+          ),
+        ),
+        findsOneWidget,
+      );
 
       // A lazy list builds only what it shows: scroll to the end before
       // claiming a section is absent.
@@ -432,7 +473,14 @@ void main() {
       final l = lookupL(const Locale('en'));
 
       expect(find.text(l.paymentContinueAction), findsOneWidget);
-      expect(find.text(l.requestPayDepositAction), findsNothing);
+      expect(
+        find.text(
+          l.postingPaymentPayAction(
+            Money.eurCents(4200).format(const Locale('en')),
+          ),
+        ),
+        findsNothing,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -465,7 +513,7 @@ void main() {
         final boundary = GlobalKey();
         await pumpApp(
           tester,
-          const DepositScreen(requestId: 77),
+          const PostingPaymentScreen(requestId: 77),
           container: containerFor(_backend()),
           device: _phone,
           locale: locale,
@@ -495,7 +543,7 @@ void main() {
         _stubBrowser(tester, launched, opens: (_) => false);
         await pumpApp(
           tester,
-          const DepositScreen(requestId: 77),
+          const PostingPaymentScreen(requestId: 77),
           container: containerFor(_backend()),
           device: _phone,
           locale: locale,
@@ -552,7 +600,10 @@ void main() {
         await tester.pumpAndSettle();
         final footerTop = tester
             .getTopLeft(
-              find.widgetWithText(AppButton, l.requestPayDepositAction),
+              find.widgetWithText(
+                AppButton,
+                l.postingPaymentPayAction(Money.eurCents(4200).format(locale)),
+              ),
             )
             .dy;
         final cancelBottom = tester

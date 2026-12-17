@@ -208,21 +208,6 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
         min_value=0,
         max_value=100_000_000,
     )
-    # The sender's non-binding posted intent. The authoritative reward is the
-    # Offer's server-validated `traveler_reward_minor`; naming this
-    # `traveler_reward_*` made it read like a second source of truth.
-    sender_proposed_reward_eur_cents = serializers.IntegerField(
-        source="traveler_reward_eur_cents",
-        min_value=1,
-        max_value=100_000_000,
-    )
-    #: J2. The posting deposit the sender chose, if they chose one. Omitting it
-    #: takes the server's recommendation. Bounds are the server's.
-    posting_deposit_eur_cents = serializers.IntegerField(
-        required=False,
-        min_value=1,
-        max_value=100_000_000,
-    )
     title = serializers.CharField(max_length=160, trim_whitespace=True)
     #: Optional for every category (owner decision, 2026-12-02); the app no
     #: longer asks for it. The title is the "What's inside?" line and
@@ -383,7 +368,11 @@ class DeliveryV1CreateSerializer(serializers.Serializer):
 
 
 class ParcelUpdateSerializer(serializers.Serializer):
-    """The parcel fields a sender may change while their request is open.
+    """The parcel dates a sender may change while their request is open.
+
+    The route is not among them: the fixed price the sender paid was computed
+    from it (FP). A new deadline is also how a sender keeps a request whose
+    deadline passed with nobody to carry it.
 
     Every field is optional, and the values not sent keep the parcel's current
     ones. The create contract's rules are applied to the merged result by
@@ -391,18 +380,6 @@ class ParcelUpdateSerializer(serializers.Serializer):
     still refused when it crosses the current end.
     """
 
-    pickup_place_id = serializers.PrimaryKeyRelatedField(
-        source="pickup_place",
-        queryset=Place.objects.filter(active=True),
-        required=False,
-        allow_null=False,
-    )
-    delivery_place_id = serializers.PrimaryKeyRelatedField(
-        source="delivery_place",
-        queryset=Place.objects.filter(active=True),
-        required=False,
-        allow_null=False,
-    )
     ready_window_start = serializers.DateTimeField(required=False)
     ready_window_end = serializers.DateTimeField(required=False)
     deadline_at = serializers.DateTimeField(required=False)
@@ -442,7 +419,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
     width_cm = serializers.SerializerMethodField()
     height_cm = serializers.SerializerMethodField()
     declared_value_eur_cents = serializers.SerializerMethodField()
-    sender_proposed_reward_eur_cents = serializers.SerializerMethodField()
+    traveler_reward_eur_cents = serializers.SerializerMethodField()
     boost_eur_cents = serializers.SerializerMethodField()
     total_offered_reward_eur_cents = serializers.SerializerMethodField()
     title = serializers.SerializerMethodField()
@@ -480,7 +457,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             "width_cm",
             "height_cm",
             "declared_value_eur_cents",
-            "sender_proposed_reward_eur_cents",
+            "traveler_reward_eur_cents",
             "boost_eur_cents",
             "total_offered_reward_eur_cents",
             "title",
@@ -638,8 +615,7 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
     def get_total_offered_reward_eur_cents(self, obj: ParcelRequest) -> int | None:
         """Base reward plus Boost: the number a traveler is actually offered.
 
-        Computed here so no client adds up money. Null only when the request
-        carries no posted reward at all, which is a legacy row.
+        Computed here so no client adds up money.
         """
 
         base = self._delivery_value(obj, "traveler_reward_eur_cents")
@@ -647,8 +623,8 @@ class ParcelRequestSerializer(serializers.ModelSerializer):
             return None
         return int(base) + int(self._delivery_value(obj, "boost_eur_cents") or 0)
 
-    def get_sender_proposed_reward_eur_cents(self, obj: ParcelRequest) -> int | None:
-        """Sender's posted intent only; Offer.traveler_reward_minor is agreed."""
+    def get_traveler_reward_eur_cents(self, obj: ParcelRequest) -> int | None:
+        """The fixed reward the traveler receives, set by the server at posting."""
 
         return self._delivery_value(obj, "traveler_reward_eur_cents")
 

@@ -11,7 +11,6 @@ import 'package:shiptrip/domain/pricing.dart';
 import 'package:shiptrip/design/components/route.dart';
 import 'package:shiptrip/features/common/payment_result.dart';
 import 'package:shiptrip/features/guest/guest_payment_sheet.dart';
-import 'package:shiptrip/features/requests/deposit_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
@@ -59,118 +58,97 @@ Widget _settledResult(PaymentOrder order, {bool published = false}) => Builder(
 
 void main() {
   group('J3 Domain Models & Backend Contract Parsing', () {
-    test(
-      'PostingPricingQuote parses full J2 backend economics and actions',
-      () {
-        final json = {
-          'currency': 'EUR',
-          'minimum_reward_eur_cents': 2000,
-          'recommended_reward_eur_cents': 2800,
-          'chosen_reward_eur_cents': 3000,
-          'minimum_economics': {
-            'traveler_reward_eur_cents': 2000,
-            'platform_fee_eur_cents': 500,
-            'sender_total_eur_cents': 2500,
-          },
-          'recommended_economics': {
-            'traveler_reward_eur_cents': 2800,
-            'platform_fee_eur_cents': 700,
-            'sender_total_eur_cents': 3500,
-          },
-          'chosen_economics': {
-            'traveler_reward_eur_cents': 3000,
-            'platform_fee_eur_cents': 750,
-            'sender_total_eur_cents': 3750,
-          },
-          'deposit': {
-            'percent_bps': 1000,
-            'recommended_eur_cents': 350,
-            'min_eur_cents': 300,
-            'max_eur_cents': 700,
-            // J6.3: the obligation ceiling, Boost included. `max_eur_cents`
-            // above only clamps the recommendation.
-            'maximum_eur_cents': 4375,
-            'clamped': 'none',
-          },
-          // The keys `BoostReward.as_dict` actually sends.
-          'boost': {
-            'boost_eur_cents': 500,
-            'boost_traveler_bonus_eur_cents': 500,
-            'boost_platform_fee_eur_cents': 125,
-            'boost_sender_cost_eur_cents': 625,
-          },
-          'actions': {'can_edit_reward': true, 'can_edit_boost': true},
-        };
+    test('PostingPrice parses the fixed posting price contract', () {
+      final quote = PostingPrice.fromJson(const {
+        'currency': 'EUR',
+        'traveler_reward_eur_cents': 1650,
+        'economics': {
+          'traveler_reward_minor': 1650,
+          'commission_rate_bps': 2500,
+          'platform_fee_minor': 413,
+          'sender_total_minor': 2063,
+        },
+        'commission_rate_bps': 2500,
+        'pricing_version': 'v1',
+        'actual_weight_kg': '1.00',
+        'volumetric_weight_kg': '1.50',
+        'chargeable_weight_kg': '1.5',
+      });
 
-        final quote = PostingPricingQuote.fromJson(json);
+      expect(quote.currency, 'EUR');
+      expect(quote.travelerReward, Money.eurCents(1650));
+      expect(quote.economics.travelerReward, Money.eurCents(1650));
+      expect(quote.platformFee, Money.eurCents(413));
+      expect(quote.senderTotal, Money.eurCents(2063));
+      expect(quote.commissionRateBps, 2500);
+      expect(quote.pricingVersion, 'v1');
+      expect(quote.isPricedBySize, isTrue);
+    });
 
-        expect(quote.currency, 'EUR');
-        expect(quote.minimumReward, Money.eurCents(2000));
-        expect(quote.recommendedReward, Money.eurCents(2800));
-        expect(quote.chosenReward, Money.eurCents(3000));
-
-        expect(quote.minimumEconomics.senderTotal, Money.eurCents(2500));
-        expect(quote.recommendedEconomics.senderTotal, Money.eurCents(3500));
-        expect(quote.chosenEconomics?.senderTotal, Money.eurCents(3750));
-
-        expect(quote.deposit.recommendedDeposit, Money.eurCents(350));
-        expect(quote.deposit.minimumDeposit, Money.eurCents(300));
-        expect(quote.deposit.maximumDeposit, Money.eurCents(4375));
-
-        expect(quote.boost.amount, Money.eurCents(500));
-        expect(quote.boost.travelerBonus, Money.eurCents(500));
-        expect(quote.boost.commissionFee, Money.eurCents(125));
-        expect(quote.boost.senderCost, Money.eurCents(625));
-      },
-    );
-
-    test('RequestPricing parses actions and deposit guidance', () {
+    test('RequestPricing parses the fixed price, payment and actions', () {
       final json = {
         'delivery_request_id': 42,
         'request_status': 'open',
         'currency': 'EUR',
-        'minimum_reward_eur_cents': 2000,
-        'recommended_reward_eur_cents': 2800,
-        'minimum_economics': {
-          'traveler_reward_minor': 2000,
-          'platform_fee_minor': 500,
-          'sender_total_minor': 2500,
-        },
-        'recommended_economics': {
-          'traveler_reward_minor': 2800,
-          'platform_fee_minor': 700,
-          'sender_total_minor': 3500,
-        },
-        'chosen_is_below_minimum': false,
-        'chosen_is_below_recommended': false,
-        'deposit': {
+        'price': {
           'currency': 'EUR',
-          'required': true,
-          'recommended_eur_cents': 350,
-          'minimum_eur_cents': 300,
-          'percent_bps': 1000,
-          'recommendation_basis_eur_cents': 3500,
-          'is_flexible': true,
+          'traveler_reward_eur_cents': 1650,
+          'economics': {
+            'traveler_reward_minor': 1650,
+            'commission_rate_bps': 2500,
+            'platform_fee_minor': 413,
+            'sender_total_minor': 2063,
+          },
+          'commission_rate_bps': 2500,
+          'pricing_version': 'v1',
         },
         'boost': {
           'boost_eur_cents': 500,
           'boost_platform_fee_eur_cents': 125,
           'boost_sender_cost_eur_cents': 625,
           'boost_traveler_bonus_eur_cents': 500,
-          'base_reward_eur_cents': 2800,
-          'total_offered_reward_eur_cents': 3300,
+          'base_reward_eur_cents': 1650,
+          'total_offered_reward_eur_cents': 2150,
         },
+        'chosen_terms': {
+          'terms_status': 'frozen',
+          'currency': 'EUR',
+          'traveler_reward_minor': 1650,
+          'platform_fee_minor': 413,
+          'sender_total_minor': 2063,
+          'boost_amount_minor': 500,
+          'boost_platform_fee_minor': 125,
+          'traveler_total_minor': 2150,
+          'sender_total_with_boost_minor': 2688,
+        },
+        'payment': {
+          'reference': 'pay-ref',
+          'amount_eur_cents': 2063,
+          'paid_eur_cents': 2063,
+          'outstanding_eur_cents': 0,
+          'order_status': 'paid',
+        },
+        'deadline_passed': true,
+        'auto_refund_at': '2026-12-24T09:00:00Z',
         'actions': {
+          'can_pay': false,
           'can_edit_boost': true,
-          'can_choose_deposit': true,
+          'can_extend_deadline': true,
           'can_cancel': true,
         },
       };
 
       final reqPricing = RequestPricing.fromJson(json);
+      expect(reqPricing.price.senderTotal, Money.eurCents(2063));
+      expect(reqPricing.boost.amount, Money.eurCents(500));
+      expect(reqPricing.chosenTerms.senderTotalWithBoost, Money.eurCents(2688));
+      expect(reqPricing.payment?.amount, Money.eurCents(2063));
+      expect(reqPricing.deadlinePassed, isTrue);
+      expect(reqPricing.autoRefundAt!.toUtc(), DateTime.utc(2026, 12, 24, 9));
+      expect(reqPricing.actions.canPay, isFalse);
       expect(reqPricing.actions.canEditBoost, isTrue);
-      expect(reqPricing.actions.canChooseDeposit, isTrue);
-      expect(reqPricing.deposit.recommendedDeposit, Money.eurCents(350));
+      expect(reqPricing.actions.canExtendDeadline, isTrue);
+      expect(reqPricing.actions.canCancel, isTrue);
     });
 
     test('PaymentSettlement parses settlement next steps', () {
@@ -271,7 +249,7 @@ void main() {
 
           // Purpose-aware outcome and next step.
           expect(find.text(l.payResultRequestPublished), findsOneWidget);
-          expect(find.text(l.payResultDepositNext), findsOneWidget);
+          expect(find.text(l.payResultPaymentNext), findsOneWidget);
         },
       );
     }
@@ -314,66 +292,6 @@ void main() {
       final l = L.of(tester.element(find.byType(PaymentResultView)));
       expect(find.text(l.payResultDealNext), findsOneWidget);
       expect(find.text(l.payResultPaidInFull), findsOneWidget);
-    });
-  });
-
-  group('J3 Deposit Screen Presets & Deduplication', () {
-    testWidgets('shows deduplicated presets and full deposit notice', (
-      tester,
-    ) async {
-      final backend = FakeBackend()
-        ..on(
-          'GET',
-          '/api/parcels/42/posting-deposit',
-          const FakeResponse(200, {
-            'timing_mode': 'posting_deposit',
-            'deposit_required': true,
-            'request_status': 'awaiting_deposit',
-            'quote': {
-              'amount_eur_cents': 500,
-              'currency': 'EUR',
-              'percent_bps': 1000,
-              'min_eur_cents': 300,
-              'max_eur_cents': 700,
-              'estimated_sender_total_eur_cents': 5000,
-              // J6.3: "pay in full" is the obligation the server states.
-              'maximum_eur_cents': 5000,
-              'clamped': '',
-            },
-          }),
-        );
-
-      await pumpApp(
-        tester,
-        const DepositScreen(requestId: 42),
-        container: containerFor(backend),
-        locale: const Locale('en'),
-      );
-      await tester.pumpAndSettle();
-
-      final l = L.of(tester.element(find.byType(DepositScreen)));
-
-      // Preset choices exist
-      expect(find.text(l.depositPresetMin('€3.00')), findsOneWidget);
-      expect(find.text(l.depositPresetRecommended('€5.00')), findsOneWidget);
-      expect(find.text(l.depositPresetFull('€50.00')), findsOneWidget);
-      expect(find.text(l.depositPresetCustom), findsOneWidget);
-
-      // Select full deposit. J6.3 puts the whole obligation in the hero and
-      // keeps the suggested total in the guidance card, so the presets sit
-      // lower on the page.
-      await tester.ensureVisible(find.text(l.depositPresetFull('€50.00')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.depositPresetFull('€50.00')));
-      await tester.pumpAndSettle();
-
-      // Full deposit notice appears
-      await tester.scrollUntilVisible(
-        find.text(l.depositFullDepositNotice),
-        150,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text(l.depositFullDepositNotice), findsOneWidget);
     });
   });
 

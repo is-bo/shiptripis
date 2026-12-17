@@ -39,21 +39,9 @@
     <p class="st-muted">Worked out by the same pricing engine the marketplace uses, so it cannot drift from what a Sender is actually charged.</p>
   </section>
 
-  {# --- Posting deposit: a percentage held between a floor and a ceiling --- #}
-  <section class="st-card">
-    <p class="st-eyebrow">Pricing</p>
-    <h2>Posting deposit</h2>
-    <p>What a Sender pays up front to post a request. It is a percentage of the recommended total, but never less than the minimum or more than the maximum.</p>
-    <div class="st-band">
-      <div><span>Never below</span><strong>{{ deposit.minimum }}</strong></div>
-      <div class="is-lead"><span>Of the recommended total</span><strong>{{ deposit.percent }}</strong></div>
-      <div><span>Never above</span><strong>{{ deposit.maximum }}</strong></div>
-    </div>
-  </section>
-
   <section class="st-card" id="st-settings-pricing">
     <p class="st-eyebrow">Change pricing</p>
-    <h2>Commission, deposit and floors</h2>
+    <h2>Commission and the fixed price</h2>
     <p>Saving publishes a new immutable settings version and records who changed it and why.</p>
     <form method="post" action="#st-settings-pricing" class="st-form">{% csrf_token %}
       <input type="hidden" name="action" value="pricing">
@@ -128,8 +116,8 @@
   {# --- Marketplace features: L-series switches, one audited revision ----- #}
   <section class="st-card" id="st-settings-marketplace">
     <p class="st-eyebrow">Marketplace features</p>
-    <h2>Discovery, routes, prices and proposals</h2>
-    <p>What members can browse beyond their own matches, who is told when a parcel fits their trip, which kinds of route they can offer, whether travelers can set their own price, and how long a proposal waits for an answer. A switched-off feature disappears from the app for everyone at the next request; nothing a member already did is undone.</p>
+    <h2>Discovery, routes and proposals</h2>
+    <p>What members can browse beyond their own matches, who is told when a parcel fits their trip, which kinds of route they can offer, and how long a proposal waits for an answer. A switched-off feature disappears from the app for everyone at the next request; nothing a member already did is undone.</p>
     <form method="post" action="#st-settings-marketplace" class="st-form">{% csrf_token %}
       <input type="hidden" name="action" value="marketplace">
       {{ marketplace_form.as_p }}

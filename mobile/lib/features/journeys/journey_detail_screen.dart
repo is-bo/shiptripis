@@ -48,7 +48,6 @@ import '../requests/request_labels.dart'
     show itemCategoryLabel, requestWeightLabel;
 import 'journey_create_screen.dart' show journeyRouteFailure;
 import 'journey_labels.dart';
-import 'journey_price_card.dart';
 import 'journey_route_draft.dart' show carryableCategories;
 import 'progress_widgets.dart';
 import 'schedule_change_widgets.dart';
@@ -410,7 +409,6 @@ class _JourneyDetailScreenState extends ConsumerState<JourneyDetailScreen> {
                           if (isOwner) ...[
                             _HandoverSummary(journey: data),
                             _CarrySummary(journey: data),
-                            JourneyPriceCard(journey: data),
                           ],
 
                           if (data.notes.isNotEmpty) ...[

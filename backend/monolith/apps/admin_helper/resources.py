@@ -314,8 +314,6 @@ def _journey_fields(journey, ctx: Context) -> dict:
         "to": _place(journey.destination_place),
         "paused": journey.paused_at is not None,
         "paused_by_staff": journey.paused_by_staff,
-        "price_per_kg": _money(journey.price_per_kg_eur_cents),
-        "minimum_price": _money(journey.min_price_eur_cents),
         "legs": [
             {
                 "position": leg.position,
@@ -391,7 +389,9 @@ def _deal_fields(deal, ctx: Context) -> dict:
         # L17: the assistant needs the payment to prepare a refund on it.
         "payments": [
             ctx.link("payment", attempt.pk, attempt.get_status_display())
-            for attempt in PaymentAttempt.objects.filter(order__deal=deal).order_by("pk")
+            for attempt in PaymentAttempt.objects.filter(
+                Q(order__deal=deal) | Q(order__credited_into__deal=deal)
+            ).order_by("pk")
         ],
     }
 
@@ -877,7 +877,7 @@ REGISTRY: dict[str, Resource] = {
         ),
         Resource(
             type="journey",
-            what="A traveler's trip: its legs, tickets, price and pause state.",
+            what="A traveler's trip: its legs, tickets and pause state.",
             gate=("view_journeys",),
             queryset=_journey_queryset,
             fields=_journey_fields,

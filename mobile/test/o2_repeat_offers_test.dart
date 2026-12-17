@@ -1,19 +1,18 @@
-/// O2, the app half of N-07: a sender can approach the same traveler again
-/// and again.
+/// O2, the app half of N-07 under the fixed price: one request at a time per
+/// traveler, and a decline closes the pair.
 ///
 /// What these tests hold to: a row publishes what the sender already did with
-/// this trip (a waiting offer, a received counter, a decline) and the client
-/// renders it rather than guessing; an open negotiation is viewed where it
-/// lives; after a decline the next offer is strictly higher, and the server's
-/// own refusals land in the field that can fix them; the sender can raise a
-/// waiting offer; and a traveler may close their trip to a parcel's offers in
-/// the same decline.
+/// this trip (a waiting request, or a decline) and the client renders it
+/// rather than guessing; an open request is viewed where it lives; a decline
+/// closes the parcel and trip with no "no more offers" choice; the propose
+/// confirmation shows the fixed server amounts and sends no reward.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/money/money.dart';
+import 'package:shiptrip/design/components/forms.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/find_travelers.dart';
 import 'package:shiptrip/domain/offer.dart';
@@ -26,6 +25,7 @@ import 'package:shiptrip/l10n/app_localizations_en.dart';
 import 'phase_j5_find_travelers_test.dart' as j5;
 import 'support/discovery_harness.dart' show marker;
 import 'support/fake_api.dart';
+import 'support/fp_screenshots.dart';
 import 'support/harness.dart';
 
 const _en = Locale('en');
@@ -39,13 +39,7 @@ Map<String, dynamic> _negotiation({
   required String state,
   int? matchId,
   int amount = 2500,
-  bool canOfferAgain = false,
-}) => {
-  'match_id': matchId,
-  'state': state,
-  'amount_eur_cents': amount,
-  'can_offer_again': canOfferAgain,
-};
+}) => {'match_id': matchId, 'state': state, 'amount_eur_cents': amount};
 
 List<Map<String, dynamic>> _rowActions({
   bool propose = true,
@@ -76,11 +70,6 @@ Map<String, dynamic> _page(Map<String, dynamic> row) => j5.pageFixture(
 
 FakeBackend _discoveryBackend(Map<String, dynamic> row) => FakeBackend()
   ..on('GET', '/api/me', FakeResponse(200, meFixture()))
-  ..on(
-    'GET',
-    '/api/journeys/pricing-policy',
-    const FakeResponse(200, {'enabled': false}),
-  )
   ..on('GET', '/api/matches/find-travelers', FakeResponse(200, _page(row)));
 
 Future<void> _pumpDiscovery(WidgetTester tester, FakeBackend backend) =>
@@ -100,21 +89,15 @@ Future<void> _openTripSheet(WidgetTester tester) async {
 
 L _l(WidgetTester tester) => L.of(tester.element(find.byType(DiscoveryScreen)));
 
-/// The declined row a re-offer starts from: €25.00 refused, one more try.
-Map<String, dynamic> _declinedRow() => j5.candidateFixture(
-  negotiation: _negotiation(state: 'declined', canOfferAgain: true),
-  actions: _rowActions(propose: true),
-);
-
 Future<void> _openProposeSheet(WidgetTester tester, FakeBackend backend) async {
   await _pumpDiscovery(tester, backend);
   await _openTripSheet(tester);
-  await tester.tap(find.text('Make an offer'));
+  await tester.tap(find.text('Request to carry'));
   await tester.pumpAndSettle();
 }
 
 // ---------------------------------------------------------------------------
-// The negotiation screen
+// The request screen
 // ---------------------------------------------------------------------------
 
 const _me = 42;
@@ -122,35 +105,34 @@ const _other = 99;
 
 Map<String, dynamic> _offer({
   int id = 5,
-  required bool proposedBySender,
-  required int proposerId,
-  List<String> actions = const ['raise', 'withdraw'],
+  List<String> actions = const ['accept', 'decline'],
   int reward = 2500,
   String status = 'pending',
   Map<String, dynamic>? termsPricing,
 }) => {
   'id': id,
   'match': 77,
-  'parent_offer': null,
-  'proposed_by': proposedBySender ? 'sender' : 'traveler',
-  'proposer_id': proposerId,
+  'proposed_by': 'sender',
+  'proposer_id': _other,
   'economics_version': 'v1_eur',
   'currency': 'EUR',
   'traveler_reward_minor': reward,
   'commission_rate_bps': 2500,
   'platform_fee_minor': reward ~/ 4,
   'sender_total_minor': reward + reward ~/ 4,
-  'boost_terms_status': 'provisional',
-  'boost_amount_minor': 0,
-  'boost_traveler_bonus_minor': 0,
-  'boost_platform_fee_minor': 0,
-  'traveler_total_minor': reward,
-  'sender_total_with_boost_minor': reward + reward ~/ 4,
+  'boost_terms_status': status == 'pending' ? 'provisional' : 'unavailable',
+  'boost_amount_minor': status == 'pending' ? 0 : null,
+  'boost_traveler_bonus_minor': status == 'pending' ? 0 : null,
+  'boost_platform_fee_minor': status == 'pending' ? 0 : null,
+  'traveler_total_minor': status == 'pending' ? reward : null,
+  'sender_total_with_boost_minor': status == 'pending'
+      ? reward + reward ~/ 4
+      : null,
   'status': status,
   'note': '',
   'expires_at': null,
-  'awaiting_party': proposedBySender ? 'traveler' : 'sender',
-  'awaiting_user_id': proposedBySender ? _other : _me,
+  'awaiting_party': status == 'pending' ? 'traveler' : null,
+  'awaiting_user_id': status == 'pending' ? _me : null,
   'allowed_actions': actions,
   'terms_snapshot': termsPricing == null ? null : {'pricing': termsPricing},
 };
@@ -182,24 +164,23 @@ Map<String, dynamic> _match(
 };
 
 FakeBackend _negotiationBackend(
-  Map<String, dynamic> offer, {
+  Map<String, dynamic> Function() offer, {
   required bool senderIsMe,
-  List<Map<String, dynamic>>? history,
   Map<String, dynamic>? parcel,
-  FakeHandler? raise,
   FakeHandler? decline,
 }) {
   final backend = FakeBackend()
     ..on('GET', '/api/me', FakeResponse(200, meFixture(id: _me)))
-    ..on(
+    ..handle(
       'GET',
       '/api/matches/77',
-      FakeResponse(200, _match(offer, senderIsMe: senderIsMe, parcel: parcel)),
+      (_) => FakeResponse(
+        200,
+        _match(offer(), senderIsMe: senderIsMe, parcel: parcel),
+      ),
     )
-    ..on('GET', '/api/matches/77/offers', FakeResponse(200, history ?? [offer]))
     // Everything else the shell or a refresh reads, calm and empty.
     ..fallback = (_) => const FakeResponse(200, <String, dynamic>{});
-  if (raise != null) backend.handle('POST', '/api/offers/5/raise', raise);
   if (decline != null) {
     backend.handle('POST', '/api/offers/5/decline', decline);
   }
@@ -222,6 +203,8 @@ L _nl(WidgetTester tester) =>
 String _amount(int cents) => Money.eurCents(cents).format(_en);
 
 void main() {
+  loadFpScreenshotFonts();
+
   group('the row contract', () {
     test('each negotiation state is read as published', () {
       final sent = TravelerCandidate.fromJson(
@@ -235,41 +218,22 @@ void main() {
       ).negotiation!;
       expect(sent.state, NegotiationState.offerSent);
       expect(sent.matchId, 77);
-      expect(sent.amount.minorUnits, 2500);
-      expect(sent.canOfferAgain, isFalse);
+      expect(sent.amount!.minorUnits, 2500);
       expect(sent.isOpen, isTrue);
       expect(sent.isClosed, isFalse);
-      expect(sent.isReopenable, isFalse);
 
-      final countered = TravelerCandidate.fromJson(
-        j5.candidateFixture(
-          negotiation: _negotiation(
-            state: 'counter_received',
-            matchId: 77,
-            amount: 3000,
-          ),
-        ),
-      ).negotiation!;
-      expect(countered.state, NegotiationState.counterReceived);
-      expect(countered.amount.minorUnits, 3000);
-      expect(countered.isOpen, isTrue);
-
+      // A declined row closes with no propose action; the amount may be
+      // absent and the row still reads.
       final declined = TravelerCandidate.fromJson(
         j5.candidateFixture(
-          negotiation: _negotiation(state: 'declined', canOfferAgain: true),
+          negotiation: {'match_id': null, 'state': 'declined'},
         ),
       ).negotiation!;
       expect(declined.state, NegotiationState.declined);
       expect(declined.matchId, isNull);
-      expect(declined.amount.minorUnits, 2500);
-      expect(declined.isReopenable, isTrue);
-      expect(declined.isClosed, isFalse);
-
-      final closed = TravelerCandidate.fromJson(
-        j5.candidateFixture(negotiation: _negotiation(state: 'declined')),
-      ).negotiation!;
-      expect(closed.isClosed, isTrue);
-      expect(closed.isReopenable, isFalse);
+      expect(declined.amount, isNull);
+      expect(declined.isOpen, isFalse);
+      expect(declined.isClosed, isTrue);
     });
 
     test('a row without the key has no negotiation', () {
@@ -288,22 +252,13 @@ void main() {
     });
   });
 
-  testWidgets('the card shows each negotiation label with its amount', (
-    tester,
-  ) async {
+  testWidgets('the card shows the waiting request, the decline and what the '
+      'traveler receives', (tester) async {
     final l = LEn();
     final cases = <(Map<String, dynamic>, String)>[
       (
         _negotiation(state: 'offer_sent', matchId: 77),
         l.findTravelersOfferSent(_amount(2500)),
-      ),
-      (
-        _negotiation(state: 'counter_received', matchId: 77, amount: 3000),
-        l.findTravelersCounterOffer(_amount(3000)),
-      ),
-      (
-        _negotiation(state: 'declined', canOfferAgain: true),
-        l.findTravelersDeclinedAmount(_amount(2500)),
       ),
       (_negotiation(state: 'declined'), l.offerStatusDeclined),
     ];
@@ -316,6 +271,7 @@ void main() {
             candidate: TravelerCandidate.fromJson(
               j5.candidateFixture(negotiation: negotiation),
             ),
+            travelerReceives: Money.eurCents(2500),
             onTap: null,
           ),
         ),
@@ -323,16 +279,25 @@ void main() {
       expect(find.text(expected), findsOneWidget, reason: expected);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+    await pumpApp(
+      tester,
+      Scaffold(
+        body: TravelerCandidateCard(
+          candidate: TravelerCandidate.fromJson(
+            j5.candidateFixture(negotiation: _negotiation(state: 'declined')),
+          ),
+          travelerReceives: Money.eurCents(2500),
+          onTap: null,
+        ),
+      ),
+    );
+    expect(find.text(l.discoveryTheyReceive('€25.00')), findsOneWidget);
     expect(l.offerStatusDeclined, 'Declined');
     expect(l.findTravelersOfferSent(_amount(2500)), 'Offer sent · €25.00');
-    expect(
-      l.findTravelersCounterOffer(_amount(3000)),
-      'Counter-offer · €30.00',
-    );
   });
 
   group('the trip sheet', () {
-    testWidgets('a waiting offer says View offer and opens its match', (
+    testWidgets('a waiting request says View offer and opens its match', (
       tester,
     ) async {
       final backend = _discoveryBackend(
@@ -349,32 +314,9 @@ void main() {
       await _openTripSheet(tester);
 
       expect(find.text('View offer'), findsOneWidget);
-      expect(find.text('Make an offer'), findsNothing);
+      expect(find.text('Request to carry'), findsNothing);
 
       await tester.tap(find.text('View offer'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
-    });
-
-    testWidgets('a received counter says Answer counter-offer', (tester) async {
-      final backend = _discoveryBackend(
-        j5.candidateFixture(
-          negotiation: _negotiation(
-            state: 'counter_received',
-            matchId: 77,
-            amount: 3000,
-          ),
-          actions: _rowActions(
-            propose: false,
-            viewOffer: true,
-            proposeReason: 'offer_pending',
-          ),
-        ),
-      );
-      await _pumpDiscovery(tester, backend);
-      await _openTripSheet(tester);
-
-      await tester.tap(find.text('Answer counter-offer'));
       await tester.pumpAndSettle();
       expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
     });
@@ -396,210 +338,71 @@ void main() {
 
       final l = _l(tester);
       expect(find.text(l.discoveryDeclinedChooseAnother), findsOneWidget);
-      expect(find.text('Make an offer'), findsNothing);
-      expect(find.widgetWithText(FilledButton, 'Make an offer'), findsNothing);
+      expect(find.text('Request to carry'), findsNothing);
       // The generic "refresh and try again" would contradict the reason.
       expect(find.text(l.discoveryProposeBlocked), findsNothing);
     });
-
-    testWidgets('a decline that allows more keeps Make an offer, with the '
-        'amount to beat', (tester) async {
-      final backend = _discoveryBackend(_declinedRow());
-      await _pumpDiscovery(tester, backend);
-      await _openTripSheet(tester);
-
-      final l = _l(tester);
-      expect(
-        find.text(l.discoveryDeclinedCanOfferMore('Karim', _amount(2500))),
-        findsOneWidget,
-      );
-      expect(find.text('Make an offer'), findsOneWidget);
-    });
   });
 
-  group('proposing again after a decline', () {
-    testWidgets('the sheet opens empty when nothing beats the decline', (
-      tester,
-    ) async {
-      final backend = _discoveryBackend(_declinedRow());
-      await _openProposeSheet(tester, backend);
-
-      final l = _l(tester);
-      expect(find.text(l.offerMoreThan(_amount(2500))), findsOneWidget);
-      // Nothing on the row beats €25.00, so there is no amount to prefill.
-      expect(
-        tester
-            .widget<TextFormField>(find.byType(TextFormField))
-            .controller!
-            .text,
-        isEmpty,
-      );
-    });
-
-    testWidgets('a listed price at or below the decline is not offered in '
-        'one tap', (tester) async {
-      final backend = _discoveryBackend(
-        j5.candidateFixture(
-          negotiation: _negotiation(state: 'declined', canOfferAgain: true),
-          actions: _rowActions(propose: true),
-          economics: {
-            'currency': 'EUR',
-            'minimum_reward_eur_cents': 2000,
-            'listed': {
-              'reward_eur_cents': 2400,
-              'economics': {'currency': 'EUR'},
-              'basis': 'traveler_minimum',
-            },
-          },
-        ),
-      );
-      await _openProposeSheet(tester, backend);
-      final l = _l(tester);
-
-      expect(find.text(l.offerUseListed), findsNothing);
-      expect(find.text(l.offerListedLabel), findsNothing);
-      expect(find.text('Offer €24.00'), findsNothing);
-      // The field takes over, empty: €24.00 does not beat the decline either.
-      expect(
-        tester
-            .widget<TextFormField>(find.byType(TextFormField))
-            .controller!
-            .text,
-        isEmpty,
-      );
-    });
-
-    testWidgets('the suggested amount is offered only above the decline', (
-      tester,
-    ) async {
-      Future<void> openWithRecommended(int cents) async {
-        final backend = _discoveryBackend(
-          j5.candidateFixture(
-            negotiation: _negotiation(state: 'declined', canOfferAgain: true),
-            actions: _rowActions(propose: true),
-            economics: {
-              'currency': 'EUR',
-              'minimum_reward_eur_cents': 2000,
-              'recommended_reward_eur_cents': cents,
-            },
-          ),
-        );
-        await _openProposeSheet(tester, backend);
-      }
-
-      // The suggestion is at the declined amount: it cannot be sent.
-      await openWithRecommended(2500);
-      expect(find.text(_l(tester).offerUseRecommended), findsNothing);
-
-      // Above it, the one-tap suggestion stays.
-      await openWithRecommended(3000);
-      expect(find.text(_l(tester).offerUseRecommended), findsOneWidget);
-    });
-
-    testWidgets('an amount above the decline opens in the field', (
-      tester,
-    ) async {
-      final backend = _discoveryBackend(
-        j5.candidateFixture(
-          negotiation: _negotiation(state: 'declined', canOfferAgain: true),
-          actions: _rowActions(propose: true),
-          economics: {
-            'currency': 'EUR',
-            'minimum_reward_eur_cents': 2000,
-            'listed': {
-              'reward_eur_cents': 2700,
-              'economics': {'currency': 'EUR'},
-              'basis': 'traveler_minimum',
-            },
-          },
-        ),
-      );
-      await _openProposeSheet(tester, backend);
-      final l = _l(tester);
-
-      // €27.00 beats the decline, so it can be sent in one tap...
-      expect(find.text(l.offerSendListed('€27.00')), findsOneWidget);
-      // ...and it is the amount the field opens with for a different one.
-      await tester.tap(find.text(l.offerDifferentAmount));
-      await tester.pumpAndSettle();
-      expect(find.text('27.00'), findsOneWidget);
-    });
-
-    testWidgets('an amount at or below the decline is refused locally', (
-      tester,
-    ) async {
-      final backend = _discoveryBackend(_declinedRow());
-      await _openProposeSheet(tester, backend);
-
-      await tester.enterText(find.byType(TextFormField), '25.00');
-      await tester.pump();
-      await tester.tap(find.text('Offer €25.00'));
-      await tester.pumpAndSettle();
-
-      expect(backend.to('POST', '/api/matches/propose'), isEmpty);
-      expect(
-        find.text(_l(tester).offerMoreThan(_amount(2500))),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a higher amount is sent', (tester) async {
-      final backend = _discoveryBackend(_declinedRow());
+  group('the propose confirmation', () {
+    testWidgets('shows the fixed amounts and sends no reward', (tester) async {
+      final backend = _discoveryBackend(j5.candidateFixture());
       backend.handle(
         'POST',
         '/api/matches/propose',
         (_) => const FakeResponse(201, {'id': 51, 'match': 19}),
       );
       await _openProposeSheet(tester, backend);
+      final l = _l(tester);
 
-      await tester.enterText(find.byType(TextFormField), '27.00');
-      await tester.pump();
-      await tester.tap(find.text('Offer €27.00'));
+      expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
+      expect(find.text(l.discoveryTheyReceive('€25.00')), findsWidgets);
+      expect(find.byType(TextField), findsNothing);
+
+      await tester.tap(find.text(l.discoveryAskToCarry('Karim')));
       await tester.pumpAndSettle();
 
-      expect(
-        backend.lastTo('POST', '/api/matches/propose')!.body,
-        containsPair('traveler_reward_eur_cents', 2700),
-      );
+      final sent = backend.lastTo('POST', '/api/matches/propose')!;
+      expect(sent.body, {
+        'parcel_id': _requestId,
+        'journey_id': 101,
+        'start_leg_id': 1,
+        'end_leg_id': 1,
+        'note': '',
+      });
       expect(find.textContaining('at negotiation {id: 19}'), findsOneWidget);
     });
 
-    testWidgets('a server offer_not_higher comes back into the field', (
-      tester,
-    ) async {
-      final backend = _discoveryBackend(_declinedRow());
+    testWidgets('a currency refusal keeps the sheet open with the sender '
+        'copy', (tester) async {
+      final backend = _discoveryBackend(j5.candidateFixture());
       backend.handle(
         'POST',
         '/api/matches/propose',
         (_) => const FakeResponse(409, {
-          'code': 'offer_not_higher',
-          'detail': 'Raise the amount.',
-          'previous_reward_eur_cents': 2600,
+          'code': 'payment_currency_not_accepted',
+          'detail': 'Refused.',
         }),
       );
       await _openProposeSheet(tester, backend);
+      final l = _l(tester);
 
-      await tester.enterText(find.byType(TextFormField), '27.00');
-      await tester.pump();
-      await tester.tap(find.text('Offer €27.00'));
+      await tester.tap(find.text(l.discoveryAskToCarry('Karim')));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(_l(tester).offerMoreThan(_amount(2600))),
-        findsOneWidget,
-      );
-      expect(find.text('27.00'), findsOneWidget);
+      expect(find.text(l.offerPaymentCurrencySender), findsOneWidget);
+      expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
     });
 
-    testWidgets('an offer already waiting opens it, without the sent '
+    testWidgets('a request already waiting opens it, without the sent '
         'snackbar', (tester) async {
-      final backend = _discoveryBackend(_declinedRow());
+      final backend = _discoveryBackend(j5.candidateFixture());
       backend.handle(
         'POST',
         '/api/matches/propose',
         (_) => const FakeResponse(409, {
           'code': 'offer_already_pending',
-          'detail': 'An offer is waiting.',
+          'detail': 'A request is waiting.',
           'match_id': 77,
         }),
       );
@@ -607,9 +410,7 @@ void main() {
       // Read the copy before the marker route puts the list offstage.
       final l = _l(tester);
 
-      await tester.enterText(find.byType(TextFormField), '27.00');
-      await tester.pump();
-      await tester.tap(find.text('Offer €27.00'));
+      await tester.tap(find.text(l.discoveryAskToCarry('Karim')));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('at negotiation {id: 77}'), findsOneWidget);
@@ -617,236 +418,57 @@ void main() {
       expect(find.text(l.discoveryProposalSent), findsNothing);
     });
 
-    testWidgets('a traveler who closed their trip says so and refreshes', (
+    testWidgets('a traveler who declined says so and refreshes', (
       tester,
     ) async {
-      final backend = _discoveryBackend(_declinedRow());
+      final backend = _discoveryBackend(j5.candidateFixture());
       backend.handle(
         'POST',
         '/api/matches/propose',
         (_) => const FakeResponse(409, {
           'code': 'traveler_declined',
-          'detail': 'No more offers.',
+          'detail': 'Declined.',
         }),
       );
       await _openProposeSheet(tester, backend);
+      final l = _l(tester);
 
-      await tester.enterText(find.byType(TextFormField), '27.00');
-      await tester.pump();
-      await tester.tap(find.text('Offer €27.00'));
+      await tester.tap(find.text(l.discoveryAskToCarry('Karim')));
       await tester.pumpAndSettle();
 
-      expect(find.text(_l(tester).discoveryTravelerDeclined), findsOneWidget);
+      expect(find.text(l.discoveryDeclinedChooseAnother), findsOneWidget);
       expect(backend.to('GET', '/api/matches/find-travelers').length, 2);
     });
   });
 
-  group('raising a waiting offer', () {
-    testWidgets('the sheet opens empty, names the waiting offer, and a higher '
-        'amount is sent', (tester) async {
-      Map<String, dynamic>? sentBody;
-      final backend = _negotiationBackend(
-        _offer(proposedBySender: true, proposerId: _me),
-        senderIsMe: true,
-        raise: (request) {
-          sentBody = request.body;
-          return FakeResponse(
-            201,
-            _offer(
-              id: 6,
-              proposedBySender: true,
-              proposerId: _me,
-              reward: 3000,
-            ),
-          );
-        },
-      );
-      await _pumpNegotiation(tester, backend);
-      final l = _nl(tester);
-
-      expect(find.widgetWithText(AppButton, l.offerRaise), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(AppButton, l.offerRaise));
-      await tester.pumpAndSettle();
-
-      expect(find.text(l.offerRaiseTitle), findsOneWidget);
-      expect(find.text(l.offerRaiseExplainer(_amount(2500))), findsOneWidget);
-      expect(
-        tester
-            .widget<TextFormField>(find.byType(TextFormField))
-            .controller!
-            .text,
-        isEmpty,
-      );
-
-      // Not above the waiting offer: refused here, nothing sent.
-      await tester.enterText(find.byType(TextFormField), '25.00');
-      await tester.tap(find.widgetWithText(AppButton, l.offerSendHigher));
-      await tester.pumpAndSettle();
-      expect(backend.to('POST', '/api/offers/5/raise'), isEmpty);
-      expect(find.text(l.offerMoreThan(_amount(2500))), findsOneWidget);
-
-      await tester.enterText(find.byType(TextFormField), '30.00');
-      await tester.tap(find.widgetWithText(AppButton, l.offerSendHigher));
-      await tester.pumpAndSettle();
-
-      expect(sentBody, {'traveler_reward_eur_cents': 3000});
-      expect(find.text(l.offerRaiseTitle), findsNothing);
-    });
-
-    testWidgets('a server offer_not_higher stays in the field', (tester) async {
-      final backend = _negotiationBackend(
-        _offer(proposedBySender: true, proposerId: _me),
-        senderIsMe: true,
-        raise: (_) => const FakeResponse(409, {
-          'code': 'offer_not_higher',
-          'detail': 'Raise the amount.',
-          'previous_reward_eur_cents': 2600,
-        }),
-      );
-      await _pumpNegotiation(tester, backend);
-      final l = _nl(tester);
-
-      await tester.tap(find.widgetWithText(AppButton, l.offerRaise));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), '27.00');
-      await tester.tap(find.widgetWithText(AppButton, l.offerSendHigher));
-      await tester.pumpAndSettle();
-
-      expect(find.text(l.offerMoreThan(_amount(2600))), findsOneWidget);
-      expect(find.text(l.offerRaiseTitle), findsOneWidget);
-    });
-
-    testWidgets('a superseded offer reads Raised in the history', (
-      tester,
-    ) async {
-      final current = _offer(
-        id: 6,
-        proposedBySender: true,
-        proposerId: _me,
-        reward: 3000,
-      );
-      final old = _offer(
-        id: 5,
-        proposedBySender: true,
-        proposerId: _me,
-        reward: 2500,
-        status: 'superseded',
-        actions: const [],
-      );
-      final backend = _negotiationBackend(
-        current,
-        senderIsMe: true,
-        history: [current, old],
-      );
-      await _pumpNegotiation(tester, backend);
-
-      expect(find.text(_nl(tester).offerStatusSuperseded), findsOneWidget);
-      expect(_nl(tester).offerStatusSuperseded, 'Raised');
-    });
-  });
-
   group('declining', () {
-    testWidgets('a traveler may close the trip to this parcel, and it is '
-        'sent', (tester) async {
-      var declined = false;
+    testWidgets('a traveler decline closes the pair with no checkbox and no '
+        'extra body', (tester) async {
+      var current = _offer(actions: const ['accept', 'decline']);
       final backend = _negotiationBackend(
-        _offer(
-          proposedBySender: true,
-          proposerId: _other,
-          actions: const ['accept', 'counter', 'decline'],
-        ),
+        () => current,
         senderIsMe: false,
         decline: (_) {
-          declined = true;
-          return FakeResponse(
-            200,
-            _offer(
-              proposedBySender: true,
-              proposerId: _other,
-              status: 'declined',
-              actions: const [],
-            ),
-          );
+          current = _offer(status: 'declined', actions: const []);
+          return FakeResponse(200, current);
         },
       );
       await _pumpNegotiation(tester, backend);
       final l = _nl(tester);
 
-      await tester.tap(find.text(l.offerDecline));
+      await tester.tap(find.widgetWithText(AppButton, l.offerDecline));
       await tester.pumpAndSettle();
-      expect(find.text(l.offerNoMoreOffers), findsOneWidget);
+      expect(find.text(l.offerDeclineConfirmTitle), findsOneWidget);
+      expect(find.text(l.offerDeclineConfirmBody), findsOneWidget);
+      expect(find.byType(AppCheckTile), findsNothing);
 
-      await tester.tap(find.text(l.offerNoMoreOffers));
-      await tester.pump();
-      await tester.tap(find.text(l.offerDecline).last);
-      await tester.pumpAndSettle();
-
-      expect(declined, isTrue);
-      expect(backend.lastTo('POST', '/api/offers/5/decline')!.body, {
-        'no_more_offers': true,
-      });
-    });
-
-    testWidgets('leaving it unticked sends no such choice', (tester) async {
-      final backend = _negotiationBackend(
-        _offer(
-          proposedBySender: true,
-          proposerId: _other,
-          actions: const ['accept', 'counter', 'decline'],
-        ),
-        senderIsMe: false,
-        decline: (_) => FakeResponse(
-          200,
-          _offer(
-            proposedBySender: true,
-            proposerId: _other,
-            status: 'declined',
-            actions: const [],
-          ),
-        ),
-      );
-      await _pumpNegotiation(tester, backend);
-      final l = _nl(tester);
-
-      await tester.tap(find.text(l.offerDecline));
-      await tester.pumpAndSettle();
       await tester.tap(find.text(l.offerDecline).last);
       await tester.pumpAndSettle();
 
       expect(backend.lastTo('POST', '/api/offers/5/decline')!.body, isEmpty);
-    });
-
-    testWidgets('a sender declining a counter sees no checkbox', (
-      tester,
-    ) async {
-      final backend = _negotiationBackend(
-        _offer(
-          proposedBySender: false,
-          proposerId: _other,
-          actions: const ['accept', 'counter', 'decline'],
-        ),
-        senderIsMe: true,
-        decline: (_) => FakeResponse(
-          200,
-          _offer(
-            proposedBySender: false,
-            proposerId: _other,
-            status: 'declined',
-            actions: const [],
-          ),
-        ),
-      );
-      await _pumpNegotiation(tester, backend);
-      final l = _nl(tester);
-
-      await tester.tap(find.text(l.offerDecline));
-      await tester.pumpAndSettle();
-      expect(find.text(l.offerNoMoreOffers), findsNothing);
-
-      await tester.tap(find.text(l.offerDecline).last);
-      await tester.pumpAndSettle();
-      expect(backend.lastTo('POST', '/api/offers/5/decline')!.body, isEmpty);
+      expect(find.text(l.offerStatusDeclined), findsOneWidget);
+      expect(find.widgetWithText(AppButton, l.offerAccept), findsNothing);
+      expect(find.widgetWithText(AppButton, l.offerDecline), findsNothing);
     });
   });
 
@@ -854,7 +476,7 @@ void main() {
     test('MatchParcel reads what is inside, its size, fragility and note', () {
       final match = Match.fromJson(
         _match(
-          _offer(proposedBySender: true, proposerId: _other),
+          _offer(),
           senderIsMe: true,
           parcel: {
             'category': 'electronics',
@@ -880,7 +502,7 @@ void main() {
     testWidgets('the header shows the title, weight-and-size line, fragile '
         'pill and note', (tester) async {
       final backend = _negotiationBackend(
-        _offer(proposedBySender: true, proposerId: _other),
+        () => _offer(),
         senderIsMe: true,
         parcel: {
           'category': 'electronics',
@@ -907,9 +529,7 @@ void main() {
       tester,
     ) async {
       final backend = _negotiationBackend(
-        _offer(
-          proposedBySender: true,
-          proposerId: _other,
+        () => _offer(
           termsPricing: const {
             'currency': 'EUR',
             'actual_weight_kg': '2.00',
@@ -928,9 +548,7 @@ void main() {
 
     testWidgets('a weight-priced offer shows no size note', (tester) async {
       final backend = _negotiationBackend(
-        _offer(
-          proposedBySender: true,
-          proposerId: _other,
+        () => _offer(
           termsPricing: const {
             'currency': 'EUR',
             'actual_weight_kg': '2.00',
@@ -945,5 +563,56 @@ void main() {
 
       expect(find.text(l.sizePricingWhy), findsNothing);
     });
+  });
+  group('360 px, English and Arabic', () {
+    const phone = DeviceProfile(name: '360x740', size: Size(360, 740));
+    for (final language in const ['en', 'ar']) {
+      final locale = Locale(language);
+
+      testWidgets('the traveler accepts or declines in $language', (
+        tester,
+      ) async {
+        final boundary = GlobalKey();
+        await pumpApp(
+          tester,
+          const NegotiationScreen(matchId: 77),
+          container: containerFor(
+            _negotiationBackend(_offer, senderIsMe: false),
+          ),
+          routed: true,
+          locale: locale,
+          device: phone,
+          captureBoundary: boundary,
+        );
+        await tester.pumpAndSettle();
+        final l = _nl(tester);
+        expect(find.widgetWithText(AppButton, l.offerAccept), findsOneWidget);
+        expect(find.widgetWithText(AppButton, l.offerDecline), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await saveFpScreenshot(tester, boundary, 'offer-traveler-$language');
+      });
+
+      testWidgets('the propose confirmation in $language', (tester) async {
+        final boundary = GlobalKey();
+        await pumpApp(
+          tester,
+          const DiscoveryScreen(requestId: _requestId),
+          container: containerFor(_discoveryBackend(j5.candidateFixture())),
+          routed: true,
+          extraRoutes: [marker(Routes.negotiation, '/matches/:id')],
+          locale: locale,
+          device: phone,
+          captureBoundary: boundary,
+        );
+        await _openTripSheet(tester);
+        final l = _l(tester);
+        await tester.tap(find.text(l.offerProposeTitle));
+        await tester.pumpAndSettle();
+        expect(find.text(l.discoveryAskToCarry('Karim')), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        expect(tester.takeException(), isNull);
+        await saveFpScreenshot(tester, boundary, 'propose-$language');
+      });
+    }
   });
 }

@@ -590,7 +590,7 @@ def test_audit_reports_current_guest_payment_state_without_private_deal_details(
 
     scenario = fund_scenario(client, prefix="v2-audit-finance")
     attempt = PaymentAttempt.objects.filter(
-        order__deal_id=scenario.deal.pk, status="succeeded"
+        order__delivery_request_id=scenario.delivery_request.pk, status="succeeded"
     ).first()
     assert attempt
     row = outbox.enqueue_message(

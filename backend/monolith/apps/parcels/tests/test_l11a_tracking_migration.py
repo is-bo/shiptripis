@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import unittest
 
+import pytest
+
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
@@ -21,6 +23,8 @@ from apps.parcels.models import ParcelRequest
 
 BEFORE = ("parcels", "0010_j2_boost_reward")
 FILLED = ("parcels", "0012_tracking_number_fill")
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 @unittest.skipUnless(connection.vendor == "postgresql", "PostgreSQL rehearsal")

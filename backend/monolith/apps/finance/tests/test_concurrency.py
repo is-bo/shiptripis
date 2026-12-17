@@ -48,7 +48,6 @@ from apps.finance.services import (
     RefundExceedsCapture,
     cancel_order,
     create_guest_link,
-    ensure_posting_deposit_order,
     request_refund,
     revoke_guest_link,
 )
@@ -58,6 +57,7 @@ from .factories import (
     deliver_mock_webhook,
     open_mock_checkout,
     pay_order_with_mock,
+    posting_order_for,
     succeed_attempt,
 )
 from .assertions import (
@@ -99,8 +99,10 @@ class FinanceConcurrencyTestCase(TransactionTestCase):
         MockGateway.reset()
         _seed_settings()
         _enable_mock_rail()
-        self.scenario = build_scenario(prefix=self.prefix)
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario = build_scenario(
+            prefix=self.prefix, reward_eur_cents=3_200
+        )
+        self.scenario.accept_with_balance_due()
         self.order = self.scenario.balance_order()
 
     def _in_thread(self, fn):
@@ -145,8 +147,22 @@ class DuplicateWebhookRaceTests(FinanceConcurrencyTestCase):
             PaymentProviderEvent.objects.filter(provider_event_id="evt_race").count()
             == 1
         )
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
-        assert LedgerTransaction.objects.filter(kind="deal_funding").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="deal_funding", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert Deal.objects.get(pk=self.scenario.deal.pk).status == Deal.Status.FUNDED
 
     def test_two_different_events_for_one_attempt_still_pay_once(self):
@@ -172,7 +188,14 @@ class DuplicateWebhookRaceTests(FinanceConcurrencyTestCase):
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == int(attempt.amount_eur_cents)
         assert self.order.outstanding_eur_cents == 0
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
     def test_scheduled_reconciliation_and_webhook_converge_once(self):
         attempt = open_mock_checkout(self.order)
@@ -211,8 +234,22 @@ class DuplicateWebhookRaceTests(FinanceConcurrencyTestCase):
                 "poll",
             }
 
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
-        assert LedgerTransaction.objects.filter(kind="deal_funding").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="deal_funding", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
         assert_provider_funds_are_locally_accounted(
             order_ids=[self.order.pk], session_ids=[session_id]
         )
@@ -243,7 +280,9 @@ class CheckoutRaceTests(FinanceConcurrencyTestCase):
         with ThreadPoolExecutor(max_workers=2) as executor:
             results = list(executor.map(start, range(2)))
 
-        rows = list(PaymentAttempt.objects.values_list("pk", "status"))
+        rows = list(
+            PaymentAttempt.objects.filter(order=self.order).values_list("pk", "status")
+        )
         live = PaymentAttempt.objects.get(
             order=self.order, status__in=PaymentAttempt.OPEN_STATUSES
         )
@@ -554,7 +593,11 @@ class RefundRaceTests(FinanceConcurrencyTestCase):
 
         with ThreadPoolExecutor(max_workers=2) as executor:
             results = list(executor.map(self._in_thread(refund), (1, 999)))
-        assert sum(results) == capture.provider_amount_minor
+        from apps.finance.money import convert_eur_cents
+
+        assert sum(results) == convert_eur_cents(
+            1_000, to_currency="DZD", rate_micros=279_333_333
+        )
 
     def test_simultaneous_staff_replays_create_one_refund_and_one_audit(self):
         from apps.admin_panel.models import AdminAuditLog
@@ -652,7 +695,14 @@ class RefundRaceTests(FinanceConcurrencyTestCase):
         self.order.refresh_from_db()
         assert self.order.paid_eur_cents == int(attempt.amount_eur_cents)
         assert self.order.refunded_eur_cents <= self.order.paid_eur_cents
-        assert LedgerTransaction.objects.filter(kind="customer_payment").count() == 1
+        assert (
+            LedgerTransaction.objects.filter(
+                kind="customer_payment", entries__order=self.order
+            )
+            .distinct()
+            .count()
+            == 1
+        )
 
 
 class GraceExpiryRaceTests(FinanceConcurrencyTestCase):
@@ -855,8 +905,10 @@ class DealCancellationPaymentStressTests(TransactionTestCase):
         from apps.deals.services import release_pending_deal_reservation
 
         for index in range(12):
-            scenario = build_scenario(prefix=f"deal-stress-{index}")
-            scenario.accept(reward_eur_cents=3_200)
+            scenario = build_scenario(
+                prefix=f"deal-stress-{index}", reward_eur_cents=3_200
+            )
+            scenario.accept_with_balance_due()
             order = scenario.balance_order()
             attempt = open_mock_checkout(order)
             # Captured before the race: provider-side truth must not be
@@ -932,10 +984,7 @@ class ParcelCancellationPaymentRaceTests(TransactionTestCase):
 
     def _scenario(self, suffix: str):
         scenario = build_scenario(prefix=f"parcel-race-{suffix}", open_request=False)
-        order = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request,
-            policy=scenario.policy,
-        )
+        order = posting_order_for(scenario.delivery_request)
         attempt = open_mock_checkout(order)
         # Captured before the race: provider-side truth must not be
         # re-derived from rows the race could have rolled back.
@@ -1043,10 +1092,7 @@ class DepositCreditRaceTests(FinanceConcurrencyTestCase):
         _seed_settings()
         _enable_mock_rail()
         self.scenario = build_scenario(prefix=self.prefix, open_request=False)
-        self.deposit = ensure_posting_deposit_order(
-            delivery_request=self.scenario.delivery_request,
-            policy=self.scenario.policy,
-        )
+        self.deposit = posting_order_for(self.scenario.delivery_request)
         pay_order_with_mock(Client(), self.deposit)
         self.deposit.refresh_from_db()
         self.scenario.delivery_request.refresh_from_db()
@@ -1054,7 +1100,7 @@ class DepositCreditRaceTests(FinanceConcurrencyTestCase):
     def test_two_simultaneous_credit_attempts_spend_the_deposit_once(self):
         from apps.finance.services import apply_posting_deposit_credit
 
-        self.scenario.accept(reward_eur_cents=3_200)
+        self.scenario.accept()
         deal = self.scenario.deal
         balance = self.scenario.balance_order()
         # Retire the credited order so a competing replacement may exist.
@@ -1118,15 +1164,16 @@ class ScheduledJobRaceTests(FinanceConcurrencyTestCase):
 
     def test_running_the_deposit_refund_from_two_workers_refunds_once(self):
         scenario = build_scenario(prefix="conc-jobs-refund", open_request=False)
-        deposit = ensure_posting_deposit_order(
-            delivery_request=scenario.delivery_request, policy=scenario.policy
-        )
+        deposit = posting_order_for(scenario.delivery_request)
         pay_order_with_mock(Client(), deposit)
         scenario.delivery_request.refresh_from_db()
+        from apps.finance.jobs import EXPIRED_REQUEST_CHOICE_WINDOW
         from apps.parcels.models import DeliveryRequest
 
         DeliveryRequest.objects.filter(pk=scenario.delivery_request.pk).update(
-            deadline_at=timezone.now() - timedelta(minutes=1)
+            deadline_at=timezone.now()
+            - EXPIRED_REQUEST_CHOICE_WINDOW
+            - timedelta(minutes=1)
         )
         ScheduledJob.objects.filter(
             kind=ScheduledJob.Kind.DEPOSIT_EXPIRY_REFUND
@@ -1191,7 +1238,7 @@ class ManualPayoutRaceTests(FinanceConcurrencyTestCase):
         assert self.payout.status == Payout.Status.ELIGIBLE
         assert self.payout.payout_currency == "EUR"
         assert LedgerTransaction.objects.filter(kind="payout").count() == 0
-        assert ledger.account_balance("traveler_payable", user_id=self.scenario.traveler.pk) == -3200
+        assert ledger.account_balance("traveler_payable", user_id=self.scenario.traveler.pk) == -3700
 
 
 @POSTGRES_ONLY

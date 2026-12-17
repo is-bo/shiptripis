@@ -7,14 +7,13 @@
 /// the explanation is stated rather than implied, and the primary action is
 /// whatever unblocks it.
 ///
-/// The proposed reward is shown as an *intent*, never as a price. There is no
-/// agreed number until an offer is accepted, and labelling it as one here
-/// would make every later negotiation feel like a downgrade.
+/// The traveler's reward is the fixed price frozen when the request was paid
+/// for and posted.
 ///
-/// Actions are driven by [RequestStatus] alone. Cancellation in particular is
-/// only offered where the parcel endpoint can serve it; once a Deal exists the
-/// server answers `deal_cancellation_not_available`, and this screen explains
-/// that rather than repeating the attempt.
+/// Actions are driven by the server's pricing contract where it is published,
+/// with [RequestStatus] as the fallback while it loads. When the deadline has
+/// passed with no traveler, the sender chooses to extend it or get a full
+/// refund.
 library;
 
 import 'package:flutter/material.dart';
@@ -50,6 +49,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/formatters.dart';
 import '../common/status_copy.dart';
 import '../offers/offer_deadline.dart';
+import 'request_dates_sheet.dart';
 import 'request_labels.dart';
 
 final _requestPricingProvider = FutureProvider.autoDispose
@@ -76,14 +76,19 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
   /// "this cannot be cancelled here, and here is where it can".
   String? _blockedNotice;
 
-  Future<void> _cancel(DeliveryRequest request) async {
+  Future<void> _cancel(
+    DeliveryRequest request, {
+    String? title,
+    String? body,
+    String? confirmLabel,
+  }) async {
     final l = L.of(context);
 
     final confirmed = await confirmAction(
       context,
-      title: l.requestCancelConfirmTitle,
-      body: l.requestCancelConfirmBody,
-      confirmLabel: l.requestCancelAction,
+      title: title ?? l.requestCancelConfirmTitle,
+      body: body ?? l.requestCancelConfirmBody,
+      confirmLabel: confirmLabel ?? l.requestCancelAction,
       cancelLabel: l.actionNotNow,
       isDestructive: true,
     );
@@ -123,6 +128,36 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     }
   }
 
+  Future<void> _refund(DeliveryRequest request, RequestPricing pricing) async {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final amount = pricing.payment?.amount ?? pricing.price.senderTotal;
+    await _cancel(
+      request,
+      title: l.requestRefundConfirmTitle,
+      body: l.requestRefundConfirmBody(amount.format(locale)),
+      confirmLabel: l.requestFullRefundAction,
+    );
+  }
+
+  Future<void> _extendDeadline(DeliveryRequest request) async {
+    final updated = await showAppSheet<bool>(
+      context,
+      builder: (_) => RequestDatesSheet(
+        requestId: request.id,
+        initialReadyStart: request.readyWindowStart,
+        initialReadyEnd: request.readyWindowEnd,
+        initialDeadline: request.deadlineAt,
+        pickupZone: request.pickupPlace?.timeZone,
+        deliveryZone: request.deliveryPlace?.timeZone,
+      ),
+    );
+    if (updated != true || !mounted) return;
+    refreshVolatileState(ref);
+    ref.invalidate(_requestPricingProvider(request.id));
+    AppSnack.success(context, L.of(context).updateParcelDone);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
@@ -131,12 +166,16 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     return AppScaffold(
       topBar: AppTopBar(title: l.requestDetailTitle, showBack: true),
       body: RefreshIndicator(
-        onRefresh: () async =>
-            ref.invalidate(requestDetailProvider(widget.requestId)),
+        onRefresh: () async {
+          ref.invalidate(requestDetailProvider(widget.requestId));
+          ref.invalidate(_requestPricingProvider(widget.requestId));
+        },
         child: AsyncView<DeliveryRequest>(
           value: request,
-          onRetry: () =>
-              ref.invalidate(requestDetailProvider(widget.requestId)),
+          onRetry: () {
+            ref.invalidate(requestDetailProvider(widget.requestId));
+            ref.invalidate(_requestPricingProvider(widget.requestId));
+          },
           loading: () => ListView(
             padding: AppScrollPadding.page(context),
             children: const [SkeletonDetail()],
@@ -155,12 +194,16 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     final status = requestStatusCopy(context, request.status);
+    final pricing = ref
+        .watch(_requestPricingProvider(request.id))
+        .asData
+        ?.value;
 
     final pickup = request.pickupLocation;
     final delivery = request.deliveryLocation;
     final pickupZone = request.pickupPlace?.timeZone;
     final deliveryZone = request.deliveryPlace?.timeZone;
-    final reward = request.senderProposedReward;
+    final reward = request.travelerReward;
     final declared = request.declaredValue;
 
     return ListView(
@@ -196,6 +239,16 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
             message: _blockedNotice!,
             tone: StatusTone.waiting,
             icon: Icons.info_outline_rounded,
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ],
+
+        if (pricing != null && pricing.deadlinePassed) ...[
+          _DeadlinePassedCard(
+            pricing: pricing,
+            zone: deliveryZone,
+            onExtend: () => _extendDeadline(request),
+            onRefund: () => _refund(request, pricing),
           ),
           const SizedBox(height: AppSpace.lg),
         ],
@@ -394,15 +447,15 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         const SizedBox(height: AppSpace.lg),
 
         if (reward != null) ...[
-          SectionHeader(title: l.requestProposedReward),
+          SectionHeader(title: l.requestTravelerReward),
           AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 MoneyHero(
                   amount: reward,
-                  label: l.requestProposedReward,
-                  caption: l.requestRewardIsIntent,
+                  label: l.requestTravelerReward,
+                  caption: l.requestFixedPriceCaption,
                 ),
               ],
             ),
@@ -411,14 +464,10 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         ],
 
         // Unpaid, the request is invisible to travellers: Boost is bought for
-        // a live request, so it waits for the deposit.
+        // a live request, so it waits for the posting payment.
         if (request.status != RequestStatus.awaitingDeposit)
           Builder(
             builder: (context) {
-              final pricing = ref
-                  .watch(_requestPricingProvider(request.id))
-                  .asData
-                  ?.value;
               final boostAmount = pricing?.boost.amount ?? request.boostEur;
               final isBoosted = boostAmount != null && boostAmount.isPositive;
               final canEditBoost = pricing?.actions.canEditBoost ?? false;
@@ -470,6 +519,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                               color: c.textSecondary,
                             ),
                           ),
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            l.boostPaidWhenAccepted,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
                           const SizedBox(height: AppSpace.md),
                         ] else ...[
                           // Boost is no longer offered while the request is
@@ -484,6 +540,13 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
                           const SizedBox(height: AppSpace.xs),
                           Text(
                             l.boostExplainer,
+                            style: text.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            l.boostPaidWhenAccepted,
                             style: text.bodySmall?.copyWith(
                               color: c.textSecondary,
                             ),
@@ -523,7 +586,8 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
         if (request.status != RequestStatus.awaitingDeposit)
           _MatchesSection(requestId: request.id),
 
-        if (request.status.isCancellableAsRequest) ...[
+        if (pricing?.actions.canCancel ??
+            request.status.isCancellableAsRequest) ...[
           const SizedBox(height: AppSpace.xxl),
           AppButton(
             label: l.requestCancelAction,
@@ -537,48 +601,63 @@ class _RequestDetailScreenState extends ConsumerState<RequestDetailScreen> {
     );
   }
 
-  Widget? _footer(BuildContext context, L l, DeliveryRequest request) =>
-      switch (request.status) {
-        RequestStatus.awaitingDeposit => _depositFooter(context, l, request),
-        RequestStatus.open => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppButton(
-              label: l.requestFindTravelers,
-              icon: Icons.travel_explore_rounded,
-              onPressed: () => context.openDiscovery(request.id),
-            ),
-            const SizedBox(height: AppSpace.sm),
-            // The post-publication entry point, and after J7A the *only* one:
-            // a sender who wants their parcel looked at harder never meets
-            // Boost until the request is open. It stays in the footer beside
-            // Find travelers rather than only in the card above, which scrolls
-            // away — this is where the sender is when they decide the request
-            // is not moving.
-            AppButton(
-              label: request.isBoosted ? l.boostEditAction : l.boostAddAction,
-              variant: AppButtonVariant.secondary,
-              icon: Icons.rocket_launch_outlined,
-              onPressed: () => context.openBoost(request.id),
-            ),
-          ],
-        ),
-        _ => null,
-      };
+  Widget? _footer(BuildContext context, L l, DeliveryRequest request) {
+    final pricing = ref
+        .watch(_requestPricingProvider(widget.requestId))
+        .asData
+        ?.value;
+    return switch (request.status) {
+      RequestStatus.awaitingDeposit =>
+        pricing?.actions.canPay == false
+            ? null
+            : _paymentFooter(context, l, request),
+      // Past its deadline the request is the sender's choice (the card above),
+      // not something travelers can still match or a Boost can help.
+      RequestStatus.open when pricing?.deadlinePassed ?? false => null,
+      RequestStatus.open => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppButton(
+            label: l.requestFindTravelers,
+            icon: Icons.travel_explore_rounded,
+            onPressed: () => context.openDiscovery(request.id),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          // The post-publication entry point, and after J7A the *only* one:
+          // a sender who wants their parcel looked at harder never meets
+          // Boost until the request is open. It stays in the footer beside
+          // Find travelers rather than only in the card above, which scrolls
+          // away — this is where the sender is when they decide the request
+          // is not moving.
+          AppButton(
+            label: request.isBoosted ? l.boostEditAction : l.boostAddAction,
+            variant: AppButtonVariant.secondary,
+            icon: Icons.rocket_launch_outlined,
+            onPressed: () => context.openBoost(request.id),
+          ),
+        ],
+      ),
+      _ => null,
+    };
+  }
 
   /// Unpaid requests only: a sender who already started paying is told to
   /// continue that payment rather than start one.
-  Widget _depositFooter(BuildContext context, L l, DeliveryRequest request) {
-    final order = ref
-        .watch(postingDepositProvider(request.id))
-        .asData
-        ?.value
-        .order;
+  Widget _paymentFooter(BuildContext context, L l, DeliveryRequest request) {
+    final locale = Localizations.localeOf(context);
+    final payment = ref.watch(postingPaymentProvider(request.id)).asData?.value;
+    final order = payment?.order;
     final resumable = order?.checkoutState == CheckoutState.resumable;
+    final amount =
+        order?.outstanding ?? order?.amount ?? payment?.price?.senderTotal;
     return AppButton(
-      label: resumable ? l.paymentContinueAction : l.requestPayDepositAction,
+      label: resumable
+          ? l.paymentContinueAction
+          : amount != null
+          ? l.postingPaymentPayAction(amount.format(locale))
+          : l.postingPaymentPayActionGeneric,
       icon: Icons.account_balance_wallet_rounded,
-      onPressed: () => context.openDeposit(request.id),
+      onPressed: () => context.openPostingPayment(request.id),
     );
   }
 
@@ -837,6 +916,64 @@ class _ItemPhoto extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shown at the top of a request whose deadline passed with no traveler:
+/// extend the deadline or get a full refund, with the automatic refund date.
+class _DeadlinePassedCard extends StatelessWidget {
+  const _DeadlinePassedCard({
+    required this.pricing,
+    required this.zone,
+    required this.onExtend,
+    required this.onRefund,
+  });
+
+  final RequestPricing pricing;
+  final String? zone;
+  final VoidCallback onExtend;
+  final VoidCallback onRefund;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final locale = Localizations.localeOf(context);
+    final text = Theme.of(context).textTheme;
+    final autoRefundAt = pricing.autoRefundAt;
+    return AppCard(
+      accent: StatusTone.waiting,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l.requestDeadlinePassedTitle,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (autoRefundAt != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              l.requestDeadlineAutoRefund(
+                LocaleFormats.dateTime(locale, autoRefundAt, zone: zone),
+              ),
+              style: text.bodyMedium,
+            ),
+          ],
+          const SizedBox(height: AppSpace.md),
+          AppButton(
+            label: l.requestExtendDeadlineAction,
+            icon: Icons.event_repeat_rounded,
+            onPressed: pricing.actions.canExtendDeadline ? onExtend : null,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton(
+            label: l.requestFullRefundAction,
+            variant: AppButtonVariant.secondary,
+            icon: Icons.undo_rounded,
+            onPressed: pricing.actions.canCancel ? onRefund : null,
+          ),
+        ],
       ),
     );
   }

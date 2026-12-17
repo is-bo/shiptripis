@@ -29,8 +29,6 @@ import '../../core/format/locale_formats.dart';
 import '../../core/money/money.dart';
 import '../../data/repositories.dart';
 import '../../design/components/feedback.dart';
-import '../../design/components/forms.dart';
-import '../../design/components/money.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/primitives.dart';
 import '../../design/components/route.dart';
@@ -47,7 +45,6 @@ import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart';
 import '../common/trip_details.dart';
 import '../discovery/discovery_actions.dart' show rejectionReasons;
-import 'checkout_section.dart';
 
 // ---------------------------------------------------------------------------
 // State Management
@@ -425,8 +422,6 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     final l = L.of(context);
     final controller = ref.watch(findTravelersControllerProvider(requestId));
     _resolveFocus(controller);
-    final showPriceSort =
-        ref.watch(travelerPricingPolicyProvider).value?.enabled == true;
 
     return AppScaffold(
       topBar: AppTopBar(title: l.discoveryTravelersTitle, showBack: true),
@@ -473,7 +468,6 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                     )
                   : _CandidateListView(
                       state: state,
-                      showPriceSort: showPriceSort,
                       onRefresh: () => controller.refresh(),
                       onLoadMore: () => controller.loadMore(),
                       onSortChanged: (sort) => controller.setSort(sort),
@@ -522,7 +516,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
 
     // The trip sheet closes before the next sheet opens. It used to stay
     // mounted underneath, so sending an offer and returning from the negotiation
-    // screen landed the sender back on a live "Make an offer" button for a
+    // screen landed the sender back on a live "Request to carry" button for a
     // Traveler they had just proposed to. It answers which action was pressed,
     // and null when the sender simply dismissed it.
     final result = await showAppSheet<_TripSheetResult>(
@@ -633,14 +627,9 @@ class _CandidateListView extends StatelessWidget {
     required this.onLoadMore,
     required this.onSortChanged,
     required this.onCandidateTap,
-    required this.showPriceSort,
   });
 
   final FindTravelersState state;
-
-  /// Only while travellers may set a price at all; otherwise the sort would
-  /// equal best match and be a pill that does nothing.
-  final bool showPriceSort;
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
   final ValueChanged<String> onSortChanged;
@@ -675,7 +664,6 @@ class _CandidateListView extends StatelessWidget {
             if (index == 0) {
               return _SortHeader(
                 currentSort: state.sort,
-                showPriceSort: showPriceSort,
                 total: state.total,
                 onSortChanged: onSortChanged,
               );
@@ -704,6 +692,11 @@ class _CandidateListView extends StatelessWidget {
                       const _PartialSectionHeader(),
                     TravelerCandidateCard(
                       candidate: candidate,
+                      travelerReceives: state.requestSummary == null
+                          ? null
+                          : Money.eurCents(
+                              state.requestSummary!.totalOfferedRewardEurCents,
+                            ),
                       onTap: candidate.can(CandidateAction.viewJourney)
                           ? () => onCandidateTap(candidate)
                           : null,
@@ -763,10 +756,8 @@ class _SortHeader extends StatelessWidget {
     required this.currentSort,
     required this.total,
     required this.onSortChanged,
-    required this.showPriceSort,
   });
 
-  final bool showPriceSort;
   final String currentSort;
   final int total;
   final ValueChanged<String> onSortChanged;
@@ -808,12 +799,6 @@ class _SortHeader extends StatelessWidget {
                 isSelected: currentSort == 'soonest_departure',
                 onTap: () => onSortChanged('soonest_departure'),
               ),
-              if (showPriceSort || currentSort == 'listed_price')
-                _SortPill(
-                  label: l.findTravelersSortPrice,
-                  isSelected: currentSort == 'listed_price',
-                  onTap: () => onSortChanged('listed_price'),
-                ),
             ],
           ),
         ],
@@ -964,21 +949,23 @@ class _TripDetailSheet extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     final traveler = candidate.traveler;
-    final locale = Localizations.localeOf(context);
     final canPropose = candidate.can(CandidateAction.proposeOffer);
     // The server offers the parcel update on partial rows only, and always
-    // with the changes that make this trip fit.
+    // with the changes that make this trip fit. A suggestion that moves the
+    // route can no longer be applied: the route is fixed by the price paid.
+    final parcelUpdate = candidate.parcelUpdate;
+    final wantsRouteChange = parcelUpdateMovesRoute(parcelUpdate);
     final canUpdate =
         candidate.can(CandidateAction.updateParcel) &&
-        candidate.parcelUpdate != null;
-    // An open negotiation is viewed on its own screen; a decline that still
-    // allows a higher offer keeps today's propose button with the amount to
-    // beat in front of it; a closed one gets a notice and no button.
+        parcelUpdate != null &&
+        parcelUpdate.isNotEmpty &&
+        !wantsRouteChange;
+    // An open request is viewed on its own screen; a decline closes the pair
+    // and gets a notice with no button.
     final negotiation = candidate.negotiation;
     final viewMatchId = candidate.can(CandidateAction.viewOffer)
         ? negotiation?.matchId
         : null;
-    final declinedCanOffer = negotiation?.isReopenable ?? false;
     final declinedForGood = negotiation?.isClosed ?? false;
     final partialLines = partialMatchLines(
       l,
@@ -1008,32 +995,14 @@ class _TripDetailSheet extends StatelessWidget {
         ),
       ],
       footer: canPropose
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (declinedCanOffer) ...[
-                  InfoNotice(
-                    message: l.discoveryDeclinedCanOfferMore(
-                      traveler.displayName,
-                      negotiation!.amount.format(locale),
-                    ),
-                    tone: StatusTone.waiting,
-                    icon: Icons.info_outline_rounded,
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                ],
-                AppButton(
-                  label: l.offerProposeTitle,
-                  onPressed: () =>
-                      Navigator.of(context).pop(_TripSheetResult.propose),
-                ),
-              ],
+          ? AppButton(
+              label: l.offerProposeTitle,
+              onPressed: () =>
+                  Navigator.of(context).pop(_TripSheetResult.propose),
             )
           : viewMatchId != null
           ? AppButton(
-              label: negotiation!.state == NegotiationState.counterReceived
-                  ? l.discoveryAnswerCounterOffer
-                  : l.discoveryViewOffer,
+              label: l.discoveryViewOffer,
               onPressed: () =>
                   Navigator.of(context).pop(_TripSheetResult.viewOffer),
             )
@@ -1043,9 +1012,15 @@ class _TripDetailSheet extends StatelessWidget {
               tone: StatusTone.neutral,
               icon: Icons.do_not_disturb_on_rounded,
             )
+          : wantsRouteChange && candidate.can(CandidateAction.updateParcel)
+          ? InfoNotice(
+              message: l.partialRouteFixedNotice,
+              tone: StatusTone.waiting,
+              icon: Icons.info_outline_rounded,
+            )
           : canUpdate
           ? AppButton(
-              label: updateParcelButtonLabel(l, candidate),
+              label: updateParcelButtonLabel(l),
               onPressed: () =>
                   Navigator.of(context).pop(_TripSheetResult.updateParcel),
             )
@@ -1174,8 +1149,11 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
   bool _busy = false;
   String? _notice;
 
-  Map<String, dynamic> get _changes =>
-      widget.candidate.parcelUpdate ?? const <String, dynamic>{};
+  Map<String, dynamic> get _changes => {
+    for (final entry
+        in (widget.candidate.parcelUpdate ?? const <String, dynamic>{}).entries)
+      if (requestDateKeys.contains(entry.key)) entry.key: entry.value,
+  };
 
   Future<void> _confirm() async {
     if (_busy) return;
@@ -1221,9 +1199,6 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
     final locale = Localizations.localeOf(context);
     final summary = widget.requestSummary;
     final changes = _changes;
-    final routeDifference = widget.candidate.routeDifference;
-    final pickup = routeDifference?.pickup;
-    final delivery = routeDifference?.delivery;
 
     // A key not sent keeps the parcel's current value, so the new side is the
     // changed value merged over the old one.
@@ -1237,31 +1212,14 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
       locale,
       _dateOf(changes['ready_window_start']) ?? summary?.readyWindowStart,
       _dateOf(changes['ready_window_end']) ?? summary?.readyWindowEnd,
-      zone: pickup?.place.timeZone ?? summary?.pickupPlace?.timeZone,
+      zone: summary?.pickupPlace?.timeZone,
     );
     final oldDeadline = summary?.deadlineAt;
     final newDeadline = _dateOf(changes['deadline_at']) ?? oldDeadline;
     final oldDeadlineZone = summary?.deliveryPlace?.timeZone;
-    final newDeadlineZone =
-        delivery?.place.timeZone ?? summary?.deliveryPlace?.timeZone;
+    final newDeadlineZone = summary?.deliveryPlace?.timeZone;
 
     final rows = <Widget>[
-      if (changes.containsKey('pickup_place_id') && pickup != null)
-        DetailRow(
-          label: l.requestPickupLocation,
-          value: _Change(
-            from: placeLabel(summary?.pickupPlace),
-            to: placeLabel(pickup.place),
-          ),
-        ),
-      if (changes.containsKey('delivery_place_id') && delivery != null)
-        DetailRow(
-          label: l.requestDeliveryLocation,
-          value: _Change(
-            from: placeLabel(summary?.deliveryPlace),
-            to: placeLabel(delivery.place),
-          ),
-        ),
       if ((changes.containsKey('ready_window_start') ||
               changes.containsKey('ready_window_end')) &&
           newWindow != null)
@@ -1290,7 +1248,7 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
     ];
 
     return AppSheet(
-      title: l.updateParcelTitle,
+      title: l.updateParcelDates,
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1633,10 +1591,6 @@ class _ProposeSheet extends ConsumerStatefulWidget {
   final DiscoveryRequestSummary? requestSummary;
 
   /// The parcel this screen is browsing for.
-  ///
-  /// The sheet used to fall back to the candidate's *journey* id when the
-  /// envelope carried no request summary, which would have proposed against
-  /// whatever parcel happened to share that number.
   final int requestId;
 
   @override
@@ -1644,102 +1598,20 @@ class _ProposeSheet extends ConsumerStatefulWidget {
 }
 
 class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
-  final _reward = TextEditingController();
   bool _busy = false;
-  String? _rewardError;
   String? _notice;
-
-  /// Whether the sender chose "Offer a different amount". With a listed price
-  /// the sheet opens on it, one tap from sent.
-  bool _custom = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // The sender already chose a reward when they posted the request. Opening
-    // this sheet on the *recommendation* silently raised their own offer — a
-    // sender who picked EUR 30.00 and tapped Send offer sent EUR 35.00 without
-    // ever being told. Their own number is the default; "Use suggested" is
-    // still one tap away.
-    final listed = widget.candidate.economics?.listed;
-    final opening =
-        listed?.reward ??
-        widget.requestSummary?.chosenRewardEurCents ??
-        widget.candidate.economics?.recommendedReward ??
-        widget.candidate.economics?.minimumReward;
-    // After a decline the next offer must be strictly higher: an amount the
-    // server would refuse is not a default, so the field opens empty instead.
-    final mustBeat = _mustBeat;
-    if (opening != null &&
-        opening > 0 &&
-        (mustBeat == null || opening > mustBeat)) {
-      _reward.text = amountFieldText(Money.eurCents(opening));
-    }
-  }
-
-  @override
-  void dispose() {
-    _reward.dispose();
-    super.dispose();
-  }
-
-  /// The declined amount a re-offer has to beat, or null on a fresh row.
-  int? get _mustBeat {
-    final negotiation = widget.candidate.negotiation;
-    return negotiation != null && negotiation.isReopenable
-        ? negotiation.amount.minorUnits
-        : null;
-  }
-
-  /// Whether the traveler's listed price can be sent in one tap: never at or
-  /// below the amount they just declined.
-  bool get _listedIsOfferable {
-    final listed = widget.candidate.economics?.listed;
-    final mustBeat = _mustBeat;
-    return listed != null && (mustBeat == null || listed.reward > mustBeat);
-  }
-
-  /// The listed price while the sheet is on it, otherwise what was typed.
-  ListedPrice? get _offeringListed => _custom || !_listedIsOfferable
-      ? null
-      : widget.candidate.economics?.listed;
 
   Future<void> _send() async {
     if (_busy) return;
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
     final target = widget.candidate.proposal;
-    final cents = _offeringListed?.reward ?? AppAmountField.centsOf(_reward);
-
     if (target == null) {
       setState(() => _notice = l.discoveryProposeBlocked);
-      return;
-    }
-    if (cents == null || cents <= 0) {
-      setState(
-        () => _rewardError = cents == null
-            ? AppAmountField.hasExcessPrecision(_reward)
-                  ? l.validationMoneyPrecision
-                  : l.validationNumberInvalid
-            : l.validationMustBePositive,
-      );
-      return;
-    }
-    // A strictly higher offer is the server's rule and it is checked there;
-    // this only saves a round trip and says the reason in the field.
-    final mustBeat = _mustBeat;
-    if (mustBeat != null && cents <= mustBeat) {
-      setState(
-        () => _rewardError = l.offerMoreThan(
-          Money.eurCents(mustBeat).format(locale),
-        ),
-      );
       return;
     }
 
     setState(() {
       _busy = true;
-      _rewardError = null;
       _notice = null;
     });
 
@@ -1751,7 +1623,6 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
             journeyId: target.journeyId,
             startLegId: target.startLegId,
             endLegId: target.endLegId,
-            travelerRewardEurCents: cents,
           );
       if (!mounted) return;
       refreshVolatileState(ref);
@@ -1766,37 +1637,16 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
 
   void _handle(ApiException error) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
 
-    // Floor moved: correct the field directly
-    if (error.code == ApiErrorCode.rewardBelowMinimum) {
-      final minimum = error.intExtra('minimum_reward_eur_cents');
-      setState(() {
-        // The listed price is gone from under the sender, so the field it was
-        // standing in for takes over and carries the reason.
-        _custom = true;
-        _rewardError = minimum == null
-            ? l.staleRewardBelowMinimum
-            : l.offerBelowMinimum(Money.eurCents(minimum).format(locale));
-      });
+    // The traveler cannot be paid in the currency the sender paid in. Not a
+    // generic failure: the sender should choose another traveler.
+    if (error.code == ApiErrorCode.paymentCurrencyNotAccepted) {
+      setState(() => _notice = l.offerPaymentCurrencySender);
       return;
     }
 
-    // Not high enough for what the traveler declined: keep the sheet open and
-    // name the amount to beat, the server's own figure.
-    if (error.code == ApiErrorCode.offerNotHigher) {
-      final previous = error.intExtra('previous_reward_eur_cents') ?? _mustBeat;
-      setState(() {
-        _custom = true;
-        _rewardError = previous == null
-            ? l.staleTryAgain
-            : l.offerMoreThan(Money.eurCents(previous).format(locale));
-      });
-      return;
-    }
-
-    // An offer was already waiting with this traveler: nothing was sent, and
-    // the server names the negotiation to open instead.
+    // A request was already waiting with this traveler: nothing was sent, and
+    // the server names the request to open instead.
     if (error.code == ApiErrorCode.offerAlreadyPending) {
       final matchId = error.intExtra('match_id');
       if (matchId != null) {
@@ -1805,10 +1655,10 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
       }
     }
 
-    // The traveler closed this trip to this parcel's offers. It is not an
-    // error to report: the refreshed row says "Declined" plainly.
+    // The traveler closed this trip to this parcel. It is not an error to
+    // report: the refreshed row says "Declined" plainly.
     if (error.code == ApiErrorCode.travelerDeclined) {
-      AppSnack.info(context, l.discoveryTravelerDeclined);
+      AppSnack.info(context, l.discoveryDeclinedChooseAnother);
       Navigator.of(context).pop(_ProposeOutcome.stale(error.code));
       return;
     }
@@ -1850,61 +1700,26 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
     final locale = Localizations.localeOf(context);
 
     final traveler = widget.candidate.traveler;
-    final economics = widget.candidate.economics;
     final request = widget.requestSummary;
     final canPropose = widget.candidate.proposal != null;
-
-    final hasBoost = request != null && request.boostEurCents > 0;
-    // The Boost box states the server's own total for the request's chosen
-    // reward. It is shown only while the field still holds that reward: a
-    // different base would make its "Traveler receives" a number this offer
-    // will not carry, and adding the two here is not the client's to do. The
-    // submitted offer then publishes its own server total (J6.1).
-    final showsRequestTotal =
-        hasBoost &&
-        AppAmountField.centsOf(_reward) == request.chosenRewardEurCents;
-    final minimumReward = economics?.minimumReward != null
-        ? Money.eurCents(economics!.minimumReward!)
-        : null;
-    final recommendedReward = economics?.recommendedReward != null
-        ? Money.eurCents(economics!.recommendedReward!)
-        : null;
-    final listed = economics?.listed;
-    final offeringListed = _offeringListed;
-    final enteredCents = AppAmountField.centsOf(_reward);
-    final mustBeat = _mustBeat;
-    final mustBeatLabel = mustBeat == null
+    final total = request == null
         ? null
-        : l.offerMoreThan(Money.eurCents(mustBeat).format(locale));
-    // The primary action states the price it will send, whether that is the
-    // traveller's listed price or one the sender typed. An empty or unusable
-    // field falls back to the plain action; tapping it says why.
-    final offerCents = offeringListed?.reward ?? enteredCents;
+        : Money.eurCents(request.totalOfferedRewardEurCents);
+    final rewardCents = request?.fixedRewardEurCents;
+    final reward = rewardCents == null ? null : Money.eurCents(rewardCents);
+    final boost = request == null
+        ? null
+        : Money.eurCents(request.boostEurCents);
+    final hasBoost = boost?.isPositive ?? false;
+    final name = traveler.displayName;
 
     return AppSheet(
       title: l.offerProposeTitle,
-      subtitle: traveler.displayName.isNotEmpty ? traveler.displayName : null,
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppButton(
-            label: offerCents == null || offerCents <= 0
-                ? l.offerSend
-                : l.offerSendListed(Money.eurCents(offerCents).format(locale)),
-            isLoading: _busy,
-            onPressed: canPropose ? _send : null,
-          ),
-          if (offeringListed != null) ...[
-            const SizedBox(height: AppSpace.xs),
-            // Pinned beside the primary action, not scrolled out of sight:
-            // it is the one other way to make this offer.
-            AppButton(
-              label: l.offerDifferentAmount,
-              variant: AppButtonVariant.tertiary,
-              onPressed: _busy ? null : () => setState(() => _custom = true),
-            ),
-          ],
-        ],
+      subtitle: name.isNotEmpty ? name : null,
+      footer: AppButton(
+        label: name.isEmpty ? l.offerProposeTitle : l.discoveryAskToCarry(name),
+        isLoading: _busy,
+        onPressed: canPropose ? _send : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1932,9 +1747,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
 
           const SizedBox(height: AppSpace.lg),
 
-          if (offeringListed != null) ...[
-            // The traveller's own price for this parcel, where the offer
-            // starts. One tap sends it; the other way in is below.
+          if (total != null)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpace.md),
@@ -1946,48 +1759,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    l.offerListedLabel,
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    Money.eurCents(offeringListed.reward).format(locale),
-                    style: text.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: c.brandStrong,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (hasBoost) ...[
-              const SizedBox(height: AppSpace.sm),
-              Text(
-                l.offerBoostAddedOnTop(
-                  Money.eurCents(request.boostEurCents).format(locale),
-                ),
-                style: text.bodySmall?.copyWith(color: c.textSecondary),
-              ),
-            ],
-            const SizedBox(height: AppSpace.md),
-            _EconomicsBreakdown(
-              economics: economics,
-              entered: offeringListed.reward,
-              hasBoost: hasBoost,
-            ),
-          ] else ...[
-            // Additive Boost Breakdown (when boost is present)
-            if (showsRequestTotal) ...[
-              Container(
-                padding: const EdgeInsets.all(AppSpace.md),
-                decoration: BoxDecoration(
-                  color: c.brandSoft,
-                  borderRadius: AppRadius.rMd,
-                  border: Border.all(color: c.brand.withValues(alpha: 0.2)),
-                ),
-                child: Column(
-                  children: [
+                  if (hasBoost && reward != null) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1998,9 +1770,7 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                           ),
                         ),
                         Text(
-                          Money.eurCents(
-                            request.chosenRewardEurCents,
-                          ).format(locale),
+                          reward.format(locale),
                           style: text.bodySmall?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: c.textPrimary,
@@ -2013,11 +1783,11 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          l.boostTitle,
+                          l.moneyBoostBonus,
                           style: text.bodySmall?.copyWith(color: c.brandStrong),
                         ),
                         Text(
-                          '+${Money.eurCents(request.boostEurCents).format(locale)}',
+                          '+${boost!.format(locale)}',
                           style: text.bodySmall?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: c.brandStrong,
@@ -2026,169 +1796,19 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
                       ],
                     ),
                     const Divider(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          l.moneyTravelerReceives,
-                          style: text.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          Money.eurCents(
-                            request.totalOfferedRewardEurCents,
-                          ).format(locale),
-                          style: text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: c.brandStrong,
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
-                ),
+                  Text(
+                    l.discoveryTheyReceive(total.format(locale)),
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: c.brandStrong,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpace.lg),
-            ],
-
-            // Amount Field
-            AppAmountField(
-              label: l.offerBaseRewardLabel,
-              controller: _reward,
-              helper:
-                  mustBeatLabel ??
-                  (minimumReward == null
-                      ? null
-                      : l.offerBelowMinimum(minimumReward.format(locale))),
-              errorText: _rewardError,
-              enabled: !_busy,
-              onChanged: (_) => setState(() {}),
             ),
-
-            if (hasBoost) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                l.offerBoostAddedOnTop(
-                  Money.eurCents(request.boostEurCents).format(locale),
-                ),
-                style: text.bodySmall?.copyWith(color: c.textSecondary),
-              ),
-            ],
-
-            if (listed != null &&
-                enteredCents != null &&
-                enteredCents < listed.reward) ...[
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                l.offerBelowListedNote,
-                style: text.bodySmall?.copyWith(color: c.textSecondary),
-              ),
-            ],
-
-            if (recommendedReward != null &&
-                (mustBeat == null ||
-                    recommendedReward.minorUnits > mustBeat)) ...[
-              const SizedBox(height: AppSpace.xs),
-              AppButton(
-                label: l.offerUseRecommended,
-                variant: AppButtonVariant.tertiary,
-                expand: false,
-                onPressed: () => setState(
-                  () => _reward.text = amountFieldText(recommendedReward),
-                ),
-              ),
-            ],
-
-            if (_listedIsOfferable) ...[
-              const SizedBox(height: AppSpace.xs),
-              AppButton(
-                label: l.offerUseListed,
-                variant: AppButtonVariant.tertiary,
-                expand: false,
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                        _custom = false;
-                        _rewardError = null;
-                      }),
-              ),
-            ],
-
-            const SizedBox(height: AppSpace.md),
-
-            // Authoritative Economics Breakdown
-            _EconomicsBreakdown(
-              economics: economics,
-              entered: enteredCents,
-              hasBoost: hasBoost,
-            ),
-          ],
         ],
       ),
-    );
-  }
-}
-
-class _EconomicsBreakdown extends StatelessWidget {
-  const _EconomicsBreakdown({
-    required this.economics,
-    required this.entered,
-    this.hasBoost = false,
-  });
-
-  final CandidateEconomics? economics;
-  final int? entered;
-
-  /// These blocks price the base reward only. With a Boost on the request,
-  /// "Traveler receives" and "You pay" would each understate the real figure,
-  /// so the lines are named as base amounts instead.
-  final bool hasBoost;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final econ = economics;
-    if (econ == null) return const SizedBox.shrink();
-
-    // Consume authoritative server economics block. The listed price's own
-    // block when that is what was typed or chosen, never a guess at a fee.
-    final listed = econ.listed;
-    final matchesMin = entered != null && entered == econ.minimumReward;
-    final block = listed != null && entered == listed.reward
-        ? listed.economics
-        : matchesMin
-        ? econ.minimumEconomics
-        : econ.recommendedEconomics ?? econ.minimumEconomics;
-    if (block == null) return const SizedBox.shrink();
-
-    final travelerReward = Money.eurCentsOrNull(block['traveler_reward_minor']);
-    final platformFee = Money.eurCentsOrNull(block['platform_fee_minor']);
-    final senderTotal = Money.eurCentsOrNull(block['sender_total_minor']);
-
-    final matchesEntered =
-        entered != null && entered == travelerReward?.minorUnits;
-
-    return MoneyBreakdown(
-      title: l.moneyBreakdownTitle,
-      explainer: matchesEntered
-          ? l.moneyRewardNotReduced
-          : l.discoveryBreakdownNote,
-      lines: [
-        if (travelerReward != null)
-          MoneyLine(
-            label: hasBoost ? l.moneyBaseReward : l.moneyTravelerReceives,
-            amount: travelerReward,
-          ),
-        if (platformFee != null)
-          MoneyLine(label: l.moneyPlatformFee, amount: platformFee),
-        if (senderTotal != null)
-          MoneyLine.total(
-            label: hasBoost ? l.moneyTotalExcludingBoost : l.moneyYouPay,
-            amount: senderTotal,
-          ),
-      ],
     );
   }
 }
@@ -2237,13 +1857,13 @@ class _IneligibleView extends StatelessWidget {
     final l = L.of(context);
 
     final (title, body, actionLabel, onAction) = switch (reason) {
-      // The button opens the deposit checkout, so it says so. "Continue" named
+      // The button opens the posting payment, so it says so. "Continue" named
       // the flow rather than the thing the sender has to do.
       IneligibleReason.awaitingDeposit => (
-        l.depositTitle,
+        l.postingPaymentTitle,
         l.findTravelersIneligibleAwaitingDeposit,
         l.findTravelersPayDeposit,
-        () => context.openDeposit(requestId),
+        () => context.openPostingPayment(requestId),
       ),
       IneligibleReason.alreadyMatched => (
         l.findTravelersIneligibleAlreadyMatched,

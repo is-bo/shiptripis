@@ -101,16 +101,28 @@ def worker_identity() -> str:
 # --- handlers ----------------------------------------------------------------
 
 
+#: How long a sender whose request found nobody by its deadline has to choose
+#: between a new deadline and a full refund before the refund happens by itself
+#: (FP, lead decision of 2026-12-17: money is never held against nothing).
+EXPIRED_REQUEST_CHOICE_WINDOW = timedelta(days=7)
+
+
 def handle_deposit_expiry_refund(payload: dict) -> str:
-    """Refund a posting deposit when the request expired unmatched.
+    """At the deadline, ask the sender to choose; after the window, refund in full.
 
-    Idempotent at three levels: the request is only expired once, the refund
-    carries a stable idempotency key, and `request_refund` returns the existing
-    row rather than raising when that key already exists. Running this handler
-    ten times refunds once.
+    The job is armed at the deadline when the posting payment publishes the
+    request. If nobody took the parcel by then, the sender is told once (per
+    deadline) and has `EXPIRED_REQUEST_CHOICE_WINDOW` to extend the deadline (a
+    parcel update, which moves this job to the new deadline) or cancel for a full
+    refund. Chosen nothing by the end of the window, the request expires and the
+    posting payment is refunded in full, Wassla's fee included.
+
+    Idempotent at four levels: the notice carries a per-deadline idempotency
+    key, the request is only expired once, the refund carries a stable
+    idempotency key, and `request_refund` returns the existing row rather than
+    raising when that key already exists. Running this handler ten times
+    notifies once and refunds once.
     """
-
-    from .services import refund_order_in_full
 
     request_id = payload.get("delivery_request_id")
     if not isinstance(request_id, int):
@@ -148,58 +160,98 @@ def handle_deposit_expiry_refund(payload: dict) -> str:
             # It found a traveler. The deposit is credited into the deal
             # balance, not refunded.
             return "request_matched"
-        if (
-            request_row.deadline_at is not None
-            and request_row.deadline_at > timezone.now()
-        ):
+        now = timezone.now()
+        deadline = request_row.deadline_at
+        if deadline is not None and deadline > now:
             raise JobDeferred(
                 "The request has not reached its deadline yet.",
                 code="request_deadline_open",
-                delay=request_row.deadline_at - timezone.now(),
+                delay=deadline - now,
             )
-        if request_row.status == ParcelRequest.Status.OPEN:
-            request_row.status = ParcelRequest.Status.EXPIRED
-            request_row.save(update_fields=["status", "updated_at"])
-
-        locked_orders = tuple(
-            PaymentOrder.objects.select_for_update(no_key=True)
-            .filter(delivery_request_id=request_id)
-            .exclude(status=PaymentOrder.Status.CANCELLED)
-            .order_by("pk")
+        choice_open = (
+            request_row.status == ParcelRequest.Status.OPEN
+            and deadline is not None
+            and now < deadline + EXPIRED_REQUEST_CHOICE_WINDOW
         )
+        if choice_open:
+            # Published when this block commits; the deferral is raised after
+            # it, because raised in here it would roll the notice back too.
+            _publish_deadline_passed(request_row, deadline=deadline)
+        else:
+            return _expire_and_refund(graph, request_row)
+    raise JobDeferred(
+        "The sender is choosing between a new deadline and a refund.",
+        code="sender_choice_open",
+        delay=deadline + EXPIRED_REQUEST_CHOICE_WINDOW - now,
+    )
 
-        from apps.boosts.services import close_request_boost
 
-        # Expired unmatched: the unpaid Boost expires with the request.
-        close_request_boost(delivery_request=graph.request)
+def _expire_and_refund(graph, request_row: ParcelRequest) -> str:
+    """Nobody took the parcel and the sender chose nothing: refund in full."""
 
-        order = next(
-            (
-                row
-                for row in locked_orders
-                if row.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
-            ),
-            None,
-        )
-        if order is None:
-            return "no_deposit_order"
-        # `credited_into` is the reverse side of a self-referential one-to-one,
-        # so it has no `_id` attribute; ask the queryset instead of the instance.
-        if PaymentOrder.objects.filter(credit_source_id=order.pk).exists():
-            return "deposit_already_credited"
-        order_id = order.pk
-        if int(order.paid_eur_cents) <= 0:
-            from .services import cancel_order
+    from .services import refund_order_in_full
 
-            cancel_order(order_id=order_id, reason="deposit_expired_unpaid")
-            return "deposit_unpaid_cancelled"
+    request_id = request_row.pk
+    if request_row.status == ParcelRequest.Status.OPEN:
+        request_row.status = ParcelRequest.Status.EXPIRED
+        request_row.save(update_fields=["status", "updated_at"])
 
-        # Reserve the remainder before a staff refund can claim the same money.
-        refunds = refund_order_in_full(
-            order_id=order_id,
-            reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
-        )
-        return f"refunds_raised={len(refunds)}"
+    locked_orders = tuple(
+        PaymentOrder.objects.select_for_update(no_key=True)
+        .filter(delivery_request_id=request_id)
+        .exclude(status=PaymentOrder.Status.CANCELLED)
+        .order_by("pk")
+    )
+
+    from apps.boosts.services import close_request_boost
+
+    # Expired unmatched: the unpaid Boost expires with the request.
+    close_request_boost(delivery_request=graph.request)
+
+    order = next(
+        (
+            row
+            for row in locked_orders
+            if row.purpose == PaymentOrder.Purpose.POSTING_DEPOSIT
+        ),
+        None,
+    )
+    if order is None:
+        return "no_deposit_order"
+    # `credited_into` is the reverse side of a self-referential one-to-one,
+    # so it has no `_id` attribute; ask the queryset instead of the instance.
+    if PaymentOrder.objects.filter(credit_source_id=order.pk).exists():
+        return "deposit_already_credited"
+    order_id = order.pk
+    if int(order.paid_eur_cents) <= 0:
+        from .services import cancel_order
+
+        cancel_order(order_id=order_id, reason="deposit_expired_unpaid")
+        return "deposit_unpaid_cancelled"
+
+    # Reserve the remainder before a staff refund can claim the same money.
+    refunds = refund_order_in_full(
+        order_id=order_id,
+        reason=PaymentRefund.Reason.DEPOSIT_EXPIRY,
+    )
+    return f"refunds_raised={len(refunds)}"
+
+
+def _publish_deadline_passed(request_row: ParcelRequest, *, deadline: datetime) -> None:
+    """Tell the sender, once per deadline, that they must choose."""
+
+    from apps.core import channels, redis_bus
+
+    redis_bus.publish_after_commit(
+        channels.PARCEL_DEADLINE_PASSED,
+        {
+            "parcel_id": request_row.pk,
+            "tracking_number": request_row.tracking_number,
+            "auto_refund_at": (deadline + EXPIRED_REQUEST_CHOICE_WINDOW).isoformat(),
+        },
+        targets=[request_row.sender_id],
+        idempotency_key=f"parcel_deadline_passed:{request_row.pk}:{deadline.isoformat()}",
+    )
 
 
 def handle_payment_grace_release(payload: dict) -> str:

@@ -36,7 +36,7 @@ from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.disputes.models import Dispute
 from apps.finance.models import PaymentOrder, Payout
-from apps.finance.tests.factories import make_user, pay_order_with_mock, ready_for_test_eur
+from apps.finance.tests.factories import make_user, ready_for_test_eur
 from apps.notifications.tests.factories import signed_in
 from apps.finance.tests.test_phase8fh4_manual import (  # noqa: F401
     build_manual,
@@ -78,7 +78,6 @@ class _Marketplace(CanonicalOfferFixture):
         self.balance_order = PaymentOrder.objects.get(
             deal=self.deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE
         )
-        pay_order_with_mock(Client(), self.balance_order)
         self.deal.refresh_from_db()
         ChatMessage.objects.create(
             match=self.deal.match,

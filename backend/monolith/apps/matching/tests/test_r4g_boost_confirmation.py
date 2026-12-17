@@ -5,8 +5,11 @@ from unittest.mock import patch
 import pytest
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core import channels
+from apps.core.business_settings import calculate_offer_economics
+from apps.core.models import BusinessSettingsVersion
 from apps.core.phase4_policy import InvalidPhase4Policy
 from apps.deals.models import Deal
 from apps.deals.tests.phase4_factories import enable_mock_rail
@@ -22,11 +25,26 @@ from .test_phase_j61_offer_boost_projection import (
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
-def counter(user, offer_id, reward, **shown):
-    return client_for(user).post(
-        reverse("offers-counter-v1", args=[offer_id]),
-        {"traveler_reward_eur_cents": reward, **shown},
-        format="json",
+def traveler_offer(scenario, original, *, reward=2_400, seen_total=3_200):
+    """A pending traveler proposal, the shape counters used to create."""
+    active = BusinessSettingsVersion.objects.get(status="active")
+    row = Offer.objects.get(pk=original["id"])
+    row.status = Offer.Status.WITHDRAWN
+    row.responded_at = timezone.now()
+    row.save(update_fields=["status", "responded_at", "updated_at"])
+    return Offer.objects.create(
+        match=row.match,
+        proposed_by=Offer.ProposedBy.TRAVELER,
+        proposer=scenario.traveler,
+        economics_version=row.economics_version,
+        currency=row.currency,
+        pricing_version=row.pricing_version,
+        business_settings_version=row.business_settings_version,
+        terms_snapshot=row.terms_snapshot,
+        status=Offer.Status.PENDING,
+        expires_at=row.expires_at,
+        traveler_seen_total_minor=seen_total,
+        **calculate_offer_economics(reward, active),
     )
 
 
@@ -44,10 +62,9 @@ class TravelerConsentTests(TestCase):
         self.scenario = scenario = build_scenario(prefix="r4g")
         set_boost(scenario, 800)
         self.original = propose(scenario)
-        response = counter(scenario.traveler, self.original["id"], 2400)
-        assert response.status_code == 201, response.data
-        self.offer_id = response.data["id"]
-        assert response.data["traveler_seen_total_minor"] == 3200
+        self.offer = traveler_offer(scenario, self.original)
+        self.offer_id = self.offer.pk
+        assert self.offer.traveler_seen_total_minor == 3200
 
     def sender_accepts(self):
         sender = self.scenario.sender
@@ -157,31 +174,9 @@ class TravelerConsentTests(TestCase):
         assert self.sender_accepts().status_code == 201
         assert confirm(scenario.traveler, self.offer_id, 2400).status_code == 409
 
-    def test_counter_cannot_silently_agree_to_a_boost_cut_while_typing(self):
+    def test_a_lower_boost_exposes_only_confirm_total_and_withdraw(self):
         scenario = self.scenario
-        set_boost(scenario, 500)
-        failed = counter(
-            scenario.traveler, self.offer_id, 2600, shown_traveler_total_minor=3200
-        )
-        assert failed.status_code == 409, failed.data
-        assert failed.data["code"] == "offer_economics_changed"
-        assert failed.data["current_economics"]["traveler_total_minor"] == 2900
-        assert Offer.objects.get(pk=self.offer_id).status == Offer.Status.PENDING
-        fresh = counter(
-            scenario.traveler, self.offer_id, 2600, shown_traveler_total_minor=2900
-        )
-        assert fresh.status_code == 201
-        assert fresh.data["traveler_seen_total_minor"] == 3100
-
-    def test_only_a_cut_allows_one_replacement_at_a_different_price(self):
-        scenario = self.scenario
-        assert counter(scenario.traveler, self.offer_id, 2600).status_code == 403
         set_boost(scenario, 500)
         shown = latest_offer(scenario.traveler, self.original["match"])
-        assert shown["allowed_actions"] == ["confirm_total", "counter", "withdraw"]
+        assert shown["allowed_actions"] == ["confirm_total", "withdraw"]
         assert shown["awaiting_user_id"] == scenario.traveler.pk
-        assert counter(scenario.traveler, self.offer_id, 2400).status_code == 403
-        replacement = counter(scenario.traveler, self.offer_id, 2600)
-        assert replacement.status_code == 201, replacement.data
-        assert replacement.data["traveler_seen_total_minor"] == 3100
-        assert counter(scenario.traveler, replacement.data["id"], 2800).status_code == 403

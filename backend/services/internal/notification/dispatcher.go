@@ -67,6 +67,8 @@ var subscribeChannels = []string{
 	// parcels
 	"parcel.created",
 	"parcel.cancelled",
+	// FP: nobody by the deadline; the sender extends or takes a full refund.
+	"parcel.deadline_passed",
 	// matching
 	"match.in_transit",
 	"match.completed",

@@ -7,6 +7,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from django.core.cache import cache
 from django.db.models import Sum
 from django.test import TestCase, override_settings
@@ -15,9 +16,14 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.core.business_settings import calculate_offer_economics
 from apps.core.models import BusinessSettingsVersion
 from apps.deals.models import Deal, DealLegAllocation
-from apps.finance.tests.factories import make_locality, place_for
+from apps.finance.tests.factories import (
+    make_locality,
+    pay_posting_in_full,
+    place_for,
+)
 from apps.kyc.models import KycSubmission
 from apps.locations.models import AirportLocalityMapping, Location, Place
 from apps.matching import compatibility as compatibility_module
@@ -32,6 +38,9 @@ from apps.routing.geometry import GeoPoint, haversine_meters
 from apps.routing.providers import UnavailableRouteProvider
 from apps.trips.models import Airport, Journey, JourneyLeg, JourneyLegProof
 from apps.trips.serializers import JourneyCreateSerializer, JourneyLegSerializer
+
+
+pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
 def _user(email: str, *, is_staff: bool = False) -> User:
@@ -151,6 +160,23 @@ def _approve_kyc(user: User, suffix: str) -> None:
         status=KycSubmission.Status.APPROVED,
         reviewed_at=timezone.now(),
     )
+    from django.conf import settings
+
+    from apps.finance.models import TravelerPayoutMethod
+
+    if not user.is_email_verified:
+        user.is_email_verified = True
+        user.save(update_fields=["is_email_verified"])
+    if (
+        settings.PAYOUT_PROFILES_ENABLED
+        and "FR" in getattr(settings, "STRIPE_CONNECT_ALLOWED_COUNTRIES", ())
+        and not TravelerPayoutMethod.objects.filter(
+            traveler=user, currency="EUR"
+        ).exists()
+    ):
+        from apps.finance.tests.factories import ready_for_test_eur
+
+        ready_for_test_eur(user)
 
 
 def _request(
@@ -165,9 +191,10 @@ def _request(
     dimensions: tuple[str, str, str] | None = ("10", "10", "10"),
 ) -> DeliveryRequest:
     dimension_values = dimensions or (None, None, None)
-    return DeliveryRequest.objects.create(
+    request = DeliveryRequest.objects.create(
         sender=sender,
         kind=ParcelRequest.Kind.DELIVERY,
+        status=ParcelRequest.Status.AWAITING_DEPOSIT,
         pickup_place=pickup.canonical_place,
         delivery_place=delivery.canonical_place,
         pickup_location=pickup,
@@ -191,6 +218,9 @@ def _request(
         declared_value_is_accurate=True,
         customs_responsibilities_understood=True,
     )
+    pay_posting_in_full(request)
+    request.refresh_from_db()
+    return request
 
 
 def _phase2_policy() -> Phase2Policy:
@@ -563,24 +593,10 @@ class Phase2MatchingApiTests(TestCase):
         assert response.status_code == 200, response.data
         pricing = response.data["pricing"]
         assert pricing["currency"] == "EUR"
-        assert pricing["matched_distance_band"] == {
-            "label": "100_300km",
-            "min_meters": 100_001,
-            "max_meters": 300_000,
-        }
-        assert pricing["distance_band_base_cents"] == 600
-        assert pricing["weight_component_cents"] == 250
-        assert pricing["global_floor_applied"] is False
-        assert pricing["urgency_adjustment_applied"] is True
-        assert pricing["minimum_reward_eur_cents"] == 850
-        assert pricing["recommended_reward_eur_cents"] == 1_350
-        assert pricing["minimum_economics"] == {
-            "traveler_reward_minor": 850,
-            "commission_rate_bps": 2_500,
-            "platform_fee_minor": 213,
-            "sender_total_minor": 1_063,
-        }
-        assert pricing["recommended_economics"]["sender_total_minor"] == 1_688
+        assert pricing["traveler_reward_eur_cents"] == 2_000
+        assert pricing["economics"] == calculate_offer_economics(
+            2_000, BusinessSettingsVersion.objects.get(status="active")
+        )
         # The sender-facing quote is not the admin explain payload.
         assert "matched_distance_meters" not in pricing
         assert "detour_adjustment_cents" not in pricing
@@ -775,7 +791,6 @@ class Phase2CompatibilityTests(TestCase):
             journey=journey,
             start_leg_id=start_leg.pk,
             end_leg_id=end_leg.pk,
-            traveler_reward_eur_cents=10_000,
         )
         return offer, accept_offer(pending_offer=offer, actor=self.traveler).deal
 
@@ -1027,7 +1042,6 @@ class Phase2CompatibilityTests(TestCase):
             journey=race_journey,
             start_leg_id=race_flight.pk,
             end_leg_id=race_drive.pk,
-            traveler_reward_eur_cents=10_000,
         )
         blocker = self._canonical_request(
             pickup=r_paris,

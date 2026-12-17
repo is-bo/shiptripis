@@ -26,7 +26,7 @@ import pytest
 
 from django.core.cache import cache
 from django.db import close_old_connections, connection, connections
-from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.test import TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -38,7 +38,6 @@ from apps.admin_panel.services import review_flight_proof
 from apps.deals.models import Deal, DealLegAllocation
 from apps.deals.tests.phase4_factories import enable_mock_rail
 from apps.discovery.listings import listable_journeys
-from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
 from apps.matching.compatibility import evaluate_compatibility
 from apps.matching.discovery import compatible_journeys_for_request, phase2_policy
 from apps.matching.models import Offer
@@ -77,11 +76,10 @@ class MatchingWorld(SeaWorld):
         self.traveler = self.person("l3a-traveler@example.com")
         self.sender = self.person("l3a-sender@example.com")
         self.policy = phase2_policy()
-        # Acceptance and the traveler's counter need a chosen payout currency
-        # while profiles are on (O-01); these tests are not about payout setup.
+        # Acceptance needs a chosen payout currency while profiles are on
+        # (O-01); these tests are not about payout setup.
         self.traveler.is_email_verified = True
         self.traveler.save(update_fields=["is_email_verified"])
-        ready_for_test_eur(self.traveler)
 
     def scan(self, delivery_request):
         return compatible_journeys_for_request(delivery_request=delivery_request, policy=self.policy)
@@ -107,7 +105,6 @@ class MatchingWorld(SeaWorld):
             journey=journey,
             start_leg_id=legs[first].pk,
             end_leg_id=legs[last].pk,
-            traveler_reward_eur_cents=REWARD,
         )
 
     def accept(self, offer: Offer):
@@ -271,7 +268,7 @@ class RouteForEveryoneTests(MatchingWorld, APITestCase):
 
         response = client_for(self.sender).post(
             reverse("matches-propose-v1"),
-            {"parcel_id": delivery_request.pk, **proposal, "traveler_reward_eur_cents": REWARD},
+            {"parcel_id": delivery_request.pk, **proposal},
             format="json",
         )
         assert response.status_code == 201, response.data
@@ -710,16 +707,11 @@ class HandoverNotePrivacyTests(MatchingWorld, APITestCase):
         ]
         offer = self.propose(self.parcel, self.journey, first=1, last=1)
         deal = self.accept(offer).deal
-        surfaces.append(sender.get(reverse("deals-detail", args=(deal.pk,))))
         surfaces.append(sender.get(reverse("matches-detail", args=(offer.match_id,))))
         for response in surfaces:
             assert response.status_code == 200, response.data
             assert "Karim" not in json.dumps(response.data, default=str)
 
-        from apps.finance.models import PaymentOrder
-
-        order = PaymentOrder.objects.get(deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE)
-        pay_order_with_mock(Client(), order)
         deal.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
 

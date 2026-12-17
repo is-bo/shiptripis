@@ -18,7 +18,7 @@ rather than a discrepancy to reconcile.
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 #: Minor units per major unit, expressed as the base-10 exponent.
 CURRENCY_EXPONENTS: dict[str, int] = {
@@ -55,30 +55,6 @@ def require_positive_cents(value: object, *, name: str = "amount") -> int:
     if value <= 0:
         raise MoneyError(f"{name} must be greater than zero.")
     return value
-
-
-def clamp(value: int, *, minimum: int, maximum: int) -> int:
-    """Clamp an integer into an inclusive range, validating the range itself."""
-
-    if minimum > maximum:
-        raise MoneyError("Clamp minimum cannot exceed the maximum.")
-    return max(minimum, min(maximum, value))
-
-
-def percentage_of(amount_cents: int, *, bps: int) -> int:
-    """Take `bps` basis points of `amount_cents`, rounded half up.
-
-    Half-up rather than ceiling: a posting deposit is not a fee, it is a
-    prepayment of the sender's own balance, so there is no reason to round it
-    against them. The clamp around it is what actually bounds the value.
-    """
-
-    if isinstance(bps, bool) or not isinstance(bps, int) or bps < 0:
-        raise MoneyError("Basis points must be a non-negative integer.")
-    if isinstance(amount_cents, bool) or not isinstance(amount_cents, int):
-        raise MoneyError("Amount must be an integer number of cents.")
-    scaled = Decimal(amount_cents) * Decimal(bps) / Decimal(10_000)
-    return int(scaled.to_integral_value(rounding=ROUND_HALF_UP))
 
 
 def convert_eur_cents(

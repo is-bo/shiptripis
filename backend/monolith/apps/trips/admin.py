@@ -5,7 +5,6 @@ from .models import (
     Journey,
     JourneyLeg,
     JourneyLegProof,
-    JourneyPriceChange,
 )
 
 
@@ -50,28 +49,6 @@ class JourneyLegInline(admin.TabularInline):
         return obj is None or obj.status == Journey.Status.DRAFT
 
 
-class JourneyPriceChangeInline(admin.TabularInline):
-    """The price's audit trail. Written only by `apps.trips.pricing`."""
-
-    model = JourneyPriceChange
-    extra = 0
-    can_delete = False
-    fields = readonly_fields = (
-        "created_at",
-        "actor",
-        "price_per_kg_eur_cents_before",
-        "min_price_eur_cents_before",
-        "price_per_kg_eur_cents_after",
-        "min_price_eur_cents_after",
-    )
-
-    def has_add_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-
 @admin.register(Journey)
 class JourneyAdmin(admin.ModelAdmin):
     list_display = (
@@ -90,17 +67,13 @@ class JourneyAdmin(admin.ModelAdmin):
         "start_location",
         "destination_location",
     )
-    inlines = (JourneyLegInline, JourneyPriceChangeInline)
+    inlines = (JourneyLegInline,)
     date_hierarchy = "created_at"
 
     def get_readonly_fields(self, request, obj=None):
-        # The price is the traveler's and changes only through the audited
-        # service, never through this form.
         fields = [
             "status",
             "published_at",
-            "price_per_kg_eur_cents",
-            "min_price_eur_cents",
             # Written only through the traveler's validated route form.
             "excluded_routes",
             "max_parcel_size",

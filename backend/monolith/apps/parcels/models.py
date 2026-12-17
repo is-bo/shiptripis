@@ -6,12 +6,12 @@ Per ARCHITECTURE.md §11:
 - `ParcelMedia` — photos referencing object storage (bucket + object_key).
 
 Status machine:
-    open → matched → in_transit → delivered → completed
-                  ↘ cancelled
-                  ↘ expired
+    awaiting_deposit → open → matched → in_transit → delivered → completed
+                            ↘ cancelled
+                            ↘ expired
 
-The sender's posted reward is an intent only; the authoritative *frozen*
-amounts live on the Offer row when a traveler accepts/counters (CLAUDE.md §6).
+The reward is fixed by the server at posting and paid, with Wassla's fee, before
+the request opens (FP); `awaiting_deposit` is that full posting payment.
 """
 
 from __future__ import annotations
@@ -34,11 +34,11 @@ class ParcelRequest(models.Model):
         DELIVERY = "delivery", "Delivery"
 
     class Status(models.TextChoices):
-        #: V1 posting-deposit mode only. The sender has created the request but
-        #: the deposit has not been captured, so the request is not published,
+        #: The sender has created the request but its full posting payment
+        #: (the fixed price, FP) has not been captured, so it is not published,
         #: not discoverable and not proposable. Publication is the effect of a
         #: reconciled payment, never a client assertion.
-        AWAITING_DEPOSIT = "awaiting_deposit", "Awaiting posting deposit"
+        AWAITING_DEPOSIT = "awaiting_deposit", "Awaiting posting payment"
         OPEN = "open", "Open"
         MATCHED = "matched", "Matched"
         IN_TRANSIT = "in_transit", "In transit"
@@ -251,19 +251,17 @@ class DeliveryRequest(ParcelRequest):
         ],
     )
     declared_value_eur_cents = models.PositiveBigIntegerField(null=True, blank=True)
-    #: The sender's posted *intent* only. It is not an agreed price and never
-    #: feeds pricing, ranking or settlement: the authoritative reward is the
-    #: Offer's `traveler_reward_minor`, which the server validates against the
-    #: matched minimum. The column name is retained for audit continuity; the
-    #: API exposes it as `sender_proposed_reward_eur_cents`.
+    #: The fixed reward the traveler receives (FP), set by the server at
+    #: posting from the price formula and paid by the sender with Wassla's fee
+    #: before the request is published. Every offer carries exactly this
+    #: reward (`apps.finance.services.posting_payment_economics`).
     traveler_reward_eur_cents = models.PositiveBigIntegerField(
         null=True,
         blank=True,
         validators=[MinValueValidator(1)],
         help_text=(
-            "Sender-posted intended reward in canonical EUR cents. Non-binding "
-            "and non-authoritative; Offer.traveler_reward_minor is the agreed "
-            "reward."
+            "Fixed traveler reward in canonical EUR cents, set by the server at "
+            "posting and paid with Wassla's fee before publication."
         ),
     )
     title = models.CharField(max_length=160, blank=True, default="")
