@@ -1,4 +1,4 @@
-"""Standalone refunds cannot spend a deal's funding or exceed a capture."""
+"""Standalone refunds cannot spend a deal's funding or exceed a capture (fixed price)."""
 
 from uuid import uuid4
 
@@ -11,20 +11,29 @@ from apps.admin_panel.permissions import AdminRole
 from apps.admin_panel.staff_actions import request_refund
 from apps.admin_panel.tests.two_step_helpers import staff_login
 from apps.deals.services import release_pending_deal_reservation
-from apps.finance.models import LedgerTransaction, PaymentRefund, ScheduledJob
+from apps.finance.models import (
+    LedgerTransaction,
+    PaymentAttempt,
+    PaymentRefund,
+    ScheduledJob,
+    TravelerPayoutMethod,
+)
+from apps.finance.payout_profiles import set_preference
 from apps.finance.services import RefundAppliedToDeal, RefundNotPermitted
 from .factories import (
     enable_test_chargily,
     pay_order_with_mock,
     pending_test_capture,
+    posting_order_for,
+    reconcile_test_capture,
     refundable_deposit,
 )
-from .test_p_series_cross_currency_deposit import CrossCurrencyCase
+from .test_fp_posting_payment import PostingPaymentTestCase
 
 pytestmark = pytest.mark.usefixtures("simulated_stripe")
 
 
-class StaffRefundTests(CrossCurrencyCase):
+class StaffRefundTests(PostingPaymentTestCase):
     prefix = "r4-funds"
 
     def setUp(self):
@@ -39,30 +48,38 @@ class StaffRefundTests(CrossCurrencyCase):
             reason="admin", idempotency_key=key or uuid4(),
         )
 
-    def _fund_after_staff_refund(self, amount):
-        _, capture = self.pay_chargily_deposit(amount=1000)
-        deal = self.scenario.accept(reward_eur_cents=3200)
-        order = self.scenario.balance_order()
-        assert order.credited_eur_cents == 800
-        staff = self.refund(capture, amount)
-        # Reproduce a staff request made with the old console before the fix.
-        staff.reason = PaymentRefund.Reason.DEPOSIT_UNUSED
-        staff.idempotency_key = f"refund:attempt:{capture.pk}:deposit_unused"
-        staff.save(update_fields=["reason", "idempotency_key"])
-        pay_order_with_mock(self.client, order)
+    def _posting_capture(self):
+        posting = self._paid()
+        return posting, posting.attempts.get(status=PaymentAttempt.Status.SUCCEEDED)
+
+    def _paid_in_dinars(self):
+        """A dinar posting payment and a traveler paid in dinars (FP currency rule)."""
+
+        posting = posting_order_for(self.scenario.delivery_request)
+        capture = pending_test_capture(posting, provider="chargily")
+        assert reconcile_test_capture(capture) == "applied"
+        traveler = self.scenario.traveler
+        eur = TravelerPayoutMethod.objects.get(traveler=traveler, currency="EUR")
+        set_preference(
+            actor=traveler, currency="EUR", enabled=False, expected_revision=eur.revision
+        )
+        set_preference(actor=traveler, currency="DZD", enabled=True, expected_revision=0)
+        posting.refresh_from_db()
+        return posting, capture
+
+    def test_a_staff_refund_before_acceptance_is_left_for_the_sender_to_pay(self):
+        posting, capture = self._posting_capture()
+        staff = self.refund(capture, 300)
+
+        deal = self.scenario.accept()
+        balance = self.scenario.balance_order()
+        assert balance.credited_eur_cents == posting.paid_eur_cents - 300
+        assert balance.outstanding_eur_cents == 300
+        pay_order_with_mock(self.client, balance)
         deal.refresh_from_db()
         assert deal.funded_at
-        automatic = capture.refunds.get(requested_by=None)
-        assert automatic.reason == PaymentRefund.Reason.DEPOSIT_UNUSED
-        assert automatic.amount_eur_cents == 200 - amount
-        assert automatic.idempotency_key != staff.idempotency_key
-        assert automatic.provider_amount_minor + staff.provider_amount_minor == capture.provider_amount_minor // 5
-
-    def test_equal_unused_amount_does_not_adopt_a_staff_refund(self):
-        self._fund_after_staff_refund(100)
-
-    def test_different_unused_amount_does_not_block_funding(self):
-        self._fund_after_staff_refund(50)
+        # Funding never adds an automatic refund on top of the staff one.
+        assert list(capture.refunds.all()) == [staff]
 
     def test_staff_apis_require_a_valid_request_id(self):
         capture = refundable_deposit("required", provider="chargily")
@@ -169,27 +186,34 @@ class StaffRefundTests(CrossCurrencyCase):
         refund.refresh_from_db()
         assert refund.status == PaymentRefund.Status.PENDING
 
-    def test_funded_balance_refused_by_both_staff_apis(self):
-        self.pay_chargily_deposit(amount=500)
-        self.scenario.accept(reward_eur_cents=3200)
-        order = self.scenario.balance_order()
-        capture = pay_order_with_mock(self.client, order)
+    def test_funded_captures_refused_by_both_staff_apis(self):
+        posting, posting_capture = self._posting_capture()
+        self._boost()
+        self.scenario.accept()
+        balance = self.scenario.balance_order()
+        boost_capture = pay_order_with_mock(self.client, balance)
         counts = [PaymentRefund, ScheduledJob, LedgerTransaction, AdminAuditLog]
         before = [model.objects.count() for model in counts]
-        for url in (
-            reverse("finance-admin-refund", args=[order.public_reference]),
-            reverse("admin-refund-request"),
-        ):
-            response = self.client.post(
-                url, {"attempt_id": capture.pk, "amount_eur_cents": 1, "reason": "admin", "request_id": uuid4()}
-            )
-            assert response.status_code == 409, response.content
-            assert response.json()["code"] == "refund_applied_to_deal"
+        for order, capture in ((posting, posting_capture), (balance, boost_capture)):
+            for url in (
+                reverse("finance-admin-refund", args=[order.public_reference]),
+                reverse("admin-refund-request"),
+            ):
+                response = self.client.post(
+                    url,
+                    {
+                        "attempt_id": capture.pk, "amount_eur_cents": 1,
+                        "reason": "admin", "request_id": uuid4(),
+                    },
+                )
+                assert response.status_code == 409, response.content
+                assert response.json()["code"] == "refund_applied_to_deal"
         assert [model.objects.count() for model in counts] == before
 
     def test_extra_unapplied_capture_on_a_funded_delivery_remains_refundable(self):
-        self.pay_chargily_deposit(amount=500)
-        self.scenario.accept(reward_eur_cents=3200)
+        self._paid()
+        self._boost()
+        self.scenario.accept()
         order = self.scenario.balance_order()
         extra = pending_test_capture(order, provider="stripe")
         extra.status = extra.Status.SUCCEEDED
@@ -200,26 +224,25 @@ class StaffRefundTests(CrossCurrencyCase):
         assert order.deal.funded_at
         assert self.refund(extra, 100).attempt_id == extra.pk
 
-    def test_partly_credited_deposit_only_releases_the_excess_once(self):
-        _, capture = self.pay_chargily_deposit(amount=1000)
-        self.scenario.accept(reward_eur_cents=3200)
-        order = self.scenario.balance_order()
-        assert order.credited_eur_cents == 800
-        with pytest.raises(RefundAppliedToDeal):
-            self.refund(capture, 201)
-        free = self.refund(capture, 200)
+    def test_a_posting_payment_credited_at_acceptance_is_not_refundable(self):
+        _, capture = self._posting_capture()
+        deal = self.scenario.accept()
+        assert deal.funded_at
         with pytest.raises(RefundAppliedToDeal):
             self.refund(capture, 1)
-        pay_order_with_mock(self.client, order)
-        assert capture.refunds.get().pk == free.pk
+        assert not capture.refunds.exists()
 
     def test_full_credit_protected_until_the_reservation_lapses(self):
-        _, capture = self.pay_chargily_deposit(amount=500)
-        deal = self.scenario.accept(reward_eur_cents=3200)
+        posting, capture = self._posting_capture()
+        # Only a Boost leaves an accepted deal waiting for payment (FP).
+        self._boost()
+        deal = self.scenario.accept()
         with pytest.raises(RefundAppliedToDeal):
             self.refund(capture, 1)
         release_pending_deal_reservation(deal_id=deal.pk, reason="payment_grace_expired")
-        assert self.refund(capture, 500).amount_eur_cents == 500
+        assert self.refund(capture, posting.paid_eur_cents).amount_eur_cents == (
+            posting.paid_eur_cents
+        )
 
     def test_failed_refund_retry_audits_the_transition_once(self):
         capture = refundable_deposit("failed-retry", provider="chargily")
@@ -240,19 +263,19 @@ class StaffRefundTests(CrossCurrencyCase):
         assert audit.get(before__status="failed").after["status"] == "pending"
 
     def test_failed_retry_cannot_use_the_credit(self):
-        _, capture = self.pay_chargily_deposit(amount=500)
+        posting, capture = self._paid_in_dinars()
         request_id = uuid4()
         failed = PaymentRefund.objects.create(
             order=capture.order, attempt=capture, provider=capture.provider,
-            provider_mode=capture.provider_mode, amount_eur_cents=500,
+            provider_mode=capture.provider_mode, amount_eur_cents=posting.paid_eur_cents,
             provider_amount_minor=capture.provider_amount_minor, reason="admin",
             requested_by=self.staff, idempotency_key=f"refund:staff:{self.staff.pk}:{capture.pk}:{request_id}",
             status=PaymentRefund.Status.FAILED,
         )
-        self.scenario.accept(reward_eur_cents=3200)
-        pay_order_with_mock(self.client, self.scenario.balance_order())
+        deal = self.scenario.accept()
+        assert deal.funded_at
         with pytest.raises(RefundAppliedToDeal):
-            self.refund(capture, 500, request_id)
+            self.refund(capture, posting.paid_eur_cents, request_id)
         result = self.client.post(
             reverse("finance-admin-refund-settle", args=[failed.pk]),
             {"settlement_reference": "ref", "settled_amount_minor": failed.provider_amount_minor},

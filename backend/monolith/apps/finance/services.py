@@ -782,7 +782,7 @@ def apply_posting_deposit_credit(*, order: PaymentOrder, deal: Deal) -> int:
         (attempt for attempt in sources if attempt.order_id == deposit.pk), None
     )
     if deposit_attempt is None:
-        raise FundingRefused("funding_route_unavailable", "The deposit has no verified payment source.")
+        raise FundingRefused("funding_route_unavailable", "The posting payment has no verified payment source.")
 
     methods = order_methods(order, lock=True)
     credit = min(available, int(order.amount_eur_cents))
