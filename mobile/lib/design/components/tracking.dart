@@ -108,18 +108,17 @@ class _TrackingNumberViewState extends State<TrackingNumberView> {
       return Semantics(
         label: '${l.trackingNumberLabel}, $spoken',
         excludeSemantics: true,
-        child: Row(
+        // A Wrap, not a Row: on a narrow card the number moves under its
+        // label instead of being cut.
+        child: Wrap(
+          spacing: AppSpace.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: Text(
-                l.trackingNumberLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodySmall?.copyWith(color: c.textTertiary),
-              ),
+            Text(
+              l.trackingNumberLabel,
+              style: text.bodySmall?.copyWith(color: c.textTertiary),
             ),
-            const SizedBox(width: AppSpace.sm),
-            Flexible(child: figure),
+            figure,
           ],
         ),
       );
