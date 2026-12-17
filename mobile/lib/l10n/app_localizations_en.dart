@@ -1306,7 +1306,7 @@ class LEn extends L {
       'The traveler must confirm the new total first.';
 
   @override
-  String get notificationOfferTotalChanged => 'Review your new total';
+  String get notificationOfferTotalChanged => 'The sender lowered the Boost';
 
   @override
   String get offerAccept => 'Accept';
@@ -2667,22 +2667,10 @@ class LEn extends L {
       'Verification is temporarily unavailable. Please try again shortly.';
 
   @override
-  String get notificationOffer => 'Offer update';
-
-  @override
-  String get notificationPayment => 'Payment update';
-
-  @override
   String get notificationChat => 'New message';
 
   @override
-  String get notificationRequest => 'Request update';
-
-  @override
-  String get notificationDelivery => 'Delivery update';
-
-  @override
-  String get notificationOther => 'Update';
+  String get notificationOther => 'Update from Wassla';
 
   @override
   String get chatBlockedPayAction => 'Go to payment';
@@ -3545,15 +3533,6 @@ class LEn extends L {
 
   @override
   String get pushMarketplaceBody => 'Offers, matches, journeys and requests.';
-
-  @override
-  String get notificationAccount => 'Verification update';
-
-  @override
-  String get notificationDispute => 'Dispute update';
-
-  @override
-  String get notificationPayout => 'Payout update';
 
   @override
   String get payoutMethodsTitle => 'Payout methods';
@@ -4892,7 +4871,7 @@ class LEn extends L {
       'This is what others would see if you turn it on.';
 
   @override
-  String get notificationRouteAlert => 'New on a route you follow';
+  String get notificationRouteAlert => 'A new listing matches your route alert';
 
   @override
   String get notificationTravelerInterested =>
@@ -5668,14 +5647,15 @@ class LEn extends L {
       'Times on each city\'s clock. Enter the recipient\'s code at delivery to mark it delivered.';
 
   @override
-  String get notificationProgressReported => 'Update from your traveler';
+  String get notificationProgressReported =>
+      'Progress reported by your traveler';
 
   @override
   String get notificationProgressEstimate =>
-      'Your traveler updated the expected time';
+      'Expected time reported by your traveler';
 
   @override
-  String get notificationLegReminder => 'How is your trip going?';
+  String get notificationLegReminder => 'Share your trip progress';
 
   @override
   String get problemsTitle => 'Problems reported';
@@ -5904,18 +5884,18 @@ class LEn extends L {
       'If there is a mix-up, tell them in chat. Wassla staff will look at it. Nothing is cancelled or refunded yet.';
 
   @override
-  String get notificationProblemReported =>
-      'A problem was reported on a delivery';
+  String get notificationProblemReported => 'A problem was reported';
 
   @override
-  String get notificationScheduleChangeProposed => 'New times need your answer';
+  String get notificationScheduleChangeProposed =>
+      'New trip times need your answer';
 
   @override
   String get notificationScheduleChangeAnswered =>
       'A sender answered your new times';
 
   @override
-  String get notificationScheduleChangeApplied => 'The times of a trip changed';
+  String get notificationScheduleChangeApplied => 'New trip times applied';
 
   @override
   String get notificationScheduleChangeWithdrawn => 'New times were withdrawn';
@@ -6299,7 +6279,7 @@ class LEn extends L {
   String get offerExpiredActionTraveler => 'Browse parcels';
 
   @override
-  String get notificationOfferReminder => 'A proposal is about to expire';
+  String get notificationOfferReminder => 'A sender is waiting for your answer';
 
   @override
   String get notificationFitsTrip => 'A parcel fits your trip';
@@ -6623,9 +6603,6 @@ class LEn extends L {
 
   @override
   String get accountNameLabel => 'Your name';
-
-  @override
-  String get chatSafetyTitle => 'Safety';
 
   @override
   String get chatSafetySubtitle => 'To report a message, press and hold it.';
@@ -7844,4 +7821,199 @@ class LEn extends L {
   @override
   String get deliveryPayoutAfterProtectionPending =>
       'Paid out after the 48-hour protection period, if no dispute is opened.';
+
+  @override
+  String get chatMenuTitle => 'Conversation options';
+
+  @override
+  String get chatViewDelivery => 'View delivery';
+
+  @override
+  String get chatViewOffer => 'View offer';
+
+  @override
+  String get chatViewProfile => 'View profile';
+
+  @override
+  String get chatReportPersonTitle => 'Report this person';
+
+  @override
+  String get chatGetHelp => 'Get help with this delivery';
+
+  @override
+  String get chatContextCollapse => 'Hide delivery details';
+
+  @override
+  String get chatContextExpand => 'Show delivery details';
+
+  @override
+  String get chatNoPublicProfile =>
+      'This person has not shared a public profile.';
+
+  @override
+  String get chatReportUnavailable =>
+      'There is no message from this person to report yet.';
+
+  @override
+  String get notificationActionNeeded => 'Action needed';
+
+  @override
+  String get notificationOfferCreated => 'A sender asks you to carry a parcel';
+
+  @override
+  String get notificationOfferChanged => 'The offer changed';
+
+  @override
+  String get notificationOfferAccepted => 'Your offer was accepted';
+
+  @override
+  String notificationOfferAcceptedNamed(String name) {
+    return '$name accepted your offer';
+  }
+
+  @override
+  String get notificationOfferDeclined => 'Your request was declined';
+
+  @override
+  String notificationOfferDeclinedNamed(String name) {
+    return '$name declined your request';
+  }
+
+  @override
+  String get notificationOfferWithdrawn => 'The offer was withdrawn';
+
+  @override
+  String get notificationOfferCancelled => 'The offer was cancelled';
+
+  @override
+  String get notificationOfferExpired => 'Proposal expired';
+
+  @override
+  String get notificationOfferBoostChanged => 'The Boost changed';
+
+  @override
+  String notificationOfferReminderNamed(String name) {
+    return '$name is waiting for your answer';
+  }
+
+  @override
+  String get notificationPaymentCaptured => 'Payment confirmed';
+
+  @override
+  String get notificationPaymentReceived => 'The sender paid for the delivery';
+
+  @override
+  String get notificationPaymentRefunded => 'Refund sent';
+
+  @override
+  String get notificationPaymentFailed => 'Payment failed';
+
+  @override
+  String notificationChatFrom(String name) {
+    return 'New message from $name';
+  }
+
+  @override
+  String get notificationParcelCreated => 'Your request is live';
+
+  @override
+  String get notificationParcelCancelled => 'Your request was cancelled';
+
+  @override
+  String get notificationParcelCollected => 'Parcel collected';
+
+  @override
+  String notificationParcelCollectedNamed(String name) {
+    return '$name collected your parcel';
+  }
+
+  @override
+  String get notificationDeliveryComplete => 'Delivery complete';
+
+  @override
+  String get notificationDeliveryCodeReady => 'Delivery code ready';
+
+  @override
+  String get notificationDelivered => 'Your parcel was delivered';
+
+  @override
+  String get notificationDeliveryConfirmed => 'Delivery confirmed';
+
+  @override
+  String get notificationDealUpdated => 'Delivery details updated';
+
+  @override
+  String get notificationDealCancelled => 'Delivery cancelled';
+
+  @override
+  String get notificationDisputeOpened => 'A dispute was opened';
+
+  @override
+  String notificationDisputeOpenedNamed(String name) {
+    return '$name opened a dispute';
+  }
+
+  @override
+  String get notificationDisputeResolved => 'Dispute resolved';
+
+  @override
+  String get notificationPayoutReady => 'Your payout is ready';
+
+  @override
+  String get notificationPayoutSetupNeeded => 'Payout setup needed';
+
+  @override
+  String get notificationPayoutNeedsAttention => 'Your payout needs attention';
+
+  @override
+  String get notificationPayoutProcessing => 'Payout is being processed';
+
+  @override
+  String get notificationPayoutSent => 'Payout sent';
+
+  @override
+  String get notificationPayoutPaid => 'Payout paid';
+
+  @override
+  String get notificationPayoutReturned => 'Payout returned';
+
+  @override
+  String get notificationPayoutMethodReady => 'Payout method ready';
+
+  @override
+  String get notificationPayoutMethodNeedsAttention =>
+      'Payout method needs attention';
+
+  @override
+  String get notificationPayoutUpdated => 'Payout updated';
+
+  @override
+  String notificationProgressReportedNamed(String name) {
+    return '$name reported progress';
+  }
+
+  @override
+  String notificationProgressEstimateNamed(String name) {
+    return '$name reported a new expected time';
+  }
+
+  @override
+  String notificationProblemReportedNamed(String name) {
+    return '$name reported a problem';
+  }
+
+  @override
+  String get notificationKycApproved => 'Identity verified';
+
+  @override
+  String get notificationKycRejected => 'Identity check needs attention';
+
+  @override
+  String get notificationKycResubmit => 'A new ID upload is needed';
+
+  @override
+  String get notificationKycUpdated => 'Identity check updated';
+
+  @override
+  String get notificationTicketUpdated => 'Ticket updated';
 }

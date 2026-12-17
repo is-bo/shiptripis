@@ -134,7 +134,7 @@ void main() {
         );
 
         expect(find.text(title), findsOneWidget);
-        expect(find.text('Verification update'), findsNothing);
+        expect(find.text('Ticket updated'), findsNothing);
       });
     }
 
@@ -151,7 +151,7 @@ void main() {
         ]),
       );
 
-      expect(find.text('Verification update'), findsNWidgets(3));
+      expect(find.text('Ticket updated'), findsNWidgets(3));
     });
 
     testWidgets('shows no reason, evidence or document identifier', (

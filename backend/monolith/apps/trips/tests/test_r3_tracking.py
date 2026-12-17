@@ -911,7 +911,7 @@ class ReminderPushCopyTests(TestCase):
         }
         english = next(row for row in rows if row["title"].startswith("Have"))
         assert english["body"] == (
-            "Confirm it so your senders can follow their parcel. "
+            "Open Wassla to confirm it so senders can follow their parcel. "
             "Running late? Tell them the new time."
         )
         # The app needs the mode; it is not sensitive.

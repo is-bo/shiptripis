@@ -242,6 +242,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
     this.leading,
     this.titleLeading,
+    this.onTitleTap,
+    this.titleTapHint,
     this.showBack = false,
     this.onBack,
     this.backLabel,
@@ -263,6 +265,13 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// only: the title stays the bar's accessible name, so give it no label of
   /// its own.
   final Widget? titleLeading;
+
+  /// Makes the avatar and title one tappable target, e.g. to open a person's
+  /// profile from a conversation header.
+  final VoidCallback? onTitleTap;
+
+  /// The screen reader hint for [onTitleTap].
+  final String? titleTapHint;
 
   /// Renders an explicit back affordance. On iOS the left-edge swipe still
   /// works regardless — this is in addition to it, never instead of it.
@@ -350,6 +359,34 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
 
+    final titleContent = titleLeading == null
+        ? titleColumn
+        : Row(
+            children: [
+              ExcludeSemantics(child: titleLeading!),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: titleColumn),
+            ],
+          );
+    final titleWidget = onTitleTap == null
+        ? titleContent
+        : Semantics(
+            button: true,
+            label: title,
+            hint: titleTapHint,
+            onTap: onTitleTap,
+            child: ExcludeSemantics(
+              child: InkWell(
+                onTap: onTitleTap,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+                  child: titleContent,
+                ),
+              ),
+            ),
+          );
+
     return AppBar(
       toolbarHeight: toolbarHeight(context),
       automaticallyImplyLeading: false,
@@ -367,15 +404,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 )
               : null),
       titleSpacing: leading == null && !showBack ? AppSpace.gutter : 0,
-      title: titleLeading == null
-          ? titleColumn
-          : Row(
-              children: [
-                ExcludeSemantics(child: titleLeading!),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(child: titleColumn),
-              ],
-            ),
+      title: titleWidget,
       actions: [
         ...actions,
         const SizedBox(width: AppSpace.sm),

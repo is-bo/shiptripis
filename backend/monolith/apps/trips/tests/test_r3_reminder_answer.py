@@ -505,7 +505,7 @@ class ReminderPushTests(TestCase):
             assert entry["data"]["progress_kind"] == DEPARTED
             assert entry["data"]["language"] == "en"
             assert entry["data"]["title"] == "Have you set off?"
-            assert entry["data"]["body"].startswith("Confirm it so your senders")
+            assert entry["data"]["body"].startswith("Open Wassla to confirm it")
             assert entry["title"] == "Have you set off?"
 
         # The inbox row itself never carries the capability.

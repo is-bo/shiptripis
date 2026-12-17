@@ -646,10 +646,14 @@ class ResubmissionPushTests(TestCase):
     def test_an_id_ask_for_more_push_says_we_need_a_new_upload(self):
         self.assertEqual(
             self.titles(KYC_STATUS_CHANGED, {"status": "rejected", "outcome": ASK}),
-            {"We need a new upload", "Nous avons besoin d'un nouvel envoi", "أعد رفع وثيقة هويتك"},
+            {
+                "A new ID upload is needed",
+                "Un nouvel envoi est nécessaire",
+                "يلزم رفع وثيقة هوية جديدة",
+            },
         )
         self.assertIn(
-            "KYC needs attention",
+            "Identity check needs attention",
             self.titles(KYC_STATUS_CHANGED, {"status": "rejected", "outcome": "rejected"}),
         )
 

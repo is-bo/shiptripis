@@ -1303,7 +1303,7 @@ class LAr extends L {
       'يجب أن يؤكد المسافر المجموع الجديد أولاً.';
 
   @override
-  String get notificationOfferTotalChanged => 'راجع المجموع الجديد';
+  String get notificationOfferTotalChanged => 'خفّض المُرسِل قيمة التعزيز';
 
   @override
   String get offerAccept => 'قبول';
@@ -2669,22 +2669,10 @@ class LAr extends L {
       'التحقق غير متاح مؤقتًا. يُرجى إعادة المحاولة قريبًا.';
 
   @override
-  String get notificationOffer => 'تحديث العرض';
-
-  @override
-  String get notificationPayment => 'تحديث الدفع';
-
-  @override
   String get notificationChat => 'رسالة جديدة';
 
   @override
-  String get notificationRequest => 'تحديث الطلب';
-
-  @override
-  String get notificationDelivery => 'تحديث التوصيل';
-
-  @override
-  String get notificationOther => 'تحديث';
+  String get notificationOther => 'تحديث من Wassla';
 
   @override
   String get chatBlockedPayAction => 'الذهاب إلى الدفع';
@@ -3551,15 +3539,6 @@ class LAr extends L {
 
   @override
   String get pushMarketplaceBody => 'العروض والمطابقات والرحلات والطلبات.';
-
-  @override
-  String get notificationAccount => 'تحديث التحقق';
-
-  @override
-  String get notificationDispute => 'تحديث النزاع';
-
-  @override
-  String get notificationPayout => 'تحديث تحويل الأرباح';
 
   @override
   String get payoutMethodsTitle => 'وسائل تحويل الأرباح';
@@ -4883,7 +4862,7 @@ class LAr extends L {
   String get publicPreviewHidden => 'هذا ما سيراه الآخرون إن فعّلته.';
 
   @override
-  String get notificationRouteAlert => 'جديد على مسار تتابعه';
+  String get notificationRouteAlert => 'إعلان جديد يطابق تنبيه مسارك';
 
   @override
   String get notificationTravelerInterested => 'مسافر مهتم بنقل طردك';
@@ -5656,13 +5635,13 @@ class LAr extends L {
       'الأوقات بالتوقيت المحلي لكل مدينة. أدخل رمز المستلم عند التسليم لتأكيد التسليم.';
 
   @override
-  String get notificationProgressReported => 'تحديث من المسافر';
+  String get notificationProgressReported => 'أبلغ مسافرُك عن تقدّم الرحلة';
 
   @override
-  String get notificationProgressEstimate => 'حدّث مسافرُك الوقت المتوقع';
+  String get notificationProgressEstimate => 'أبلغ مسافرُك عن الوقت المتوقع';
 
   @override
-  String get notificationLegReminder => 'كيف تسير رحلتك؟';
+  String get notificationLegReminder => 'شارك تقدّم رحلتك';
 
   @override
   String get problemsTitle => 'المشكلات المبلَّغ عنها';
@@ -5886,18 +5865,18 @@ class LAr extends L {
       'إذا كان هناك سوء فهم، أخبره في المحادثة. سيراجع فريق Wassla الأمر. لم يُلغَ أو يُسترد أي شيء حتى الآن.';
 
   @override
-  String get notificationProblemReported =>
-      'تم الإبلاغ عن مشكلة في أحد التوصيلات';
+  String get notificationProblemReported => 'تم الإبلاغ عن مشكلة';
 
   @override
-  String get notificationScheduleChangeProposed => 'مواعيد جديدة تنتظر ردك';
+  String get notificationScheduleChangeProposed =>
+      'مواعيد جديدة تحتاج إلى ردّك';
 
   @override
   String get notificationScheduleChangeAnswered =>
       'ردّ أحد المُرسِلين على مواعيدك الجديدة';
 
   @override
-  String get notificationScheduleChangeApplied => 'تغيّرت مواعيد إحدى الرحلات';
+  String get notificationScheduleChangeApplied => 'تم تطبيق المواعيد الجديدة';
 
   @override
   String get notificationScheduleChangeWithdrawn => 'تم سحب المواعيد الجديدة';
@@ -6289,7 +6268,7 @@ class LAr extends L {
   String get offerExpiredActionTraveler => 'تصفّح الطرود';
 
   @override
-  String get notificationOfferReminder => 'عرض على وشك أن تنتهي صلاحيته';
+  String get notificationOfferReminder => 'أحد المُرسِلين ينتظر ردّك';
 
   @override
   String get notificationFitsTrip => 'طرد يناسب رحلتك';
@@ -6610,9 +6589,6 @@ class LAr extends L {
 
   @override
   String get accountNameLabel => 'اسمك';
-
-  @override
-  String get chatSafetyTitle => 'الأمان';
 
   @override
   String get chatSafetySubtitle => 'للإبلاغ عن رسالة، اضغط عليها مطوّلًا.';
@@ -7841,4 +7817,199 @@ class LAr extends L {
   @override
   String get deliveryPayoutAfterProtectionPending =>
       'يُحوَّل المبلغ بعد فترة الحماية البالغة 48 ساعة، إن لم يُفتح أي نزاع.';
+
+  @override
+  String get chatMenuTitle => 'خيارات المحادثة';
+
+  @override
+  String get chatViewDelivery => 'عرض التوصيل';
+
+  @override
+  String get chatViewOffer => 'عرض العرض';
+
+  @override
+  String get chatViewProfile => 'عرض الملف الشخصي';
+
+  @override
+  String get chatReportPersonTitle => 'الإبلاغ عن هذا الشخص';
+
+  @override
+  String get chatGetHelp => 'الحصول على مساعدة بشأن هذا التوصيل';
+
+  @override
+  String get chatContextCollapse => 'إخفاء تفاصيل التوصيل';
+
+  @override
+  String get chatContextExpand => 'إظهار تفاصيل التوصيل';
+
+  @override
+  String get chatNoPublicProfile => 'لم ينشر هذا الشخص ملفًا عامًا.';
+
+  @override
+  String get chatReportUnavailable =>
+      'لا توجد رسالة من هذا الشخص يمكن الإبلاغ عنها بعد.';
+
+  @override
+  String get notificationActionNeeded => 'إجراء مطلوب';
+
+  @override
+  String get notificationOfferCreated => 'يطلب منك أحد المُرسِلين نقل طرد';
+
+  @override
+  String get notificationOfferChanged => 'تغيّر العرض';
+
+  @override
+  String get notificationOfferAccepted => 'تم قبول عرضك';
+
+  @override
+  String notificationOfferAcceptedNamed(String name) {
+    return 'قبل $name عرضك';
+  }
+
+  @override
+  String get notificationOfferDeclined => 'رُفض طلبك';
+
+  @override
+  String notificationOfferDeclinedNamed(String name) {
+    return 'رفض $name طلبك';
+  }
+
+  @override
+  String get notificationOfferWithdrawn => 'تم سحب العرض';
+
+  @override
+  String get notificationOfferCancelled => 'تم إلغاء العرض';
+
+  @override
+  String get notificationOfferExpired => 'انتهت صلاحية العرض';
+
+  @override
+  String get notificationOfferBoostChanged => 'تغيّرت قيمة التعزيز';
+
+  @override
+  String notificationOfferReminderNamed(String name) {
+    return 'ينتظر $name ردّك';
+  }
+
+  @override
+  String get notificationPaymentCaptured => 'تم تأكيد الدفع';
+
+  @override
+  String get notificationPaymentReceived => 'دفع المُرسِل ثمن التوصيل';
+
+  @override
+  String get notificationPaymentRefunded => 'تم إرسال الاسترداد';
+
+  @override
+  String get notificationPaymentFailed => 'تعذّر الدفع';
+
+  @override
+  String notificationChatFrom(String name) {
+    return 'رسالة جديدة من $name';
+  }
+
+  @override
+  String get notificationParcelCreated => 'طلبك منشور الآن';
+
+  @override
+  String get notificationParcelCancelled => 'تم إلغاء طلبك';
+
+  @override
+  String get notificationParcelCollected => 'تم استلام الطرد';
+
+  @override
+  String notificationParcelCollectedNamed(String name) {
+    return 'استلم $name طردك';
+  }
+
+  @override
+  String get notificationDeliveryComplete => 'اكتمل التوصيل';
+
+  @override
+  String get notificationDeliveryCodeReady => 'رمز التسليم جاهز';
+
+  @override
+  String get notificationDelivered => 'تم تسليم طردك';
+
+  @override
+  String get notificationDeliveryConfirmed => 'تم تأكيد التسليم';
+
+  @override
+  String get notificationDealUpdated => 'تم تحديث تفاصيل التوصيل';
+
+  @override
+  String get notificationDealCancelled => 'تم إلغاء التوصيل';
+
+  @override
+  String get notificationDisputeOpened => 'تم فتح نزاع';
+
+  @override
+  String notificationDisputeOpenedNamed(String name) {
+    return 'فتح $name نزاعًا';
+  }
+
+  @override
+  String get notificationDisputeResolved => 'تم حل النزاع';
+
+  @override
+  String get notificationPayoutReady => 'تحويل أرباحك جاهز';
+
+  @override
+  String get notificationPayoutSetupNeeded => 'يلزم إعداد تحويل الأرباح';
+
+  @override
+  String get notificationPayoutNeedsAttention =>
+      'تحويل أرباحك يحتاج إلى انتباهك';
+
+  @override
+  String get notificationPayoutProcessing => 'يجري معالجة تحويل أرباحك';
+
+  @override
+  String get notificationPayoutSent => 'تم إرسال تحويل الأرباح';
+
+  @override
+  String get notificationPayoutPaid => 'تم دفع تحويل الأرباح';
+
+  @override
+  String get notificationPayoutReturned => 'أُعيد تحويل الأرباح';
+
+  @override
+  String get notificationPayoutMethodReady => 'وسيلة تحويل الأرباح جاهزة';
+
+  @override
+  String get notificationPayoutMethodNeedsAttention =>
+      'وسيلة تحويل الأرباح تحتاج إلى انتباهك';
+
+  @override
+  String get notificationPayoutUpdated => 'تم تحديث تحويل الأرباح';
+
+  @override
+  String notificationProgressReportedNamed(String name) {
+    return 'أبلغ $name عن تقدّم الرحلة';
+  }
+
+  @override
+  String notificationProgressEstimateNamed(String name) {
+    return 'أبلغ $name عن وقت متوقع جديد';
+  }
+
+  @override
+  String notificationProblemReportedNamed(String name) {
+    return 'أبلغ $name عن مشكلة';
+  }
+
+  @override
+  String get notificationKycApproved => 'تم التحقق من هويتك';
+
+  @override
+  String get notificationKycRejected => 'التحقق من الهوية يحتاج إلى إجراء';
+
+  @override
+  String get notificationKycResubmit => 'يلزم رفع وثيقة هوية جديدة';
+
+  @override
+  String get notificationKycUpdated => 'تم تحديث التحقق من الهوية';
+
+  @override
+  String get notificationTicketUpdated => 'تم تحديث التذكرة';
 }

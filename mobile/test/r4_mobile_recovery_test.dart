@@ -67,14 +67,14 @@ void main() {
         );
         await tester.scrollUntilVisible(find.byType(InlineFailure), 360);
         await tester.pumpAndSettle();
-        expect(find.text(_l.notificationPayment), findsOneWidget);
+        expect(find.text(_l.notificationPaymentCaptured), findsOneWidget);
         expect(attempts, 1);
         final retry = find.text(_l.actionRetry);
         await tester.ensureVisible(retry);
         await tester.tap(retry);
         await tester.pumpAndSettle();
         expect(find.byType(InlineFailure), findsNothing);
-        expect(find.text(_l.notificationPayment), findsOneWidget);
+        expect(find.text(_l.notificationPaymentCaptured), findsOneWidget);
         expect(find.text(_l.notificationChat), findsOneWidget);
         final requests = backend.to('GET', _inbox);
         expect(requests.map((r) => r.query['bucket']), everyElement(bucket));
@@ -102,7 +102,10 @@ void main() {
       const NotificationsScreen(),
       backend,
     );
-    await tester.scrollUntilVisible(find.text(_l.notificationPayment), 360);
+    await tester.scrollUntilVisible(
+      find.text(_l.notificationPaymentCaptured),
+      360,
+    );
     await tester.pump();
     final pending = backend.to('GET', _inbox).last;
     expect(pending.query['page'], 2);
@@ -115,7 +118,7 @@ void main() {
     second.complete(_last);
     await tester.pumpAndSettle();
     expect(reads, 2);
-    expect(find.text(_l.notificationPayment), findsOneWidget);
+    expect(find.text(_l.notificationPaymentCaptured), findsOneWidget);
     expect(find.text(_l.notificationChat), findsNothing);
   });
 

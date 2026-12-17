@@ -1322,7 +1322,7 @@ class LFr extends L {
       'Le voyageur doit d’abord confirmer le nouveau total.';
 
   @override
-  String get notificationOfferTotalChanged => 'Vérifiez votre nouveau total';
+  String get notificationOfferTotalChanged => 'L’expéditeur a réduit le Boost';
 
   @override
   String get offerAccept => 'Accepter';
@@ -2693,22 +2693,10 @@ class LFr extends L {
       'La vérification est temporairement indisponible. Veuillez réessayer prochainement.';
 
   @override
-  String get notificationOffer => 'Mise à jour d’offre';
-
-  @override
-  String get notificationPayment => 'Mise à jour de paiement';
-
-  @override
   String get notificationChat => 'Nouveau message';
 
   @override
-  String get notificationRequest => 'Mise à jour de demande';
-
-  @override
-  String get notificationDelivery => 'Mise à jour de livraison';
-
-  @override
-  String get notificationOther => 'Mise à jour';
+  String get notificationOther => 'Mise à jour de Wassla';
 
   @override
   String get chatBlockedPayAction => 'Aller au paiement';
@@ -3585,15 +3573,6 @@ class LFr extends L {
   @override
   String get pushMarketplaceBody =>
       'Offres, correspondances, trajets et demandes.';
-
-  @override
-  String get notificationAccount => 'Mise à jour de la vérification';
-
-  @override
-  String get notificationDispute => 'Mise à jour du litige';
-
-  @override
-  String get notificationPayout => 'Mise à jour du versement';
 
   @override
   String get payoutMethodsTitle => 'Moyens de versement';
@@ -4948,7 +4927,8 @@ class LFr extends L {
       'Voici ce que les autres verraient si vous l\'activiez.';
 
   @override
-  String get notificationRouteAlert => 'Nouveau sur un itinéraire suivi';
+  String get notificationRouteAlert =>
+      'Une nouvelle annonce correspond à votre alerte';
 
   @override
   String get notificationTravelerInterested =>
@@ -5738,14 +5718,15 @@ class LFr extends L {
       'Heures locales de chaque ville. Saisissez le code du destinataire à la livraison pour marquer le colis comme livré.';
 
   @override
-  String get notificationProgressReported => 'Nouvelle de votre voyageur';
+  String get notificationProgressReported =>
+      'Avancement signalé par votre voyageur';
 
   @override
   String get notificationProgressEstimate =>
-      'Votre voyageur a mis à jour l\'heure prévue';
+      'Heure prévue signalée par votre voyageur';
 
   @override
-  String get notificationLegReminder => 'Où en est votre trajet ?';
+  String get notificationLegReminder => 'Partagez l’avancement de votre trajet';
 
   @override
   String get problemsTitle => 'Problèmes signalés';
@@ -5979,8 +5960,7 @@ class LFr extends L {
       'En cas de malentendu, écrivez-lui dans la discussion. L’équipe Wassla va l’examiner. Rien n’est annulé ni remboursé pour le moment.';
 
   @override
-  String get notificationProblemReported =>
-      'Un problème a été signalé sur une livraison';
+  String get notificationProblemReported => 'Un problème a été signalé';
 
   @override
   String get notificationScheduleChangeProposed =>
@@ -5991,8 +5971,7 @@ class LFr extends L {
       'Un expéditeur a répondu à vos nouveaux horaires';
 
   @override
-  String get notificationScheduleChangeApplied =>
-      'Les horaires d’un trajet ont changé';
+  String get notificationScheduleChangeApplied => 'Nouveaux horaires appliqués';
 
   @override
   String get notificationScheduleChangeWithdrawn =>
@@ -6384,8 +6363,7 @@ class LFr extends L {
   String get offerExpiredActionTraveler => 'Parcourir les colis';
 
   @override
-  String get notificationOfferReminder =>
-      'Une proposition est sur le point d’expirer';
+  String get notificationOfferReminder => 'Un expéditeur attend votre réponse';
 
   @override
   String get notificationFitsTrip => 'Un colis correspond à votre trajet';
@@ -6715,9 +6693,6 @@ class LFr extends L {
 
   @override
   String get accountNameLabel => 'Votre nom';
-
-  @override
-  String get chatSafetyTitle => 'Sécurité';
 
   @override
   String get chatSafetySubtitle =>
@@ -7952,4 +7927,204 @@ class LFr extends L {
   @override
   String get deliveryPayoutAfterProtectionPending =>
       'Versé après la période de protection de 48 heures, si aucun litige n’est ouvert.';
+
+  @override
+  String get chatMenuTitle => 'Options de la conversation';
+
+  @override
+  String get chatViewDelivery => 'Voir la livraison';
+
+  @override
+  String get chatViewOffer => 'Voir l’offre';
+
+  @override
+  String get chatViewProfile => 'Voir le profil';
+
+  @override
+  String get chatReportPersonTitle => 'Signaler cette personne';
+
+  @override
+  String get chatGetHelp => 'Obtenir de l’aide pour cette livraison';
+
+  @override
+  String get chatContextCollapse => 'Masquer les détails de la livraison';
+
+  @override
+  String get chatContextExpand => 'Afficher les détails de la livraison';
+
+  @override
+  String get chatNoPublicProfile =>
+      'Cette personne n’a pas rendu son profil public.';
+
+  @override
+  String get chatReportUnavailable =>
+      'Aucun message de cette personne n’est encore signalable.';
+
+  @override
+  String get notificationActionNeeded => 'Action requise';
+
+  @override
+  String get notificationOfferCreated =>
+      'Un expéditeur vous demande de transporter un colis';
+
+  @override
+  String get notificationOfferChanged => 'L’offre a changé';
+
+  @override
+  String get notificationOfferAccepted => 'Votre offre a été acceptée';
+
+  @override
+  String notificationOfferAcceptedNamed(String name) {
+    return '$name a accepté votre offre';
+  }
+
+  @override
+  String get notificationOfferDeclined => 'Votre demande a été refusée';
+
+  @override
+  String notificationOfferDeclinedNamed(String name) {
+    return '$name a refusé votre demande';
+  }
+
+  @override
+  String get notificationOfferWithdrawn => 'L’offre a été retirée';
+
+  @override
+  String get notificationOfferCancelled => 'L’offre a été annulée';
+
+  @override
+  String get notificationOfferExpired => 'Proposition expirée';
+
+  @override
+  String get notificationOfferBoostChanged => 'Le Boost a changé';
+
+  @override
+  String notificationOfferReminderNamed(String name) {
+    return '$name attend votre réponse';
+  }
+
+  @override
+  String get notificationPaymentCaptured => 'Paiement confirmé';
+
+  @override
+  String get notificationPaymentReceived => 'L’expéditeur a payé la livraison';
+
+  @override
+  String get notificationPaymentRefunded => 'Remboursement envoyé';
+
+  @override
+  String get notificationPaymentFailed => 'Paiement échoué';
+
+  @override
+  String notificationChatFrom(String name) {
+    return 'Nouveau message de $name';
+  }
+
+  @override
+  String get notificationParcelCreated => 'Votre demande est en ligne';
+
+  @override
+  String get notificationParcelCancelled => 'Votre demande a été annulée';
+
+  @override
+  String get notificationParcelCollected => 'Colis récupéré';
+
+  @override
+  String notificationParcelCollectedNamed(String name) {
+    return '$name a récupéré votre colis';
+  }
+
+  @override
+  String get notificationDeliveryComplete => 'Livraison terminée';
+
+  @override
+  String get notificationDeliveryCodeReady => 'Code de livraison prêt';
+
+  @override
+  String get notificationDelivered => 'Votre colis a été livré';
+
+  @override
+  String get notificationDeliveryConfirmed => 'Livraison confirmée';
+
+  @override
+  String get notificationDealUpdated => 'Détails de la livraison mis à jour';
+
+  @override
+  String get notificationDealCancelled => 'Livraison annulée';
+
+  @override
+  String get notificationDisputeOpened => 'Un litige a été ouvert';
+
+  @override
+  String notificationDisputeOpenedNamed(String name) {
+    return '$name a ouvert un litige';
+  }
+
+  @override
+  String get notificationDisputeResolved => 'Litige résolu';
+
+  @override
+  String get notificationPayoutReady => 'Votre versement est prêt';
+
+  @override
+  String get notificationPayoutSetupNeeded =>
+      'Configuration du versement requise';
+
+  @override
+  String get notificationPayoutNeedsAttention =>
+      'Votre versement demande votre attention';
+
+  @override
+  String get notificationPayoutProcessing =>
+      'Votre versement est en cours de traitement';
+
+  @override
+  String get notificationPayoutSent => 'Versement envoyé';
+
+  @override
+  String get notificationPayoutPaid => 'Versement payé';
+
+  @override
+  String get notificationPayoutReturned => 'Versement retourné';
+
+  @override
+  String get notificationPayoutMethodReady => 'Moyen de versement prêt';
+
+  @override
+  String get notificationPayoutMethodNeedsAttention =>
+      'Votre moyen de versement demande votre attention';
+
+  @override
+  String get notificationPayoutUpdated => 'Versement mis à jour';
+
+  @override
+  String notificationProgressReportedNamed(String name) {
+    return '$name a signalé un avancement';
+  }
+
+  @override
+  String notificationProgressEstimateNamed(String name) {
+    return '$name a signalé une nouvelle heure prévue';
+  }
+
+  @override
+  String notificationProblemReportedNamed(String name) {
+    return '$name a signalé un problème';
+  }
+
+  @override
+  String get notificationKycApproved => 'Identité vérifiée';
+
+  @override
+  String get notificationKycRejected =>
+      'Vérification d’identité : action requise';
+
+  @override
+  String get notificationKycResubmit => 'Un nouvel envoi est nécessaire';
+
+  @override
+  String get notificationKycUpdated => 'Vérification d’identité mise à jour';
+
+  @override
+  String get notificationTicketUpdated => 'Billet mis à jour';
 }

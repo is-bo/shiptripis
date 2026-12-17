@@ -131,6 +131,7 @@ class ChatPhotoTests(TestCase):
             "parcel",
             "pickup_city",
             "delivery_city",
+            "counterparty_profile_id",
         }
         self.assertEqual(
             set(self.row(self.sender)),

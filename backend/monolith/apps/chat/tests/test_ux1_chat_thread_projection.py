@@ -13,8 +13,11 @@ import pytest
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.accounts.models import UserBlock
 from apps.deals.recipient import set_recipient
+from apps.discovery.models import PublicProfile
 from apps.finance.tests.factories import make_locality
 from apps.parcels.models import DeliveryRequest
 
@@ -154,3 +157,45 @@ class ChatThreadProjectionTests(TestCase):
         ]
         for value in forbidden_values:
             self.assertNotIn(value.lower(), text)
+
+    def test_the_profile_link_is_returned_only_while_the_profile_is_visible(self):
+        self.assertIsNone(self.row_for(self.sender)["counterparty_profile_id"])
+        profile = PublicProfile.objects.create(
+            user=self.traveler,
+            is_discoverable=True,
+            consented_at=timezone.now(),
+        )
+        self.assertEqual(
+            self.row_for(self.sender)["counterparty_profile_id"],
+            str(profile.public_id),
+        )
+        # The sender has no public profile, so the traveler gets no link.
+        self.assertIsNone(self.row_for(self.traveler)["counterparty_profile_id"])
+
+    def test_the_profile_link_is_null_when_hidden_or_blocked(self):
+        profile = PublicProfile.objects.create(
+            user=self.traveler,
+            is_discoverable=True,
+            consented_at=timezone.now(),
+        )
+        PublicProfile.objects.filter(pk=profile.pk).update(
+            hidden_at=timezone.now(), hidden_reason="test"
+        )
+        self.assertIsNone(self.row_for(self.sender)["counterparty_profile_id"])
+        PublicProfile.objects.filter(pk=profile.pk).update(
+            hidden_at=None, is_discoverable=False
+        )
+        self.assertIsNone(self.row_for(self.sender)["counterparty_profile_id"])
+        PublicProfile.objects.filter(pk=profile.pk).update(is_discoverable=True)
+        UserBlock.objects.create(blocker=self.traveler, blocked=self.sender)
+        self.assertIsNone(self.row_for(self.sender)["counterparty_profile_id"])
+        self.assertIsNone(self.row_for(self.traveler)["counterparty_profile_id"])
+        UserBlock.objects.all().delete()
+        type(self.traveler).objects.filter(pk=self.traveler.pk).update(
+            is_banned=True
+        )
+        self.assertIsNone(self.row_for(self.sender)["counterparty_profile_id"])
+        type(self.traveler).objects.filter(pk=self.traveler.pk).update(
+            is_banned=False, deleted_at=timezone.now()
+        )
+        self.assertIsNone(self.row_for(self.sender)["counterparty_profile_id"])

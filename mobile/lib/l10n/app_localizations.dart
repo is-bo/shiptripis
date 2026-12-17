@@ -2376,7 +2376,7 @@ abstract class L {
   /// No description provided for @notificationOfferTotalChanged.
   ///
   /// In en, this message translates to:
-  /// **'Review your new total'**
+  /// **'The sender lowered the Boost'**
   String get notificationOfferTotalChanged;
 
   /// No description provided for @offerAccept.
@@ -4671,40 +4671,16 @@ abstract class L {
   /// **'Verification is temporarily unavailable. Please try again shortly.'**
   String get kycUnavailable;
 
-  /// No description provided for @notificationOffer.
-  ///
-  /// In en, this message translates to:
-  /// **'Offer update'**
-  String get notificationOffer;
-
-  /// No description provided for @notificationPayment.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment update'**
-  String get notificationPayment;
-
   /// No description provided for @notificationChat.
   ///
   /// In en, this message translates to:
   /// **'New message'**
   String get notificationChat;
 
-  /// No description provided for @notificationRequest.
-  ///
-  /// In en, this message translates to:
-  /// **'Request update'**
-  String get notificationRequest;
-
-  /// No description provided for @notificationDelivery.
-  ///
-  /// In en, this message translates to:
-  /// **'Delivery update'**
-  String get notificationDelivery;
-
   /// No description provided for @notificationOther.
   ///
   /// In en, this message translates to:
-  /// **'Update'**
+  /// **'Update from Wassla'**
   String get notificationOther;
 
   /// No description provided for @chatBlockedPayAction.
@@ -6176,24 +6152,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Offers, matches, journeys and requests.'**
   String get pushMarketplaceBody;
-
-  /// No description provided for @notificationAccount.
-  ///
-  /// In en, this message translates to:
-  /// **'Verification update'**
-  String get notificationAccount;
-
-  /// No description provided for @notificationDispute.
-  ///
-  /// In en, this message translates to:
-  /// **'Dispute update'**
-  String get notificationDispute;
-
-  /// No description provided for @notificationPayout.
-  ///
-  /// In en, this message translates to:
-  /// **'Payout update'**
-  String get notificationPayout;
 
   /// No description provided for @payoutMethodsTitle.
   ///
@@ -8520,7 +8478,7 @@ abstract class L {
   /// No description provided for @notificationRouteAlert.
   ///
   /// In en, this message translates to:
-  /// **'New on a route you follow'**
+  /// **'A new listing matches your route alert'**
   String get notificationRouteAlert;
 
   /// No description provided for @notificationTravelerInterested.
@@ -9791,19 +9749,19 @@ abstract class L {
   /// No description provided for @notificationProgressReported.
   ///
   /// In en, this message translates to:
-  /// **'Update from your traveler'**
+  /// **'Progress reported by your traveler'**
   String get notificationProgressReported;
 
   /// No description provided for @notificationProgressEstimate.
   ///
   /// In en, this message translates to:
-  /// **'Your traveler updated the expected time'**
+  /// **'Expected time reported by your traveler'**
   String get notificationProgressEstimate;
 
   /// No description provided for @notificationLegReminder.
   ///
   /// In en, this message translates to:
-  /// **'How is your trip going?'**
+  /// **'Share your trip progress'**
   String get notificationLegReminder;
 
   /// No description provided for @problemsTitle.
@@ -10217,13 +10175,13 @@ abstract class L {
   /// No description provided for @notificationProblemReported.
   ///
   /// In en, this message translates to:
-  /// **'A problem was reported on a delivery'**
+  /// **'A problem was reported'**
   String get notificationProblemReported;
 
   /// No description provided for @notificationScheduleChangeProposed.
   ///
   /// In en, this message translates to:
-  /// **'New times need your answer'**
+  /// **'New trip times need your answer'**
   String get notificationScheduleChangeProposed;
 
   /// No description provided for @notificationScheduleChangeAnswered.
@@ -10235,7 +10193,7 @@ abstract class L {
   /// No description provided for @notificationScheduleChangeApplied.
   ///
   /// In en, this message translates to:
-  /// **'The times of a trip changed'**
+  /// **'New trip times applied'**
   String get notificationScheduleChangeApplied;
 
   /// No description provided for @notificationScheduleChangeWithdrawn.
@@ -10841,7 +10799,7 @@ abstract class L {
   /// No description provided for @notificationOfferReminder.
   ///
   /// In en, this message translates to:
-  /// **'A proposal is about to expire'**
+  /// **'A sender is waiting for your answer'**
   String get notificationOfferReminder;
 
   /// No description provided for @notificationFitsTrip.
@@ -11377,12 +11335,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Your name'**
   String get accountNameLabel;
-
-  /// No description provided for @chatSafetyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Safety'**
-  String get chatSafetyTitle;
 
   /// No description provided for @chatSafetySubtitle.
   ///
@@ -13363,6 +13315,354 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Paid out after the 48-hour protection period, if no dispute is opened.'**
   String get deliveryPayoutAfterProtectionPending;
+
+  /// No description provided for @chatMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation options'**
+  String get chatMenuTitle;
+
+  /// No description provided for @chatViewDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'View delivery'**
+  String get chatViewDelivery;
+
+  /// No description provided for @chatViewOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'View offer'**
+  String get chatViewOffer;
+
+  /// No description provided for @chatViewProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get chatViewProfile;
+
+  /// No description provided for @chatReportPersonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this person'**
+  String get chatReportPersonTitle;
+
+  /// No description provided for @chatGetHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Get help with this delivery'**
+  String get chatGetHelp;
+
+  /// No description provided for @chatContextCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide delivery details'**
+  String get chatContextCollapse;
+
+  /// No description provided for @chatContextExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show delivery details'**
+  String get chatContextExpand;
+
+  /// No description provided for @chatNoPublicProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'This person has not shared a public profile.'**
+  String get chatNoPublicProfile;
+
+  /// No description provided for @chatReportUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no message from this person to report yet.'**
+  String get chatReportUnavailable;
+
+  /// No description provided for @notificationActionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Action needed'**
+  String get notificationActionNeeded;
+
+  /// No description provided for @notificationOfferCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'A sender asks you to carry a parcel'**
+  String get notificationOfferCreated;
+
+  /// No description provided for @notificationOfferChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The offer changed'**
+  String get notificationOfferChanged;
+
+  /// No description provided for @notificationOfferAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your offer was accepted'**
+  String get notificationOfferAccepted;
+
+  /// No description provided for @notificationOfferAcceptedNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} accepted your offer'**
+  String notificationOfferAcceptedNamed(String name);
+
+  /// No description provided for @notificationOfferDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request was declined'**
+  String get notificationOfferDeclined;
+
+  /// No description provided for @notificationOfferDeclinedNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} declined your request'**
+  String notificationOfferDeclinedNamed(String name);
+
+  /// No description provided for @notificationOfferWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'The offer was withdrawn'**
+  String get notificationOfferWithdrawn;
+
+  /// No description provided for @notificationOfferCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The offer was cancelled'**
+  String get notificationOfferCancelled;
+
+  /// No description provided for @notificationOfferExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal expired'**
+  String get notificationOfferExpired;
+
+  /// No description provided for @notificationOfferBoostChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The Boost changed'**
+  String get notificationOfferBoostChanged;
+
+  /// No description provided for @notificationOfferReminderNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is waiting for your answer'**
+  String notificationOfferReminderNamed(String name);
+
+  /// No description provided for @notificationPaymentCaptured.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmed'**
+  String get notificationPaymentCaptured;
+
+  /// No description provided for @notificationPaymentReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'The sender paid for the delivery'**
+  String get notificationPaymentReceived;
+
+  /// No description provided for @notificationPaymentRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund sent'**
+  String get notificationPaymentRefunded;
+
+  /// No description provided for @notificationPaymentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment failed'**
+  String get notificationPaymentFailed;
+
+  /// No description provided for @notificationChatFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'New message from {name}'**
+  String notificationChatFrom(String name);
+
+  /// No description provided for @notificationParcelCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request is live'**
+  String get notificationParcelCreated;
+
+  /// No description provided for @notificationParcelCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Your request was cancelled'**
+  String get notificationParcelCancelled;
+
+  /// No description provided for @notificationParcelCollected.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel collected'**
+  String get notificationParcelCollected;
+
+  /// No description provided for @notificationParcelCollectedNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} collected your parcel'**
+  String notificationParcelCollectedNamed(String name);
+
+  /// No description provided for @notificationDeliveryComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery complete'**
+  String get notificationDeliveryComplete;
+
+  /// No description provided for @notificationDeliveryCodeReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery code ready'**
+  String get notificationDeliveryCodeReady;
+
+  /// No description provided for @notificationDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel was delivered'**
+  String get notificationDelivered;
+
+  /// No description provided for @notificationDeliveryConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery confirmed'**
+  String get notificationDeliveryConfirmed;
+
+  /// No description provided for @notificationDealUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery details updated'**
+  String get notificationDealUpdated;
+
+  /// No description provided for @notificationDealCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery cancelled'**
+  String get notificationDealCancelled;
+
+  /// No description provided for @notificationDisputeOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'A dispute was opened'**
+  String get notificationDisputeOpened;
+
+  /// No description provided for @notificationDisputeOpenedNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} opened a dispute'**
+  String notificationDisputeOpenedNamed(String name);
+
+  /// No description provided for @notificationDisputeResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Dispute resolved'**
+  String get notificationDisputeResolved;
+
+  /// No description provided for @notificationPayoutReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout is ready'**
+  String get notificationPayoutReady;
+
+  /// No description provided for @notificationPayoutSetupNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout setup needed'**
+  String get notificationPayoutSetupNeeded;
+
+  /// No description provided for @notificationPayoutNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout needs attention'**
+  String get notificationPayoutNeedsAttention;
+
+  /// No description provided for @notificationPayoutProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout is being processed'**
+  String get notificationPayoutProcessing;
+
+  /// No description provided for @notificationPayoutSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout sent'**
+  String get notificationPayoutSent;
+
+  /// No description provided for @notificationPayoutPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout paid'**
+  String get notificationPayoutPaid;
+
+  /// No description provided for @notificationPayoutReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout returned'**
+  String get notificationPayoutReturned;
+
+  /// No description provided for @notificationPayoutMethodReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout method ready'**
+  String get notificationPayoutMethodReady;
+
+  /// No description provided for @notificationPayoutMethodNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout method needs attention'**
+  String get notificationPayoutMethodNeedsAttention;
+
+  /// No description provided for @notificationPayoutUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout updated'**
+  String get notificationPayoutUpdated;
+
+  /// No description provided for @notificationProgressReportedNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} reported progress'**
+  String notificationProgressReportedNamed(String name);
+
+  /// No description provided for @notificationProgressEstimateNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} reported a new expected time'**
+  String notificationProgressEstimateNamed(String name);
+
+  /// No description provided for @notificationProblemReportedNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} reported a problem'**
+  String notificationProblemReportedNamed(String name);
+
+  /// No description provided for @notificationKycApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity verified'**
+  String get notificationKycApproved;
+
+  /// No description provided for @notificationKycRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity check needs attention'**
+  String get notificationKycRejected;
+
+  /// No description provided for @notificationKycResubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'A new ID upload is needed'**
+  String get notificationKycResubmit;
+
+  /// No description provided for @notificationKycUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity check updated'**
+  String get notificationKycUpdated;
+
+  /// No description provided for @notificationTicketUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket updated'**
+  String get notificationTicketUpdated;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

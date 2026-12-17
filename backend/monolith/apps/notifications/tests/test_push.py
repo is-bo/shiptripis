@@ -653,7 +653,11 @@ class PushPublicationTests(TestCase):
         self.assertTrue(all(len(payload["tokens"]) == 2 for payload in payloads))
         self.assertEqual(
             {payload["title"] for payload in payloads},
-            {"New offer", "Nouvelle offre", "عرض جديد"},
+            {
+                "A sender asks you to carry a parcel",
+                "Un expéditeur vous demande de transporter un colis",
+                "يطلب منك أحد المُرسِلين نقل طرد",
+            },
         )
         serialized = json.dumps(payloads, ensure_ascii=False)
         self.assertNotIn("never", serialized)
@@ -704,9 +708,9 @@ class PushPublicationTests(TestCase):
         recorder = _RedisRecorder()
         get_client.return_value = recorder
         for language, title in (
-            ("en", "Review your total"),
-            ("fr", "Vérifiez votre total"),
-            ("ar", "راجع المبلغ الإجمالي"),
+            ("en", "The sender lowered the Boost"),
+            ("fr", "L'expéditeur a réduit le Boost"),
+            ("ar", "خفّض المُرسِل قيمة التعزيز"),
         ):
             user = _user(f"total-{language}@example.com", language)
             self._device(user, f"total-{language}")
@@ -748,7 +752,7 @@ class PushPublicationTests(TestCase):
         )
 
         payload = json.loads(recorder.entries[0][1]["payload"])
-        self.assertEqual(payload["title"], "Votre KYC a été approuvé")
+        self.assertEqual(payload["title"], "Identité vérifiée")
         self.assertNotIn("status", payload["data"])
 
     @patch("apps.core.redis_bus.get_client")
