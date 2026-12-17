@@ -954,7 +954,7 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
         response = self.dispatch(f"/admin/finance/payouts/{payout.pk}/", user=finance)
         self.assertEqual(response.status_code, 200)
         self.assertIn("Frozen", response.content.decode())
-        attempt = self.scenario.base.balance_order().attempts.get(status="succeeded")
+        attempt = self.scenario.base.deposit_order().attempts.get(status="succeeded")
         before = PaymentRefund.objects.count()
         response = self.dispatch(
             f"/admin/finance/refunds/new/{attempt.pk}/",
@@ -967,7 +967,7 @@ class ConsoleDisputeFinanceTests(ConsoleHttpMixin, TestCase):
 
     def test_finance_cannot_refund_a_funded_delivery_outside_its_dispute(self):
         finance = self.staff_user(AdminRole.FINANCE)
-        attempt = self.scenario.base.balance_order().attempts.get(status="succeeded")
+        attempt = self.scenario.base.deposit_order().attempts.get(status="succeeded")
         response = self.dispatch(
             f"/admin/finance/refunds/new/{attempt.pk}/", "post",
             {"amount_eur": "1.00", "reason": "admin", "request_id": uuid4(), "confirm": "on"}, finance,
