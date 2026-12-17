@@ -380,30 +380,6 @@ class LFr extends L {
   String get moneyDepositPaid => 'Paiement de publication déjà payé';
 
   @override
-  String get moneyDepositPaidFee =>
-      'Votre paiement (compte pour les frais Wassla)';
-
-  @override
-  String moneyDepositFeeNotice(String currency) {
-    return 'Votre paiement a été effectué en $currency, il compte donc pour les frais de service Wassla. Votre voyageur reçoit toujours son prix complet.';
-  }
-
-  @override
-  String moneyDepositRefundNotice(String amount, String currency) {
-    return 'Une partie de votre paiement ($amount) n’est pas nécessaire. Elle vous est remboursée en $currency une fois cette livraison payée en entier.';
-  }
-
-  @override
-  String get moneyDepositRefundDzdNote =>
-      'Les remboursements en dinars sont envoyés par l’équipe Wassla.';
-
-  @override
-  String get moneyCurrencyEuros => 'euros';
-
-  @override
-  String get moneyCurrencyDinars => 'dinars';
-
-  @override
   String get moneyRemainingToPay => 'Reste à payer';
 
   @override

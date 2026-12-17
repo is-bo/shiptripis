@@ -55,8 +55,7 @@ enum NotificationChannel {
   static NotificationChannel parse(String raw) => switch (raw) {
     'parcel.created' => parcelCreated,
     'parcel.cancelled' => parcelCancelled,
-    'parcel.deadline_passed' ||
-    'parcel_deadline_passed' => parcelDeadlinePassed,
+    'parcel.deadline_passed' => parcelDeadlinePassed,
     'offer.created' => offerCreated,
     'offer.updated' => offerUpdated,
     'offer.economics_changed' => offerEconomicsChanged,

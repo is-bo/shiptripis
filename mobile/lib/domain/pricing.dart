@@ -200,7 +200,6 @@ class ChosenTerms {
 /// The posting payment summary in `GET /api/parcels/<id>/pricing`.
 class RequestPayment {
   const RequestPayment({
-    this.reference,
     this.amount,
     this.paid,
     this.outstanding,
@@ -211,7 +210,6 @@ class RequestPayment {
     final json = readObject(raw);
     if (json == null) return null;
     return RequestPayment(
-      reference: readString(json['reference']),
       amount: Money.eurCentsOrNull(json['amount_eur_cents']),
       paid: Money.eurCentsOrNull(json['paid_eur_cents']),
       outstanding: Money.eurCentsOrNull(json['outstanding_eur_cents']),
@@ -219,7 +217,6 @@ class RequestPayment {
     );
   }
 
-  final String? reference;
   final Money? amount;
   final Money? paid;
   final Money? outstanding;

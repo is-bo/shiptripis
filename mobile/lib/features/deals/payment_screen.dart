@@ -250,8 +250,6 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final locale = Localizations.localeOf(context);
-    final depositOrder = order;
 
     // The traveller is told what they earn; the sender what they owe. Same
     // deal, two true sentences.
@@ -317,12 +315,7 @@ class _Summary extends StatelessWidget {
               if (order?.depositCredit != null &&
                   order!.depositCredit!.isPositive)
                 MoneyLine.credit(
-                  // A deposit paid in another currency cannot pay a euro
-                  // price; it counts toward Wassla's fee, and the label says
-                  // so rather than leaving the sender to wonder.
-                  label: order!.depositCreditKind == 'fee'
-                      ? l.moneyDepositPaidFee
-                      : l.moneyDepositPaid,
+                  label: l.moneyDepositPaid,
                   amount: order!.depositCredit!,
                 ),
               if (order?.outstanding != null)
@@ -332,44 +325,11 @@ class _Summary extends StatelessWidget {
                 ),
             ],
           ),
-          if (depositOrder != null &&
-              depositOrder.depositCreditKind == 'fee' &&
-              depositOrder.hasCredit) ...[
-            const SizedBox(height: AppSpace.lg),
-            InfoNotice(
-              message: l.moneyDepositFeeNotice(
-                _depositCurrencyName(l, depositOrder.depositCurrency),
-              ),
-              icon: Icons.receipt_long_outlined,
-            ),
-          ],
-          if (depositOrder != null &&
-              depositOrder.depositUnused.isPositive) ...[
-            const SizedBox(height: AppSpace.lg),
-            InfoNotice(
-              message: [
-                l.moneyDepositRefundNotice(
-                  depositOrder.depositUnused.format(locale),
-                  _depositCurrencyName(l, depositOrder.depositCurrency),
-                ),
-                if (depositOrder.depositCurrency.toUpperCase() == 'DZD')
-                  l.moneyDepositRefundDzdNote,
-              ].join(' '),
-              icon: Icons.undo_rounded,
-            ),
-          ],
         ],
       ],
     );
   }
 }
-
-/// The deposit's currency in the reader's language. Only EUR and DZD are
-/// collected; an absent or unexpected code reads as euros, the canonical one.
-String _depositCurrencyName(L l, String currency) =>
-    currency.toUpperCase() == 'DZD'
-    ? l.moneyCurrencyDinars
-    : l.moneyCurrencyEuros;
 
 /// What the traveller may know: whether it is funded, and nothing else.
 class _TravelerView extends StatelessWidget {

@@ -134,29 +134,6 @@
   "moneyMinimumReward": "Minimum reward",
   "moneyTotal": "Total",
   "moneyDepositPaid": "Posting payment already paid",
-  "moneyDepositPaidFee": "Your payment (counts toward Wassla's fee)",
-  "moneyDepositFeeNotice": "Your payment was paid in {currency}, so it counts toward Wassla's service fee. Your traveler still receives their full price.",
-  "@moneyDepositFeeNotice": {
-    "placeholders": {
-      "currency": {
-        "type": "String"
-      }
-    }
-  },
-  "moneyDepositRefundNotice": "{amount} of your payment isn't needed. It is refunded to you in {currency} once this delivery is paid in full.",
-  "@moneyDepositRefundNotice": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "currency": {
-        "type": "String"
-      }
-    }
-  },
-  "moneyDepositRefundDzdNote": "Dinar refunds are sent by Wassla's team.",
-  "moneyCurrencyEuros": "euros",
-  "moneyCurrencyDinars": "dinars",
   "moneyRemainingToPay": "Remaining to pay",
   "moneyRefundToYou": "Refund to you",
   "moneyTravelerCompensation": "Traveler compensation",

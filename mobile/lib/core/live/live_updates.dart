@@ -278,7 +278,6 @@ Set<LiveResource> resourcesForLiveEvent(
     'parcel.created',
     'parcel.cancelled',
     'parcel.deadline_passed',
-    'parcel_deadline_passed',
     'match.in_transit',
     'match.completed',
     'offer.created',
@@ -397,7 +396,7 @@ Set<LiveResource> resourcesForLiveEvent(
     // payload names one. Nothing about money: these never move a deal.
     addJourney();
     if (dealId != null) addDeal();
-  } else if (type.startsWith('parcel.') || type == 'parcel_deadline_passed') {
+  } else if (type.startsWith('parcel.')) {
     addRequest(deposit: true);
   } else if (type.startsWith('leg_proof.')) {
     addJourney();

@@ -138,10 +138,7 @@ FakeBackend _detailBackend({
 
 void main() {
   group('parcel.deadline_passed', () {
-    for (final raw in const [
-      'parcel.deadline_passed',
-      'parcel_deadline_passed',
-    ]) {
+    for (final raw in const ['parcel.deadline_passed']) {
       test('$raw parses, opens the request and refreshes it', () {
         final notification = AppNotification.fromJson({
           'id': 1,

@@ -771,42 +771,6 @@ abstract class L {
   /// **'Posting payment already paid'**
   String get moneyDepositPaid;
 
-  /// No description provided for @moneyDepositPaidFee.
-  ///
-  /// In en, this message translates to:
-  /// **'Your payment (counts toward Wassla\'s fee)'**
-  String get moneyDepositPaidFee;
-
-  /// No description provided for @moneyDepositFeeNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'Your payment was paid in {currency}, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.'**
-  String moneyDepositFeeNotice(String currency);
-
-  /// No description provided for @moneyDepositRefundNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} of your payment isn\'t needed. It is refunded to you in {currency} once this delivery is paid in full.'**
-  String moneyDepositRefundNotice(String amount, String currency);
-
-  /// No description provided for @moneyDepositRefundDzdNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Dinar refunds are sent by Wassla\'s team.'**
-  String get moneyDepositRefundDzdNote;
-
-  /// No description provided for @moneyCurrencyEuros.
-  ///
-  /// In en, this message translates to:
-  /// **'euros'**
-  String get moneyCurrencyEuros;
-
-  /// No description provided for @moneyCurrencyDinars.
-  ///
-  /// In en, this message translates to:
-  /// **'dinars'**
-  String get moneyCurrencyDinars;
-
   /// No description provided for @moneyRemainingToPay.
   ///
   /// In en, this message translates to:

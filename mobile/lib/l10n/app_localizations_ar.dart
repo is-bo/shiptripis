@@ -371,29 +371,6 @@ class LAr extends L {
   String get moneyDepositPaid => 'دفعة النشر مدفوعة';
 
   @override
-  String get moneyDepositPaidFee => 'دفعتك (تُحتسب ضمن رسوم Wassla)';
-
-  @override
-  String moneyDepositFeeNotice(String currency) {
-    return 'تم دفع مبلغك بعملة $currency، لذا يُحتسب ضمن رسوم خدمة Wassla. لا يزال مسافرك يستلم سعره كاملاً.';
-  }
-
-  @override
-  String moneyDepositRefundNotice(String amount, String currency) {
-    return 'لا حاجة إلى $amount من دفعتك. يُرد إليك بعملة $currency عند سداد هذه التوصيل كاملاً.';
-  }
-
-  @override
-  String get moneyDepositRefundDzdNote =>
-      'تُرسل المبالغ المستردة بالدينار من قبل فريق Wassla.';
-
-  @override
-  String get moneyCurrencyEuros => 'اليورو';
-
-  @override
-  String get moneyCurrencyDinars => 'الدينار';
-
-  @override
   String get moneyRemainingToPay => 'المتبقي للدفع';
 
   @override

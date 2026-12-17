@@ -376,30 +376,6 @@ class LEn extends L {
   String get moneyDepositPaid => 'Posting payment already paid';
 
   @override
-  String get moneyDepositPaidFee =>
-      'Your payment (counts toward Wassla\'s fee)';
-
-  @override
-  String moneyDepositFeeNotice(String currency) {
-    return 'Your payment was paid in $currency, so it counts toward Wassla\'s service fee. Your traveler still receives their full price.';
-  }
-
-  @override
-  String moneyDepositRefundNotice(String amount, String currency) {
-    return '$amount of your payment isn\'t needed. It is refunded to you in $currency once this delivery is paid in full.';
-  }
-
-  @override
-  String get moneyDepositRefundDzdNote =>
-      'Dinar refunds are sent by Wassla\'s team.';
-
-  @override
-  String get moneyCurrencyEuros => 'euros';
-
-  @override
-  String get moneyCurrencyDinars => 'dinars';
-
-  @override
   String get moneyRemainingToPay => 'Remaining to pay';
 
   @override

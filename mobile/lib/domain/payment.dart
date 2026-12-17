@@ -199,7 +199,6 @@ class ProviderOption {
 /// `GET /api/payments/providers`.
 class ProvidersView {
   const ProvidersView({
-    required this.timingMode,
     required this.canonicalCurrency,
     required this.providers,
     this.chargilyRate,
@@ -209,7 +208,6 @@ class ProvidersView {
   factory ProvidersView.fromJson(Map<String, dynamic> json) {
     final rate = readObject(json['chargily_rate']);
     return ProvidersView(
-      timingMode: readText(json['timing_mode']),
       canonicalCurrency: readText(json['canonical_currency']).isEmpty
           ? 'EUR'
           : readText(json['canonical_currency']),
@@ -223,9 +221,6 @@ class ProvidersView {
       chargilyRateSettingsVersion: readInt(rate?['rate_settings_version']),
     );
   }
-
-  /// `posting_deposit` or `after_acceptance` — when the platform charges.
-  final String timingMode;
 
   final String canonicalCurrency;
   final List<ProviderOption> providers;
@@ -517,9 +512,6 @@ class PaymentOrder {
     required this.providers,
     this.amount,
     this.depositCredit,
-    this.depositCreditKind = '',
-    this.depositCurrency = '',
-    this.depositUnused = Money.zeroEur,
     this.paid,
     this.refunded,
     this.outstanding,
@@ -540,9 +532,7 @@ class PaymentOrder {
     Map<String, dynamic> json, {
     bool isReducedProjection = false,
   }) => PaymentOrder(
-    publicReference: readText(json['public_reference']).isEmpty
-        ? readText(json['reference'])
-        : readText(json['public_reference']),
+    publicReference: readText(json['public_reference']),
     purpose: readEnum(
       json['purpose'],
       PaymentPurpose.values,
@@ -558,11 +548,6 @@ class PaymentOrder {
         : readText(json['currency']),
     amount: Money.eurCentsOrNull(json['amount_eur_cents']),
     depositCredit: Money.eurCentsOrNull(json['deposit_credit_eur_cents']),
-    depositCreditKind: readText(json['deposit_credit_kind']),
-    depositCurrency: readText(json['deposit_currency']),
-    depositUnused: Money.eurCents(
-      readInt(json['deposit_unused_eur_cents']) ?? 0,
-    ),
     paid: Money.eurCentsOrNull(json['paid_eur_cents']),
     refunded: Money.eurCentsOrNull(json['refunded_eur_cents']),
     outstanding: Money.eurCentsOrNull(json['outstanding_eur_cents']),
@@ -607,17 +592,6 @@ class PaymentOrder {
   /// A posting deposit already paid and applied to this order. Rendered as a
   /// subtraction and labelled as already paid — never as another charge.
   final Money? depositCredit;
-
-  /// What [depositCredit] pays for: `price`, `fee`, or empty when the server
-  /// did not say. A deposit paid in a foreign currency cannot go to the
-  /// traveler's euro price, so it counts toward Wassla's fee instead.
-  final String depositCreditKind;
-
-  /// The currency the deposit was paid in: `EUR`, `DZD`, or empty.
-  final String depositCurrency;
-
-  /// The part of the deposit that is not needed and is refunded to the sender.
-  final Money depositUnused;
 
   final Money? paid;
   final Money? refunded;
