@@ -1,0 +1,138 @@
+# Fixed price (FP, 2026-12-17)
+
+## What and why
+
+Owner decision (Ismail, 2026-12-16): **the sender pays a fixed amount**, computed by the same price
+formula for every route, **with no negotiation and no deposit: the full amount is paid before the
+request is posted.** If no traveler takes the parcel by its deadline, **the sender chooses: extend
+the deadline, or a full refund (Wassla's fee included).** There is no cash option. The console-set
+exchange rate stays locked per payment, boosts stay as they are, and the dinar rail stays hidden when
+Chargily is off.
+
+This replaces: the sender's chosen reward and its minimum/recommendation band, the posting deposit
+(percentage, band, sender's own amount, the "pay after acceptance" timing mode), offers and
+counter-offers with a price, raising a waiting offer, "only a higher offer after a decline", the
+traveler's own route price (price per kg and minimum per parcel) and the "Lowest price" sort.
+
+## The rules
+
+### 1. One price, fixed at posting
+
+- The traveler's reward is the formula's **suggested price at posting**: Wassla's minimum for the
+  parcel's chargeable weight and straight-line route distance, times the recommendation multiplier
+  (120%), plus the short-deadline amount, rounded up to €0.50 (`apps/matching/pricing.py`, unchanged).
+  Wassla's fee is added on top at the commission rate. The sender pays reward + fee.
+  *(Lead choice, pending Ismail's answer on the decision card: the suggested price, not the bare
+  minimum. Switching is one line: `fixed_reward_eur_cents` in `apps/matching/posting_pricing.py`.)*
+- The server computes it. A client never sends a reward. The price is frozen on the posting payment
+  order (`terms_snapshot["posting_price"]`) at creation and is never recomputed: a later settings
+  change, a deadline change or a boost never changes it.
+- Every offer for the request carries exactly the frozen numbers (reward, commission rate, fee,
+  total), recomputed from the posting order's own settings version and checked equal to the amount
+  paid. There is no matched-route minimum any more: the traveler sees the fixed reward and accepts it
+  or declines.
+- The route of a posted request can no longer be changed (the price depends on it). The ready window
+  and the deadline can, and never reprice.
+
+### 2. Full payment before posting
+
+- Creating a request always creates it unpublished (`awaiting_deposit`, shown as "Payment needed")
+  with one posting payment order for the **full total** (`PaymentOrder.Purpose.POSTING_DEPOSIT`).
+  Paying it publishes the request (unchanged mechanism). The sender cannot choose another amount.
+- At acceptance the deal's balance order is credited with the posting payment. Without a boost the
+  balance is fully covered and **the deal is funded at acceptance**: nobody pays again.
+- **Boosts stay as they are** (spec section 24): a boost is added after publishing and is paid with
+  the deal balance in the traveler's currency. So the only amount that can remain after acceptance is
+  the boost and its fee.
+- Cancelling an unmatched request refunds the posting payment in full, fee included (unchanged).
+
+### 3. Currency (pending Ismail's answer on the decision card)
+
+- Lead choice: a request can only be carried by a traveler who can be paid in the currency the sender
+  paid (card = euros: Stripe or manual euro payouts; Chargily = dinars: manual dinar payouts). A
+  traveler with payout methods but none in that currency cannot be proposed to or accept
+  (`payment_currency_not_accepted`); a traveler with no payout method yet is asked to choose one at
+  acceptance (`payout_preference_required`, unchanged). The "deposit in another currency pays only
+  Wassla's fee" rule of spec section 24 goes, because it would make the sender pay twice.
+
+### 4. No negotiation
+
+- The sender proposes first, at the fixed price, to one trip (`POST /api/matches/propose` without a
+  reward). The traveler accepts or declines. There is no counter-offer and no raise.
+- **A decline closes that parcel and trip.** The sender cannot propose to the same trip for the same
+  parcel again; another trip or another parcel starts fresh. ("Only a higher offer, at most two
+  declines" and "No more offers for this parcel" go, because the price cannot change.)
+- One waiting offer per parcel and trip, the response deadline and reminder, "I can carry this", the
+  boost-change confirmation of a pending offer (`offer_economics_changed`,
+  `/api/offers/<id>/confirm-total`) are unchanged.
+
+### 5. Nobody by the deadline: extend or full refund
+
+- At the deadline of an open request with no deal, the sender is notified: "No traveler by your
+  deadline. Extend it, or get a full refund." The request stays the sender's to decide for **7 days**
+  (lead choice, `EXPIRED_REQUEST_CHOICE_WINDOW`); travelers cannot match it in the meantime because
+  its deadline has passed.
+- **Extend**: the sender sets a new deadline (and pickup window if needed) through the usual parcel
+  update. The request is open again at the same paid price; pending proposals made on the old dates
+  are withdrawn (unchanged rule).
+- **Full refund**: the sender cancels; the posting payment is refunded in full, fee included
+  (unchanged cancel path; card refunds are automatic, dinar refunds wait in the staff refund queue).
+- With no choice after 7 days the request expires and is refunded in full automatically (the
+  existing expiry refund, moved from the deadline to the end of the choice window).
+
+## Contracts
+
+Money is EUR integer cents everywhere.
+
+### Posting price (`PostingPriceQuote.as_dict()`)
+
+```json
+{
+  "currency": "EUR",
+  "traveler_reward_eur_cents": 1650,
+  "economics": {
+    "traveler_reward_minor": 1650,
+    "commission_rate_bps": 2500,
+    "platform_fee_minor": 413,
+    "sender_total_minor": 2063
+  },
+  "commission_rate_bps": 2500,
+  "pricing_version": "...",
+  "business_settings_version": 7,
+  "actual_weight_kg": "3.00",
+  "volumetric_weight_kg": "1.50",
+  "chargeable_weight_kg": "3.0",
+  "estimate_method": "posting_estimate:canonical_place_great_circle",
+  "estimate_basis": "route_free_straight_line"
+}
+```
+
+### Endpoints
+
+| Endpoint | Change |
+|---|---|
+| `POST /api/parcels/pricing-quote` | Body: route, category, weight, size, `ready_window_end`, `deadline_at`. No `chosen_reward_eur_cents`, no `boost_eur_cents`. Answer: the posting price above. |
+| `POST /api/parcels/delivery/v1` | No `sender_proposed_reward_eur_cents`, no `posting_deposit_eur_cents`. Always `awaiting_deposit`. Answer: the parcel, `posting_deposit` (the order summary: `reference`, `amount_eur_cents`, `status`, ...) and `pricing` (the posting price). |
+| Parcel read payloads | `sender_proposed_reward_eur_cents` is renamed `traveler_reward_eur_cents` (the fixed reward). `total_offered_reward_eur_cents` unchanged. |
+| `GET /api/parcels/<id>/pricing` (sender only) | `price` (the frozen posting price), `boost`, `chosen_terms` (reward + fee + boost + boost fee), `payment` (`reference`, `amount_eur_cents`, `paid_eur_cents`, `outstanding_eur_cents`, `order_status`), `deadline_passed`, `auto_refund_at` (null unless the deadline passed), `actions` (`can_pay`, `can_edit_boost`, `can_extend_deadline`, `can_cancel`). No `minimum_*`, `recommended_*`, `chosen_*`, `deposit`. |
+| `GET /api/parcels/<id>/posting-deposit` | `request_status`, `order` (summary, payment options, settlement), `price`. No `timing_mode`, `deposit_required`, `quote`. `POST` is removed. |
+| `PATCH /api/parcels/<id>` | Only `ready_window_start`, `ready_window_end`, `deadline_at`. `pickup_place_id` / `delivery_place_id` are refused. This is also how a passed deadline is extended. |
+| `POST /api/parcels/<id>/cancel` | Unchanged; on an open request it is the full refund. |
+| `POST /api/matches/propose` | No `traveler_reward_eur_cents`. New refusal `payment_currency_not_accepted`. After a decline of this parcel by this trip: `traveler_declined`. |
+| `POST /api/offers/<id>/counter`, `POST /api/offers/<id>/raise` | Removed. |
+| `POST /api/offers/<id>/decline` | `no_more_offers` is gone (a decline always closes). |
+| `POST /api/offers/<id>/accept` | New refusal `payment_currency_not_accepted`. |
+| `GET /api/matches/find-travelers` | No `listed_price`, no `sort=price`. A trip that declined this parcel is marked declined, with no propose action. |
+| `/api/journeys/<id>/pricing`, `/api/journeys/pricing-policy` | Removed, with the journey price fields in journey and listing payloads. |
+
+### Notification
+
+`parcel_deadline_passed` to the sender at the deadline, opening the request, with `auto_refund_at`.
+
+## Left for later (needs Ismail's approval for any column drop)
+
+- Unused columns: the journey's price per kg and minimum per parcel, `Offer` decline flags if any.
+- Unused settings keys: `payments.timing_mode`, `payments.posting_deposit.*` percent/band/chosen
+  minimum, traveler pricing switch and maxima. They stay in old settings rows and are no longer read.
+- Identifiers still say "deposit" (`POSTING_DEPOSIT`, `awaiting_deposit`, `/posting-deposit`): they
+  now name the full posting payment. Renaming them (with their database values) is a separate cleanup.
