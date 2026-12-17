@@ -49,7 +49,6 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
         )
         self.approve_ticket(self.upload_ticket(journey.legs.get()))
         self.publish(journey)
-        self.set_price(journey, 600, 1_200)
         journey.refresh_from_db()
         return journey
 
@@ -258,7 +257,6 @@ class MarketplaceAcceptanceTests(AcceptanceWorld, TestCase):
             ]
         )
         self.publish(journey)
-        self.set_price(journey, 400, 1_000)
         journey.refresh_from_db()
         first, second = journey.legs.order_by("position")
         deals = []

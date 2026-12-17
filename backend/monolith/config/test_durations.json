@@ -114,7 +114,6 @@
  "apps/locations/tests/test_l4c_shipped_crossings.py": 3.06,
  "apps/locations/tests/test_locations.py": 3.01,
  "apps/matching/tests/test_l3a_matching.py": 21.79,
- "apps/matching/tests/test_l4a_listed_price.py": 11.95,
  "apps/matching/tests/test_matching.py": 6.22,
  "apps/matching/tests/test_phase2_matching.py": 10.7,
  "apps/matching/tests/test_phase2_performance.py": 1.6,
@@ -149,6 +148,5 @@
  "apps/trips/tests/test_j93_departure_integrity.py": 1.53,
  "apps/trips/tests/test_journeys.py": 3.76,
  "apps/trips/tests/test_l3a_routes.py": 15.33,
- "apps/trips/tests/test_l4a_journey_price.py": 9.34,
  "apps/trips/tests/test_phase8fa_journey_editing.py": 20.62
 }

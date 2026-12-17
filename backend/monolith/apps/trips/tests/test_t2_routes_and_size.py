@@ -329,10 +329,6 @@ class JourneyRouteChoicesInAdminTests(RouteApiMixin, TestCase):
             "legs-INITIAL_FORMS": str(journey.legs.count()),
             "legs-MIN_NUM_FORMS": "0",
             "legs-MAX_NUM_FORMS": "1000",
-            "price_changes-TOTAL_FORMS": "0",
-            "price_changes-INITIAL_FORMS": "0",
-            "price_changes-MIN_NUM_FORMS": "0",
-            "price_changes-MAX_NUM_FORMS": "0",
         }
         for index, leg in enumerate(journey.legs.order_by("position")):
             prefix = f"legs-{index}"
