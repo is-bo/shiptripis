@@ -573,7 +573,8 @@ void main() {
     await pumpDiscovery(tester, const HomeScreen(), backend, device: _tall);
     final l = lookupL(const Locale('en'));
 
-    expect(find.text(l.homeAttentionRecipient), findsOneWidget);
-    expect(find.text(l.homeAttentionRevealPickup), findsNothing);
+    expect(find.text(l.situationRecipientNeeded), findsOneWidget);
+    expect(find.text(l.nextActionAddRecipient), findsOneWidget);
+    expect(find.text(l.nextActionShowPickupCode), findsNothing);
   });
 }

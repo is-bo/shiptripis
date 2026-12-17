@@ -15,6 +15,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shiptrip/design/components/navigation.dart';
+import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/app/app_state.dart';
 import 'package:shiptrip/app/router.dart';
 import 'package:shiptrip/core/push/notification_socket.dart';
@@ -62,6 +64,7 @@ Map<String, dynamic> _deal(
   required String activity,
   String? deliveryConfirmedAt,
   bool canSubmitDeliveryCode = false,
+  bool canRevealDeliveryCode = false,
 }) => {
   'id': id,
   'match_id': 1000 + id,
@@ -77,7 +80,7 @@ Map<String, dynamic> _deal(
   'attention': {
     'can_reveal_pickup_code': false,
     'can_submit_pickup_code': false,
-    'can_reveal_delivery_code': false,
+    'can_reveal_delivery_code': canRevealDeliveryCode,
     'can_submit_delivery_code': canSubmitDeliveryCode,
     'can_rate': false,
   },
@@ -93,7 +96,7 @@ List<Map<String, dynamic>> _dealsOfA() => [
     senderId: 42,
     status: 'in_transit',
     activity: 'active',
-    canSubmitDeliveryCode: true,
+    canRevealDeliveryCode: true,
   ),
   for (var id = 97; id >= 76; id--)
     _deal(
@@ -262,7 +265,12 @@ Future<void> _shutdown(WidgetTester tester) async {
 }
 
 Future<void> _openTab(WidgetTester tester, IconData icon) async {
-  await tester.tap(find.byIcon(icon).first);
+  await tester.tap(
+    find.descendant(
+      of: find.byType(AppNavigationBar),
+      matching: find.byIcon(icon),
+    ),
+  );
   await _settle(tester);
 }
 
@@ -313,32 +321,39 @@ void main() {
       lessThanOrEqualTo(_coldStartBudget),
       reason: 'cold start sent ${cold.map((r) => r.path).toList()}',
     );
-    // R3: Home builds every section on the first frame, so all four discovery
-    // reads are made once at cold start and never again on the way back.
+    // Home reads both sides of Matches and the opt-in card on the first
+    // frame, never again on the way back.
     final discovery = cold.where((r) => r.path.startsWith('/api/discovery'));
-    expect(discovery.map((r) => r.path).toSet(), {
-      '/api/discovery/matches',
-      '/api/discovery/trips',
-      '/api/discovery/people',
-      '/api/discovery/profile/me',
-    }, reason: 'cold start read ${discovery.map((r) => r.path).toList()}');
+    final matches = discovery
+        .where((r) => r.path == '/api/discovery/matches')
+        .toList();
+    expect(matches.map((r) => r.query['role']).toSet(), {'sender', 'traveler'});
+    expect(
+      discovery
+          .where((r) => r.path != '/api/discovery/matches')
+          .map((r) => r.path)
+          .toSet(),
+      {'/api/discovery/profile/me'},
+      reason: 'cold start read ${discovery.map((r) => r.path).toList()}',
+    );
     final lists = _dealLists(cold);
     expect(lists, hasLength(1), reason: 'one current-Deal read, one page');
     expect(lists.single.query['scope'], 'current');
     expect(_history(cold), isEmpty);
     expect(cold.where((r) => r.path == '/api/me'), hasLength(1));
 
-    // "Needs you" comes from the list row's `attention` flags alone.
+    // "Needs your attention" comes from the list row's `attention` flags
+    // alone, read through the shared next-step rule.
     final attention = container.read(attentionProvider);
     expect(
       attention.where(
         (item) =>
             item.dealId == 98 &&
-            item.reason == AttentionReason.submitDeliveryCode,
+            item.reason == AttentionReason.revealDeliveryCode,
       ),
       hasLength(1),
     );
-    expect(find.text('Enter the delivery code'), findsOneWidget);
+    expect(find.text('Delivery code'), findsOneWidget);
 
     await _shutdown(tester);
   });
@@ -594,7 +609,11 @@ void main() {
   testWidgets('a profile refresh rebuilds no Deal row', (tester) async {
     final server = _Server();
     final container = await _boot(tester, server);
-    final homeRow = tester.widget(_cardFor(99));
+    Finder homeRowFinder() => find.ancestor(
+      of: find.text('Ready for pickup'),
+      matching: find.byType(AppCard),
+    );
+    final homeRow = tester.widget<AppCard>(homeRowFinder());
     await _openTab(tester, Icons.inventory_2_outlined);
     final deliveriesRow = tester.widget(_cardFor(99));
 
@@ -607,7 +626,7 @@ void main() {
 
     expect(identical(tester.widget(_cardFor(99)), deliveriesRow), isTrue);
     await _openTab(tester, Icons.home_outlined);
-    expect(identical(tester.widget(_cardFor(99)), homeRow), isTrue);
+    expect(identical(tester.widget<AppCard>(homeRowFinder()), homeRow), isTrue);
 
     await _shutdown(tester);
   });

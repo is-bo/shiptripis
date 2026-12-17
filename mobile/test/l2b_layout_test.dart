@@ -9,7 +9,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/navigation.dart';
 import 'package:shiptrip/design/layout/app_scaffold.dart';
 import 'package:shiptrip/features/discovery/alerts_screen.dart';
@@ -205,7 +204,6 @@ void main() {
               _full(),
               locale: locale,
               device: device,
-              role: RoleContext.sender,
             );
 
             await _scrollToEnd(tester);

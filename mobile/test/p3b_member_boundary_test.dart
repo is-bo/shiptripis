@@ -310,10 +310,14 @@ class _Phone {
   }
 }
 
-/// A keystore that refuses to keep the role context, as one can.
-class _RoleRefusingStore extends AppTokenStore {
+/// A keystore whose optional phone-preference writes are refused, as one can.
+class _PreferenceRefusingStore extends AppTokenStore {
   @override
-  Future<void> writeRoleContext(String? value) async =>
+  Future<void> writeLocale(String? tag) async =>
+      throw PlatformException(code: 'storage');
+
+  @override
+  Future<void> writeThemeMode(String mode) async =>
       throw PlatformException(code: 'storage');
 }
 
@@ -1221,9 +1225,10 @@ void main() {
       );
     });
 
-    testWidgets('a role context that cannot be kept does not undo the '
-        'sign-in', (tester) async {
-      final phone = _Phone(tokens: _RoleRefusingStore());
+    testWidgets('a refused phone-preference write does not undo the sign-in', (
+      tester,
+    ) async {
+      final phone = _Phone(tokens: _PreferenceRefusingStore());
       await phone.boot(tester);
       await phone.endA();
       await _settle(tester);

@@ -123,6 +123,7 @@ class DeliveryRequest {
     this.totalOfferedReward,
     this.createdAt,
     this.updatedAt,
+    this.serverDeadlinePassed,
   });
 
   factory DeliveryRequest.fromJson(Map<String, dynamic> json) =>
@@ -169,6 +170,10 @@ class DeliveryRequest {
         trackingNumber: readTrackingNumber(json['tracking_number']),
         createdAt: readDate(json['created_at']),
         updatedAt: readDate(json['updated_at']),
+        serverDeadlinePassed: switch (json['deadline_passed']) {
+          final bool value => value,
+          _ => null,
+        },
       );
 
   final int id;
@@ -240,6 +245,14 @@ class DeliveryRequest {
     final deadline = deadlineAt;
     return deadline != null && deadline.isBefore(DateTime.now());
   }
+
+  /// An open request nobody took by its deadline. The server's own answer when
+  /// it sent one; otherwise the same rule read from [deadlineAt].
+  bool get deadlinePassed =>
+      serverDeadlinePassed ?? (status == RequestStatus.open && isExpired);
+
+  /// The server's `deadline_passed`, when the payload carried it.
+  final bool? serverDeadlinePassed;
 }
 
 CanonicalPlace? _place(Object? raw) {

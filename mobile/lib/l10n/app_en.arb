@@ -41,7 +41,6 @@
   },
   "roleSender": "Sending",
   "roleTraveler": "Traveling",
-  "roleSwitchLabel": "Switch role",
   "authSignIn": "Sign in",
   "authSignUp": "Create account",
   "authSignOut": "Sign out",
@@ -149,13 +148,8 @@
     }
   },
   "moneyChargedInDinars": "Chargily charges in Algerian dinars. The delivery price stays in euros.",
-  "homeSenderGreeting": "Send something home",
-  "homeTravelerGreeting": "Earn on a trip you're already taking",
   "homeCreateRequest": "Send a parcel",
-  "homeCreateJourney": "Add a journey",
-  "homeNeedsYourAction": "Needs you",
   "homeInProgress": "In progress",
-  "homeNothingNeedsYou": "Nothing needs you right now",
   "deliveriesTitle": "Deliveries",
   "dealUnavailableTitle": "Delivery unavailable",
   "dealUnavailableBody": "This delivery is not available for this account. It may have changed, or the link may be out of date.",
@@ -1256,13 +1250,6 @@
   "homeVerifyIdentityTitle": "Verify your identity",
   "homeVerifyIdentityBody": "Travelers must be verified before a journey can go live.",
   "homeAttentionOfferAwaiting": "An offer is waiting for your answer",
-  "homeAttentionFunding": "Pay to confirm this delivery",
-  "homeAttentionRecipient": "Add who receives the parcel",
-  "homeAttentionRevealPickup": "Show the pickup code to your traveler",
-  "homeAttentionSubmitPickup": "Enter the pickup code",
-  "homeAttentionRevealDelivery": "The delivery code is ready",
-  "homeAttentionSubmitDelivery": "Enter the delivery code",
-  "homeAttentionRating": "Rate this delivery",
   "deliveryCardSending": "Sending",
   "deliveryCardCarrying": "Carrying",
   "deliveryCardWith": "with {name}",
@@ -2527,7 +2514,6 @@
   "homeListingsEmptyTitle": "Nothing listed yet",
   "homeListingsEmptyRouteTitle": "Nothing on this route yet",
   "homePeopleSenderTitle": "Travelers on Wassla",
-  "homePeopleTravelerTitle": "Senders on Wassla",
   "homePeopleEmptyTitle": "No public profiles yet",
   "homePeopleEmptyBody": "People who choose to show a public profile will appear here.",
   "optInTitle": "Be found on Wassla",
@@ -3499,8 +3485,6 @@
   "accountReasonGenericBody": "Send a parcel, or carry one on a trip you are already making.",
   "guestSignedOutNotice": "You were signed out. Sign in again.",
   "guestNoticeDismiss": "Dismiss",
-  "guestWelcomeTitle": "Send it with someone already making the trip.",
-  "guestWelcomeBody": "Look around: these are real trips and parcels. You need an account only to post, carry, set alerts or report a review.",
   "guestHowItWorks": "How Wassla works",
   "guestAccountAction": "Sign in or create an account",
   "guestDeliveriesTitle": "Your deliveries appear here",
@@ -3878,10 +3862,6 @@
   "@tripYourParcel": {
     "description": "tripYourParcel"
   },
-  "homeNoDeliveriesYet": "No active deliveries",
-  "@homeNoDeliveriesYet": {
-    "description": "homeNoDeliveriesYet"
-  },
   "postingPaymentTitle": "Payment needed",
   "postingPaymentTotal": "Your total for this delivery",
   "postingPaymentFullPriceNote": "This is the full price, paid now. It is refunded in full if nobody takes your parcel or if you cancel before a traveler accepts.",
@@ -4003,5 +3983,39 @@
   "nextActionRate": "Leave a review",
   "parcelFallbackName": "Parcel",
   "perspectiveSending": "You're sending",
-  "perspectiveCarrying": "You're carrying"
+  "perspectiveCarrying": "You're carrying",
+  "profileButtonLabel": "Profile",
+  "homeNeedsAttention": "Needs your attention",
+  "homeViewAllAttention": "View all ({count})",
+  "@homeViewAllAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSendParcelHint": "Find someone to carry it",
+  "homeTravelAction": "I'm traveling",
+  "homeTravelHint": "Earn on your next trip",
+  "homeExploreTitle": "Explore Wassla",
+  "homeFindParcels": "Find parcels to carry",
+  "homePayToPublish": "Pay to publish",
+  "homeDeadlinePassedSituation": "Your parcel passed its deadline",
+  "homeDeadlinePassedAction": "Extend or get a refund",
+  "homeCounterparty": "With {name}",
+  "@homeCounterparty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeTripParcelsToCollect": "{count, plural, =1{1 parcel to collect} other{{count} parcels to collect}}",
+  "@homeTripParcelsToCollect": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

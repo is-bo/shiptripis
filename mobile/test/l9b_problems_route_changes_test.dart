@@ -14,7 +14,6 @@ import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/problems.dart';
@@ -1161,7 +1160,6 @@ void main() {
         tester,
         const JourneyDetailScreen(journeyId: 9),
         backend0(),
-        role: RoleContext.traveler,
         device: _tall,
         extraRoutes: [
           marker('journey-change-times', '/journeys/:id/change-times'),
@@ -1188,7 +1186,6 @@ void main() {
         tester,
         const JourneyDetailScreen(journeyId: 9),
         backend,
-        role: RoleContext.traveler,
         device: _tall,
       );
       final l = _l(tester);
@@ -1216,7 +1213,6 @@ void main() {
             change(status: 'withdrawn', withdrawnBy: 'no_longer_valid'),
           ],
         ),
-        role: RoleContext.traveler,
         device: _tall,
         extraRoutes: [
           marker('journey-change-times', '/journeys/:id/change-times'),
@@ -1271,7 +1267,6 @@ void main() {
         tester,
         const ChangeTimesScreen(journeyId: 9),
         backend,
-        role: RoleContext.traveler,
         device: _tall,
       );
       final l = _l(tester);
@@ -1335,7 +1330,6 @@ void main() {
         tester,
         const ChangeTimesScreen(journeyId: 9),
         backend,
-        role: RoleContext.traveler,
         device: _tall,
       );
       final l = _l(tester);
@@ -1363,7 +1357,6 @@ void main() {
         tester,
         const ChangeTimesScreen(journeyId: 9),
         backend,
-        role: RoleContext.traveler,
         device: _tall,
       );
       final l = _l(tester);

@@ -20,10 +20,14 @@ import 'support/harness.dart';
 FakeBackend _longHome() {
   final routes = [usualRouteFixture()];
   return discoveryBackend()
-    ..on(
-      'GET',
-      '/api/discovery/matches',
-      senderMatches([
+    ..handle('GET', '/api/discovery/matches', (r) {
+      if (r.query['role'] == 'traveler') {
+        return const FakeResponse(200, {
+          'state': 'no_active_items',
+          'groups': <Object>[],
+        });
+      }
+      return senderMatches([
         senderMatchGroup(5, [
           travelerCandidateFixture(101, name: 'Karim'),
           travelerCandidateFixture(102, name: 'Nadia'),
@@ -34,23 +38,8 @@ FakeBackend _longHome() {
           travelerCandidateFixture(105, name: 'Samir'),
         ]),
         senderMatchGroup(7, [travelerCandidateFixture(106, name: 'Yasmine')]),
-      ]),
-    )
-    ..on(
-      'GET',
-      '/api/discovery/trips',
-      discoveryPage([
-        for (var i = 1; i <= 6; i++) tripCardFixture(i, name: 'Traveler $i'),
-      ]),
-    )
-    ..on(
-      'GET',
-      '/api/discovery/people',
-      discoveryPage([
-        for (var i = 1; i <= 6; i++)
-          profileCardFixture(id: 'p-$i', name: 'Person $i', routes: routes),
-      ]),
-    )
+      ]);
+    })
     ..on(
       'GET',
       '/api/discovery/profile/me',
@@ -58,15 +47,16 @@ FakeBackend _longHome() {
     );
 }
 
-/// The reads Home makes, one route per section.
-const _sectionReads = [
-  '/api/discovery/matches',
-  '/api/discovery/trips',
-  '/api/discovery/people',
-  '/api/discovery/profile/me',
-  '/api/parcels',
-  '/api/deals',
-];
+/// The reads Home makes, and how many times each route is read on the first
+/// frame. Both sides of the matches read are sent for a member.
+const _sectionReads = <String, int>{
+  '/api/discovery/matches': 2,
+  '/api/discovery/profile/me': 1,
+  '/api/parcels': 1,
+  '/api/deals': 1,
+  '/api/journeys': 1,
+  '/api/matches': 1,
+};
 
 /// The page's own scroll view: the outermost vertical one. The card carousels
 /// scroll sideways and are not the page.
@@ -105,11 +95,11 @@ void main() {
     expect(anchor, findsOneWidget);
     final anchorTop = tester.getTopLeft(anchor).dy;
 
-    for (final path in _sectionReads) {
+    for (final entry in _sectionReads.entries) {
       expect(
-        backend.to('GET', path).length,
-        lessThanOrEqualTo(1),
-        reason: '$path is not read twice before anything scrolls',
+        backend.to('GET', entry.key),
+        hasLength(entry.value),
+        reason: '${entry.key} is read once before anything scrolls',
       );
     }
 
@@ -119,11 +109,11 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final path in _sectionReads) {
+    for (final entry in _sectionReads.entries) {
       expect(
-        backend.to('GET', path),
-        hasLength(1),
-        reason: '$path is not re-read when a section returns on screen',
+        backend.to('GET', entry.key),
+        hasLength(entry.value),
+        reason: '${entry.key} is not re-read when a section returns on screen',
       );
     }
     expect(tester.getTopLeft(anchor).dy, anchorTop);
@@ -140,17 +130,18 @@ void main() {
       device: DeviceProfile.android,
     );
     final before = {
-      for (final path in _sectionReads) path: backend.to('GET', path).length,
+      for (final path in _sectionReads.keys)
+        path: backend.to('GET', path).length,
     };
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 400));
     await tester.pumpAndSettle();
 
-    for (final path in _sectionReads) {
+    for (final entry in _sectionReads.entries) {
       expect(
-        backend.to('GET', path),
-        hasLength(before[path]! + 1),
-        reason: '$path is re-read exactly once by pull to refresh',
+        backend.to('GET', entry.key),
+        hasLength(before[entry.key]! + entry.value),
+        reason: '${entry.key} is re-read exactly once by pull to refresh',
       );
     }
   });

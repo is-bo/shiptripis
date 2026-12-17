@@ -17,7 +17,6 @@ import 'package:shiptrip/core/api/error_codes.dart';
 import 'package:shiptrip/core/live/live_updates.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/app/router.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/domain/notification.dart';
 import 'package:shiptrip/domain/offer.dart';
 import 'package:shiptrip/features/deliveries/deliveries_screen.dart';
@@ -107,7 +106,6 @@ Future<void> _pump(
   Widget screen,
   FakeBackend backend, {
   Locale locale = const Locale('en'),
-  RoleContext role = RoleContext.sender,
   DateTime Function()? now,
 }) => pumpDiscovery(
   tester,
@@ -115,7 +113,6 @@ Future<void> _pump(
   backend,
   locale: locale,
   device: _phone,
-  role: role,
   now: now ?? () => _now,
   extraRoutes: [marker(Routes.negotiation, '/matches/:id')],
 );
@@ -298,12 +295,7 @@ void main() {
         _offer(deadline: const Duration(hours: 5)),
         traveler: true,
       );
-      await _pump(
-        tester,
-        const NegotiationScreen(matchId: 77),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await _pump(tester, const NegotiationScreen(matchId: 77), backend);
       expect(find.textContaining('Answer by'), findsOneWidget);
       expect(find.text('Accept'), findsOneWidget);
     });
@@ -315,12 +307,7 @@ void main() {
         _offer(deadline: const Duration(minutes: 42)),
         traveler: true,
       );
-      await _pump(
-        tester,
-        const NegotiationScreen(matchId: 77),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await _pump(tester, const NegotiationScreen(matchId: 77), backend);
       expect(find.text('Answer within 42 minutes'), findsOneWidget);
     });
 
@@ -340,23 +327,13 @@ void main() {
         _offer(deadline: const Duration(seconds: 40)),
         traveler: true,
       );
-      await _pump(
-        tester,
-        const NegotiationScreen(matchId: 77),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await _pump(tester, const NegotiationScreen(matchId: 77), backend);
       expect(find.text('Answer within less than a minute'), findsOneWidget);
     });
 
     testWidgets('a proposal without a deadline shows no line', (tester) async {
       final backend = _negotiation(_offer(), traveler: true);
-      await _pump(
-        tester,
-        const NegotiationScreen(matchId: 77),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await _pump(tester, const NegotiationScreen(matchId: 77), backend);
       expect(find.textContaining('Answer by'), findsNothing);
       expect(find.textContaining('Answer within'), findsNothing);
       expect(find.text('Accept'), findsOneWidget);
@@ -374,7 +351,6 @@ void main() {
         tester,
         const NegotiationScreen(matchId: 77),
         backend,
-        role: RoleContext.traveler,
         now: () => now,
       );
       expect(find.text('Answer within 3 minutes'), findsOneWidget);
@@ -433,12 +409,7 @@ void main() {
         ),
         traveler: true,
       );
-      await _pump(
-        tester,
-        const NegotiationScreen(matchId: 77),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await _pump(tester, const NegotiationScreen(matchId: 77), backend);
 
       expect(find.text('This proposal expired'), findsOneWidget);
       expect(find.textContaining('Other parcels may fit'), findsOneWidget);
@@ -472,12 +443,7 @@ void main() {
             'expires_at': _at(const Duration(minutes: -1)),
           });
         });
-      await _pump(
-        tester,
-        const NegotiationScreen(matchId: 77),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await _pump(tester, const NegotiationScreen(matchId: 77), backend);
 
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
@@ -496,12 +462,7 @@ void main() {
         _offer(deadline: const Duration(minutes: 42)),
         traveler: true,
       );
-      await _pump(
-        tester,
-        const DeliveriesScreen(),
-        backend,
-        role: RoleContext.traveler,
-      );
+      await _pump(tester, const DeliveriesScreen(), backend);
       expect(find.text('Answer within 42 minutes'), findsOneWidget);
       expect(find.text('Your move'), findsWidgets);
     });
@@ -640,7 +601,6 @@ void main() {
         tester,
         const BrowseRequestsScreen(focusRequestId: 31, carryJourneyId: 4),
         backend,
-        role: RoleContext.traveler,
       );
 
       expect(find.text('Passport photos'), findsWidgets);
@@ -670,7 +630,6 @@ void main() {
         tester,
         const BrowseRequestsScreen(focusRequestId: 31, carryJourneyId: 3),
         backend,
-        role: RoleContext.traveler,
       );
 
       expect(find.text('I can carry this'), findsOneWidget);
@@ -686,7 +645,6 @@ void main() {
         tester,
         const BrowseRequestsScreen(focusRequestId: 31, carryJourneyId: 3),
         backend,
-        role: RoleContext.traveler,
       );
 
       expect(find.text('This parcel is no longer open'), findsOneWidget);
@@ -712,7 +670,6 @@ void main() {
         tester,
         const BrowseRequestsScreen(focusRequestId: 31, carryJourneyId: 3),
         backend,
-        role: RoleContext.traveler,
       );
 
       await tester.tap(find.text('I can carry this'));
@@ -730,7 +687,6 @@ void main() {
         tester,
         const BrowseRequestsScreen(focusRequestId: 31, carryJourneyId: 99),
         backend,
-        role: RoleContext.traveler,
       );
       expect(find.textContaining('Suggested for your trip'), findsNothing);
       await tester.tap(find.text('I can carry this'));
@@ -758,7 +714,6 @@ void main() {
             const NegotiationScreen(matchId: 77),
             backend,
             locale: Locale(code),
-            role: RoleContext.traveler,
           );
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox.shrink());

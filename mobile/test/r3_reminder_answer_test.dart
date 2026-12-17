@@ -25,7 +25,6 @@ import 'package:shiptrip/core/format/locale_formats.dart';
 import 'package:shiptrip/core/push/push_coordinator.dart';
 import 'package:shiptrip/core/push/push_messaging.dart';
 import 'package:shiptrip/core/push/reminder_notifications.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/domain/progress.dart';
 import 'package:shiptrip/domain/transport_mode.dart';
 import 'package:shiptrip/features/journeys/journey_detail_screen.dart';
@@ -196,7 +195,6 @@ Future<void> _pumpReminder(
     askLate: askLate,
   ),
   backend,
-  role: RoleContext.traveler,
   device: _tall,
 );
 

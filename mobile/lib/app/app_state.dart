@@ -1028,22 +1028,59 @@ enum AttentionReason {
 
   /// The rating window is open and this user has not rated.
   ratingOpen,
+
+  /// A delivery has a problem or dispute open.
+  openIssue,
+
+  /// A posted request is waiting for its posting payment.
+  postingPayment,
+
+  /// An open request passed its deadline with no traveler.
+  deadlinePassed,
+
+  /// The member has a journey and has not passed identity verification.
+  kycRequired,
+
+  /// A traveler has a travel-progress question to answer.
+  progressQuestion,
 }
 
 @immutable
 class AttentionItem {
   const AttentionItem({
     required this.reason,
-    required this.dealId,
+    this.dealId,
     this.matchId,
     this.requestId,
+    this.question,
   });
 
   final AttentionReason reason;
   final int? dealId;
   final int? matchId;
   final int? requestId;
+
+  /// The travel-progress question, when [reason] is
+  /// [AttentionReason.progressQuestion].
+  final PendingProgressQuestion? question;
 }
+
+/// Payments and handovers first, ratings last.
+int _attentionUrgency(AttentionReason reason) => switch (reason) {
+  AttentionReason.deadlinePassed ||
+  AttentionReason.postingPayment ||
+  AttentionReason.fundingRequired => 0,
+  AttentionReason.recipientRequired ||
+  AttentionReason.revealPickupCode ||
+  AttentionReason.submitPickupCode ||
+  AttentionReason.revealDeliveryCode ||
+  AttentionReason.submitDeliveryCode ||
+  AttentionReason.openIssue => 1,
+  AttentionReason.offerAwaitingYou ||
+  AttentionReason.progressQuestion ||
+  AttentionReason.kycRequired => 2,
+  AttentionReason.ratingOpen => 3,
+};
 
 /// Everything currently waiting on this user, assembled from server booleans.
 ///
@@ -1053,10 +1090,15 @@ class AttentionItem {
 /// detail per Deal on every Home load (K5); nothing here decides anything the
 /// server did not state.
 final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
-  // The id is all this reads, so a profile refresh — every resume — does not
-  // rebuild the list and everything that shows it (K5).
-  final accountId = _watchAccountId(ref);
-  if (accountId == null) return const [];
+  // Only the id and verification flag: a profile refresh that changes
+  // neither left this list alone (K5).
+  final account = ref.watch(
+    accountProvider.select(
+      (account) => account == null ? null : (account.id, account.isKycVerified),
+    ),
+  );
+  if (account == null) return const [];
+  final (accountId, isKycVerified) = account;
 
   final items = <AttentionItem>[];
 
@@ -1075,6 +1117,15 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
 
   for (final deal in ref.watch(currentDealsProvider).value ?? const []) {
     final isSender = deal.isSender(accountId);
+
+    if (deal.openIssue ||
+        deal.hasActiveDispute ||
+        deal.status == DealStatus.disputed) {
+      items.add(
+        AttentionItem(reason: AttentionReason.openIssue, dealId: deal.id),
+      );
+      continue;
+    }
 
     if (deal.status.needsFunding && isSender) {
       items.add(
@@ -1123,7 +1174,48 @@ final attentionProvider = Provider.autoDispose<List<AttentionItem>>((ref) {
     }
   }
 
-  return items;
+  for (final request in ref.watch(myRequestsProvider).value ?? const []) {
+    if (request.status == RequestStatus.awaitingDeposit) {
+      items.add(
+        AttentionItem(
+          reason: AttentionReason.postingPayment,
+          requestId: request.id,
+        ),
+      );
+      continue;
+    }
+    if (request.deadlinePassed) {
+      items.add(
+        AttentionItem(
+          reason: AttentionReason.deadlinePassed,
+          requestId: request.id,
+        ),
+      );
+    }
+  }
+
+  final journeys = ref.watch(myJourneysProvider).value ?? const [];
+  if (!isKycVerified && journeys.any((j) => !j.status.isFinished)) {
+    items.add(const AttentionItem(reason: AttentionReason.kycRequired));
+  }
+
+  for (final question in ref.watch(pendingProgressProvider)) {
+    items.add(
+      AttentionItem(
+        reason: AttentionReason.progressQuestion,
+        question: question,
+      ),
+    );
+  }
+
+  final ordered = [for (var i = 0; i < items.length; i++) (i, items[i])]
+    ..sort((a, b) {
+      final rank = _attentionUrgency(
+        a.$2.reason,
+      ).compareTo(_attentionUrgency(b.$2.reason));
+      return rank != 0 ? rank : a.$1.compareTo(b.$1);
+    });
+  return [for (final entry in ordered) entry.$2];
 });
 
 // ---------------------------------------------------------------------------
