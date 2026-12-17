@@ -441,8 +441,8 @@ class ProposalTarget {
   final int endLegId;
 }
 
-/// One side of a [RouteDifference]: the trip's own stop the parcel would move
-/// to, and the straight-line gap between the two cities.
+/// One side of a [RouteDifference]: the trip's own stop the parcel moves to,
+/// and the straight-line gap between the two cities.
 class RouteDifferenceSide {
   const RouteDifferenceSide({required this.place, required this.distanceKm});
 
@@ -544,7 +544,7 @@ class TravelerCandidate {
   /// server's order of importance. Empty on a direct fit.
   final List<String> differences;
 
-  /// The stops the parcel would move to, for the city differences.
+  /// The stops the parcel changes to, for the city differences.
   final RouteDifference? routeDifference;
 
   /// The sender's parcel fields that make this trip a direct fit, sent back
