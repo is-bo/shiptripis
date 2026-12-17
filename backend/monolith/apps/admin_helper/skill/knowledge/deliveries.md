@@ -6,16 +6,16 @@ Related files: pricing.md, money.md, problems-and-disputes.md, trips-and-matchin
 Words used here: the sender posts a parcel request. The traveler carries it on a journey. A "deal" is created when a proposal is accepted. The recipient is the person who receives the parcel; they need no account.
 
 ## What are the steps of a delivery, start to finish?
-1. Sender posts a parcel request (status `open`, or `awaiting_deposit` first if a posting deposit is required).
-2. Sender proposes a price to a traveler (the sender always proposes first). Traveler accepts, declines, or counters.
-3. When an offer is accepted a deal is created (`payment_required`) and the traveler's space is reserved for a payment grace period.
-4. Sender pays. Deal becomes `funded`. Exact addresses are revealed to the traveler. Sender gets a pickup code.
+1. Sender posts a parcel request. The server fixes the price; the request stays `awaiting_deposit` (shown "Payment needed") until the sender pays the whole amount, then becomes `open`.
+2. Sender asks a traveler to carry the parcel at that fixed price (the sender always proposes first). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
+3. When the traveler accepts, a deal is created and the posting payment is credited to it. Without a Boost the deal is funded at once. A Boost added after publishing is paid with its commission at acceptance, and the deal waits `payment_required` for that balance during the payment grace period.
+4. The deal is `funded`. Exact addresses are revealed to the traveler. Sender gets a pickup code.
 5. Sender records the recipient (name and email). Deal becomes `pickup_ready`.
 6. At pickup the traveler types the sender's pickup code. Deal becomes `in_transit`. A 30-minute safety wait starts.
 7. After 30 minutes the delivery code is released: the recipient is emailed it, the sender can see it. Deal becomes `delivery_ready`.
 8. At handover the recipient tells the traveler the code and the traveler types it. Deal becomes `delivery_confirmed`, then `protection_window` (48 hours).
 9. If nobody disputes, the protection window ends and the deal becomes `completed`; the traveler's payout becomes eligible (see money.md).
-<!-- src: backend/monolith/apps/deals/lifecycle.py, handover/services.py, matching/v1_services.py -->
+<!-- src: backend/monolith/apps/deals/lifecycle.py, handover/services.py, matching/v1_services.py, finance/services.py -->
 
 ## How does a sender create a parcel request? What is required?
 Every request needs all of these (the server refuses otherwise):
@@ -23,7 +23,7 @@ Every request needs all of these (the server refuses otherwise):
 - Ready window start and end (start before end), and a deadline (at or after the window end, and in the future). Errors: "Ready window end must be after its start.", "Deadline must be at or after the ready window end.", "Deadline must be in the future."
 - Weight: 0.01 to 100 kg, except for documents (see below).
 - Declared value: 0 to 100,000,000 EUR cents.
-- Sender's proposed reward for the traveler: 1 to 100,000,000 EUR cents. It is only the sender's intent, not a price; the agreed price is on the offer.
+- Fixed price: the server computes the traveler's reward for the parcel's route, weight, size and dates and adds Wassla's fee. The sender sends no reward and cannot choose the price; a reward field in the create call is refused as an unknown field.
 - Title (max 160 characters), category (documents, box (`small_box`), electronics, clothing, other). The title is the app's "What's inside?" line.
 - Documents (category `documents`) need no weight, no size and no description. The server refuses a weight (`documents_have_no_weight`) or any size (`documents_have_no_dimensions`) sent with documents, and stores the 0.5 kg pricing step itself as the weight. That stored 0.5 kg prices the request and counts against the traveler's space; the apps show "Documents" instead of a weight.
 - A box (`small_box`) or electronics must state its size: without length, width and height the create call is refused with `dimensions_required` ("A box or electronics needs its size: length, width and height."). Clothing and other may leave the size empty. The description is optional for every category (owner decision, 2026-12-02).
@@ -33,11 +33,11 @@ Size and other options:
 - Length, width, height: 0.01 to 500 cm each, all three or none. Required for a box and electronics, optional for clothing and other. Partial set refusal: "Enter length, width and height together, or leave all three empty."
 - Description (max 2000, optional), handling notes (max 2000), fragile flag.
 - Preferred pickup/drop-off point (a saved location of the sender, inside the chosen place).
-- Boost (extra reward, see pricing.md).
+- Boost: added only after publishing, never in the create call (see pricing.md).
 - Target traveler: makes the request private to one traveler (a sender cannot target themselves). A targeted request stays private to its sender and target. Parcel details and photos share one rule. The sender and travelers with a negotiation or deal keep access, including after closure. Other members need a visible listing or a request addressed to them. A block in either direction or a staff hide prevents that access ("This request is not available.").
-- Posting deposit amount (otherwise the server recommends one).
+- Posting payment: the whole fixed price is paid before the request is published. There is no deposit amount for the sender to choose.
 Not allowed: extra unknown fields ("This field is not accepted by the V1 delivery contract.").
-<!-- src: backend/monolith/apps/parcels/serializers.py, parcels/views.py -->
+<!-- src: backend/monolith/apps/parcels/serializers.py, parcels/views.py, matching/posting_pricing.py -->
 
 ## Which items are prohibited?
 - The server has no list of prohibited items and does not check contents. The control is the sender's five declarations ("no prohibited goods", "item is legal", "customs responsibilities understood" and the others above). Item categories are only the five above.
@@ -45,51 +45,58 @@ Not allowed: extra unknown fields ("This field is not accepted by the V1 deliver
 - The public website has a draft "Prohibited items & acceptable use" page (marked "Review required before launch"). Never send: weapons, explosives, ammunition or items meant to harm people; illegal drugs, controlled substances or counterfeit goods; live animals, human remains, biological or hazardous materials; stolen goods, cash equivalents, or items meant to evade customs or sanctions; anything banned by the law of the departure, transit or arrival country, or by the airline, carrier or airport.
 <!-- src: backend/monolith/apps/parcels/serializers.py, mobile/lib/features/requests/request_create_screen.dart, l10n/app_en.arb, web/prohibited-items.html -->
 
-## Is there a minimum reward? What if the sender picks too little?
-Yes. The reward may be above or below the recommended price, but never below the platform minimum for that route and weight. If lower, the create call is refused (HTTP 400) with code `price_below_minimum` ("The reward is below the minimum for this request."), the `minimum_reward_eur_cents` and the `recommended_reward_eur_cents`. The app shows "Offer must be at least {amount}". The minimum and recommendation are calculated in pricing.md. The app shows a price quote before posting.
-<!-- src: backend/monolith/apps/parcels/views.py, parcels/urls.py (parcels/pricing-quote) -->
+## How is the price set when posting?
+The server fixes one price and the sender cannot change it. The traveler's reward is the formula's suggested price for the parcel's route, weight, size and dates: Wassla's minimum (chargeable weight and straight-line distance between the pickup and delivery places) times the console's fixed price multiplier, plus the short-deadline urgency amount, rounded up to €0.50. Wassla's fee is added on top at the commission rate. The sender sees the price, fee and total before posting (`POST /api/parcels/pricing-quote`); the app does no arithmetic. There is no sender-chosen reward and no minimum band. The price is frozen on the posting payment and never recomputed. Details and worked examples: pricing.md.
+<!-- src: backend/monolith/apps/matching/posting_pricing.py, parcels/views.py, parcels/urls.py (parcels/pricing-quote) -->
 
 ## What are the parcel request statuses?
 | Status | Meaning |
 |---|---|
-| `awaiting_deposit` | Created but the posting deposit is not paid. Not visible to travelers, cannot be proposed on. |
+| `awaiting_deposit` | Created and waiting for the full posting payment (shown "Payment needed"). Not visible to travelers, cannot be proposed on. |
 | `open` | Published. Travelers can see it and the sender can propose. |
-| `matched` | An offer was accepted; waiting for payment or pickup. |
+| `matched` | An offer was accepted; the deal is funded at acceptance or waits for a Boost payment, and is not yet picked up. |
 | `in_transit` | Parcel picked up. |
 | `delivered` | Delivery confirmed (protection window). |
 | `completed` | Deal completed. |
 | `cancelled` | Cancelled by the sender, or the deal was cancelled/refunded after funding. |
-| `expired` | Nobody took it before the deadline (see below). |
+| `expired` | Nobody took it by the deadline and the sender chose nothing within 7 days; refunded in full (see below). |
 The status shown is worked out from the latest deal: no deal = the request's own status; deal `payment_required`, `funded`, `pickup_ready`, `payment_failed` or `disputed` before pickup = `matched`; `picked_up`, `in_transit`, `delivery_ready` (or pickup confirmed) = `in_transit`; `delivery_confirmed`, `protection_window` (or delivery confirmed) = `delivered`; `completed` = `completed`; `cancelled`, `expired`, `refunded`, `partially_refunded` = `cancelled`. Exception: a deal that was cancelled or expired BEFORE funding (and before pickup) sends the request back to `open`. A request already stored as `cancelled` or `expired` stays so.
 <!-- src: backend/monolith/apps/parcels/lifecycle.py, parcels/models.py -->
 
-## Is a posting deposit needed?
-It depends on the payment setting "timing mode" (`payments.timing_mode`, no console form). The seeded default is `posting_deposit`: the request starts as `awaiting_deposit` and becomes `open` only after a confirmed payment (the app never decides that itself). The other mode, `after_acceptance`, needs no deposit (app: "No deposit needed"). Recommended deposit: 10% of the recommended sender total, kept between EUR 3.00 and EUR 7.00; the sender may choose from EUR 3.00 up to the whole amount owed. The console Settings card "Commission, deposit and floors" has "Posting deposit (%)", "Minimum posting deposit (€)", "Maximum posting deposit (€)" (admins can change them). An accepted deal can use the deposit when the traveler accepts its currency. A deposit paid in another currency still lets the traveler accept: it pays only Wassla's fee (up to the deal's platform total), the traveler is paid in full on their own rail, and the unused part is refunded when the deal is funded. If the request ends unmatched or is cancelled, the deposit is refunded. See money.md and pricing.md.
-<!-- src: backend/monolith/apps/core/migrations/0006_seed_phase4_business_settings.py, finance/policy.py, finance/jobs.py -->
+## How does the posting payment work?
+Every request is paid in full before it is published. There is no deposit and no deposit setting: no percentage, floor, ceiling, chosen amount or payment timing mode on the console.
+- Creating a request always starts it at `awaiting_deposit` (shown "Payment needed") with one posting payment order for the whole fixed total (traveler reward + Wassla fee). The purpose and status keep the names `posting_deposit` and `awaiting_deposit`, shown in the console as "Posting payment" and "Payment needed".
+- Paying it publishes the request (`open`). The provider's confirmation does that on the server; the app never decides it itself. The sender cannot choose another amount.
+- At acceptance the posting payment is credited to the deal balance. Without a Boost the deal is funded at once. A Boost is added only after publishing and is paid with its commission at acceptance on the same rail and frozen rate as the posting payment.
+- A traveler can carry the parcel only if they can be paid in the currency the sender paid in (`payment_currency_not_accepted` otherwise).
+- If the sender cancels before acceptance, or nobody accepts by the deadline and the sender cancels (or chooses nothing for 7 days), the posting payment is refunded in full, Wassla's fee included. A card refund is automatic; a Chargily refund waits in the staff refund queue. See money.md and pricing.md.
+<!-- src: backend/monolith/apps/finance/services.py ensure_posting_deposit_order/_publish_request_after_deposit, finance/jobs.py, finance/models.py -->
 
 ## When does a request expire?
 A request is listed to travelers only while its deadline is in the future, it is `open`, has no active deal and is not targeted at one traveler. A request whose ready window has passed stays listed until the deadline, because its sender can still change the dates (see "Can the sender change a parcel request?").
-- Expiry is done by the "Deposit expiry refund" background job. It is scheduled when the posting deposit is paid and the request is published, to run at the request's deadline plus the deposit expiry grace (seeded 0 seconds). It marks a still-`open` request `expired`, refunds the deposit in full (refund reason "Request expired unmatched") and ends its Boost.
-- A request that found a traveler is not expired; its deposit is credited, not refunded (only the part the deal did not need is returned, when the deal is funded).
-- In the `after_acceptance` mode (no deposit) no such job is scheduled, and the code has no other job that marks a request `expired`. Such a request just stops being listed once its deadline passes.
-<!-- src: backend/monolith/apps/discovery/listings.py, finance/services.py _publish_request_after_deposit, finance/jobs.py handle_deposit_expiry_refund -->
+- At the deadline of an open request with no deal, the "Deadline check and refund" background job (`deposit_expiry_refund`) tells the sender once per deadline: "No traveler by your deadline. Extend it, or get a full refund." (`parcel_deadline_passed`, with `auto_refund_at`). The request stays the sender's to decide for 7 days (`EXPIRED_REQUEST_CHOICE_WINDOW`, fixed in code). Travelers cannot match it in the meantime because its deadline has passed.
+- Extend: the sender sets a new deadline (and pickup window if needed) through the usual parcel update. The request is open again at the same paid price; pending proposals made on the old dates are withdrawn and the deadline check moves to the new deadline.
+- Full refund: the sender cancels; the posting payment is refunded in full, fee included (the usual cancel path: card refunds automatic, dinar refunds in the staff queue).
+- With no choice after 7 days, the job marks the request `expired`, refunds the posting payment in full automatically (refund reason `deposit_expiry`, shown "Request expired unmatched") and ends its unpaid Boost.
+- A request that found a traveler is not expired; its posting payment is credited, not refunded. The deal carries the posting price exactly, so nothing is left over today.
+<!-- src: backend/monolith/apps/discovery/listings.py, finance/services.py _publish_request_after_deposit, finance/jobs.py handle_deposit_expiry_refund, parcels/services.py update_delivery_request -->
 
 ## Can the sender cancel a parcel request?
-- Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its deposit credit was already handed back, so the deposit is refunded in full).
-- Pending proposals on it are withdrawn and the negotiations cancelled. The deposit (if paid) is refunded in full and the order cancelled. Any unpaid Boost ends.
+- Only the sender, only while `open` or `awaiting_deposit`, and only if the request has no live deal (an unpaid deal that expired or was cancelled does not block it: its posting payment credit was handed back, so the posting payment is refunded in full).
+- Pending proposals on it are withdrawn and the negotiations cancelled. The posting payment (if paid) is refunded in full, Wassla's fee included, and the order cancelled. Any unpaid Boost ends. On an open request this is also the full refund the sender chooses when the deadline has passed.
 - Errors: "Only the sender can cancel." (403); "A request with a Deal must use the Deal cancellation workflow." (409); "Cannot cancel a parcel in status '<status>'." (409).
 <!-- src: backend/monolith/apps/parcels/services.py -->
 
 ## Can the sender change a parcel request?
-- Yes: the pickup city, the delivery city, the ready window and the deadline. Only the sender, with a confirmed email, while the request is `open` and has no live deal (an unpaid deal that expired or was cancelled does not block it). The app offers it from a partial match on Find Travelers ("Change delivery to Constantine", "Change my parcel's dates"), with the exact values that make that trip fit; the sender confirms on a sheet that shows before and after.
-- Fields not sent keep their value. The result must pass the posting rules: a city or airport the matching catalogue can place, two different cities, window start before its end, end not after the deadline, deadline in the future.
-- What happens: a changed city removes the preferred meeting point chosen in the old city. The sender's pending proposals on the request are withdrawn and their negotiations cancelled (reason `parcel_updated`, both people are told). A new deadline also moves the end of the Boost ranking. The reward, deposit, Boost amount, tracking number and codes do not change. The reward is not re-checked against the new route's minimum here; the minimum applies when the sender proposes.
+- Only the ready window start and end and the deadline. The pickup city, delivery city, weight and size cannot be changed: the fixed price depends on the route, weight and size, so for those the sender cancels and posts a new request. Only the sender, with a confirmed email, while the request is `open` and has no live deal (an unpaid deal that expired or was cancelled does not block it). The app offers date changes from a partial match on Find Travelers ("Change my parcel's dates"), with the exact values that make that trip fit; the sender confirms on a sheet that shows before and after.
+- Fields not sent keep their value. The result must pass the posting rules: window start before its end, end not after the deadline, deadline in the future.
+- What happens: the sender's pending proposals on the request are withdrawn and their negotiations cancelled (reason `parcel_updated`, both people are told). A new deadline also moves the end of the Boost ranking and the deadline check; a past deadline can be extended this way and reopens the request at the same paid price. The price, Boost amount, tracking number and codes do not change.
 - Route alerts and trip-fit alerts are not sent again after a change.
-- Errors: `parcel_update_forbidden` "Only the sender can update this request." (403); `parcel_has_deal` (409); `parcel_not_updatable` "Cannot update a parcel in status '<status>'." (409, with the status); field errors (400) as when posting.
+- Errors: `parcel_update_forbidden` "Only the sender can update this request." (403); `parcel_has_deal` (409); `parcel_not_updatable` "Cannot update a parcel in status '<status>'." (409, with the status); `pickup_place_id` or `delivery_place_id` refused (400); field errors as when posting.
 <!-- src: backend/monolith/apps/parcels/services.py, parcels/views.py, parcels/serializers.py -->
 
 ## What is "I can carry this"?
-A traveler tells a sender that one of the traveler's journeys could carry that request. The server checks the journey with the same engine as Find Travelers: a direct fit, or a partial match the sender could reach by changing one city or the dates (the answer lists those `differences`, and the app tells the traveler the sender will need to change their parcel first). A request aimed at this traveler can be answered too. It creates no offer, no price, no reservation; the sender gets one notification ("A traveler is interested in carrying your parcel") and still proposes first.
+A traveler tells a sender that one of the traveler's journeys could carry that request. The server checks the journey with the same engine as Find Travelers: a direct fit, or a same-route date difference the sender could reach by changing the dates (the answer lists those `differences`, and the app tells the traveler the sender will need to change their parcel first). A request aimed at this traveler can be answered too. It creates no offer, no price, no reservation; the sender gets one notification ("A traveler is interested in carrying your parcel") and still proposes first.
 - Limit: 10 signals per traveler per rolling 24 hours (setting: Marketplace features, "I can carry this signals per traveler per day", 1 to 100).
 - Repeating a signal for the same request and journey returns the existing one.
 - Refusals: "This request is no longer open." (404), "Choose one of your own journeys." (404), "This journey cannot carry this request." (409), "You have reached today's limit. Try again tomorrow." (429), "Browsing requests is not available right now." (listings switched off).
@@ -97,40 +104,40 @@ A traveler tells a sender that one of the traveler's journeys could carry that r
 <!-- src: backend/monolith/apps/discovery/interest.py, core/marketplace_policy.py, discovery/alerts.py -->
 
 ## How does a proposal work? Who proposes first?
-- The sender proposes first, to a specific traveler's journey, with a reward in EUR cents. The traveler cannot start a negotiation.
-- The other side (not the proposer) can accept, decline or counter (the app's button is "Propose another price"). Counter creates a new offer with a new price, never a message; the old one becomes `countered`. The proposer can withdraw while it is pending.
-- While payout profiles are on, a traveler who has not chosen a payout currency cannot counter, and no offer can be accepted for them by either side: refusal `payout_preference_required`. Only the currency is needed (Profile > Payout methods); bank details can come later. The sender's proposals are never refused for it.
-- Only one pending offer per negotiation. A negotiation ("match") is `pending` until an offer is accepted, declined, withdrawn or expires.
-- While an offer waits, the sender cannot send a second one to the same trip for the same parcel (`offer_already_pending`, with the match id). They can raise that offer instead: a raise must be strictly higher (`offer_not_higher`), stays in the same negotiation, makes the old offer `superseded` and tells the traveler once.
-- After a traveler declines, the sender may offer that trip again only with a strictly higher amount than the declined one, and at most 2 traveler declines per parcel and trip (`traveler_declined` after the second). When declining, the traveler can tick "No more offers for this parcel", which blocks further offers from this parcel to that trip at once.
-- A different trip or a different parcel starts fresh. A withdrawn or expired offer leaves no restriction; only declines of sender offers count (a sender declining the traveler's counter does not).
-- Checks at proposing: request is `open`; journey is active or in progress and not paused; the traveler is not the sender; a targeted request only accepts its target traveler; the journey must truly be compatible (route, timing, capacity); a partial match from Find Travelers cannot be proposed to until the sender changes the parcel to fit it. Boost cannot bypass compatibility. Price below minimum is refused (`reward_below_minimum`, with the minimum).
-- Offer statuses: `pending`, `countered`, `superseded`, `accepted`, `declined`, `withdrawn`, `expired`.
-- Common refusals: "Only the request sender may propose first.", "A sender cannot propose to their own journey.", "The delivery request is not open.", "The journey is not active.", "This private delivery request targets a different traveler.", "The proposer cannot accept their own offer.", "The offer is no longer pending."
+- The sender proposes first, to a specific traveler's journey, at the request's fixed price; the proposal carries no reward. The traveler cannot start a negotiation or name a price.
+- The traveler accepts or declines. There are no counter-offers and no raises. A decline closes that parcel for that trip (`traveler_declined`): the sender cannot propose the same parcel to the same trip again. Another trip or another parcel starts fresh.
+- While payout profiles are on, a traveler who has not chosen a payout currency cannot accept (`payout_preference_required`). Only the currency is needed (Profile > Payout methods); bank details can come later. The sender's proposals are never refused for it.
+- A traveler whose payout methods are all in another currency than the sender paid cannot be proposed to or accept (`payment_currency_not_accepted`). They must choose a payout currency matching what the sender paid in.
+- Only one pending offer per negotiation. A negotiation ("match") is `pending` until an offer is accepted, declined, withdrawn or expires. The proposer can withdraw while it is pending.
+- While an offer waits, the sender cannot send a second one to the same trip for the same parcel (`offer_already_pending`, with the match id).
+- A withdrawn or expired offer leaves no restriction.
+- Checks at proposing: request is `open` (with its posting payment paid); journey is active or in progress and not paused; the traveler is not the sender; a targeted request only accepts its target traveler; the traveler can be paid in the currency the sender paid in; the journey must truly be compatible (route, timing, capacity); a partial match from Find Travelers cannot be proposed to until the sender changes the dates to fit it (the route cannot be changed). Boost cannot bypass compatibility.
+- Offer statuses: `pending`, `accepted`, `declined`, `withdrawn`, `expired`. Old offers from before the fixed price may still show `countered` or `superseded`.
+- Common refusals: "Only the request sender may propose first.", "A sender cannot propose to their own journey.", "The delivery request is not open.", "The journey is not active.", "This private delivery request targets a different traveler.", "The proposer cannot accept their own offer.", "The offer is no longer pending.", `traveler_declined`, `payment_currency_not_accepted`.
 <!-- src: backend/monolith/apps/matching/v1_services.py, matching/views.py, matching/models.py -->
 
 ## What is the proposal deadline?
-- Each proposal and counter-proposal has a response deadline: the time it was sent plus 6 hours, or the pickup time of that match if that is sooner.
+- Each proposal has a response deadline: the time it was sent plus 6 hours, or the pickup time of that match if that is sooner.
 - One reminder goes to the person who must answer, 1 hour before the deadline (not sent if that moment is not after the offer was sent).
-- From the deadline on, the offer cannot be accepted, countered, declined or withdrawn: refusal `offer_expired` ("The response deadline of this offer has passed."), even before the background job runs. The job then sets it `expired` and ends the negotiation like a decline; the request stays open so the sender can propose to someone else. Expiry reserves nothing, charges nothing and creates no reliability mark.
-- Settings (console Settings, "Marketplace features"): "Give proposals a response deadline" (on by default), "Hours to answer a proposal" (default 6, 1 to 168), "Remind the person who must answer, hours before the deadline" (default 1; 0 = none; must be smaller than the hours). Applies to proposals sent from then on; an existing offer keeps its deadline. With the switch off new proposals have no deadline.
+- From the deadline on, the offer cannot be accepted, declined or withdrawn: refusal `offer_expired` ("The response deadline of this offer has passed."), even before the background job runs. The job then sets it `expired` and ends the negotiation; the request stays open so the sender can propose to someone else. Expiry reserves nothing, charges nothing and creates no reliability mark.
+- Settings (console Settings, "Discovery, routes and proposals", eyebrow "Marketplace features"): "Give proposals a response deadline" (on by default), "Hours to answer a proposal" (default 6, 1 to 168), "Remind the person who must answer, hours before the deadline" (default 1; 0 = none; must be smaller than the hours). Applies to proposals sent from then on; an existing offer keeps its deadline. With the switch off new proposals have no deadline.
 <!-- src: backend/monolith/apps/matching/offer_deadlines.py, core/marketplace_policy.py, admin_panel/console_forms.py -->
 
 ## What happens when an offer is accepted?
-- Either party except the proposer accepts. The server rechecks compatibility, capacity (weight, volume, parcel count on every leg) and that the request is still open.
+- Only the other party may accept. The server rechecks compatibility, capacity (weight, volume, parcel count on every leg), that the request is still open, and that the traveler can be paid in the currency the sender paid in (`payment_currency_not_accepted`).
 - If a Boost is included, the acceptor must confirm the total; if it changed they get `offer_economics_changed` and must review again.
-- A deal is created with status `payment_required`. Prices, commission and Boost are frozen on the deal. Space on the traveler's legs is reserved for the payment grace period (seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form). The balance to pay is created after applying posting deposit credit; a deposit captured in another currency pays only Wassla's fee, and the rest of it is refunded once the deal is funded.
+- A deal is created with the frozen terms: the fixed reward and fee from the posting payment, plus any Boost. The balance order is credited with the posting payment. Without a Boost the balance is fully covered and the deal moves to `funded` at once. With a Boost, only the Boost and its commission remain to pay and the deal waits `payment_required`; space on the traveler's legs is reserved for the payment grace period (seeded 3600 seconds = 1 hour, stored setting `reservation.payment_grace_seconds`, shown read-only in Settings; no console form).
 - Offer becomes `accepted`, negotiation `accepted`, request `matched`. Competing pending offers on the same request are expired.
 - Accepting the same offer again returns the existing deal.
-- Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`, `payout_preference_required` (the traveler has no payout currency yet) and `payout_profiles_disabled`. A posting deposit paid in another currency does not refuse the acceptance: it credits only Wassla's fee. Nothing is created or moved on a refusal; the sender can choose another traveler or cancel for a full deposit refund.
-<!-- src: backend/monolith/apps/matching/v1_services.py, finance/payout_snapshots.py, core/migrations/0006_seed_phase4_business_settings.py -->
+- Other refusals: `request_already_matched`, `journey_not_active`, `capacity_exceeded`, `incompatible_candidate`, `payout_preference_required` (the traveler has no payout currency yet), `payment_currency_not_accepted` and `payout_profiles_disabled`. Nothing is created or moved on a refusal; the sender can choose another traveler or cancel for a full posting payment refund.
+<!-- src: backend/monolith/apps/matching/v1_services.py, finance/payout_snapshots.py, finance/services.py -->
 
 ## What are all the deal statuses and what do they mean?
 | Status | Meaning |
 |---|---|
 | `offer_accepted` | Exists in the list but new deals start at `payment_required`. |
-| `payment_required` | Waiting for the sender's payment; space reserved. |
-| `funded` | Paid in full. Waiting for the sender to record the recipient. |
+| `payment_required` | Waiting for the sender's payment; space reserved. With the fixed price, only a Boost and its commission can be owed here (or the difference after a staff refund of part of the posting payment). |
+| `funded` | Paid in full. At acceptance when there is no Boost; after the Boost balance otherwise. Waiting for the sender to record the recipient. |
 | `pickup_ready` | Recipient recorded; traveler may confirm pickup. |
 | `picked_up` | Pickup code accepted (passes straight on to `in_transit`). |
 | `in_transit` | Traveler carries the parcel; delivery code still locked. |
@@ -148,7 +155,7 @@ Only one active deal can exist per request at a time. For lists the server group
 <!-- src: backend/monolith/apps/deals/models.py, deals/activity.py, deals/lifecycle.py -->
 
 ## What happens if the sender does not pay in time?
-The reservation lasts the payment grace period (seed 1 hour). A background job and a sweep then release it: deal `expired`, negotiation `expired`, space freed, the balance order closed, request back to `open` (its unpaid Boost comes back with it). A payment that arrives after this is recorded and refunded; it does not revive the deal.
+The reservation lasts the payment grace period (seed 1 hour). It applies to a balance left after acceptance (a Boost and its commission). A background job and a sweep then release it: deal `expired`, negotiation `expired`, space freed, the balance order closed, request back to `open` (its posting payment credit is handed back and its unpaid Boost comes back with it). A payment that arrives after this is recorded and refunded; it does not revive the deal.
 Before paying, either party can cancel: the deal becomes `cancelled`, space freed, request back to `open`, free of charge.
 <!-- src: backend/monolith/apps/deals/services.py, finance/jobs.py -->
 
@@ -216,7 +223,7 @@ Allowed only for the sender or the traveler, only while `funded` or `pickup_read
 | Sender cancels after declining the traveler's new times | Treated as a traveler cancellation: full refund, no compensation. |
 Worked example: base reward EUR 20.00, sender cancels 5 hours before pickup: 25% = EUR 5.00 to the traveler, Wassla keeps its EUR 5.00 base fee (25% of the reward), the sender gets back the remaining EUR 15.00. If reward was EUR 200: 25% = EUR 50.00, capped to EUR 15.00. The Boost part and its commission are not part of either figure.
 - Cutoff defaults (Deal-frozen): 86,400 s, 2500 bps, EUR 15.00 cap, 10000 bps of the base fee kept. If no agreed pickup time exists, it counts as early (no penalty).
-- Result status: `refunded` (all back), `partially_refunded` (compensation paid), `cancelled` (nothing had been collected). The parcel request becomes `cancelled` (not reopened; the sender must post a new request and pay a new deposit). Space is freed, codes cancelled, both emailed "deal cancelled".
+- Result status: `refunded` (all back), `partially_refunded` (compensation paid), `cancelled` (nothing had been collected). The parcel request becomes `cancelled` (not reopened; the sender must post a new request and pay a new posting payment). Space is freed, codes cancelled, both emailed "deal cancelled".
 - Refusals: `cancellation_not_available_after_pickup` ("This parcel has already been picked up. Open a dispute instead."), `use_pre_funding_cancellation` ("This delivery has not been funded yet; use the standard cancel action."), `deal_not_cancellable` ("This delivery can no longer be cancelled."), `not_authorized` ("Only a party to this delivery can cancel it.").
 - Cancelling again after a cancellation returns the same answer, not an error.
 <!-- src: backend/monolith/apps/deals/cancellation.py, deals/views.py, core/migrations/0006_seed_phase4_business_settings.py -->
@@ -260,7 +267,7 @@ Each party's timeline shows only allowed fields (status, times, amounts, ids), n
 
 ## Where does staff see deals and requests?
 - Console menu: Marketplace > "Delivery requests" (view_requests), "Journeys" (view_journeys), "Deals" (view_deals; each deal has a detail page with its timeline and a no-show page); Disputes > "Disputes" and "Problems" (view_disputes).
-- Settings > "Business settings": the "Discovery, routes, prices and proposals" card (eyebrow "Marketplace features") holds the proposal deadline switches and the "I can carry this" cap. The page also has the pricing (commission, deposit, floors), Chargily exchange rate, provider availability and boost commission forms.
+- Settings > "Business settings": the "Discovery, routes and proposals" card (eyebrow "Marketplace features") holds the proposal deadline switches and the "I can carry this" cap. The page also has the pricing form ("Commission and the fixed price"), Chargily exchange rate, provider availability and boost commission forms.
 - The handover buffer (30 min), protection window (48 h), payment grace (1 h), free-cancellation cutoff, late-cancellation compensation and cap, and review window are shown read-only in the "Lifecycle guardrails" table. No console form changes them; they change only through a full new settings version posted through the staff settings API (needs `manage_settings`, a written reason, audited). A change never affects a deal already funded.
 <!-- src: backend/monolith/apps/admin_panel/console_urls.py, admin_panel/console_forms.py, core/templatetags/shiptrip_admin.py NAVIGATION, templates/admin/console/settings.html, admin_panel/views.py AdminSettingsView -->
 

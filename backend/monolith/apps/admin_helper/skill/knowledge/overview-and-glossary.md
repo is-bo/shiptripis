@@ -6,7 +6,7 @@ Related files: pricing.md, money.md (payments, refunds, payouts), deliveries.md 
 ## What is Wassla?
 
 - Wassla (older code and docs say "ShipTrip") is a peer-to-peer parcel delivery marketplace.
-- A sender posts a parcel (a "delivery request"). A traveler who is already making a trip (a flight, or a drive) offers to carry it. Wassla handles matching, price agreement, payment, a handover code, a protection period and the traveler's payout.
+- A sender posts a parcel (a "delivery request"). A traveler who is already making a trip (a flight, or a drive) offers to carry it. Wassla handles matching, the fixed price, payment, a handover code, a protection period and the traveler's payout.
 - The aim is fast, even same-day, delivery. "Same day" is a goal, not a rule: nothing in the app promises or enforces it. The sender sets a deadline and the app checks the traveler's arrival against it.
 - V1 is delivery only. The market is EU to Algeria (and within each side). Platform entity is in France.
 <!-- src: docs/SHIPTRIP_V1_SPEC.md header (hint only), backend/monolith/apps/trips/transport_rules.py -->
@@ -41,7 +41,7 @@ Staff roles (slugs in brackets):
 ## What are the main product rules?
 
 1. EUR is the canonical currency (cents). DZD is only a display conversion at Chargily.
-2. The sender proposes first. A traveler cannot start a deal by naming a price on a parcel; the sender makes an offer on a match, the traveler can accept, counter or decline.
+2. The sender proposes first, at one fixed price computed by the server. A traveler cannot start a deal or name a price; the traveler accepts or declines, and a decline closes that parcel for that trip.
 3. Boost cannot bypass compatibility. A boost is only extra reward; it never makes an incompatible parcel/journey pair match.
 4. Exact locations stay hidden until the deal is funded. Before that, parties see only coarse places and distance bands.
 5. The delivery code belongs to the recipient. The traveler cannot retrieve it. After pickup the code is created "buffered" and nobody can see it for 30 minutes (1,800 s, a Settings value, frozen on the deal at funding). Then it is released and the recipient is emailed.
@@ -55,26 +55,27 @@ Staff roles (slugs in brackets):
 
 A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler flies Paris to Algiers.
 
-1. Traveler publishes a journey (legs, dates, optional price per kg). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (Verification pages). A published journey goes straight from `draft` to `active`.
-2. Sender posts a delivery request. In the default mode a posting deposit is required first: the request stays `awaiting_deposit` and is not visible until the deposit is paid. The recommended deposit is 10% of the recommended sender total, clamped between 3.00 EUR and 7.00 EUR. The sender may instead choose any amount from 3.00 EUR up to the full amount owed (seeded Settings: Payments > Posting deposit).
-3. Match and offer. Sender offers a reward, say 20.00 EUR. Wassla adds its commission on top: 25% (2,500 bps) rounded up to a cent = 5.00 EUR. Sender total = 25.00 EUR. The traveler's reward stays 20.00 EUR. Offers wait for an answer for 6 hours by default (or until pickup time if sooner).
-4. Traveler accepts. A deal is created directly in `payment_required`. Terms are frozen (reward, fee, boost, rates). The traveler's space is held for 1 hour by default (3,600 s, Settings: reservation payment grace); if the deal is not paid by then the space is released.
-5. Sender (or a guest payer) pays the deal balance by Stripe (EUR) or Chargily (DZD shown, converted from EUR). The posting deposit already paid is credited. When money is confirmed by the provider the deal becomes `funded`. Exact locations unlock.
+1. Traveler publishes a journey (legs, dates, optional stops). Publishing needs an approved identity check (KYC) and an approved ticket for every flight and ferry leg, so staff review those first (Verification pages). A published journey goes straight from `draft` to `active`.
+2. Sender posts a delivery request. The server fixes one price: a traveler reward (say 16.50 EUR) plus Wassla's commission on top (25%, 2,500 bps, rounded up to a cent = 4.13 EUR), sender total 20.63 EUR. The sender sees price, fee and total before posting and cannot change them. The request starts `awaiting_deposit` ("Payment needed") and is not visible until the whole amount is paid.
+3. Sender pays the full posting payment by Stripe (EUR) or Chargily (DZD shown, converted from EUR at a frozen rate). When the provider confirms it, the request becomes `open` and is published. The price is frozen on that payment.
+4. Match and offer. Sender asks a traveler to carry the parcel at the fixed price. Offers wait for an answer for 6 hours by default (or until pickup time if sooner). The traveler accepts or declines; there is no counter-offer, and a decline closes that parcel for that trip.
+5. Traveler accepts. A deal is created with the frozen terms (reward, fee, Boost, rates). The posting payment is credited to the deal; without a Boost the deal is funded at once. A Boost added after publishing is paid with its commission at acceptance, and the space is held for 1 hour by default (3,600 s, Settings: reservation payment grace). Exact locations unlock at funding.
 6. Recipient details are set; deal becomes `pickup_ready`. Pickup cannot be confirmed before that. Sender gives the parcel to the traveler, who confirms pickup with the pickup code: `picked_up`, then at once `in_transit`. The delivery code is created `buffered`.
 7. Travel: `in_transit`. The traveler can report leg progress (at the port, departed, arrived).
 8. After the 30-minute buffer the delivery code is released; deal is `delivery_ready`. Recipient gives the code, traveler enters it: `delivery_confirmed`, then `protection_window`.
-9. Either party can open a dispute from pickup until the 48-hour protection ends (staff cannot open one). If none is open at the end, the deal is `completed` and the payout becomes eligible. Traveler gets 20.00 EUR (plus any boost); Wassla keeps the 5.00 EUR fee.
-10. Payout goes to the traveler by Stripe transfer (EUR) or a manual settlement (e.g. DZD by CCP/RIP) that finance records. Automatic Stripe payout is off by default (`auto_stripe_enabled` false).
+9. Either party can open a dispute from pickup until the 48-hour protection ends (staff cannot open one). If none is open at the end, the deal is `completed` and the payout becomes eligible. Traveler gets 16.50 EUR (plus any boost); Wassla keeps the 4.13 EUR fee.
+10. Payout goes to the traveler by Stripe transfer (EUR), manual euro transfer, or a manual dinar settlement (CCP/RIP) that finance records. Automatic Stripe payout is off by default (`auto_stripe_enabled` false).
 - Cancel or dispute paths: refund to the sender (full, partial or none), see the disputes and cancellation files.
+- Nobody accepts by the deadline: the sender has 7 days to extend the deadline or cancel for a full refund (Wassla's fee included); with no choice the request expires and the posting payment is refunded in full automatically.
 - Boost example: boost of 10.00 EUR, Boost commission 25% = 2.50 EUR (its own Settings value, seeded equal to the base 25%). Traveler gets the whole 10.00 EUR extra; sender pays 12.50 EUR extra.
-<!-- src: apps/core/business_settings.py (fee = ceil(reward x bps / 10000)), apps/matching/v1_services.py (deal created in payment_required, payment grace), apps/deals/lifecycle.py, apps/disputes/services.py (_assert_dispute_window_open), apps/trips/services.py (publish), apps/finance/policy.py, apps/core/migrations/0004, 0006, 0010 -->
+<!-- src: apps/core/business_settings.py (fee = ceil(reward x bps / 10000)), apps/matching/posting_pricing.py, apps/matching/v1_services.py, apps/deals/lifecycle.py, apps/disputes/services.py (_assert_dispute_window_open), apps/trips/services.py (publish), apps/finance/services.py, apps/finance/jobs.py, apps/core/migrations/0004, 0006, 0010 -->
 
 ## Glossary: deal statuses (`Deal.status`)
 
 | Code | Meaning |
 |---|---|
 | `offer_accepted` | Exists in the status list, but a new deal is created straight in `payment_required`. |
-| `payment_required` | Waiting for the sender (or guest) to pay the balance. |
+| `payment_required` | Waiting for the sender (or guest) to pay the balance. With the fixed price, only a Boost and its commission can be owed here. |
 | `funded` | Provider confirmed the money. Exact locations unlocked. |
 | `pickup_ready` | Recipient details are on file; ready for pickup. |
 | `picked_up` | Traveler confirmed pickup with the pickup code. |
@@ -92,7 +93,7 @@ A worked example. Sender in Paris wants a parcel carried to Algiers. A traveler 
 Other statuses:
 - Delivery request: `awaiting_deposit`, `open`, `matched`, `in_transit`, `delivered`, `completed`, `cancelled`, `expired`.
 - Match: `pending`, `accepted`, `in_transit`, `delivered`, `completed`, `cancelled`, `expired`.
-- Offer: `pending`, `countered`, `accepted`, `declined`, `withdrawn`, `expired`. Proposed by `sender` or `traveler`.
+- Offer: `pending`, `accepted`, `declined`, `withdrawn`, `expired`.
 - Deal leg allocation (one slice of a deal per leg): `pending_payment`, `funded`, `in_transit`, `released`, `completed`, `cancelled`.
 - Boost today is a plain extra reward amount on the request (smallest non-zero Boost 1.00 EUR, Settings: boost). It has no status, timer or expiry of its own; it is frozen into the deal when an offer is accepted.
 - There is no paid boost and no visibility package to buy.
@@ -112,18 +113,18 @@ Other statuses:
 
 | Term | Meaning |
 |---|---|
-| Payment order | One amount to collect. Purpose: `posting_deposit`, `deal_balance` (`boost` exists but is not used). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
+| Payment order | One amount to collect. Purpose: `posting_deposit` (shown "Posting payment"; the whole fixed price paid before publishing), `deal_balance` (`boost` exists but is not used). Status: `pending`, `partially_paid`, `paid`, `refund_pending`, `partially_refunded`, `refunded`, `cancelled`. |
 | Payment attempt | One try to pay an order at a provider. `created`, `checkout_pending`, `processing`, `succeeded`, `failed`, `expired`, `cancelled`. Checkout attempt lives 3600 s (Settings: Payments > Checkout). |
 | Provider | Stripe (EUR cards), Chargily (Algerian cards / Edahabia, DZD). A mock provider exists for tests only and is forbidden in production. |
-| Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, unused part of a deposit returned, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
-| Ledger | Append-only money journal. Entry kinds: customer payment, deposit credit, deal funding, boost allocation, refund, payout, correction. |
+| Refund | Money back. Status `pending`, `processing`, `succeeded`, `failed`. Reasons: request expired unmatched, sender cancelled before acceptance, payment could not be applied, unused part of a posting payment returned, deal cancelled before funding, administrative, deal cancelled after funding, dispute resolution, verified no-show. |
+| Ledger | Append-only money journal. Entry kinds: customer payment, posting payment credit (`deposit_credit`), deal funding, boost allocation, refund, payout, correction. |
 | Payout | What the traveler receives. Statuses below. |
 | Payout method | How a traveler is paid: Stripe connected account or manual settlement. Status `setup_required`, `pending_review`, `ready`, `needs_attention`, `unavailable`, `disabled`. |
 | Hold | Money locked for a deal (sender's funds in escrow until release or refund). Also "payout hold" = finance blocks a payout manually. |
 | Protection window | The 48 h after delivery confirmation before the payout can be released. |
 | Reconciliation | Checking Wassla's records match what Stripe/Chargily say, and fixing differences. Runs as background jobs (provider reconcile, refund reconcile, payout reconcile). |
 | Commission | Wassla fee charged on top of the reward (25% seeded, rounded up to a cent). |
-| Posting deposit | Upfront payment when a request is posted; credited to the deal later; refunded if the request expires unmatched. |
+| Posting payment | The whole fixed price paid before a request is published; credited to the deal when a traveler accepts; refunded in full, fee included, if the sender cancels before acceptance or the request expires unmatched. The purpose is still stored as `posting_deposit`. |
 | Cancellation compensation | If the sender cancels within 24 h of pickup (86,400 s), traveler may get 25% (2500 bps) of the base reward capped at 15.00 EUR, and Wassla keeps its base fee (seeded Settings: cancellation). |
 
 Payout statuses (`Payout.status`):
@@ -155,22 +156,21 @@ Stripe disbursement (the bank leg of a Stripe payout): `planned`, `committed`, `
 ## Glossary: other terms
 
 - Tracking number: a parcel id like `WSL-7K3M9QXD` ("WSL-" plus 8 characters; no 0, 1, I, L, O, U). Random, identifies a parcel, never grants access. Users may type it in any case, with or without "WSL-".
-- Boost: the sender's extra reward on a request to attract a traveler. Traveler receives all of it; commission 25% is added on top. It never overrides compatibility.
+- Boost: the sender's extra reward on a request to attract a traveler, added after publishing. Traveler receives all of it; commission 25% is added on top. It never overrides compatibility.
 - Compatibility: whether a parcel fits a journey (route, dates, weight, deadline). Stored as an immutable snapshot on the match.
-- Listed price: the pre-filled reward = the largest of traveler price per kg x chargeable weight (rounded up), the traveler's minimum per parcel, and Wassla's minimum. It is a default, not a floor.
-- Recommended / minimum / chosen reward: Wassla suggests; the sender may go above or below the suggestion but never below the minimum.
-- Business settings revision: the versioned Settings the admin console edits. Each deal freezes the values it uses, so later changes do not affect it.
+- Fixed price: the traveler reward set once by the server from the parcel's route, weight, size and dates, plus Wassla's fee; paid in full before publishing and frozen on the posting payment.
+- Business settings revision: the versioned Settings the admin console edits. Each posting payment and deal freezes the values it uses, so later changes do not affect it.
 - Scheduled job (obligation): a durable background task (expiries, reminders, payout release, notifications). Statuses `pending`, `running`, `succeeded`, `failed`, `cancelled`.
 - KYC: ID check for travelers. Document types `id_card`, `passport`, `driving_license`. Statuses `pending`, `approved`, `rejected`, `expired`.
 - AI helper: the admin assistant. Calls are logged and pruned; prepared changes expire.
-<!-- src: apps/parcels/tracking.py, apps/matching/listed_price.py, apps/kyc/models.py, apps/finance/models.py -->
+<!-- src: apps/parcels/tracking.py, apps/matching/posting_pricing.py, apps/kyc/models.py, apps/finance/models.py -->
 
 ## What is NOT in the app?
 
 - Professional transporters and courier handoff: not in the app.
 - Buying goods on behalf of a sender is outside the app's scope.
 - Sea legs: coded but off by default.
-- Dynamic surge pricing: none. The suggested price has only a fixed urgency add-on for tight deadlines (see the pricing file).
+- Dynamic surge pricing: none. The fixed price has only a fixed urgency add-on for tight deadlines (see the pricing file).
 - Vehicle or transport proof for drive legs: none. Only flight and ferry legs need a ticket proof.
 - Staff screen to read chat messages: none.
 
