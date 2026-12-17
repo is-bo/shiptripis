@@ -358,7 +358,11 @@ void main() {
         'ABCD-1234',
       );
       expect(find.text(l.pickupSenderWarning), findsOneWidget);
-      expect(find.widgetWithText(AppButton, l.codeRotate), findsOneWidget);
+      // Below the fold on a small phone; built either way.
+      expect(
+        find.widgetWithText(AppButton, l.codeRotate, skipOffstage: false),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a confirmed pickup speaks to the sender, not the traveller', (
@@ -573,7 +577,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byType(CodeCountdown), findsOneWidget);
+      expect(find.byType(CodeCountdown, skipOffstage: false), findsOneWidget);
       expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
     });
 
@@ -846,6 +850,10 @@ void main() {
       );
       expect(find.byType(CodeDisplay), findsNothing);
 
+      await tester.ensureVisible(
+        find.widgetWithText(AppButton, l.deliveryCodeReveal),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.deliveryCodeReveal));
       await tester.pumpAndSettle();
 

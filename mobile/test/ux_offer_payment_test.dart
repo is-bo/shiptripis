@@ -1086,7 +1086,10 @@ void main() {
         );
         expect(find.text(l.publishedBody), findsOneWidget);
         expect(find.text(l.requestFindTravelers), findsOneWidget);
-        expect(find.text(l.publishedViewParcelAction), findsOneWidget);
+        expect(
+          find.text(l.publishedViewParcelAction, skipOffstage: false),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       });
 
