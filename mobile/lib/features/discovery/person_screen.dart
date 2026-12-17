@@ -95,21 +95,19 @@ class PersonScreen extends ConsumerWidget {
   }
 }
 
-class _PersonBody extends ConsumerWidget {
+class _PersonBody extends StatelessWidget {
   const _PersonBody({required this.profileId, required this.page});
 
   final String profileId;
   final PersonPage page;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = L.of(context);
     final profile = page.profile;
     final name = profile.person.displayName;
-    // A sender follows travelers' trips, a traveler follows senders' requests.
-    final watches = ref.watch(roleContextProvider) == RoleContext.sender
-        ? AlertWatch.trips
-        : AlertWatch.requests;
+    // Default: follow this person's trips.
+    const watches = AlertWatch.trips;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),

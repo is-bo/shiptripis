@@ -146,7 +146,6 @@ extension AccountScopedValue<T> on AsyncValue<T> {
 
 /// How many cards a Home section shows before "See all".
 const homeListingsPreviewCount = 5;
-const homePeoplePreviewCount = 10;
 
 // ---------------------------------------------------------------------------
 // Home sections
@@ -210,23 +209,6 @@ final previewRequestsProvider = FutureProvider.autoDispose
       );
     });
 
-/// The People row. Keyed by the **viewer's** side: a sender sees travelers.
-final previewPeopleProvider = FutureProvider.autoDispose
-    .family<DiscoveryPage<ProfileCard>, bool>((ref, viewerIsSender) {
-      final audience = _watchAudience(ref);
-      if (audience == null) return _signedOut();
-      return _readAs(
-        audience,
-        ref
-            .watch(discoveryRepositoryProvider)
-            .people(
-              viewerIsSender: viewerIsSender,
-              limit: homePeoplePreviewCount,
-              cancelToken: cancelOnDispose(ref),
-            ),
-      );
-    });
-
 /// Drops every discovery read, so a pull to refresh re-reads each Home
 /// section. The own profile is left alone: a refresh must not re-ask a member
 /// who is half-way through editing it.
@@ -236,7 +218,6 @@ void refreshDiscovery(WidgetRef ref) {
     ..invalidate(travelerMatchesProvider)
     ..invalidate(previewTripsProvider)
     ..invalidate(previewRequestsProvider)
-    ..invalidate(previewPeopleProvider)
     ..invalidate(ownProfileProvider);
 }
 

@@ -111,9 +111,6 @@ class LAr extends L {
   String get roleTraveler => 'السفر';
 
   @override
-  String get roleSwitchLabel => 'تبديل الدور';
-
-  @override
   String get authSignIn => 'تسجيل الدخول';
 
   @override
@@ -400,25 +397,10 @@ class LAr extends L {
       'تفرض Chargily الرسوم بالدينار الجزائري. يبقى سعر التوصيل باليورو.';
 
   @override
-  String get homeSenderGreeting => 'أرسل شيئًا إلى الوطن';
-
-  @override
-  String get homeTravelerGreeting => 'اربح من رحلة تقوم بها أصلاً';
-
-  @override
   String get homeCreateRequest => 'أرسل طردًا';
 
   @override
-  String get homeCreateJourney => 'أضف رحلة';
-
-  @override
-  String get homeNeedsYourAction => 'يحتاج انتباهك';
-
-  @override
   String get homeInProgress => 'قيد التنفيذ';
-
-  @override
-  String get homeNothingNeedsYou => 'لا شيء يحتاج انتباهك الآن';
 
   @override
   String get deliveriesTitle => 'التوصيلات';
@@ -2553,27 +2535,6 @@ class LAr extends L {
 
   @override
   String get homeAttentionOfferAwaiting => 'هناك عرض بانتظار ردك';
-
-  @override
-  String get homeAttentionFunding => 'ادفع لتأكيد هذا التوصيل';
-
-  @override
-  String get homeAttentionRecipient => 'أضف من سيستلم الطرد';
-
-  @override
-  String get homeAttentionRevealPickup => 'أظهر رمز الاستلام لمسافرك';
-
-  @override
-  String get homeAttentionSubmitPickup => 'أدخل رمز الاستلام';
-
-  @override
-  String get homeAttentionRevealDelivery => 'رمز التسليم جاهز';
-
-  @override
-  String get homeAttentionSubmitDelivery => 'أدخل رمز التسليم';
-
-  @override
-  String get homeAttentionRating => 'قيّم هذا التوصيل';
 
   @override
   String get deliveryCardSending => 'إرسال';
@@ -4851,9 +4812,6 @@ class LAr extends L {
   String get homePeopleSenderTitle => 'مسافرون على Wassla';
 
   @override
-  String get homePeopleTravelerTitle => 'مرسلون على Wassla';
-
-  @override
   String get homePeopleEmptyTitle => 'لا توجد ملفات عامة بعد';
 
   @override
@@ -6657,13 +6615,6 @@ class LAr extends L {
   String get guestNoticeDismiss => 'إغلاق';
 
   @override
-  String get guestWelcomeTitle => 'أرسل طردك مع مسافر يسلك الطريق نفسه.';
-
-  @override
-  String get guestWelcomeBody =>
-      'تصفّح رحلات وطرودًا حقيقية. يلزمك حساب فقط للنشر أو حمل طرد أو تفعيل التنبيهات أو الإبلاغ عن تقييم.';
-
-  @override
   String get guestHowItWorks => 'كيف تعمل Wassla؟';
 
   @override
@@ -7306,9 +7257,6 @@ class LAr extends L {
   String get tripYourParcel => 'طردك';
 
   @override
-  String get homeNoDeliveriesYet => 'لا توجد عمليات توصيل جارية';
-
-  @override
   String get postingPaymentTitle => 'الدفع مطلوب';
 
   @override
@@ -7503,4 +7451,59 @@ class LAr extends L {
 
   @override
   String get perspectiveCarrying => 'أنت تحمل';
+
+  @override
+  String get profileButtonLabel => 'الملف الشخصي';
+
+  @override
+  String get homeNeedsAttention => 'يحتاج انتباهك';
+
+  @override
+  String homeViewAllAttention(int count) {
+    return 'عرض الكل ($count)';
+  }
+
+  @override
+  String get homeSendParcelHint => 'اعثر على شخص يحمله';
+
+  @override
+  String get homeTravelAction => 'أنا مسافر';
+
+  @override
+  String get homeTravelHint => 'اربح من رحلتك القادمة';
+
+  @override
+  String get homeExploreTitle => 'استكشف Wassla';
+
+  @override
+  String get homeFindParcels => 'ابحث عن طرود لحملها';
+
+  @override
+  String get homePayToPublish => 'ادفع للنشر';
+
+  @override
+  String get homeDeadlinePassedSituation => 'تجاوز طردك الموعد النهائي';
+
+  @override
+  String get homeDeadlinePassedAction => 'مدّ الموعد أو استرداد المبلغ';
+
+  @override
+  String homeCounterparty(String name) {
+    return 'مع $name';
+  }
+
+  @override
+  String homeTripParcelsToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طرد للاستلام',
+      many: '$count طردًا للاستلام',
+      few: '$count طرود للاستلام',
+      two: 'طردان للاستلام',
+      one: 'طرد واحد للاستلام',
+      zero: 'لا طرود للاستلام',
+    );
+    return '$_temp0';
+  }
 }

@@ -385,14 +385,12 @@ void main() {
       );
     });
 
-    testWidgets('Home', (tester) async {
+    testWidgets('Home attention card names the route', (tester) async {
       await _pumpList(tester, const HomeScreen());
-      expect(find.byType(RouteSummary), findsWidgets);
-      final summary = tester.widget<RouteSummary>(
-        find.byType(RouteSummary).first,
-      );
-      expect(summary.from, 'Algiers');
-      expect(summary.to, 'Paris');
+      final route = find.byType(InlineRoute);
+      expect(route, findsWidgets);
+      final stops = tester.widget<InlineRoute>(route.first).stops;
+      expect([for (final stop in stops) stop.label], ['Algiers', 'Paris']);
     });
   });
 

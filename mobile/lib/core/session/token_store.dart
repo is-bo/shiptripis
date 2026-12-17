@@ -1,9 +1,7 @@
-/// The phone's own keys: the interface language, the appearance choice, the
-/// role context, a random installation ID, a pending push token, the count of
-/// notification permission requests and the number of the newest push
-/// registration. They
-/// belong to the phone rather than to a sign-in, so they survive a sign-out,
-/// except the role context, which the session removes when a sign-in ends.
+/// The phone's own keys: the interface language, the appearance choice, a
+/// random installation ID, a pending push token, the count of notification
+/// permission requests and the number of the newest push registration. They
+/// belong to the phone rather than to a sign-in, so they survive a sign-out.
 ///
 /// The sign-in itself (its tokens and the account snapshot) is not here: it is
 /// one record with one writer, `SessionCore`.
@@ -38,7 +36,6 @@ class TokenStore {
   final FlutterSecureStorage _storage;
   Future<void> _phoneWriteTail = Future<void>.value();
 
-  static const _kRoleContext = 'app.role_context';
   static const _kLocale = 'app.locale';
   static const _kThemeMode = 'app.theme_mode';
   static const _kInstallationId = 'push.installation_id';
@@ -48,15 +45,6 @@ class TokenStore {
 
   /// Keys written by the retired build. Removed on every start.
   static const _legacyKeys = <String>['handover.codes', 'app.role'];
-
-  /// Which side of the marketplace a dual-role user last worked from. A
-  /// preference, not a permission — the server's role is always authoritative
-  /// about what the account may actually do. Null removes it: a sign-in that
-  /// ends takes its choice with it.
-  Future<String?> readRoleContext() => _storage.read(key: _kRoleContext);
-  Future<void> writeRoleContext(String? value) => value == null
-      ? _storage.delete(key: _kRoleContext)
-      : _storage.write(key: _kRoleContext, value: value);
 
   /// Explicit language choice. Absent means "follow the device".
   Future<String?> readLocale() => _storage.read(key: _kLocale);

@@ -220,10 +220,7 @@ Future<void> _systemBack(WidgetTester tester) async {
   await _settle(tester);
 }
 
-Finder _hero() => find.byWidgetPredicate(
-  (w) => w is AppButton && w.variant == AppButtonVariant.hero,
-  description: 'the hero button',
-);
+Finder _hero() => find.byKey(const ValueKey('home-send-action'));
 
 Finder _google([L? l]) => find.text((l ?? _en).socialContinueWithGoogle);
 Finder _apple([L? l]) => find.text((l ?? _en).socialContinueWithApple);

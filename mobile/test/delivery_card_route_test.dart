@@ -16,7 +16,7 @@ import 'support/harness.dart';
 const _tall = DeviceProfile(name: 'tall (412x3000)', size: Size(412, 3000));
 
 Map<String, dynamic> _activeDeal() => {
-  ...dealFixture(id: 7),
+  ...dealFixture(id: 7, status: 'in_transit'),
   'activity_state': 'active',
   'pickup_city': 'Algiers',
   'delivery_city': 'Paris',
@@ -43,21 +43,14 @@ void main() {
     expect(Deal.fromJson(dealFixture(id: 7)).pickupCity, isNull);
   });
 
-  testWidgets('the Home in-progress card shows the route cities', (
+  testWidgets('the Home in-progress row shows the route cities', (
     tester,
   ) async {
     await pumpDiscovery(tester, const HomeScreen(), _backend(), device: _tall);
 
-    final route = _cardRoute(tester);
-    expect(route.from, 'Algiers');
-    expect(route.to, 'Paris');
-    expect(
-      find.descendant(
-        of: find.byType(DeliveryCard),
-        matching: find.text('Deliveries'),
-      ),
-      findsNothing,
-    );
+    final route = tester.widget<InlineRoute>(find.byType(InlineRoute).first);
+    expect([for (final stop in route.stops) stop.label], ['Algiers', 'Paris']);
+    expect(find.text('Deliveries'), findsNothing);
   });
 
   testWidgets('the Deliveries tab card shows the route cities', (tester) async {

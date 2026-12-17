@@ -297,12 +297,6 @@ abstract class L {
   /// **'Traveling'**
   String get roleTraveler;
 
-  /// No description provided for @roleSwitchLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch role'**
-  String get roleSwitchLabel;
-
   /// No description provided for @authSignIn.
   ///
   /// In en, this message translates to:
@@ -819,47 +813,17 @@ abstract class L {
   /// **'Chargily charges in Algerian dinars. The delivery price stays in euros.'**
   String get moneyChargedInDinars;
 
-  /// No description provided for @homeSenderGreeting.
-  ///
-  /// In en, this message translates to:
-  /// **'Send something home'**
-  String get homeSenderGreeting;
-
-  /// No description provided for @homeTravelerGreeting.
-  ///
-  /// In en, this message translates to:
-  /// **'Earn on a trip you\'re already taking'**
-  String get homeTravelerGreeting;
-
   /// No description provided for @homeCreateRequest.
   ///
   /// In en, this message translates to:
   /// **'Send a parcel'**
   String get homeCreateRequest;
 
-  /// No description provided for @homeCreateJourney.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a journey'**
-  String get homeCreateJourney;
-
-  /// No description provided for @homeNeedsYourAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs you'**
-  String get homeNeedsYourAction;
-
   /// No description provided for @homeInProgress.
   ///
   /// In en, this message translates to:
   /// **'In progress'**
   String get homeInProgress;
-
-  /// No description provided for @homeNothingNeedsYou.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing needs you right now'**
-  String get homeNothingNeedsYou;
 
   /// No description provided for @deliveriesTitle.
   ///
@@ -4514,48 +4478,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'An offer is waiting for your answer'**
   String get homeAttentionOfferAwaiting;
-
-  /// No description provided for @homeAttentionFunding.
-  ///
-  /// In en, this message translates to:
-  /// **'Pay to confirm this delivery'**
-  String get homeAttentionFunding;
-
-  /// No description provided for @homeAttentionRecipient.
-  ///
-  /// In en, this message translates to:
-  /// **'Add who receives the parcel'**
-  String get homeAttentionRecipient;
-
-  /// No description provided for @homeAttentionRevealPickup.
-  ///
-  /// In en, this message translates to:
-  /// **'Show the pickup code to your traveler'**
-  String get homeAttentionRevealPickup;
-
-  /// No description provided for @homeAttentionSubmitPickup.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the pickup code'**
-  String get homeAttentionSubmitPickup;
-
-  /// No description provided for @homeAttentionRevealDelivery.
-  ///
-  /// In en, this message translates to:
-  /// **'The delivery code is ready'**
-  String get homeAttentionRevealDelivery;
-
-  /// No description provided for @homeAttentionSubmitDelivery.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the delivery code'**
-  String get homeAttentionSubmitDelivery;
-
-  /// No description provided for @homeAttentionRating.
-  ///
-  /// In en, this message translates to:
-  /// **'Rate this delivery'**
-  String get homeAttentionRating;
 
   /// No description provided for @deliveryCardSending.
   ///
@@ -8481,12 +8403,6 @@ abstract class L {
   /// **'Travelers on Wassla'**
   String get homePeopleSenderTitle;
 
-  /// No description provided for @homePeopleTravelerTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Senders on Wassla'**
-  String get homePeopleTravelerTitle;
-
   /// No description provided for @homePeopleEmptyTitle.
   ///
   /// In en, this message translates to:
@@ -11480,18 +11396,6 @@ abstract class L {
   /// **'Dismiss'**
   String get guestNoticeDismiss;
 
-  /// No description provided for @guestWelcomeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Send it with someone already making the trip.'**
-  String get guestWelcomeTitle;
-
-  /// No description provided for @guestWelcomeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Look around: these are real trips and parcels. You need an account only to post, carry, set alerts or report a review.'**
-  String get guestWelcomeBody;
-
   /// No description provided for @guestHowItWorks.
   ///
   /// In en, this message translates to:
@@ -12566,12 +12470,6 @@ abstract class L {
   /// **'Your parcel'**
   String get tripYourParcel;
 
-  /// homeNoDeliveriesYet
-  ///
-  /// In en, this message translates to:
-  /// **'No active deliveries'**
-  String get homeNoDeliveriesYet;
-
   /// No description provided for @postingPaymentTitle.
   ///
   /// In en, this message translates to:
@@ -12907,6 +12805,84 @@ abstract class L {
   /// In en, this message translates to:
   /// **'You\'re carrying'**
   String get perspectiveCarrying;
+
+  /// No description provided for @profileButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profileButtonLabel;
+
+  /// No description provided for @homeNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs your attention'**
+  String get homeNeedsAttention;
+
+  /// No description provided for @homeViewAllAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'View all ({count})'**
+  String homeViewAllAttention(int count);
+
+  /// No description provided for @homeSendParcelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find someone to carry it'**
+  String get homeSendParcelHint;
+
+  /// No description provided for @homeTravelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m traveling'**
+  String get homeTravelAction;
+
+  /// No description provided for @homeTravelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Earn on your next trip'**
+  String get homeTravelHint;
+
+  /// No description provided for @homeExploreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore Wassla'**
+  String get homeExploreTitle;
+
+  /// No description provided for @homeFindParcels.
+  ///
+  /// In en, this message translates to:
+  /// **'Find parcels to carry'**
+  String get homeFindParcels;
+
+  /// No description provided for @homePayToPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay to publish'**
+  String get homePayToPublish;
+
+  /// No description provided for @homeDeadlinePassedSituation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your parcel passed its deadline'**
+  String get homeDeadlinePassedSituation;
+
+  /// No description provided for @homeDeadlinePassedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Extend or get a refund'**
+  String get homeDeadlinePassedAction;
+
+  /// No description provided for @homeCounterparty.
+  ///
+  /// In en, this message translates to:
+  /// **'With {name}'**
+  String homeCounterparty(String name);
+
+  /// No description provided for @homeTripParcelsToCollect.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 parcel to collect} other{{count} parcels to collect}}'**
+  String homeTripParcelsToCollect(int count);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

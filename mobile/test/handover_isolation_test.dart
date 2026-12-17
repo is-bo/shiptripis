@@ -141,7 +141,6 @@ void main() {
       expect(
         written,
         {
-          '_kRoleContext',
           '_kLocale',
           '_kThemeMode',
           '_kInstallationId',
@@ -153,7 +152,7 @@ void main() {
             'the phone\'s keys may hold a pending push token, a random '
             'install ID, a count of '
             'notification permission requests, the number of the newest push '
-            'registration, a role, a locale and an appearance '
+            'registration, a locale and an appearance '
             '— never code material, a guest token or recipient details',
       );
 

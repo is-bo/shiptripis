@@ -2,8 +2,8 @@
 ///
 /// One tab, not two. An account that both sends and carries has one set of
 /// deliveries in flight, and splitting them across separate destinations would
-/// mean checking two places to answer one question. The role context reorders
-/// this screen; it never hides half of it.
+/// mean checking two places to answer one question. Both sides' own items are
+/// listed on this screen; neither is hidden.
 ///
 /// Journeys live here too, under their own heading. A traveller's journeys and
 /// the parcels they are carrying are the same concern — "what am I committed
@@ -73,7 +73,6 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
     final accountId = ref.watch(
       accountProvider.select((account) => account?.id),
     );
-    final role = ref.watch(roleContextProvider);
     final deals = switch (_filter) {
       _Filter.active || _Filter.awaitingYou => ref.watch(activeDealsProvider),
       _Filter.history => ref.watch(historyDealsProvider),
@@ -198,14 +197,12 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
                         const SliverToBoxAdapter(
                           child: SizedBox(height: AppSpace.lg),
                         ),
-                        if (role == RoleContext.sender)
-                          _RequestsSection(
-                            showFinished: _filter == _Filter.history,
-                          )
-                        else
-                          _JourneysSection(
-                            showFinished: _filter == _Filter.history,
-                          ),
+                        _RequestsSection(
+                          showFinished: _filter == _Filter.history,
+                        ),
+                        _JourneysSection(
+                          showFinished: _filter == _Filter.history,
+                        ),
                       ],
                     ],
                   ),

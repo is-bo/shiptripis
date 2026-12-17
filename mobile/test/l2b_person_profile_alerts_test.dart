@@ -7,7 +7,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shiptrip/core/session/session.dart';
 import 'package:shiptrip/design/components/primitives.dart';
 import 'package:shiptrip/features/discovery/alerts_screen.dart';
 import 'package:shiptrip/features/discovery/person_screen.dart';
@@ -140,7 +139,7 @@ void main() {
       );
     });
 
-    testWidgets('a traveler follows a sender on requests', (tester) async {
+    testWidgets('the person page watches trips by default', (tester) async {
       final alerts = _Alerts();
       final backend = discoveryBackend()
         ..on(
@@ -153,7 +152,6 @@ void main() {
         tester,
         const PersonScreen(profileId: 'p-1'),
         backend,
-        role: RoleContext.traveler,
       );
 
       await tester.tap(find.byType(Switch));
@@ -161,7 +159,7 @@ void main() {
 
       expect(
         backend.lastTo('POST', '/api/discovery/alerts')!.body['watches'],
-        'requests',
+        'trips',
       );
     });
 

@@ -111,9 +111,6 @@ class LFr extends L {
   String get roleTraveler => 'Voyage';
 
   @override
-  String get roleSwitchLabel => 'Changer de rôle';
-
-  @override
   String get authSignIn => 'Se connecter';
 
   @override
@@ -409,27 +406,10 @@ class LFr extends L {
       'Chargily facture en dinars algériens. Le prix de la livraison reste en euros.';
 
   @override
-  String get homeSenderGreeting => 'Envoyez quelque chose au pays';
-
-  @override
-  String get homeTravelerGreeting =>
-      'Gagnez de l’argent sur un trajet que vous faites déjà';
-
-  @override
   String get homeCreateRequest => 'Envoyer un colis';
 
   @override
-  String get homeCreateJourney => 'Ajouter un trajet';
-
-  @override
-  String get homeNeedsYourAction => 'Votre attention';
-
-  @override
   String get homeInProgress => 'En cours';
-
-  @override
-  String get homeNothingNeedsYou =>
-      'Rien ne requiert votre attention pour le moment';
 
   @override
   String get deliveriesTitle => 'Livraisons';
@@ -2583,28 +2563,6 @@ class LFr extends L {
 
   @override
   String get homeAttentionOfferAwaiting => 'Une offre attend votre réponse';
-
-  @override
-  String get homeAttentionFunding => 'Payez pour confirmer cette livraison';
-
-  @override
-  String get homeAttentionRecipient => 'Ajoutez le destinataire du colis';
-
-  @override
-  String get homeAttentionRevealPickup =>
-      'Montrez le code de remise à votre voyageur';
-
-  @override
-  String get homeAttentionSubmitPickup => 'Saisissez le code de remise';
-
-  @override
-  String get homeAttentionRevealDelivery => 'Le code de livraison est prêt';
-
-  @override
-  String get homeAttentionSubmitDelivery => 'Saisissez le code de livraison';
-
-  @override
-  String get homeAttentionRating => 'Évaluez cette livraison';
 
   @override
   String get deliveryCardSending => 'Envoi';
@@ -4913,9 +4871,6 @@ class LFr extends L {
   String get homePeopleSenderTitle => 'Voyageurs sur Wassla';
 
   @override
-  String get homePeopleTravelerTitle => 'Expéditeurs sur Wassla';
-
-  @override
   String get homePeopleEmptyTitle => 'Aucun profil public pour l\'instant';
 
   @override
@@ -6766,14 +6721,6 @@ class LFr extends L {
   String get guestNoticeDismiss => 'Fermer';
 
   @override
-  String get guestWelcomeTitle =>
-      'Envoyez-le avec quelqu’un qui fait déjà le trajet.';
-
-  @override
-  String get guestWelcomeBody =>
-      'Faites un tour : ce sont de vrais trajets et de vrais colis. Un compte n’est nécessaire que pour publier, transporter, créer des alertes ou signaler un avis.';
-
-  @override
   String get guestHowItWorks => 'Comment fonctionne Wassla';
 
   @override
@@ -7430,9 +7377,6 @@ class LFr extends L {
   String get tripYourParcel => 'Votre colis';
 
   @override
-  String get homeNoDeliveriesYet => 'Aucune livraison en cours';
-
-  @override
   String get postingPaymentTitle => 'Paiement requis';
 
   @override
@@ -7633,4 +7577,56 @@ class LFr extends L {
 
   @override
   String get perspectiveCarrying => 'Vous transportez';
+
+  @override
+  String get profileButtonLabel => 'Profil';
+
+  @override
+  String get homeNeedsAttention => 'À votre attention';
+
+  @override
+  String homeViewAllAttention(int count) {
+    return 'Voir tout ($count)';
+  }
+
+  @override
+  String get homeSendParcelHint => 'Trouvez quelqu\'un pour le transporter';
+
+  @override
+  String get homeTravelAction => 'Je voyage';
+
+  @override
+  String get homeTravelHint => 'Gagnez sur votre prochain trajet';
+
+  @override
+  String get homeExploreTitle => 'Explorer Wassla';
+
+  @override
+  String get homeFindParcels => 'Trouver des colis à transporter';
+
+  @override
+  String get homePayToPublish => 'Payer pour publier';
+
+  @override
+  String get homeDeadlinePassedSituation =>
+      'Le délai de votre colis est dépassé';
+
+  @override
+  String get homeDeadlinePassedAction => 'Prolonger ou être remboursé';
+
+  @override
+  String homeCounterparty(String name) {
+    return 'Avec $name';
+  }
+
+  @override
+  String homeTripParcelsToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count colis à récupérer',
+      one: '1 colis à récupérer',
+    );
+    return '$_temp0';
+  }
 }

@@ -17,7 +17,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/discovery_state.dart';
 import '../../app/router.dart';
 import '../../core/format/locale_formats.dart';
-import '../../core/session/session.dart';
 import '../../design/components/feedback.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/place.dart';
@@ -587,21 +586,18 @@ class _FilterPill extends StatelessWidget {
 // People
 // ---------------------------------------------------------------------------
 
-/// Everyone who opted in to a public profile on the side the viewer looks at.
+/// Everyone who opted in to a public profile. Travelers are listed by default.
 class BrowsePeopleScreen extends ConsumerWidget {
   const BrowsePeopleScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = L.of(context);
-    final isSender = ref.watch(roleContextProvider) == RoleContext.sender;
+    const isSender = true;
     final feed = ref.watch(peopleFeedProvider(isSender));
 
     return AppScaffold(
-      topBar: AppTopBar(
-        title: isSender ? l.homePeopleSenderTitle : l.homePeopleTravelerTitle,
-        showBack: true,
-      ),
+      topBar: AppTopBar(title: l.homePeopleSenderTitle, showBack: true),
       body: DiscoverySection<DiscoveryFeed<ProfileCard>>(
         value: feed,
         onRetry: () => ref.invalidate(peopleFeedProvider(isSender)),

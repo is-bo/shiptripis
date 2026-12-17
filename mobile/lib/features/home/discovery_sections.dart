@@ -1,15 +1,13 @@
 /// Home's discovery sections.
 ///
-/// Four sections, each reading its own provider, so one failing, one switched
-/// off or one still loading never changes another:
+/// Home's discovery sections, each reading its own provider, so one failing,
+/// one switched off or one still loading never changes another:
 ///
-/// * **Matches for you** — the first rows of Find Travelers for each of a
-///   sender's open requests, or of the compatible-requests list for each of a
-///   traveler's journeys. The same engines, the same rows.
-/// * **Listings** — trips leaving soon for a sender, parcels looking for a
-///   traveler for a traveler, narrowed with the launch corridor chips.
-/// * **People** — members who opted in to a public profile, on the side the
-///   viewer looks at.
+/// * **Matches for you** — the first rows of Find Travelers for each of the
+///   member's open requests and the compatible-requests list for each of
+///   their journeys, both sides when the member has both.
+/// * **Listings** — the public trips and parcels carousels a guest explores,
+///   narrowed with the launch corridor chips.
 /// * **The opt-in card** — one-time, dismissible, never blocks anything.
 ///
 /// A tier that staff switched off is absent: no header, no chips, no error.
@@ -41,13 +39,29 @@ const _maxMatchGroups = 3;
 // ---------------------------------------------------------------------------
 
 class MatchesSection extends ConsumerWidget {
-  const MatchesSection({required this.isSender, super.key});
-
-  final bool isSender;
+  const MatchesSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      isSender ? const _SenderMatches() : const _TravelerMatches();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = L.of(context);
+    final sender = ref.watch(senderMatchesProvider);
+    final traveler = ref.watch(travelerMatchesProvider);
+    final showSender =
+        sender.ofCurrentAccount.value?.state != MatchesState.noActiveItems;
+    final showTraveler =
+        traveler.ofCurrentAccount.value?.state != MatchesState.noActiveItems;
+    if (!showSender && !showTraveler) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(title: l.homeMatchesTitle),
+        if (showSender) const _SenderMatches(),
+        if (showSender && showTraveler) const SizedBox(height: AppSpace.lg),
+        if (showTraveler) const _TravelerMatches(),
+      ],
+    );
+  }
 }
 
 class _SenderMatches extends ConsumerWidget {
@@ -108,7 +122,7 @@ class _TravelerMatches extends ConsumerWidget {
   }
 }
 
-/// The frame both roles share: header, loading, failure, empty and results.
+/// The frame both sides share: loading, failure, empty and results.
 class _MatchesFrame<G extends MatchGroup> extends StatelessWidget {
   const _MatchesFrame({
     required this.value,
@@ -126,49 +140,40 @@ class _MatchesFrame<G extends MatchGroup> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = L.of(context);
     final c = context.colors;
     final text = Theme.of(context).textTheme;
 
-    // With nothing posted there is nothing to match, and the row above already
-    // says so: a header over it would be noise.
+    // With nothing posted there is nothing to match, and the section already
+    // says so: a skeleton or empty row would only add noise.
     if (value.ofCurrentAccount.value?.state == MatchesState.noActiveItems) {
       return const SizedBox.shrink();
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionHeader(title: l.homeMatchesTitle),
-        DiscoverySection<MatchesForYou<G>>(
-          value: value,
-          onRetry: onRetry,
-          data: (data) {
-            final groups = data.withResults.take(_maxMatchGroups).toList();
-            if (groups.isEmpty) {
-              return AppInsetGroup(
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.handshake_outlined,
-                      size: AppIconSize.medium,
-                      color: c.textTertiary,
-                    ),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(child: Text(waitingBody, style: text.bodyMedium)),
-                  ],
-                ),
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return DiscoverySection<MatchesForYou<G>>(
+      value: value,
+      onRetry: onRetry,
+      data: (data) {
+        final groups = data.withResults.take(_maxMatchGroups).toList();
+        if (groups.isEmpty) {
+          return AppInsetGroup(
+            child: Row(
               children: [
-                for (final group in groups) groupBuilder(context, group),
+                Icon(
+                  Icons.handshake_outlined,
+                  size: AppIconSize.medium,
+                  color: c.textTertiary,
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(child: Text(waitingBody, style: text.bodyMedium)),
               ],
-            );
-          },
-        ),
-      ],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final group in groups) groupBuilder(context, group)],
+        );
+      },
     );
   }
 }
@@ -377,69 +382,6 @@ class _ListingsSectionState extends ConsumerState<ListingsSection> {
               children: [for (final item in page.results) card(item)],
             );
           },
-        ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// People
-// ---------------------------------------------------------------------------
-
-/// Members who opted in, on the side the viewer looks at. A sender sees
-/// travelers, a traveler sees senders.
-class PeopleSection extends ConsumerWidget {
-  const PeopleSection({required this.isSender, super.key});
-
-  final bool isSender;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = L.of(context);
-    final value = ref.watch(previewPeopleProvider(isSender));
-    if (value.ofCurrentAccount.value?.isDisabled ?? false) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PageGutter(
-          child: SectionHeader(
-            title: isSender
-                ? l.homePeopleSenderTitle
-                : l.homePeopleTravelerTitle,
-            actionLabel: l.actionSeeAll,
-            onAction: () => context.openBrowsePeople(),
-          ),
-        ),
-        DiscoverySection<DiscoveryPage<ProfileCard>>(
-          value: value,
-          onRetry: () => ref.invalidate(previewPeopleProvider(isSender)),
-          inset: true,
-          skeleton: const PeopleSkeleton(),
-          data: (page) => page.results.isEmpty
-              ? PageGutter(
-                  child: AppEmptyState(
-                    title: l.homePeopleEmptyTitle,
-                    body: l.homePeopleEmptyBody,
-                    icon: Icons.groups_2_outlined,
-                    compact: true,
-                  ),
-                )
-              : HorizontalCards(
-                  children: [
-                    for (final card in page.results)
-                      ProfileTile(
-                        card: card,
-                        width: null,
-                        onTap: card.id == null
-                            ? null
-                            : () => context.openPerson(card.id!),
-                      ),
-                  ],
-                ),
         ),
       ],
     );

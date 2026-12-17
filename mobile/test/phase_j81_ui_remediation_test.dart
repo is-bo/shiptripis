@@ -97,6 +97,8 @@ Map<String, dynamic> _parcelFixture({
   'pickup_place': _locality(11, pickupName, pickupCountry),
   'delivery_place': _locality(22, deliveryName, deliveryCountry),
   'created_at': '2026-09-19T08:00:00Z',
+  'deadline_at': '2026-10-04T09:00:00Z',
+  'deadline_passed': true,
 };
 
 Future<void> _pumpScreenWithRoute(
@@ -320,7 +322,7 @@ void main() {
     });
 
     testWidgets(
-      'HomeScreen request card renders RouteSummary with correct RTL progression',
+      'HomeScreen attention card renders InlineRoute with correct RTL progression',
       (tester) async {
         await _pumpScreenWithRoute(
           tester,
@@ -330,10 +332,8 @@ void main() {
           deliveryName: 'باريس',
         );
 
-        expect(find.byType(RouteSummary), findsWidgets);
-        // The corridor chips above the card also print country names, so read
-        // the route inside the card itself.
-        final route = find.byType(RouteSummary).first;
+        expect(find.byType(InlineRoute), findsWidgets);
+        final route = find.byType(InlineRoute).first;
         final originPos = tester.getTopLeft(
           find.descendant(of: route, matching: find.text('الجزائر')),
         );

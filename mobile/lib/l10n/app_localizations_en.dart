@@ -111,9 +111,6 @@ class LEn extends L {
   String get roleTraveler => 'Traveling';
 
   @override
-  String get roleSwitchLabel => 'Switch role';
-
-  @override
   String get authSignIn => 'Sign in';
 
   @override
@@ -405,25 +402,10 @@ class LEn extends L {
       'Chargily charges in Algerian dinars. The delivery price stays in euros.';
 
   @override
-  String get homeSenderGreeting => 'Send something home';
-
-  @override
-  String get homeTravelerGreeting => 'Earn on a trip you\'re already taking';
-
-  @override
   String get homeCreateRequest => 'Send a parcel';
 
   @override
-  String get homeCreateJourney => 'Add a journey';
-
-  @override
-  String get homeNeedsYourAction => 'Needs you';
-
-  @override
   String get homeInProgress => 'In progress';
-
-  @override
-  String get homeNothingNeedsYou => 'Nothing needs you right now';
 
   @override
   String get deliveriesTitle => 'Deliveries';
@@ -2559,28 +2541,6 @@ class LEn extends L {
   @override
   String get homeAttentionOfferAwaiting =>
       'An offer is waiting for your answer';
-
-  @override
-  String get homeAttentionFunding => 'Pay to confirm this delivery';
-
-  @override
-  String get homeAttentionRecipient => 'Add who receives the parcel';
-
-  @override
-  String get homeAttentionRevealPickup =>
-      'Show the pickup code to your traveler';
-
-  @override
-  String get homeAttentionSubmitPickup => 'Enter the pickup code';
-
-  @override
-  String get homeAttentionRevealDelivery => 'The delivery code is ready';
-
-  @override
-  String get homeAttentionSubmitDelivery => 'Enter the delivery code';
-
-  @override
-  String get homeAttentionRating => 'Rate this delivery';
 
   @override
   String get deliveryCardSending => 'Sending';
@@ -4860,9 +4820,6 @@ class LEn extends L {
   String get homePeopleSenderTitle => 'Travelers on Wassla';
 
   @override
-  String get homePeopleTravelerTitle => 'Senders on Wassla';
-
-  @override
   String get homePeopleEmptyTitle => 'No public profiles yet';
 
   @override
@@ -6671,14 +6628,6 @@ class LEn extends L {
   String get guestNoticeDismiss => 'Dismiss';
 
   @override
-  String get guestWelcomeTitle =>
-      'Send it with someone already making the trip.';
-
-  @override
-  String get guestWelcomeBody =>
-      'Look around: these are real trips and parcels. You need an account only to post, carry, set alerts or report a review.';
-
-  @override
   String get guestHowItWorks => 'How Wassla works';
 
   @override
@@ -7325,9 +7274,6 @@ class LEn extends L {
   String get tripYourParcel => 'Your parcel';
 
   @override
-  String get homeNoDeliveriesYet => 'No active deliveries';
-
-  @override
   String get postingPaymentTitle => 'Payment needed';
 
   @override
@@ -7528,4 +7474,55 @@ class LEn extends L {
 
   @override
   String get perspectiveCarrying => 'You\'re carrying';
+
+  @override
+  String get profileButtonLabel => 'Profile';
+
+  @override
+  String get homeNeedsAttention => 'Needs your attention';
+
+  @override
+  String homeViewAllAttention(int count) {
+    return 'View all ($count)';
+  }
+
+  @override
+  String get homeSendParcelHint => 'Find someone to carry it';
+
+  @override
+  String get homeTravelAction => 'I\'m traveling';
+
+  @override
+  String get homeTravelHint => 'Earn on your next trip';
+
+  @override
+  String get homeExploreTitle => 'Explore Wassla';
+
+  @override
+  String get homeFindParcels => 'Find parcels to carry';
+
+  @override
+  String get homePayToPublish => 'Pay to publish';
+
+  @override
+  String get homeDeadlinePassedSituation => 'Your parcel passed its deadline';
+
+  @override
+  String get homeDeadlinePassedAction => 'Extend or get a refund';
+
+  @override
+  String homeCounterparty(String name) {
+    return 'With $name';
+  }
+
+  @override
+  String homeTripParcelsToCollect(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcels to collect',
+      one: '1 parcel to collect',
+    );
+    return '$_temp0';
+  }
 }

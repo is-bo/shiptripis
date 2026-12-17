@@ -204,7 +204,6 @@ class ListingSafetyMenu extends ConsumerWidget {
     ref
       ..invalidate(previewTripsProvider)
       ..invalidate(previewRequestsProvider)
-      ..invalidate(previewPeopleProvider)
       ..invalidate(senderMatchesProvider)
       ..invalidate(travelerMatchesProvider)
       ..invalidate(tripFeedProvider)
