@@ -14,7 +14,7 @@ import pytest
 
 from django.core.cache import cache
 from django.forms.models import model_to_dict
-from django.test import Client, TestCase
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -24,8 +24,8 @@ from apps.deals.tests.phase4_factories import enable_mock_rail, freeze_at
 from apps.deals.timeline import deal_timeline
 from apps.discovery.tests.support import activate_marketplace
 from apps.finance.jobs import PermanentJobError, run_job
-from apps.finance.models import PaymentOrder, ScheduledJob
-from apps.finance.tests.factories import pay_order_with_mock, ready_for_test_eur
+from apps.finance.models import ScheduledJob
+from apps.finance.tests.factories import ready_for_test_eur
 from apps.matching.v1_services import accept_offer, create_sender_offer
 from apps.notifications.models import Notification
 from apps.trips.models import Journey, JourneyLeg, JourneyLegProgress
@@ -82,7 +82,9 @@ class ProgressWorld(SeaWorld):
         self.traveler_client = client_for(self.traveler)
 
     def funded_deal(self, sender, first: int, last: int) -> Deal:
-        parcel = self.request_over(sender, self.journey, first, last, weight="2.40")
+        parcel = self.request_over(
+            sender, self.journey, first, last, weight="2.40", reward=4_000
+        )
         legs = list(self.journey.legs.order_by("position"))
         offer = create_sender_offer(
             sender=sender,
@@ -90,11 +92,9 @@ class ProgressWorld(SeaWorld):
             journey=self.journey,
             start_leg_id=legs[first].pk,
             end_leg_id=legs[last].pk,
-            traveler_reward_eur_cents=4_000,
         )
+        # FP: the posting payment funds the deal at acceptance.
         deal = accept_offer(pending_offer=offer, actor=self.traveler).deal
-        order = PaymentOrder.objects.get(deal=deal, purpose=PaymentOrder.Purpose.DEAL_BALANCE)
-        pay_order_with_mock(Client(), order)
         deal.refresh_from_db()
         assert deal.status == Deal.Status.FUNDED
         return deal
