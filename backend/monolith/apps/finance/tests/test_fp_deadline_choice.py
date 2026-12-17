@@ -122,6 +122,15 @@ class DeadlineChoiceTests(TestCase):
         assert body["actions"]["can_edit_boost"] is False
         assert body["actions"]["can_pay"] is False
 
+    def test_the_pricing_read_is_the_senders_only(self):
+        url = reverse("parcels-pricing", args=[self.request.pk])
+        assert APIClient().get(url).status_code == 401
+        for stranger in (self.scenario.outsider, self.scenario.traveler):
+            other = APIClient()
+            other.force_authenticate(user=stranger)
+            assert other.get(url).status_code == 403
+        assert self.client.get(url).status_code == 200
+
     def test_nothing_chosen_refunds_in_full_when_the_window_ends(self):
         self.pass_deadline(ago=EXPIRED_REQUEST_CHOICE_WINDOW + timedelta(minutes=1))
         result = self.run_job()
