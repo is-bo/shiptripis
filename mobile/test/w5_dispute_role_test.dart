@@ -105,6 +105,8 @@ void main() {
     expect(find.text(l.disputeOpenExplainerTraveler), findsNothing);
     expect(find.text(l.disputeFreezesPayoutTravelerTitle), findsNothing);
 
+    await tester.ensureVisible(find.text(l.actionSelect));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l.actionSelect));
     await tester.pumpAndSettle();
 
@@ -134,6 +136,8 @@ void main() {
     expect(find.text(l.disputeOpenExplainer), findsNothing);
     expect(find.text(l.disputeFreezesPayoutTitle), findsNothing);
 
+    await tester.ensureVisible(find.text(l.actionSelect));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l.actionSelect));
     await tester.pumpAndSettle();
 

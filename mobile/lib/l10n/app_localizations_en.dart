@@ -775,7 +775,7 @@ class LEn extends L {
       'Arrival has to be after departure.';
 
   @override
-  String get journeyNotesLabel => 'Anything senders should know';
+  String get journeyNotesLabel => 'Anything senders should know (optional)';
 
   @override
   String get journeyNotesHint =>
@@ -1843,16 +1843,16 @@ class LEn extends L {
       'You\'ve added the maximum number of items.';
 
   @override
-  String get disputeResolutionTitle => 'Outcome';
+  String get disputeResolutionTitle => 'Decision';
 
   @override
-  String get disputeResolutionRefunded => 'Refunded to the sender';
+  String get disputeResolutionRefunded => 'Refund decided for the sender';
 
   @override
-  String get disputeResolutionTravelerPaid => 'Paid to the traveler';
+  String get disputeResolutionTravelerPaid => 'Payout decided for the traveler';
 
   @override
-  String get disputeResolutionPartial => 'Split between both sides';
+  String get disputeResolutionPartial => 'Costs split between both sides';
 
   @override
   String get disputeWindowClosedTitle => 'The dispute window has closed';
@@ -2853,9 +2853,6 @@ class LEn extends L {
       'We can\'t work out which part of this journey fits your parcel. Refresh and try again.';
 
   @override
-  String get discoveryProposalSent => 'Request sent';
-
-  @override
   String get discoveryViewOffer => 'View offer';
 
   @override
@@ -3129,30 +3126,30 @@ class LEn extends L {
 
   @override
   String get disputeOutcomeTravelerPaidSender =>
-      'The dispute was resolved in the traveler\'s favour. The payout goes to the traveler.';
+      'Wassla decided in the traveler\'s favour: the payout goes to the traveler.';
 
   @override
   String get disputeOutcomeTravelerPaidTraveler =>
-      'The dispute was resolved in your favour. Your payout goes to you.';
+      'Wassla decided in your favour: the payout goes to you.';
 
   @override
   String get disputeOutcomeRefundedSender =>
-      'The dispute was resolved in your favour. The money is refunded to you.';
+      'Wassla decided in your favour: a refund goes to you.';
 
   @override
   String get disputeOutcomeRefundedTraveler =>
-      'The dispute was resolved in the sender\'s favour. The money is refunded to the sender.';
+      'Wassla decided in the sender\'s favour: a refund goes to the sender.';
 
   @override
   String get disputeOutcomeSplitSender =>
-      'Part of the money is refunded to you and part goes to the traveler.';
+      'Wassla decided a split: part is refunded to you and part goes to the traveler.';
 
   @override
   String get disputeOutcomeSplitTraveler =>
-      'Part of the money goes to you and part is refunded to the sender.';
+      'Wassla decided a split: part goes to you and part is refunded to the sender.';
 
   @override
-  String get disputeAmountsTitle => 'How this was settled';
+  String get disputeAmountsTitle => 'How the money was decided';
 
   @override
   String get disputeAmountsExplainer =>
@@ -4512,11 +4509,11 @@ class LEn extends L {
 
   @override
   String get carrySentBody =>
-      'The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.';
+      'We let the sender know. They can ask you to carry it.';
 
   @override
   String get carrySentPartialBody =>
-      'We told the sender. They can change their parcel to fit your trip and then send you an offer.';
+      'We let the sender know. They can change their parcel to fit your trip, then ask you to carry it.';
 
   @override
   String partialPickupMoves(String city, int km) {
@@ -4956,7 +4953,7 @@ class LEn extends L {
       'Optional. Leave a box empty to set no limit.';
 
   @override
-  String get routeParcelsLabel => 'Number of parcels';
+  String get routeParcelsLabel => 'Number of parcels (optional)';
 
   @override
   String get routeParcelsInvalid =>
@@ -4969,7 +4966,7 @@ class LEn extends L {
   String get routeHandoverWindowTo => 'Until';
 
   @override
-  String get routeHandoverNoteLabel => 'Note';
+  String get routeHandoverNoteLabel => 'Note (optional)';
 
   @override
   String get routeHandoverNoteHint =>
@@ -5784,13 +5781,10 @@ class LEn extends L {
 
   @override
   String get problemNextBody =>
-      'The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.';
+      'This records the problem for Wassla to review. It does not cancel the delivery or refund anyone by itself.';
 
   @override
   String get problemSendAction => 'Send report';
-
-  @override
-  String get problemSent => 'Report sent. The other person has been told.';
 
   @override
   String get problemReportedByYou => 'Reported by you';
@@ -8080,4 +8074,166 @@ class LEn extends L {
   @override
   String get ratingSubmittedBlindBody =>
       'Thank you. It becomes visible when the other person has reviewed too or the review window closes.';
+
+  @override
+  String get findTravelersRouteFixedShort => 'Route fixed';
+
+  @override
+  String findTravelersAskSent(String name, String deadline) {
+    return 'Request sent · Waiting for $name to answer by $deadline';
+  }
+
+  @override
+  String findTravelersAskSentNoDeadline(String name) {
+    return 'Request sent · Waiting for $name to answer';
+  }
+
+  @override
+  String get tripPublishChecklistTitle => 'Finish your trip';
+
+  @override
+  String get tripPublishChecklistBody =>
+      'Your trip is saved. Complete these steps, then publish it.';
+
+  @override
+  String get tripPublishTripDetails => 'Trip details';
+
+  @override
+  String get tripPublishDone => 'Done';
+
+  @override
+  String get tripPublishIdentityCheck => 'Identity check';
+
+  @override
+  String get tripPublishTicketAction => 'Open ticket';
+
+  @override
+  String get tripPublishedTitle => 'Your trip is published';
+
+  @override
+  String get tripPublishedBody =>
+      'Senders on this route can now find you and ask you to carry their parcel.';
+
+  @override
+  String get tripPublishedManage => 'Manage my trip';
+
+  @override
+  String get deliveryHelpWhatHappened => 'What happened?';
+
+  @override
+  String get deliveryHelpHandover => 'Handover problem';
+
+  @override
+  String get deliveryHelpParcel => 'Parcel problem';
+
+  @override
+  String get deliveryHelpTravel => 'Travel problem';
+
+  @override
+  String get deliveryHelpPayment => 'Payment or refund';
+
+  @override
+  String get deliveryHelpUnsafe => 'Unsafe behaviour';
+
+  @override
+  String get deliveryHelpOther => 'Something else';
+
+  @override
+  String get deliveryHelpReportPerson => 'Report this person';
+
+  @override
+  String get deliveryHelpNothing =>
+      'There is nothing to report on this delivery right now.';
+
+  @override
+  String get deliveryHelpOtherProblem => 'Describe another problem';
+
+  @override
+  String get problemReportedTitle => 'Problem reported';
+
+  @override
+  String get problemReportedBody => 'Your report has been received.';
+
+  @override
+  String get problemStatusLabel => 'Status';
+
+  @override
+  String get problemConfirmationNote =>
+      'You can follow this report on the delivery.';
+
+  @override
+  String get problemBackToDelivery => 'Back to the delivery';
+
+  @override
+  String get disputeOpenWhy =>
+      'Use a dispute for a formal review of a delivery problem: a missing, damaged or wrong parcel, a late delivery, a no-show, or a payment issue.';
+
+  @override
+  String get disputeOpenRequired =>
+      'You need to choose what happened and describe it. You can add photos or notes as evidence once the case is open.';
+
+  @override
+  String get disputeOpenNoGuarantee =>
+      'Opening a dispute does not guarantee a refund. Wassla decides after reviewing both sides.';
+
+  @override
+  String disputeOpenDeadlineHint(String deadline) {
+    return 'You can open a dispute until $deadline.';
+  }
+
+  @override
+  String get disputeCaseReference => 'Case reference';
+
+  @override
+  String get disputeViewDelivery => 'View delivery';
+
+  @override
+  String get disputeWhatHappensNext => 'What happens next';
+
+  @override
+  String get disputeNextOpen =>
+      'Wassla has received this dispute. It has not been reviewed yet.';
+
+  @override
+  String get disputeNextAwaitingEvidence =>
+      'Wassla needs more information. Add a note or photo evidence below.';
+
+  @override
+  String get disputeNextUnderReview =>
+      'Wassla is reviewing the information from both sides.';
+
+  @override
+  String get disputeNextResolved =>
+      'Wassla has made a decision. See the decision and amounts below.';
+
+  @override
+  String get disputeNextClosed => 'This dispute is closed.';
+
+  @override
+  String get disputeNextUnknown => 'There is no new update yet.';
+
+  @override
+  String get disputeRequiredActions => 'Required actions';
+
+  @override
+  String get disputeActionAddEvidence =>
+      'Add the information Wassla asked for below.';
+
+  @override
+  String get disputeNoActionNeeded => 'No action is needed from you right now.';
+
+  @override
+  String get disputeDecidedTitle => 'Decision made';
+
+  @override
+  String get disputeDecisionNotReceipt =>
+      'This is Wassla\'s decision. It does not confirm that the money has already reached you; check your payment method for its status.';
+
+  @override
+  String get disputeNotAllowedReportHint =>
+      'You can still report a problem to Wassla or contact support.';
+
+  @override
+  String get disputeExistingBody =>
+      'You already have a dispute on this delivery.';
 }

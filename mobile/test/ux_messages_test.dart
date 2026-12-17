@@ -599,7 +599,7 @@ void main() {
       },
     );
 
-    testWidgets('Get help opens the existing problem sheet', (tester) async {
+    testWidgets('Get help opens the delivery help sheet', (tester) async {
       final l = await _pumpScreen(
         tester,
         const ChatThreadScreen(matchId: 7),
@@ -609,7 +609,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.chatGetHelp));
       await tester.pumpAndSettle();
-      expect(find.text(l.problemSheetTitle), findsOneWidget);
+      // The same "Having a problem?" sheet as the delivery screens.
+      expect(find.text(l.deliveryHelpWhatHappened), findsOneWidget);
       expect(find.text(l.problemKindParcelDamaged), findsOneWidget);
     });
   });

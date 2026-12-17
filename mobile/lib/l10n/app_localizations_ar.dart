@@ -769,7 +769,8 @@ class LAr extends L {
   String get journeyLegArriveBeforeDepart => 'يجب أن يكون الوصول بعد المغادرة.';
 
   @override
-  String get journeyNotesLabel => 'أي شيء يجب أن يعرفه المُرسِلون';
+  String get journeyNotesLabel =>
+      'أي معلومات ينبغي أن يعرفها المُرسِلون (اختياري)';
 
   @override
   String get journeyNotesHint => 'لا سوائل، طرود صغيرة فقط، اللقاء قرب المطار…';
@@ -1838,16 +1839,16 @@ class LAr extends L {
   String get disputeEvidenceLimitReached => 'لقد أضفت الحد الأقصى من العناصر.';
 
   @override
-  String get disputeResolutionTitle => 'النتيجة';
+  String get disputeResolutionTitle => 'القرار';
 
   @override
-  String get disputeResolutionRefunded => 'تم الاسترداد للمُرسِل';
+  String get disputeResolutionRefunded => 'تقرير استرداد المبلغ للمُرسِل';
 
   @override
-  String get disputeResolutionTravelerPaid => 'تم الدفع للمسافر';
+  String get disputeResolutionTravelerPaid => 'تقرير صرف المبلغ للمسافر';
 
   @override
-  String get disputeResolutionPartial => 'تم التقسيم بين الطرفين';
+  String get disputeResolutionPartial => 'تقاسم التكاليف بين الطرفين';
 
   @override
   String get disputeWindowClosedTitle => 'أُغلقت فترة النزاع';
@@ -2858,9 +2859,6 @@ class LAr extends L {
       'تعذّر علينا تحديد أي جزء من هذه الرحلة يناسب طردك. حدّث الصفحة وأعد المحاولة.';
 
   @override
-  String get discoveryProposalSent => 'تم إرسال الطلب';
-
-  @override
   String get discoveryViewOffer => 'مشاهدة العرض';
 
   @override
@@ -3138,30 +3136,30 @@ class LAr extends L {
 
   @override
   String get disputeOutcomeTravelerPaidSender =>
-      'تم حلّ النزاع لصالح المسافر. يُدفع المبلغ إلى المسافر.';
+      'قررت Wassla لصالح المسافر: يُدفع المبلغ إليه.';
 
   @override
   String get disputeOutcomeTravelerPaidTraveler =>
-      'تم حلّ النزاع لصالحك. يُدفع لك مبلغ أرباحك.';
+      'قررت Wassla لصالحك: يُدفع المبلغ إليك.';
 
   @override
   String get disputeOutcomeRefundedSender =>
-      'تم حلّ النزاع لصالحك. يُستردّ المبلغ إليك.';
+      'قررت Wassla لصالحك: يُستردّ المبلغ إليك.';
 
   @override
   String get disputeOutcomeRefundedTraveler =>
-      'تم حلّ النزاع لصالح المُرسِل. يُستردّ المبلغ إلى المُرسِل.';
+      'قررت Wassla لصالح المُرسِل: يُستردّ المبلغ إليه.';
 
   @override
   String get disputeOutcomeSplitSender =>
-      'يُستردّ جزء من المبلغ إليك ويُدفع الجزء الآخر إلى المسافر.';
+      'قررت Wassla تقاسم المبلغ: يُستردّ لك جزء ويُدفع الجزء الآخر إلى المسافر.';
 
   @override
   String get disputeOutcomeSplitTraveler =>
-      'يُدفع لك جزء من المبلغ ويُستردّ الجزء الآخر إلى المُرسِل.';
+      'قررت Wassla تقاسم المبلغ: يُدفع لك جزء ويُستردّ الجزء الآخر إلى المُرسِل.';
 
   @override
-  String get disputeAmountsTitle => 'كيف تمت التسوية';
+  String get disputeAmountsTitle => 'كيف تم تقرير المبالغ';
 
   @override
   String get disputeAmountsExplainer =>
@@ -4511,12 +4509,11 @@ class LAr extends L {
   String get carryAlreadySentTitle => 'أُرسل مسبقًا';
 
   @override
-  String get carrySentBody =>
-      'أرسلنا إلى المُرسِل إشعارًا واحدًا بأنك تستطيع حمل الطرد. يمكنه الاطلاع على رحلتك وتقديم عرض للتوصيل. لم يُحجز شيء.';
+  String get carrySentBody => 'أبلغنا المُرسِل. يمكنه أن يطلب منك حمل الطرد.';
 
   @override
   String get carrySentPartialBody =>
-      'أبلغنا المُرسِل. يمكنه تعديل طرده ليتوافق مع رحلتك، ثم يرسل إليك عرضًا.';
+      'أبلغنا المُرسِل. يمكنه تعديل طروده لتناسب رحلتك ثم أن يطلب منك حمله.';
 
   @override
   String partialPickupMoves(String city, int km) {
@@ -4948,7 +4945,7 @@ class LAr extends L {
   String get routeCapacityMoreHelp => 'اختياري. اترك الحقل فارغًا لعدم وضع حد.';
 
   @override
-  String get routeParcelsLabel => 'عدد الطرود';
+  String get routeParcelsLabel => 'عدد الطرود (اختياري)';
 
   @override
   String get routeParcelsInvalid =>
@@ -4961,7 +4958,7 @@ class LAr extends L {
   String get routeHandoverWindowTo => 'حتى';
 
   @override
-  String get routeHandoverNoteLabel => 'ملاحظة';
+  String get routeHandoverNoteLabel => 'ملاحظة (اختيارية)';
 
   @override
   String get routeHandoverNoteHint => 'مثال: نلتقي في المقهى قرب محطة الباخرة.';
@@ -5768,13 +5765,10 @@ class LAr extends L {
 
   @override
   String get problemNextBody =>
-      'سيُبلَّغ الطرف الآخر. لا يلغي البلاغ التوصيل ولا يغيّر المبالغ المستردّة أو الأرباح. بعد الاستلام، افتح نزاعًا عندما يكون هذا الخيار متاحًا لمراجعة الدفع.';
+      'يسجّل هذا البلاغ المشكلة لتراجعها Wassla. وهو لا يلغي التسليم ولا يسترد أي مبلغ من تلقاء نفسه.';
 
   @override
   String get problemSendAction => 'إرسال البلاغ';
-
-  @override
-  String get problemSent => 'تم إرسال البلاغ وإبلاغ الطرف الآخر.';
 
   @override
   String get problemReportedByYou => 'أبلغتَ عنها';
@@ -8076,4 +8070,165 @@ class LAr extends L {
   @override
   String get ratingSubmittedBlindBody =>
       'شكرًا لك. يظهر تقييمك عندما يكتب الطرف الآخر تقييمه أيضًا أو عند انتهاء فترة التقييم.';
+
+  @override
+  String get findTravelersRouteFixedShort => 'المسار ثابت';
+
+  @override
+  String findTravelersAskSent(String name, String deadline) {
+    return 'أُرسل الطلب · بانتظار رد $name قبل $deadline';
+  }
+
+  @override
+  String findTravelersAskSentNoDeadline(String name) {
+    return 'أُرسل الطلب · بانتظار رد $name';
+  }
+
+  @override
+  String get tripPublishChecklistTitle => 'أكمل رحلتك';
+
+  @override
+  String get tripPublishChecklistBody =>
+      'تم حفظ رحلتك. أكمل هذه الخطوات ثم انشرها.';
+
+  @override
+  String get tripPublishTripDetails => 'تفاصيل الرحلة';
+
+  @override
+  String get tripPublishDone => 'تم';
+
+  @override
+  String get tripPublishIdentityCheck => 'التحقق من الهوية';
+
+  @override
+  String get tripPublishTicketAction => 'فتح التذكرة';
+
+  @override
+  String get tripPublishedTitle => 'تم نشر رحلتك';
+
+  @override
+  String get tripPublishedBody =>
+      'يمكن للمُرسِلين على هذا المسار العثور عليك الآن وطلب حمل طرودهم.';
+
+  @override
+  String get tripPublishedManage => 'إدارة رحلتي';
+
+  @override
+  String get deliveryHelpWhatHappened => 'ماذا حدث؟';
+
+  @override
+  String get deliveryHelpHandover => 'مشكلة في التسليم';
+
+  @override
+  String get deliveryHelpParcel => 'مشكلة في الطرد';
+
+  @override
+  String get deliveryHelpTravel => 'مشكلة في السفر';
+
+  @override
+  String get deliveryHelpPayment => 'الدفع أو الاسترداد';
+
+  @override
+  String get deliveryHelpUnsafe => 'سلوك غير آمن';
+
+  @override
+  String get deliveryHelpOther => 'شيء آخر';
+
+  @override
+  String get deliveryHelpReportPerson => 'الإبلاغ عن هذا الشخص';
+
+  @override
+  String get deliveryHelpNothing =>
+      'لا يوجد ما يمكن الإبلاغ عنه في هذا التسليم حاليًا.';
+
+  @override
+  String get deliveryHelpOtherProblem => 'وصف مشكلة أخرى';
+
+  @override
+  String get problemReportedTitle => 'تم الإبلاغ عن المشكلة';
+
+  @override
+  String get problemReportedBody => 'تم استلام بلاغك.';
+
+  @override
+  String get problemStatusLabel => 'الحالة';
+
+  @override
+  String get problemConfirmationNote =>
+      'يمكنك متابعة هذا البلاغ من صفحة التسليم.';
+
+  @override
+  String get problemBackToDelivery => 'العودة إلى التسليم';
+
+  @override
+  String get disputeOpenWhy =>
+      'افتح نزاعًا لمراجعة رسمية لمشكلة في التسليم: طرد مفقود أو تالف أو خاطئ، أو تأخير، أو عدم حضور، أو مشكلة في الدفع.';
+
+  @override
+  String get disputeOpenRequired =>
+      'عليك اختيار ما حدث ووصفه. يمكنك إضافة صور أو ملاحظات كأدلة بعد فتح الملف.';
+
+  @override
+  String get disputeOpenNoGuarantee =>
+      'فتح النزاع لا يضمن الاسترداد. تقرر Wassla بعد مراجعة موقف الطرفين.';
+
+  @override
+  String disputeOpenDeadlineHint(String deadline) {
+    return 'يمكنك فتح نزاع حتى $deadline.';
+  }
+
+  @override
+  String get disputeCaseReference => 'مرجع الملف';
+
+  @override
+  String get disputeViewDelivery => 'عرض التسليم';
+
+  @override
+  String get disputeWhatHappensNext => 'ما الخطوة التالية';
+
+  @override
+  String get disputeNextOpen =>
+      'استلمت Wassla هذا النزاع، ولم تتم مراجعته بعد.';
+
+  @override
+  String get disputeNextAwaitingEvidence =>
+      'تحتاج Wassla إلى مزيد من المعلومات. أضف ملاحظة أو صورة أدناه.';
+
+  @override
+  String get disputeNextUnderReview =>
+      'تراجع Wassla المعلومات المقدّمة من الطرفين.';
+
+  @override
+  String get disputeNextResolved =>
+      'اتخذت Wassla قرارًا. اطّلع على القرار والمبالغ أدناه.';
+
+  @override
+  String get disputeNextClosed => 'تم إغلاق هذا النزاع.';
+
+  @override
+  String get disputeNextUnknown => 'لا يوجد تحديث جديد بعد.';
+
+  @override
+  String get disputeRequiredActions => 'الإجراءات المطلوبة';
+
+  @override
+  String get disputeActionAddEvidence =>
+      'أضف أدناه المعلومات التي طلبتها Wassla.';
+
+  @override
+  String get disputeNoActionNeeded => 'لا يلزمك اتخاذ أي إجراء حاليًا.';
+
+  @override
+  String get disputeDecidedTitle => 'صدر القرار';
+
+  @override
+  String get disputeDecisionNotReceipt =>
+      'هذا قرار Wassla، ولا يؤكد أن المبلغ وصل إليك بالفعل؛ تحقّق من حالة العملية لدى وسيلة الدفع.';
+
+  @override
+  String get disputeNotAllowedReportHint =>
+      'يمكنك رغم ذلك الإبلاغ عن مشكلة لدى Wassla أو التواصل مع الدعم.';
+
+  @override
+  String get disputeExistingBody => 'لديك بالفعل نزاع على هذا التسليم.';
 }

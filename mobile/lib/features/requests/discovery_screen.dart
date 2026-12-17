@@ -36,14 +36,18 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/find_travelers.dart';
 import '../../domain/public_discovery.dart' show ListingTarget;
 import '../../l10n/app_localizations.dart';
 import '../auth/email_gate.dart';
 import '../common/listing_safety.dart';
+import '../common/next_step.dart' show Perspective;
+import '../common/parcel_context.dart';
 import '../common/partial_match.dart';
 import '../common/traveler_candidate_card.dart';
 import '../common/trip_details.dart';
+import 'request_labels.dart' show itemCategoryLabel;
 import '../discovery/discovery_actions.dart' show rejectionReasons;
 
 // ---------------------------------------------------------------------------
@@ -355,6 +359,10 @@ class DiscoveryScreen extends ConsumerStatefulWidget {
 class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
   int get requestId => widget.requestId;
 
+  /// The ask just sent from this screen, named so the sender sees who has it
+  /// and by when. Null until one is sent.
+  ({String name, DateTime? deadline})? _askSent;
+
   /// The focus has been dealt with: opened, or explained.
   bool _focusDone = false;
 
@@ -476,8 +484,9 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                     ),
           };
 
+          final framed = _framed(context, l, state, body);
           final missing = _focusMissingCodes;
-          if (missing == null) return body;
+          if (missing == null) return framed;
           final reasons = rejectionReasons(l, missing);
           return Column(
             children: [
@@ -497,11 +506,79 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                   icon: Icons.info_outline_rounded,
                 ),
               ),
-              Expanded(child: body),
+              Expanded(child: framed),
             ],
           );
         },
       ),
+    );
+  }
+
+  /// The parcel's identity and route above the results, and the confirmation
+  /// of an ask just sent. Keeps the list's own scroll view.
+  Widget _framed(
+    BuildContext context,
+    L l,
+    FindTravelersState state,
+    Widget body,
+  ) {
+    final summary = state.requestSummary;
+    final sent = _askSent;
+    if (summary == null && sent == null) return body;
+
+    final locale = Localizations.localeOf(context);
+    final title = summary == null
+        ? ''
+        : summary.title.trim().isNotEmpty
+        ? summary.title.trim()
+        : summary.category == ItemCategory.unknown
+        ? l.parcelFallbackName
+        : itemCategoryLabel(l, summary.category);
+    final from = summary == null ? null : placeLabel(summary.pickupPlace);
+    final to = summary == null ? null : placeLabel(summary.deliveryPlace);
+
+    return Column(
+      children: [
+        if (summary != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.gutter,
+              AppSpace.md,
+              AppSpace.gutter,
+              0,
+            ),
+            child: ParcelContextHeader(
+              perspective: Perspective.sending,
+              title: title,
+              category: summary.category,
+              fromLabel: from,
+              toLabel: to,
+              weightKg: summary.actualWeightKg ?? summary.chargeableWeightKg,
+              compact: true,
+            ),
+          ),
+        if (sent != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.gutter,
+              AppSpace.md,
+              AppSpace.gutter,
+              0,
+            ),
+            child: InfoNotice(
+              key: const ValueKey('find-travelers-ask-sent'),
+              message: sent.deadline == null
+                  ? l.findTravelersAskSentNoDeadline(sent.name)
+                  : l.findTravelersAskSent(
+                      sent.name,
+                      LocaleFormats.dateTime(locale, sent.deadline!),
+                    ),
+              tone: StatusTone.good,
+              icon: Icons.outbox_rounded,
+            ),
+          ),
+        Expanded(child: body),
+      ],
     );
   }
 
@@ -603,14 +680,23 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
 
     final matchId = outcome.matchId;
     if (matchId != null) {
-      ref.read(findTravelersControllerProvider(requestId)).refresh();
-      // Nothing was sent this time: an older offer already waits there.
+      await ref.read(findTravelersControllerProvider(requestId)).refresh();
+      if (!context.mounted) return outcome;
+      // Nothing was sent this time: an older request already waits there.
       if (outcome.alreadyPending) {
         AppSnack.info(context, L.of(context).discoveryOfferAlreadyPending);
+        context.openNegotiation(matchId);
       } else {
-        AppSnack.success(context, L.of(context).discoveryProposalSent);
+        // The ask stays visible here, and the parcel now holds it too: the
+        // volatile state was invalidated above and the row re-read carries
+        // the waiting request.
+        setState(
+          () => _askSent = (
+            name: candidate.traveler.displayName,
+            deadline: outcome.expiresAt,
+          ),
+        );
       }
-      context.openNegotiation(matchId);
     }
     return outcome;
   }
@@ -1562,17 +1648,22 @@ class _TripCaveats extends StatelessWidget {
 
 @immutable
 class _ProposeOutcome {
-  const _ProposeOutcome.sent(this.matchId)
+  const _ProposeOutcome.sent(this.matchId, this.expiresAt)
     : staleCode = null,
       alreadyPending = false;
   const _ProposeOutcome.pending(this.matchId)
-    : staleCode = null,
+    : expiresAt = null,
+      staleCode = null,
       alreadyPending = true;
   const _ProposeOutcome.stale(this.staleCode)
     : matchId = null,
+      expiresAt = null,
       alreadyPending = false;
 
   final int? matchId;
+
+  /// When the traveler's answer is due, as the server stated it.
+  final DateTime? expiresAt;
   final ApiErrorCode? staleCode;
 
   /// True when no offer was sent because one was already waiting: the outcome
@@ -1626,7 +1717,9 @@ class _ProposeSheetState extends ConsumerState<_ProposeSheet> {
           );
       if (!mounted) return;
       refreshVolatileState(ref);
-      Navigator.of(context).pop(_ProposeOutcome.sent(offer.matchId));
+      Navigator.of(
+        context,
+      ).pop(_ProposeOutcome.sent(offer.matchId, offer.expiresAt));
     } on ApiException catch (error) {
       if (!mounted) return;
       _handle(error);

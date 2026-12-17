@@ -786,7 +786,8 @@ class LFr extends L {
       'L’arrivée doit être après le départ.';
 
   @override
-  String get journeyNotesLabel => 'Tout ce que les expéditeurs doivent savoir';
+  String get journeyNotesLabel =>
+      'Ce que les expéditeurs doivent savoir (facultatif)';
 
   @override
   String get journeyNotesHint =>
@@ -1863,16 +1864,19 @@ class LFr extends L {
       'Vous avez ajouté le nombre maximal d’éléments.';
 
   @override
-  String get disputeResolutionTitle => 'Résultat';
+  String get disputeResolutionTitle => 'Décision';
 
   @override
-  String get disputeResolutionRefunded => 'Remboursé à l’expéditeur';
+  String get disputeResolutionRefunded =>
+      'Remboursement décidé pour l’expéditeur';
 
   @override
-  String get disputeResolutionTravelerPaid => 'Versé au voyageur';
+  String get disputeResolutionTravelerPaid =>
+      'Versement décidé pour le voyageur';
 
   @override
-  String get disputeResolutionPartial => 'Partagé entre les deux parties';
+  String get disputeResolutionPartial =>
+      'Frais partagés entre les deux parties';
 
   @override
   String get disputeWindowClosedTitle => 'La période de litige est terminée';
@@ -2885,9 +2889,6 @@ class LFr extends L {
       'Nous n’arrivons pas à déterminer quelle partie de ce trajet correspond à votre colis. Actualisez et réessayez.';
 
   @override
-  String get discoveryProposalSent => 'Demande envoyée';
-
-  @override
   String get discoveryViewOffer => 'Voir l’offre';
 
   @override
@@ -3163,30 +3164,30 @@ class LFr extends L {
 
   @override
   String get disputeOutcomeTravelerPaidSender =>
-      'Le litige a été tranché en faveur du voyageur. Le versement revient au voyageur.';
+      'Wassla a décidé en faveur du voyageur : le versement lui revient.';
 
   @override
   String get disputeOutcomeTravelerPaidTraveler =>
-      'Le litige a été tranché en votre faveur. Votre versement vous revient.';
+      'Wassla a décidé en votre faveur : le versement vous revient.';
 
   @override
   String get disputeOutcomeRefundedSender =>
-      'Le litige a été tranché en votre faveur. Le montant vous est remboursé.';
+      'Wassla a décidé en votre faveur : un remboursement vous revient.';
 
   @override
   String get disputeOutcomeRefundedTraveler =>
-      'Le litige a été tranché en faveur de l’expéditeur. Le montant est remboursé à l’expéditeur.';
+      'Wassla a décidé en faveur de l’expéditeur : un remboursement lui revient.';
 
   @override
   String get disputeOutcomeSplitSender =>
-      'Une partie du montant vous est remboursée et l’autre revient au voyageur.';
+      'Wassla a décidé un partage : une partie vous est remboursée et une partie revient au voyageur.';
 
   @override
   String get disputeOutcomeSplitTraveler =>
-      'Une partie du montant vous revient et l’autre est remboursée à l’expéditeur.';
+      'Wassla a décidé un partage : une partie vous revient et une partie est remboursée à l’expéditeur.';
 
   @override
-  String get disputeAmountsTitle => 'Comment cela a été réglé';
+  String get disputeAmountsTitle => 'Décision sur les montants';
 
   @override
   String get disputeAmountsExplainer =>
@@ -4558,11 +4559,11 @@ class LFr extends L {
 
   @override
   String get carrySentBody =>
-      'L\'expéditeur a reçu une notification indiquant que vous pouvez le transporter. Il peut consulter votre trajet et proposer une livraison. Rien n\'est réservé.';
+      'Nous avons prévenu l’expéditeur. Il peut vous demander de transporter ce colis.';
 
   @override
   String get carrySentPartialBody =>
-      'L’expéditeur est prévenu. Il peut modifier son colis pour l’adapter à votre trajet, puis vous envoyer une offre.';
+      'Nous avons prévenu l’expéditeur. Il peut modifier son colis pour l’adapter à votre trajet, puis vous demander de le transporter.';
 
   @override
   String partialPickupMoves(String city, int km) {
@@ -5015,7 +5016,7 @@ class LFr extends L {
       'Facultatif. Laissez un champ vide pour ne fixer aucune limite.';
 
   @override
-  String get routeParcelsLabel => 'Nombre de colis';
+  String get routeParcelsLabel => 'Nombre de colis (facultatif)';
 
   @override
   String get routeParcelsInvalid =>
@@ -5028,7 +5029,7 @@ class LFr extends L {
   String get routeHandoverWindowTo => 'Jusqu\'à';
 
   @override
-  String get routeHandoverNoteLabel => 'Note';
+  String get routeHandoverNoteLabel => 'Note (facultatif)';
 
   @override
   String get routeHandoverNoteHint =>
@@ -5857,14 +5858,10 @@ class LFr extends L {
 
   @override
   String get problemNextBody =>
-      'L’autre personne sera prévenue. La livraison, les remboursements et les versements restent inchangés. Après le retrait, ouvrez un litige si possible pour faire vérifier le paiement.';
+      'Cela enregistre le problème pour que Wassla l’examine. Cela n’annule pas la livraison et ne rembourse personne à soi seul.';
 
   @override
   String get problemSendAction => 'Envoyer le signalement';
-
-  @override
-  String get problemSent =>
-      'Signalement envoyé. L’autre personne est prévenue.';
 
   @override
   String get problemReportedByYou => 'Signalé par vous';
@@ -8191,4 +8188,168 @@ class LFr extends L {
   @override
   String get ratingSubmittedBlindBody =>
       'Merci. Il devient visible lorsque l’autre personne laisse aussi son avis ou quand la période d’avis se termine.';
+
+  @override
+  String get findTravelersRouteFixedShort => 'Trajet fixe';
+
+  @override
+  String findTravelersAskSent(String name, String deadline) {
+    return 'Demande envoyée · En attente de la réponse de $name avant $deadline';
+  }
+
+  @override
+  String findTravelersAskSentNoDeadline(String name) {
+    return 'Demande envoyée · En attente de la réponse de $name';
+  }
+
+  @override
+  String get tripPublishChecklistTitle => 'Finalisez votre trajet';
+
+  @override
+  String get tripPublishChecklistBody =>
+      'Votre trajet est enregistré. Terminez ces étapes, puis publiez-le.';
+
+  @override
+  String get tripPublishTripDetails => 'Détails du trajet';
+
+  @override
+  String get tripPublishDone => 'Terminé';
+
+  @override
+  String get tripPublishIdentityCheck => 'Vérification d’identité';
+
+  @override
+  String get tripPublishTicketAction => 'Ouvrir le billet';
+
+  @override
+  String get tripPublishedTitle => 'Votre trajet est publié';
+
+  @override
+  String get tripPublishedBody =>
+      'Les expéditeurs sur cet itinéraire peuvent désormais vous trouver et vous demander de transporter leur colis.';
+
+  @override
+  String get tripPublishedManage => 'Gérer mon trajet';
+
+  @override
+  String get deliveryHelpWhatHappened => 'Que s’est-il passé ?';
+
+  @override
+  String get deliveryHelpHandover => 'Problème de remise';
+
+  @override
+  String get deliveryHelpParcel => 'Problème de colis';
+
+  @override
+  String get deliveryHelpTravel => 'Problème de trajet';
+
+  @override
+  String get deliveryHelpPayment => 'Paiement ou remboursement';
+
+  @override
+  String get deliveryHelpUnsafe => 'Comportement dangereux';
+
+  @override
+  String get deliveryHelpOther => 'Autre chose';
+
+  @override
+  String get deliveryHelpReportPerson => 'Signaler cette personne';
+
+  @override
+  String get deliveryHelpNothing =>
+      'Rien à signaler sur cette livraison pour le moment.';
+
+  @override
+  String get deliveryHelpOtherProblem => 'Décrire un autre problème';
+
+  @override
+  String get problemReportedTitle => 'Problème signalé';
+
+  @override
+  String get problemReportedBody => 'Votre signalement a bien été reçu.';
+
+  @override
+  String get problemStatusLabel => 'Statut';
+
+  @override
+  String get problemConfirmationNote =>
+      'Vous pouvez suivre ce signalement depuis la livraison.';
+
+  @override
+  String get problemBackToDelivery => 'Retour à la livraison';
+
+  @override
+  String get disputeOpenWhy =>
+      'Ouvrez un litige pour faire examiner officiellement un problème de livraison : colis manquant, endommagé ou erroné, retard, absence ou problème de paiement.';
+
+  @override
+  String get disputeOpenRequired =>
+      'Vous devez choisir ce qui s’est passé et le décrire. Vous pourrez ajouter des photos ou des notes comme preuves une fois le dossier ouvert.';
+
+  @override
+  String get disputeOpenNoGuarantee =>
+      'Ouvrir un litige ne garantit pas un remboursement. Wassla décide après avoir examiné les deux parties.';
+
+  @override
+  String disputeOpenDeadlineHint(String deadline) {
+    return 'Vous pouvez ouvrir un litige jusqu’au $deadline.';
+  }
+
+  @override
+  String get disputeCaseReference => 'Référence du dossier';
+
+  @override
+  String get disputeViewDelivery => 'Voir la livraison';
+
+  @override
+  String get disputeWhatHappensNext => 'Et ensuite ?';
+
+  @override
+  String get disputeNextOpen =>
+      'Wassla a reçu ce litige. Il n’a pas encore été examiné.';
+
+  @override
+  String get disputeNextAwaitingEvidence =>
+      'Wassla a besoin de plus d’informations. Ajoutez une note ou une photo ci-dessous.';
+
+  @override
+  String get disputeNextUnderReview =>
+      'Wassla examine les informations des deux parties.';
+
+  @override
+  String get disputeNextResolved =>
+      'Wassla a rendu une décision. Consultez la décision et les montants ci-dessous.';
+
+  @override
+  String get disputeNextClosed => 'Ce litige est clôturé.';
+
+  @override
+  String get disputeNextUnknown =>
+      'Aucune nouvelle mise à jour pour le moment.';
+
+  @override
+  String get disputeRequiredActions => 'Actions requises';
+
+  @override
+  String get disputeActionAddEvidence =>
+      'Ajoutez ci-dessous les informations demandées par Wassla.';
+
+  @override
+  String get disputeNoActionNeeded =>
+      'Aucune action n’est requise de votre part pour le moment.';
+
+  @override
+  String get disputeDecidedTitle => 'Décision rendue';
+
+  @override
+  String get disputeDecisionNotReceipt =>
+      'Ceci est la décision de Wassla. Elle ne confirme pas que l’argent vous est déjà parvenu ; consultez votre moyen de paiement pour connaître son statut.';
+
+  @override
+  String get disputeNotAllowedReportHint =>
+      'Vous pouvez toujours signaler un problème à Wassla ou contacter l’assistance.';
+
+  @override
+  String get disputeExistingBody =>
+      'Vous avez déjà un litige sur cette livraison.';
 }

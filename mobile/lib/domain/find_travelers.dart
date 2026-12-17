@@ -22,6 +22,7 @@ library;
 
 import '../core/money/money.dart';
 import 'canonical_place.dart';
+import 'delivery_request.dart' show ItemCategory;
 import 'json.dart';
 import 'person_photo.dart';
 import 'transport_mode.dart';
@@ -588,6 +589,8 @@ class DiscoveryRequestSummary {
   const DiscoveryRequestSummary({
     required this.id,
     required this.fixedRewardEurCents,
+    this.title = '',
+    this.category = ItemCategory.unknown,
     required this.boostEurCents,
     required this.totalOfferedRewardEurCents,
     this.pickupPlace,
@@ -605,6 +608,12 @@ class DiscoveryRequestSummary {
     if (json == null) return null;
     return DiscoveryRequestSummary(
       id: readInt(json['id']) ?? 0,
+      title: readText(json['title']),
+      category: readEnum(
+        json['category'],
+        ItemCategory.values,
+        fallback: ItemCategory.unknown,
+      ),
       pickupPlace: _canonicalPlace(json['pickup_place']),
       deliveryPlace: _canonicalPlace(json['delivery_place']),
       actualWeightKg: readDouble(json['actual_weight_kg']),
@@ -621,6 +630,10 @@ class DiscoveryRequestSummary {
   }
 
   final int id;
+
+  /// The parcel's identity as the sender posted it.
+  final String title;
+  final ItemCategory category;
 
   /// The sender's own pickup and delivery cities, as card places.
   final CanonicalPlace? pickupPlace;

@@ -348,19 +348,51 @@ void main() {
       await tester.pumpAndSettle();
       final l = L.of(tester.element(find.byType(DiscoveryScreen)));
 
-      expect(find.text(l.findTravelersWhyThisFits), findsOneWidget);
-      expect(find.text(l.findTravelersTrustTitle), findsOneWidget);
-      // The traveler panel carries the verified badge, and the checks list
-      // names it again among what ShipTrip checked.
-      expect(find.text(l.findTravelersIdentityVerified), findsNWidgets(2));
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(l.findTravelersWhyThisFits),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(l.findTravelersTrustTitle),
+        ),
+        findsOneWidget,
+      );
+      // The traveler panel carries the verified line, and the checks list
+      // names it again among what ShipTrip checked. The card behind the
+      // sheet also names it now.
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(l.findTravelersIdentityVerified),
+        ),
+        findsNWidgets(2),
+      );
 
       // "Identity verified" used to sit in the ticked list under "Why this
       // trip fits", where it read as a reason the route suited the parcel.
       final checksY = tester
-          .getTopLeft(find.text(l.findTravelersTrustTitle))
+          .getTopLeft(
+            find.descendant(
+              of: sheet,
+              matching: find.text(l.findTravelersTrustTitle),
+            ),
+          )
           .dy;
       final verifiedY = tester
-          .getTopLeft(find.text(l.findTravelersIdentityVerified).last)
+          .getTopLeft(
+            find
+                .descendant(
+                  of: sheet,
+                  matching: find.text(l.findTravelersIdentityVerified),
+                )
+                .last,
+          )
           .dy;
       expect(verifiedY, greaterThan(checksY));
     });

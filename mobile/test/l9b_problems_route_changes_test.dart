@@ -554,9 +554,17 @@ void main() {
         find.widgetWithText(AppButton, l.pickupConfirmAction),
         findsOneWidget,
       );
+      // Refusal sits in the one "Having a problem?" sheet.
+      await tester.ensureVisible(find.text(l.dealHavingProblem));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(l.dealHavingProblem));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l.problemRefuseAction));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(l.problemKindPickupRefused),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text(l.problemRefuseBody), findsOneWidget);
       expect(find.text(l.disputeAddPhoto), findsOneWidget);
@@ -629,8 +637,6 @@ void main() {
       await tester.pumpAndSettle();
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-      await tester.tap(find.text(l.problemReportAction));
-      await tester.pumpAndSettle();
       expect(find.text(l.problemKindParcelStolen), findsOneWidget);
       expect(find.text(l.problemKindParcelSeized), findsOneWidget);
       await tester.tap(find.text(l.problemKindParcelLost));
@@ -706,6 +712,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.to('POST', reportPath), hasLength(1));
       expect(backend.to('POST', photoPath), hasLength(3));
+      // The confirmation shows the server's report status, not a second form.
+      expect(find.text(l.problemReportedTitle), findsOneWidget);
+      expect(find.text(l.problemReportedBody), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text(l.problemStatusOpen),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l.problemBackToDelivery));
+      await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.textContaining(l.problemClaimPending), findsOneWidget);
       expect(find.textContaining(l.problemInTransit), findsOneWidget);
@@ -733,8 +751,6 @@ void main() {
       await _pumpDeal(tester, backend, locale: const Locale('ar'));
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-      await tester.tap(find.text(l.problemReportAction));
-      await tester.pumpAndSettle();
       await tester.tap(find.text(l.problemKindParcelLost));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, '7.10');
@@ -751,6 +767,9 @@ void main() {
         'note': '',
       });
       expect(backend.to('POST', photoPath), isEmpty);
+      expect(find.text(l.problemReportedTitle), findsOneWidget);
+      await tester.tap(find.text(l.problemBackToDelivery));
+      await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
     });
 
@@ -779,8 +798,7 @@ void main() {
       expect(find.textContaining(l.problemClaimDeclined), findsNothing);
       expect(find.text(l.disputeAddPhoto), findsNothing);
       expect(find.text(l.problemRefuseAction), findsNothing);
-      await tester.tap(find.text(l.problemReportAction));
-      await tester.pumpAndSettle();
+      await _openHavingProblem(tester, l);
       await tester.tap(find.text(l.problemKindParcelStolen));
       await tester.pumpAndSettle();
       expect(find.text(l.problemClaimLabel), findsNothing);
@@ -833,22 +851,19 @@ void main() {
       await _pumpDeal(tester, backend);
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-
-      await tester.tap(find.text(l.problemReportAction));
-      await tester.pumpAndSettle();
-      // No kind chosen yet: the button is dead.
-      await tester.tap(find.text(l.problemSendAction));
-      await tester.pumpAndSettle();
+      // Opening help chooses nothing and sends nothing.
       expect(backend.to('POST', '/api/deals/7/problems'), isEmpty);
 
       await tester.tap(find.text(l.problemKindCustomsDelay));
       await tester.pumpAndSettle();
+      expect(find.text(l.problemNextBody), findsOneWidget);
       await tester.tap(find.text(l.problemSendAction));
       await tester.pumpAndSettle();
       expect(backend.lastTo('POST', '/api/deals/7/problems')!.body, {
         'kind': 'customs_delay',
         'note': '',
       });
+      expect(find.text(l.problemReportedTitle), findsOneWidget);
     });
 
     testWidgets('the general list never offers the no-show kinds', (
@@ -860,16 +875,32 @@ void main() {
       await _pumpDeal(tester, backend);
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-      await tester.tap(find.text(l.problemReportAction));
-      await tester.pumpAndSettle();
-      expect(find.text(l.problemKindOther), findsOneWidget);
+      final sheet = find.byType(BottomSheet);
+      // Handover has its own group with the no-show kind; the general
+      // "Something else" option reports only the generic kind.
+      expect(
+        find.descendant(of: sheet, matching: find.text(l.deliveryHelpHandover)),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
-          of: find.byType(BottomSheet),
+          of: sheet,
           matching: find.text(l.problemKindTravelerNoShow),
         ),
-        findsNothing,
+        findsOneWidget,
       );
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(l.deliveryHelpOtherProblem),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('help-kind-traveler_no_show')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('help-kind-other')), findsOneWidget);
     });
 
     testWidgets('an offline send says nothing was sent', (tester) async {
@@ -884,15 +915,14 @@ void main() {
       await _pumpDeal(tester, backend);
       final l = _l(tester);
       await _openHavingProblem(tester, l);
-      await tester.tap(find.text(l.problemReportAction));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l.problemKindOther));
+      await tester.tap(find.text(l.deliveryHelpOtherProblem));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.problemSendAction));
       await tester.pumpAndSettle();
-      // Whatever the failure, the sheet stays open with a sentence.
+      // Whatever the failure, the sheet stays open with a sentence and no
+      // confirmation.
       expect(find.text(l.problemSendAction), findsOneWidget);
-      expect(find.text(l.problemSent), findsNothing);
+      expect(find.text(l.problemReportedTitle), findsNothing);
     });
 
     testWidgets('no problems block when the server lists none', (tester) async {

@@ -780,6 +780,11 @@ def request_block(delivery_request: DeliveryRequest, *, pricing: dict | None) ->
     quote = pricing or {}
     return {
         "id": delivery_request.pk,
+        # The parcel's own identity for the sender's Find Travelers header.
+        # The sender owns this request, so its title and category are already
+        # theirs; nothing new is disclosed.
+        "title": delivery_request.title,
+        "category": delivery_request.category,
         "actual_weight_kg": (
             str(delivery_request.actual_weight_kg)
             if delivery_request.actual_weight_kg is not None

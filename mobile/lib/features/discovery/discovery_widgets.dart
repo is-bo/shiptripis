@@ -298,6 +298,23 @@ class RequestListingCard extends StatelessWidget {
     final deadline = card.deadlineAt;
     final reward = card.totalOfferedReward;
     final weight = requestWeightLabel(context, card.weightKg, card.category);
+    final pickupStart = card.readyWindowStart;
+    final pickupEnd = card.readyWindowEnd;
+    final pickupOnly = pickupStart ?? pickupEnd;
+    final pickup = pickupStart != null && pickupEnd != null
+        ? LocaleFormats.range(
+            locale,
+            pickupStart,
+            pickupEnd,
+            zone: card.pickup?.timeZone,
+          )
+        : pickupOnly == null
+        ? null
+        : LocaleFormats.dateTime(
+            locale,
+            pickupOnly,
+            zone: card.pickup?.timeZone,
+          );
 
     return AppCard(
       onTap: onTap,
@@ -306,6 +323,15 @@ class RequestListingCard extends StatelessWidget {
         card.title,
         routeSemanticLabel(stops: stops, locale: locale),
         weight,
+        if (pickup != null) '${l.requestReadyWindow}: $pickup',
+        if (deadline != null)
+          l.requestCardDeadline(
+            LocaleFormats.dayMonth(
+              locale,
+              deadline,
+              zone: card.delivery?.timeZone,
+            ),
+          ),
         if (reward != null) reward.format(locale),
       ]),
       child: Column(
@@ -345,6 +371,11 @@ class RequestListingCard extends StatelessWidget {
                     if (weight.isNotEmpty)
                       Text(
                         weight,
+                        style: text.bodySmall?.copyWith(color: c.textSecondary),
+                      ),
+                    if (pickup != null)
+                      Text(
+                        '${l.requestReadyWindow}: $pickup',
                         style: text.bodySmall?.copyWith(color: c.textSecondary),
                       ),
                     if (deadline != null)

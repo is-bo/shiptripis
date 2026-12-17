@@ -1524,7 +1524,7 @@ abstract class L {
   /// No description provided for @journeyNotesLabel.
   ///
   /// In en, this message translates to:
-  /// **'Anything senders should know'**
+  /// **'Anything senders should know (optional)'**
   String get journeyNotesLabel;
 
   /// No description provided for @journeyNotesHint.
@@ -3288,25 +3288,25 @@ abstract class L {
   /// No description provided for @disputeResolutionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Outcome'**
+  /// **'Decision'**
   String get disputeResolutionTitle;
 
   /// No description provided for @disputeResolutionRefunded.
   ///
   /// In en, this message translates to:
-  /// **'Refunded to the sender'**
+  /// **'Refund decided for the sender'**
   String get disputeResolutionRefunded;
 
   /// No description provided for @disputeResolutionTravelerPaid.
   ///
   /// In en, this message translates to:
-  /// **'Paid to the traveler'**
+  /// **'Payout decided for the traveler'**
   String get disputeResolutionTravelerPaid;
 
   /// No description provided for @disputeResolutionPartial.
   ///
   /// In en, this message translates to:
-  /// **'Split between both sides'**
+  /// **'Costs split between both sides'**
   String get disputeResolutionPartial;
 
   /// No description provided for @disputeWindowClosedTitle.
@@ -5001,12 +5001,6 @@ abstract class L {
   /// **'We can\'t work out which part of this journey fits your parcel. Refresh and try again.'**
   String get discoveryProposeBlocked;
 
-  /// No description provided for @discoveryProposalSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Request sent'**
-  String get discoveryProposalSent;
-
   /// No description provided for @discoveryViewOffer.
   ///
   /// In en, this message translates to:
@@ -5460,43 +5454,43 @@ abstract class L {
   /// Resolved dispute outcome shown to the sender when the traveler is paid.
   ///
   /// In en, this message translates to:
-  /// **'The dispute was resolved in the traveler\'s favour. The payout goes to the traveler.'**
+  /// **'Wassla decided in the traveler\'s favour: the payout goes to the traveler.'**
   String get disputeOutcomeTravelerPaidSender;
 
   /// Resolved dispute outcome shown to the traveler when the traveler is paid.
   ///
   /// In en, this message translates to:
-  /// **'The dispute was resolved in your favour. Your payout goes to you.'**
+  /// **'Wassla decided in your favour: the payout goes to you.'**
   String get disputeOutcomeTravelerPaidTraveler;
 
   /// Resolved dispute outcome shown to the sender when the sender is refunded.
   ///
   /// In en, this message translates to:
-  /// **'The dispute was resolved in your favour. The money is refunded to you.'**
+  /// **'Wassla decided in your favour: a refund goes to you.'**
   String get disputeOutcomeRefundedSender;
 
   /// Resolved dispute outcome shown to the traveler when the sender is refunded.
   ///
   /// In en, this message translates to:
-  /// **'The dispute was resolved in the sender\'s favour. The money is refunded to the sender.'**
+  /// **'Wassla decided in the sender\'s favour: a refund goes to the sender.'**
   String get disputeOutcomeRefundedTraveler;
 
   /// Resolved dispute outcome shown to the sender for a partial split.
   ///
   /// In en, this message translates to:
-  /// **'Part of the money is refunded to you and part goes to the traveler.'**
+  /// **'Wassla decided a split: part is refunded to you and part goes to the traveler.'**
   String get disputeOutcomeSplitSender;
 
   /// Resolved dispute outcome shown to the traveler for a partial split.
   ///
   /// In en, this message translates to:
-  /// **'Part of the money goes to you and part is refunded to the sender.'**
+  /// **'Wassla decided a split: part goes to you and part is refunded to the sender.'**
   String get disputeOutcomeSplitTraveler;
 
   /// Title of the settlement breakdown.
   ///
   /// In en, this message translates to:
-  /// **'How this was settled'**
+  /// **'How the money was decided'**
   String get disputeAmountsTitle;
 
   /// Explainer under the settlement breakdown.
@@ -7866,13 +7860,13 @@ abstract class L {
   /// No description provided for @carrySentBody.
   ///
   /// In en, this message translates to:
-  /// **'The sender got one notification that you can carry this. They can look at your trip and propose a delivery. Nothing is reserved.'**
+  /// **'We let the sender know. They can ask you to carry it.'**
   String get carrySentBody;
 
   /// No description provided for @carrySentPartialBody.
   ///
   /// In en, this message translates to:
-  /// **'We told the sender. They can change their parcel to fit your trip and then send you an offer.'**
+  /// **'We let the sender know. They can change their parcel to fit your trip, then ask you to carry it.'**
   String get carrySentPartialBody;
 
   /// No description provided for @partialPickupMoves.
@@ -8610,7 +8604,7 @@ abstract class L {
   /// No description provided for @routeParcelsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Number of parcels'**
+  /// **'Number of parcels (optional)'**
   String get routeParcelsLabel;
 
   /// No description provided for @routeParcelsInvalid.
@@ -8634,7 +8628,7 @@ abstract class L {
   /// No description provided for @routeHandoverNoteLabel.
   ///
   /// In en, this message translates to:
-  /// **'Note'**
+  /// **'Note (optional)'**
   String get routeHandoverNoteLabel;
 
   /// No description provided for @routeHandoverNoteHint.
@@ -9995,7 +9989,7 @@ abstract class L {
   /// No description provided for @problemNextBody.
   ///
   /// In en, this message translates to:
-  /// **'The other person will be notified. This report does not cancel the delivery or change refunds or payouts. After pickup, use “Open a dispute” when available for a payment review.'**
+  /// **'This records the problem for Wassla to review. It does not cancel the delivery or refund anyone by itself.'**
   String get problemNextBody;
 
   /// No description provided for @problemSendAction.
@@ -10003,12 +9997,6 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Send report'**
   String get problemSendAction;
-
-  /// No description provided for @problemSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Report sent. The other person has been told.'**
-  String get problemSent;
 
   /// No description provided for @problemReportedByYou.
   ///
@@ -13783,6 +13771,288 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Thank you. It becomes visible when the other person has reviewed too or the review window closes.'**
   String get ratingSubmittedBlindBody;
+
+  /// No description provided for @findTravelersRouteFixedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Route fixed'**
+  String get findTravelersRouteFixedShort;
+
+  /// No description provided for @findTravelersAskSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent · Waiting for {name} to answer by {deadline}'**
+  String findTravelersAskSent(String name, String deadline);
+
+  /// No description provided for @findTravelersAskSentNoDeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent · Waiting for {name} to answer'**
+  String findTravelersAskSentNoDeadline(String name);
+
+  /// No description provided for @tripPublishChecklistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish your trip'**
+  String get tripPublishChecklistTitle;
+
+  /// No description provided for @tripPublishChecklistBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trip is saved. Complete these steps, then publish it.'**
+  String get tripPublishChecklistBody;
+
+  /// No description provided for @tripPublishTripDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip details'**
+  String get tripPublishTripDetails;
+
+  /// No description provided for @tripPublishDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get tripPublishDone;
+
+  /// No description provided for @tripPublishIdentityCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity check'**
+  String get tripPublishIdentityCheck;
+
+  /// No description provided for @tripPublishTicketAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open ticket'**
+  String get tripPublishTicketAction;
+
+  /// No description provided for @tripPublishedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trip is published'**
+  String get tripPublishedTitle;
+
+  /// No description provided for @tripPublishedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Senders on this route can now find you and ask you to carry their parcel.'**
+  String get tripPublishedBody;
+
+  /// No description provided for @tripPublishedManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage my trip'**
+  String get tripPublishedManage;
+
+  /// No description provided for @deliveryHelpWhatHappened.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened?'**
+  String get deliveryHelpWhatHappened;
+
+  /// No description provided for @deliveryHelpHandover.
+  ///
+  /// In en, this message translates to:
+  /// **'Handover problem'**
+  String get deliveryHelpHandover;
+
+  /// No description provided for @deliveryHelpParcel.
+  ///
+  /// In en, this message translates to:
+  /// **'Parcel problem'**
+  String get deliveryHelpParcel;
+
+  /// No description provided for @deliveryHelpTravel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel problem'**
+  String get deliveryHelpTravel;
+
+  /// No description provided for @deliveryHelpPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment or refund'**
+  String get deliveryHelpPayment;
+
+  /// No description provided for @deliveryHelpUnsafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsafe behaviour'**
+  String get deliveryHelpUnsafe;
+
+  /// No description provided for @deliveryHelpOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get deliveryHelpOther;
+
+  /// No description provided for @deliveryHelpReportPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Report this person'**
+  String get deliveryHelpReportPerson;
+
+  /// No description provided for @deliveryHelpNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to report on this delivery right now.'**
+  String get deliveryHelpNothing;
+
+  /// No description provided for @deliveryHelpOtherProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe another problem'**
+  String get deliveryHelpOtherProblem;
+
+  /// No description provided for @problemReportedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Problem reported'**
+  String get problemReportedTitle;
+
+  /// No description provided for @problemReportedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your report has been received.'**
+  String get problemReportedBody;
+
+  /// No description provided for @problemStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get problemStatusLabel;
+
+  /// No description provided for @problemConfirmationNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You can follow this report on the delivery.'**
+  String get problemConfirmationNote;
+
+  /// No description provided for @problemBackToDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the delivery'**
+  String get problemBackToDelivery;
+
+  /// No description provided for @disputeOpenWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a dispute for a formal review of a delivery problem: a missing, damaged or wrong parcel, a late delivery, a no-show, or a payment issue.'**
+  String get disputeOpenWhy;
+
+  /// No description provided for @disputeOpenRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'You need to choose what happened and describe it. You can add photos or notes as evidence once the case is open.'**
+  String get disputeOpenRequired;
+
+  /// No description provided for @disputeOpenNoGuarantee.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening a dispute does not guarantee a refund. Wassla decides after reviewing both sides.'**
+  String get disputeOpenNoGuarantee;
+
+  /// No description provided for @disputeOpenDeadlineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can open a dispute until {deadline}.'**
+  String disputeOpenDeadlineHint(String deadline);
+
+  /// No description provided for @disputeCaseReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Case reference'**
+  String get disputeCaseReference;
+
+  /// No description provided for @disputeViewDelivery.
+  ///
+  /// In en, this message translates to:
+  /// **'View delivery'**
+  String get disputeViewDelivery;
+
+  /// No description provided for @disputeWhatHappensNext.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens next'**
+  String get disputeWhatHappensNext;
+
+  /// No description provided for @disputeNextOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla has received this dispute. It has not been reviewed yet.'**
+  String get disputeNextOpen;
+
+  /// No description provided for @disputeNextAwaitingEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla needs more information. Add a note or photo evidence below.'**
+  String get disputeNextAwaitingEvidence;
+
+  /// No description provided for @disputeNextUnderReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla is reviewing the information from both sides.'**
+  String get disputeNextUnderReview;
+
+  /// No description provided for @disputeNextResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Wassla has made a decision. See the decision and amounts below.'**
+  String get disputeNextResolved;
+
+  /// No description provided for @disputeNextClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This dispute is closed.'**
+  String get disputeNextClosed;
+
+  /// No description provided for @disputeNextUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no new update yet.'**
+  String get disputeNextUnknown;
+
+  /// No description provided for @disputeRequiredActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Required actions'**
+  String get disputeRequiredActions;
+
+  /// No description provided for @disputeActionAddEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the information Wassla asked for below.'**
+  String get disputeActionAddEvidence;
+
+  /// No description provided for @disputeNoActionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'No action is needed from you right now.'**
+  String get disputeNoActionNeeded;
+
+  /// No description provided for @disputeDecidedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision made'**
+  String get disputeDecidedTitle;
+
+  /// No description provided for @disputeDecisionNotReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'This is Wassla\'s decision. It does not confirm that the money has already reached you; check your payment method for its status.'**
+  String get disputeDecisionNotReceipt;
+
+  /// No description provided for @disputeNotAllowedReportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still report a problem to Wassla or contact support.'**
+  String get disputeNotAllowedReportHint;
+
+  /// No description provided for @disputeExistingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a dispute on this delivery.'**
+  String get disputeExistingBody;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

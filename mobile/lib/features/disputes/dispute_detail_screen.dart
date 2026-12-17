@@ -25,7 +25,10 @@ import 'package:image_picker/image_picker.dart' show ImageSource, XFile;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../common/contact_support.dart';
-import '../../app/app_state.dart' show cancelOnDispose;
+import '../common/next_step.dart' show Perspective, dealParcelName;
+import '../common/parcel_context.dart';
+import '../../app/app_state.dart';
+import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/media/pick_guard.dart';
 import '../../core/media/pick_blocked_message.dart';
@@ -43,6 +46,7 @@ import '../../design/components/sheets.dart';
 import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/dispute.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
@@ -233,33 +237,41 @@ class _DisputeDetailScreenState extends ConsumerState<DisputeDetailScreen> {
             padding: AppScrollPadding.page(context),
             children: const [SkeletonDetail()],
           ),
-          data: (data) => ListView(
+          data: (data) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: AppScrollPadding.page(context),
-            children: [
-              _Header(
-                dispute: data,
-                viewerIsSender: _viewerIsSender(data, accountId),
-              ),
-              ContactSupportButton(trackingNumber: data.trackingNumber),
-              const SizedBox(height: AppSpace.lg),
-
-              if (data.hasResolution) ...[
-                _Settlement(dispute: data),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CaseContext(
+                  dispute: data,
+                  viewerIsSender: _viewerIsSender(data, accountId),
+                ),
+                _Header(
+                  dispute: data,
+                  viewerIsSender: _viewerIsSender(data, accountId),
+                ),
                 const SizedBox(height: AppSpace.lg),
+                _NextSteps(dispute: data),
+                const SizedBox(height: AppSpace.lg),
+                _Evidence(
+                  dispute: data,
+                  busy: _busy,
+                  progress: _progress,
+                  onAddNote: _addNote,
+                  onAddPhoto: _addPhoto,
+                  onView: _view,
+                ),
+                const SizedBox(height: AppSpace.lg),
+                _Timeline(dispute: data),
+                if (data.hasResolution) ...[
+                  const SizedBox(height: AppSpace.lg),
+                  _Settlement(dispute: data),
+                ],
+                const SizedBox(height: AppSpace.lg),
+                ContactSupportButton(trackingNumber: data.trackingNumber),
               ],
-
-              _Evidence(
-                dispute: data,
-                busy: _busy,
-                progress: _progress,
-                onAddNote: _addNote,
-                onAddPhoto: _addPhoto,
-                onView: _view,
-              ),
-              const SizedBox(height: AppSpace.lg),
-
-              _Timeline(dispute: data),
-            ],
+            ),
           ),
         ),
       ),
@@ -276,6 +288,91 @@ bool? _viewerIsSender(Dispute dispute, int? accountId) {
     'traveler' => accountId != dispute.openedById,
     _ => null,
   };
+}
+
+/// The parcel and delivery this case belongs to, when the deal read has
+/// arrived. The dispute payload carries the tracking number; the deal adds the
+/// parcel identity and route the case page opens with.
+class _CaseContext extends ConsumerWidget {
+  const _CaseContext({required this.dispute, required this.viewerIsSender});
+
+  final Dispute dispute;
+  final bool? viewerIsSender;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final deal = ref.watch(dealDetailProvider(dispute.dealId)).value;
+    if (deal == null) return const SizedBox.shrink();
+    final l = L.of(context);
+    final sending = viewerIsSender ?? true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ParcelContextHeader(
+          perspective: sending ? Perspective.sending : Perspective.carrying,
+          title: dealParcelName(l, deal),
+          category: deal.parcel?.category ?? ItemCategory.unknown,
+          fromLabel: deal.pickupCity,
+          toLabel: deal.deliveryCity,
+          weightKg: deal.parcel?.weightKg,
+          counterpartyName: deal.counterparty?.name,
+          compact: true,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton(
+            label: l.disputeViewDelivery,
+            icon: Icons.inventory_2_outlined,
+            variant: AppButtonVariant.secondary,
+            expand: false,
+            onPressed: () => context.openDeal(deal.id),
+          ),
+        ),
+        const SizedBox(height: AppSpace.lg),
+      ],
+    );
+  }
+}
+
+/// What the server's status means next, and the one action it asks for. Never
+/// a fabricated process: every sentence follows the server's own status.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps({required this.dispute});
+
+  final Dispute dispute;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final text = Theme.of(context).textTheme;
+    final c = context.colors;
+    final next = switch (dispute.status) {
+      DisputeStatus.open => l.disputeNextOpen,
+      DisputeStatus.awaitingEvidence => l.disputeNextAwaitingEvidence,
+      DisputeStatus.underReview => l.disputeNextUnderReview,
+      DisputeStatus.resolved => l.disputeNextResolved,
+      DisputeStatus.closed => l.disputeNextClosed,
+      DisputeStatus.unknown => l.disputeNextUnknown,
+    };
+    final needsEvidence =
+        dispute.status == DisputeStatus.awaitingEvidence &&
+        dispute.canAddEvidence;
+    final action = needsEvidence
+        ? l.disputeActionAddEvidence
+        : l.disputeNoActionNeeded;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(title: l.disputeWhatHappensNext),
+        InfoNotice(message: next, icon: Icons.info_outline_rounded),
+        const SizedBox(height: AppSpace.lg),
+        SectionHeader(title: l.disputeRequiredActions),
+        Text(action, style: text.bodyMedium?.copyWith(color: c.textSecondary)),
+      ],
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -316,6 +413,15 @@ class _Header extends StatelessWidget {
                 compact: true,
               ),
             ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          DetailRow(
+            label: l.disputeCaseReference,
+            value: Text(
+              (dispute.publicReference ?? '').trim().isNotEmpty
+                  ? dispute.publicReference!.trim()
+                  : '#${dispute.id}',
+            ),
           ),
           if (dispute.trackingNumber != null) ...[
             const SizedBox(height: AppSpace.lg),
@@ -381,6 +487,7 @@ class _Header extends StatelessWidget {
           ] else if (dispute.hasResolution) ...[
             const SizedBox(height: AppSpace.md),
             InfoNotice(
+              title: l.disputeDecidedTitle,
               message: switch (dispute.resolution) {
                 DisputeResolution.fullSenderRefund =>
                   isSender
@@ -454,6 +561,11 @@ class _Settlement extends StatelessWidget {
                 amount: dispute.senderRefund!,
               ),
           ],
+        ),
+        const SizedBox(height: AppSpace.md),
+        InfoNotice(
+          message: l.disputeDecisionNotReceipt,
+          icon: Icons.info_outline_rounded,
         ),
         if (dispute.resolutionNote != null &&
             dispute.resolutionNote!.isNotEmpty) ...[

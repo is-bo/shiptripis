@@ -300,6 +300,12 @@ class _ChatThreadScreenState extends ConsumerState<ChatThreadScreen> {
   }
 
   Future<void> _openHelp(int dealId) async {
+    final deal = ref
+        .read(currentDealsProvider)
+        .value
+        ?.where((d) => d.id == dealId)
+        .firstOrNull;
+    if (deal != null) return showDeliveryHelp(context, deal);
     try {
       final problems = await ref
           .read(problemRepositoryProvider)

@@ -1123,6 +1123,8 @@ class AuthorizationTests(FindTravelersFixture, TestCase):
             set(payload["request"]),
             {
                 "id",
+                "title",
+                "category",
                 "actual_weight_kg",
                 "volumetric_weight_kg",
                 "chargeable_weight_kg",

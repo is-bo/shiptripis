@@ -619,14 +619,25 @@ void main() {
       await _pump(tester, const PickupScreen(dealId: 7), backend);
       final l = lookupL(_en);
 
+      // One "Having a problem?" sheet for every delivery screen: refusal and
+      // the parcel problems sit in it as the server allows them.
+      await tester.ensureVisible(
+        find.widgetWithText(AppButton, l.dealHavingProblem),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(AppButton, l.dealHavingProblem));
       await tester.pumpAndSettle();
-      expect(find.text(l.problemRefuseAction), findsOneWidget);
-      expect(find.text(l.problemReportAction), findsOneWidget);
+      final sheet = find.byType(BottomSheet);
+      Finder inSheet(String text) =>
+          find.descendant(of: sheet, matching: find.text(text));
+      expect(inSheet(l.problemKindPickupRefused), findsOneWidget);
+      expect(inSheet(l.problemKindParcelDamaged), findsOneWidget);
 
-      await tester.tap(find.text(l.problemReportAction));
+      // Choosing a kind closes the help sheet and opens that kind's report.
+      await tester.tap(inSheet(l.problemKindParcelDamaged));
       await tester.pumpAndSettle();
-      expect(find.text(l.problemSheetTitle), findsOneWidget);
+      expect(find.text(l.deliveryHelpWhatHappened), findsNothing);
+      expect(find.text(l.problemKindParcelDamaged), findsWidgets);
     });
   });
 
@@ -756,8 +767,11 @@ void main() {
 
       await tester.tap(find.widgetWithText(AppButton, l.dealHavingProblem));
       await tester.pumpAndSettle();
-      expect(find.text(l.problemReportAction), findsOneWidget);
-      expect(find.text(l.problemRefuseAction), findsNothing);
+      final sheet = find.byType(BottomSheet);
+      Finder inSheet(String text) =>
+          find.descendant(of: sheet, matching: find.text(text));
+      expect(inSheet(l.problemKindRecipientUnavailable), findsOneWidget);
+      expect(inSheet(l.problemKindPickupRefused), findsNothing);
     });
 
     testWidgets('confirming the recipient code shows the success state', (

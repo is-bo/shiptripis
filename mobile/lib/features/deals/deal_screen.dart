@@ -65,9 +65,7 @@ class DealScreen extends ConsumerStatefulWidget {
 }
 
 class _DealScreenState extends ConsumerState<DealScreen> {
-  final _problemsKey = GlobalKey();
   final _openIssueKey = GlobalKey();
-  bool _problemsOpen = false;
 
   void _scrollTo(GlobalKey key) {
     final target = key.currentContext;
@@ -78,15 +76,12 @@ class _DealScreenState extends ConsumerState<DealScreen> {
     );
   }
 
-  void _showIssue(bool openIssue) {
-    if (openIssue) {
+  void _showIssue(Deal deal) {
+    if (deal.openIssue && !deal.hasActiveDispute) {
       _scrollTo(_openIssueKey);
       return;
     }
-    setState(() => _problemsOpen = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _scrollTo(_problemsKey);
-    });
+    showDeliveryHelp(context, deal);
   }
 
   @override
@@ -155,8 +150,7 @@ class _DealScreenState extends ConsumerState<DealScreen> {
                   step: step,
                   isSender: isSender,
                   inBuffer: inBuffer,
-                  onViewIssue: () =>
-                      _showIssue(data.openIssue && !data.hasActiveDispute),
+                  onViewIssue: () => _showIssue(data),
                 ),
 
                 if (data.hasActiveDispute) ...[
@@ -170,16 +164,11 @@ class _DealScreenState extends ConsumerState<DealScreen> {
                     tone: StatusTone.bad,
                     icon: Icons.gavel_rounded,
                   ),
-                ] else if (data.openIssue) ...[
-                  const SizedBox(height: AppSpace.md),
-                  Container(
-                    key: _openIssueKey,
-                    child: ProblemsSection(
-                      dealId: data.id,
-                      trackingNumber: data.trackingNumber,
-                    ),
-                  ),
                 ],
+                Container(
+                  key: _openIssueKey,
+                  child: ProblemsSection(dealId: data.id),
+                ),
 
                 const SizedBox(height: AppSpace.lg),
                 _Urgent(deal: data, isSender: isSender),
@@ -188,7 +177,7 @@ class _DealScreenState extends ConsumerState<DealScreen> {
 
                 // "The other person did not come", above the code area.
                 NoShowBlock(deal: data),
-                if (!isSender) RefuseParcelAction(dealId: data.id),
+                if (!isSender) RefuseParcelAction(deal: data),
 
                 _PostPickupWaiting(deal: data, isSender: isSender),
 
@@ -225,26 +214,9 @@ class _DealScreenState extends ConsumerState<DealScreen> {
                     title: l.recipientSectionTitle,
                     child: _RecipientSection(deal: data, isSender: isSender),
                   ),
-                ParcelCollapsibleSection(
-                  key: ValueKey('deal-problems-$_problemsOpen'),
-                  title: l.dealHavingProblem,
-                  initiallyExpanded: _problemsOpen,
-                  child: Container(
-                    key: _problemsKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _DisputeSection(deal: data, isSender: isSender),
-                        if (!data.openIssue && !data.hasActiveDispute)
-                          ProblemsSection(
-                            dealId: data.id,
-                            trackingNumber: data.trackingNumber,
-                          ),
-                        _SecondaryActions(deal: data, isSender: isSender),
-                      ],
-                    ),
-                  ),
-                ),
+                _DisputeSection(deal: data, isSender: isSender),
+                const SizedBox(height: AppSpace.lg),
+                DeliveryHelpButton(deal: data),
                 if (ratings != null && !ratings.isUnavailable)
                   ParcelCollapsibleSection(
                     title: _ratingTitle(l, ratings),
@@ -1519,48 +1491,6 @@ class _RevealedRating extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Destructive and rare actions, kept at the bottom where they cannot be hit
-/// by accident.
-class _SecondaryActions extends StatelessWidget {
-  const _SecondaryActions({required this.deal, required this.isSender});
-
-  final Deal deal;
-  final bool isSender;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = L.of(context);
-    final cancellation = deal.cancellation;
-
-    // Disputes open at pickup and close with the protection window. The server
-    // owns that window; this only asks whether we are inside it.
-    final canDispute = deal.availableActions.contains('open_dispute');
-
-    return Column(
-      children: [
-        if (canDispute)
-          AppButton(
-            label: l.dealActionDispute,
-            variant: AppButtonVariant.tertiary,
-            icon: Icons.gavel_rounded,
-            onPressed: () => context.openDisputeForm(deal.id),
-          ),
-        if (cancellation?.allowed ?? false) ...[
-          const SizedBox(height: AppSpace.sm),
-          AppButton(
-            label: l.dealActionCancel,
-            variant: AppButtonVariant.destructive,
-            onPressed: () => context.openCancel(deal.id),
-          ),
-        ] else if (cancellation?.isAfterPickup ?? false) ...[
-          const SizedBox(height: AppSpace.sm),
-          InfoNotice(message: l.cancelAfterPickupBody),
-        ],
-      ],
     );
   }
 }

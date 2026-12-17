@@ -405,8 +405,8 @@ void main() {
       expect(find.text('Sender notified'), findsOneWidget);
       expect(
         find.text(
-          'We told the sender. They can change their parcel to fit your '
-          'trip and then send you an offer.',
+          'We let the sender know. They can change their parcel to fit your '
+          'trip, then ask you to carry it.',
         ),
         findsOneWidget,
       );

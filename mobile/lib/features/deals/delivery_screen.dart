@@ -396,6 +396,8 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
         ..._senderSections(deal)
       else
         ..._travelerSections(deal, canSubmit: canSubmit),
+      const SizedBox(height: AppSpace.lg),
+      DeliveryHelpButton(deal: deal, variant: AppButtonVariant.tertiary),
     ];
   }
 
@@ -621,10 +623,6 @@ class _DeliveryScreenState extends ConsumerState<DeliveryScreen> {
             if (mounted) setState(() => _codeError = null);
           },
         ),
-      ],
-      if (!_busy) ...[
-        const SizedBox(height: AppSpace.lg),
-        HandoverProblemAction(dealId: deal.id),
       ],
     ];
   }

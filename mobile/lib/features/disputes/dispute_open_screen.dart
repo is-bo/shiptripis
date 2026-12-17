@@ -15,6 +15,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../common/contact_support.dart';
+import '../common/next_step.dart' show Perspective, dealParcelName;
+import '../common/parcel_context.dart';
+import '../problems/problem_widgets.dart' show DeliveryHelpButton;
 import '../../app/app_state.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
@@ -30,6 +33,7 @@ import '../../design/components/status.dart';
 import '../../design/layout/app_scaffold.dart';
 import '../../design/tokens.dart';
 import '../../domain/deal.dart';
+import '../../domain/delivery_request.dart' show ItemCategory;
 import '../../domain/dispute.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/status_copy.dart';
@@ -141,7 +145,6 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
     final validators = Validators.of(context);
     final accountId = ref.watch(accountProvider.select((a) => a?.id));
     final deal = ref.watch(dealDetailProvider(widget.dealId));
-    final supportEmail = supportEmailOf(ref);
 
     return DismissKeyboardOnTap(
       child: AppScaffold(
@@ -164,6 +167,19 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
               );
             }
             final isSender = perspective.isSender;
+            final header = ParcelContextHeader(
+              perspective: isSender
+                  ? Perspective.sending
+                  : Perspective.carrying,
+              title: dealParcelName(l, data),
+              category: data.parcel?.category ?? ItemCategory.unknown,
+              fromLabel: data.pickupCity,
+              toLabel: data.deliveryCity,
+              weightKg: data.parcel?.weightKg,
+              counterpartyName: data.counterparty?.name,
+              trackingNumber: data.trackingNumber,
+              compact: true,
+            );
             // The server decides whether a new dispute may be opened: it owns
             // the party check, the window and the prior-dispute rule together.
             // Re-deriving any of that here was wrong in both directions — a
@@ -173,35 +189,75 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
             if (!data.availableActions.contains('open_dispute')) {
               final existing = data.dispute;
               if (existing != null) {
-                return AppEmptyState(
-                  title: disputeStatusCopy(context, existing.status).label,
-                  body: l.disputeExistingOpenedBody,
-                  icon: Icons.gavel_rounded,
-                  actionLabel: l.disputeViewAction,
-                  onAction: () => context.openDispute(existing.id),
-                );
-              }
-              if (data.pickupConfirmedAt == null) {
-                return AppEmptyState(
-                  title: l.disputeNotAvailableTitle,
-                  body: l.disputeNotAvailableBody,
-                  icon: Icons.schedule_rounded,
-                );
-              }
-              return AppEmptyState(
-                title: l.disputeWindowClosedTitle,
-                body: l.disputeWindowClosedBody,
-                icon: Icons.lock_clock_rounded,
-                actionLabel: supportEmail == null
-                    ? null
-                    : l.actionContactSupport,
-                onAction: supportEmail == null
-                    ? null
-                    : () => openSupportEmail(
-                        context,
-                        supportEmail,
-                        trackingNumber: data.trackingNumber,
+                return SingleChildScrollView(
+                  padding: AppScrollPadding.page(context),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      const SizedBox(height: AppSpace.lg),
+                      AppEmptyState(
+                        title: disputeStatusCopy(
+                          context,
+                          existing.status,
+                        ).label,
+                        body: l.disputeExistingBody,
+                        icon: Icons.gavel_rounded,
                       ),
+                      const SizedBox(height: AppSpace.lg),
+                      AppButton(
+                        label: l.disputeViewAction,
+                        icon: Icons.gavel_rounded,
+                        onPressed: () => context.openDispute(existing.id),
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      InfoNotice(
+                        message: l.disputeNotAllowedReportHint,
+                        icon: Icons.info_outline_rounded,
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      DeliveryHelpButton(
+                        deal: data,
+                        variant: AppButtonVariant.secondary,
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                      ContactSupportButton(trackingNumber: data.trackingNumber),
+                    ],
+                  ),
+                );
+              }
+              return SingleChildScrollView(
+                padding: AppScrollPadding.page(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: AppSpace.lg),
+                    AppEmptyState(
+                      title: data.pickupConfirmedAt == null
+                          ? l.disputeNotAvailableTitle
+                          : l.disputeWindowClosedTitle,
+                      body: data.pickupConfirmedAt == null
+                          ? l.disputeNotAvailableBody
+                          : l.disputeWindowClosedBody,
+                      icon: data.pickupConfirmedAt == null
+                          ? Icons.schedule_rounded
+                          : Icons.lock_clock_rounded,
+                    ),
+                    const SizedBox(height: AppSpace.lg),
+                    InfoNotice(
+                      message: l.disputeNotAllowedReportHint,
+                      icon: Icons.info_outline_rounded,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    DeliveryHelpButton(
+                      deal: data,
+                      variant: AppButtonVariant.secondary,
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                    ContactSupportButton(trackingNumber: data.trackingNumber),
+                  ],
+                ),
               );
             }
 
@@ -211,69 +267,93 @@ class _DisputeOpenScreenState extends ConsumerState<DisputeOpenScreen> {
 
             return Form(
               key: _formKey,
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: AppScrollPadding.pageWithFooter(context),
-                children: [
-                  InfoNotice(
-                    message: isSender
-                        ? l.disputeOpenExplainer
-                        : l.disputeOpenExplainerTraveler,
-                    icon: Icons.info_outline_rounded,
-                  ),
-                  const SizedBox(height: AppSpace.md),
-
-                  // Said plainly, before the form, because it is a real
-                  // consequence for the other person.
-                  InfoNotice(
-                    title: isSender
-                        ? l.disputeFreezesPayoutTitle
-                        : l.disputeFreezesPayoutTravelerTitle,
-                    message: l.disputeFreezesPayoutBody,
-                    tone: StatusTone.waiting,
-                    icon: Icons.ac_unit_rounded,
-                  ),
-
-                  if (endsAt != null) ...[
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: AppSpace.lg),
+                    InfoNotice(
+                      message: isSender
+                          ? l.disputeOpenExplainer
+                          : l.disputeOpenExplainerTraveler,
+                      icon: Icons.info_outline_rounded,
+                    ),
                     const SizedBox(height: AppSpace.md),
-                    Text(
-                      '${l.disputeProtectionEndsLabel}: '
-                      '${LocaleFormats.dateTime(locale, endsAt)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.colors.textTertiary,
+
+                    InfoNotice(
+                      message: l.disputeOpenWhy,
+                      icon: Icons.help_outline_rounded,
+                    ),
+                    const SizedBox(height: AppSpace.md),
+
+                    // Said plainly, before the form, because it is a real
+                    // consequence for the other person.
+                    InfoNotice(
+                      title: isSender
+                          ? l.disputeFreezesPayoutTitle
+                          : l.disputeFreezesPayoutTravelerTitle,
+                      message: l.disputeFreezesPayoutBody,
+                      tone: StatusTone.waiting,
+                      icon: Icons.ac_unit_rounded,
+                    ),
+
+                    if (endsAt != null) ...[
+                      const SizedBox(height: AppSpace.md),
+                      InfoNotice(
+                        title: l.disputeProtectionEndsLabel,
+                        message: l.disputeOpenDeadlineHint(
+                          LocaleFormats.dateTime(locale, endsAt),
+                        ),
+                        icon: Icons.event_outlined,
                       ),
+                    ],
+
+                    const SizedBox(height: AppSpace.md),
+                    InfoNotice(
+                      message: l.disputeOpenNoGuarantee,
+                      tone: StatusTone.waiting,
+                      icon: Icons.info_outline_rounded,
+                    ),
+
+                    const SizedBox(height: AppSpace.md),
+                    InfoNotice(
+                      message: l.disputeOpenRequired,
+                      icon: Icons.checklist_rounded,
+                    ),
+
+                    const SizedBox(height: AppSpace.lg),
+                    AppSelectField(
+                      label: l.disputeCategory,
+                      placeholder: l.actionSelect,
+                      isRequired: true,
+                      value: _category == null
+                          ? null
+                          : disputeCategoryLabel(
+                              context,
+                              _category!,
+                              viewerIsSender: isSender,
+                            ),
+                      errorText: _categoryTouched && _category == null
+                          ? l.validationSelectOne
+                          : null,
+                      icon: Icons.report_outlined,
+                      onTap: () => _pickCategory(isSender: isSender),
+                    ),
+
+                    AppTextField(
+                      label: l.disputeDescription,
+                      controller: _reason,
+                      hint: l.disputeDescriptionHint,
+                      isRequired: true,
+                      maxLines: 6,
+                      minLines: 4,
+                      maxLength: 2000,
+                      validator: validators.required,
                     ),
                   ],
-
-                  const SizedBox(height: AppSpace.lg),
-                  AppSelectField(
-                    label: l.disputeCategory,
-                    placeholder: l.actionSelect,
-                    isRequired: true,
-                    value: _category == null
-                        ? null
-                        : disputeCategoryLabel(
-                            context,
-                            _category!,
-                            viewerIsSender: isSender,
-                          ),
-                    errorText: _categoryTouched && _category == null
-                        ? l.validationSelectOne
-                        : null,
-                    icon: Icons.report_outlined,
-                    onTap: () => _pickCategory(isSender: isSender),
-                  ),
-
-                  AppTextField(
-                    label: l.disputeDescription,
-                    controller: _reason,
-                    hint: l.disputeDescriptionHint,
-                    isRequired: true,
-                    maxLines: 6,
-                    minLines: 4,
-                    maxLength: 2000,
-                    validator: validators.required,
-                  ),
-                ],
+                ),
               ),
             );
           },
