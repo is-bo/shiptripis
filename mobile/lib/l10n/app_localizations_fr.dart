@@ -4572,7 +4572,7 @@ class LFr extends L {
 
   @override
   String partialDeliveryMoves(String city, int km) {
-    return 'Il arrive à $city, à $km km de votre ville de livraison.';
+    return 'Ce trajet arrive à $city, à $km km de votre ville de livraison.';
   }
 
   @override
@@ -7145,7 +7145,7 @@ class LFr extends L {
 
   @override
   String updateParcelPickupTo(String city) {
-    return 'Changer la remise pour $city';
+    return 'Changer le retrait pour $city';
   }
 
   @override

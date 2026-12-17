@@ -8,6 +8,7 @@ import 'package:shiptrip/features/requests/discovery_screen.dart';
 import 'package:shiptrip/l10n/app_localizations.dart';
 
 import 'support/fake_api.dart';
+import 'support/fp_screenshots.dart';
 import 'support/harness.dart';
 
 /// Package 3b, over the real client and the real decoder: partial matches
@@ -751,4 +752,55 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(Directionality.of(tester.element(title)), TextDirection.rtl);
   });
+
+  loadFpScreenshotFonts();
+  for (final language in const ['en', 'ar']) {
+    testWidgets('both cities differ: sheet and confirm fit 360 px in $language', (
+      tester,
+    ) async {
+      final row = _partial(
+        journeyId: 803,
+        name: 'Karim',
+        differences: const ['pickup_city_differs', 'delivery_city_differs'],
+        parcelUpdate: const {'pickup_place_id': 66, 'delivery_place_id': 77},
+      );
+      row['route_difference'] = {
+        'pickup': {'place': _place(66, 'Bejaia'), 'distance_km': 90},
+        'delivery': {'place': _place(77, 'Constantine'), 'distance_km': 95},
+      };
+      final backend = _backend();
+      backend.on(
+        'GET',
+        '/api/matches/find-travelers',
+        FakeResponse(200, _page(results: [row], total: 1)),
+      );
+      final boundary = GlobalKey();
+      await pumpApp(
+        tester,
+        const DiscoveryScreen(requestId: _requestId),
+        container: containerFor(backend),
+        locale: Locale(language),
+        device: const DeviceProfile(name: '360x740', size: Size(360, 740)),
+        captureBoundary: boundary,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Karim'));
+      await tester.pumpAndSettle();
+
+      final l = lookupL(Locale(language));
+      expect(find.text(l.updateParcelToFit), findsOneWidget);
+      expect(find.text(l.discoveryProposeBlocked), findsNothing);
+      expect(tester.takeException(), isNull);
+      await saveFpScreenshot(tester, boundary, 'partial-trip-sheet-$language');
+
+      await tester.tap(find.text(l.updateParcelToFit));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(l.updateParcelHandOver('Bejaia', 'Constantine')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await saveFpScreenshot(tester, boundary, 'partial-confirm-$language');
+    });
+  }
 }

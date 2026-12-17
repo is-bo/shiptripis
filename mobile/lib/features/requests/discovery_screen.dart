@@ -1255,14 +1255,12 @@ class _UpdateParcelSheetState extends ConsumerState<_UpdateParcelSheet> {
         await handleEmailVerificationRequired(context, error);
         return;
       }
-      final stale =
-          error.statusCode == 400 ||
-          error.code == ApiErrorCode.routeCountryChanged;
+      // `route_country_changed` is a 400 too: the suggestion is out of date.
+      final stale = error.statusCode == 400;
       setState(() {
         _notice = switch (error.code) {
           ApiErrorCode.parcelHasDeal ||
           ApiErrorCode.parcelNotUpdatable => l.updateParcelNotAllowed,
-          ApiErrorCode.routeCountryChanged => l.updateParcelStale,
           _ =>
             stale ? l.updateParcelStale : describeFailure(context, error).body,
         };

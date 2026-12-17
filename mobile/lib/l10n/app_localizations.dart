@@ -7878,7 +7878,7 @@ abstract class L {
   /// No description provided for @partialDeliveryMoves.
   ///
   /// In en, this message translates to:
-  /// **'It arrives in {city}, {km} km from your delivery city.'**
+  /// **'This trip arrives in {city}, {km} km from your delivery city.'**
   String partialDeliveryMoves(String city, int km);
 
   /// No description provided for @partialPickupCityDiffers.

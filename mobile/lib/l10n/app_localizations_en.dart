@@ -4522,7 +4522,7 @@ class LEn extends L {
 
   @override
   String partialDeliveryMoves(String city, int km) {
-    return 'It arrives in $city, $km km from your delivery city.';
+    return 'This trip arrives in $city, $km km from your delivery city.';
   }
 
   @override

@@ -151,7 +151,6 @@ class ApiErrorCode {
   /// longer open, cannot be changed any more.
   static const parcelHasDeal = ApiErrorCode('parcel_has_deal');
   static const parcelNotUpdatable = ApiErrorCode('parcel_not_updatable');
-  static const routeCountryChanged = ApiErrorCode('route_country_changed');
   static const parcelPhotoMissing = ApiErrorCode('parcel_photo_missing');
   static const parcelPhotoTooLarge = ApiErrorCode('parcel_photo_too_large');
   static const parcelPhotoMediaTypeUnsupported = ApiErrorCode(
