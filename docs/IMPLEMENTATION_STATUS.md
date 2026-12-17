@@ -5,7 +5,7 @@
 The catalogue and the app add Belgium, the Netherlands, Italy and Switzerland: 14,735 towns, 61
 regions and 57 airports, each airport linked to the town it serves, with Arabic and French names, and
 road legs in the continental European network. Belgium, the Netherlands and Italy are paid by Stripe
-in euros; Switzerland by manual euro transfer. See the [phase record](PHASE_NC2_BE_NL_IT_CH_CATALOGUE.md).
+in euros; Switzerland by Stripe in Swiss francs, like Canada (migration `finance/0047`). See the [phase record](PHASE_NC2_BE_NL_IT_CH_CATALOGUE.md).
 
 ## Mobile visual polish (2026-12-17)
 

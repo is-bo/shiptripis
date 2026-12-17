@@ -103,7 +103,7 @@ class TestDisabledDeployment:
 
     def test_the_architecture_ceiling_is_the_stripe_payout_countries(self):
         assert CONNECT_COUNTRY_CEILING == (
-            "FR", "DE", "ES", "PT", "BE", "NL", "IT", "GB", "US", "CA"
+            "FR", "DE", "ES", "PT", "BE", "NL", "IT", "GB", "US", "CA", "CH"
         )
 
 

@@ -235,7 +235,7 @@ def deliver_and_release(scenario, payout):
 
 
 def test_manual_eur_bank_validation_table():
-    for country in ("AE", "TR", "QA", "SA", "TN", "CH"):
+    for country in ("AE", "TR", "QA", "SA", "TN"):
         details = validate_manual_eur_bank(
             bank_country=country.lower(),
             iban=f"  {make_iban(country)}  ",

@@ -40,3 +40,7 @@ reconciles. Existing payout execution tests pass unchanged apart from the new pl
 2. Stripe dashboard, test then live: Connect settings, add the United Kingdom, the United States and
    Canada (and Portugal) to the countries where connected accounts can be onboarded.
 3. Run one test onboarding per new country before switching it on in live.
+
+## Switzerland (2026-12-17)
+Switzerland joins in Swiss francs (`"CH": "chf"`), the same way: migration `finance/0047` adds CHF to
+`fin_disbursement_rail` and to the execution guard. See PHASE_NC2_BE_NL_IT_CH_CATALOGUE.md.

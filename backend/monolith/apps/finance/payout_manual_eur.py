@@ -14,13 +14,12 @@ from django.core.exceptions import ValidationError
 #: Countries whose banks cannot receive a Stripe Connect payout here and are
 #: paid in EUR by hand instead. Algeria is never in this list: it stays on the
 #: dinar rail.
-MANUAL_EUR_COUNTRIES = ("AE", "TR", "CN", "QA", "SA", "MA", "TN", "CH")
+MANUAL_EUR_COUNTRIES = ("AE", "TR", "CN", "QA", "SA", "MA", "TN")
 
 #: IBAN lengths of the manual countries in the SWIFT IBAN registry. China and
 #: Morocco are not in it, so they use a plain bank account number instead.
 IBAN_COUNTRY_LENGTHS = {
     "AE": 23,
-    "CH": 21,
     "QA": 29,
     "SA": 24,
     "TN": 24,

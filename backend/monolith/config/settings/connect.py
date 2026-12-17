@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 #: The connected-account countries this architecture may ever pay, each with
 #: the one currency its account and bank payouts use. Transfers always leave the
 #: platform in euros; Stripe converts them on arrival in a non-euro account
-#: (cross-border payouts: EEA, UK, US and Canada only). Widening this is an
+#: (cross-border payouts: EEA, UK, Switzerland, US and Canada only). Widening this is an
 #: architecture change, not a config edit.
 CONNECT_PAYOUT_CURRENCY = {
     "FR": "eur",
@@ -30,6 +30,7 @@ CONNECT_PAYOUT_CURRENCY = {
     "GB": "gbp",
     "US": "usd",
     "CA": "cad",
+    "CH": "chf",
 }
 
 #: H0's country safety ceiling. `STRIPE_CONNECT_ALLOWED_COUNTRIES` is the

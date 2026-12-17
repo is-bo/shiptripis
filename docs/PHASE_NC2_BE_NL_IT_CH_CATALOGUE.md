@@ -33,30 +33,36 @@ Nothing is deployed, built or imported by this change.
 - **In the app.** The place picker's `_launchCountries` and the `Launch countries` invariant now cover
   nineteen countries, as main already offers every catalogue country. The app names the four in
   English, French and Arabic.
-- **Payouts.** Belgium, the Netherlands and Italy join `CONNECT_PAYOUT_CURRENCY` in euros, so
-  travelers banking there are paid by Stripe. Switzerland joins `MANUAL_EUR_COUNTRIES` (Swiss IBAN,
-  21 characters): a Stripe payout in Swiss francs would need the disbursement rail to accept CHF, a
-  database change kept out of this pull request.
+- **Payouts.** Owner's rule (17 Dec 2026): euro countries are paid by Stripe as usual; the UK, the
+  US and Canada by Stripe with conversion; the UAE and countries without Stripe by manual transfer.
+  Belgium, the Netherlands and Italy join `CONNECT_PAYOUT_CURRENCY` in euros. Switzerland joins it in
+  Swiss francs (`"CH": "chf"`), the same way as Canada: transfers leave in euros, Stripe converts them
+  on arrival, and the bank payout pays the francs that arrived. Stripe allows a platform in the EEA
+  to pay connected accounts in Switzerland (cross-border payouts). Migration
+  `finance/0047_stripe_swiss_francs` lets `fin_disbursement_rail` and the execution guard accept CHF;
+  the schema contract is regenerated.
 - **Tests.** The release-data test pins the new digest, counts, distances, hub served towns and names.
   `apps/matching/tests/test_be_nl_it_ch_catalogue_matching.py` matches CMN to BRU, AMS to CMN, TUN to
   FCO, MXP to BRU, GVA to LHR and CMN to CRL, an Amsterdam to Casablanca trip by road then air, and the
-  road rules. Finance tests cover the new Stripe ceiling and the Swiss manual payout.
+  road rules. Finance tests cover the new Stripe ceiling, the four countries' payout currencies and a
+  Swiss payout of the francs that arrived.
 
 ## Open questions for the owner
 
-1. **Switzerland's payouts:** manual euro transfers now, or Stripe in Swiss francs later.
-2. **Charleroi and Bergamo:** CRL serves Charleroi and BGY serves Bergamo. Say if either should count
+1. **Charleroi and Bergamo:** CRL serves Charleroi and BGY serves Bergamo. Say if either should count
    as Brussels or Milan for matching.
-3. **Switzerland is outside the EU customs union:** road legs into it are allowed like the rest of the
+2. **Switzerland is outside the EU customs union:** road legs into it are allowed like the rest of the
    network; say if parcels across that border need a warning.
-4. **Local spellings:** search matches the official, English, French and Arabic names. Italian and
+3. **Local spellings:** search matches the official, English, French and Arabic names. Italian and
    Dutch forms that differ (Milano, Napoli, Antwerpen) are not searchable yet.
-5. **Arabic names:** checked by hand, not by a native reader (see the review list).
+4. **Arabic names:** checked by hand, not by a native reader (see the review list).
 
 ## Deploy steps (owner's OK needed; not done here)
 
-1. Add BE, NL and IT to `STRIPE_CONNECT_ALLOWED_COUNTRIES` on the server, and to the countries where
-   connected accounts can be onboarded in the Stripe dashboard (test, then live).
-2. The first `import_geography --skip-if-current` imports about 15,000 more places in the locked
+1. Add BE, NL, IT and CH to `STRIPE_CONNECT_ALLOWED_COUNTRIES` on the server, and to the countries
+   where connected accounts can be onboarded in the Stripe dashboard (test, then live). Run one test
+   onboarding for Switzerland with a franc bank account before switching it on in live.
+2. Run migrations (`finance/0047` changes a check constraint and a trigger function).
+3. The first `import_geography --skip-if-current` imports about 15,000 more places in the locked
    maintenance step.
-3. An app build is needed for the picker, names and road rules to reach phones.
+4. An app build is needed for the picker, names and road rules to reach phones.

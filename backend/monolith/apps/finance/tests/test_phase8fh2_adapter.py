@@ -311,7 +311,7 @@ class TestAccountCreation:
         assert data["business_type"] == ["individual"]
 
     @pytest.mark.parametrize(
-        ("country", "currency"), [("gb", "gbp"), ("US", "usd"), ("ca", "cad"), ("PT", "eur")]
+        ("country", "currency"), [("gb", "gbp"), ("US", "usd"), ("ca", "cad"), ("ch", "chf"), ("PT", "eur")]
     )
     def test_the_default_currency_follows_the_country(self, country, currency):
         client = gateway(FakeResponse(body=account_body()))

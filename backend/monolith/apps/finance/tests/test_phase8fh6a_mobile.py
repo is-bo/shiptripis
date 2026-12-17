@@ -613,14 +613,14 @@ def test_f1_an_empty_allowlist_closes_eur_with_its_own_reason(connect, code):
     assert eur["supported"] is False
     # Manual EUR countries remain open even when the Stripe rail has none, so
     # the EUR preference is still selectable for manual bank transfer.
-    assert eur["manual_countries"] == ["AE", "TR", "CN", "QA", "SA", "MA", "TN", "CH"]
+    assert eur["manual_countries"] == ["AE", "TR", "CN", "QA", "SA", "MA", "TN"]
     assert eur["selectable"] is True
     assert body["setup"]["preference_options"] == ["eur_only", "dzd_only", "both"]
     for response in refused:
         assert response.status_code == 409, response.data
         assert response.data["code"] == code
         assert response.data["supported_countries"] == []
-        assert response.data["manual_countries"] == ["AE", "TR", "CN", "QA", "SA", "MA", "TN", "CH"]
+        assert response.data["manual_countries"] == ["AE", "TR", "CN", "QA", "SA", "MA", "TN"]
         assert response.data["alternative"] == {"currency": "DZD", "rail": "manual"}
     assert after == before
 
